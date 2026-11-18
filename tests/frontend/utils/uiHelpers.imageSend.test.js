@@ -21,7 +21,14 @@ const {
 }));
 
 vi.mock(I18N_MODULE, () => ({
-  translate: vi.fn((key, _params, fallback) => fallback || key),
+  // Mirror the real helper: fall back to the provided English string and
+  // interpolate {param} placeholders.
+  translate: vi.fn((key, params, fallback) => {
+    const template = fallback || key;
+    return String(template).replace(/\{\{?(\w+)\}?\}/g, (match, name) => (
+      params?.[name] !== undefined ? String(params[name]) : match
+    ));
+  }),
 }));
 
 vi.mock(STATE_MODULE, () => ({
@@ -234,6 +241,85 @@ describe('sendImageToWorkflow', () => {
 
     expect(result).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // The message names the marked node and the actual reason instead of
+    // claiming the workflow has no image targets.
+    const warning = document.querySelector('.toast-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.textContent).toContain('LoadImage 2');
+    expect(warning.textContent).toContain('connected');
+  });
+
+  it('ignores a marker on a node without an image input and uses a real target', async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            nodes: {
+              'root:1': makeImageNode(1),
+              'root:2': makeImageNode(2, {
+                title: 'Lora Stacker (LoraManager)',
+                comfy_class: 'Lora Stacker (LoraManager)',
+                marker_role: 'send_image_target',
+                capabilities: {
+                  has_image_widget: false,
+                  image_input_name: null,
+                  image_folder: null,
+                  image_widget_connected: false,
+                },
+              }),
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true }),
+      });
+
+    const { sendImageToWorkflow } = await loadHelper();
+    const result = await sendImageToWorkflow({
+      url: '/example_images_static/model/image_0.png',
+    });
+
+    expect(result).toBe(true);
+    const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(body.node_ids).toEqual([{ node_id: 1, graph_id: 'root' }]);
+
+    const warning = document.querySelector('.toast-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.textContent).toContain('Lora Stacker (LoraManager)');
+  });
+
+  it('reports no targets when the only marker is on a non-image node', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          nodes: {
+            'root:2': makeImageNode(2, {
+              title: 'Lora Stacker (LoraManager)',
+              marker_role: 'send_image_target',
+              capabilities: { has_image_widget: false },
+            }),
+          },
+        },
+      }),
+    });
+
+    const { sendImageToWorkflow } = await loadHelper();
+    const result = await sendImageToWorkflow({
+      url: '/example_images_static/model/image_0.png',
+    });
+
+    expect(result).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const warning = document.querySelector('.toast-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.textContent).toContain('No compatible image targets');
   });
 
   it('shows a persistent loading toast while a remote image downloads', async () => {

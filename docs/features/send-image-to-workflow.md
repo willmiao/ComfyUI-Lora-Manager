@@ -109,8 +109,13 @@ or invalid images.
   frontends and custom nodes.
 - A connected image input is excluded from targets because the linked value
   overrides the widget during execution.
-- If the marked target is unusable (connected input or non-input folder), the
-  send is refused rather than silently falling back to another image node.
+- A marker only selects among image-capable nodes; it cannot make a node accept
+  images. The context menu refuses **Send Image Target** on nodes without an
+  image input (e.g. a LoRA stacker), and an invalid marker saved in an older
+  workflow is ignored with a warning instead of suppressing the real targets.
+- If a marked image node is unusable (connected input, non-input folder, muted,
+  or excluded), the send is refused with a message naming the node and the
+  reason rather than silently falling back to another image node.
 - Standalone mode has no ComfyUI connection, so the controls are hidden and the
   endpoint is disabled.
 
@@ -119,4 +124,8 @@ or invalid images.
 - `tests/routes/test_send_image_workflow.py` — source resolution, materialization,
   dedup, path traversal, non-image rejection, standalone mode.
 - `tests/frontend/utils/uiHelpers.imageSend.test.js` — marked-target precedence,
-  auto-detection, no-target behavior.
+  auto-detection, no-target behavior, invalid/unusable marker handling.
+- `tests/frontend/core/imageTargets.test.js` — image input detection (upload
+  metadata, widget fallback, output folder, non-image nodes).
+- `tests/frontend/core/nodeMarker.test.js` — the context menu refuses
+  **Send Image Target** on nodes without an image input.

@@ -1325,6 +1325,65 @@ export async function sendPromptToWorkflow(promptText, options = {}) {
 
 let imageSendInFlight = false;
 
+function getRegistryNodeTitle(node) {
+  if (!node) {
+    return '';
+  }
+  const title = typeof node.title === 'string' ? node.title.trim() : '';
+  return title
+    || node.comfy_class
+    || node.type_name
+    || (node.node_id !== undefined ? String(node.node_id) : '');
+}
+
+/**
+ * Explain why a registry node marked as an image target cannot receive an
+ * image. Mirrors the checks in the image send path plus the registry's
+ * enabled/exclusion filtering.
+ */
+function describeImageTargetIssue(node) {
+  if (!node) {
+    return translate(
+      'uiHelpers.workflow.imageTargetReasonUnavailable',
+      {},
+      'it has no usable image input',
+    );
+  }
+  if (typeof node.mode === 'number' && node.mode !== 0) {
+    return translate(
+      'uiHelpers.workflow.imageTargetReasonDisabled',
+      {},
+      'it is muted or bypassed',
+    );
+  }
+  if (node.exclude_send === true) {
+    return translate(
+      'uiHelpers.workflow.imageTargetReasonExcluded',
+      {},
+      'it is excluded from send targets',
+    );
+  }
+  if (node.capabilities?.image_folder && node.capabilities.image_folder !== 'input') {
+    return translate(
+      'uiHelpers.workflow.imageTargetReasonOutputFolder',
+      {},
+      "it loads images from ComfyUI's output folder instead of input",
+    );
+  }
+  if (node.capabilities?.image_widget_connected === true) {
+    return translate(
+      'uiHelpers.workflow.imageTargetReasonConnected',
+      {},
+      'its image input is connected to another node',
+    );
+  }
+  return translate(
+    'uiHelpers.workflow.imageTargetReasonUnavailable',
+    {},
+    'it has no usable image input',
+  );
+}
+
 /**
  * Send an image to ComfyUI image-input nodes (LoadImage and friends).
  *
@@ -1336,7 +1395,9 @@ let imageSendInFlight = false;
  *
  * Marked nodes ("Mark as → Send Image Target") take precedence over
  * auto-detected image nodes, so a workflow with several LoadImage nodes sends
- * deterministically to the marked one.
+ * deterministically to the marked one. A marker cannot grant an image input:
+ * markers on nodes without one are ignored (with a warning) so they do not
+ * suppress the real image nodes.
  *
  * @param {{url?: string, path?: string}|string} source - Image source
  * @param {Object} [options] - Optional message overrides
@@ -1390,13 +1451,53 @@ export async function sendImageToWorkflow(source, options = {}) {
   );
   const autoKeys = imageKeys.filter((key) => isTargetableImageNode(imageNodes[key]));
 
-  // A marked target is an explicit user choice: never fall back to another
-  // image node when the marked one is unusable. Report no targets instead.
-  const targetKeys = markedKeys.length > 0
-    ? markedKeys.filter(
-        (key) => imageNodes[key] && isTargetableImageNode(imageNodes[key]),
-      )
-    : autoKeys;
+  // A marker only selects among image-capable nodes; it cannot grant a node an
+  // image input. Keep the two failure modes apart:
+  //  - marked image nodes are an explicit choice: when none of them is usable,
+  //    report why instead of falling back to a different image node;
+  //  - markers on nodes without an image input are a misconfiguration: ignore
+  //    them (with a warning) instead of suppressing every real target.
+  const markedImageKeys = markedKeys.filter(
+    (key) => registryNodes[key]?.capabilities?.has_image_widget === true,
+  );
+  const markedNonImageKeys = markedKeys.filter(
+    (key) => !markedImageKeys.includes(key),
+  );
+  const markedTargetKeys = markedImageKeys.filter(
+    (key) => imageNodes[key] && isTargetableImageNode(imageNodes[key]),
+  );
+
+  let targetKeys;
+  if (markedImageKeys.length > 0) {
+    if (markedTargetKeys.length === 0) {
+      const markedNode = registryNodes[markedImageKeys[0]];
+      const defaultHint = translate(
+        'uiHelpers.workflow.imageTargetUnusable',
+        {
+          title: getRegistryNodeTitle(markedNode),
+          reason: describeImageTargetIssue(markedNode),
+        },
+        'The node marked as image target "{title}" cannot receive images: {reason}.\nClear the marker on that node or mark a Load Image node.',
+      );
+      showToast(options.missingNodesMessage || defaultHint, {}, 'warning');
+      return false;
+    }
+    targetKeys = markedTargetKeys;
+  } else {
+    targetKeys = autoKeys;
+    if (markedNonImageKeys.length > 0 && targetKeys.length > 0) {
+      const ignoredNode = registryNodes[markedNonImageKeys[0]];
+      showToast(
+        translate(
+          'uiHelpers.workflow.imageMarkerIgnored',
+          { title: getRegistryNodeTitle(ignoredNode) },
+          'Ignored the Send Image Target marker on "{title}": the node has no image input. Sending to another image node instead.',
+        ),
+        {},
+        'warning',
+      );
+    }
+  }
 
   if (targetKeys.length === 0) {
     const defaultHint = translate(

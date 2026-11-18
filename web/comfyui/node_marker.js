@@ -1,4 +1,6 @@
 import { app } from "../../scripts/app.js";
+import { showToast } from "./utils.js";
+import { resolveImageInput } from "./image_targets.js";
 import { t } from "./i18n.js";
 
 // =============================================================================
@@ -66,6 +68,21 @@ function getMarker(node) {
 
 function setMarker(node, roleKey) {
   if (!node || !ROLES[roleKey]) return;
+
+  // A marker only selects among image-capable nodes; it cannot grant a node an
+  // image input. Refuse the role on nodes without one (e.g. a LoRA stacker)
+  // instead of silently disabling every send-image target in the workflow.
+  if (roleKey === "send_image_target" && !resolveImageInput(node)) {
+    showToast({
+      severity: "warn",
+      summary: SEND_ROLES.send_image_target.label,
+      detail:
+        "This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
+      life: 5000,
+    });
+    return;
+  }
+
   node.properties = node.properties || {};
   node.properties.lm_marker_role = roleKey;
 
