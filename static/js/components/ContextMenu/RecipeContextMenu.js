@@ -96,8 +96,10 @@ export class RecipeContextMenu extends BaseContextMenu {
                 moveManager.showMoveModal(this.currentCard.dataset.filepath);
                 break;
             case 'delete':
-                // Delete recipe
-                this.currentCard.querySelector('.fa-trash')?.click();
+                // The card header no longer carries a delete icon (it now
+                // mirrors the model cards with a copy-syntax action), so
+                // trigger the card's delete flow directly.
+                this.currentCard._recipeCardInstance?.showDeleteConfirmation?.();
                 break;
             case 'viewloras':
                 // View all LoRAs in the recipe
