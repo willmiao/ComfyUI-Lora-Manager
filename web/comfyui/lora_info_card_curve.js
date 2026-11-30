@@ -1,5 +1,6 @@
 import { createCurveEditor } from "./lora_curve_editor.js";
 import { normalizeCurveConfig, rowFollowsCurve, setRowCurveConfig, updateLoraCurve } from "./lora_curve_row.js";
+import { createInfoCardSwitch } from "./lora_info_card_controls.js";
 
 function el(tag, className, text) {
   const element = document.createElement(tag);
@@ -30,26 +31,26 @@ export class LoraInfoCardCurve {
     const config = normalizeCurveConfig(entry.curve);
     const enabled = rowFollowsCurve(entry.curve);
     const section = el("section", "lm-info-card__section lm-info-card__curve");
-    const header = el("div", "lm-info-card__curve-header");
+    const header = el("div", "lm-info-card__section-header");
     header.appendChild(el("h3", "lm-info-card__heading", "Strength curve"));
-    const enable = el("div", "lm-info-card__curve-enable");
-    const toggle = el("button", "lm-info-card__curve-switch");
-    toggle.type = "button";
-    toggle.setAttribute("role", "switch");
-    toggle.setAttribute("aria-checked", String(enabled));
-    toggle.setAttribute("aria-label", "Enable strength curve");
-    const track = el("span", "lm-info-card__curve-switch-track");
-    track.setAttribute("aria-hidden", "true");
-    track.appendChild(el("span", "lm-info-card__curve-switch-thumb"));
-    toggle.appendChild(track);
-    enable.append(toggle, el("span", "", enabled ? "On" : "Off"));
-    header.appendChild(enable);
+    const enable = createInfoCardSwitch({
+      checked: enabled,
+      label: "Enable strength curve",
+      onChange: (next) => {
+        if (!updateLoraCurve(this.card.widget, this.card.loraName, next)) {
+          this.card.setStatus("The LoRA row no longer exists");
+          return;
+        }
+        this.card.renderActiveTab();
+      },
+    });
+    header.appendChild(enable.root);
     section.appendChild(header);
 
     const clipStrength = Number(entry.clipStrength ?? entry.strength ?? 1).toFixed(2);
     section.appendChild(el(
       "p",
-      "lm-info-card__curve-help",
+      "lm-info-card__help",
       `Model strength changes during sampling. CLIP strength remains fixed at ${clipStrength}.`,
     ));
 
@@ -72,14 +73,5 @@ export class LoraInfoCardCurve {
       "Saved in this workflow. Standard recipes and LoRA text do not include the curve.",
     ));
     container.appendChild(section);
-
-    toggle.addEventListener("click", () => {
-      const next = !enabled;
-      if (!updateLoraCurve(this.card.widget, this.card.loraName, next)) {
-        this.card.setStatus("The LoRA row no longer exists");
-        return;
-      }
-      this.card.renderActiveTab();
-    });
   }
 }

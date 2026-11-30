@@ -131,7 +131,7 @@ export function createCurveEditor(options = {}) {
   preset.appendChild(customOption);
   presetLabel.appendChild(preset);
   toolbar.appendChild(presetLabel);
-  const reset = el("button", "lm-info-card__secondary lm-curve-editor__action", "Reset");
+  const reset = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Reset");
   reset.type = "button";
   reset.title = "Reset to a flat curve at the row's static model strength";
   toolbar.appendChild(reset);
@@ -179,9 +179,9 @@ export function createCurveEditor(options = {}) {
   root.appendChild(pointRow);
 
   const actions = el("div", "lm-curve-editor__actions");
-  const add = el("button", "lm-info-card__secondary lm-curve-editor__action", "+ Add point");
+  const add = el("button", "lm-info-card__secondary lm-info-card__compact-action", "+ Add point");
   add.type = "button";
-  const remove = el("button", "lm-info-card__secondary lm-curve-editor__action", "Delete point");
+  const remove = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Delete point");
   remove.type = "button";
   actions.append(add, remove);
   root.appendChild(actions);

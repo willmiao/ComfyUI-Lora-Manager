@@ -750,9 +750,9 @@ describe('LoRA info card block weights', () => {
     await flush();
     await flush();
 
-    const enable = card.tabContent.querySelector('input[aria-label="Enable block weights"]');
-    enable.checked = true;
-    enable.dispatchEvent(new Event('change'));
+    const enable = card.tabContent.querySelector('button[aria-label="Enable block weights"]');
+    expect(enable.getAttribute('aria-checked')).toBe('false');
+    enable.click();
     expect(widget.value[0].lbw.enabled).toBe(true);
 
     const groupInput = card.tabContent.querySelector('input[data-block-id="IN"]');
