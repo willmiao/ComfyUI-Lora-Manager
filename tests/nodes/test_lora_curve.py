@@ -179,7 +179,37 @@ def test_two_rows_get_independent_wrappers(monkeypatch):
 
 
 def test_sliced_adapter_uses_curve_bypass(monkeypatch):
-    import torch
+    class Tensor:
+        def __init__(self, values):
+            self.values = [list(row) for row in values]
+            self.dtype = "float32"
+
+        def clone(self):
+            return Tensor(self.values)
+
+        def narrow(self, dimension, start, length):
+            assert dimension == 1
+            target = self
+
+            class Slice:
+                def add_(self, other):
+                    for row_index, row in enumerate(other.values):
+                        for column, value in enumerate(row):
+                            target.values[row_index][start + column] += value
+                    return target
+
+            return Slice()
+
+        def tolist(self):
+            return [list(row) for row in self.values]
+
+    def zeros(shape, dtype=None):
+        return Tensor([[0.0] * shape[1] for _ in range(shape[0])])
+
+    def full(shape, value, dtype=None):
+        return Tensor([[float(value)] * shape[1] for _ in range(shape[0])])
+
+    torch = types.SimpleNamespace(zeros=zeros, full=full)
 
     class AdapterBase:
         def __init__(self):
