@@ -160,18 +160,10 @@ export class LoraInfoCard {
       onClose: () => {
         this.curveEditor.destroy();
         cancelAnimationFrame(this.followFrame);
-        document.removeEventListener("pointerdown", this.onOutsidePointer, true);
         if (activeInfoCard === this) activeInfoCard = null;
       },
       onDragStart: () => { this.userMoved = true; },
     });
-    this.onOutsidePointer = (event) => {
-      if (!this.panel.element.contains(event.target)
-          && !event.target.closest?.(".lm-lora-info-button, .lm-lora-curve-button")) {
-        this.close();
-      }
-    };
-    setTimeout(() => document.addEventListener("pointerdown", this.onOutsidePointer, true), 0);
     this.buildLoading();
     this.followAnchor();
     this.loadDetails();

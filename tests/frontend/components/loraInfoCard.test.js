@@ -452,6 +452,24 @@ describe('LoRA info card', () => {
     card.close();
   });
 
+  it('stays open when the canvas outside the card is clicked', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const card = new LoraInfoCard({
+      node: { id: 1 },
+      widget: makeWidget(),
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    }).open();
+    const canvas = document.createElement('canvas');
+    document.body.appendChild(canvas);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+    expect(card.panel.isOpen()).toBe(true);
+    card.close();
+  });
+
   it('closes an open card when the same LoRA action is activated again', async () => {
     const { openLoraInfoCard } = await import(INFO_CARD_MODULE);
     const widget = makeWidget();
