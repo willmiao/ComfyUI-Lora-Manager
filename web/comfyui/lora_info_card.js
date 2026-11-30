@@ -22,6 +22,7 @@ import {
 } from "./license_icons.js";
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
+import { notifyCurveChange, onCurveChange, rowFollowsCurve, updateLoraCurve } from "./lora_curve_row.js";
 
 const PANEL_GAP = 10;
 const ACTIVE_TAB_KEY = "lm:info-card:active-tab";
@@ -129,6 +130,11 @@ export class LoraInfoCard {
     return this.node?.comfyClass === "Lora Loader (LoraManager)" && !!this.currentEntry();
   }
 
+  supportsCurve() {
+    return ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(this.node?.comfyClass)
+      && !!this.currentEntry();
+  }
+
   open() {
     ensureLmStyles();
     this.panel = createFloatingPanel({
@@ -140,6 +146,8 @@ export class LoraInfoCard {
       minWidth: 340,
       minHeight: 380,
       onClose: () => {
+        this.unsubscribeCurveChange?.();
+        this.unsubscribeCurveChange = null;
         cancelAnimationFrame(this.followFrame);
         document.removeEventListener("pointerdown", this.onOutsidePointer, true);
         if (activeInfoCard === this) activeInfoCard = null;
@@ -152,6 +160,11 @@ export class LoraInfoCard {
       }
     };
     setTimeout(() => document.addEventListener("pointerdown", this.onOutsidePointer, true), 0);
+    this.unsubscribeCurveChange = onCurveChange((event) => {
+      const detail = event.detail || {};
+      if (detail.nodeId !== this.node?.id || detail.loraName !== this.loraName) return;
+      this.curvePaint?.(detail.enabled);
+    });
     this.buildLoading();
     this.followAnchor();
     this.loadDetails();
@@ -327,6 +340,30 @@ export class LoraInfoCard {
       strengths.appendChild(this.strengthInput("Strength", "strength", entry.strength));
       if (entry.expanded || Number(entry.clipStrength) !== Number(entry.strength)) {
         strengths.appendChild(this.strengthInput("Clip strength", "clipStrength", entry.clipStrength));
+      }
+      if (this.supportsCurve()) {
+        const curveButton = el("button", "lm-info-card__curve-toggle");
+        curveButton.type = "button";
+        curveButton.title = "A strength curve belongs to this workflow row. It is not stored in <lora:...> text or in recipes.";
+        const paint = (on) => {
+          curveButton.textContent = on ? "Curve: on" : "Curve: off";
+          curveButton.classList.toggle("is-active", on);
+          curveButton.setAttribute("aria-pressed", String(on));
+        };
+        paint(rowFollowsCurve(entry.curve));
+        this.curvePaint = paint;
+        curveButton.addEventListener("click", () => {
+          const next = !rowFollowsCurve(this.currentEntry()?.curve);
+          if (!updateLoraCurve(this.widget, this.loraName, next)) {
+            this.setStatus("The LoRA row no longer exists");
+            return;
+          }
+          paint(next);
+          notifyCurveChange(this.node, this.loraName, next);
+          this.setStatus(next ? "Strength curve enabled" : "This row keeps a steady strength");
+          this.renderActiveTab();
+        });
+        strengths.appendChild(curveButton);
       }
       this.tabContent.appendChild(strengths);
     } else {

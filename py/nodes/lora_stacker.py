@@ -42,9 +42,10 @@ class LoraStackerLM:
         lora_stack = kwargs.get('lora_stack', None)
         if (lora_stack):
             stack.extend(lora_stack)
-            # Get trigger words from existing stack entries
-            for lora_path, _, _ in lora_stack:
-                lora_name = extract_lora_name(lora_path)
+            # Get trigger words from existing stack entries. A fourth element,
+            # when present, is that row's saved strength curve.
+            for stack_entry in lora_stack:
+                lora_name = extract_lora_name(stack_entry[0])
                 _, trigger_words = get_lora_info(lora_name)
                 all_trigger_words.extend(trigger_words)
         
@@ -62,9 +63,16 @@ class LoraStackerLM:
             # Get lora path and trigger words
             lora_path, trigger_words = get_lora_info(lora_name)
             
-            # Add to stack without loading
+            # Add to stack without loading. The optional fourth element carries
+            # this row's curve editor settings to the loader; rows without an
+            # enabled curve stay plain three-element tuples.
             # replace '/' with os.sep to avoid different OS path format
-            stack.append((lora_path.replace('/', os.sep), model_strength, clip_strength))
+            entry = (lora_path.replace('/', os.sep), model_strength, clip_strength)
+            curve = lora.get('curve')
+            if curve is True or (isinstance(curve, dict) and curve.get('enabled') is True):
+                stack.append(entry + (curve,))
+            else:
+                stack.append(entry)
             active_loras.append((lora_name, model_strength, clip_strength))
             
             # Add trigger words to collection

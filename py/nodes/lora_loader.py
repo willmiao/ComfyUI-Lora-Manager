@@ -10,6 +10,13 @@ from ..utils.lora_block_weight import (
     load_lora_with_block_weights,
 )
 from ..utils.lora_compat import LoraCompatibilityError, prepare_lora
+from ..utils.lora_curve import (
+    CURVE_WRAPPER_KEY,
+    LoraCurve,
+    apply_curve_lora,
+    keyframe_plan,
+    schedule_from_row_config,
+)
 from ..utils.utils import get_lora_info_absolute
 from .utils import (
     FlexibleOptionalInputType,
@@ -42,7 +49,8 @@ def _collect_stack_entries(lora_stack):
     if not lora_stack:
         return entries
 
-    for lora_path, model_strength, clip_strength in lora_stack:
+    for stack_entry in lora_stack:
+        lora_path, model_strength, clip_strength = stack_entry[:3]
         lora_name = extract_lora_name(lora_path)
         absolute_lora_path, trigger_words = get_lora_info_absolute(
             lora_path if os.path.isabs(lora_path) else lora_name
@@ -54,6 +62,9 @@ def _collect_stack_entries(lora_stack):
             "model_strength": float(model_strength),
             "clip_strength": float(clip_strength),
             "lbw": None,
+            # Lora Stacker appends the row's curve as a fourth element; older
+            # three-element stacks simply have no curve.
+            "curve": stack_entry[3] if len(stack_entry) > 3 else None,
             "trigger_words": trigger_words,
         })
     return entries
@@ -75,6 +86,7 @@ def _collect_widget_entries(loras):
             "model_strength": model_strength,
             "clip_strength": clip_strength,
             "lbw": lora.get("lbw"),
+            "curve": lora.get("curve"),
             "trigger_words": trigger_words,
         })
     return entries
@@ -140,10 +152,50 @@ def _warn_duplicate_entries(lora_entries: list[dict]) -> None:
         )
 
 
+def _curve_enabled(entry):
+    config = entry.get("curve")
+    return config is True or (isinstance(config, dict) and config.get("enabled") is True)
+
+
+def _row_curve_schedule(entry, nunchaku_model_kind):
+    """The saved schedule for one row, or None when it keeps a steady strength."""
+    if nunchaku_model_kind is not None or not _curve_enabled(entry):
+        return None
+    try:
+        return schedule_from_row_config(entry.get("curve"))
+    except ValueError as exc:
+        logger.warning("LoRA '%s' has an invalid strength curve; using a steady strength: %s",
+                       entry["name"], exc)
+        return None
+
+
 def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
     _warn_duplicate_entries(lora_entries)
     loaded_loras = []
     all_trigger_words = []
+
+    if nunchaku_model_kind is not None and any(_curve_enabled(entry) for entry in lora_entries):
+        logger.warning("Strength curves are not supported on Nunchaku models; applying a steady strength instead")
+
+    schedules = [_row_curve_schedule(entry, nunchaku_model_kind) for entry in lora_entries]
+    curves = []
+    for entry, schedule in zip(lora_entries, schedules):
+        if schedule is None:
+            curves.append(None)
+            continue
+        plan = keyframe_plan(schedule)
+        if len(plan) == 1:
+            # A flat curve replaces the static strength: the row's saved
+            # model strength is hidden in the UI and no longer applied.
+            curves.append((plan[0][1], None))
+        else:
+            curves.append((1.0, LoraCurve(schedule)))
+    effective_entries = []
+    for entry, curve in zip(lora_entries, curves):
+        effective_entries.append(
+            {**entry, "model_strength": curve[0]} if curve is not None else entry
+        )
+    lora_entries = effective_entries
 
     if nunchaku_model_kind == "qwen_image":
         if any(has_active_lbw(entry.get("lbw")) for entry in lora_entries):
@@ -165,7 +217,9 @@ def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
 
     anima_remap_enabled = get_anima_lora_remap_enabled()
 
-    for entry in lora_entries:
+    followers = []
+    for index, (entry, curve) in enumerate(zip(lora_entries, curves)):
+        follower = curve[1] if curve is not None else None
         lbw_enabled = has_active_lbw(entry.get("lbw"))
         if nunchaku_model_kind == "flux":
             if lbw_enabled:
@@ -175,7 +229,19 @@ def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
             lora = comfy.utils.load_torch_file(entry["absolute_path"], safe_load=True)
             if anima_remap_enabled:
                 lora = _prepare_lora(lora, model, entry["name"])
-            if lbw_enabled:
+            if follower is not None:
+                model, clip, _ = apply_curve_lora(
+                    model,
+                    clip,
+                    lora,
+                    entry["model_strength"],
+                    entry["clip_strength"],
+                    follower,
+                    entry.get("lbw"),
+                )
+                if follower.rows:
+                    followers.append((f"{CURVE_WRAPPER_KEY}_{index}", follower))
+            elif lbw_enabled:
                 model, clip = load_lora_with_block_weights(
                     model,
                     clip,
@@ -201,6 +267,14 @@ def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
             "include_clip_strength": include_clip_strength,
         })
         all_trigger_words.extend(entry["trigger_words"])
+
+    if followers:
+        from comfy import patcher_extension  # pyright: ignore[reportMissingImports]  # noqa: C0415
+
+        model = model.clone()
+        for key, follower in followers:
+            # Each row has its own schedule, so each one needs its own wrapper.
+            model.add_wrapper_with_key(patcher_extension.WrappersMP.APPLY_MODEL, key, follower)
 
     return model, clip, loaded_loras, all_trigger_words
 
@@ -245,7 +319,9 @@ class LoraLoaderLM:
         elif nunchaku_model_kind == "qwen_image":
             logger.info("Detected Nunchaku Qwen-Image model")
 
-        model, clip, loaded_loras, all_trigger_words = _apply_entries(model, clip, lora_entries, nunchaku_model_kind)
+        model, clip, loaded_loras, all_trigger_words = _apply_entries(
+            model, clip, lora_entries, nunchaku_model_kind,
+        )
         trigger_words_text = ", ".join(all_trigger_words) if all_trigger_words else ""
         formatted_loras_text = _format_loaded_loras(loaded_loras)
         return (model, clip, trigger_words_text, formatted_loras_text)

@@ -25,6 +25,8 @@ import { ensureLmStyles } from "./lm_styles_loader.js";
 import { getStrengthStepPreference, getNodeLoraNameDisplayPreference, onNodeLoraNameDisplayChanged } from "./settings.js";
 import { openLoraInfoCard, closeLoraInfoCardFor } from "./lora_info_card.js";
 import { hasActiveLbw } from "./lora_block_weight.js";
+import { nameKey, normalizeCurveConfig, notifyCurveChange, onCurveChange, onCurveValues, rowFollowsCurve, setRowCurveConfig, updateLoraCurve } from "./lora_curve_row.js";
+import { createCurveEditor } from "./lora_curve_editor.js";
 
 // CSS-escape a LoRA name for use in a [data-lora-name="..."] selector. Module
 // scope so both the row rendering and the transient row feedback can use it.
@@ -74,6 +76,7 @@ const measureRowScroll = (container, row) => {
 
 export function addLorasWidget(node, name, opts, callback) {
   ensureLmStyles();
+  const activeCurveEditors = new Map();
 
   // Create container for loras — search for an empty container already
   // in the DOM first. During undo/redo in ComfyUI Vue render mode,
@@ -456,7 +459,8 @@ export function addLorasWidget(node, name, opts, callback) {
             e.target.closest('.lm-lora-drag-handle') ||
             e.target.closest('.lm-lora-lock-button') ||
             e.target.closest('.lm-lora-expand-button') ||
-            e.target.closest('.lm-lora-info-button')) {
+            e.target.closest('.lm-lora-info-button') ||
+            e.target.closest('.lm-lora-curve-button')) {
           return;
         }
 
@@ -704,12 +708,28 @@ export function addLorasWidget(node, name, opts, callback) {
       const leftSection = document.createElement("div");
       leftSection.className = "lm-lora-entry-left";
 
+      const followsCurve = rowFollowsCurve(loraData.curve);
+      const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(node?.comfyClass);
+      const curveActive = supportsCurve && followsCurve;
+      loraEl.classList.toggle("lm-lora-entry--curve", curveActive);
+      const toggleCurve = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (updateLoraCurve(widget, name, !curveActive)) {
+          renderLoras(widget.value, widget);
+          notifyCurveChange(node, name, !curveActive);
+        }
+      };
       const infoButton = document.createElement("button");
       infoButton.type = "button";
       infoButton.className = "lm-lora-info-button";
       infoButton.classList.toggle("lm-lora-info-button--lbw", hasActiveLbw(loraData.lbw));
       infoButton.textContent = "i";
-      infoButton.title = `LoRA info${hasActiveLbw(loraData.lbw) ? " (block weights enabled)" : ""}: ${displayName}`;
+      const infoCues = [
+        hasActiveLbw(loraData.lbw) ? "block weights enabled" : "",
+        supportsCurve && followsCurve ? "strength curve enabled" : "",
+      ].filter(Boolean);
+      infoButton.title = `LoRA info${infoCues.length ? ` (${infoCues.join(", ")})` : ""}: ${displayName}`;
       infoButton.setAttribute("aria-label", `LoRA info: ${displayName}`);
       infoButton.addEventListener("click", (event) => {
         event.preventDefault();
@@ -719,10 +739,25 @@ export function addLorasWidget(node, name, opts, callback) {
         openLoraInfoCard({ node, widget, loraName: name, anchorElement: infoButton });
       });
 
+      // While the curve is on, the small icon moves into the Model Strength
+      // slot and is rendered there as a full-width blue toggle.
+      let curveButton = null;
+      if (supportsCurve && !curveActive) {
+        curveButton = document.createElement("button");
+        curveButton.type = "button";
+        curveButton.className = "lm-lora-curve-button";
+        curveButton.textContent = "∿";
+        curveButton.title = "This LoRA keeps a steady strength. Click to make it follow the strength curve.";
+        curveButton.setAttribute("aria-label", curveButton.title);
+        curveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+        curveButton.addEventListener("click", toggleCurve);
+      }
+
       leftSection.appendChild(dragHandleOrLockButton); // Add drag handle or lock button first
       leftSection.appendChild(toggle);
       leftSection.appendChild(expandButton); // Add expand button
       leftSection.appendChild(nameEl);
+      if (curveButton) leftSection.appendChild(curveButton);
       leftSection.appendChild(infoButton);
 
       const strengthStack = document.createElement("div");
@@ -735,6 +770,25 @@ export function addLorasWidget(node, name, opts, callback) {
         modelLabel.textContent = "M";
         modelLabel.title = `Model strength: ${displayName}`;
         modelStrengthRow.appendChild(modelLabel);
+      }
+      if (curveActive) {
+        // Replace only the input: keep the arrows' space so the curve button
+        // lands exactly where the strength field sits and lines up with the
+        // CLIP strength field below it.
+        for (const arrow of [leftArrow, rightArrow]) {
+          arrow.style.visibility = "hidden";
+          arrow.style.pointerEvents = "none";
+        }
+        strengthEl.hidden = true;
+        const wideCurveButton = document.createElement("button");
+        wideCurveButton.type = "button";
+        wideCurveButton.className = "lm-lora-curve-button lm-lora-curve-button--wide is-active";
+        wideCurveButton.textContent = "∿";
+        wideCurveButton.title = "Strength follows this row's curve. Click to keep a steady strength.";
+        wideCurveButton.setAttribute("aria-label", wideCurveButton.title);
+        wideCurveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+        wideCurveButton.addEventListener("click", toggleCurve);
+        strengthControl.insertBefore(wideCurveButton, strengthEl);
       }
       modelStrengthRow.appendChild(strengthControl);
       strengthStack.appendChild(modelStrengthRow);
@@ -860,6 +914,34 @@ export function addLorasWidget(node, name, opts, callback) {
         clipStrengthRow.addEventListener('pointerdown', (event) => {
           event.stopPropagation();
         });
+
+        // The curve editor belongs to this row and appears only while the row's
+        // curve is on and Clip Controls are expanded. Edits write straight into
+        // the row config without re-rendering the list mid-drag.
+        if (supportsCurve && followsCurve) {
+          const config = normalizeCurveConfig(loraData.curve);
+          const editor = createCurveEditor({
+            points: config.points,
+            low: config.low,
+            high: config.high,
+            compact: true,
+            onChange: (next) => setRowCurveConfig(widget, name, next),
+          });
+          activeCurveEditors.set(name, editor);
+          const wrapper = document.createElement("div");
+          wrapper.className = "lm-lora-curve-editor";
+          // The editor owns its pointer gestures: dragging points, adding and
+          // removing them with double/right click. None of that may bubble to
+          // the LoRA row's drag, selection or context-menu handlers.
+          for (const type of ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "keydown", "keyup"]) {
+            wrapper.addEventListener(type, (event) => {
+              event.stopPropagation();
+              if (type === "contextmenu") event.preventDefault();
+            });
+          }
+          wrapper.appendChild(editor.root);
+          loraEl.appendChild(wrapper);
+        }
       }
     });
     
@@ -956,7 +1038,9 @@ export function addLorasWidget(node, name, opts, callback) {
       const updatedValue = uniqueValue.map(lora => {
         // For new loras, default clip strength to model strength and expanded to false
         // unless clipStrength is already different from strength
-        const clipStrength = lora.clipStrength || lora.strength;
+        const clipStrength = lora.clipStrength !== undefined && lora.clipStrength !== null
+          ? lora.clipStrength
+          : lora.strength;
         return {
           ...lora,
           clipStrength: clipStrength,
@@ -1010,6 +1094,27 @@ export function addLorasWidget(node, name, opts, callback) {
     if (!widget.__dragActive && container.isConnected) {
       renderLoras(widget.value, widget);
     }
+  });
+
+  // The info card can toggle a row's curve; keep this row's mark and editor in
+  // sync without waiting for the user to expand/collapse it again.
+  const unsubscribeCurveChange = onCurveChange((event) => {
+    const detail = event.detail || {};
+    if (detail.nodeId !== node.id) return;
+    if (!(widget.value || []).some((entry) => nameKey(entry?.name) === nameKey(detail.loraName))) return;
+    if (!widget.__dragActive && container.isConnected) {
+      renderLoras(widget.value, widget);
+    }
+  });
+
+  // During a row drag the curve values change every pointermove. Resync the
+  // open editor in place instead of re-rendering the row (which would break
+  // pointer capture).
+  const unsubscribeCurveValues = onCurveValues((event) => {
+    const detail = event.detail || {};
+    if (detail.nodeId !== node.id) return;
+    const editor = activeCurveEditors.get(detail.loraName);
+    if (editor?.root?.isConnected) editor.resync(detail.config);
   });
 
   // Fetch the local library and re-render once available so missing entries
@@ -1092,6 +1197,9 @@ export function addLorasWidget(node, name, opts, callback) {
     closeLoraInfoCardFor(widget);
     unsubscribeLibraryChange();
     unsubscribeNodeLabelChange();
+    unsubscribeCurveChange();
+    unsubscribeCurveValues();
+    activeCurveEditors.clear();
     if (errorFlagTimer !== null) {
       clearTimeout(errorFlagTimer);
       errorFlagTimer = null;

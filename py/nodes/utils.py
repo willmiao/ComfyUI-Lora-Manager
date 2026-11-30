@@ -25,11 +25,15 @@ class FlexibleOptionalInputType(dict[str, Any]):
     This should be forwards compatible unless more changes occur in the PR.
     """
 
-    def __init__(self, type):
-        super().__init__()
+    def __init__(self, type, explicit_inputs=None):
+        super().__init__(explicit_inputs or {})
         self.type = type
 
     def __getitem__(self, key):
+        # Explicit declarations (a typed FLOATS socket, a combo widget) keep
+        # their own type; every other name is still accepted as any type.
+        if super().__contains__(key):
+            return super().__getitem__(key)
         return (self.type,)
 
     def __contains__(self, key):

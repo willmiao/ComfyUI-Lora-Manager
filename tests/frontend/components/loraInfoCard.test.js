@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CURVE_CHANGED } from '../../../web/comfyui/lora_curve_row.js';
 
 const {
   APP_MODULE,
@@ -213,6 +214,54 @@ describe('LoRA info card', () => {
     expect(widget.value[0].strength).toBe('0.50');
     expect(widget.callback).not.toHaveBeenCalled();
     expect(row.classList.contains('is-dragging')).toBe(false);
+    card.close();
+  });
+
+  it('toggles the row curve from the Current row section', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget();
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    }).open();
+    await card.loadDetails();
+
+    const button = card.tabContent.querySelector('.lm-info-card__curve-toggle');
+    expect(button.textContent).toBe('Curve: off');
+
+    const nodeSpy = vi.fn();
+    document.addEventListener(CURVE_CHANGED, nodeSpy);
+    button.click();
+    document.removeEventListener(CURVE_CHANGED, nodeSpy);
+    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0, high: 1 });
+    expect(widget.value[0].strength).toBe('1.00');
+    expect(widget.value[0].clipStrength).toBe('1.00');
+    expect(button.textContent).toBe('Curve: on');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(nodeSpy).toHaveBeenCalledWith(expect.objectContaining({
+      detail: expect.objectContaining({ nodeId: 1, loraName: 'astral', enabled: true }),
+    }));
+    card.close();
+  });
+
+  it('reflects a curve toggle made on the node row immediately', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget: makeWidget(),
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    }).open();
+    await card.loadDetails();
+
+    const button = card.tabContent.querySelector('.lm-info-card__curve-toggle');
+    expect(button.textContent).toBe('Curve: off');
+    document.dispatchEvent(new CustomEvent(CURVE_CHANGED, {
+      detail: { nodeId: 1, loraName: 'astral', enabled: true },
+    }));
+    expect(button.textContent).toBe('Curve: on');
     card.close();
   });
 

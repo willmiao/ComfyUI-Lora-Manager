@@ -118,6 +118,16 @@ describe("shouldIncludeClipStrength", () => {
   it("falls back to existing syntax when clip missing", () => {
     expect(shouldIncludeClipStrength({}, "0.7")).toBe(true);
   });
+
+  it("drops an equal second strength after the clip controls are collapsed", () => {
+    expect(shouldIncludeClipStrength(
+      { strength: 0.8, clipStrength: 0.8, expanded: false }, "0.80"
+    )).toBe(false);
+    expect(applyLoraValuesToText(
+      "<lora:Demo:0.80:0.80>",
+      [{ name: "Demo", strength: 0.8, clipStrength: 0.8, expanded: false }]
+    )).toBe("<lora:Demo:0.80>");
+  });
 });
 
 describe("cleanupLoraSyntax", () => {

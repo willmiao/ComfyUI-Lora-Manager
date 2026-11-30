@@ -2939,3 +2939,234 @@ body.lm-lora-reordering * {
     border-right: 0;
   }
 }
+
+/* Strength curve nodes and the per-row curve mark on a Lora Loader. */
+.lm-curve-editor {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 170px;
+  padding: 2px 4px 4px;
+  color: var(--lm-fg-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.lm-curve-editor--compact {
+  min-height: 120px;
+}
+
+.lm-curve-editor.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.lm-lora-entry--curve {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.lm-lora-entry--curve .lm-lora-entry-left,
+.lm-lora-entry--curve .lm-lora-strength-stack {
+  align-self: center;
+}
+
+.lm-lora-strength-control[hidden],
+.lm-lora-strength-input[hidden] {
+  display: none;
+}
+
+.lm-lora-curve-editor {
+  display: flex;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--lm-border-soft);
+}
+
+/* Takes the exact slot of the strength input so the curve toggle and the
+   CLIP strength field below stay on the same column and size. */
+.lm-lora-curve-button--wide {
+  flex: none;
+  box-sizing: border-box;
+  width: 50px;
+  min-width: 50px;
+  height: 22px;
+  padding: 2px 4px;
+  font-size: 15px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.lm-curve-editor__toolbar,
+.lm-curve-editor__point {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.lm-curve-editor__roller {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  cursor: ew-resize;
+}
+
+.lm-curve-editor__roller.is-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.lm-curve-editor__roller.is-dragging,
+.lm-curve-editor__roller.is-dragging * {
+  user-select: none;
+}
+
+.lm-curve-editor__roller-label {
+  white-space: nowrap;
+}
+
+.lm-curve-editor__preset,
+.lm-curve-editor__number {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 2px 4px;
+  color: inherit;
+  font-size: 11px;
+  background: var(--lm-surface-raised);
+  border: 1px solid var(--lm-border-soft);
+  border-radius: 4px;
+}
+
+.lm-curve-editor__preset {
+  flex: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+.lm-curve-editor__preset.is-custom {
+  color: var(--color-blue-500, var(--lm-accent));
+  border-color: var(--color-blue-500, var(--lm-accent));
+}
+
+.lm-curve-editor__measure {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.lm-curve-editor__number {
+  width: 56px;
+  cursor: ew-resize;
+}
+
+.lm-curve-editor__input-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.lm-curve-editor__number.has-suffix {
+  padding-right: 18px;
+  text-align: right;
+}
+
+.lm-curve-editor__suffix {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  color: var(--lm-fg-muted);
+  font-size: 11px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lm-curve-editor__number.is-editing {
+  cursor: text;
+  border-color: var(--lm-accent);
+}
+
+.lm-curve-editor__point .lm-curve-editor__number {
+  width: 52px;
+}
+
+.lm-curve-editor__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 92px;
+  overflow: hidden;
+  color: var(--lm-accent-text);
+  background: var(--lm-surface-raised);
+  border: 1px solid var(--lm-border-soft);
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.lm-curve-editor__stage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lm-curve-editor__stage--point {
+  cursor: grab;
+}
+
+.lm-curve-editor__hint {
+  overflow: hidden;
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lm-info-card__curve-toggle {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 3px 8px;
+  color: var(--lm-fg-muted);
+  font-size: 11px;
+  background: var(--lm-surface-raised);
+  border: 1px solid var(--lm-border-soft);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lm-info-card__curve-toggle.is-active {
+  color: var(--color-blue-500, var(--lm-accent));
+  background: color-mix(in srgb, var(--color-blue-500, var(--lm-accent)) 18%, transparent);
+  border-color: var(--color-blue-500, var(--lm-accent));
+}
+
+.lm-lora-curve-button {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--lm-fg-muted);
+  font-size: 15px;
+  line-height: 18px;
+  background: transparent;
+  border: 1px solid var(--lm-border-soft);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lm-lora-curve-button:hover {
+  background: var(--lm-surface-raised);
+}
+
+.lm-lora-curve-button.is-active {
+  color: var(--color-blue-500, var(--lm-accent));
+  background: color-mix(in srgb, var(--color-blue-500, var(--lm-accent)) 18%, transparent);
+  border-color: var(--color-blue-500, var(--lm-accent));
+}
+
+

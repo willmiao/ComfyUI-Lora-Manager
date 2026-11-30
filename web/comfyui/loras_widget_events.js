@@ -2,31 +2,41 @@ import { api } from "../../scripts/api.js";
 import { app } from "../../scripts/app.js";
 import { createMenuItem, createDropIndicator } from "./loras_widget_components.js";
 import { parseLoraValue, formatLoraValue, syncClipStrengthIfCollapsed, saveRecipeDirectly, copyToClipboard, showToast, moveLoraByDirection, getDropTargetIndex, getLoraStrengthRange, applyStrengthRangeCue } from "./loras_widget_utils.js";
+import { notifyCurveValues, rowFollowsCurve, setRowCurveConfig, shiftCurveConfig, updateLoraCurve } from "./lora_curve_row.js";
 
 // Function to handle strength adjustment via dragging
-export function handleStrengthDrag(name, initialStrength, initialX, event, widget, isClipStrength = false, updateWidget = true) {
+export function handleStrengthDrag(name, initialStrength, initialX, event, widget, isClipStrength = false, updateWidget = true, initialCurve = null) {
   // Calculate drag sensitivity (how much the strength changes per pixel)
   // Using 0.01 per 10 pixels of movement
   const sensitivity = 0.001;
-  
+
   // Get the current mouse position
   const currentX = event.clientX;
-  
+
   // Calculate the distance moved
   const deltaX = currentX - initialX;
-  
+
+  const lorasData = parseLoraValue(widget.value);
+  const loraIndex = lorasData.findIndex(l => l.name === name);
+
+  // While a row follows its curve, the row drag scrubs the whole curve instead
+  // of the static strength. Points that reach a bound stretch high/low.
+  if (loraIndex >= 0 && !isClipStrength && rowFollowsCurve(initialCurve)) {
+    const config = shiftCurveConfig(initialCurve, deltaX * sensitivity);
+    setRowCurveConfig(widget, name, config, { commit: false });
+    notifyCurveValues(widget?.node, name, config);
+    if (updateWidget && widget.callback) widget.callback(widget.value);
+    return undefined;
+  }
+
   // Calculate the new strength value based on movement
   // Moving right increases, moving left decreases
   let newStrength = Number(initialStrength) + (deltaX * sensitivity);
-  
+
   // Limit the strength to reasonable bounds (now between -10 and 10)
   newStrength = Math.max(-10, Math.min(10, newStrength));
   newStrength = Number(newStrength.toFixed(2));
-  
-  // Update the lora data
-  const lorasData = parseLoraValue(widget.value);
-  const loraIndex = lorasData.findIndex(l => l.name === name);
-  
+
   if (loraIndex >= 0) {
     // Update the appropriate strength property based on isClipStrength flag
     if (isClipStrength) {
@@ -36,18 +46,18 @@ export function handleStrengthDrag(name, initialStrength, initialX, event, widge
       // Sync clipStrength if collapsed
       syncClipStrengthIfCollapsed(lorasData[loraIndex]);
     }
-    
+
     // Always write back to widget.value to persist the mutation.
     // During drag (updateWidget=false), setValue skips renderLoras via __dragActive flag,
     // so the DOM survives and pointer capture is preserved.
     widget.value = formatLoraValue(lorasData);
-    
+
     // Only fire callback on the final commit, not during drag
     if (updateWidget && widget.callback) {
       widget.callback(widget.value);
     }
   }
-  
+
   return newStrength;
 }
 
@@ -115,6 +125,7 @@ export function initDrag(
   let activePointerId = null;
   let initialX = 0;
   let initialStrength = 0;
+  let initialCurve = null;
   let currentDragElement = null;
   let hasMoved = false;
   const { onDragStart, onDragEnd } = dragCallbacks;
@@ -128,7 +139,8 @@ export function initDrag(
         e.target.closest('.lm-lora-drag-handle') ||
         e.target.closest('.lm-lora-lock-button') ||
         e.target.closest('.lm-lora-expand-button') ||
-        e.target.closest('.lm-lora-info-button')) {
+        e.target.closest('.lm-lora-info-button') ||
+        e.target.closest('.lm-lora-curve-button')) {
       return;
     }
 
@@ -145,6 +157,7 @@ export function initDrag(
     
     initialX = e.clientX;
     initialStrength = isClipStrength ? loraData.clipStrength : loraData.strength;
+    initialCurve = loraData.curve ?? null;
     isDragging = true;
     hasMoved = false;
     activePointerId = e.pointerId;
@@ -189,7 +202,7 @@ export function initDrag(
     }
 
     // Call the strength adjustment function without updating widget.value during drag
-    const newStrength = handleStrengthDrag(name, initialStrength, initialX, e, widget, isClipStrength, false);
+    const newStrength = handleStrengthDrag(name, initialStrength, initialX, e, widget, isClipStrength, false, initialCurve);
     
     // Update strength input directly instead of re-rendering to avoid losing event listeners
     const strengthInput = currentDragElement.querySelector('.lm-lora-strength-input');
@@ -868,6 +881,23 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
     }
   );
 
+  // Strength curve follows a row only on the loader that owns the curve.
+  const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(widget?.node?.comfyClass);
+  const curveEntry = supportsCurve
+    ? parseLoraValue(widget.value).find((entry) => entry.name === loraName)
+    : null;
+  const curveOption = curveEntry ? createMenuItem(
+    rowFollowsCurve(curveEntry.curve) ? 'Keep a steady strength' : 'Follow the strength curve',
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 18C8 18 8 6 14 6s6 12 8 12"></path></svg>',
+    () => {
+      menu.remove();
+      document.removeEventListener('click', closeMenu);
+      if (updateLoraCurve(widget, loraName, !rowFollowsCurve(curveEntry.curve))) {
+        renderFunction?.(widget.value, widget);
+      }
+    }
+  ) : null;
+
   // Save recipe option with bookmark icon
   const saveOption = createMenuItem(
     'Save Recipe',
@@ -999,6 +1029,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
   menu.appendChild(orderSeparator);
   menu.appendChild(copyNotesOption);
   menu.appendChild(copyTriggerWordsOption);
+  if (curveOption) menu.appendChild(curveOption);
   menu.appendChild(separator2);
   menu.appendChild(saveOption);
   menu.appendChild(saveWithWorkflowOption);
