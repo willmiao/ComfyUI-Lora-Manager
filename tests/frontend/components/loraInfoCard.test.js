@@ -229,6 +229,7 @@ describe('LoRA info card', () => {
     await card.loadDetails();
 
     expect(card.activeTab).toBe('curve');
+    expect(Object.keys(card.tabButtons)).toEqual(['overview', 'notes', 'description', 'curve', 'blocks']);
     expect(card.tabButtons.curve.getAttribute('aria-pressed')).toBe('true');
     const switchSelector = 'button[role="switch"][aria-label="Enable strength curve"]';
     const toggle = card.tabContent.querySelector(switchSelector);

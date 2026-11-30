@@ -255,10 +255,9 @@ export class LoraInfoCard {
     const tabs = el("nav", "lm-info-card__tabs");
     tabs.setAttribute("aria-label", "LoRA information sections");
     this.tabButtons = {};
-    const availableTabs = [["overview", "Overview"]];
+    const availableTabs = [["overview", "Overview"], ["notes", "Notes"], ["description", "Description"]];
     if (this.supportsCurve()) availableTabs.push(["curve", "Curve"]);
     if (this.supportsBlockWeights()) availableTabs.push(["blocks", "Blocks"]);
-    availableTabs.push(["notes", "Notes"], ["description", "Description"]);
     if (!availableTabs.some(([id]) => id === this.activeTab)) this.activeTab = "overview";
     for (const [id, label] of availableTabs) {
       const button = el("button", "lm-info-card__tab", label);
