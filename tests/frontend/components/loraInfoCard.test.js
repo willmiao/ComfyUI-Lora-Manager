@@ -99,6 +99,7 @@ describe('LoRA info card', () => {
     window.innerWidth = 1024;
     window.innerHeight = 768;
     vi.clearAllMocks();
+    appMock.canvas = {};
     vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
     apiMocks.fetchLoraDetails.mockResolvedValue({
@@ -300,6 +301,35 @@ describe('LoRA info card', () => {
     );
 
     expect(position).toEqual({ left: 80, top: 60 });
+  });
+
+  it('respects canvas scale within usable limits without rebuilding the editor', async () => {
+    const { LoraInfoCard, getInfoCardCanvasScale } = await import(INFO_CARD_MODULE);
+    expect(getInfoCardCanvasScale({ ds: { scale: 0.2 } })).toBe(0.85);
+    expect(getInfoCardCanvasScale({ ds: { scale: 1.2 } })).toBe(1.2);
+    expect(getInfoCardCanvasScale({ ds: { scale: 2 } })).toBe(1.35);
+    expect(getInfoCardCanvasScale({ ds: { scale: 0 } })).toBe(1);
+
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget: makeWidget({ curve: { enabled: true } }),
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+      initialTab: 'curve',
+    }).open();
+    await card.loadDetails();
+    const editor = card.curveEditor.editor;
+    const renderSpy = vi.spyOn(card, 'renderActiveTab');
+    appMock.canvas = { ds: { scale: 1.25 } };
+    card.followAnchor();
+
+    expect(card.panel.getScale()).toBe(1.25);
+    expect(card.panel.getRect().width).toBe(410);
+    expect(card.panel.getVisualRect().width).toBe(512.5);
+    expect(card.panel.element.style.transform).toBe('scale(1.25)');
+    expect(card.curveEditor.editor).toBe(editor);
+    expect(renderSpy).not.toHaveBeenCalled();
+    card.close();
   });
 
   it('renders trigger words as copy buttons without a Send to prompt action', async () => {

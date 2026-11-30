@@ -98,12 +98,18 @@ export function createFloatingPanel({
     top: Math.max(64, (window.innerHeight - height) / 2),
   });
   let closed = false;
+  let scale = 1;
+  let preferredWidth = finite(rect.width, width);
+  let preferredHeight = finite(rect.height, height);
+  element.style.transformOrigin = "top left";
 
   const clampToViewport = () => {
-    rect.width = Math.max(minWidth, Math.min(finite(rect.width, width), window.innerWidth - 24));
-    rect.height = Math.max(minHeight, Math.min(finite(rect.height, height), window.innerHeight - 24));
-    rect.left = Math.max(12, Math.min(finite(rect.left, 12), window.innerWidth - rect.width - 12));
-    rect.top = Math.max(48, Math.min(finite(rect.top, 48), window.innerHeight - rect.height - 12));
+    const availableWidth = Math.max(1, (window.innerWidth - 24) / scale);
+    const availableHeight = Math.max(1, (window.innerHeight - 24) / scale);
+    rect.width = Math.max(Math.min(minWidth, availableWidth), Math.min(preferredWidth, availableWidth));
+    rect.height = Math.max(Math.min(minHeight, availableHeight), Math.min(preferredHeight, availableHeight));
+    rect.left = Math.max(12, Math.min(finite(rect.left, 12), window.innerWidth - rect.width * scale - 12));
+    rect.top = Math.max(48, Math.min(finite(rect.top, 48), window.innerHeight - rect.height * scale - 12));
     Object.assign(element.style, {
       left: `${Math.round(rect.left)}px`,
       top: `${Math.round(rect.top)}px`,
@@ -130,11 +136,11 @@ export function createFloatingPanel({
   });
 
   resizeGrip.addEventListener("pointerdown", (event) => {
-    const offsetX = event.clientX - (rect.left + rect.width);
-    const offsetY = event.clientY - (rect.top + rect.height);
+    const offsetX = event.clientX - (rect.left + rect.width * scale);
+    const offsetY = event.clientY - (rect.top + rect.height * scale);
     startPointerDrag(resizeGrip, event, (moveEvent) => {
-      rect.width = moveEvent.clientX - offsetX - rect.left;
-      rect.height = moveEvent.clientY - offsetY - rect.top;
+      preferredWidth = (moveEvent.clientX - offsetX - rect.left) / scale;
+      preferredHeight = (moveEvent.clientY - offsetY - rect.top) / scale;
       clampToViewport();
     }, saveRect);
     event.stopPropagation();
@@ -179,7 +185,17 @@ export function createFloatingPanel({
       rect.top = top;
       clampToViewport();
     },
+    setScale(value) {
+      const next = Number(value);
+      scale = Number.isFinite(next) && next > 0 ? next : 1;
+      element.style.transform = `scale(${scale})`;
+      clampToViewport();
+    },
+    getScale() { return scale; },
     getRect() { return { ...rect }; },
+    getVisualRect() {
+      return { ...rect, width: rect.width * scale, height: rect.height * scale };
+    },
     isOpen: () => !closed,
   };
 }

@@ -26,6 +26,8 @@ import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
 
 const PANEL_GAP = 10;
+const MIN_CANVAS_UI_SCALE = 0.85;
+const MAX_CANVAS_UI_SCALE = 1.35;
 const ACTIVE_TAB_KEY = "lm:info-card:active-tab";
 const VALID_TABS = new Set(["overview", "curve", "blocks", "notes", "description"]);
 let activeInfoCard = null;
@@ -67,6 +69,12 @@ export function sanitizeDescriptionHtml(value) {
     }
   });
   return documentNode.body.innerHTML;
+}
+
+export function getInfoCardCanvasScale(canvas) {
+  const rawScale = Number(canvas?.ds?.scale);
+  if (!Number.isFinite(rawScale) || rawScale <= 0) return 1;
+  return Math.min(MAX_CANVAS_UI_SCALE, Math.max(MIN_CANVAS_UI_SCALE, rawScale));
 }
 
 export function computeInfoCardPosition(anchor, panel, viewport, gap = PANEL_GAP, margin = 12) {
@@ -200,17 +208,19 @@ export class LoraInfoCard {
 
   followAnchor() {
     if (!this.panel?.isOpen()) return;
+    const scale = getInfoCardCanvasScale(app.canvas);
+    this.panel.setScale(scale);
     if (!this.userMoved) {
       const anchor = this.anchorRect();
       if (!anchor) {
         this.close();
         return;
       }
-      const panelRect = this.panel.getRect();
+      const panelRect = this.panel.getVisualRect();
       const position = computeInfoCardPosition(anchor, panelRect, {
         width: window.innerWidth,
         height: window.innerHeight,
-      });
+      }, PANEL_GAP * scale);
       this.panel.setPosition(position.left, position.top);
     }
     this.followFrame = requestAnimationFrame(() => this.followAnchor());
