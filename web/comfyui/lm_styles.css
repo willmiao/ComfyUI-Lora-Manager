@@ -3119,8 +3119,8 @@ body.lm-lora-reordering * {
   justify-content: center;
   box-sizing: border-box;
   flex: none;
-  width: 40px;
-  height: 24px;
+  width: 32px;
+  height: 20px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -3133,9 +3133,9 @@ body.lm-lora-reordering * {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  width: 36px;
-  height: 20px;
-  padding: 2px;
+  width: 30px;
+  height: 16px;
+  padding: 1px;
   background: var(--lm-border);
   border: 1px solid transparent;
   border-radius: 999px;
@@ -3145,8 +3145,8 @@ body.lm-lora-reordering * {
 
 .lm-info-card__curve-switch-thumb {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   background: var(--lm-surface);
   border-radius: 50%;
   box-shadow: var(--lm-shadow);
@@ -3154,7 +3154,7 @@ body.lm-lora-reordering * {
 }
 
 .lm-info-card__curve-switch[aria-checked="true"] .lm-info-card__curve-switch-track {
-  background: var(--lm-fg);
+  background: var(--lm-accent);
 }
 
 .lm-info-card__curve-switch[aria-checked="true"] .lm-info-card__curve-switch-thumb {
@@ -3217,8 +3217,8 @@ body.lm-lora-reordering * {
 
 .lm-lora-curve-button--wide {
   box-sizing: border-box;
-  width: 64px;
-  min-width: 64px;
+  width: 50px;
+  min-width: 50px;
   height: 22px;
   padding: 2px 5px;
   font-size: 11px;

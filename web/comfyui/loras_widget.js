@@ -743,12 +743,13 @@ export function addLorasWidget(node, name, opts, callback) {
       });
 
       let curveButton = null;
-      if (supportsCurve && !curveActive) {
+      if (supportsCurve) {
         curveButton = document.createElement("button");
         curveButton.type = "button";
         curveButton.className = "lm-lora-curve-button";
+        curveButton.classList.toggle("is-active", curveActive);
         curveButton.textContent = "∿";
-        curveButton.title = "Edit strength curve";
+        curveButton.title = curveActive ? "Edit strength curve (enabled)" : "Edit strength curve";
         curveButton.setAttribute("aria-label", `Edit strength curve: ${displayName}`);
         curveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
         curveButton.addEventListener("click", openCurve);
@@ -781,7 +782,7 @@ export function addLorasWidget(node, name, opts, callback) {
         const wideCurveButton = document.createElement("button");
         wideCurveButton.type = "button";
         wideCurveButton.className = "lm-lora-curve-button lm-lora-curve-button--wide is-active";
-        wideCurveButton.textContent = "∿ Curve";
+        wideCurveButton.textContent = "Curve";
         wideCurveButton.title = "Model strength follows a curve. Click to edit.";
         wideCurveButton.setAttribute("aria-label", `Edit enabled strength curve: ${displayName}`);
         wideCurveButton.addEventListener("pointerdown", (event) => event.stopPropagation());

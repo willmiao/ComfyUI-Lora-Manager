@@ -349,6 +349,30 @@ describe('addLorasWidget header and strength controls', () => {
     expect(Number(node.widget.value[0].clipStrength)).toBeCloseTo(0.64, 2);
   });
 
+  it('keeps curve and info entry points consistent across active and static rows', async () => {
+    respondWith({ loras: [{ file_name: 'one' }, { file_name: 'two' }] });
+    const node = await mountWidget([
+      { name: 'one', curve: { enabled: true, low: 0, high: 1 } },
+      { name: 'two' },
+    ]);
+    const rows = [...node.container.querySelectorAll('.lm-lora-entry')];
+
+    for (const row of rows) {
+      const actions = [...row.querySelector('.lm-lora-entry-left').children].slice(-2);
+      expect(actions[0].classList.contains('lm-lora-curve-button')).toBe(true);
+      expect(actions[1].classList.contains('lm-lora-info-button')).toBe(true);
+    }
+    expect(rows[0].querySelector('.lm-lora-entry-left .lm-lora-curve-button').classList.contains('is-active')).toBe(true);
+    expect(rows[1].querySelector('.lm-lora-entry-left .lm-lora-curve-button').classList.contains('is-active')).toBe(false);
+
+    const curveValue = rows[0].querySelector('.lm-lora-curve-button--wide');
+    expect(curveValue.textContent).toBe('Curve');
+    expect(curveValue.classList.contains('is-active')).toBe(true);
+    expect(rows[0].querySelector('.lm-lora-model-strength-input').hidden).toBe(true);
+    expect(rows[1].querySelector('.lm-lora-model-strength-input').hidden).toBe(false);
+    expect(rows[0].querySelector('.lm-curve-editor')).toBeNull();
+  });
+
   it('keeps a collapsed LoRA on one unlabeled strength control', async () => {
     respondWith({ loras: [{ file_name: 'one' }] });
     const node = await mountWidget(['one']);
