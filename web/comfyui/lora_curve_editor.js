@@ -13,10 +13,11 @@ import {
 } from "./lora_curve_math.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const EDGE = { left: 46, right: 12, top: 12, bottom: 34 };
+const EDGE = { left: 36, right: 12, top: 12, bottom: 26 };
 const GRAB_RADIUS = 10;
 const SAMPLES = 80;
 const GRID_STEPS = 4;
+const DRAG_THRESHOLD = 3;
 const PRESET_LABELS = {
   flat: "Flat",
   "fade out": "Fade out",
@@ -53,25 +54,72 @@ function createNumberField({ labelText, value, min, max, step, onChange, ariaLab
   input.max = String(max);
   input.step = String(step);
   input.setAttribute("aria-label", ariaLabel || labelText);
+  input.title = "Drag horizontally to adjust · Double-click to type";
+  input.readOnly = true;
   let current = numberOr(value, min);
-  const format = (next) => (step >= 0.1 ? next.toFixed(1) : next.toFixed(2));
+  let disabled = false;
+  let drag = null;
+  const decimals = step >= 0.1 ? 1 : 2;
+  const format = (next) => next.toFixed(decimals);
+  const clamp = (next) => Math.min(max, Math.max(min, Number(next.toFixed(decimals))));
 
   const apply = () => {
     const parsed = Number(input.value);
-    if (input.value.trim() && Number.isFinite(parsed)) {
-      current = Math.min(max, Math.max(min, parsed));
-    }
+    if (input.value.trim() && Number.isFinite(parsed)) current = clamp(parsed);
     input.value = format(current);
     onChange(current);
   };
   input.addEventListener("change", apply);
-  input.addEventListener("blur", () => { input.value = format(current); });
+  input.addEventListener("blur", () => {
+    input.readOnly = true;
+    input.value = format(current);
+  });
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
     if (event.key === "Enter") {
       event.preventDefault();
       input.blur();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      input.value = format(current);
+      input.blur();
     }
+  });
+  input.addEventListener("pointerdown", (event) => {
+    if (disabled || !input.readOnly || event.button !== 0) return;
+    event.preventDefault();
+    drag = { pointerId: event.pointerId, startX: event.clientX, startValue: current, moved: false };
+    try { input.setPointerCapture(event.pointerId); } catch { /* older frontend */ }
+  });
+  input.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    if (!drag.moved && Math.abs(deltaX) < DRAG_THRESHOLD) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      input.classList.add("is-dragging");
+    }
+    current = clamp(drag.startValue + deltaX * step);
+    input.value = format(current);
+    onChange(current, false);
+  });
+  const finishDrag = (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const moved = drag.moved;
+    drag = null;
+    try { input.releasePointerCapture(event.pointerId); } catch { /* already released */ }
+    input.classList.remove("is-dragging");
+    if (moved) onChange(current, true);
+  };
+  input.addEventListener("pointerup", finishDrag);
+  input.addEventListener("pointercancel", finishDrag);
+  input.addEventListener("lostpointercapture", finishDrag);
+  input.addEventListener("dblclick", (event) => {
+    if (disabled) return;
+    event.stopPropagation();
+    input.readOnly = false;
+    input.focus();
+    input.select();
   });
   row.appendChild(suffix ? inputWrap : input);
   if (suffix) {
@@ -88,9 +136,11 @@ function createNumberField({ labelText, value, min, max, step, onChange, ariaLab
       current = numberOr(next, min);
       input.value = format(current);
     },
-    setDisabled(disabled) {
-      input.disabled = disabled;
-      row.classList.toggle("is-disabled", disabled);
+    setDisabled(next) {
+      disabled = next;
+      if (next && document.activeElement === input) input.blur();
+      input.disabled = next;
+      row.classList.toggle("is-disabled", next);
     },
   };
 }
@@ -111,10 +161,17 @@ export function createCurveEditor(options = {}) {
   let disabled = options.disabled === true;
   let baselineStrength = numberOr(options.baselineStrength, 1);
 
+  const changeBound = (which, next, commit) => {
+    if (which === "low") state.low = next;
+    else state.high = next;
+    save(commit);
+  };
+
   const root = el("div", `lm-curve-editor${options.compact ? " lm-curve-editor--compact" : ""}`);
   const abort = new AbortController();
   const { signal } = abort;
 
+  const controls = el("div", "lm-curve-editor__controls");
   const toolbar = el("div", "lm-curve-editor__toolbar");
   const presetLabel = el("label", "lm-curve-editor__preset-label", "Preset");
   const preset = el("select", "lm-curve-editor__preset");
@@ -135,7 +192,22 @@ export function createCurveEditor(options = {}) {
   reset.type = "button";
   reset.title = "Reset to a flat curve at the row's static model strength";
   toolbar.appendChild(reset);
-  root.appendChild(toolbar);
+  controls.appendChild(toolbar);
+
+  const boundsRow = el("div", "lm-curve-editor__bounds");
+  const minField = createNumberField({
+    labelText: "Min", value: state.low, min: -10, max: 10, step: 0.01,
+    ariaLabel: "Minimum curve strength",
+    onChange: (value, commit) => changeBound("low", value, commit),
+  });
+  const maxField = createNumberField({
+    labelText: "Max", value: state.high, min: -10, max: 10, step: 0.01,
+    ariaLabel: "Maximum curve strength",
+    onChange: (value, commit) => changeBound("high", value, commit),
+  });
+  boundsRow.append(minField.row, maxField.row);
+  controls.appendChild(boundsRow);
+  root.appendChild(controls);
 
   const stage = el("div", "lm-curve-editor__stage");
   stage.setAttribute("role", "group");
@@ -144,24 +216,32 @@ export function createCurveEditor(options = {}) {
   stage.appendChild(svg);
   root.appendChild(stage);
 
-  const pointTitle = el("div", "lm-curve-editor__point-title", "Selected point");
+  const pointTitle = el("div", "lm-curve-editor__point-title");
+  pointTitle.appendChild(el("span", "", "Selected point"));
+  const actions = el("div", "lm-curve-editor__actions");
+  const add = el("button", "lm-info-card__secondary lm-info-card__compact-action", "+ Add point");
+  add.type = "button";
+  const remove = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Delete point");
+  remove.type = "button";
+  actions.append(add, remove);
+  pointTitle.appendChild(actions);
   root.appendChild(pointTitle);
   const pointRow = el("div", "lm-curve-editor__point");
   const place = createNumberField({
     labelText: "Position", value: state.points[state.selected][0] * 100,
     min: 0, max: 100, step: 0.1, ariaLabel: "Selected point position in percent", suffix: "%",
-    onChange: (value) => {
+    onChange: (value, commit) => {
       const current = state.points[state.selected];
       if (!current) return;
       state.points = movePoint(state.points, state.selected, value / 100, current[1]);
       state.manual = true;
-      save();
+      save(commit);
     },
   });
   const pointValue = createNumberField({
     labelText: "Strength", value: 1, min: -10, max: 10, step: 0.01,
     ariaLabel: "Selected point model strength",
-    onChange: (value) => {
+    onChange: (value, commit) => {
       const current = state.points[state.selected];
       if (!current) return;
       const actual = state.points.map(([x, y]) => [x, strengthOf(y, state.low, state.high)]);
@@ -172,19 +252,11 @@ export function createCurveEditor(options = {}) {
       const span = state.high - state.low;
       state.points = actual.map(([x, strength]) => [x, span === 0 ? 1 : (strength - state.low) / span]);
       state.manual = true;
-      save();
+      save(commit);
     },
   });
   pointRow.append(place.row, pointValue.row);
   root.appendChild(pointRow);
-
-  const actions = el("div", "lm-curve-editor__actions");
-  const add = el("button", "lm-info-card__secondary lm-info-card__compact-action", "+ Add point");
-  add.type = "button";
-  const remove = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Delete point");
-  remove.type = "button";
-  actions.append(add, remove);
-  root.appendChild(actions);
   root.appendChild(el("div", "lm-curve-editor__hint", "Drag points to adjust · Double-click empty space to add · Right-click a point to remove"));
 
   const geo = () => {
@@ -269,7 +341,7 @@ export function createCurveEditor(options = {}) {
     };
     const highY = box.y(1) + 4;
     const lowY = box.y(0) + 3;
-    const strengthX = EDGE.left - 16;
+    const strengthX = EDGE.left - 18;
     label(state.high.toFixed(2), { x: strengthX, y: highY, "text-anchor": "middle", "font-size": 10 });
     label(state.low.toFixed(2), { x: strengthX, y: lowY, "text-anchor": "middle", "font-size": 10 });
     const strengthY = (highY + lowY) / 2;
@@ -277,7 +349,7 @@ export function createCurveEditor(options = {}) {
       x: strengthX, y: strengthY, "text-anchor": "middle", "font-size": 10,
       transform: `rotate(-90 ${strengthX} ${strengthY})`,
     });
-    const stepsY = box.height - 17;
+    const stepsY = box.height - 9;
     label("0%", { x: box.x(0), y: stepsY, "font-size": 10 });
     label("100%", { x: box.x(1), y: stepsY, "text-anchor": "end", "font-size": 10 });
     label("Sampling progress", {
@@ -303,6 +375,10 @@ export function createCurveEditor(options = {}) {
       }));
     });
 
+    minField.setValue(state.low);
+    minField.setDisabled(disabled);
+    maxField.setValue(state.high);
+    maxField.setDisabled(disabled);
     const point = state.points[state.selected] ?? state.points[0];
     const endpoint = state.selected <= 0 || state.selected >= state.points.length - 1;
     place.setValue(point[0] * 100);
@@ -331,7 +407,7 @@ export function createCurveEditor(options = {}) {
     if (!chosen) return;
     state.points = chosen.points.map((point) => [...point]);
     if (chosen.name === "flat") {
-      state.low = state.high;
+      state.low = 0;
     } else if (state.low === state.high) {
       const peak = state.high || baselineStrength || 1;
       state.low = 0;
@@ -343,7 +419,7 @@ export function createCurveEditor(options = {}) {
   }, { signal });
   reset.addEventListener("click", () => {
     state.points = [[0, 1], [1, 1]];
-    state.low = baselineStrength;
+    state.low = 0;
     state.high = baselineStrength;
     state.selected = 0;
     state.manual = false;

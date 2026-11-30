@@ -240,7 +240,7 @@ describe('LoRA info card', () => {
     expect(card.tabContent.textContent).toContain('Saved in this workflow');
 
     toggle.click();
-    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0.5, high: 0.5 });
+    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0, high: 0.5 });
     expect(widget.value[0].strength).toBe('0.50');
     expect(widget.value[0].clipStrength).toBe('0.20');
     expect(card.tabContent.querySelector(switchSelector).getAttribute('aria-checked')).toBe('true');

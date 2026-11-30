@@ -68,7 +68,7 @@ export function updateLoraCurve(widget, loraName, enabled, options = {}) {
   const initial = enabled && !current.enabled && !hasSavedShape
     ? {
         points: [[0, 1], [1, 1]],
-        low: Number.isFinite(strength) ? strength : 1,
+        low: 0,
         high: Number.isFinite(strength) ? strength : 1,
       }
     : {};

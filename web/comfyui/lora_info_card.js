@@ -154,7 +154,7 @@ export class LoraInfoCard {
       context: this.loraName,
       className: "lm-info-card",
       width: 410,
-      height: 640,
+      height: 680,
       minWidth: 340,
       minHeight: 380,
       onClose: () => {
