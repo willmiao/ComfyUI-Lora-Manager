@@ -57,6 +57,19 @@ describe("row curve config", () => {
     expect(widget.value[0].curve.low).toBe(0.25);
   });
 
+  it("honors non-commit updates during a curve drag", () => {
+    const widget = {
+      value: [{ name: "Style", curve: { enabled: true } }],
+      callback: vi.fn(),
+    };
+    setRowCurveConfig(widget, "Style", { low: 0.25 }, { commit: false });
+    expect(widget.value[0].curve.low).toBe(0.25);
+    expect(widget.callback).not.toHaveBeenCalled();
+
+    setRowCurveConfig(widget, "Style", { low: 0.5 });
+    expect(widget.callback).toHaveBeenCalledOnce();
+  });
+
   it("starts with a flat curve at the current model strength without changing CLIP", () => {
     const widget = {
       value: [{ name: "Style", strength: "0.30", clipStrength: "0.20", curve: { enabled: false } }],

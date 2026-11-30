@@ -5,6 +5,7 @@ import pytest
 
 from py.nodes.lora_loader import LoraLoaderLM, _row_curve_schedule
 from py.nodes.lora_stacker import LoraStackerLM
+from py.utils import lora_curve as lora_curve_module
 from py.utils.lora_curve import build_schedule, keyframe_plan, schedule_from_row_config
 
 
@@ -99,6 +100,37 @@ def test_flat_curve_scales_only_its_row(monkeypatch, low, high, expected):
     assert strengths == [(expected, 0.3), (0.25, 0.25)]
 
 
+def test_legacy_boolean_curve_keeps_row_strength(monkeypatch):
+    loader = LoraLoaderLM()
+    monkeypatch.setattr(
+        "py.nodes.lora_loader.get_lora_info_absolute",
+        lambda name: (f"/abs/{name}.safetensors", []),
+    )
+    monkeypatch.setattr("comfy.utils.load_torch_file", lambda path, safe_load=True: {})
+    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_enabled", lambda: False)
+    strengths = []
+    monkeypatch.setattr(
+        "comfy.sd.load_lora_for_models",
+        lambda model, clip, lora, model_strength, clip_strength: (
+            strengths.append((model_strength, clip_strength)) or (model, clip)
+        ),
+    )
+
+    loader.load_loras(
+        _Model(),
+        "",
+        loras={"__value__": [{
+            "active": True,
+            "name": "legacy",
+            "strength": 0.3,
+            "clipStrength": 0.2,
+            "curve": True,
+        }]},
+    )
+
+    assert strengths == [(0.3, 0.2)]
+
+
 def test_two_rows_get_independent_wrappers(monkeypatch):
     model = _Model()
     monkeypatch.setitem(sys.modules, "comfy.patcher_extension", types.SimpleNamespace(
@@ -144,6 +176,99 @@ def test_two_rows_get_independent_wrappers(monkeypatch):
     # The saved static strengths (0.8 / 0.5) are hidden and not used.
     assert model_strengths == [1.0, 1.0]
     assert sorted(model.wrappers) == ["lm_lora_curve_0", "lm_lora_curve_1"]
+
+
+def test_sliced_adapter_uses_curve_bypass(monkeypatch):
+    import torch
+
+    class AdapterBase:
+        def __init__(self):
+            self.multiplier = 1.0
+
+        def h(self, x, base_out):
+            return torch.full((1, 2), self.multiplier, dtype=x.dtype)
+
+        def g(self, value):
+            return value
+
+        def bypass_forward(self, original, x, *args, **kwargs):
+            return self.g(original(x, *args, **kwargs) + self.h(x, None))
+
+    class Adapter(AdapterBase):
+        pass
+
+    class BypassForwardHook:
+        def __init__(self, module, adapter, multiplier=1.0):
+            self.module = module
+            self.adapter = adapter
+            self.multiplier = multiplier
+            self.adapter.multiplier = multiplier
+            self.original_forward = None
+
+        def inject(self):
+            self.original_forward = self.module.forward
+            self.module.forward = self._bypass_forward
+
+        def eject(self):
+            self.module.forward = self.original_forward
+            self.original_forward = None
+
+        def _bypass_forward(self, x, *args, **kwargs):
+            base_out = self.original_forward(x, *args, **kwargs)
+            return self.adapter.g(base_out + self.adapter.h(x, base_out))
+
+    class Injection:
+        def __init__(self, inject, eject):
+            self.inject = inject
+            self.eject = eject
+
+    adapter = Adapter()
+    fake_lora = types.SimpleNamespace(
+        model_lora_keys_unet=lambda model, key_map: key_map,
+        load_lora=lambda converted, key_map, log_missing=False: {
+            ("fused.weight", (0, 2, 2)): adapter,
+        },
+    )
+    monkeypatch.setattr("comfy.lora", fake_lora, raising=False)
+    monkeypatch.setattr("comfy.lora_convert", types.SimpleNamespace(convert_lora=lambda value: value), raising=False)
+    fake_bypass = types.SimpleNamespace(BypassForwardHook=BypassForwardHook)
+    fake_weight_adapter = types.SimpleNamespace(
+        WeightAdapterBase=AdapterBase,
+        bypass=fake_bypass,
+        __path__=[],
+    )
+    monkeypatch.setattr("comfy.weight_adapter", fake_weight_adapter, raising=False)
+    monkeypatch.setitem(sys.modules, "comfy.weight_adapter", fake_weight_adapter)
+    monkeypatch.setitem(sys.modules, "comfy.weight_adapter.bypass", fake_bypass)
+    monkeypatch.setattr("comfy.patcher_extension", types.SimpleNamespace(
+        PatcherInjection=Injection,
+    ), raising=False)
+    monkeypatch.setitem(sys.modules, "comfy.patcher_extension", types.SimpleNamespace(
+        PatcherInjection=Injection,
+    ))
+    monkeypatch.setattr(lora_curve_module, "_CURVE_HOOK", None)
+
+    module = types.SimpleNamespace(weight=object())
+    module.forward = lambda x: torch.zeros((1, 6), dtype=x.dtype)
+    container = types.SimpleNamespace(
+        state_dict=lambda: {"fused.weight": object()},
+        get_submodule=lambda layer: module,
+    )
+    model = types.SimpleNamespace(model=container, injections={})
+    model.clone = lambda: model
+    model.add_patches = lambda patches, strength: None
+    model.set_injections = lambda key, injections: model.injections.__setitem__(key, injections)
+    follower = types.SimpleNamespace(rows=[])
+
+    model, _, hook_count = lora_curve_module.apply_curve_lora(
+        model, None, {}, 0.75, 0.2, follower,
+    )
+
+    assert hook_count == 1
+    assert follower.rows == [(0.75, adapter)]
+    model.injections["lm_lora_curve_0"][0].inject(model)
+    output = module.forward(torch.zeros((1, 6)))
+    assert output.tolist() == [[0.0, 0.0, 0.75, 0.75, 0.0, 0.0]]
 
 
 def test_stacker_carries_row_curve_as_fourth_element(monkeypatch):

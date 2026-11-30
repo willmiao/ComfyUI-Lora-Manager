@@ -255,10 +255,20 @@ def _curve_hook_class():
         class CurveHook(bypass.BypassForwardHook):
             active = False
 
+            def __init__(self, module, adapter, multiplier=1.0, offset=None):
+                super().__init__(module, adapter, multiplier=multiplier)
+                self.offset = offset
+
             def _bypass_forward(self, x, *args, **kwargs):
                 if not self.active:
                     return self.original_forward(x, *args, **kwargs)
-                return super()._bypass_forward(x, *args, **kwargs)
+                if self.offset is None:
+                    return super()._bypass_forward(x, *args, **kwargs)
+                base_out = self.original_forward(x, *args, **kwargs)
+                sliced_out = self.adapter.h(x, base_out)
+                result = base_out.clone()
+                result.narrow(self.offset[0] + 1, self.offset[1], self.offset[2]).add_(sliced_out)
+                return self.adapter.g(result)
 
             def put_on(self):
                 if self.original_forward is None:
@@ -313,17 +323,38 @@ def apply_curve_lora(model, clip, lora, strength_model, strength_clip, follower,
         ratio = ratio_for(key)
         if ratio == 0.0:
             continue
-        if (isinstance(part, comfy.weight_adapter.WeightAdapterBase)
-                and isinstance(key, str) and key in model_keys):
-            layer = key[:-len(".weight")] if key.endswith(".weight") else key
-            try:
-                module = model.model.get_submodule(layer)
-            except AttributeError:
-                module = None
-            if module is not None and getattr(module, "weight", None) is not None:
-                hooks.append(hook_class(module, part, multiplier=strength_model * ratio))
-                adapters.append((strength_model * ratio, part))
-                continue
+        if isinstance(part, comfy.weight_adapter.WeightAdapterBase):
+            target_key = key[0] if isinstance(key, tuple) else key
+            offset = key[1] if isinstance(key, tuple) and len(key) > 1 else None
+            function = key[2] if isinstance(key, tuple) and len(key) > 2 else None
+            if offset is not None:
+                if not isinstance(offset, tuple) or len(offset) != 3 or offset[0] != 0:
+                    raise ValueError(
+                        f"Strength curves only support output-channel slices for LoRA targets: {target_key}"
+                    )
+                adapter_type = type(part)
+                base_type = comfy.weight_adapter.WeightAdapterBase
+                if (function is not None
+                        or adapter_type.bypass_forward is not base_type.bypass_forward
+                        or adapter_type.g is not base_type.g):
+                    raise ValueError(
+                        f"Strength curves do not support this sliced LoRA adapter target: {target_key}"
+                    )
+            if isinstance(target_key, str) and target_key in model_keys:
+                layer = target_key[:-len(".weight")] if target_key.endswith(".weight") else target_key
+                try:
+                    module = model.model.get_submodule(layer)
+                except AttributeError:
+                    module = None
+                if module is not None and getattr(module, "weight", None) is not None:
+                    hooks.append(hook_class(
+                        module,
+                        part,
+                        multiplier=strength_model * ratio,
+                        offset=offset,
+                    ))
+                    adapters.append((strength_model * ratio, part))
+                    continue
         steady_by_ratio.setdefault(ratio, {})[key] = part
 
     model = model.clone()

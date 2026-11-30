@@ -184,7 +184,9 @@ def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
             curves.append(None)
             continue
         plan = keyframe_plan(schedule)
-        if len(plan) == 1:
+        if entry.get("curve") is True:
+            curves.append((entry["model_strength"], None))
+        elif len(plan) == 1:
             # A flat curve replaces the static strength: the row's saved
             # model strength is hidden in the UI and no longer applied.
             curves.append((plan[0][1], None))

@@ -84,5 +84,5 @@ export function setRowCurveConfig(widget, loraName, patch, options = {}) {
   const { loras, index } = findIndex(widget, loraName);
   if (index < 0) return false;
   const current = normalizeCurveConfig(loras[index].curve);
-  return writeCurve(widget, loraName, { ...current, ...patch, enabled: true }, {}, options);
+  return writeCurve(widget, loraName, { ...current, ...patch, enabled: true }, options);
 }
