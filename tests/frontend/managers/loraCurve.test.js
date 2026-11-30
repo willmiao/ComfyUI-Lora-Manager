@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { curveValues, parsePoints, presetOf, strengthOf } from "../../../web/comfyui/lora_curve_math.js";
 import { mergeLoras } from "../../../web/comfyui/utils.js";
-import { normalizeCurveConfig, setRowCurveConfig, shiftCurveConfig, updateLoraCurve } from "../../../web/comfyui/lora_curve_row.js";
+import { normalizeCurveConfig, scaleCurveConfig, setRowCurveConfig, updateLoraCurve } from "../../../web/comfyui/lora_curve_row.js";
 import { createCurveEditor } from "../../../web/comfyui/lora_curve_editor.js";
 
 
@@ -57,15 +57,25 @@ describe("row curve config", () => {
     expect(widget.value[0].curve.low).toBe(0.25);
   });
 
-  it("resets model and CLIP strength when the curve is enabled", () => {
+  it("starts with a flat curve at the current model strength without changing CLIP", () => {
     const widget = {
       value: [{ name: "Style", strength: "0.30", clipStrength: "0.20", curve: { enabled: false } }],
       callback: vi.fn(),
     };
     updateLoraCurve(widget, "Style", true);
-    expect(widget.value[0].strength).toBe("1.00");
-    expect(widget.value[0].clipStrength).toBe("1.00");
-    expect(widget.value[0].curve.enabled).toBe(true);
+    expect(widget.value[0].strength).toBe("0.30");
+    expect(widget.value[0].clipStrength).toBe("0.20");
+    expect(widget.value[0].curve).toMatchObject({
+      enabled: true,
+      points: [[0, 1], [1, 1]],
+      low: 0.3,
+      high: 0.3,
+    });
+
+    updateLoraCurve(widget, "Style", false);
+    expect(widget.value[0].strength).toBe("0.30");
+    expect(widget.value[0].clipStrength).toBe("0.20");
+    expect(widget.value[0].curve.enabled).toBe(false);
   });
 
   it("keeps points saved as JSON text when reading a row config", () => {
@@ -73,18 +83,15 @@ describe("row curve config", () => {
       enabled: true, points: "[[0,1],[0.5,0.2],[1,0]]", low: 0, high: 1,
     });
     expect(config.points).toEqual([[0, 1], [0.5, 0.2], [1, 0]]);
-    const shifted = shiftCurveConfig(config, 0.05);
-    expect(shifted.points[1][1]).toBeCloseTo(0.25, 4);
-    expect(shifted.points[2][1]).toBeCloseTo(0.05, 4);
   });
 
-  it("shifts all points and stretches a bound when they hit it", () => {
-    const shifted = shiftCurveConfig(
-      { enabled: true, points: [[0, 1], [1, 0]], low: 0, high: 1 }, 0.1
+  it("scales the complete curve without changing its shape", () => {
+    const scaled = scaleCurveConfig(
+      { enabled: true, points: [[0, 1], [1, 0]], low: 0.2, high: 0.8 }, 0.5
     );
-    expect(shifted.points[0][1]).toBe(1);
-    expect(shifted.points[1][1]).toBeCloseTo(0.1, 4);
-    expect(shifted.high).toBeCloseTo(1.1, 4);
+    expect(scaled.points).toEqual([[0, 1], [1, 0]]);
+    expect(scaled.low).toBeCloseTo(0.1, 4);
+    expect(scaled.high).toBeCloseTo(0.4, 4);
   });
 
   it("keeps saved points when the row toggle is switched", () => {
@@ -116,79 +123,79 @@ describe("LORAS text sync", () => {
 
 
 describe("curve editor controls", () => {
-  const rollerFor = (editor, name) => [...editor.root.querySelectorAll(".lm-curve-editor__roller")]
-    .find((row) => row.querySelector(".lm-curve-editor__roller-label")?.textContent === name);
+  const fieldFor = (editor, label) => [...editor.root.querySelectorAll(".lm-curve-editor__field")]
+    .find((row) => row.querySelector(".lm-curve-editor__field-label")?.textContent === label);
 
-  it("cycles presets with a button and marks manual edits as Custom", () => {
+  it("selects presets from a menu and marks direct point edits as Custom", () => {
     const changes = [];
     const editor = createCurveEditor({
       points: "[[0, 1], [1, 1]]",
+      low: 0.5,
+      high: 0.5,
       onChange: (config) => changes.push(config),
     });
-    const button = editor.root.querySelector(".lm-curve-editor__preset");
-    expect(button.tagName).toBe("BUTTON");
-    expect(button.textContent).toBe("flat");
+    const select = editor.root.querySelector(".lm-curve-editor__preset");
+    expect(select.tagName).toBe("SELECT");
+    expect(select.value).toBe("flat");
 
-    button.click();
-    expect(button.textContent).toBe("fade out");
-    expect(changes.at(-1).preset).toBe("fade out");
+    select.value = "fade out";
+    select.dispatchEvent(new Event("change"));
+    expect(changes.at(-1)).toMatchObject({ preset: "fade out", low: 0, high: 0.5 });
 
-    const bottom = rollerFor(editor, "Bottom");
-    bottom.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, pointerId: 3 }));
-    bottom.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 110, pointerId: 3 }));
-    bottom.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 3 }));
-    expect(button.textContent).toBe("Custom");
-    expect(changes.at(-1).low).toBeCloseTo(0.1, 2);
+    const strength = fieldFor(editor, "Strength").querySelector("input");
+    expect(strength.readOnly).toBe(false);
+    strength.value = "0.25";
+    strength.dispatchEvent(new Event("change"));
+    expect(select.value).toBe("custom");
+    expect(changes.at(-1).high).toBeCloseTo(0.25, 2);
     editor.destroy();
   });
 
-  it("enters typed mode on two quick pointer presses", () => {
+  it("supports direct numeric input and explicit add/delete actions", () => {
     const editor = createCurveEditor({ points: "[[0, 1], [1, 0]]" });
-    const bottom = rollerFor(editor, "Bottom");
-    const input = bottom.querySelector("input");
-    expect(input.readOnly).toBe(true);
+    const position = fieldFor(editor, "Position").querySelector("input");
+    const suffix = fieldFor(editor, "Position").querySelector(".lm-curve-editor__suffix");
+    expect(position.type).toBe("number");
+    expect(position.disabled).toBe(true);
+    expect(suffix.textContent).toBe("%");
 
-    input.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, pointerId: 11 }));
-    bottom.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 11 }));
-    input.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, pointerId: 12 }));
-    expect(input.readOnly).toBe(false);
+    const add = [...editor.root.querySelectorAll("button")].find((button) => button.textContent === "+ Add point");
+    const remove = [...editor.root.querySelectorAll("button")].find((button) => button.textContent === "Delete point");
+    expect(remove.disabled).toBe(true);
+    add.click();
+    expect(editor.config().points).toBe("[[0,1],[0.5,0.5],[1,0]]");
+    expect(position.disabled).toBe(false);
+    expect(remove.disabled).toBe(false);
+
+    position.value = "60";
+    position.dispatchEvent(new Event("change"));
+    expect(editor.config().points).toBe("[[0,1],[0.6,0.5],[1,0]]");
+    remove.click();
+    expect(editor.config().points).toBe("[[0,1],[1,0]]");
     editor.destroy();
   });
 
-  it("scrubs numeric fields by drag and opens them on double click", () => {
-    const editor = createCurveEditor({ points: "[[0, 1], [1, 0]]", high: 2 });
-    const value = rollerFor(editor, "value");
-    const input = value.querySelector("input");
-    expect(input.readOnly).toBe(true);
-
-    const place = rollerFor(editor, "Point at");
-    const suffix = place.querySelector(".lm-curve-editor__suffix");
-    expect(suffix?.textContent).toBe("%");
-    expect(suffix?.parentElement).toBe(place.querySelector(".lm-curve-editor__input-wrap"));
-
-    const down = new PointerEvent("pointerdown", {
-      bubbles: true, cancelable: true, button: 0, clientX: 100, pointerId: 9,
+  it("resets to the static model strength and commits a graph drag once", () => {
+    const changes = [];
+    const editor = createCurveEditor({
+      points: "[[0, 1], [1, 0]]",
+      low: 0,
+      high: 1,
+      baselineStrength: 0.65,
+      onChange: (config, options) => changes.push({ config, ...options }),
     });
-    value.dispatchEvent(down);
-    value.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9 }));
-    // Suppressing the pointerdown default is what broke double-click editing.
-    expect(down.defaultPrevented).toBe(false);
+    const reset = [...editor.root.querySelectorAll("button")].find((button) => button.textContent === "Reset");
+    reset.click();
+    expect(changes.at(-1).config).toMatchObject({ low: 0.65, high: 0.65, preset: "flat" });
 
-    value.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, pointerId: 4 }));
-    value.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 50, pointerId: 4 }));
-    value.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 4 }));
-    expect(input.value).toBe("1.50");
-
-    input.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    expect(input.readOnly).toBe(false);
-    const keySpy = vi.fn();
-    editor.root.addEventListener("keydown", keySpy);
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "5", bubbles: true }));
-    expect(keySpy).not.toHaveBeenCalled();
-    input.value = "1.25";
-    input.dispatchEvent(new Event("blur"));
-    expect(input.readOnly).toBe(true);
-    expect(Number(input.value)).toBeCloseTo(1.25, 2);
+    const stage = editor.root.querySelector(".lm-curve-editor__stage");
+    Object.defineProperties(stage, { clientWidth: { value: 300 }, clientHeight: { value: 180 } });
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 180 });
+    stage.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 46, clientY: 12, pointerId: 4 }));
+    stage.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 46, clientY: 72, pointerId: 4 }));
+    expect(changes.at(-1).commit).toBe(false);
+    stage.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 4 }));
+    expect(changes.filter((change) => change.commit)).toHaveLength(2);
     editor.destroy();
   });
 });

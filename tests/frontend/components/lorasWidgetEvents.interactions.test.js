@@ -231,24 +231,46 @@ describe('LoRA widget drag interactions', () => {
     expect(selectLora).not.toHaveBeenCalled();
   });
 
-  it('scrubs every curve point when dragging a row in curve mode', async () => {
-    const { handleStrengthDrag } = await import(EVENTS_MODULE);
+  it('does not change a curve through the row strength drag gesture', async () => {
+    const { initDrag } = await import(EVENTS_MODULE);
     const curve = { enabled: true, points: "[[0,1],[1,0]]", low: 0, high: 1 };
     const widget = {
-      value: [{ name: 'A', strength: '1.00', clipStrength: '1.00', curve }],
+      value: [{ name: 'A', strength: '0.80', clipStrength: '0.40', curve }],
       callback: vi.fn(),
     };
+    const dragEl = document.createElement('div');
+    dragEl.className = 'lm-lora-entry';
+    document.body.appendChild(dragEl);
+    const onDragStart = vi.fn();
+    initDrag(dragEl, 'A', widget, false, { hide: vi.fn() }, vi.fn(), { onDragStart });
 
-    const result = handleStrengthDrag(
-      'A', '1.00', 100, { clientX: 200 }, widget, false, true, curve
-    );
+    dragEl.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: 100, pointerId: 6,
+    }));
+    dragEl.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, clientX: 200, pointerId: 6,
+    }));
+    dragEl.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 6 }));
 
-    expect(result).toBeUndefined();
-    expect(widget.value[0].strength).toBe('1.00');
-    expect(widget.value[0].curve.points[0][1]).toBe(1);
-    expect(widget.value[0].curve.points[1][1]).toBeCloseTo(0.1, 4);
-    expect(widget.value[0].curve.high).toBeCloseTo(1.1, 4);
-    expect(widget.callback).toHaveBeenCalledOnce();
+    expect(widget.value[0]).toMatchObject({ strength: '0.80', clipStrength: '0.40', curve });
+    expect(widget.__dragActive).toBeFalsy();
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(widget.callback).not.toHaveBeenCalled();
+  });
+
+  it('scales enabled curves during a proportional header drag', async () => {
+    const { handleAllStrengthsDrag } = await import(EVENTS_MODULE);
+    const curve = { enabled: true, points: "[[0,1],[1,0]]", low: 0.2, high: 0.8 };
+    const widget = {
+      value: [{ name: 'A', strength: 0.8, clipStrength: 0.4, curve }],
+      callback: vi.fn(),
+    };
+    const initialStrengths = [{ modelStrength: 0.8, clipStrength: 0.4, curve }];
+
+    handleAllStrengthsDrag(initialStrengths, 100, { clientX: 200 }, widget);
+
+    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0.21, high: 0.84 });
+    expect(widget.value[0].curve.points).toEqual([[0, 1], [1, 0]]);
   });
 
   it('does not start a strength drag from the curve toggle', async () => {

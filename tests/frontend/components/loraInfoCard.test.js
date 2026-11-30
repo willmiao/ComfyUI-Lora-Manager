@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CURVE_CHANGED } from '../../../web/comfyui/lora_curve_row.js';
 
 const {
   APP_MODULE,
@@ -217,7 +216,40 @@ describe('LoRA info card', () => {
     card.close();
   });
 
-  it('toggles the row curve from the Current row section', async () => {
+  it('opens the Curve tab directly and enables a flat curve without changing strengths', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget({ expanded: true, clipStrength: '0.20' });
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+      initialTab: 'curve',
+    }).open();
+    await card.loadDetails();
+
+    expect(card.activeTab).toBe('curve');
+    expect(card.tabButtons.curve.getAttribute('aria-pressed')).toBe('true');
+    const checkbox = card.tabContent.querySelector('input[aria-label="Enable strength curve"]');
+    expect(checkbox.checked).toBe(false);
+    expect(card.tabContent.querySelector('.lm-curve-editor').classList.contains('is-disabled')).toBe(true);
+    expect(card.tabContent.textContent).toContain('CLIP strength remains fixed at 0.20');
+    expect(card.tabContent.textContent).toContain('Saved in this workflow');
+
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0.5, high: 0.5 });
+    expect(widget.value[0].strength).toBe('0.50');
+    expect(widget.value[0].clipStrength).toBe('0.20');
+    expect(widget.callback).toHaveBeenCalledOnce();
+    expect(card.tabContent.querySelector('input[aria-label="Enable strength curve"]').checked).toBe(true);
+
+    card.tabButtons.overview.click();
+    expect(card.tabContent.querySelector('.lm-info-card__curve-summary').textContent).toBe('∿ Curve');
+    card.close();
+  });
+
+  it('opens the Curve tab from Overview without enabling it', async () => {
     const { LoraInfoCard } = await import(INFO_CARD_MODULE);
     const widget = makeWidget();
     const card = new LoraInfoCard({
@@ -225,43 +257,14 @@ describe('LoRA info card', () => {
       widget,
       loraName: 'astral',
       anchorElement: makeAnchor(),
+      initialTab: 'overview',
     }).open();
     await card.loadDetails();
 
-    const button = card.tabContent.querySelector('.lm-info-card__curve-toggle');
-    expect(button.textContent).toBe('Curve: off');
-
-    const nodeSpy = vi.fn();
-    document.addEventListener(CURVE_CHANGED, nodeSpy);
-    button.click();
-    document.removeEventListener(CURVE_CHANGED, nodeSpy);
-    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0, high: 1 });
-    expect(widget.value[0].strength).toBe('1.00');
-    expect(widget.value[0].clipStrength).toBe('1.00');
-    expect(button.textContent).toBe('Curve: on');
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(nodeSpy).toHaveBeenCalledWith(expect.objectContaining({
-      detail: expect.objectContaining({ nodeId: 1, loraName: 'astral', enabled: true }),
-    }));
-    card.close();
-  });
-
-  it('reflects a curve toggle made on the node row immediately', async () => {
-    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
-    const card = new LoraInfoCard({
-      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
-      widget: makeWidget(),
-      loraName: 'astral',
-      anchorElement: makeAnchor(),
-    }).open();
-    await card.loadDetails();
-
-    const button = card.tabContent.querySelector('.lm-info-card__curve-toggle');
-    expect(button.textContent).toBe('Curve: off');
-    document.dispatchEvent(new CustomEvent(CURVE_CHANGED, {
-      detail: { nodeId: 1, loraName: 'astral', enabled: true },
-    }));
-    expect(button.textContent).toBe('Curve: on');
+    card.tabContent.querySelector('.lm-info-card__curve-edit').click();
+    expect(card.activeTab).toBe('curve');
+    expect(widget.value[0].curve).toBeUndefined();
+    expect(widget.callback).not.toHaveBeenCalled();
     card.close();
   });
 

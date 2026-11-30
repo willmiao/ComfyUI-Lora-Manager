@@ -2,10 +2,10 @@ import { api } from "../../scripts/api.js";
 import { app } from "../../scripts/app.js";
 import { createMenuItem, createDropIndicator } from "./loras_widget_components.js";
 import { parseLoraValue, formatLoraValue, syncClipStrengthIfCollapsed, saveRecipeDirectly, copyToClipboard, showToast, moveLoraByDirection, getDropTargetIndex, getLoraStrengthRange, applyStrengthRangeCue } from "./loras_widget_utils.js";
-import { notifyCurveValues, rowFollowsCurve, setRowCurveConfig, shiftCurveConfig, updateLoraCurve } from "./lora_curve_row.js";
+import { rowFollowsCurve, scaleCurveConfig } from "./lora_curve_row.js";
 
 // Function to handle strength adjustment via dragging
-export function handleStrengthDrag(name, initialStrength, initialX, event, widget, isClipStrength = false, updateWidget = true, initialCurve = null) {
+export function handleStrengthDrag(name, initialStrength, initialX, event, widget, isClipStrength = false, updateWidget = true) {
   // Calculate drag sensitivity (how much the strength changes per pixel)
   // Using 0.01 per 10 pixels of movement
   const sensitivity = 0.001;
@@ -18,16 +18,6 @@ export function handleStrengthDrag(name, initialStrength, initialX, event, widge
 
   const lorasData = parseLoraValue(widget.value);
   const loraIndex = lorasData.findIndex(l => l.name === name);
-
-  // While a row follows its curve, the row drag scrubs the whole curve instead
-  // of the static strength. Points that reach a bound stretch high/low.
-  if (loraIndex >= 0 && !isClipStrength && rowFollowsCurve(initialCurve)) {
-    const config = shiftCurveConfig(initialCurve, deltaX * sensitivity);
-    setRowCurveConfig(widget, name, config, { commit: false });
-    notifyCurveValues(widget?.node, name, config);
-    if (updateWidget && widget.callback) widget.callback(widget.value);
-    return undefined;
-  }
 
   // Calculate the new strength value based on movement
   // Moving right increases, moving left decreases
@@ -87,7 +77,12 @@ export function handleAllStrengthsDrag(initialStrengths, initialX, event, widget
     // Get initial strengths for this LoRA
     const initialModelStrength = initialStrengths[index].modelStrength;
     const initialClipStrength = initialStrengths[index].clipStrength;
-    
+    const initialCurve = initialStrengths[index].curve;
+
+    if (rowFollowsCurve(initialCurve)) {
+      lorasData[index].curve = scaleCurveConfig(initialCurve, limitedFactor);
+    }
+
     // Apply the adjustment factor to both strengths
     let newModelStrength = (initialModelStrength * limitedFactor).toFixed(2);
     let newClipStrength = (initialClipStrength * limitedFactor).toFixed(2);
@@ -125,7 +120,6 @@ export function initDrag(
   let activePointerId = null;
   let initialX = 0;
   let initialStrength = 0;
-  let initialCurve = null;
   let currentDragElement = null;
   let hasMoved = false;
   const { onDragStart, onDragEnd } = dragCallbacks;
@@ -154,10 +148,10 @@ export function initDrag(
     const loraData = lorasData.find(l => l.name === name);
     
     if (!loraData) return;
-    
+    if (!isClipStrength && rowFollowsCurve(loraData.curve)) return;
+
     initialX = e.clientX;
     initialStrength = isClipStrength ? loraData.clipStrength : loraData.strength;
-    initialCurve = loraData.curve ?? null;
     isDragging = true;
     hasMoved = false;
     activePointerId = e.pointerId;
@@ -202,7 +196,7 @@ export function initDrag(
     }
 
     // Call the strength adjustment function without updating widget.value during drag
-    const newStrength = handleStrengthDrag(name, initialStrength, initialX, e, widget, isClipStrength, false, initialCurve);
+    const newStrength = handleStrengthDrag(name, initialStrength, initialX, e, widget, isClipStrength, false);
     
     // Update strength input directly instead of re-rendering to avoid losing event listeners
     const strengthInput = currentDragElement.querySelector('.lm-lora-strength-input');
@@ -302,7 +296,8 @@ export function initHeaderDrag(headerEl, widget, renderFunction) {
     const lorasData = parseLoraValue(widget.value);
     initialStrengths = lorasData.map(lora => ({
       modelStrength: Number(lora.strength),
-      clipStrength: Number(lora.clipStrength)
+      clipStrength: Number(lora.clipStrength),
+      curve: lora.curve,
     }));
     
     isDragging = true;
@@ -881,20 +876,15 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
     }
   );
 
-  // Strength curve follows a row only on the loader that owns the curve.
   const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(widget?.node?.comfyClass);
-  const curveEntry = supportsCurve
-    ? parseLoraValue(widget.value).find((entry) => entry.name === loraName)
-    : null;
-  const curveOption = curveEntry ? createMenuItem(
-    rowFollowsCurve(curveEntry.curve) ? 'Keep a steady strength' : 'Follow the strength curve',
+  const curveOption = supportsCurve ? createMenuItem(
+    'Edit strength curve…',
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 18C8 18 8 6 14 6s6 12 8 12"></path></svg>',
-    () => {
+    async () => {
       menu.remove();
       document.removeEventListener('click', closeMenu);
-      if (updateLoraCurve(widget, loraName, !rowFollowsCurve(curveEntry.curve))) {
-        renderFunction?.(widget.value, widget);
-      }
+      const { openLoraInfoCard } = await import('./lora_info_card.js');
+      openLoraInfoCard({ node: widget.node, widget, loraName, initialTab: 'curve' });
     }
   ) : null;
 

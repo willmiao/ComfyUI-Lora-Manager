@@ -17,56 +17,15 @@ export function rowFollowsCurve(config) {
   return normalizeCurveConfig(config).enabled;
 }
 
-export const CURVE_CHANGED = "lm:lora-curve-changed";
-export const CURVE_VALUES_CHANGED = "lm:lora-curve-values-changed";
-
-export function notifyCurveChange(node, loraName, enabled) {
-  if (typeof document === "undefined") return;
-  document.dispatchEvent(new CustomEvent(CURVE_CHANGED, {
-    detail: { nodeId: node?.id, loraName, enabled: !!enabled },
-  }));
-}
-
-export function notifyCurveValues(node, loraName, config) {
-  if (typeof document === "undefined") return;
-  document.dispatchEvent(new CustomEvent(CURVE_VALUES_CHANGED, {
-    detail: { nodeId: node?.id, loraName, config },
-  }));
-}
-
-export function onCurveChange(handler) {
-  if (typeof document === "undefined") return () => {};
-  document.addEventListener(CURVE_CHANGED, handler);
-  return () => document.removeEventListener(CURVE_CHANGED, handler);
-}
-
-export function onCurveValues(handler) {
-  if (typeof document === "undefined") return () => {};
-  document.addEventListener(CURVE_VALUES_CHANGED, handler);
-  return () => document.removeEventListener(CURVE_VALUES_CHANGED, handler);
-}
-
 export const nameKey = (name) => String(name || "").replace(/\\/g, "/").replace(/\.[^./]+$/, "");
 
-/** Shift every point by `shift`; points that pass a bound stretch low/high. */
-export function shiftCurveConfig(config, shift) {
+export function scaleCurveConfig(config, factor) {
   const current = normalizeCurveConfig(config);
-  const points = current.points.map(([x, y]) => [x, y]);
-  let overTop = 0;
-  let underBottom = 0;
-  for (const point of points) {
-    const next = point[1] + shift;
-    if (next > 1) overTop = Math.max(overTop, next - 1);
-    if (next < 0) underBottom = Math.min(underBottom, next);
-    point[1] = Math.min(1, Math.max(0, next));
-  }
-  const span = current.high - current.low;
-  const round = (value) => Number(value.toFixed(4));
+  const scale = (value) => Number(Math.max(-10, Math.min(10, value * factor)).toFixed(4));
   return {
     ...current,
-    points,
-    low: round(Math.max(0, current.low + underBottom * span)),
-    high: round(Math.min(10, current.high + overTop * span)),
+    low: scale(current.low),
+    high: scale(current.high),
   };
 }
 
@@ -79,19 +38,20 @@ function findIndex(widget, loraName) {
   return { loras, index };
 }
 
-function writeCurve(widget, loraName, curve, extra = {}, { commit = true } = {}) {
+function writeCurve(widget, loraName, curve, { commit = true, preserveRow = true } = {}) {
   const { loras, index } = findIndex(widget, loraName);
   if (index < 0) return false;
-  loras[index] = { ...loras[index], ...extra, curve };
-  // The LORAS widget's setter re-renders the whole row list. Curve edits must
-  // keep the editor DOM alive (focus, drag, open selects), so suppress that
-  // render the same way strength drags do.
-  const wasRendering = widget.__dragActive;
-  widget.__dragActive = true;
-  try {
+  loras[index] = { ...loras[index], curve };
+  if (!preserveRow) {
     widget.value = loras;
-  } finally {
-    widget.__dragActive = wasRendering;
+  } else {
+    const wasRendering = widget.__dragActive;
+    widget.__dragActive = true;
+    try {
+      widget.value = loras;
+    } finally {
+      widget.__dragActive = wasRendering;
+    }
   }
   if (commit) widget.callback?.(loras);
   return true;
@@ -100,11 +60,24 @@ function writeCurve(widget, loraName, curve, extra = {}, { commit = true } = {})
 export function updateLoraCurve(widget, loraName, enabled, options = {}) {
   const { loras, index } = findIndex(widget, loraName);
   if (index < 0) return false;
-  const current = normalizeCurveConfig(loras[index].curve);
-  // Turning the curve on replaces the static strength: both fields reset to 1
-  // because the curve (not the saved number) now drives model strength.
-  const extra = enabled && !current.enabled ? { strength: "1.00", clipStrength: "1.00" } : {};
-  return writeCurve(widget, loraName, { ...current, enabled: !!enabled }, extra, options);
+  const entry = loras[index];
+  const current = normalizeCurveConfig(entry.curve);
+  const hasSavedShape = typeof entry.curve === "object" && entry.curve !== null
+    && ["points", "low", "high"].some((field) => entry.curve[field] !== undefined);
+  const strength = Number(entry.strength);
+  const initial = enabled && !current.enabled && !hasSavedShape
+    ? {
+        points: [[0, 1], [1, 1]],
+        low: Number.isFinite(strength) ? strength : 1,
+        high: Number.isFinite(strength) ? strength : 1,
+      }
+    : {};
+  return writeCurve(
+    widget,
+    loraName,
+    { ...current, ...initial, enabled: !!enabled },
+    { ...options, preserveRow: false },
+  );
 }
 
 export function setRowCurveConfig(widget, loraName, patch, options = {}) {

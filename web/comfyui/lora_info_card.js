@@ -22,11 +22,12 @@ import {
 } from "./license_icons.js";
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
-import { notifyCurveChange, onCurveChange, rowFollowsCurve, updateLoraCurve } from "./lora_curve_row.js";
+import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
+import { rowFollowsCurve } from "./lora_curve_row.js";
 
 const PANEL_GAP = 10;
 const ACTIVE_TAB_KEY = "lm:info-card:active-tab";
-const VALID_TABS = new Set(["overview", "blocks", "notes", "description"]);
+const VALID_TABS = new Set(["overview", "curve", "blocks", "notes", "description"]);
 let activeInfoCard = null;
 
 function el(tag, className, text) {
@@ -105,17 +106,19 @@ export function updateLoraStrength(widget, loraName, field, rawValue, { commit =
 }
 
 export class LoraInfoCard {
-  constructor({ node, widget, loraName, anchorElement }) {
+  constructor({ node, widget, loraName, anchorElement, initialTab }) {
     this.node = node;
     this.widget = widget;
     this.loraName = loraName;
     this.details = null;
     this.useNewLicenseIcons = true;
-    this.activeTab = "overview";
-    try {
-      const savedTab = localStorage.getItem(ACTIVE_TAB_KEY);
-      if (VALID_TABS.has(savedTab)) this.activeTab = savedTab;
-    } catch { /* default */ }
+    this.activeTab = VALID_TABS.has(initialTab) ? initialTab : "overview";
+    if (!initialTab) {
+      try {
+        const savedTab = localStorage.getItem(ACTIVE_TAB_KEY);
+        if (VALID_TABS.has(savedTab)) this.activeTab = savedTab;
+      } catch { /* default */ }
+    }
     this.followFrame = null;
     this.userMoved = false;
     this.panel = null;
@@ -124,6 +127,7 @@ export class LoraInfoCard {
     this.savingNotes = false;
     this.savingFavorite = false;
     this.blocksEditor = new LoraInfoCardBlocks(this);
+    this.curveEditor = new LoraInfoCardCurve(this);
   }
 
   supportsBlockWeights() {
@@ -146,8 +150,7 @@ export class LoraInfoCard {
       minWidth: 340,
       minHeight: 380,
       onClose: () => {
-        this.unsubscribeCurveChange?.();
-        this.unsubscribeCurveChange = null;
+        this.curveEditor.destroy();
         cancelAnimationFrame(this.followFrame);
         document.removeEventListener("pointerdown", this.onOutsidePointer, true);
         if (activeInfoCard === this) activeInfoCard = null;
@@ -155,16 +158,12 @@ export class LoraInfoCard {
       onDragStart: () => { this.userMoved = true; },
     });
     this.onOutsidePointer = (event) => {
-      if (!this.panel.element.contains(event.target) && !event.target.closest?.(".lm-lora-info-button")) {
+      if (!this.panel.element.contains(event.target)
+          && !event.target.closest?.(".lm-lora-info-button, .lm-lora-curve-button")) {
         this.close();
       }
     };
     setTimeout(() => document.addEventListener("pointerdown", this.onOutsidePointer, true), 0);
-    this.unsubscribeCurveChange = onCurveChange((event) => {
-      const detail = event.detail || {};
-      if (detail.nodeId !== this.node?.id || detail.loraName !== this.loraName) return;
-      this.curvePaint?.(detail.enabled);
-    });
     this.buildLoading();
     this.followAnchor();
     this.loadDetails();
@@ -257,6 +256,7 @@ export class LoraInfoCard {
     tabs.setAttribute("aria-label", "LoRA information sections");
     this.tabButtons = {};
     const availableTabs = [["overview", "Overview"]];
+    if (this.supportsCurve()) availableTabs.push(["curve", "Curve"]);
     if (this.supportsBlockWeights()) availableTabs.push(["blocks", "Blocks"]);
     availableTabs.push(["notes", "Notes"], ["description", "Description"]);
     if (!availableTabs.some(([id]) => id === this.activeTab)) this.activeTab = "overview";
@@ -281,7 +281,9 @@ export class LoraInfoCard {
   }
 
   setActiveTab(tab) {
-    if (!VALID_TABS.has(tab) || (tab === "blocks" && !this.supportsBlockWeights())) return;
+    if (!VALID_TABS.has(tab)
+        || (tab === "blocks" && !this.supportsBlockWeights())
+        || (tab === "curve" && !this.supportsCurve())) return;
     this.activeTab = tab;
     try { localStorage.setItem(ACTIVE_TAB_KEY, tab); } catch { /* cosmetic only */ }
     for (const [id, button] of Object.entries(this.tabButtons)) {
@@ -292,12 +294,14 @@ export class LoraInfoCard {
   }
 
   renderActiveTab() {
+    this.curveEditor.destroy();
     this.tabContent.replaceChildren();
     const isNotes = this.activeTab === "notes";
     // Notes owns the full tab height: the textarea grows with the card and
     // the save button stays anchored above the footer.
     this.tabContent.classList.toggle("lm-info-card__tab-content--notes", isNotes);
     if (isNotes) this.renderNotes();
+    else if (this.activeTab === "curve") this.curveEditor.render(this.tabContent);
     else if (this.activeTab === "blocks") this.blocksEditor.render(this.tabContent);
     else if (this.activeTab === "description") this.renderDescription();
     else this.renderOverview();
@@ -337,33 +341,27 @@ export class LoraInfoCard {
     if (entry) {
       const strengths = el("section", "lm-info-card__section");
       strengths.appendChild(el("h3", "lm-info-card__heading", "Current row"));
-      strengths.appendChild(this.strengthInput("Strength", "strength", entry.strength));
+      const followsCurve = this.supportsCurve() && rowFollowsCurve(entry.curve);
+      if (followsCurve) {
+        const summary = el("div", "lm-info-card__strength");
+        summary.appendChild(el("span", "lm-info-card__strength-label", "Model strength"));
+        const curveButton = el("button", "lm-info-card__curve-summary", "∿ Curve");
+        curveButton.type = "button";
+        curveButton.title = "Edit this row's model strength curve";
+        curveButton.addEventListener("click", () => this.setActiveTab("curve"));
+        summary.appendChild(curveButton);
+        strengths.appendChild(summary);
+      } else {
+        strengths.appendChild(this.strengthInput("Strength", "strength", entry.strength));
+      }
       if (entry.expanded || Number(entry.clipStrength) !== Number(entry.strength)) {
         strengths.appendChild(this.strengthInput("Clip strength", "clipStrength", entry.clipStrength));
       }
-      if (this.supportsCurve()) {
-        const curveButton = el("button", "lm-info-card__curve-toggle");
-        curveButton.type = "button";
-        curveButton.title = "A strength curve belongs to this workflow row. It is not stored in <lora:...> text or in recipes.";
-        const paint = (on) => {
-          curveButton.textContent = on ? "Curve: on" : "Curve: off";
-          curveButton.classList.toggle("is-active", on);
-          curveButton.setAttribute("aria-pressed", String(on));
-        };
-        paint(rowFollowsCurve(entry.curve));
-        this.curvePaint = paint;
-        curveButton.addEventListener("click", () => {
-          const next = !rowFollowsCurve(this.currentEntry()?.curve);
-          if (!updateLoraCurve(this.widget, this.loraName, next)) {
-            this.setStatus("The LoRA row no longer exists");
-            return;
-          }
-          paint(next);
-          notifyCurveChange(this.node, this.loraName, next);
-          this.setStatus(next ? "Strength curve enabled" : "This row keeps a steady strength");
-          this.renderActiveTab();
-        });
-        strengths.appendChild(curveButton);
+      if (this.supportsCurve() && !followsCurve) {
+        const editCurve = el("button", "lm-info-card__secondary lm-info-card__curve-edit", "Strength curve…");
+        editCurve.type = "button";
+        editCurve.addEventListener("click", () => this.setActiveTab("curve"));
+        strengths.appendChild(editCurve);
       }
       this.tabContent.appendChild(strengths);
     } else {

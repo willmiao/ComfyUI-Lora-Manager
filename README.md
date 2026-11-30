@@ -41,7 +41,7 @@ Organize and download assets, send models and recipes directly to workflows, and
 - Send models and recipes to compatible ComfyUI nodes without manual copy-paste.
 - Use LoRA Loader, LoRA Text Loader, Lora Stacker, Prompt, Text, Pool, Randomizer, Cycler, and other specialized nodes.
 - Control LoRA strengths and trigger words, use autocomplete, and choose filename or model-name labels on nodes.
-- Schedule each LoRA's strength over the run with its own curve editor inside the expandable row controls, in LoRA Loader and Lora Stacker. Curves live in the workflow row only: they are not written into `<lora:...>` text, recipes, or image metadata.
+- Schedule each LoRA's model strength over the run with a curve editor in its LoRA info card, in LoRA Loader and Lora Stacker. Curves live in the workflow row only: they are not written into `<lora:...>` text, recipes, or image metadata.
 - Save generation metadata, override metadata per save stage, and restore prompts and settings from images.
 - Expand prompts with wildcard files and generate dynamic output filenames.
 
