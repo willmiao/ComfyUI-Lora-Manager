@@ -230,19 +230,27 @@ describe('LoRA info card', () => {
 
     expect(card.activeTab).toBe('curve');
     expect(card.tabButtons.curve.getAttribute('aria-pressed')).toBe('true');
-    const checkbox = card.tabContent.querySelector('input[aria-label="Enable strength curve"]');
-    expect(checkbox.checked).toBe(false);
+    const switchSelector = 'button[role="switch"][aria-label="Enable strength curve"]';
+    const toggle = card.tabContent.querySelector(switchSelector);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(card.tabContent.querySelector('.lm-curve-editor').classList.contains('is-disabled')).toBe(true);
     expect(card.tabContent.textContent).toContain('CLIP strength remains fixed at 0.20');
     expect(card.tabContent.textContent).toContain('Saved in this workflow');
 
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change'));
+    toggle.click();
     expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0.5, high: 0.5 });
     expect(widget.value[0].strength).toBe('0.50');
     expect(widget.value[0].clipStrength).toBe('0.20');
-    expect(widget.callback).toHaveBeenCalledOnce();
-    expect(card.tabContent.querySelector('input[aria-label="Enable strength curve"]').checked).toBe(true);
+    expect(card.tabContent.querySelector(switchSelector).getAttribute('aria-checked')).toBe('true');
+
+    card.tabContent.querySelector(switchSelector).click();
+    expect(widget.value[0].curve.enabled).toBe(false);
+    expect(card.tabContent.querySelectorAll('.lm-info-card__curve')).toHaveLength(1);
+    card.tabContent.querySelector(switchSelector).click();
+    expect(widget.value[0].curve.enabled).toBe(true);
+    expect(card.tabContent.querySelectorAll('.lm-info-card__curve')).toHaveLength(1);
+    expect(widget.callback).toHaveBeenCalledTimes(3);
+    expect(card.statusElement.textContent).toBe('');
 
     card.tabButtons.overview.click();
     expect(card.tabContent.querySelector('.lm-info-card__curve-summary').textContent).toBe('∿ Curve');

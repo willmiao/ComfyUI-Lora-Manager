@@ -32,12 +32,17 @@ export class LoraInfoCardCurve {
     const section = el("section", "lm-info-card__section lm-info-card__curve");
     const header = el("div", "lm-info-card__curve-header");
     header.appendChild(el("h3", "lm-info-card__heading", "Strength curve"));
-    const enable = el("label", "lm-info-card__curve-enable");
-    const checkbox = el("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = enabled;
-    checkbox.setAttribute("aria-label", "Enable strength curve");
-    enable.append(checkbox, el("span", "", enabled ? "On" : "Off"));
+    const enable = el("div", "lm-info-card__curve-enable");
+    const toggle = el("button", "lm-info-card__curve-switch");
+    toggle.type = "button";
+    toggle.setAttribute("role", "switch");
+    toggle.setAttribute("aria-checked", String(enabled));
+    toggle.setAttribute("aria-label", "Enable strength curve");
+    const track = el("span", "lm-info-card__curve-switch-track");
+    track.setAttribute("aria-hidden", "true");
+    track.appendChild(el("span", "lm-info-card__curve-switch-thumb"));
+    toggle.appendChild(track);
+    enable.append(toggle, el("span", "", enabled ? "On" : "Off"));
     header.appendChild(enable);
     section.appendChild(header);
 
@@ -68,14 +73,13 @@ export class LoraInfoCardCurve {
     ));
     container.appendChild(section);
 
-    checkbox.addEventListener("change", () => {
-      const next = checkbox.checked;
+    toggle.addEventListener("click", () => {
+      const next = !enabled;
       if (!updateLoraCurve(this.card.widget, this.card.loraName, next)) {
         this.card.setStatus("The LoRA row no longer exists");
         return;
       }
-      this.card.setStatus(next ? "Strength curve enabled" : "Static model strength restored");
-      this.render(container);
+      this.card.renderActiveTab();
     });
   }
 }
