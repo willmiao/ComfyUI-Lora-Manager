@@ -146,7 +146,7 @@ class RecipeCard {
                         <i class="${isFavorite ? 'fas fa-star favorite-active' : 'far fa-star'}" title="${isFavorite ? translate('modelCard.actions.removeFromFavorites', {}, 'Remove from favorites') : translate('modelCard.actions.addToFavorites', {}, 'Add to favorites')}"></i>
                         <i class="fas fa-share-alt" title="${translate('recipes.actions.shareRecipe', {}, 'Share Recipe')}"></i>
                         <i class="fas fa-paper-plane" title="${translate('recipes.actions.sendRecipeModes', {}, 'Send Recipe to Workflow (Click: Append, Shift+Click: Replace)')}"></i>
-                        <i class="fas fa-trash" title="${translate('loras.contextMenu.deleteRecipe', {}, 'Delete Recipe')}"></i>
+                        <i class="fas fa-copy" title="${translate('recipes.actions.copyRecipeSyntax', {}, 'Copy Recipe Syntax')}"></i>
                     </div>
                 </div>
                 ` : ''}
@@ -339,10 +339,10 @@ class RecipeCard {
                 this.sendRecipeToWorkflow(e.shiftKey);
             });
 
-            // Delete button click event - prevent propagation to card
-            card.querySelector('.fa-trash')?.addEventListener('click', (e) => {
+            // Copy recipe syntax button click event - prevent propagation to card
+            card.querySelector('.fa-copy')?.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.showDeleteConfirmation();
+                this.copyRecipeSyntax();
             });
         }
     }
@@ -409,6 +409,29 @@ class RecipeCard {
             console.error('Error sending recipe to workflow:', error);
             showToast('toast.recipes.sendError', {}, 'error');
         }
+    }
+
+    copyRecipeSyntax() {
+        // Get recipe ID
+        const recipeId = this.recipe.id;
+        if (!recipeId) {
+            showToast('toast.recipes.noRecipeId', {}, 'error');
+            return;
+        }
+
+        fetch(`/api/lm/recipe/${recipeId}/syntax`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.syntax) {
+                    return copyToClipboard(data.syntax, 'Recipe syntax copied to clipboard');
+                } else {
+                    throw new Error(data.error || 'No syntax returned');
+                }
+            })
+            .catch(err => {
+                console.error('Failed to copy recipe syntax: ', err);
+                showToast('toast.recipes.copyFailed', { message: err.message }, 'error');
+            });
     }
 
     showDeleteConfirmation() {
