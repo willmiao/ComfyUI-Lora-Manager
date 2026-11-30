@@ -452,6 +452,30 @@ describe('LoRA info card', () => {
     card.close();
   });
 
+  it('closes an open card when the same LoRA action is activated again', async () => {
+    const { openLoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget();
+    const node = { id: 1 };
+    const card = openLoraInfoCard({
+      node,
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    });
+
+    const result = openLoraInfoCard({
+      node,
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+      initialTab: 'curve',
+    });
+
+    expect(result).toBeNull();
+    expect(card.panel.isOpen()).toBe(false);
+    expect(document.querySelectorAll('.lm-info-card')).toHaveLength(0);
+  });
+
   it('remembers the last tab when another LoRA is inspected', async () => {
     const { LoraInfoCard } = await import(INFO_CARD_MODULE);
     const first = new LoraInfoCard({

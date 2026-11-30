@@ -775,6 +775,11 @@ export class LoraInfoCard {
 }
 
 export function openLoraInfoCard(options) {
+  if (activeInfoCard?.widget === options.widget
+      && activeInfoCard.loraName === options.loraName) {
+    activeInfoCard.close();
+    return null;
+  }
   activeInfoCard?.close();
   activeInfoCard = new LoraInfoCard(options).open();
   return activeInfoCard;
