@@ -58,12 +58,11 @@ export class LoraInfoCardCurve {
       ...config,
       baselineStrength: Number(entry.strength),
       disabled: !enabled,
+      bindValueDrag: this.card.bindValueDrag.bind(this.card),
       onChange: (next, { commit }) => {
         if (!setRowCurveConfig(this.card.widget, this.card.loraName, next, { commit })) {
           this.card.setStatus("The LoRA row no longer exists");
-          return;
         }
-        if (commit) this.card.setStatus("Strength curve updated");
       },
     });
     section.appendChild(this.editor.root);

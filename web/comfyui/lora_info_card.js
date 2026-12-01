@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { createFloatingPanel } from "./floating_panel.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { findLoraIndex } from "./lora_selection.js";
-import { copyToClipboard, normalizeLoraNameKey, syncClipStrengthIfCollapsed } from "./loras_widget_utils.js";
+import { copyToClipboard, normalizeLoraNameKey, showToast, syncClipStrengthIfCollapsed } from "./loras_widget_utils.js";
 import { isVideoPreviewUrl } from "./mediaTypes.js";
 import {
   fetchLoraDetails,
@@ -273,10 +273,6 @@ export class LoraInfoCard {
     body.appendChild(tabs);
     this.tabContent = el("div", "lm-info-card__tab-content");
     body.appendChild(this.tabContent);
-    this.statusElement = el("div", "lm-info-card__status");
-    this.statusElement.setAttribute("role", "status");
-    this.statusElement.setAttribute("aria-live", "polite");
-    body.appendChild(this.statusElement);
     this.renderActiveTab();
     this.renderFooter();
   }
@@ -413,8 +409,10 @@ export class LoraInfoCard {
     button.appendChild(icon);
     button.addEventListener("click", async () => {
       const copied = await copyToClipboard(label, "");
-      this.setStatus(copied ? `Copied "${label}"` : "Could not copy the trigger word");
-      if (!copied) return;
+      if (!copied) {
+        this.setStatus("Could not copy the trigger word");
+        return;
+      }
       button.classList.add("is-copied");
       window.setTimeout(() => button.classList.remove("is-copied"), 1200);
     });
@@ -484,12 +482,10 @@ export class LoraInfoCard {
     const nextFavorite = this.details.favorite !== true;
     this.savingFavorite = true;
     button.disabled = true;
-    this.setStatus(nextFavorite ? "Adding to favorites…" : "Removing from favorites…");
     try {
       await saveLoraFavorite(this.details.file_path, nextFavorite);
       this.details.favorite = nextFavorite;
       this.updateFavoriteButton(button, nextFavorite);
-      this.setStatus(nextFavorite ? "Added to favorites" : "Removed from favorites");
     } catch (error) {
       this.setStatus(error.message);
     } finally {
@@ -552,10 +548,9 @@ export class LoraInfoCard {
         return;
       }
       input.value = Number(input.value).toFixed(2);
-      this.setStatus(`Updated ${label.toLowerCase()}`);
     });
     row.appendChild(input);
-    this.bindStrengthDrag(row, input, field, label);
+    this.bindStrengthDrag(row, input, field);
     return row;
   }
 
@@ -564,7 +559,7 @@ export class LoraInfoCard {
    * drag on a LoRA widget entry: 0.001 per pixel, clamped to [-10, 10], with
    * the widget callback committed once on release.
    */
-  bindStrengthDrag(row, input, field, label) {
+  bindStrengthDrag(row, input, field) {
     this.bindValueDrag(row, input, {
       readValue: () => this.currentEntry()?.[field] ?? null,
       updateValue: (value, commit) => updateLoraStrength(
@@ -574,15 +569,13 @@ export class LoraInfoCard {
         value,
         { commit },
       ),
-      status: `Updated ${label.toLowerCase()}`,
     });
   }
 
-  bindValueDrag(row, input, { readValue, updateValue, status, onCommitted }) {
-    const SENSITIVITY = 0.001;
+  bindValueDrag(row, input, {
+    readValue, updateValue, onCommitted, min = -10, max = 10, sensitivity = 0.001, decimals = 2,
+  }) {
     const DRAG_THRESHOLD = 3;
-    const MIN_STRENGTH = -10;
-    const MAX_STRENGTH = 10;
     let pointerId = null;
     let startX = 0;
     let startValue = 0;
@@ -602,7 +595,6 @@ export class LoraInfoCard {
           this.widget.__dragActive = false;
           this.widget.value = this.widget.value;
           this.widget.callback?.(this.widget.value);
-          this.setStatus(status);
           onCommitted?.();
         }
       } finally {
@@ -611,7 +603,9 @@ export class LoraInfoCard {
     };
 
     row.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || event.target.closest("input")) return;
+      if (input.disabled || event.button !== 0 || event.target.closest("input")) return;
+      const active = document.activeElement;
+      if (active?.matches?.(".lm-info-card__number")) active.blur();
       const rawValue = readValue();
       if (rawValue === null || rawValue === undefined) {
         this.setStatus("The LoRA row no longer exists");
@@ -639,14 +633,16 @@ export class LoraInfoCard {
       }
       event.preventDefault();
       const nextValue = Math.max(
-        MIN_STRENGTH,
-        Math.min(MAX_STRENGTH, Number((startValue + deltaX * SENSITIVITY).toFixed(2)))
+        min,
+        Math.min(max, Number((startValue + deltaX * sensitivity).toFixed(decimals)))
       );
-      if (!updateValue(nextValue, false)) {
+      const updated = updateValue(nextValue, false);
+      if (updated === false) {
         reset();
         return;
       }
-      input.value = nextValue.toFixed(2);
+      const displayed = typeof updated === "number" && Number.isFinite(updated) ? updated : nextValue;
+      input.value = displayed.toFixed(decimals);
     });
 
     row.addEventListener("pointerup", reset);
@@ -681,13 +677,15 @@ export class LoraInfoCard {
   async saveNotes() {
     if (!this.notesDirty() || this.savingNotes) return;
     this.savingNotes = true;
-    this.setStatus("Saving notes…");
+    const save = this.tabContent.querySelector(".lm-info-card__primary");
+    if (save) {
+      save.disabled = true;
+      save.textContent = "Saving…";
+    }
     try {
       await saveLoraNotes(this.details.file_path, this.notesDraft);
       this.originalNotes = this.notesDraft;
       this.details.notes = this.originalNotes;
-      this.setStatus("Notes saved");
-      this.renderActiveTab();
     } catch (error) {
       this.setStatus(error.message);
     } finally {
@@ -735,15 +733,15 @@ export class LoraInfoCard {
           return;
         }
         refresh.disabled = true;
-        this.setStatus("Refreshing metadata…");
+        refresh.textContent = "Refreshing…";
         try {
           await refreshLoraMetadata(this.details.file_path);
           await this.loadDetails();
-          this.setStatus("Metadata updated");
         } catch (error) {
           this.setStatus(error.message);
         } finally {
           refresh.disabled = false;
+          refresh.textContent = "↻ Refresh";
         }
       });
       footer.appendChild(refresh);
@@ -761,8 +759,8 @@ export class LoraInfoCard {
     }
   }
 
-  setStatus(message) {
-    if (this.statusElement) this.statusElement.textContent = message || "";
+  setStatus(message, type = "error") {
+    if (message) showToast(message, type);
   }
 }
 

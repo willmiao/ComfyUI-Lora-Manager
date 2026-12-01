@@ -1966,6 +1966,13 @@ body.lm-lora-reordering * {
   border: 1px solid var(--lm-border-soft);
   border-radius: 5px;
   cursor: text;
+  appearance: textfield;
+}
+
+.lm-info-card__number::-webkit-inner-spin-button,
+.lm-info-card__number::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
 .lm-info-card__lbw {
@@ -2049,20 +2056,9 @@ body.lm-lora-reordering * {
 }
 
 .lm-info-card__usage,
-.lm-info-card__status,
 .lm-info-card__warning {
   color: var(--lm-fg-muted);
   font-size: 11px;
-}
-
-.lm-info-card__status {
-  padding: 10px 14px;
-}
-
-/* The status line only exists to report transient action feedback
-   ("Notes saved", "Refreshing metadata…"); hide it until there is one. */
-.lm-info-card__status:empty {
-  display: none;
 }
 
 .lm-info-card__warning {
@@ -3005,6 +3001,11 @@ body.lm-lora-reordering * {
   border-color: var(--lm-accent-border);
 }
 
+.lm-curve-editor__preset option {
+  color: var(--lm-fg);
+  background: var(--lm-surface-raised);
+}
+
 .lm-curve-editor__field {
   flex: 1;
 }
@@ -3047,13 +3048,18 @@ body.lm-lora-reordering * {
 }
 
 .lm-curve-editor__point-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
   margin-bottom: -4px;
   color: var(--lm-fg-muted);
   font-weight: 500;
 }
 
 .lm-curve-editor__actions {
-  justify-content: flex-start;
+  justify-content: flex-end;
 }
 
 .lm-info-card__compact-action {

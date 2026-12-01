@@ -32,7 +32,7 @@ const { appMock, apiMocks, quickMock, loraUtilsMock } = vi.hoisted(() => ({
     saveLoraNotes: vi.fn(),
   },
   quickMock: { openLoraQuickPanel: vi.fn() },
-  loraUtilsMock: { copyToClipboard: vi.fn() },
+  loraUtilsMock: { copyToClipboard: vi.fn(), showToast: vi.fn() },
 }));
 
 vi.mock(APP_MODULE, () => ({ app: appMock }));
@@ -166,7 +166,7 @@ describe('LoRA info card', () => {
     expect(row.classList.contains('is-dragging')).toBe(false);
     expect(document.body.classList.contains('lm-lora-strength-dragging')).toBe(false);
     expect(widget.__dragActive).toBe(false);
-    expect(card.statusElement.textContent).toBe('Updated strength');
+    expect(loraUtilsMock.showToast).not.toHaveBeenCalled();
     card.close();
   });
 
@@ -252,10 +252,85 @@ describe('LoRA info card', () => {
     expect(widget.value[0].curve.enabled).toBe(true);
     expect(card.tabContent.querySelectorAll('.lm-info-card__curve')).toHaveLength(1);
     expect(widget.callback).toHaveBeenCalledTimes(3);
-    expect(card.statusElement.textContent).toBe('');
+    expect(loraUtilsMock.showToast).not.toHaveBeenCalled();
 
     card.tabButtons.overview.click();
     expect(card.tabContent.querySelector('.lm-info-card__curve-summary').textContent).toBe('∿ Curve');
+    card.close();
+  });
+
+  it('uses the shared row drag behavior for the selected curve point', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget({
+      curve: { enabled: true, points: '[[0,1],[1,1]]', low: 0, high: 0.5 },
+    });
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+      initialTab: 'curve',
+    }).open();
+    await card.loadDetails();
+    const input = card.tabContent.querySelector('input[aria-label="Selected point model strength"]');
+    const row = input.closest('.lm-info-card__strength');
+    const grip = row.querySelector('.lm-info-card__strength-grip');
+    widget.callback.mockClear();
+
+    grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 100, pointerId: 15 }));
+    row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 60, pointerId: 15 }));
+
+    expect(input.value).toBe('0.46');
+    expect(widget.value[0].curve).toMatchObject({ low: 0.46, high: 0.5 });
+    expect(JSON.parse(widget.value[0].curve.points)).toEqual([[0, 0], [1, 1]]);
+    expect(widget.callback).not.toHaveBeenCalled();
+    expect(row.classList.contains('is-dragging')).toBe(true);
+
+    row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 15 }));
+    expect(widget.callback).toHaveBeenCalledOnce();
+    expect(row.classList.contains('is-dragging')).toBe(false);
+    expect(loraUtilsMock.showToast).not.toHaveBeenCalled();
+    card.close();
+  });
+
+  it('keeps numeric editing focus and row dragging mutually exclusive', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget({
+      curve: { enabled: true, points: '[[0,1],[0.5,0.5],[1,0]]', low: 0, high: 1 },
+    });
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+      initialTab: 'curve',
+    }).open();
+    await card.loadDetails();
+    const stage = card.tabContent.querySelector('.lm-curve-editor__stage');
+    Object.defineProperties(stage, { clientWidth: { value: 300 }, clientHeight: { value: 180 } });
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 180 });
+    stage.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: 167, clientY: 79, pointerId: 16,
+    }));
+    stage.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 16 }));
+    const strength = card.tabContent.querySelector('input[aria-label="Selected point model strength"]');
+    const position = card.tabContent.querySelector('input[aria-label="Selected point position in percent"]');
+    const positionRow = position.closest('.lm-info-card__strength');
+    const positionGrip = positionRow.querySelector('.lm-info-card__strength-grip');
+    strength.focus();
+
+    positionGrip.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: 100, pointerId: 17,
+    }));
+
+    expect(document.activeElement).not.toBe(strength);
+    expect(document.activeElement).not.toBe(position);
+    expect(positionRow.classList.contains('is-dragging')).toBe(false);
+    positionRow.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 110, pointerId: 17 }));
+    expect(positionRow.classList.contains('is-dragging')).toBe(true);
+    positionRow.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 17 }));
+    expect(document.activeElement).not.toBe(position);
+    expect(positionRow.classList.contains('is-dragging')).toBe(false);
     card.close();
   });
 
@@ -368,7 +443,7 @@ describe('LoRA info card', () => {
 
     expect(loraUtilsMock.copyToClipboard).toHaveBeenCalledWith('cinematic', '');
     expect(chip.classList.contains('is-copied')).toBe(true);
-    expect(card.statusElement.textContent).toBe('Copied "cinematic"');
+    expect(loraUtilsMock.showToast).not.toHaveBeenCalled();
     card.close();
   });
 
@@ -388,7 +463,7 @@ describe('LoRA info card', () => {
     await flush();
 
     expect(chip.classList.contains('is-copied')).toBe(false);
-    expect(card.statusElement.textContent).toBe('Could not copy the trigger word');
+    expect(loraUtilsMock.showToast).toHaveBeenCalledWith('Could not copy the trigger word', 'error');
     card.close();
   });
 
@@ -692,7 +767,7 @@ describe('LoRA info card', () => {
     card.close();
   });
 
-  it('keeps the status line empty until an action reports progress', async () => {
+  it('reports errors through toast without adding a layout status line', async () => {
     const { LoraInfoCard } = await import(INFO_CARD_MODULE);
     const card = new LoraInfoCard({
       node: { id: 1 },
@@ -702,10 +777,9 @@ describe('LoRA info card', () => {
     }).open();
     await card.loadDetails();
 
-    expect(card.statusElement.textContent).toBe('');
-    expect(card.statusElement.getAttribute('role')).toBe('status');
-    card.setStatus('Notes saved');
-    expect(card.statusElement.textContent).toBe('Notes saved');
+    expect(card.panel.body.querySelector('.lm-info-card__status')).toBeNull();
+    card.setStatus('Could not save notes');
+    expect(loraUtilsMock.showToast).toHaveBeenCalledWith('Could not save notes', 'error');
     card.close();
   });
 });
@@ -835,7 +909,7 @@ describe('LoRA info card block-weight dragging', () => {
 
     expect(widget.callback).toHaveBeenCalledOnce();
     expect(widget.__dragActive).toBe(false);
-    expect(card.statusElement.textContent).toBe('Updated Input blocks block weight');
+    expect(loraUtilsMock.showToast).not.toHaveBeenCalled();
     expect(card.tabContent.querySelector('input[data-block-id="IN"]').value).toBe('0.80');
     card.close();
   });

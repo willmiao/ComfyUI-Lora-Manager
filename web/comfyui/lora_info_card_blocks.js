@@ -47,12 +47,11 @@ export class LoraInfoCardBlocks {
     return normalizeLbwConfig(this.card.currentEntry()?.lbw);
   }
 
-  writeConfig(config, message) {
+  writeConfig(config) {
     if (!updateLoraLbw(this.card.widget, this.card.loraName, config)) {
       this.card.setStatus("The LoRA row no longer exists");
       return;
     }
-    this.card.setStatus(message);
     this.render(this.card.tabContent);
   }
 
@@ -96,11 +95,11 @@ export class LoraInfoCardBlocks {
       onChange(next);
     });
     row.appendChild(input);
-    this.bindWeightDrag(row, input, blockId, label);
+    this.bindWeightDrag(row, input, blockId);
     return row;
   }
 
-  bindWeightDrag(row, input, blockId, label) {
+  bindWeightDrag(row, input, blockId) {
     const isGroup = this.schema.groups.includes(blockId);
     const block = this.schema.blocks.find((item) => item.id === blockId);
     this.card.bindValueDrag(row, input, {
@@ -124,7 +123,6 @@ export class LoraInfoCardBlocks {
           { commit },
         );
       },
-      status: `Updated ${label} block weight`,
       onCommitted: () => this.render(this.card.tabContent),
     });
   }
@@ -132,7 +130,7 @@ export class LoraInfoCardBlocks {
   setWeight(blockId, value) {
     const config = this.config();
     const weights = { ...config.weights, [blockId]: value };
-    this.writeConfig({ ...config, weights }, `Updated ${blockId} block weight`);
+    this.writeConfig({ ...config, weights });
   }
 
   setGroupWeight(group, value) {
@@ -141,7 +139,7 @@ export class LoraInfoCardBlocks {
     for (const block of this.schema.blocks) {
       if (block.group === group) delete weights[block.id];
     }
-    this.writeConfig({ ...config, weights }, `Updated ${GROUP_LABELS[group] || group}`);
+    this.writeConfig({ ...config, weights });
   }
 
   render(container) {
@@ -180,7 +178,7 @@ export class LoraInfoCardBlocks {
       checked: config.enabled,
       label: "Enable block weights",
       onChange: (enabled) => {
-        this.writeConfig({ ...config, enabled }, enabled ? "Block weights enabled" : "Block weights disabled");
+        this.writeConfig({ ...config, enabled });
       },
     });
     header.appendChild(enable.root);
@@ -207,12 +205,12 @@ export class LoraInfoCardBlocks {
       const weights = preset.value === "all"
         ? {}
         : buildOnlyGroupWeights(this.schema.groups, preset.value === "base" ? "" : preset.value);
-      this.writeConfig({ ...config, weights }, `Applied ${preset.selectedOptions[0].textContent}`);
+      this.writeConfig({ ...config, weights });
     });
     presetRow.appendChild(preset);
     const reset = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Reset");
     reset.type = "button";
-    reset.addEventListener("click", () => this.writeConfig({ ...config, weights: {} }, "Block weights reset"));
+    reset.addEventListener("click", () => this.writeConfig({ ...config, weights: {} }));
     presetRow.appendChild(reset);
     controls.appendChild(presetRow);
 

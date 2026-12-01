@@ -118,3 +118,15 @@ export function removePoint(points, index) {
 }
 
 export const strengthOf = (value, low, high) => Number(low) + (Number(high) - Number(low)) * value;
+
+export function fitStrengthRange(points) {
+  const strengths = points.map((point) => point[1]);
+  const low = Math.min(...strengths);
+  const high = Math.max(...strengths);
+  const span = high - low;
+  return {
+    points: points.map(([x, strength]) => [x, span === 0 ? 1 : (strength - low) / span]),
+    low,
+    high,
+  };
+}

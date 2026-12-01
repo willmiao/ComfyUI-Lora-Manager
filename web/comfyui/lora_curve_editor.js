@@ -9,6 +9,7 @@ import {
   pointsText,
   presetOf,
   removePoint,
+  fitStrengthRange,
   strengthOf,
 } from "./lora_curve_math.js";
 
@@ -43,9 +44,15 @@ function numberOr(value, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-function createNumberField({ labelText, value, min, max, step, onChange, ariaLabel, suffix }) {
-  const row = el("label", "lm-curve-editor__field");
-  row.appendChild(el("span", "lm-curve-editor__field-label", labelText));
+function createNumberField({
+  labelText, value, min, max, step, onChange, ariaLabel, suffix, bindValueDrag,
+}) {
+  const row = el("label", "lm-info-card__strength lm-curve-editor__field");
+  row.appendChild(el("span", "lm-info-card__strength-label lm-curve-editor__field-label", labelText));
+  const grip = el("span", "lm-info-card__strength-grip", "↔");
+  grip.title = "Drag horizontally to adjust";
+  grip.setAttribute("aria-hidden", "true");
+  row.appendChild(grip);
   const inputWrap = el("span", "lm-curve-editor__input-wrap");
   const input = el("input", "lm-info-card__number lm-curve-editor__number");
   input.type = "number";
@@ -55,30 +62,49 @@ function createNumberField({ labelText, value, min, max, step, onChange, ariaLab
   input.setAttribute("aria-label", ariaLabel || labelText);
   let current = numberOr(value, min);
   const format = (next) => (step >= 0.1 ? next.toFixed(1) : next.toFixed(2));
-
-  const apply = () => {
-    const parsed = Number(input.value);
-    if (input.value.trim() && Number.isFinite(parsed)) {
-      current = Math.min(max, Math.max(min, parsed));
-    }
+  const clamp = (next) => Math.min(max, Math.max(min, next));
+  const update = (next, commit = true) => {
+    current = clamp(next);
+    const applied = onChange(current, commit);
+    current = numberOr(applied, current);
     input.value = format(current);
-    onChange(current);
+    return applied === false ? false : current;
   };
-  input.addEventListener("change", apply);
+
+  input.addEventListener("change", () => {
+    const parsed = Number(input.value);
+    update(input.value.trim() && Number.isFinite(parsed) ? parsed : current);
+  });
   input.addEventListener("blur", () => { input.value = format(current); });
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
     if (event.key === "Enter") {
       event.preventDefault();
       input.blur();
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      update(current + (event.key === "ArrowUp" ? step : -step));
     }
   });
+  input.addEventListener("wheel", (event) => {
+    if (input.disabled || document.activeElement !== input) return;
+    event.preventDefault();
+    update(current + (event.deltaY < 0 ? step : -step));
+  }, { passive: false });
   row.appendChild(suffix ? inputWrap : input);
   if (suffix) {
     input.classList.add("has-suffix");
     inputWrap.append(input, el("span", "lm-curve-editor__suffix", suffix));
   }
   input.value = format(current);
+  bindValueDrag?.(row, input, {
+    readValue: () => current,
+    updateValue: (next, commit) => update(next, commit),
+    min,
+    max,
+    sensitivity: step >= 0.1 ? 0.1 : 0.001,
+    decimals: step >= 0.1 ? 1 : 2,
+  });
 
   return {
     row,
@@ -144,47 +170,50 @@ export function createCurveEditor(options = {}) {
   stage.appendChild(svg);
   root.appendChild(stage);
 
-  const pointTitle = el("div", "lm-curve-editor__point-title", "Selected point");
-  root.appendChild(pointTitle);
-  const pointRow = el("div", "lm-curve-editor__point");
-  const place = createNumberField({
-    labelText: "Position", value: state.points[state.selected][0] * 100,
-    min: 0, max: 100, step: 0.1, ariaLabel: "Selected point position in percent", suffix: "%",
-    onChange: (value) => {
-      const current = state.points[state.selected];
-      if (!current) return;
-      state.points = movePoint(state.points, state.selected, value / 100, current[1]);
-      state.manual = true;
-      save();
-    },
-  });
-  const pointValue = createNumberField({
-    labelText: "Strength", value: 1, min: -10, max: 10, step: 0.01,
-    ariaLabel: "Selected point model strength",
-    onChange: (value) => {
-      const current = state.points[state.selected];
-      if (!current) return;
-      const actual = state.points.map(([x, y]) => [x, strengthOf(y, state.low, state.high)]);
-      actual[state.selected][1] = value;
-      const strengths = actual.map((point) => point[1]);
-      state.low = Math.min(...strengths);
-      state.high = Math.max(...strengths);
-      const span = state.high - state.low;
-      state.points = actual.map(([x, strength]) => [x, span === 0 ? 1 : (strength - state.low) / span]);
-      state.manual = true;
-      save();
-    },
-  });
-  pointRow.append(place.row, pointValue.row);
-  root.appendChild(pointRow);
-
+  const pointTitle = el("div", "lm-curve-editor__point-title");
+  pointTitle.appendChild(el("span", "", "Selected point"));
   const actions = el("div", "lm-curve-editor__actions");
   const add = el("button", "lm-info-card__secondary lm-info-card__compact-action", "+ Add point");
   add.type = "button";
   const remove = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Delete point");
   remove.type = "button";
   actions.append(add, remove);
-  root.appendChild(actions);
+  pointTitle.appendChild(actions);
+  root.appendChild(pointTitle);
+  const pointRow = el("div", "lm-curve-editor__point");
+  const place = createNumberField({
+    labelText: "Position", value: state.points[state.selected][0] * 100,
+    min: 0, max: 100, step: 0.1, ariaLabel: "Selected point position in percent", suffix: "%",
+    bindValueDrag: options.bindValueDrag,
+    onChange: (value, commit) => {
+      const current = state.points[state.selected];
+      if (!current) return false;
+      state.points = movePoint(state.points, state.selected, value / 100, current[1]);
+      state.manual = true;
+      save(commit);
+      return state.points[state.selected][0] * 100;
+    },
+  });
+  const pointValue = createNumberField({
+    labelText: "Strength", value: 1, min: -10, max: 10, step: 0.01,
+    ariaLabel: "Selected point model strength",
+    bindValueDrag: options.bindValueDrag,
+    onChange: (value, commit) => {
+      const current = state.points[state.selected];
+      if (!current) return false;
+      const actual = state.points.map(([x, y]) => [x, strengthOf(y, state.low, state.high)]);
+      actual[state.selected][1] = value;
+      const fitted = fitStrengthRange(actual);
+      state.points = fitted.points;
+      state.low = fitted.low;
+      state.high = fitted.high;
+      state.manual = true;
+      save(commit);
+      return value;
+    },
+  });
+  pointRow.append(place.row, pointValue.row);
+  root.appendChild(pointRow);
   root.appendChild(el("div", "lm-curve-editor__hint", "Drag points to adjust · Double-click empty space to add · Right-click a point to remove"));
 
   const geo = () => {
@@ -371,14 +400,29 @@ export function createCurveEditor(options = {}) {
     save();
   }, { signal });
 
+  const finishFieldEdit = () => {
+    const active = document.activeElement;
+    if (active?.matches?.("input") && root.contains(active)) active.blur();
+  };
   stage.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || disabled) return;
     event.stopPropagation();
     event.preventDefault();
-    const index = pointUnder(local(event));
+    finishFieldEdit();
+    const spot = local(event);
+    const box = geo();
+    const index = pointUnder(spot);
     if (index < 0) return;
     state.selected = index;
-    state.drag = { pointerId: event.pointerId, moved: false };
+    const actualPoints = state.points.map(([x, y]) => [x, strengthOf(y, state.low, state.high)]);
+    state.drag = {
+      pointerId: event.pointerId,
+      moved: false,
+      actualPoints,
+      startStrength: actualPoints[index][1],
+      startLevel: box.level(spot.y),
+      scale: Math.abs(state.high - state.low) || 1,
+    };
     try { stage.setPointerCapture(event.pointerId); } catch { /* unsupported pointer capture */ }
     render();
   }, { signal });
@@ -387,8 +431,21 @@ export function createCurveEditor(options = {}) {
     const spot = local(event);
     const box = geo();
     if (state.drag) {
-      state.drag.moved = true;
-      state.points = movePoint(state.points, state.selected, box.place(spot.x), box.level(spot.y));
+      if (event.pointerId !== state.drag.pointerId) return;
+      const drag = state.drag;
+      drag.moved = true;
+      const target = Math.max(-10, Math.min(10,
+        drag.startStrength + (box.level(spot.y) - drag.startLevel) * drag.scale,
+      ));
+      const x = movePoint(
+        state.points, state.selected, box.place(spot.x), state.points[state.selected][1],
+      )[state.selected][0];
+      const actual = drag.actualPoints.map((point) => [...point]);
+      actual[state.selected] = [x, target];
+      const fitted = fitStrengthRange(actual);
+      state.points = fitted.points;
+      state.low = fitted.low;
+      state.high = fitted.high;
       state.manual = true;
       save(false);
       return;
@@ -429,6 +486,7 @@ export function createCurveEditor(options = {}) {
   }, { signal });
   stage.addEventListener("contextmenu", (event) => {
     if (disabled) return;
+    finishFieldEdit();
     const index = pointUnder(local(event));
     if (index <= 0 || index >= state.points.length - 1) return;
     event.stopPropagation();
