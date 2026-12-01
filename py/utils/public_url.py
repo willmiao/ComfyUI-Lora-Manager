@@ -4,7 +4,8 @@ import asyncio
 import ipaddress
 import socket
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse
+from urllib.request import getproxies, proxy_bypass
 
 import aiohttp
 
@@ -94,21 +95,82 @@ class PublicAddressResolver(aiohttp.abc.AbstractResolver):
         return None
 
 
+def _get_app_proxy_url() -> str | None:
+    from ..services.settings_manager import get_settings_manager
+
+    settings = get_settings_manager()
+    if not settings.get("proxy_enabled", False):
+        return None
+    proxy_type = (settings.get("proxy_type", "http") or "http").lower()
+    host = (settings.get("proxy_host", "") or "").strip()
+    port = (settings.get("proxy_port", "") or "").strip()
+    if not host or not port:
+        return None
+
+    username = (settings.get("proxy_username", "") or "").strip()
+    password = settings.get("proxy_password", "") or ""
+    credentials = ""
+    if username and password:
+        credentials = f"{quote(username, safe='')}:{quote(password, safe='')}@"
+    elif username:
+        credentials = f"{quote(username, safe='')}@"
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"{proxy_type}://{credentials}{host}:{port}"
+
+
+def _proxy_for_url(
+    url: str, app_proxy: str | None, environment_proxies: dict[str, str]
+) -> str | None:
+    if app_proxy:
+        return app_proxy
+    parsed = urlparse(url)
+    if proxy_bypass(parsed.hostname or ""):
+        return None
+    return environment_proxies.get(parsed.scheme) or environment_proxies.get("all")
+
+
+def _create_connector(proxy_url: str | None) -> aiohttp.TCPConnector:
+    if proxy_url and proxy_url.lower().startswith("socks"):
+        try:
+            from aiohttp_socks import ProxyConnector
+        except ImportError as exc:
+            raise ValueError(
+                "A SOCKS proxy is configured but aiohttp-socks is not installed"
+            ) from exc
+        return ProxyConnector.from_url(proxy_url)
+    if proxy_url:
+        return aiohttp.TCPConnector()
+    return aiohttp.TCPConnector(resolver=PublicAddressResolver())
+
+
 async def download_public_url(
     url: str, *, max_bytes: int = 64 * 1024 * 1024
 ) -> tuple[bytes, dict[str, str]]:
     current_url = url
-    connector = aiohttp.TCPConnector(resolver=PublicAddressResolver())
-    timeout = aiohttp.ClientTimeout(total=_TIMEOUT_SECONDS)
-    async with aiohttp.ClientSession(
-        connector=connector,
-        timeout=timeout,
-        trust_env=False,
-        headers={"User-Agent": "ComfyUI-LoRA-Manager/1.0"},
-    ) as session:
-        for redirect_count in range(_MAX_REDIRECTS + 1):
-            _validate_public_url(current_url)
-            async with session.get(current_url, allow_redirects=False) as response:
+    app_proxy = _get_app_proxy_url()
+    environment_proxies = {} if app_proxy else getproxies()
+
+    for redirect_count in range(_MAX_REDIRECTS + 1):
+        host, port = _validate_public_url(current_url)
+        proxy_url = _proxy_for_url(current_url, app_proxy, environment_proxies)
+        if proxy_url:
+            await _resolve_public_addresses(host, port, socket.AF_UNSPEC)
+
+        connector = _create_connector(proxy_url)
+        timeout = aiohttp.ClientTimeout(total=_TIMEOUT_SECONDS)
+        request_proxy = (
+            None if proxy_url and proxy_url.lower().startswith("socks") else proxy_url
+        )
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=timeout,
+            trust_env=False,
+            headers={"User-Agent": "ComfyUI-LoRA-Manager/1.0"},
+        ) as session:
+            async with session.get(
+                current_url, allow_redirects=False, proxy=request_proxy
+            ) as response:
                 if response.status in {301, 302, 303, 307, 308}:
                     if redirect_count >= _MAX_REDIRECTS:
                         raise ValueError("Too many redirects while downloading image")
@@ -133,4 +195,4 @@ async def download_public_url(
                     chunks.append(chunk)
                 return b"".join(chunks), dict(response.headers)
 
-        raise ValueError("Too many redirects while downloading image")
+    raise ValueError("Too many redirects while downloading image")

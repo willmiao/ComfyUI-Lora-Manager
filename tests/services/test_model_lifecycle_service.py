@@ -48,12 +48,13 @@ class TestRequirePathInLibraryRoots:
         with pytest.raises(ValueError, match="outside configured library"):
             _require_path_in_library_roots(str(outside), scanner)
 
-    def test_passes_when_no_roots_configured(self, tmp_path):
+    def test_rejects_when_no_roots_configured(self, tmp_path):
         f = tmp_path / "model.safetensors"
         f.write_text("")
 
         scanner = ScannerWithRoots([])
-        _require_path_in_library_roots(str(f), scanner)
+        with pytest.raises(ValueError, match="no model library directories"):
+            _require_path_in_library_roots(str(f), scanner)
 
     def test_accepts_path_matching_root_exactly(self, tmp_path):
         root = tmp_path / "loras"
@@ -211,6 +212,9 @@ class VersionAwareScanner:
     async def get_cached_data(self):
         return self.cache
 
+    def get_model_roots(self):
+        return [os.path.abspath(os.sep)]
+
     async def get_model_versions_by_id(self, model_id):
         collected = []
         for item in self.cache.raw_data:
@@ -251,6 +255,9 @@ class DummyScanner:
     def __init__(self):
         self.calls = []
         self.model_type = "checkpoint"
+
+    def get_model_roots(self):
+        return [os.path.abspath(os.sep)]
 
     async def update_single_model_cache(self, old_path, new_path, metadata):
         self.calls.append((old_path, new_path, metadata))
@@ -591,6 +598,9 @@ async def test_exclude_model_marks_as_excluded(tmp_path: Path):
         async def get_cached_data(self):
             return self.cache
 
+        def get_model_roots(self):
+            return [os.path.abspath(os.sep)]
+
     scanner = ExcludeTestScanner(raw_data)
 
     saved_metadata = []
@@ -643,6 +653,9 @@ async def test_exclude_model_updates_tag_counts(tmp_path: Path):
 
         async def get_cached_data(self):
             return self.cache
+
+        def get_model_roots(self):
+            return [os.path.abspath(os.sep)]
 
     scanner = TagCountScanner(raw_data)
 
@@ -704,6 +717,9 @@ async def test_unexclude_model_restores_cache_entry(tmp_path: Path):
             self._excluded_models = [str(model_path)]
             self.updated = []
 
+        def get_model_roots(self):
+            return [os.path.abspath(os.sep)]
+
         async def update_single_model_cache(self, old_path, new_path, metadata):
             exclude_value = metadata.get("exclude") if isinstance(metadata, dict) else metadata.exclude
             self.updated.append((old_path, new_path, exclude_value))
@@ -757,6 +773,9 @@ async def test_bulk_delete_models_deletes_multiple_files(tmp_path: Path):
         def __init__(self):
             self.model_type = "lora"
             self.bulk_delete_calls = []
+
+        def get_model_roots(self):
+            return [os.path.abspath(os.sep)]
 
         async def bulk_delete_models(self, paths):
             self.bulk_delete_calls.append(paths)

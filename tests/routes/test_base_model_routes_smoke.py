@@ -286,6 +286,7 @@ def test_delete_model_updates_cache_and_hash_index(
     model_path = tmp_path / "sample.safetensors"
     model_path.write_bytes(b"model")
     mock_scanner._cache.raw_data = [{"file_path": str(model_path)}]
+    mock_scanner.get_model_roots = lambda: [str(tmp_path)]
 
     async def scenario():
         client = await create_test_client(mock_service)

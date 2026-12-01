@@ -697,6 +697,10 @@ async def test_download_model_source_rejects_unsafe_input(tmp_path, monkeypatch)
             "relative_path must not be absolute",
         ),
         (
+            {"repo": "u/r", "filename": "f.safetensors", "relative_path": "C:/Windows"},
+            "relative_path must not be absolute",
+        ),
+        (
             {"repo": "u/r", "filename": "f.safetensors", "relative_path": "../up"},
             "Invalid relative_path",
         ),

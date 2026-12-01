@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 from typing import Optional, Dict, Tuple, Callable, Union, Awaitable, Any, cast
 from ..services.settings_manager import get_settings_manager
 from ..utils.public_url import download_public_url
+from ..utils.redaction import redact_sensitive_text
 from .connectivity_guard import (
     OFFLINE_COOLDOWN_ERROR,
     OFFLINE_FRIENDLY_MESSAGE,
@@ -413,7 +414,7 @@ class Downloader:
             try:
                 await old_session.close()
             except Exception as e:  # pragma: no cover
-                logger.warning(f"Error closing previous session: {e}")
+                logger.warning(f"Error closing previous session: {redact_sensitive_text(str(e))}")
 
         logger.debug(
             "Created new HTTP session with proxy settings. App-level proxy: %s, System-level proxy (trust_env): %s",
@@ -441,7 +442,7 @@ class Downloader:
             await asyncio.to_thread(self._write_public_file, save_path, content)
             return True, save_path
         except (OSError, ValueError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
-            return False, str(exc)
+            return False, redact_sensitive_text(str(exc))
 
     @staticmethod
     def _write_public_file(save_path: str, content: bytes) -> None:
@@ -455,7 +456,7 @@ class Downloader:
             content, headers = await download_public_url(url)
             return True, content, headers
         except (ValueError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
-            return False, str(exc), None
+            return False, redact_sensitive_text(str(exc)), None
 
     async def download_file(
         self,
@@ -511,7 +512,7 @@ class Downloader:
                 # Debug log for proxy mode at request time
                 if self.proxy_url:
                     logger.debug(
-                        f"[download_file] Using app-level proxy: {self.proxy_url}"
+                        f"[download_file] Using app-level proxy: {redact_sensitive_text(self.proxy_url)}"
                     )
                 else:
                     logger.debug(
@@ -876,7 +877,7 @@ class Downloader:
                                     await asyncio.sleep(2)
                                 else:
                                     logger.error(
-                                        f"Failed to rename file after {max_rename_attempts} attempts: {e}"
+                                        f"Failed to rename file after {max_rename_attempts} attempts: {redact_sensitive_text(str(e))}"
                                     )
                                     return (
                                         False,
@@ -921,7 +922,7 @@ class Downloader:
                     )
 
                 logger.warning(
-                    f"Network error during download (attempt {retry_count}/{self.max_retries + 1}): {e}"
+                    f"Network error during download (attempt {retry_count}/{self.max_retries + 1}): {redact_sensitive_text(str(e))}"
                 )
 
                 if retry_count <= self.max_retries:
@@ -940,10 +941,10 @@ class Downloader:
                         await self._create_session()
                     continue
                 else:
-                    logger.error(f"Max retries exceeded for download: {e}")
+                    logger.error(f"Max retries exceeded for download: {redact_sensitive_text(str(e))}")
                     return (
                         False,
-                        f"Network error after {self.max_retries + 1} attempts: {str(e)}",
+                        f"Network error after {self.max_retries + 1} attempts: {redact_sensitive_text(str(e))}",
                     )
 
             except DownloadRateLimitError:
@@ -952,8 +953,8 @@ class Downloader:
                 raise
 
             except Exception as e:
-                logger.error(f"Unexpected download error: {e}")
-                return False, str(e)
+                logger.error(f"Unexpected download error: {redact_sensitive_text(str(e))}")
+                return False, redact_sensitive_text(str(e))
 
         return False, f"Download failed after {self.max_retries + 1} attempts"
 
@@ -1050,7 +1051,7 @@ class Downloader:
             # Debug log for proxy mode at request time
             if self.proxy_url:
                 logger.debug(
-                    f"[download_to_memory] Using app-level proxy: {self.proxy_url}"
+                    f"[download_to_memory] Using app-level proxy: {redact_sensitive_text(self.proxy_url)}"
                 )
             else:
                 logger.debug(
@@ -1135,10 +1136,10 @@ class Downloader:
                 guard.register_network_failure(e, destination)
                 if guard.should_block_request(destination):
                     return False, OFFLINE_FRIENDLY_MESSAGE, None
-                logger.debug("Network unavailable during memory download: %s", e)
-                return False, str(e), None
-            logger.error(f"Error downloading to memory from {url}: {e}")
-            return False, str(e), None
+                logger.debug("Network unavailable during memory download: %s", redact_sensitive_text(e))
+                return False, redact_sensitive_text(str(e)), None
+            logger.error(f"Error downloading to memory from {url}: {redact_sensitive_text(str(e))}")
+            return False, redact_sensitive_text(str(e)), None
 
     async def get_response_headers(
         self,
@@ -1167,7 +1168,7 @@ class Downloader:
             # Debug log for proxy mode at request time
             if self.proxy_url:
                 logger.debug(
-                    f"[get_response_headers] Using app-level proxy: {self.proxy_url}"
+                    f"[get_response_headers] Using app-level proxy: {redact_sensitive_text(self.proxy_url)}"
                 )
             else:
                 logger.debug(
@@ -1201,10 +1202,10 @@ class Downloader:
                 guard.register_network_failure(e, destination)
                 if guard.should_block_request(destination):
                     return False, OFFLINE_COOLDOWN_ERROR
-                logger.debug("Network unavailable during header probe: %s", e)
-                return False, str(e)
-            logger.error(f"Error getting headers from {url}: {e}")
-            return False, str(e)
+                logger.debug("Network unavailable during header probe: %s", redact_sensitive_text(e))
+                return False, redact_sensitive_text(str(e))
+            logger.error(f"Error getting headers from {url}: {redact_sensitive_text(str(e))}")
+            return False, redact_sensitive_text(str(e))
 
     async def make_request(
         self,
@@ -1261,7 +1262,7 @@ class Downloader:
                 session = await self.session
                 # Debug log for proxy mode at request time
                 if self.proxy_url:
-                    logger.debug(f"[make_request] Using app-level proxy: {self.proxy_url}")
+                    logger.debug(f"[make_request] Using app-level proxy: {redact_sensitive_text(self.proxy_url)}")
                 else:
                     logger.debug(
                         "[make_request] Using system-level proxy (trust_env) if configured."
@@ -1329,10 +1330,10 @@ class Downloader:
                     guard.register_network_failure(e, destination)
                     if guard.should_block_request(destination):
                         return False, OFFLINE_COOLDOWN_ERROR
-                    logger.debug("Network unavailable for %s %s: %s", method, url, e)
-                    return False, str(e)
-                logger.error(f"Error making {method} request to {url}: {e}")
-                return False, str(e)
+                    logger.debug("Network unavailable for %s %s: %s", method, url, redact_sensitive_text(e))
+                    return False, redact_sensitive_text(str(e))
+                logger.error(f"Error making {method} request to {url}: {redact_sensitive_text(str(e))}")
+                return False, redact_sensitive_text(str(e))
 
     async def close(self):
         """Close the HTTP session"""

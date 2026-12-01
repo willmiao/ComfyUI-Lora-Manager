@@ -79,7 +79,7 @@ class _FakeSession:
     async def __aexit__(self, *args):
         return None
 
-    def get(self, url, *, allow_redirects):
+    def get(self, url, *, allow_redirects, proxy=None):
         assert allow_redirects is False
         self.calls.append(url)
         return self._responses[url]

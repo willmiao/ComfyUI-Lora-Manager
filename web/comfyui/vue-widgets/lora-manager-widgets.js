@@ -15430,7 +15430,7 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
 const AutocompleteTextWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-ba49c841"]]);
 function sanitizeDescriptionHtml(value) {
   const documentNode = new DOMParser().parseFromString(String(value || ""), "text/html");
-  documentNode.querySelectorAll("script, style, iframe, object, embed, link, meta, base, form, input, button, svg, math").forEach((element) => element.remove());
+  documentNode.querySelectorAll("script, style, iframe, object, embed, link, meta, base, form, input, button, svg, math, noscript, template, xmp, noembed, noframes, plaintext").forEach((element) => element.remove());
   documentNode.querySelectorAll("*").forEach((element) => {
     for (const attribute of [...element.attributes]) {
       const name = attribute.name.toLowerCase();
@@ -15446,9 +15446,13 @@ function sanitizeDescriptionHtml(value) {
         if (backgroundColor) element.style.backgroundColor = backgroundColor;
         continue;
       }
+      if (name === "srcset" || name === "poster" || name === "background") {
+        element.removeAttribute(attribute.name);
+        continue;
+      }
       if (name !== "href" && name !== "src") continue;
       const url = attribute.value.trim();
-      const safe = /^(https?:|mailto:)/i.test(url) || /^(#|\/(?!\/)|\.{1,2}\/)/.test(url);
+      const safe = name === "src" ? /^https?:/i.test(url) : /^(https?:|mailto:)/i.test(url) || /^(#|\/(?!\/)|\.{1,2}\/)/.test(url);
       if (!safe) element.removeAttribute(attribute.name);
     }
     if (element.tagName === "A") {

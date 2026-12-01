@@ -710,6 +710,10 @@ class ModelManagementHandler:
                     status=400,
                 )
 
+            _require_path_in_library_roots(
+                file_path, self._service.scanner, label="file_path"
+            )
+
             metadata_path = get_metadata_path(file_path)
             local_metadata = await self._metadata_sync.load_local_metadata(
                 metadata_path

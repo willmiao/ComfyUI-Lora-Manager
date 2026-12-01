@@ -18,4 +18,21 @@ describe('description HTML sanitization', () => {
         expect(container.querySelector('a').hasAttribute('onclick')).toBe(false);
         expect(container.querySelector('a').getAttribute('rel')).toBe('noopener noreferrer nofollow');
     });
+
+    it('removes parser-ambiguous elements and automatic same-origin requests', () => {
+        const sanitized = sanitizeDescriptionHtml(
+            '<p>safe</p><noscript><img src=x onerror=alert(1)></noscript>'
+            + '<template><img src=x onerror=alert(2)></template><xmp><img src=x onerror=alert(3)></xmp>'
+            + '<img src="/api/lm/downloads/history/clear" srcset="/api/lm/scan 1x">'
+            + '<video poster="/api/lm/scan"></video>'
+        );
+        const container = document.createElement('div');
+        container.innerHTML = sanitized;
+
+        expect(container.querySelector('noscript, template, xmp, noembed, noframes, plaintext')).toBeNull();
+        expect(container.querySelector('img').hasAttribute('src')).toBe(false);
+        expect(container.querySelector('img').hasAttribute('srcset')).toBe(false);
+        expect(container.querySelector('video').hasAttribute('poster')).toBe(false);
+        expect(container.querySelector('p').textContent).toBe('safe');
+    });
 });

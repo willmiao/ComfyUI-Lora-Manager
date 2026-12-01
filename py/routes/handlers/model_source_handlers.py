@@ -533,7 +533,16 @@ class ModelSourceHandler:
 
         # Validate relative_path — must not be absolute or escape base directory
         if relative_path:
-            if os.path.isabs(relative_path):
+            has_drive = (
+                len(relative_path) >= 2
+                and relative_path[0].isalpha()
+                and relative_path[1] == ":"
+            )
+            if (
+                os.path.isabs(relative_path)
+                or relative_path.startswith(("/", "\\"))
+                or has_drive
+            ):
                 return web.json_response({"error": "relative_path must not be absolute"}, status=400)
             if ".." in relative_path.split("/") or "\\" in relative_path:
                 return web.json_response({"error": "Invalid relative_path"}, status=400)
@@ -562,7 +571,11 @@ class ModelSourceHandler:
         dest_path = os.path.abspath(os.path.join(target_dir, file_base))
         normalized_base = os.path.normcase(base_dir)
         normalized_dest = os.path.normcase(dest_path)
-        if not normalized_dest.startswith(normalized_base + os.sep):
+        try:
+            inside_root = os.path.commonpath((normalized_dest, normalized_base)) == normalized_base
+        except ValueError:
+            inside_root = False
+        if not inside_root:
             return web.json_response(
                 {"error": "Download destination must stay inside model_root"},
                 status=400,

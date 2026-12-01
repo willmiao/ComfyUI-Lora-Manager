@@ -161,6 +161,9 @@ class _RecordingScanner:
         self.calls: List[tuple] = []
         self.model_type = "lora"
 
+    def get_model_roots(self):
+        return [os.path.abspath(os.sep)]
+
     async def update_single_model_cache(self, old_path, new_path, metadata):
         self.calls.append((old_path, new_path, metadata))
 

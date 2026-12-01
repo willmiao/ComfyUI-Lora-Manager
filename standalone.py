@@ -8,6 +8,7 @@ from typing import Any, cast
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from py.middleware.cache_middleware import cache_control
 from py.middleware.error_middleware import api_json_error
+from py.middleware.request_security import create_request_security_middleware
 from py.utils.settings_paths import SETTINGS_DIR_ENV, ensure_settings_file
 
 # Set environment variable to indicate standalone mode
@@ -192,8 +193,12 @@ class StandaloneServer:
     last_node_id: Any = None
     client_id: Any = None
 
-    def __init__(self):
-        middlewares: list[Any] = [api_json_error, cache_control]
+    def __init__(self, bind_host: str = "127.0.0.1"):
+        middlewares: list[Any] = [
+            create_request_security_middleware(bind_host),
+            api_json_error,
+            cache_control,
+        ]
         self.app = web.Application(
             logger=logger,
             middlewares=middlewares,
@@ -471,7 +476,7 @@ async def main():
         return
 
     # Create the server instance
-    server = StandaloneServer()
+    server = StandaloneServer(bind_host=args.host)
 
     # Initialize routes via the standalone lora manager
     StandaloneLoraManager.add_routes(server)
