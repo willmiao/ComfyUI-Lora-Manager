@@ -89,7 +89,8 @@ export function createFloatingPanel({
   resizeGrip.className = "lm-floating-panel__resize";
   resizeGrip.title = "Drag to resize";
   element.append(header, body, footer, resizeGrip);
-  document.body.appendChild(element);
+  const canvasLayer = document.getElementById("graph-canvas")?.parentElement;
+  (canvasLayer || document.body).appendChild(element);
 
   let rect = readRect(storageKey, {
     width,

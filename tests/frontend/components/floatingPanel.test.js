@@ -18,6 +18,13 @@ describe('floating panel scaling', () => {
     window.innerHeight = 768;
   });
 
+  it('mounts inside the canvas node layer when ComfyUI provides it', () => {
+    document.body.innerHTML = '<div id="graph-canvas-container"><div id="node-layer"><canvas id="graph-canvas"></canvas></div></div>';
+    const panel = makePanel();
+    expect(panel.element.parentElement?.id).toBe('node-layer');
+    panel.close();
+  });
+
   it('keeps logical dimensions and constrains the visual rectangle to the viewport', () => {
     const panel = makePanel();
     panel.setPosition(100, 100);

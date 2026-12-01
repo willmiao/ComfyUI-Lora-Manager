@@ -1240,7 +1240,8 @@ body.lm-lora-reordering * {
 /* ---- Canvas quick picker and LoRA info card ---- */
 .lm-floating-panel {
   position: fixed;
-  z-index: 10020;
+  /* Stay above canvas nodes but below ComfyUI's sidebar layer (999). */
+  z-index: 998;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
