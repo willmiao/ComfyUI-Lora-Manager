@@ -1254,7 +1254,7 @@ body.lm-lora-reordering * {
 
 .lm-floating-panel button:focus-visible,
 .lm-floating-panel input:focus-visible,
-.lm-floating-panel select:focus-visible {
+.lm-floating-panel select:focus-visible:not(.is-pointer-focus) {
   outline: 2px solid var(--lm-accent-border);
   outline-offset: 1px;
 }
@@ -2993,6 +2993,7 @@ body.lm-lora-reordering * {
   background: var(--lm-surface-raised);
   border: 1px solid var(--lm-border);
   border-radius: 4px;
+  outline: none;
   cursor: pointer;
 }
 
@@ -3232,7 +3233,7 @@ body.lm-lora-reordering * {
 
 .lm-lora-curve-button:focus-visible,
 .lm-info-card__curve-summary:focus-visible,
-.lm-curve-editor__preset:focus-visible {
+.lm-curve-editor__preset:focus-visible:not(.is-pointer-focus) {
   outline: 2px solid var(--lm-accent);
   outline-offset: 1px;
 }

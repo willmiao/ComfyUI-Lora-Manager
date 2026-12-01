@@ -142,7 +142,8 @@ export function createCurveEditor(options = {}) {
   const { signal } = abort;
 
   const toolbar = el("div", "lm-curve-editor__toolbar");
-  const presetLabel = el("label", "lm-curve-editor__preset-label", "Preset");
+  const presetLabel = el("div", "lm-curve-editor__preset-label");
+  presetLabel.appendChild(el("span", "", "Preset"));
   const preset = el("select", "lm-curve-editor__preset");
   preset.setAttribute("aria-label", "Curve preset");
   for (const item of PRESETS) {
@@ -155,6 +156,12 @@ export function createCurveEditor(options = {}) {
   customOption.value = "custom";
   customOption.disabled = true;
   preset.appendChild(customOption);
+  preset.addEventListener("pointerdown", () => {
+    preset.classList.add("is-pointer-focus");
+  }, { signal });
+  document.addEventListener("keydown", () => {
+    preset.classList.remove("is-pointer-focus");
+  }, { capture: true, signal });
   presetLabel.appendChild(preset);
   toolbar.appendChild(presetLabel);
   const reset = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Reset");

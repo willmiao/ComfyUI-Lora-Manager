@@ -165,6 +165,30 @@ describe("curve editor controls", () => {
     editor.destroy();
   });
 
+  it("suppresses pointer focus styling across native menu focus changes", () => {
+    const editor = createCurveEditor({ points: "[[0, 1], [1, 0]]" });
+    const select = editor.root.querySelector(".lm-curve-editor__preset");
+    expect(select.classList.contains("is-pointer-focus")).toBe(false);
+
+    select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    select.dispatchEvent(new FocusEvent("blur"));
+    expect(select.classList.contains("is-pointer-focus")).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    expect(select.classList.contains("is-pointer-focus")).toBe(false);
+    editor.destroy();
+  });
+
+  it("keeps the preset text and toolbar whitespace from activating the menu", () => {
+    const editor = createCurveEditor({ points: "[[0, 1], [1, 0]]" });
+    const select = editor.root.querySelector(".lm-curve-editor__preset");
+    const container = editor.root.querySelector(".lm-curve-editor__preset-label");
+    expect(container.tagName).toBe("DIV");
+    expect(select.closest("label")).toBeNull();
+    expect(container.querySelector("span")?.textContent).toBe("Preset");
+    editor.destroy();
+  });
+
   it("supports direct numeric input and explicit add/delete actions", () => {
     const editor = createCurveEditor({ points: "[[0, 1], [1, 0]]" });
     const position = fieldFor(editor, "Position").querySelector("input");
