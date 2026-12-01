@@ -230,4 +230,75 @@ describe('LoRA widget drag interactions', () => {
     expect(renderSpy).not.toHaveBeenCalled();
     expect(selectLora).not.toHaveBeenCalled();
   });
+
+  it('does not change a curve through the row strength drag gesture', async () => {
+    const { initDrag } = await import(EVENTS_MODULE);
+    const curve = { enabled: true, points: "[[0,1],[1,0]]", low: 0, high: 1 };
+    const widget = {
+      value: [{ name: 'A', strength: '0.80', clipStrength: '0.40', curve }],
+      callback: vi.fn(),
+    };
+    const dragEl = document.createElement('div');
+    dragEl.className = 'lm-lora-entry';
+    document.body.appendChild(dragEl);
+    const onDragStart = vi.fn();
+    initDrag(dragEl, 'A', widget, false, { hide: vi.fn() }, vi.fn(), { onDragStart });
+
+    dragEl.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: 100, pointerId: 6,
+    }));
+    dragEl.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, clientX: 200, pointerId: 6,
+    }));
+    dragEl.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 6 }));
+
+    expect(widget.value[0]).toMatchObject({ strength: '0.80', clipStrength: '0.40', curve });
+    expect(widget.__dragActive).toBeFalsy();
+    expect(onDragStart).not.toHaveBeenCalled();
+    expect(widget.callback).not.toHaveBeenCalled();
+  });
+
+  it('scales enabled curves during a proportional header drag', async () => {
+    const { handleAllStrengthsDrag } = await import(EVENTS_MODULE);
+    const curve = { enabled: true, points: "[[0,1],[1,0]]", low: 0.2, high: 0.8 };
+    const widget = {
+      value: [{ name: 'A', strength: 0.8, clipStrength: 0.4, curve }],
+      callback: vi.fn(),
+    };
+    const initialStrengths = [{ modelStrength: 0.8, clipStrength: 0.4, curve }];
+
+    handleAllStrengthsDrag(initialStrengths, 100, { clientX: 200 }, widget);
+
+    expect(widget.value[0].curve).toMatchObject({ enabled: true, low: 0.21, high: 0.84 });
+    expect(widget.value[0].curve.points).toEqual([[0, 1], [1, 0]]);
+  });
+
+  it('does not start a strength drag from the curve toggle', async () => {
+    const { initDrag } = await import(EVENTS_MODULE);
+    const dragEl = document.createElement('div');
+    dragEl.className = 'lm-lora-entry';
+    const curveButton = document.createElement('button');
+    curveButton.className = 'lm-lora-curve-button';
+    dragEl.appendChild(curveButton);
+    document.body.appendChild(dragEl);
+
+    const widget = {
+      value: [{ name: 'Test', strength: 0.5, clipStrength: 0.5 }],
+      callback: vi.fn(),
+    };
+    const onDragStart = vi.fn();
+    initDrag(dragEl, 'Test', widget, false, { hide: vi.fn() }, vi.fn(), { onDragStart });
+
+    const event = new PointerEvent('pointerdown', {
+      bubbles: true,
+      button: 0,
+      clientX: 100,
+      pointerId: 7,
+    });
+    curveButton.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(widget.__dragActive).toBeFalsy();
+    expect(onDragStart).not.toHaveBeenCalled();
+  });
 });

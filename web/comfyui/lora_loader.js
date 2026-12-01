@@ -34,6 +34,17 @@ const LORA_AUTOCOMPLETE_NODE_CLASSES = [
   "Create Hook LoRA (LoraManager)",
 ];
 
+// Workflows saved while the loader had a global curve input restore that
+// socket from the graph even though INPUT_TYPES no longer declares it.
+function removeLegacyCurveInput(node) {
+  const legacy = (node.inputs || []).filter((input) => input?.name === "curve");
+  if (!legacy.length) return;
+  for (const input of legacy) {
+    if (input.link != null) app.graph?.removeLink(input.link);
+  }
+  node.inputs = node.inputs.filter((input) => input?.name !== "curve");
+}
+
 // Expose the active-filters search toggle in the node's right-click menu so
 // users can discover the switch where the behavior actually happens, instead
 // of only via the /activefilters and /noactivefilters slash commands. Mirrors
@@ -235,6 +246,7 @@ app.registerExtension({
       chainCallback(nodeType.prototype, "onNodeCreated", function () {
         // Enable widget serialization
         this.serialize_widgets = true;
+        removeLegacyCurveInput(this);
 
         this.addInput("clip", "CLIP", {
           shape: 7,
@@ -351,6 +363,7 @@ app.registerExtension({
 
   async loadedGraphNode(node) {
     if (node.comfyClass == "Lora Loader (LoraManager)") {
+      removeLegacyCurveInput(node);
       // Restore saved value if exists
       let existingLoras = [];
       if (node.widgets_values && node.widgets_values.length > 0) {

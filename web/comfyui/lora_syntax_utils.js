@@ -31,7 +31,10 @@ function shouldIncludeClipStrength(lora, hadClipFromText) {
     return true;
   }
 
-  return Boolean(lora?.expanded || hadClipFromText);
+  // A collapsed row has one effective strength. Do not keep a duplicate
+  // second value just because the original tag had one: that leaves the text,
+  // the row and the info card showing different numbers.
+  return Boolean(lora?.expanded);
 }
 
 function cleanupLoraSyntax(text) {

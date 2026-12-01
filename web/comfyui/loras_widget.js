@@ -25,6 +25,7 @@ import { ensureLmStyles } from "./lm_styles_loader.js";
 import { getStrengthStepPreference, getNodeLoraNameDisplayPreference, onNodeLoraNameDisplayChanged } from "./settings.js";
 import { openLoraInfoCard, closeLoraInfoCardFor } from "./lora_info_card.js";
 import { hasActiveLbw } from "./lora_block_weight.js";
+import { rowFollowsCurve } from "./lora_curve_row.js";
 
 // CSS-escape a LoRA name for use in a [data-lora-name="..."] selector. Module
 // scope so both the row rendering and the transient row feedback can use it.
@@ -456,7 +457,8 @@ export function addLorasWidget(node, name, opts, callback) {
             e.target.closest('.lm-lora-drag-handle') ||
             e.target.closest('.lm-lora-lock-button') ||
             e.target.closest('.lm-lora-expand-button') ||
-            e.target.closest('.lm-lora-info-button')) {
+            e.target.closest('.lm-lora-info-button') ||
+            e.target.closest('.lm-lora-curve-button')) {
           return;
         }
 
@@ -523,7 +525,7 @@ export function addLorasWidget(node, name, opts, callback) {
           lorasData[loraIndex].expanded = shouldExpand;
           
           // If collapsing, set clipStrength = strength
-          if (!shouldExpand) {
+          if (!shouldExpand && !rowFollowsCurve(lorasData[loraIndex].curve)) {
             lorasData[loraIndex].clipStrength = lorasData[loraIndex].strength;
           } 
           
@@ -704,12 +706,33 @@ export function addLorasWidget(node, name, opts, callback) {
       const leftSection = document.createElement("div");
       leftSection.className = "lm-lora-entry-left";
 
+      const followsCurve = rowFollowsCurve(loraData.curve);
+      const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(node?.comfyClass);
+      const curveActive = supportsCurve && followsCurve;
+      loraEl.classList.toggle("lm-lora-entry--curve", curveActive);
+      const openCurve = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        selectLora(name);
+        previewTooltip.hide();
+        openLoraInfoCard({
+          node,
+          widget,
+          loraName: name,
+          anchorElement: event.currentTarget,
+          initialTab: "curve",
+        });
+      };
       const infoButton = document.createElement("button");
       infoButton.type = "button";
       infoButton.className = "lm-lora-info-button";
       infoButton.classList.toggle("lm-lora-info-button--lbw", hasActiveLbw(loraData.lbw));
       infoButton.textContent = "i";
-      infoButton.title = `LoRA info${hasActiveLbw(loraData.lbw) ? " (block weights enabled)" : ""}: ${displayName}`;
+      const infoCues = [
+        hasActiveLbw(loraData.lbw) ? "block weights enabled" : "",
+        supportsCurve && followsCurve ? "strength curve enabled" : "",
+      ].filter(Boolean);
+      infoButton.title = `LoRA info${infoCues.length ? ` (${infoCues.join(", ")})` : ""}: ${displayName}`;
       infoButton.setAttribute("aria-label", `LoRA info: ${displayName}`);
       infoButton.addEventListener("click", (event) => {
         event.preventDefault();
@@ -719,10 +742,24 @@ export function addLorasWidget(node, name, opts, callback) {
         openLoraInfoCard({ node, widget, loraName: name, anchorElement: infoButton });
       });
 
+      let curveButton = null;
+      if (supportsCurve) {
+        curveButton = document.createElement("button");
+        curveButton.type = "button";
+        curveButton.className = "lm-lora-curve-button";
+        curveButton.classList.toggle("is-active", curveActive);
+        curveButton.textContent = "∿";
+        curveButton.title = curveActive ? "Edit strength curve (enabled)" : "Edit strength curve";
+        curveButton.setAttribute("aria-label", `Edit strength curve: ${displayName}`);
+        curveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+        curveButton.addEventListener("click", openCurve);
+      }
+
       leftSection.appendChild(dragHandleOrLockButton); // Add drag handle or lock button first
       leftSection.appendChild(toggle);
       leftSection.appendChild(expandButton); // Add expand button
       leftSection.appendChild(nameEl);
+      if (curveButton) leftSection.appendChild(curveButton);
       leftSection.appendChild(infoButton);
 
       const strengthStack = document.createElement("div");
@@ -735,6 +772,19 @@ export function addLorasWidget(node, name, opts, callback) {
         modelLabel.textContent = "M";
         modelLabel.title = `Model strength: ${displayName}`;
         modelStrengthRow.appendChild(modelLabel);
+      }
+      if (curveActive) {
+        for (const arrow of [leftArrow, rightArrow]) {
+          arrow.style.visibility = "hidden";
+          arrow.style.pointerEvents = "none";
+        }
+        strengthEl.hidden = true;
+        const curveStatus = document.createElement("span");
+        curveStatus.className = "lm-lora-curve-status";
+        curveStatus.textContent = "Curve";
+        curveStatus.title = "Model strength is controlled by the curve. Disable the curve to restore the saved static strength.";
+        curveStatus.setAttribute("aria-label", `Model strength follows a curve: ${displayName}`);
+        strengthControl.insertBefore(curveStatus, strengthEl);
       }
       modelStrengthRow.appendChild(strengthControl);
       strengthStack.appendChild(modelStrengthRow);
@@ -860,6 +910,7 @@ export function addLorasWidget(node, name, opts, callback) {
         clipStrengthRow.addEventListener('pointerdown', (event) => {
           event.stopPropagation();
         });
+
       }
     });
     
@@ -956,7 +1007,9 @@ export function addLorasWidget(node, name, opts, callback) {
       const updatedValue = uniqueValue.map(lora => {
         // For new loras, default clip strength to model strength and expanded to false
         // unless clipStrength is already different from strength
-        const clipStrength = lora.clipStrength || lora.strength;
+        const clipStrength = lora.clipStrength !== undefined && lora.clipStrength !== null
+          ? lora.clipStrength
+          : lora.strength;
         return {
           ...lora,
           clipStrength: clipStrength,
