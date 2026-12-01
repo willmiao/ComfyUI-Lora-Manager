@@ -365,10 +365,14 @@ describe('addLorasWidget header and strength controls', () => {
     expect(rows[0].querySelector('.lm-lora-entry-left .lm-lora-curve-button').classList.contains('is-active')).toBe(true);
     expect(rows[1].querySelector('.lm-lora-entry-left .lm-lora-curve-button').classList.contains('is-active')).toBe(false);
 
-    const curveValue = rows[0].querySelector('.lm-lora-curve-button--wide');
+    const curveValue = rows[0].querySelector('.lm-lora-curve-status');
+    expect(curveValue.tagName).toBe('SPAN');
     expect(curveValue.textContent).toBe('Curve');
-    expect(curveValue.classList.contains('is-active')).toBe(true);
+    expect(curveValue.tabIndex).toBe(-1);
+    expect(rows[0].querySelectorAll('.lm-lora-curve-button')).toHaveLength(1);
+    expect(rows[0].querySelector('.lm-lora-curve-button--wide')).toBeNull();
     expect(rows[0].querySelector('.lm-lora-model-strength-input').hidden).toBe(true);
+    expect(rows[1].querySelector('.lm-lora-curve-status')).toBeNull();
     expect(rows[1].querySelector('.lm-lora-model-strength-input').hidden).toBe(false);
     expect(rows[0].querySelector('.lm-curve-editor')).toBeNull();
   });

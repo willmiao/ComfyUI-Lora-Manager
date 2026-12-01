@@ -779,15 +779,12 @@ export function addLorasWidget(node, name, opts, callback) {
           arrow.style.pointerEvents = "none";
         }
         strengthEl.hidden = true;
-        const wideCurveButton = document.createElement("button");
-        wideCurveButton.type = "button";
-        wideCurveButton.className = "lm-lora-curve-button lm-lora-curve-button--wide is-active";
-        wideCurveButton.textContent = "Curve";
-        wideCurveButton.title = "Model strength follows a curve. Click to edit.";
-        wideCurveButton.setAttribute("aria-label", `Edit enabled strength curve: ${displayName}`);
-        wideCurveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
-        wideCurveButton.addEventListener("click", openCurve);
-        strengthControl.insertBefore(wideCurveButton, strengthEl);
+        const curveStatus = document.createElement("span");
+        curveStatus.className = "lm-lora-curve-status";
+        curveStatus.textContent = "Curve";
+        curveStatus.title = "Model strength is controlled by the curve. Disable the curve to restore the saved static strength.";
+        curveStatus.setAttribute("aria-label", `Model strength follows a curve: ${displayName}`);
+        strengthControl.insertBefore(curveStatus, strengthEl);
       }
       modelStrengthRow.appendChild(strengthControl);
       strengthStack.appendChild(modelStrengthRow);

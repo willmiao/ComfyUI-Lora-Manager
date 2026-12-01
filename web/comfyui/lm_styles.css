@@ -443,16 +443,23 @@
   gap: 8px;
 }
 
-.lm-lora-strength-input {
+.lm-lora-strength-input,
+.lm-lora-curve-status {
+  box-sizing: border-box;
   width: 50px;
   min-width: 50px;
+  height: 22px;
   padding: 2px 4px;
   border-radius: 4px;
   border: 1px solid var(--lm-border-soft);
-  background: var(--lm-surface);
-  color: var(--lm-fg);
   text-align: center;
   font-size: 13px;
+  line-height: 16px;
+}
+
+.lm-lora-strength-input {
+  background: var(--lm-surface);
+  color: var(--lm-fg);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -3213,16 +3220,16 @@ body.lm-lora-reordering * {
   border-color: var(--lm-accent-border);
 }
 
-.lm-lora-curve-button--wide {
-  box-sizing: border-box;
-  width: 50px;
-  min-width: 50px;
-  height: 22px;
-  padding: 2px 5px;
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
-  white-space: nowrap;
+.lm-lora-curve-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--lm-accent-text);
+  background: var(--lm-accent-soft);
+  border-color: var(--lm-accent-border);
+  cursor: default;
+  user-select: none;
 }
 
 .lm-lora-curve-button.is-active {
