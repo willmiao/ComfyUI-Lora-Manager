@@ -320,6 +320,7 @@ def test_replace_preview_writes_file_and_updates_cache(
     metadata_path.write_text(json.dumps({"file_path": str(model_path)}))
 
     mock_scanner._cache.raw_data = [{"file_path": str(model_path)}]
+    mock_scanner.get_model_roots = lambda: [str(tmp_path)]
 
     monkeypatch.setattr(
         ExifUtils,
@@ -367,6 +368,41 @@ def test_replace_preview_writes_file_and_updates_cache(
     asyncio.run(scenario())
 
 
+def test_replace_preview_rejects_model_outside_library_roots(
+    mock_service, mock_scanner, tmp_path: Path
+):
+    models_root = tmp_path / "models"
+    models_root.mkdir()
+    outside_model = tmp_path / "outside.safetensors"
+    outside_model.write_bytes(b"model")
+    outside_preview = tmp_path / "outside.jpg"
+    outside_preview.write_bytes(b"original")
+    mock_scanner.get_model_roots = lambda: [str(models_root)]
+
+    form = FormData()
+    form.add_field(
+        "preview_file", b"replacement", filename="preview.png", content_type="image/png"
+    )
+    form.add_field("model_path", str(outside_model))
+
+    async def scenario():
+        client = await create_test_client(mock_service)
+        try:
+            response = await client.post(
+                "/api/lm/test-models/replace-preview", data=form
+            )
+            payload = await response.json()
+            assert response.status == 400
+            assert payload["success"] is False
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())
+    assert outside_preview.read_bytes() == b"original"
+    assert not (tmp_path / "outside.webp").exists()
+    assert not (tmp_path / "outside.metadata.json").exists()
+
+
 def test_set_preview_from_url_downloads_and_updates_cache(
     mock_service,
     mock_scanner,
@@ -380,6 +416,7 @@ def test_set_preview_from_url_downloads_and_updates_cache(
     metadata_path.write_text(json.dumps({"file_path": str(model_path)}))
 
     mock_scanner._cache.raw_data = [{"file_path": str(model_path)}]
+    mock_scanner.get_model_roots = lambda: [str(tmp_path)]
 
     monkeypatch.setattr(
         config,
@@ -394,9 +431,7 @@ def test_set_preview_from_url_downloads_and_updates_cache(
             from py.services import downloader
 
             class FakeDownloader:
-                async def download_to_memory(
-                    self, url, use_auth=False, return_headers=True
-                ):
+                async def download_public_to_memory(self, url):
                     return True, b"fake-image-data", {"Content-Type": "image/jpeg"}
 
             async def fake_get_downloader():
@@ -425,6 +460,35 @@ def test_set_preview_from_url_downloads_and_updates_cache(
             await client.close()
 
     asyncio.run(scenario())
+
+
+def test_set_preview_from_url_rejects_outside_model_before_download(
+    mock_service, mock_scanner, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    models_root = tmp_path / "models"
+    models_root.mkdir()
+    outside_model = tmp_path / "outside.safetensors"
+    outside_model.write_bytes(b"model")
+    mock_scanner.get_model_roots = lambda: [str(models_root)]
+
+    async def fail_download():
+        raise AssertionError("remote download must not start")
+
+    monkeypatch.setattr("py.services.downloader.get_downloader", fail_download)
+
+    async def scenario():
+        client = await create_test_client(mock_service)
+        try:
+            response = await client.post(
+                "/api/lm/test-models/set-preview-from-url",
+                json={"model_path": str(outside_model), "image_url": "https://example.com/x.png"},
+            )
+            assert response.status == 400
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())
+    assert not (tmp_path / "outside.webp").exists()
 
 
 def test_fetch_civitai_hydrates_metadata_before_sync(

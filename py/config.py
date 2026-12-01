@@ -1991,9 +1991,9 @@ class Config:
     def _try_discover_deep_symlink(self, preview_path: str) -> bool:
         """Attempt to discover a deep symlink that contains the preview_path.
 
-        Walks up from the preview path to the root directories, checking each
-        parent directory for symlinks. If a symlink is found, updates the
-        in-memory path mappings and preview roots.
+        Walks up from the preview path without leaving configured preview roots,
+        checking each parent directory for symlinks. If a symlink is found,
+        updates the in-memory path mappings and preview roots.
 
         Only updates in-memory state (self._path_mappings and self._preview_root_paths),
         does not modify the persistent cache file.
@@ -2005,12 +2005,22 @@ class Config:
             return False
 
         try:
-            candidate = Path(preview_path).expanduser()
+            candidate = Path(
+                os.path.abspath(os.path.normpath(str(Path(preview_path).expanduser())))
+            )
         except Exception:
             return False
 
+        def inside_configured_roots(path: Path) -> bool:
+            candidate_str = os.path.normcase(os.path.abspath(str(path)))
+            for root in self._preview_root_paths:
+                root_str = os.path.normcase(os.path.abspath(str(root)))
+                if candidate_str == root_str or candidate_str.startswith(root_str + os.sep):
+                    return True
+            return False
+
         current = candidate
-        while True:
+        while inside_configured_roots(current):
             try:
                 if self._is_link(str(current)):
                     try:

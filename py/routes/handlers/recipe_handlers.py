@@ -1557,6 +1557,8 @@ class RecipeManagementHandler:
                 recipe_scanner=recipe_scanner, recipe_id=recipe_id
             )
             return web.json_response(result.payload, status=result.status)
+        except RecipeValidationError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
         except RecipeNotFoundError as exc:
             return web.json_response({"error": str(exc)}, status=404)
         except Exception as exc:
@@ -3225,6 +3227,8 @@ class RecipeSharingHandler:
                 recipe_scanner=recipe_scanner, recipe_id=recipe_id
             )
             return web.json_response(result.payload, status=result.status)
+        except RecipeValidationError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
         except RecipeNotFoundError as exc:
             return web.json_response({"error": str(exc)}, status=404)
         except Exception as exc:

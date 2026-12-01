@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any, Generator, List, Tuple
@@ -60,6 +61,11 @@ def _write_settings(contents: dict[str, Any]) -> Path:
     settings_path = Path(ensure_settings_file())
     settings_path.write_text(json.dumps(contents))
     return settings_path
+
+
+def test_standalone_defaults_to_loopback(monkeypatch, standalone_module):
+    monkeypatch.setattr(sys, "argv", ["standalone.py"])
+    assert standalone_module.parse_args().host == "127.0.0.1"
 
 
 async def test_standalone_server_sets_up_routes(tmp_path, standalone_module):

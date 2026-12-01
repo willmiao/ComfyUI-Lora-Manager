@@ -76,11 +76,11 @@
         <div v-else class="description-content">
           <div v-if="versionDescription" class="description-section">
             <label class="info-label">About this version</label>
-            <div class="description-text" v-html="versionDescription"></div>
+            <div class="description-text" v-html="sanitizeDescriptionHtml(versionDescription)"></div>
           </div>
           <div v-if="modelDescription" class="description-section">
             <label class="info-label">Model Description</label>
-            <div class="description-text" v-html="modelDescription"></div>
+            <div class="description-text" v-html="sanitizeDescriptionHtml(modelDescription)"></div>
           </div>
         </div>
       </div>
@@ -91,6 +91,8 @@
 
 <script setup lang="ts">
 import { onMounted, ref, computed, watch } from 'vue'
+// @ts-ignore
+import { sanitizeDescriptionHtml } from '../../../web/comfyui/description_html.js'
 
 interface LoraInfoWidget {
   serializeValue?: () => Promise<unknown>

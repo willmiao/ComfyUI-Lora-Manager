@@ -1829,6 +1829,7 @@ class SettingsHandler:
             "civitai_api_key",
             "huggingface_api_key",
             "llm_api_key",
+            "proxy_password",
         }
     )
 
@@ -1872,6 +1873,9 @@ class SettingsHandler:
             response_data["huggingface_api_key_set"] = bool(raw_hf_key)
             raw_llm_key = self._settings.get("llm_api_key")
             response_data["llm_api_key_set"] = bool(raw_llm_key)
+            response_data["proxy_password_set"] = bool(
+                self._settings.get("proxy_password")
+            )
             # Derived capability flag (not persisted): whether the host exposes
             # any other-model folder at all. Standalone installs only know the
             # folder_paths keys present in settings.json, so the announcement

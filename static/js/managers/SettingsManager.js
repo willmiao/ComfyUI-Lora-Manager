@@ -1696,7 +1696,25 @@ export class SettingsManager {
         // Load proxy password
         const proxyPasswordInput = document.getElementById('proxyPassword');
         if (proxyPasswordInput) {
-            proxyPasswordInput.value = state.global.settings.proxy_password || '';
+            const hasProxyPassword = !!state.global.settings.proxy_password_set;
+            proxyPasswordInput.value = hasProxyPassword ? '********' : '';
+            if (hasProxyPassword) {
+                proxyPasswordInput.dataset.masked = 'true';
+            } else {
+                delete proxyPasswordInput.dataset.masked;
+            }
+            if (!proxyPasswordInput.dataset.maskHandlers) {
+                proxyPasswordInput.addEventListener('focus', () => {
+                    if (proxyPasswordInput.dataset.masked === 'true') {
+                        proxyPasswordInput.value = '';
+                        delete proxyPasswordInput.dataset.masked;
+                    }
+                });
+                proxyPasswordInput.addEventListener('input', () => {
+                    delete proxyPasswordInput.dataset.masked;
+                });
+                proxyPasswordInput.dataset.maskHandlers = 'true';
+            }
         }
     }
 
@@ -5473,6 +5491,9 @@ export class SettingsManager {
         if (!element) return;
 
         const value = element.value.trim(); // Trim whitespace
+        if (settingKey === 'proxy_password' && element.dataset.masked === 'true' && value === '********') {
+            return;
+        }
         const shouldShowLoading = settingKey === 'recipes_path';
 
         try {
@@ -5514,6 +5535,12 @@ export class SettingsManager {
             } else {
                 // Use the universal save method
                 await this.saveSetting(settingKey, value);
+            }
+
+            if (settingKey === 'proxy_password') {
+                state.global.settings.proxy_password_set = value !== '';
+                delete state.global.settings.proxy_password;
+                delete element.dataset.masked;
             }
 
             if (shouldShowLoading) {

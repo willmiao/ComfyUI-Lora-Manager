@@ -1,5 +1,6 @@
 import { showToast } from '../../utils/uiHelpers.js';
 import { translate } from '../../utils/i18nHelpers.js';
+import { sanitizeDescriptionHtml } from '../../utils/descriptionHtml.js';
 
 /**
  * ModelDescription.js
@@ -73,7 +74,7 @@ async function loadModelDescription() {
         
         // Update content
         const noDescriptionText = translate('modals.model.description.noDescription', {}, 'No model description available');
-        descriptionContent.innerHTML = description || `<div class="no-description">${noDescriptionText}</div>`;
+        descriptionContent.innerHTML = sanitizeDescriptionHtml(description) || `<div class="no-description">${noDescriptionText}</div>`;
         descriptionContent.dataset.loaded = 'true';
         
         // Set up editing functionality

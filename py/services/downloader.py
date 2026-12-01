@@ -27,6 +27,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from typing import Optional, Dict, Tuple, Callable, Union, Awaitable, Any, cast
 from ..services.settings_manager import get_settings_manager
+from ..utils.public_url import download_public_url
 from .connectivity_guard import (
     OFFLINE_COOLDOWN_ERROR,
     OFFLINE_FRIENDLY_MESSAGE,
@@ -433,6 +434,28 @@ class Downloader:
                 headers["Content-Type"] = "application/json"
 
         return headers
+
+    async def download_public_file(self, url: str, save_path: str) -> Tuple[bool, str]:
+        try:
+            content, _headers = await download_public_url(url)
+            await asyncio.to_thread(self._write_public_file, save_path, content)
+            return True, save_path
+        except (OSError, ValueError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            return False, str(exc)
+
+    @staticmethod
+    def _write_public_file(save_path: str, content: bytes) -> None:
+        with open(save_path, "wb") as handle:
+            handle.write(content)
+
+    async def download_public_to_memory(
+        self, url: str
+    ) -> Tuple[bool, Union[bytes, str], Optional[Dict[str, Any]]]:
+        try:
+            content, headers = await download_public_url(url)
+            return True, content, headers
+        except (ValueError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            return False, str(exc), None
 
     async def download_file(
         self,

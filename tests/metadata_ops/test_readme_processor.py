@@ -605,3 +605,34 @@ class TestConvertReadmeToHtmlPlaceholder:
         html = R.convert_readme_to_html(REAL_CARD)
         assert "<h1>krea\u8138\u6a21</h1>" in html
         assert "DiffSynth-Studio" in html
+
+
+class TestConvertReadmeToHtmlSafety:
+    def test_escapes_raw_html_in_paragraphs_and_headings(self, R):
+        payload = '<img src=x onerror="window.__lmXss = true">'
+        html = R.convert_readme_to_html(f"{payload}\n\n# Title {payload}")
+        assert "<img" not in html
+        assert 'onerror="' not in html
+        assert html.count("&lt;img src=x onerror=") == 2
+        assert "<h1>Title" in html
+
+    def test_preserves_markdown_and_escapes_plain_text_once(self, R):
+        html = R.convert_readme_to_html(
+            "**bold** `a < b` [site](https://example.com?a=1&b=2)"
+        )
+        assert "<strong>bold</strong>" in html
+        assert "<code>a &lt; b</code>" in html
+        assert '<a href="https://example.com?a=1&amp;b=2">site</a>' in html
+        assert "&amp;lt;" not in html
+
+    def test_drops_unsafe_link_destinations(self, R):
+        html = R.convert_readme_to_html("[click](javascript:alert(1))")
+        assert "click" in html
+        assert "href" not in html
+        assert "javascript:" not in html
+
+    def test_code_blocks_remain_escaped(self, R):
+        html = R.convert_readme_to_html("```html\n<img src=x onerror=alert(1)>\n```")
+        assert "<pre><code" in html
+        assert "&lt;img src=x onerror=alert(1)&gt;" in html
+        assert "<img" not in html

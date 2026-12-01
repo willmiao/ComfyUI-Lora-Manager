@@ -20,13 +20,16 @@ class FakeRequest:
         return self._payload
 
 
-def make_handler() -> ModelManagementHandler:
+def make_handler(roots=None) -> ModelManagementHandler:
     metadata_sync = SimpleNamespace(
         save_metadata_updates=AsyncMock(return_value={"tags": ["new"]}),
         load_local_metadata=AsyncMock(return_value={}),
     )
+    scanner = SimpleNamespace(update_single_model_cache=AsyncMock())
+    if roots is not None:
+        scanner.get_model_roots = lambda: roots
     return ModelManagementHandler(
-        service=SimpleNamespace(scanner=SimpleNamespace(update_single_model_cache=AsyncMock())),
+        service=SimpleNamespace(scanner=scanner),
         logger=logging.getLogger(__name__),
         metadata_sync=metadata_sync,
         preview_service=None,
@@ -50,6 +53,26 @@ async def test_missing_model_does_not_create_ghost_sidecar(tmp_path, method_name
     assert json.loads(response.text)["success"] is False
     assert not sidecar_path.exists()
     assert not model_path.parent.exists()
+    handler._metadata_sync.save_metadata_updates.assert_not_called()
+    handler._tag_update_service.add_tags.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method_name", ["save_metadata", "add_tags"])
+async def test_model_outside_library_is_rejected(tmp_path, method_name):
+    models_root = tmp_path / "models"
+    models_root.mkdir()
+    outside_model = tmp_path / "outside.safetensors"
+    outside_model.write_bytes(b"model")
+    handler = make_handler(roots=[str(models_root)])
+
+    response = await getattr(handler, method_name)(
+        FakeRequest({"file_path": str(outside_model), "tags": ["new"]})
+    )
+
+    assert response.status == 400
+    assert "outside configured library directories" in json.loads(response.text)["error"]
+    assert not outside_model.with_suffix(".metadata.json").exists()
     handler._metadata_sync.save_metadata_updates.assert_not_called()
     handler._tag_update_service.add_tags.assert_not_called()
 
