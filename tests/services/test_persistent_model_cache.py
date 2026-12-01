@@ -617,3 +617,33 @@ def test_persistent_cache_adds_published_at_to_legacy_schema(tmp_path: Path, mon
     with sqlite3.connect(db_path) as conn:
         columns = {row[1] for row in conn.execute('PRAGMA table_info(models)')}
     assert 'civitai_published_at' in columns
+
+
+def test_published_at_probes_roundtrip_and_prune(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv('LORA_MANAGER_DISABLE_PERSISTENT_CACHE', '0')
+    store = PersistentModelCache(db_path=str(tmp_path / 'probes.sqlite'))
+
+    file_a = (tmp_path / 'a.txt').as_posix()
+    file_b = (tmp_path / 'b.txt').as_posix()
+
+    def entry(path: str) -> Dict[str, Any]:
+        return {
+            'file_path': path,
+            'file_name': Path(path).name,
+            'model_name': Path(path).stem,
+            'folder': '',
+            'tags': [],
+        }
+
+    store.save_cache('lora', [entry(file_a), entry(file_b)], {}, [])
+    store.save_published_at_probes('lora', [file_a, file_b])
+    assert store.load_published_at_probe_paths('lora') == {file_a, file_b}
+    assert store.load_published_at_probe_paths('checkpoint') == set()
+
+    # Probes are upserts, so re-probing the same path is harmless.
+    store.save_published_at_probes('lora', [file_a])
+    assert store.load_published_at_probe_paths('lora') == {file_a, file_b}
+
+    # Removing a model drops its probe so the table tracks the library.
+    store.save_cache('lora', [entry(file_a)], {}, [])
+    assert store.load_published_at_probe_paths('lora') == {file_a}

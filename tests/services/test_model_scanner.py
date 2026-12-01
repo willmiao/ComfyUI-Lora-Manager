@@ -3995,9 +3995,126 @@ async def test_published_at_backfill_is_lazy_and_persisted_once(tmp_path: Path, 
         missing_path: "2024-01-02T03:04:05Z",
         existing_path: "2023-01-01T00:00:00Z",
     }
+    # Both sidecars yielded a date, so nothing is memoized as a negative.
+    assert store.load_published_at_probe_paths("dummy") == set()
 
-    def unexpected_read(_paths):
+    def unexpected_probe(_paths):
         raise AssertionError("backfill should only read sidecars once per process")
 
-    monkeypatch.setattr(scanner, "_read_published_at_values", unexpected_read)
+    monkeypatch.setattr(scanner, "_probe_published_at_chunk", unexpected_probe)
     assert await scanner.ensure_published_at_backfill() == 0
+
+
+async def test_published_at_backfill_memoizes_sidecars_without_dates(
+    tmp_path: Path, monkeypatch
+):
+    monkeypatch.setenv("LORA_MANAGER_DISABLE_PERSISTENT_CACHE", "0")
+    store = PersistentModelCache(db_path=str(tmp_path / "cache.sqlite"))
+
+    first_path = (tmp_path / "first.txt").as_posix()
+    second_path = (tmp_path / "second.txt").as_posix()
+    # first has a sidecar without a publication date; second has no sidecar.
+    Path(get_metadata_path(first_path)).write_text(
+        json.dumps({"civitai": {"id": 7}}), encoding="utf-8"
+    )
+
+    def build_cache() -> ModelCache:
+        return ModelCache(
+            raw_data=[
+                {
+                    "file_path": first_path,
+                    "file_name": "first",
+                    "model_name": "First",
+                    "folder": "",
+                    "sha256": "hash-first",
+                    "tags": [],
+                    "civitai": {"id": 7},
+                },
+                {
+                    "file_path": second_path,
+                    "file_name": "second",
+                    "model_name": "Second",
+                    "folder": "",
+                    "sha256": "hash-second",
+                    "tags": [],
+                    "civitai": {"id": 8},
+                },
+            ],
+            folders=[],
+        )
+
+    async def no_history_sync(*_args, **_kwargs):
+        return None
+
+    scanner = DummyScanner(tmp_path)
+    scanner._persistent_cache = store
+    scanner._cache = build_cache()
+    monkeypatch.setattr(scanner, "_sync_download_history", no_history_sync)
+
+    assert await scanner.ensure_published_at_backfill() == 0
+    assert store.load_published_at_probe_paths("dummy") == {first_path, second_path}
+
+    # A fresh process (new scanner, same persistent cache) must not read the
+    # sidecars again: both were probed and carry no publication date.
+    restarted = DummyScanner(tmp_path)
+    restarted._persistent_cache = store
+    restarted._cache = build_cache()
+    monkeypatch.setattr(restarted, "_sync_download_history", no_history_sync)
+
+    def unexpected_probe(_paths):
+        raise AssertionError("probed sidecars must not be read again after a restart")
+
+    monkeypatch.setattr(restarted, "_probe_published_at_chunk", unexpected_probe)
+    assert await restarted.ensure_published_at_backfill() == 0
+
+
+async def test_published_at_backfill_resumes_after_time_budget(
+    tmp_path: Path, monkeypatch
+):
+    monkeypatch.setenv("LORA_MANAGER_DISABLE_PERSISTENT_CACHE", "0")
+    store = PersistentModelCache(db_path=str(tmp_path / "cache.sqlite"))
+
+    paths = [(tmp_path / f"m{i}.txt").as_posix() for i in range(3)]
+    for path in paths:
+        Path(get_metadata_path(path)).write_text(
+            json.dumps({"civitai": {"id": 1}}), encoding="utf-8"
+        )
+
+    scanner = DummyScanner(tmp_path)
+    scanner._persistent_cache = store
+    scanner._cache = ModelCache(
+        raw_data=[
+            {
+                "file_path": path,
+                "file_name": Path(path).name,
+                "model_name": Path(path).stem,
+                "folder": "",
+                "sha256": f"hash-{index}",
+                "tags": [],
+                "civitai": {"id": index},
+            }
+            for index, path in enumerate(paths)
+        ],
+        folders=[],
+    )
+
+    async def no_history_sync(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(scanner, "_sync_download_history", no_history_sync)
+    # One probe per pass and an already-spent budget: every pass stops after a
+    # single batch, so the backlog must drain across successive calls.
+    monkeypatch.setattr(model_scanner, "PUBLISHED_AT_PROBE_BATCH_SIZE", 1)
+    monkeypatch.setattr(model_scanner, "PUBLISHED_AT_PROBE_TIME_BUDGET", 0.0)
+
+    assert await scanner.ensure_published_at_backfill() == 0
+    assert scanner._published_at_backfill_done is False
+    assert store.load_published_at_probe_paths("dummy") == {paths[0]}
+
+    assert await scanner.ensure_published_at_backfill() == 0
+    assert scanner._published_at_backfill_done is False
+    assert store.load_published_at_probe_paths("dummy") == {paths[0], paths[1]}
+
+    assert await scanner.ensure_published_at_backfill() == 0
+    assert scanner._published_at_backfill_done is True
+    assert store.load_published_at_probe_paths("dummy") == set(paths)

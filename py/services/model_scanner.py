@@ -74,6 +74,14 @@ WEIGHT_FILE_EXTENSIONS = frozenset(
     }
 )
 
+# Published-at backfill tuning. Sidecars are probed in small batches with an
+# event-loop yield between them, and a pass stops once it spends this many
+# seconds so a large library drains across successive "Date Published" sorts
+# instead of blocking one request for minutes. Whatever is left stays pending
+# and is retried on the next pass.
+PUBLISHED_AT_PROBE_BATCH_SIZE = 256
+PUBLISHED_AT_PROBE_TIME_BUDGET = 2.0
+
 
 def _is_excluded_dir(name: str) -> bool:
     """Return True when a directory entry must be skipped during model walks.
@@ -1702,23 +1710,122 @@ class ModelScanner:
         return snapshot
 
     @staticmethod
-    def _read_published_at_values(file_paths: Sequence[str]) -> Dict[str, str]:
+    def _probe_published_at_chunk(
+        file_paths: Sequence[str],
+    ) -> Tuple[Dict[str, str], List[str]]:
+        """Read publication dates from one batch of model sidecars.
+
+        Returns the recovered dates plus every path that was read successfully
+        (a missing sidecar counts as read: it has nothing to recover). A
+        sidecar that cannot be read is left out, so a transient failure
+        (unmounted volume, permission error) is retried on a later pass instead
+        of being memoized as "no date".
+        """
         values: Dict[str, str] = {}
+        checked: List[str] = []
         for file_path in file_paths:
             try:
                 metadata_path = get_metadata_path(file_path)
+            except Exception:
+                continue
+            try:
                 with open(metadata_path, "r", encoding="utf-8") as handle:
                     payload = json.load(handle)
-                civitai = payload.get("civitai") if isinstance(payload, dict) else None
-                published_at = civitai.get("publishedAt") if isinstance(civitai, dict) else None
-                if isinstance(published_at, str) and published_at.strip():
-                    values[file_path] = published_at
+            except FileNotFoundError:
+                # No sidecar at all: nothing can be recovered, but record the
+                # miss so the path is not probed again on every start.
+                checked.append(file_path)
+                continue
             except (OSError, json.JSONDecodeError, TypeError):
                 continue
-        return values
+            checked.append(file_path)
+            civitai = payload.get("civitai") if isinstance(payload, dict) else None
+            published_at = civitai.get("publishedAt") if isinstance(civitai, dict) else None
+            if isinstance(published_at, str) and published_at.strip():
+                values[file_path] = published_at
+        return values, checked
+
+    def _collect_published_at_pending(
+        self, raw_data: Sequence[Dict[str, Any]]
+    ) -> List[str]:
+        """Return models still missing a date that were never probed before."""
+        store = getattr(self, '_persistent_cache', None)
+        probed_paths: Set[str] = set()
+        if store is not None:
+            try:
+                probed_paths = store.load_published_at_probe_paths(self.model_type)
+            except Exception as exc:
+                logger.warning(
+                    "Published-at backfill: failed to load probes for %s: %s",
+                    self.model_type,
+                    exc,
+                )
+
+        pending: List[str] = []
+        for item in raw_data:
+            civitai = item.get("civitai")
+            published_at = civitai.get("publishedAt") if isinstance(civitai, dict) else None
+            if isinstance(published_at, str) and published_at.strip():
+                continue
+            file_path = item.get("file_path")
+            if not file_path or file_path in probed_paths:
+                continue
+            pending.append(file_path)
+        return pending
+
+    def _store_published_at_probes(self, file_paths: Sequence[str]) -> None:
+        store = getattr(self, '_persistent_cache', None)
+        if store is None or not file_paths:
+            return
+        try:
+            store.save_published_at_probes(self.model_type, file_paths)
+        except Exception as exc:
+            logger.warning(
+                "Published-at backfill: failed to persist probes for %s: %s",
+                self.model_type,
+                exc,
+            )
+
+    @staticmethod
+    def _index_items_by_path(
+        raw_data: Sequence[Dict[str, Any]],
+    ) -> Dict[str, Dict[str, Any]]:
+        return {
+            item["file_path"]: item
+            for item in raw_data
+            if item.get("file_path")
+        }
+
+    @staticmethod
+    def _apply_published_at_values(
+        items_by_path: Mapping[str, Dict[str, Any]], values: Mapping[str, str]
+    ) -> int:
+        updated = 0
+        for file_path, published_at in values.items():
+            item = items_by_path.get(file_path)
+            if item is None:
+                continue
+            civitai = item.get("civitai")
+            if not isinstance(civitai, dict):
+                civitai = {}
+                item["civitai"] = civitai
+            existing = civitai.get("publishedAt")
+            if isinstance(existing, str) and existing.strip():
+                continue
+            civitai["publishedAt"] = published_at
+            updated += 1
+        return updated
 
     async def ensure_published_at_backfill(self) -> int:
-        """Backfill publication dates from local sidecars on first published sort."""
+        """Backfill publication dates from local sidecars on the first published sort.
+
+        A sidecar without ``civitai.publishedAt`` is remembered in the
+        persistent cache, so each model is probed once instead of on every
+        process start. Reads run in small executor batches with an event-loop
+        yield between them, and a pass stops after a wall-clock budget: a large
+        library drains across successive published sorts rather than stalling
+        one request for minutes.
+        """
         if self._published_at_backfill_done:
             return 0
 
@@ -1727,47 +1834,64 @@ class ModelScanner:
                 return 0
 
             cache = await self.get_cached_data()
-            pending_paths = []
-            for item in cache.raw_data:
-                civitai = item.get("civitai")
-                published_at = civitai.get("publishedAt") if isinstance(civitai, dict) else None
-                if isinstance(published_at, str) and published_at.strip():
-                    continue
-                file_path = item.get("file_path")
-                if file_path:
-                    pending_paths.append(file_path)
-
-            loop = asyncio.get_running_loop()
-            published_values = await loop.run_in_executor(
-                None,
-                self._read_published_at_values,
-                pending_paths,
+            pending_paths = await asyncio.to_thread(
+                self._collect_published_at_pending, cache.raw_data
             )
+            if not pending_paths:
+                self._published_at_backfill_done = True
+                return 0
 
+            deadline = time.monotonic() + PUBLISHED_AT_PROBE_TIME_BUDGET
             updated = 0
-            if published_values:
-                for item in cache.raw_data:
-                    file_path = item.get("file_path")
-                    published_at = published_values.get(file_path)
-                    if not published_at:
-                        continue
-                    civitai = item.get("civitai")
-                    if not isinstance(civitai, dict):
-                        civitai = {}
-                        item["civitai"] = civitai
-                    existing = civitai.get("publishedAt")
-                    if isinstance(existing, str) and existing.strip():
-                        continue
-                    civitai["publishedAt"] = published_at
-                    updated += 1
+            remaining = len(pending_paths)
+            items_by_path: Optional[Dict[str, Dict[str, Any]]] = None
 
-                if updated:
-                    await cache.resort()
-                    await self._persist_current_cache()
-                    self.bump_cache_version()
+            for start in range(0, len(pending_paths), PUBLISHED_AT_PROBE_BATCH_SIZE):
+                batch = pending_paths[start:start + PUBLISHED_AT_PROBE_BATCH_SIZE]
+                try:
+                    values, checked = await asyncio.to_thread(
+                        self._probe_published_at_chunk, batch
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Published-at backfill: sidecar probe failed for %s: %s",
+                        self.model_type,
+                        exc,
+                    )
+                    break
 
-            self._published_at_backfill_done = True
-            if pending_paths:
+                remaining -= len(checked)
+                negatives = [path for path in checked if path not in values]
+                if negatives:
+                    await asyncio.to_thread(self._store_published_at_probes, negatives)
+                if values:
+                    if items_by_path is None:
+                        items_by_path = await asyncio.to_thread(
+                            self._index_items_by_path, cache.raw_data
+                        )
+                    updated += self._apply_published_at_values(items_by_path, values)
+
+                if time.monotonic() >= deadline:
+                    break
+                await asyncio.sleep(0)
+
+            if updated:
+                await cache.resort()
+                await self._persist_current_cache()
+                self.bump_cache_version()
+
+            if remaining <= 0:
+                self._published_at_backfill_done = True
+
+            if remaining > 0:
+                logger.info(
+                    "Published-at backfill: updated %d/%d models for %s (%d still pending)",
+                    updated,
+                    len(pending_paths),
+                    self.model_type,
+                    remaining,
+                )
+            else:
                 logger.info(
                     "Published-at backfill: updated %d/%d models for %s",
                     updated,

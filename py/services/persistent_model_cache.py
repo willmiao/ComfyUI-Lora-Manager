@@ -3,6 +3,7 @@ import logging
 import os
 import sqlite3
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -452,6 +453,10 @@ class PersistentModelCache:
                                 "DELETE FROM excluded_models WHERE model_type = ? AND file_path = ?",
                                 to_remove_models,
                             )
+                            conn.executemany(
+                                "DELETE FROM published_at_probes WHERE model_type = ? AND file_path = ?",
+                                to_remove_models,
+                            )
 
                         insert_rows: List[Tuple[Any, ...]] = []
                         update_rows: List[Tuple[Any, ...]] = []
@@ -670,6 +675,73 @@ class PersistentModelCache:
         except Exception as exc:
             logger.warning("Failed to persist cache for %s: %s", model_type, exc)
 
+    def load_published_at_probe_paths(self, model_type: str) -> Set[str]:
+        """Return model paths whose publication date was already probed.
+
+        The rows are a negative cache: each path was read from its sidecar and
+        the sidecar carried no ``civitai.publishedAt``. Paths are returned
+        without touching the filesystem, so a large library pays no per-start
+        cost for models that can never yield a date.
+        """
+        if not self.is_enabled():
+            return set()
+        if not self._schema_initialized:
+            self._initialize_schema()
+        if not self._schema_initialized:
+            return set()
+        try:
+            with self._db_lock:
+                conn = self._connect(readonly=True)
+                try:
+                    rows = conn.execute(
+                        "SELECT file_path FROM published_at_probes WHERE model_type = ?",
+                        (model_type,),
+                    ).fetchall()
+                finally:
+                    conn.close()
+        except Exception as exc:
+            logger.warning(
+                "Failed to load published-at probes for %s: %s", model_type, exc
+            )
+            return set()
+        return {row["file_path"] for row in rows if row["file_path"]}
+
+    def save_published_at_probes(
+        self, model_type: str, file_paths: Sequence[str]
+    ) -> None:
+        """Remember that the sidecars of *file_paths* carry no publication date.
+
+        Probes are written after a successful sidecar read, never after a
+        failed one: memoizing a transient failure (unmounted volume, permission
+        error) would hide a recoverable date for good.
+        """
+        if not file_paths or not self.is_enabled():
+            return
+        now = time.time()
+        rows = [(model_type, path, now) for path in file_paths if path]
+        if not rows:
+            return
+        if not self._schema_initialized:
+            self._initialize_schema()
+        if not self._schema_initialized:
+            return
+        try:
+            with self._db_lock:
+                conn = self._connect()
+                try:
+                    conn.executemany(
+                        "INSERT OR REPLACE INTO published_at_probes "
+                        "(model_type, file_path, checked_at) VALUES (?, ?, ?)",
+                        rows,
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+        except Exception as exc:
+            logger.warning(
+                "Failed to persist published-at probes for %s: %s", model_type, exc
+            )
+
     # Internal helpers -------------------------------------------------
 
     def _resolve_default_path(self, library_name: str) -> str:
@@ -779,6 +851,17 @@ class PersistentModelCache:
                         CREATE TABLE IF NOT EXISTS cache_meta (
                             key TEXT PRIMARY KEY,
                             value TEXT
+                        );
+
+                        -- Negative cache for the "Date Published" backfill: a row
+                        -- means the model's sidecar was read and carried no
+                        -- civitai.publishedAt, so the sidecar is not opened again
+                        -- on later starts. Rows are dropped with their model.
+                        CREATE TABLE IF NOT EXISTS published_at_probes (
+                            model_type TEXT NOT NULL,
+                            file_path TEXT NOT NULL,
+                            checked_at REAL,
+                            PRIMARY KEY (model_type, file_path)
                         );
                         """
                     )
