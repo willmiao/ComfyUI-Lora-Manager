@@ -12,12 +12,27 @@ generation, which the collector no longer scans. Incremental cache writes
 (downloads, reconciles, metadata syncs) keep adding tracked objects after the
 startup freeze, so they schedule a debounced re-freeze once the write burst
 settles (issue #1161).
+
+A freeze is only safe while the collector has nothing else left to reclaim.
+ComfyUI's loaded models and a running prompt are built from reference cycles
+(torch modules, ``ModelPatcher``, hooks), and a frozen cycle is never collected
+again: once the node cache releases it, the weights and their CUDA buffers stay
+mapped, which the next run reports as ``VRAM reservation failed`` (issue
+#1242). Module namespaces participate in cycles too (a function's
+``__globals__`` points back at the module dict), so freezing them makes
+reference-counted native extensions such as nanobind report leaks at
+interpreter shutdown that the final collection would otherwise have reclaimed
+(issue #1236). Freezes are therefore gated on an idle prompt queue and on no
+loaded models, and the permanent generation is released at exit so Python's
+finalization can still break the remaining cycles.
 """
 
 from __future__ import annotations
 
+import atexit
 import asyncio
 import gc
+import importlib
 import logging
 import os
 import time
@@ -40,17 +55,71 @@ _REFREEZE_MAX_RETRIES = 6
 _pending_refreeze: Optional[asyncio.TimerHandle] = None
 
 
-def freeze_long_lived_objects(reason: str) -> None:
+def _models_loaded() -> bool:
+    """Return True when ComfyUI still has a model resident.
+
+    A frozen model graph is never collected, so freezing while one is loaded
+    pins its weights and CUDA buffers for the rest of the process (issue
+    #1242). Standalone mode has no model manager, and state that cannot be
+    inspected is reported as "nothing loaded" so a ComfyUI refactor cannot
+    silently disable the freeze altogether.
+    """
+    if os.environ.get("LORA_MANAGER_STANDALONE", "0") == "1":
+        return False
+    try:
+        model_management = importlib.import_module("comfy.model_management")
+    except Exception:
+        return False
+
+    loaded = getattr(model_management, "current_loaded_models", None)
+    if not isinstance(loaded, (list, tuple)):
+        return False
+    try:
+        # ``LoadedModel.model`` is a weakref: an entry whose patcher already
+        # died holds no VRAM and must not block the freeze.
+        return any(
+            getattr(entry, "model", None) is not None for entry in loaded
+        )
+    except Exception:
+        return True
+
+
+def _can_freeze_safely() -> bool:
+    """Whether freezing now would leave the collector nothing left to reclaim."""
+    return _comfyui_queue_is_idle() and not _models_loaded()
+
+
+def freeze_long_lived_objects(reason: str) -> bool:
     """Move all currently tracked objects into the permanent generation.
 
-    Runs a full collection first so only reachable objects are frozen.
-    Best-effort: failures are logged, never raised.
+    Returns ``False``, without touching the heap, when a prompt is running or a
+    model is still resident: freezing either object graph makes it permanently
+    uncollectable (see the module docstring). Runs a full collection first so
+    only reachable objects are frozen. Best-effort: failures are logged, never
+    raised.
     """
+    if not _can_freeze_safely():
+        logger.debug(
+            "LoRA Manager: skipped GC freeze after %s; prompt queue busy or "
+            "models still loaded",
+            reason,
+        )
+        return False
+
     try:
         debug_logging = logger.isEnabledFor(logging.DEBUG)
         started = time.perf_counter()
         tracked_before = len(gc.get_objects()) if debug_logging else 0
         collected = gc.collect()
+        # The collection above can take seconds on a big library; a prompt may
+        # have started (or a model loaded) while it ran.
+        if not _can_freeze_safely():
+            logger.debug(
+                "LoRA Manager: skipped GC freeze after %s; prompt queue busy "
+                "or models still loaded",
+                reason,
+            )
+            return False
         gc.freeze()
         elapsed = time.perf_counter() - started
         if debug_logging:
@@ -62,12 +131,34 @@ def freeze_long_lived_objects(reason: str) -> None:
                 elapsed,
                 tracked_before,
             )
+        return True
     except Exception:  # pragma: no cover - defensive guard
         logger.warning(
             "LoRA Manager: failed to freeze GC-tracked objects after %s",
             reason,
             exc_info=True,
         )
+        return False
+
+
+def _unfreeze_at_exit() -> None:
+    """Release the permanent generation before the interpreter finalizes.
+
+    Extensions that check for leaked instances after Python has fully shut
+    down (nanobind ones such as triton) see frozen cycles that the final
+    collection can no longer break (issue #1236). Unfreezing is enough here:
+    the frozen objects are still reachable from ``sys.modules`` at this point,
+    so the module teardown that follows drops the references and Python's
+    final collection reclaims what is left.
+    """
+    try:
+        if gc.get_freeze_count():
+            gc.unfreeze()
+    except Exception:  # pragma: no cover - shutdown path must never raise
+        pass
+
+
+atexit.register(_unfreeze_at_exit)
 
 
 def _comfyui_queue_is_idle() -> bool:
@@ -78,8 +169,8 @@ def _comfyui_queue_is_idle() -> bool:
     where cyclic garbage can never be reclaimed — so scheduled re-freezes
     wait for an idle queue. Standalone mode has no prompt queue and is always
     idle. When the queue state cannot be determined (imports unavailable, or
-    the queue does not report an integer count), assume idle: the startup
-    freeze already runs under the same unguarded conditions.
+    the queue does not report an integer count), assume idle and let
+    :func:`_models_loaded` decide whether a model is still resident.
     """
     if os.environ.get("LORA_MANAGER_STANDALONE", "0") == "1":
         return True
@@ -111,7 +202,8 @@ def schedule_refreeze(
     expensive once more. Re-freezing after a short settle delay moves the new
     objects into the permanent generation. Debounced: only the last schedule
     wins. When the timer fires while ComfyUI still has prompts queued or
-    running, it reschedules instead of freezing mid-prompt (bounded by
+    running, or while a model is still resident, it reschedules instead of
+    freezing an execution graph that could never be reclaimed (bounded by
     ``_REFREEZE_MAX_RETRIES``). No-op when no event loop is running.
     """
     global _pending_refreeze
@@ -125,13 +217,14 @@ def schedule_refreeze(
     def _fire() -> None:
         global _pending_refreeze
         _pending_refreeze = None
-        if _comfyui_queue_is_idle():
+        if _can_freeze_safely():
             freeze_long_lived_objects(reason)
         elif _retries_left > 0:
             schedule_refreeze(reason, delay, _retries_left - 1)
         else:
             logger.debug(
-                "LoRA Manager: skipped GC re-freeze after %s; prompt queue stayed busy",
+                "LoRA Manager: skipped GC re-freeze after %s; prompt queue "
+                "stayed busy or models stayed loaded",
                 reason,
             )
 
