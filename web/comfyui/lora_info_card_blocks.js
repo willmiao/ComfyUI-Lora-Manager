@@ -41,6 +41,7 @@ export class LoraInfoCardBlocks {
     this.schema = null;
     this.error = "";
     this.schemaPromise = null;
+    this.individualBlocksOpen = false;
   }
 
   config() {
@@ -143,6 +144,8 @@ export class LoraInfoCardBlocks {
   }
 
   render(container) {
+    const currentDetails = container.querySelector(".lm-info-card__lbw-individual");
+    if (currentDetails) this.individualBlocksOpen = currentDetails.open;
     container.replaceChildren();
     const section = el("section", "lm-info-card__section lm-info-card__lbw");
     const header = el("div", "lm-info-card__section-header");
@@ -233,6 +236,10 @@ export class LoraInfoCardBlocks {
     }
 
     const details = el("details", "lm-info-card__lbw-individual");
+    details.open = this.individualBlocksOpen;
+    details.addEventListener("toggle", () => {
+      this.individualBlocksOpen = details.open;
+    });
     details.appendChild(el("summary", "", `Individual blocks (${this.schema.blocks.length})`));
     const list = el("div", "lm-info-card__lbw-individual-list");
     for (const block of this.schema.blocks) {

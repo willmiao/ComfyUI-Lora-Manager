@@ -829,15 +829,20 @@ describe('LoRA info card block weights', () => {
     enable.click();
     expect(widget.value[0].lbw.enabled).toBe(true);
 
+    const details = card.tabContent.querySelector('.lm-info-card__lbw-individual');
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
     const groupInput = card.tabContent.querySelector('input[data-block-id="IN"]');
     groupInput.value = '0.50';
     groupInput.dispatchEvent(new Event('change'));
     expect(widget.value[0].lbw.weights.IN).toBe(0.5);
+    expect(card.tabContent.querySelector('.lm-info-card__lbw-individual').open).toBe(true);
 
     const blockInput = card.tabContent.querySelector('input[data-block-id="IN04"]');
     blockInput.value = '0.25';
     blockInput.dispatchEvent(new Event('change'));
     expect(widget.value[0].lbw.weights).toEqual({ IN: 0.5, IN04: 0.25 });
+    expect(card.tabContent.querySelector('.lm-info-card__lbw-individual').open).toBe(true);
     expect(widget.callback).toHaveBeenCalledTimes(3);
     card.close();
   });
@@ -894,6 +899,9 @@ describe('LoRA info card block-weight dragging', () => {
     await flush();
     await flush();
 
+    const details = card.tabContent.querySelector('.lm-info-card__lbw-individual');
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
     const input = card.tabContent.querySelector('input[data-block-id="IN"]');
     const row = input.closest('.lm-info-card__lbw-weight');
     row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 100, button: 0, pointerId: 21 }));
@@ -911,6 +919,7 @@ describe('LoRA info card block-weight dragging', () => {
     expect(widget.__dragActive).toBe(false);
     expect(loraUtilsMock.showToast).not.toHaveBeenCalled();
     expect(card.tabContent.querySelector('input[data-block-id="IN"]').value).toBe('0.80');
+    expect(card.tabContent.querySelector('.lm-info-card__lbw-individual').open).toBe(true);
     card.close();
   });
 });
