@@ -15452,7 +15452,14 @@ function sanitizeDescriptionHtml(value) {
       }
       if (name !== "href" && name !== "src") continue;
       const url = attribute.value.trim();
-      const safe = name === "src" ? /^https?:/i.test(url) : /^(https?:|mailto:)/i.test(url) || /^(#|\/(?!\/)|\.{1,2}\/)/.test(url);
+      let safe = name === "src" ? /^https?:/i.test(url) : /^(https?:|mailto:)/i.test(url) || /^(#|\/(?!\/)|\.{1,2}\/)/.test(url);
+      if (name === "src" && safe) {
+        try {
+          safe = !/^\/api\/lm(?:\/|$)/.test(new URL(url).pathname);
+        } catch {
+          safe = false;
+        }
+      }
       if (!safe) element.removeAttribute(attribute.name);
     }
     if (element.tagName === "A") {

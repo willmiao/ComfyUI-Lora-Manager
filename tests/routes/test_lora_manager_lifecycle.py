@@ -198,6 +198,10 @@ async def test_lora_manager_lifecycle(monkeypatch: pytest.MonkeyPatch, tmp_path:
         assert app._handler_args["max_field_size"] == lora_manager.HEADER_SIZE_LIMIT
         assert app._handler_args["max_line_size"] == lora_manager.HEADER_SIZE_LIMIT
         assert app._handler_args["foo"] == "bar"
+        assert any(
+            getattr(middleware, "__name__", "") == "request_security"
+            for middleware in app.middlewares
+        )
         assert register_calls == [True]
         assert model_factory_calls == [app]
         assert stats_setup == [app]

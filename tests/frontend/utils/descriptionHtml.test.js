@@ -24,13 +24,14 @@ describe('description HTML sanitization', () => {
             '<p>safe</p><noscript><img src=x onerror=alert(1)></noscript>'
             + '<template><img src=x onerror=alert(2)></template><xmp><img src=x onerror=alert(3)></xmp>'
             + '<img src="/api/lm/downloads/history/clear" srcset="/api/lm/scan 1x">'
+            + '<img src="http://127.0.0.1:8188/api/lm/delete-model-version?modelVersionId=1">'
             + '<video poster="/api/lm/scan"></video>'
         );
         const container = document.createElement('div');
         container.innerHTML = sanitized;
 
         expect(container.querySelector('noscript, template, xmp, noembed, noframes, plaintext')).toBeNull();
-        expect(container.querySelector('img').hasAttribute('src')).toBe(false);
+        expect([...container.querySelectorAll('img')].every((img) => !img.hasAttribute('src'))).toBe(true);
         expect(container.querySelector('img').hasAttribute('srcset')).toBe(false);
         expect(container.querySelector('video').hasAttribute('poster')).toBe(false);
         expect(container.querySelector('p').textContent).toBe('safe');
