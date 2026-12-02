@@ -1,4 +1,3 @@
-import asyncio
 import importlib
 import logging
 import os
@@ -105,35 +104,25 @@ def _format_loaded_loras(loaded_loras):
     return " ".join(formatted_loras)
 
 
-_TOAST_UNAVAILABLE = False
+_ANIMA_SETTING_PATH = (
+    "Settings > LoRA Manager > LoRA Loader > Legacy Anima LoRA block remap"
+)
+_ANIMA_SETTING_HINTS = {
+    "warn": (
+        "To drop mismatched LoRAs automatically, set "
+        f'{_ANIMA_SETTING_PATH} to "skip".'
+    ),
+    "skip": (
+        "To load mismatched LoRAs unchanged instead, set "
+        f'{_ANIMA_SETTING_PATH} to "warn".'
+    ),
+}
 
 
-def _notify_lora_warning(summary: str, message: str) -> None:
-    """Best-effort toast in the ComfyUI page; never affects LoRA loading."""
+def _anima_setting_hint(mode: str) -> str:
+    """Return the log hint pointing at the remap setting for ``mode``."""
 
-    global _TOAST_UNAVAILABLE
-    if _TOAST_UNAVAILABLE:
-        return
-
-    try:
-        from server import PromptServer  # pyright: ignore[reportMissingImports]
-
-        loop = getattr(PromptServer.instance, "loop", None)
-        if loop is None:
-            _TOAST_UNAVAILABLE = True
-            return
-        from ..services.websocket_manager import ws_manager
-
-        payload = {
-            "type": "anima_lora_warning",
-            "severity": "warn",
-            "summary": summary,
-            "message": message,
-        }
-        asyncio.run_coroutine_threadsafe(ws_manager.broadcast(payload), loop)
-    except Exception:
-        _TOAST_UNAVAILABLE = True
-        logger.debug("LoRA Manager toast unavailable", exc_info=True)
+    return _ANIMA_SETTING_HINTS.get(mode, "")
 
 
 def _prepare_lora(lora, model, name, mode):
@@ -143,20 +132,19 @@ def _prepare_lora(lora, model, name, mode):
     ``skip`` leaves it out of this run; both warn loudly and keep the workflow
     running. Returns ``None`` when the row must be skipped.
     """
+    hint = _anima_setting_hint(mode)
     try:
         prepared = prepare_lora(lora, model, name=name)
     except LoraCompatibilityError as exc:
         if mode == "skip":
-            detail = f"Anima LoRA version mismatch; skipping this LoRA. {exc}"
-            logger.warning("%s", detail)
-            _notify_lora_warning("Anima LoRA skipped", detail)
+            detail = f"Anima LoRA version mismatch; skipping this LoRA. {exc} {hint}"
+            logger.warning("%s", detail.strip())
             return None
         detail = (
             "Anima LoRA version mismatch; loading it unchanged, so results may be "
-            f"unexpected. {exc}"
+            f"unexpected. {exc} {hint}"
         )
-        logger.warning("%s", detail)
-        _notify_lora_warning("Anima LoRA loaded unchanged", detail)
+        logger.warning("%s", detail.strip())
         return lora
     except Exception:
         logger.exception(
@@ -168,12 +156,10 @@ def _prepare_lora(lora, model, name, mode):
         logger.info("%s", prepared.report)
     if prepared.warning:
         if mode == "skip":
-            detail = f"Anima LoRA skipped: {prepared.warning}"
-            logger.warning("%s", detail)
-            _notify_lora_warning("Anima LoRA skipped", detail)
+            detail = f"Anima LoRA skipped: {prepared.warning} {hint}"
+            logger.warning("%s", detail.strip())
             return None
-        logger.warning("%s", prepared.warning)
-        _notify_lora_warning("Anima LoRA has no effect", prepared.warning)
+        logger.warning("%s", f"{prepared.warning} {hint}".strip())
     return prepared.state_dict
 
 

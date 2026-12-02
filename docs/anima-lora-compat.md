@@ -44,8 +44,8 @@ decides what happens:
   of the workflow keeps running and the output is simply missing that LoRA.
 - `off` - skips the adapter entirely, so no LoRA Manager message is logged.
 
-In `warn` and `skip` the warning is also pushed to the ComfyUI page as a toast,
-so it is visible without opening the server console. A LoRA whose blocks all sit
+The warning names the **Legacy Anima LoRA block remap** setting and the mode to
+switch to, so it can be acted on from the log alone. A LoRA whose blocks all sit
 beyond the model's range cannot apply anything: `warn` loads it unchanged with a
 warning, `skip` leaves it out with a warning.
 

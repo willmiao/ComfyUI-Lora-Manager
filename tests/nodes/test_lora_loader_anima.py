@@ -112,7 +112,9 @@ def test_loader_skips_newer_anima_lora_with_warning(monkeypatch, caplog):
     assert applied == []
     assert loaded_loras == ""
     assert trigger_words == ""
-    assert any("skipping this LoRA" in record.message for record in caplog.records)
+    messages = [record.message for record in caplog.records]
+    assert any("skipping this LoRA" in message for message in messages)
+    assert any("Legacy Anima LoRA block remap" in message for message in messages)
 
 
 def test_loader_skips_no_effect_anima_lora_with_warning(monkeypatch, caplog):
@@ -131,7 +133,9 @@ def test_loader_skips_no_effect_anima_lora_with_warning(monkeypatch, caplog):
     assert applied == []
     assert loaded_loras == ""
     assert trigger_words == ""
-    assert any("cannot affect the output" in record.message for record in caplog.records)
+    messages = [record.message for record in caplog.records]
+    assert any("cannot affect the output" in message for message in messages)
+    assert any("Legacy Anima LoRA block remap" in message for message in messages)
 
 
 def test_loader_loads_newer_anima_lora_unchanged_with_warning(monkeypatch, caplog):
@@ -144,7 +148,9 @@ def test_loader_loads_newer_anima_lora_unchanged_with_warning(monkeypatch, caplo
 
     assert len(applied) == 1
     assert set(applied[0]) == set(lora)
-    assert any("loading it unchanged" in record.message for record in caplog.records)
+    messages = [record.message for record in caplog.records]
+    assert any("loading it unchanged" in message for message in messages)
+    assert any("Legacy Anima LoRA block remap" in message for message in messages)
 
 
 def test_loader_leaves_non_anima_models_alone(monkeypatch):
