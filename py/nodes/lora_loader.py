@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import logging
 import os
@@ -24,7 +25,7 @@ from .utils import (
     apply_lora_syntax_format,
     detect_nunchaku_model_kind,
     extract_lora_name,
-    get_anima_lora_remap_enabled,
+    get_anima_lora_remap_mode,
     get_loras_list,
     nunchaku_load_lora,
     parse_lora_syntax,
@@ -104,21 +105,76 @@ def _format_loaded_loras(loaded_loras):
     return " ".join(formatted_loras)
 
 
-def _prepare_lora(lora, model, name):
-    """Run model-family compatibility adapters before ComfyUI loads the LoRA."""
+_TOAST_UNAVAILABLE = False
+
+
+def _notify_lora_warning(summary: str, message: str) -> None:
+    """Best-effort toast in the ComfyUI page; never affects LoRA loading."""
+
+    global _TOAST_UNAVAILABLE
+    if _TOAST_UNAVAILABLE:
+        return
+
     try:
-        remapped, report = prepare_lora(lora, model, name=name)
-    except LoraCompatibilityError:
-        raise
+        from server import PromptServer  # pyright: ignore[reportMissingImports]
+
+        loop = getattr(PromptServer.instance, "loop", None)
+        if loop is None:
+            _TOAST_UNAVAILABLE = True
+            return
+        from ..services.websocket_manager import ws_manager
+
+        payload = {
+            "type": "anima_lora_warning",
+            "severity": "warn",
+            "summary": summary,
+            "message": message,
+        }
+        asyncio.run_coroutine_threadsafe(ws_manager.broadcast(payload), loop)
+    except Exception:
+        _TOAST_UNAVAILABLE = True
+        logger.debug("LoRA Manager toast unavailable", exc_info=True)
+
+
+def _prepare_lora(lora, model, name, mode):
+    """Run model-family compatibility adapters before ComfyUI loads the LoRA.
+
+    ``warn`` loads an incompatible LoRA unchanged (ComfyUI's own behaviour) and
+    ``skip`` leaves it out of this run; both warn loudly and keep the workflow
+    running. Returns ``None`` when the row must be skipped.
+    """
+    try:
+        prepared = prepare_lora(lora, model, name=name)
+    except LoraCompatibilityError as exc:
+        if mode == "skip":
+            detail = f"Anima LoRA version mismatch; skipping this LoRA. {exc}"
+            logger.warning("%s", detail)
+            _notify_lora_warning("Anima LoRA skipped", detail)
+            return None
+        detail = (
+            "Anima LoRA version mismatch; loading it unchanged, so results may be "
+            f"unexpected. {exc}"
+        )
+        logger.warning("%s", detail)
+        _notify_lora_warning("Anima LoRA loaded unchanged", detail)
+        return lora
     except Exception:
         logger.exception(
             "LoRA compatibility preparation failed; loading %s unchanged", name
         )
         return lora
 
-    if report:
-        logger.info("%s", report)
-    return remapped
+    if prepared.report:
+        logger.info("%s", prepared.report)
+    if prepared.warning:
+        if mode == "skip":
+            detail = f"Anima LoRA skipped: {prepared.warning}"
+            logger.warning("%s", detail)
+            _notify_lora_warning("Anima LoRA skipped", detail)
+            return None
+        logger.warning("%s", prepared.warning)
+        _notify_lora_warning("Anima LoRA has no effect", prepared.warning)
+    return prepared.state_dict
 
 
 def _warn_duplicate_entries(lora_entries: list[dict]) -> None:
@@ -217,7 +273,7 @@ def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
             model = nunchaku_load_qwen_loras(model, qwen_lora_configs)
         return model, clip, loaded_loras, all_trigger_words
 
-    anima_remap_enabled = get_anima_lora_remap_enabled()
+    anima_remap_mode = get_anima_lora_remap_mode()
 
     followers = []
     for index, (entry, curve) in enumerate(zip(lora_entries, curves)):
@@ -229,8 +285,12 @@ def _apply_entries(model, clip, lora_entries, nunchaku_model_kind):
             model = nunchaku_load_lora(model, entry["input_path"], entry["model_strength"])
         else:
             lora = comfy.utils.load_torch_file(entry["absolute_path"], safe_load=True)
-            if anima_remap_enabled:
-                lora = _prepare_lora(lora, model, entry["name"])
+            if anima_remap_mode != "off":
+                lora = _prepare_lora(lora, model, entry["name"], anima_remap_mode)
+                if lora is None:
+                    # The row was skipped on purpose: no patch, no trigger words
+                    # and no entry in the loaded_loras output.
+                    continue
             if follower is not None:
                 model, clip, _ = apply_curve_lora(
                     model,

@@ -293,7 +293,7 @@ def test_lbw_entry_uses_block_loader_without_changing_loaded_loras_syntax(monkey
         lambda name: (f"/abs/{name}.safetensors", []),
     )
     monkeypatch.setattr("comfy.utils.load_torch_file", lambda path, safe_load=True: {})
-    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_enabled", lambda: False)
+    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_mode", lambda: "off")
     calls = []
 
     def load_blocks(model_arg, clip_arg, lora_arg, model_strength, clip_strength, config):

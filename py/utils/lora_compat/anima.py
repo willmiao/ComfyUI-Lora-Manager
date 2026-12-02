@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import LoraCompatibilityError
+from .result import LoraPreparation
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,60 @@ _SKIP_KEY_MARKERS = (
 
 _MANIFESTS: dict[tuple[int, int], dict[int, int]] | None = None
 
+# Public generation names for the known Anima layouts, used in messages only.
+# Unknown counts fall back to a plain "<n> blocks" label.
+_LAYOUT_NAMES = {
+    28: "Anima Base",
+    40: "Anima 2.9B",
+    52: "Anima 3.8B",
+}
+
+
+def layout_label(blocks: int) -> str:
+    """Return a human label for a layout, e.g. ``Anima 3.8B (52 blocks)``."""
+
+    name = _LAYOUT_NAMES.get(blocks)
+    return f"{name} ({blocks} blocks)" if name else f"{blocks} blocks"
+
+
+def _layout_name(blocks: int) -> str | None:
+    return _LAYOUT_NAMES.get(blocks)
+
+
+def _layout_name_or_blocks(blocks: int) -> str:
+    return _LAYOUT_NAMES.get(blocks) or f"{blocks} blocks"
+
+
+def _lora_label(name: str | None) -> str:
+    return f'LoRA "{name}"' if name else "This LoRA"
+
+
+def _fix_hint(source_blocks: int, target_blocks: int) -> str:
+    source = _layout_name(source_blocks)
+    target = _layout_name(target_blocks)
+    if source and target:
+        return f"Use an {source} checkpoint, or a LoRA made for {target}."
+    return "Use a checkpoint that matches this LoRA, or a LoRA made for the connected model."
+
+
+def _mismatch_message(name: str | None, source_blocks: int, target_blocks: int) -> str:
+    return (
+        f"{_lora_label(name)} was trained for a different Anima version "
+        f"({_layout_name_or_blocks(source_blocks)}) than the connected model "
+        f"({_layout_name_or_blocks(target_blocks)}). "
+        f"{_fix_hint(source_blocks, target_blocks)}"
+    )
+
+
+def _unusable_message(name: str | None, source_blocks: int, target_blocks: int) -> str:
+    return (
+        f"{_lora_label(name)} was trained for a different Anima version "
+        f"({_layout_name_or_blocks(source_blocks)}) than the connected model "
+        f"({_layout_name_or_blocks(target_blocks)}), and none of its layers exist there, "
+        f"so it cannot affect the output. "
+        f"{_fix_hint(source_blocks, target_blocks)}"
+    )
+
 
 def _is_text_encoder_key(key: str) -> bool:
     lowered = key.lower()
@@ -99,6 +154,18 @@ def _collect_block_indices(keys: Iterable[str]) -> set[int]:
     return indices
 
 
+def _block_count_for_highest(highest: int) -> int:
+    if highest < 28:
+        return 28
+    if highest < 40:
+        return 40
+    if highest < 52:
+        return 52
+    raise LoraCompatibilityError(
+        f"Unsupported Anima LoRA block index {highest}; known layouts are 28, 40 and 52 blocks."
+    )
+
+
 def detect_lora_block_count(keys: Iterable[str]) -> int | None:
     """Infer the Anima generation a LoRA was trained for.
 
@@ -111,17 +178,7 @@ def detect_lora_block_count(keys: Iterable[str]) -> int | None:
     indices = _collect_block_indices(keys)
     if not indices:
         return None
-
-    highest = max(indices)
-    if highest < 28:
-        return 28
-    if highest < 40:
-        return 40
-    if highest < 52:
-        return 52
-    raise LoraCompatibilityError(
-        f"Unsupported Anima LoRA block index {highest}; known layouts are 28, 40 and 52 blocks."
-    )
+    return _block_count_for_highest(max(indices))
 
 
 def _model_unet_config(model: Any) -> Mapping[str, Any]:
@@ -259,7 +316,7 @@ def resolve_mapping(source_blocks: int, target_blocks: int) -> dict[int, int] | 
 
     raise LoraCompatibilityError(
         f"No Anima block mapping for {source_blocks} -> {target_blocks} blocks. "
-        "Update the compatibility manifests or disable the legacy Anima remap setting."
+        "Update the compatibility manifests or set the Anima LoRA block remap setting to Off."
     )
 
 
@@ -290,10 +347,17 @@ class AnimaRemapStats:
     name: str | None = None
 
     def report(self) -> str:
-        label = f'"{self.name}": ' if self.name else ""
+        label = f' "{self.name}"' if self.name else ""
+        return (
+            f"Anima LoRA{label} remapped from {layout_label(self.source_blocks)} to "
+            f"{layout_label(self.target_blocks)}; {self.changed_keys} keys rewritten."
+        )
+
+    def details(self) -> str:
+        label = f' "{self.name}"' if self.name else ""
         inserted = ", ".join(str(index) for index in self.inserted_target_blocks) or "none"
         return (
-            f"Anima block remap {label}{self.source_blocks} -> {self.target_blocks} blocks; "
+            f"Anima block remap{label}: {self.source_blocks} -> {self.target_blocks} blocks; "
             f"{self.changed_keys}/{self.block_keys} block keys rewritten; "
             f"{len(self.mapped_source_blocks)} source blocks mapped; "
             f"inserted blocks {inserted} left untouched"
@@ -364,32 +428,48 @@ def prepare(
     lora_sd: Mapping[str, Any],
     model: Any,
     name: str | None = None,
-) -> tuple[dict[str, Any], str | None]:
+) -> LoraPreparation:
     """Prepare an Anima LoRA for the connected model.
 
-    Returns the state dict to load (a shallow copy) and an optional one-line
-    report. Raises :class:`LoraCompatibilityError` when the LoRA is newer than
-    the model or when no verified mapping exists.
+    Returns the state dict to load (a shallow copy), a one-line report when a
+    remap was applied, and a warning when none of the LoRA's layers exist in
+    the connected model. Raises :class:`LoraCompatibilityError` when the LoRA
+    comes from a newer layout than the model and loading it as-is would put its
+    weights on unrelated layers.
     """
 
-    target_blocks = get_model_block_count(model)
-    source_blocks = detect_lora_block_count(lora_sd.keys())
+    indices = _collect_block_indices(lora_sd.keys())
+    if not indices:
+        return LoraPreparation(dict(lora_sd))
 
-    if source_blocks is None:
-        return dict(lora_sd), None
+    source_blocks = _block_count_for_highest(max(indices))
+    target_blocks = get_model_block_count(model)
 
     if target_blocks is None:
         raise LoraCompatibilityError(
-            "Could not determine the Anima model's transformer block count. "
-            "Update ComfyUI or disable the legacy Anima block remap setting."
+            "Could not determine the connected Anima model's block count; "
+            "update ComfyUI or set the Anima LoRA block remap setting to Off."
         )
 
     if source_blocks == target_blocks:
-        return dict(lora_sd), None
+        return LoraPreparation(dict(lora_sd))
+
+    if source_blocks > target_blocks:
+        if min(indices) >= target_blocks:
+            # Every block this LoRA touches is beyond the model's range, so
+            # loading it unchanged is a no-op rather than a partial apply.
+            return LoraPreparation(
+                dict(lora_sd),
+                warning=_unusable_message(name, source_blocks, target_blocks),
+            )
+        raise LoraCompatibilityError(
+            _mismatch_message(name, source_blocks, target_blocks)
+        )
 
     mapping = resolve_mapping(source_blocks, target_blocks)
     if mapping is None:
-        return dict(lora_sd), None
+        return LoraPreparation(dict(lora_sd))
 
     remapped, stats = remap_lora_state_dict(lora_sd, mapping, name=name)
-    return remapped, stats.report()
+    logger.debug("%s", stats.details())
+    return LoraPreparation(remapped, report=stats.report())

@@ -615,6 +615,39 @@ export function handleLibraryChangeMessage(data) {
   }
 }
 
+// Anima LoRA compatibility warnings are emitted by the Python loader while a
+// workflow runs. Surface them as a toast so they are visible without opening
+// the server console; repeated identical messages (e.g. a queued batch) are
+// collapsed into one.
+const ANIMA_WARNING_DEDUPE_MS = 15000;
+let lastAnimaWarning = { message: "", at: 0 };
+
+export function handleAnimaLoraWarning(data) {
+  const message = data?.message;
+  if (!message) {
+    return;
+  }
+  const now = Date.now();
+  if (
+    lastAnimaWarning.message === message &&
+    now - lastAnimaWarning.at < ANIMA_WARNING_DEDUPE_MS
+  ) {
+    return;
+  }
+  lastAnimaWarning = { message, at: now };
+  const summary = data?.summary || "LoRA Manager";
+  if (app && app.extensionManager && app.extensionManager.toast) {
+    app.extensionManager.toast.add({
+      severity: "warn",
+      summary,
+      detail: message,
+      life: 12000,
+    });
+  } else {
+    console.warn(`${summary}: ${message}`);
+  }
+}
+
 const LIBRARY_WS_RECONNECT_MS = 30000;
 let libraryWs = null;
 let libraryWsRetryTimer = null;
@@ -633,7 +666,12 @@ function connectLibraryChangeSocket() {
   libraryWs = ws;
   ws.onmessage = (event) => {
     try {
-      handleLibraryChangeMessage(JSON.parse(event.data));
+      const data = JSON.parse(event.data);
+      if (data?.type === "anima_lora_warning") {
+        handleAnimaLoraWarning(data);
+        return;
+      }
+      handleLibraryChangeMessage(data);
     } catch (error) {
       // Non-JSON messages from other broadcasters are ignored.
     }

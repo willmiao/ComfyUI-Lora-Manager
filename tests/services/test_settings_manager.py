@@ -950,6 +950,20 @@ def test_default_settings_stay_flat(manager):
     assert "active_library" not in manager.settings
 
 
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [(True, "warn"), (False, "off"), ("warn", "warn"), ("skip", "skip"), ("unknown-mode", "warn"), ("disabled", "off")],
+)
+def test_anima_lora_block_remap_mode_is_normalized(
+    tmp_path, monkeypatch, stored, expected
+):
+    manager = _create_manager_with_settings(
+        tmp_path, monkeypatch, {"anima_lora_block_remap": stored}
+    )
+
+    assert manager.get("anima_lora_block_remap") == expected
+
+
 def test_migrate_sanitizes_legacy_libraries(tmp_path, monkeypatch):
     initial = {
         "libraries": {"legacy": "not-a-dict"},

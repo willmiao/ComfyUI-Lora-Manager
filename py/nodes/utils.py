@@ -64,17 +64,21 @@ def get_lora_syntax_format():
         return "legacy"
 
 
-def get_anima_lora_remap_enabled() -> bool:
-    """Return whether legacy Anima LoRA block remapping is enabled."""
+def get_anima_lora_remap_mode() -> str:
+    """Return the Anima LoRA block remap mode: ``warn``, ``skip`` or ``off``."""
     try:
-        from ..services.settings_manager import get_settings_manager
-        value = get_settings_manager().get("anima_lora_block_remap", True)
+        from ..services.settings_manager import (
+            ANIMA_LORA_REMAP_DEFAULT_MODE,
+            get_settings_manager,
+            normalize_anima_lora_remap_mode,
+        )
+        value = get_settings_manager().get(
+            "anima_lora_block_remap", ANIMA_LORA_REMAP_DEFAULT_MODE
+        )
     except Exception:
-        return True
+        return "warn"
 
-    if isinstance(value, str):
-        return value.strip().lower() not in ("0", "false", "off", "no", "disabled")
-    return bool(value)
+    return normalize_anima_lora_remap_mode(value)
 
 
 def apply_lora_syntax_format(name):

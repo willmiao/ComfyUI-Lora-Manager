@@ -12,6 +12,7 @@ from typing import Any
 
 from . import anima
 from .errors import LoraCompatibilityError
+from .result import LoraPreparation
 
 _ADAPTERS = (anima,)
 
@@ -20,16 +21,16 @@ def prepare_lora(
     lora_sd: Mapping[str, Any],
     model: Any,
     name: str | None = None,
-) -> tuple[dict[str, Any], str | None]:
+) -> LoraPreparation:
     """Run the matching model-family adapter for ``model``.
 
-    Returns the state dict to load and an optional human-readable report.
+    Returns the state dict to load plus optional info/warning lines.
     """
 
     for adapter in _ADAPTERS:
         if adapter.matches(model):
             return adapter.prepare(lora_sd, model, name=name)
-    return dict(lora_sd), None
+    return LoraPreparation(dict(lora_sd))
 
 
-__all__ = ["LoraCompatibilityError", "prepare_lora"]
+__all__ = ["LoraCompatibilityError", "LoraPreparation", "prepare_lora"]

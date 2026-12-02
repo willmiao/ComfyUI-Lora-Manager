@@ -188,10 +188,10 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "unsorted_fallback_folder": "unsorted",
     "model_name_display": "model_name",
     "lora_syntax_format": "legacy",
-    # Remap legacy 28-block Anima LoRA keys onto the block layout of the
-    # connected Anima 2.9B (40) or 3.8B (52) model. Enabled by default because
-    # the raw LoRA otherwise lands on the wrong layers without any warning.
-    "anima_lora_block_remap": True,
+    # How to handle Anima LoRAs trained for a different block layout:
+    # "warn" (default) loads them unchanged with a warning, "skip" leaves
+    # them out of the run with a warning, "off" skips the adapter entirely.
+    "anima_lora_block_remap": "warn",
     "model_card_footer_action": "replace_preview",
     "show_version_on_card": True,
     "show_quantization_on_card": True,
@@ -228,6 +228,32 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "llm_model": "",  # e.g. "gpt-4o-mini"
 }
 
+ANIMA_LORA_REMAP_MODES = ("warn", "skip", "off")
+ANIMA_LORA_REMAP_DEFAULT_MODE = "warn"
+
+
+def normalize_anima_lora_remap_mode(value: Any) -> str:
+    """Return the remap mode for a stored setting value.
+
+    ``True``/``False`` and the old truthy/falsy strings come from the boolean
+    switch this setting used to be. ``True`` (the old default) meant "adapter
+    enabled", which corresponds to the current default mode; ``False`` meant
+    "disabled" and still maps to ``off``. Unknown values fall back to the
+    default as well.
+    """
+
+    if isinstance(value, bool):
+        return ANIMA_LORA_REMAP_DEFAULT_MODE if value else "off"
+    if isinstance(value, str):
+        token = value.split("(", 1)[0].strip().lower()
+        if token in ANIMA_LORA_REMAP_MODES:
+            return token
+        if token in ("true", "1", "on", "yes", "enabled"):
+            return ANIMA_LORA_REMAP_DEFAULT_MODE
+        if token in ("false", "0", "no", "disabled", "none"):
+            return "off"
+    return ANIMA_LORA_REMAP_DEFAULT_MODE
+
 
 class SettingsManager:
     def __init__(self):
@@ -250,6 +276,7 @@ class SettingsManager:
         self._TEMPLATE_PLACEHOLDER_API_KEY = "your_civitai_api_key_here"
         self.settings = self._load_settings()
         self._migrate_setting_keys()
+        self._migrate_anima_lora_block_remap()
         self._ensure_default_settings()
         self._migrate_legacy_libraries()
         self._migrate_legacy_workflow_paths()
@@ -1070,6 +1097,21 @@ class SettingsManager:
         if updated:
             logger.info("Migrated legacy setting keys to snake_case")
             self._save_settings()
+
+    def _migrate_anima_lora_block_remap(self) -> None:
+        """Normalize the boolean remap switch to its three-state form."""
+
+        if "anima_lora_block_remap" not in self.settings:
+            return
+
+        current = self.settings["anima_lora_block_remap"]
+        mode = normalize_anima_lora_remap_mode(current)
+        if current == mode:
+            return
+
+        self.settings["anima_lora_block_remap"] = mode
+        logger.info("Migrated Anima LoRA block remap setting to %r", mode)
+        self._save_settings()
 
     def _migrate_download_path_template(self):
         """Migrate old download_path_template to new download_path_templates"""

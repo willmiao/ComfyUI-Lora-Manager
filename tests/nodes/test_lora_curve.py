@@ -78,7 +78,7 @@ def test_flat_curve_scales_only_its_row(monkeypatch, low, high, expected):
         lambda name: (f"/abs/{name}.safetensors", [f"{name}_trigger"]),
     )
     monkeypatch.setattr("comfy.utils.load_torch_file", lambda path, safe_load=True: {})
-    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_enabled", lambda: False)
+    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_mode", lambda: "off")
 
     strengths = []
 
@@ -107,7 +107,7 @@ def test_legacy_boolean_curve_keeps_row_strength(monkeypatch):
         lambda name: (f"/abs/{name}.safetensors", []),
     )
     monkeypatch.setattr("comfy.utils.load_torch_file", lambda path, safe_load=True: {})
-    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_enabled", lambda: False)
+    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_mode", lambda: "off")
     strengths = []
     monkeypatch.setattr(
         "comfy.sd.load_lora_for_models",
@@ -141,7 +141,7 @@ def test_two_rows_get_independent_wrappers(monkeypatch):
         lambda name: (f"/abs/{name}.safetensors", []),
     )
     monkeypatch.setattr("comfy.utils.load_torch_file", lambda path, safe_load=True: {})
-    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_enabled", lambda: False)
+    monkeypatch.setattr("py.nodes.lora_loader.get_anima_lora_remap_mode", lambda: "off")
     monkeypatch.setattr("comfy.sd.load_lora_for_models", lambda m, c, *args: (m, c))
 
     followers = []

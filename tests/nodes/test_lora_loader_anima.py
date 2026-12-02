@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import pytest
+import logging
 
 from py.nodes.lora_loader import LoraLoaderLM, LoraTextLoaderLM
-from py.utils.lora_compat import LoraCompatibilityError
 
 
 class _Config:
@@ -34,7 +33,7 @@ def _lora(count: int) -> dict[str, object]:
     }
 
 
-def _patch_loader(monkeypatch, lora: dict[str, object], enabled: bool = True):
+def _patch_loader(monkeypatch, lora: dict[str, object], mode: str = "warn"):
     applied: list[dict[str, object]] = []
 
     monkeypatch.setattr(
@@ -46,8 +45,8 @@ def _patch_loader(monkeypatch, lora: dict[str, object], enabled: bool = True):
         lambda name: name,
     )
     monkeypatch.setattr(
-        "py.nodes.lora_loader.get_anima_lora_remap_enabled",
-        lambda: enabled,
+        "py.nodes.lora_loader.get_anima_lora_remap_mode",
+        lambda: mode,
     )
     monkeypatch.setattr(
         "comfy.utils.load_torch_file",
@@ -93,7 +92,7 @@ def test_text_loader_auto_remaps_28_block_anima_lora(monkeypatch):
 def test_loader_can_disable_anima_remap(monkeypatch):
     model = _Model(40)
     lora = _lora(28)
-    applied = _patch_loader(monkeypatch, lora, enabled=False)
+    applied = _patch_loader(monkeypatch, lora, mode="off")
 
     LoraLoaderLM().load_loras(model, "", loras=_widget_loras())
 
@@ -101,14 +100,51 @@ def test_loader_can_disable_anima_remap(monkeypatch):
     assert set(applied[0]) == set(lora)
 
 
-def test_loader_rejects_newer_anima_lora(monkeypatch):
+def test_loader_skips_newer_anima_lora_with_warning(monkeypatch, caplog):
     model = _Model(40)
-    applied = _patch_loader(monkeypatch, _lora(52))
+    applied = _patch_loader(monkeypatch, _lora(52), mode="skip")
 
-    with pytest.raises(LoraCompatibilityError, match="cannot be remapped down"):
-        LoraLoaderLM().load_loras(model, "", loras=_widget_loras())
+    with caplog.at_level(logging.WARNING):
+        _, _, trigger_words, loaded_loras = LoraLoaderLM().load_loras(
+            model, "", loras=_widget_loras()
+        )
 
     assert applied == []
+    assert loaded_loras == ""
+    assert trigger_words == ""
+    assert any("skipping this LoRA" in record.message for record in caplog.records)
+
+
+def test_loader_skips_no_effect_anima_lora_with_warning(monkeypatch, caplog):
+    model = _Model(28)
+    lora = {
+        f"lora_unet_blocks_{index}_self_attn_q_proj.lora_down.weight": object()
+        for index in range(30, 52)
+    }
+    applied = _patch_loader(monkeypatch, lora, mode="skip")
+
+    with caplog.at_level(logging.WARNING):
+        _, _, trigger_words, loaded_loras = LoraLoaderLM().load_loras(
+            model, "", loras=_widget_loras()
+        )
+
+    assert applied == []
+    assert loaded_loras == ""
+    assert trigger_words == ""
+    assert any("cannot affect the output" in record.message for record in caplog.records)
+
+
+def test_loader_loads_newer_anima_lora_unchanged_with_warning(monkeypatch, caplog):
+    model = _Model(40)
+    lora = _lora(52)
+    applied = _patch_loader(monkeypatch, lora, mode="warn")
+
+    with caplog.at_level(logging.WARNING):
+        LoraLoaderLM().load_loras(model, "", loras=_widget_loras())
+
+    assert len(applied) == 1
+    assert set(applied[0]) == set(lora)
+    assert any("loading it unchanged" in record.message for record in caplog.records)
 
 
 def test_loader_leaves_non_anima_models_alone(monkeypatch):

@@ -28,8 +28,26 @@ strength is raised.
 - Anima 2.9B (40) → Anima 3.8B (52)
 - Anima Base (28) → Anima 3.8B (52), composed from the two steps above
 - A LoRA whose layout already matches the model is loaded unchanged.
-- A LoRA from a newer/larger layout than the connected model raises a clear
-  error instead of being applied partially.
+- A LoRA from a newer/larger layout is loaded unchanged with a warning by
+  default (see [When the LoRA cannot be applied](#when-the-lora-cannot-be-applied)).
+
+## When the LoRA cannot be applied
+
+A newer-layout LoRA cannot be remapped down: the larger layout inserts blocks
+between the original ones, so there is no verified mapping back. The remap mode
+decides what happens:
+
+- `warn` (default) - loads the file unchanged, exactly like ComfyUI, and logs a
+  warning naming the LoRA and the model version it targets. ComfyUI will also
+  report every key it could not match (`lora key not loaded`).
+- `skip` - leaves the LoRA out of this run and logs the same warning; the rest
+  of the workflow keeps running and the output is simply missing that LoRA.
+- `off` - skips the adapter entirely, so no LoRA Manager message is logged.
+
+In `warn` and `skip` the warning is also pushed to the ComfyUI page as a toast,
+so it is visible without opening the server console. A LoRA whose blocks all sit
+beyond the model's range cannot apply anything: `warn` loads it unchanged with a
+warning, `skip` leaves it out with a warning.
 
 Both common key naming schemes are handled:
 
@@ -44,12 +62,19 @@ LoRA and are intentionally left untouched.
 
 ## Settings
 
-The behavior is on by default. It can be disabled globally under **ComfyUI
-Settings → LoRA Manager → LoRA Loader → Legacy Anima LoRA block remap**. The
-ComfyUI setting is synced with LoRA Manager's backend setting so the Python
-loader sees the change on the next run. Disabling it loads the LoRA file exactly
-as-is, which is useful for A/B comparison or for a custom derivative whose
-topology you understand.
+**ComfyUI Settings → LoRA Manager → LoRA Loader → Legacy Anima LoRA block remap**
+selects the behavior. The ComfyUI setting is synced with LoRA Manager's backend
+setting so the Python loader sees the change on the next run.
+
+| Mode | Remap possible | Newer-layout LoRA |
+| --- | --- | --- |
+| `warn` (default) | remapped | loaded unchanged + warning |
+| `skip` | remapped | left out of the run + warning |
+| `off` | loaded unchanged | loaded unchanged, no LoRA Manager message |
+
+`skip` is for users who would rather lose the LoRA than produce a partially
+applied result. `off` is useful for A/B comparison or for a custom derivative
+whose topology you understand.
 
 ## User flow
 
@@ -58,8 +83,7 @@ topology you understand.
 3. Queue the workflow. The loader logs a single line when a remap happens:
 
 ```text
-Anima block remap "styleX": 28 -> 40 blocks; 1040/1040 block keys rewritten;
-28 source blocks mapped; inserted blocks 2, 5, 8, ... left untouched
+Anima LoRA "styleX" remapped from Anima Base (28 blocks) to Anima 2.9B (40 blocks); 1040 keys rewritten.
 ```
 
 Trigger words, recipes, `<lora:...>` syntax, and the LoRA widget are unchanged.
@@ -69,8 +93,9 @@ Trigger words, recipes, `<lora:...>` syntax, and the LoRA widget are unchanged.
 - A ComfyUI build that can load the target model without truncating its blocks
   (Anima 2.9B support arrived around ComfyUI 0.33.1; Anima 3.8B may require its
   own model-support extension).
-- If the model is loaded with only 28 blocks, no remap is possible — fix the
-  model loading/ComfyUI version first.
+- If the model is loaded with only 28 blocks, no upgrade remap is possible — fix
+  the model loading/ComfyUI version first. A newer-layout LoRA on that model is
+  reported according to the remap mode (see above).
 
 ## Limitations
 
