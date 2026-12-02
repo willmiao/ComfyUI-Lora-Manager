@@ -18,15 +18,6 @@ const TRIGGER_WORD_WHEEL_SENSITIVITY_DEFAULT = 0.02;
 const AUTO_PATH_CORRECTION_SETTING_ID = "loramanager.auto_path_correction";
 const AUTO_PATH_CORRECTION_DEFAULT = true;
 
-// Temporary workaround for image metadata size limits (CivitAI and similar
-// sites reject oversized metadata). When on, the workflow submitted with a
-// prompt drops the redundant widgets_values_named copy that ComfyUI frontends
-// write since 1.49.2, so the workflow embedded in saved images is smaller.
-// Off by default: such images restore widget values by position instead of by
-// name, which can misplace values when a node's widget list changed.
-const SLIM_WORKFLOW_SETTING_ID = "loramanager.slim_saved_image_workflow";
-const SLIM_WORKFLOW_DEFAULT = false;
-
 const PROMPT_TAG_AUTOCOMPLETE_SETTING_ID = "loramanager.prompt_tag_autocomplete";
 const PROMPT_TAG_AUTOCOMPLETE_DEFAULT = true;
 
@@ -181,32 +172,6 @@ const getAutoPathCorrectionPreference = (() => {
                 settingsUnavailableLogged = true;
             }
             return AUTO_PATH_CORRECTION_DEFAULT;
-        }
-    };
-})();
-
-const getSlimWorkflowPreference = (() => {
-    let settingsUnavailableLogged = false;
-
-    return () => {
-        const settingManager = app?.extensionManager?.setting;
-        if (!settingManager || typeof settingManager.get !== "function") {
-            if (!settingsUnavailableLogged) {
-                console.warn("LoRA Manager: settings API unavailable, keeping slim workflow disabled.");
-                settingsUnavailableLogged = true;
-            }
-            return SLIM_WORKFLOW_DEFAULT;
-        }
-
-        try {
-            const value = settingManager.get(SLIM_WORKFLOW_SETTING_ID);
-            return value ?? SLIM_WORKFLOW_DEFAULT;
-        } catch (error) {
-            if (!settingsUnavailableLogged) {
-                console.warn("LoRA Manager: unable to read slim workflow setting, keeping it disabled.", error);
-                settingsUnavailableLogged = true;
-            }
-            return SLIM_WORKFLOW_DEFAULT;
         }
     };
 })();
@@ -635,14 +600,6 @@ app.registerExtension({
             category: ["LoRA Manager", "Automation", "Auto path correction"],
         },
         {
-            id: SLIM_WORKFLOW_SETTING_ID,
-            name: "Slim workflow in saved images",
-            type: "boolean",
-            defaultValue: SLIM_WORKFLOW_DEFAULT,
-            tooltip: "Temporary workaround for sites that reject oversized image metadata (CivitAI, for example). When enabled, the workflow embedded in images saved from a queued run drops the redundant widgets_values_named copy that ComfyUI frontends write since 1.49.2, which roughly halves the widget text. Every image saved by that run is affected. Such images restore widget values by position instead of by name, so opening one after a node or frontend update changed a node's widget list can put values in the wrong widgets. Exported and manually saved workflow files are unchanged.",
-            category: ["LoRA Manager", "Save Image", "Slim workflow"],
-        },
-        {
             id: PROMPT_TAG_AUTOCOMPLETE_SETTING_ID,
             name: "Enable Tag Autocomplete in Prompt Nodes",
             type: "boolean",
@@ -891,7 +848,6 @@ export {
     LORA_ACTIVE_FILTERS_AUTOCOMPLETE_SETTING_ID,
     getWheelSensitivity,
     getAutoPathCorrectionPreference,
-    getSlimWorkflowPreference,
     getAutocompleteAppendCommaPreference,
     getAutocompleteAutoFormatPreference,
     getAutocompleteAcceptKeyPreference,
