@@ -19,6 +19,7 @@ from py.utils.gc_utils import (
 @pytest.fixture(autouse=True)
 def reset_pending_refreeze(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(gc_utils, "_pending_refreeze", None)
+    monkeypatch.setattr(gc_utils, "_execution_cache", None)
 
 
 def test_freeze_collects_then_freezes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -126,6 +127,97 @@ def test_models_loaded_treats_unreadable_state_as_loaded(
     _install_model_management(monkeypatch, _UnreadableList())
 
     assert gc_utils._models_loaded() is True
+
+
+class _FakeNodeCache:
+    """Minimal stand-in for ComfyUI's ``CacheSet.outputs``."""
+
+    def __init__(self, node_ids: list[str]) -> None:
+        self._node_ids = node_ids
+
+    def all_node_ids(self) -> list[str]:
+        return list(self._node_ids)
+
+
+class _FakeCaches:
+    def __init__(self, node_ids: list[str], object_ids: list[str] | None = None) -> None:
+        self.outputs = _FakeNodeCache(node_ids)
+        self.objects = _FakeNodeCache(object_ids or [])
+
+
+def test_node_cache_populated_checks_node_objects() -> None:
+    caches = _FakeCaches([], object_ids=["5"])
+    gc_utils.note_execution_cache(caches)
+
+    assert gc_utils._execution_cache_populated() is True
+
+
+def test_node_cache_populated_detects_cached_outputs() -> None:
+    caches = _FakeCaches(["3"])
+    gc_utils.note_execution_cache(caches)
+
+    assert gc_utils._execution_cache_populated() is True
+
+    gc_utils.note_execution_cache(_FakeCaches([]))
+
+    assert gc_utils._execution_cache_populated() is False
+
+
+def test_node_cache_populated_ignores_collected_cache() -> None:
+    caches = _FakeCaches(["3"])
+    gc_utils.note_execution_cache(caches)
+    assert gc_utils._execution_cache_populated() is True
+
+    del caches
+
+    assert gc_utils._execution_cache_populated() is False
+
+
+def test_node_cache_populated_treats_errors_as_populated() -> None:
+    class _BrokenNodeCache:
+        def all_node_ids(self):
+            raise RuntimeError("cache busy")
+
+    class _BrokenCaches:
+        def __init__(self) -> None:
+            self.outputs = _BrokenNodeCache()
+
+    caches = _BrokenCaches()
+    gc_utils.note_execution_cache(caches)
+
+    assert gc_utils._execution_cache_populated() is True
+
+
+def test_note_execution_cache_forgets_unweakrefable_value() -> None:
+    caches = _FakeCaches(["3"])
+    gc_utils.note_execution_cache(caches)
+    assert gc_utils._execution_cache_populated() is True
+
+    gc_utils.note_execution_cache("not a cache")
+
+    assert gc_utils._execution_cache_populated() is False
+
+
+def test_freeze_skipped_while_node_cache_populated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cached MODEL keeps its patcher and VBARs alive, so freezing is wrong.
+
+    ComfyUI can unload the weights from VRAM while the node cache still holds
+    the MODEL output, which is exactly the state in issue #1242's second
+    census.
+    """
+    calls: list[str] = []
+    monkeypatch.setattr("gc.collect", lambda: calls.append("collect") or 0)
+    monkeypatch.setattr("gc.freeze", lambda: calls.append("freeze"))
+    monkeypatch.setattr(gc_utils, "_comfyui_queue_is_idle", lambda: True)
+    monkeypatch.setattr(gc_utils, "_models_loaded", lambda: False)
+    caches = _FakeCaches(["7"])
+    gc_utils.note_execution_cache(caches)
+
+    assert freeze_long_lived_objects("metadata sync") is False
+
+    assert calls == []
 
 
 def test_unfreeze_at_exit_releases_permanent_generation(
