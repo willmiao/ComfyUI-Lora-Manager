@@ -1,8 +1,8 @@
 /**
  * Tests for the LoRA list header's sweep button.
  *
- * The header carries three actions beside the toggle-all: the strength drag
- * handle, the sweep button and the quick-picker add button. Sweep drops the
+ * The header carries the thumbnail toggle, strength drag handle, sweep button and
+ * quick-picker add button beside the toggle-all. Sweep drops the
  * rows that are switched off and leaves everything else — strengths, order,
  * selection — alone. The clear (x) in a node's text box is deliberately not
  * touched: it keeps clearing the text, LoRAs included.
@@ -121,6 +121,7 @@ describe('addLorasWidget sweep button', () => {
     const actions = node.container.querySelector('.lm-loras-header-actions');
     const order = [...actions.children].map((el) => el.className.split(' ')[0]);
     expect(order).toEqual([
+      'lm-lora-thumbnail-button',
       'lm-lora-strength-drag-handle',
       'lm-lora-sweep-button',
       'lm-lora-add-button',

@@ -134,7 +134,8 @@ export function initDrag(
         e.target.closest('.lm-lora-lock-button') ||
         e.target.closest('.lm-lora-expand-button') ||
         e.target.closest('.lm-lora-info-button') ||
-        e.target.closest('.lm-lora-curve-button')) {
+        e.target.closest('.lm-lora-curve-button') ||
+        e.target.closest('.lm-lora-thumbnail')) {
       return;
     }
 
@@ -278,8 +279,9 @@ export function initHeaderDrag(headerEl, widget, renderFunction) {
   // Create a drag handler using pointer events for Vue DOM render mode compatibility
   headerEl.addEventListener('pointerdown', (e) => {
     // Skip if clicking on toggle or other interactive elements
+    const actionButton = e.target.closest('button');
     if (e.target.closest('.lm-lora-toggle') ||
-        e.target.closest('.lm-lora-add-button') ||
+        (actionButton && actionButton !== headerEl) ||
         e.target.closest('input')) {
       return;
     }

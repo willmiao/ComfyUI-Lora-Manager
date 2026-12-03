@@ -54,6 +54,27 @@ export function createStrengthDragHandle() {
   return handle;
 }
 
+export function createLoraThumbnailButton(showThumbnails, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lm-lora-thumbnail-button";
+  button.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onClick(button.getAttribute("aria-pressed") !== "true");
+  });
+  updateLoraThumbnailButton(button, showThumbnails);
+  return button;
+}
+
+export function updateLoraThumbnailButton(button, showThumbnails) {
+  const label = showThumbnails ? "Hide LoRA thumbnails" : "Show LoRA thumbnails";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(showThumbnails));
+}
+
 export function createAddLoraButton(onClick) {
   const button = document.createElement("button");
   button.className = "lm-lora-add-button";

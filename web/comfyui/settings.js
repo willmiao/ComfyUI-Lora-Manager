@@ -72,6 +72,9 @@ const NODE_LORA_NAME_DISPLAY_OPTION_FILE_NAME = "File Name";
 const NODE_LORA_NAME_DISPLAY_OPTION_MODEL_NAME = "Model Name";
 const NODE_LORA_NAME_DISPLAY_DEFAULT = "file_name";
 
+const NODE_LORA_THUMBNAILS_SETTING_ID = "loramanager.node_lora_thumbnails";
+const NODE_LORA_THUMBNAILS_DEFAULT = true;
+
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -561,6 +564,51 @@ const getNodeLoraNameDisplayPreference = (() => {
     };
 })();
 
+const nodeLoraThumbnailListeners = new Set();
+
+export function onNodeLoraThumbnailsChanged(callback) {
+    nodeLoraThumbnailListeners.add(callback);
+    return () => {
+        nodeLoraThumbnailListeners.delete(callback);
+    };
+}
+
+const notifyNodeLoraThumbnailsChanged = () => {
+    for (const listener of nodeLoraThumbnailListeners) {
+        try {
+            listener();
+        } catch (error) {
+            console.warn("LoRA Manager: node LoRA thumbnail listener failed", error);
+        }
+    }
+};
+
+const getNodeLoraThumbnailsPreference = (() => {
+    let settingsUnavailableLogged = false;
+
+    return () => {
+        const settingManager = app?.extensionManager?.setting;
+        if (!settingManager || typeof settingManager.get !== "function") {
+            if (!settingsUnavailableLogged) {
+                console.warn("LoRA Manager: settings API unavailable, using node LoRA thumbnails.");
+                settingsUnavailableLogged = true;
+            }
+            return NODE_LORA_THUMBNAILS_DEFAULT;
+        }
+
+        try {
+            const value = settingManager.get(NODE_LORA_THUMBNAILS_SETTING_ID);
+            return value === undefined ? NODE_LORA_THUMBNAILS_DEFAULT : value !== false;
+        } catch (error) {
+            if (!settingsUnavailableLogged) {
+                console.warn("LoRA Manager: unable to read node LoRA thumbnail setting, using thumbnails.", error);
+                settingsUnavailableLogged = true;
+            }
+            return NODE_LORA_THUMBNAILS_DEFAULT;
+        }
+    };
+})();
+
 // ============================================================================
 // Register Extension with All Settings
 // ============================================================================
@@ -712,6 +760,17 @@ app.registerExtension({
                 notifyNodeLoraNameDisplayChanged();
             },
         },
+        {
+            id: NODE_LORA_THUMBNAILS_SETTING_ID,
+            name: "Show LoRA thumbnails on nodes",
+            type: "boolean",
+            defaultValue: NODE_LORA_THUMBNAILS_DEFAULT,
+            tooltip: "Show a small preview beside each loaded LoRA name on the LoRA Loader, Stacker, Create Hook LoRA, Randomizer and WanVideo Lora Select nodes. Hover the thumbnail or name for the full preview.",
+            category: ["LoRA Manager", "LoRA Widget", "Node LoRA Thumbnails"],
+            onChange: () => {
+                notifyNodeLoraThumbnailsChanged();
+            },
+        },
     ],
     async setup() {
         await loadWorkflowOptions();
@@ -842,6 +901,7 @@ export {
     OPEN_COMFYUI_SETTINGS_MESSAGE,
     OPEN_COMFYUI_SETTINGS_QUERY,
     COMFYUI_SETTINGS_CHANNEL,
+    NODE_LORA_THUMBNAILS_SETTING_ID,
     DISCOVER_COMFYUI_SETTINGS_MESSAGE,
     COMFYUI_SETTINGS_AVAILABLE_MESSAGE,
     PROMPT_TAG_AUTOCOMPLETE_SETTING_ID,
@@ -858,5 +918,6 @@ export {
     getStrengthStepPreference,
     getLoraActiveFiltersAutocompletePreference,
     getNodeLoraNameDisplayPreference,
+    getNodeLoraThumbnailsPreference,
     setLoraManagerSettingValue,
 };

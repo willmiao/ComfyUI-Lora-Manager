@@ -276,6 +276,7 @@
 }
 
 .lm-lora-add-button,
+.lm-lora-thumbnail-button,
 .lm-lora-strength-drag-handle,
 .lm-lora-sweep-button {
   width: 24px;
@@ -295,6 +296,7 @@
 }
 
 .lm-lora-add-button:hover,
+.lm-lora-thumbnail-button:hover,
 .lm-lora-strength-drag-handle:hover,
 .lm-lora-sweep-button:hover:not(:disabled) {
   color: var(--lm-fg);
@@ -302,7 +304,13 @@
   border-color: var(--lm-accent-border);
 }
 
+.lm-lora-thumbnail-button[aria-pressed="true"] {
+  color: var(--lm-accent);
+  background: var(--lm-accent-soft);
+}
+
 .lm-lora-add-button:focus-visible,
+.lm-lora-thumbnail-button:focus-visible,
 .lm-lora-strength-drag-handle:focus-visible,
 .lm-lora-sweep-button:focus-visible {
   outline: 2px solid var(--lm-accent-border);
@@ -337,6 +345,50 @@
   background-color: var(--lm-surface-raised);
   touch-action: none;
   cursor: pointer !important;
+}
+
+.lm-lora-thumbnail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  /* The entry's height comes from the 22px strength field, not from this box:
+     the 28px thumbnail is pulled back into the line with -3px block margins,
+     so switching thumbnails on leaves every row at its usual 36px. The box
+     still bleeds 3px into the entry's 6px padding (4px to the row's edge) and
+     keeps its 28px hit area. */
+  margin-top: -3px;
+  margin-bottom: -3px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--lm-surface);
+  color: var(--lm-fg-muted);
+}
+
+.lm-lora-thumbnail-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lm-lora-thumbnail-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.45;
+}
+
+.lm-lora-entry[data-active="false"] .lm-lora-thumbnail {
+  opacity: 0.55;
+}
+
+.lm-lora-entry[data-missing="true"] .lm-lora-thumbnail {
+  color: var(--lm-danger-text);
 }
 
 .lm-lora-entry[data-active="false"] {

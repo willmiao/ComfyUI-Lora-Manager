@@ -1,5 +1,5 @@
 import { app } from "../../scripts/app.js";
-import { createToggle, createArrowButton, createDragHandle, updateEntrySelection, createExpandButton, updateExpandButtonState, createLockButton, updateLockButtonState, createAddLoraButton, createStrengthDragHandle, createSweepButton, updateSweepButtonState } from "./loras_widget_components.js";
+import { createToggle, createArrowButton, createDragHandle, updateEntrySelection, createExpandButton, updateExpandButtonState, createLockButton, updateLockButtonState, createAddLoraButton, createLoraThumbnailButton, createStrengthDragHandle, createSweepButton, updateSweepButtonState } from "./loras_widget_components.js";
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { 
   parseLoraValue, 
@@ -22,7 +22,8 @@ import { applySelectionHighlight } from "./trigger_word_highlight.js";
 import { updateConnectedLoraInfoNodes } from "./lora_info.js";
 import { PreviewTooltip } from "./preview_tooltip.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
-import { getStrengthStepPreference, getNodeLoraNameDisplayPreference, onNodeLoraNameDisplayChanged } from "./settings.js";
+import { getStrengthStepPreference, getNodeLoraNameDisplayPreference, onNodeLoraNameDisplayChanged, getNodeLoraThumbnailsPreference, onNodeLoraThumbnailsChanged, setLoraManagerSettingValue, NODE_LORA_THUMBNAILS_SETTING_ID } from "./settings.js";
+import { clearLoraPreviewCache, LoraThumbnailLoader } from "./loras_widget_preview.js";
 import { openLoraInfoCard, closeLoraInfoCardFor } from "./lora_info_card.js";
 import { hasActiveLbw } from "./lora_block_weight.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
@@ -130,6 +131,7 @@ export function addLorasWidget(node, name, opts, callback) {
 
   // Create preview tooltip instance
   const previewTooltip = new PreviewTooltip({ modelType: "loras" });
+  const thumbnailLoader = new LoraThumbnailLoader(container);
   
   // Selection state - only one LoRA can be selected at a time
   let selectedLora = null;
@@ -261,6 +263,10 @@ export function addLorasWidget(node, name, opts, callback) {
   
   // Function to render loras from data
   const renderLoras = (value, widget) => {
+    const showThumbnails = getNodeLoraThumbnailsPreference();
+    container.classList.toggle("lm-loras-container--thumbnails", showThumbnails);
+    thumbnailLoader.reset();
+
     // The rebuild below drops every row, including the control the user just
     // clicked. Removing the focused element makes the browser re-target focus
     // synchronously, and that focus fixup flushes layout while the list is
@@ -433,6 +439,15 @@ export function addLorasWidget(node, name, opts, callback) {
 
     const headerActions = document.createElement("div");
     headerActions.className = "lm-loras-header-actions";
+
+    headerActions.appendChild(createLoraThumbnailButton(showThumbnails, async (nextShowThumbnails) => {
+      previewTooltip.hide();
+      try {
+        await setLoraManagerSettingValue(NODE_LORA_THUMBNAILS_SETTING_ID, nextShowThumbnails);
+      } catch (error) {
+        console.warn("LoRA Manager: failed to save node LoRA thumbnail preference", error);
+      }
+    }));
 
     if (hasLoras) {
       const strengthDragHandle = createStrengthDragHandle();
@@ -636,9 +651,12 @@ export function addLorasWidget(node, name, opts, callback) {
       nameArea.className = "lm-lora-name-area";
       nameArea.appendChild(nameEl);
 
-      // Preview tooltip events live on the name column instead of the row:
-      // the controls and the strength stepper keep their own pointer
-      // behaviour, and the column's right edge anchors the tooltip.
+      let thumbnailEl = null;
+      if (showThumbnails) {
+        thumbnailEl = document.createElement("div");
+        thumbnailLoader.attach(thumbnailEl, name, { missing });
+      }
+
       let previewTimer = null; // Timer for delayed preview
 
       const clearPreviewTimer = () => {
@@ -648,28 +666,39 @@ export function addLorasWidget(node, name, opts, callback) {
         }
       };
 
-      nameArea.addEventListener('mouseenter', (e) => {
-        e.stopPropagation();
-        // Missing LoRAs have no preview data — skip the placeholder tooltip.
-        if (missing || shouldSuppressPreview()) {
-          return;
-        }
-        previewTimer = setTimeout(async () => {
-          previewTimer = null;
-          if (shouldSuppressPreview()) {
+      // Preview tooltip events live on the name column instead of the row:
+      // the controls and the strength stepper keep their own pointer
+      // behaviour, and the column's right edge anchors the tooltip. The
+      // thumbnail is a second trigger, so hovering it previews as well.
+      const bindPreviewTrigger = (trigger) => {
+        trigger.addEventListener('mouseenter', (e) => {
+          e.stopPropagation();
+          // Missing LoRAs have no preview data — skip the placeholder tooltip.
+          if (missing || shouldSuppressPreview()) {
             return;
           }
-          const rect = nameArea.getBoundingClientRect();
-          await previewTooltip.show(name, rect.right, rect.top);
-        }, 400); // 400ms delay
-      });
+          previewTimer = setTimeout(async () => {
+            previewTimer = null;
+            if (shouldSuppressPreview()) {
+              return;
+            }
+            const rect = trigger.getBoundingClientRect();
+            await previewTooltip.show(name, rect.right, rect.top);
+          }, 400); // 400ms delay
+        });
 
-      nameArea.addEventListener('mouseleave', (e) => {
-        e.stopPropagation();
-        clearPreviewTimer(); // Cancel if not triggered
-        previewTooltip.hide();
-      });
-      
+        trigger.addEventListener('mouseleave', (e) => {
+          e.stopPropagation();
+          clearPreviewTimer(); // Cancel if not triggered
+          previewTooltip.hide();
+        });
+      };
+
+      bindPreviewTrigger(nameArea);
+      if (thumbnailEl) {
+        bindPreviewTrigger(thumbnailEl);
+      }
+
       // Initialize drag functionality for strength adjustment
       initDrag(loraEl, name, widget, false, previewTooltip, renderLoras, {
         onDragStart: () => {
@@ -831,6 +860,9 @@ export function addLorasWidget(node, name, opts, callback) {
       leftSection.appendChild(dragHandleOrLockButton); // Add drag handle or lock button first
       leftSection.appendChild(toggle);
       leftSection.appendChild(expandButton); // Add expand button
+      if (thumbnailEl) {
+        leftSection.appendChild(thumbnailEl);
+      }
       leftSection.appendChild(nameArea);
       if (curveButton) leftSection.appendChild(curveButton);
       leftSection.appendChild(infoButton);
@@ -1112,10 +1144,11 @@ export function addLorasWidget(node, name, opts, callback) {
   
   widget.callback = callback;
 
-  // Invalidate the availability cache and re-render when the local library
-  // changes (e.g. a LoRA is deleted from the Lora Manager UI) so missing
-  // cues and the node error flag update without waiting for the TTL.
+  // Invalidate availability and preview data when the local library changes
+  // (e.g. a LoRA is deleted from the Lora Manager UI), then refresh missing
+  // cues, row thumbnails and the node error flag without waiting for the TTL.
   const unsubscribeLibraryChange = onLibraryChanged(() => {
+    clearLoraPreviewCache();
     if (!widget.__dragActive && container.isConnected) {
       renderLoras(widget.value, widget);
     }
@@ -1124,6 +1157,12 @@ export function addLorasWidget(node, name, opts, callback) {
   // Relabel open rows when the node label preference changes, so switching
   // between file names and model names does not need a workflow reload.
   const unsubscribeNodeLabelChange = onNodeLoraNameDisplayChanged(() => {
+    if (!widget.__dragActive && container.isConnected) {
+      renderLoras(widget.value, widget);
+    }
+  });
+
+  const unsubscribeNodeThumbnailsChange = onNodeLoraThumbnailsChanged(() => {
     if (!widget.__dragActive && container.isConnected) {
       renderLoras(widget.value, widget);
     }
@@ -1209,6 +1248,8 @@ export function addLorasWidget(node, name, opts, callback) {
     closeLoraInfoCardFor(widget);
     unsubscribeLibraryChange();
     unsubscribeNodeLabelChange();
+    unsubscribeNodeThumbnailsChange();
+    thumbnailLoader.cleanup();
     if (errorFlagTimer !== null) {
       clearTimeout(errorFlagTimer);
       errorFlagTimer = null;
