@@ -333,12 +333,9 @@ class LoraManager:
             # Wait for all scanner initialization tasks to complete
             await asyncio.gather(*init_tasks, return_exceptions=True)
 
-            # The caches are hydrated now: move their long-lived objects out of
-            # GC tracking so ComfyUI's post-prompt gc.collect() no longer walks
-            # them on every prompt (issue #1147). A prompt may already be
-            # running (its models loaded), in which case freezing would pin the
-            # execution graph for good (issue #1242), so retry once the queue
-            # is idle and the models are gone.
+            # Standalone mode can freeze its hydrated caches to reduce GC scan
+            # time. This is a no-op in ComfyUI plugin mode, where a global
+            # freeze could also pin host model execution graphs (issue #1242).
             if not freeze_long_lived_objects("cache initialization"):
                 schedule_refreeze("cache initialization")
 

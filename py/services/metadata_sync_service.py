@@ -145,7 +145,7 @@ def normalize_creator_updates(updates: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(image, str):
         image = image.strip() or None
 
-    normalized_civitai = dict(civitai)
+    normalized_civitai = civitai.copy()
     normalized_civitai["creator"] = {
         "username": username,
         "image": image,

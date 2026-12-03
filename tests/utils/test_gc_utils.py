@@ -18,8 +18,32 @@ from py.utils.gc_utils import (
 
 @pytest.fixture(autouse=True)
 def reset_pending_refreeze(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LORA_MANAGER_STANDALONE", "1")
     monkeypatch.setattr(gc_utils, "_pending_refreeze", None)
     monkeypatch.setattr(gc_utils, "_execution_cache", None)
+
+
+def test_freeze_disabled_in_comfyui_plugin_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LORA_MANAGER_STANDALONE")
+    calls: list[str] = []
+    monkeypatch.setattr("gc.collect", lambda: calls.append("collect") or 0)
+    monkeypatch.setattr("gc.freeze", lambda: calls.append("freeze"))
+
+    assert freeze_long_lived_objects("test") is False
+
+    assert calls == []
+
+
+def test_schedule_refreeze_disabled_in_comfyui_plugin_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LORA_MANAGER_STANDALONE")
+
+    schedule_refreeze("test", delay=0)
+
+    assert gc_utils._pending_refreeze is None
 
 
 def test_freeze_collects_then_freezes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -216,6 +240,18 @@ def test_freeze_skipped_while_node_cache_populated(
     gc_utils.note_execution_cache(caches)
 
     assert freeze_long_lived_objects("metadata sync") is False
+
+    assert calls == []
+
+
+def test_unfreeze_at_exit_disabled_in_comfyui_plugin_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LORA_MANAGER_STANDALONE")
+    calls: list[str] = []
+    monkeypatch.setattr("gc.unfreeze", lambda: calls.append("unfreeze"))
+
+    gc_utils._unfreeze_at_exit()
 
     assert calls == []
 

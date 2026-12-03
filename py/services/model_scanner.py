@@ -38,6 +38,7 @@ from ..utils.recipes_paths import (
     normalized_recipes_dir_key,
 )
 from ..utils.root_paths import normalize_root_identity, normalize_root_spelling
+from .compact_civitai import compact_civitai_payload
 from .model_cache import ModelCache
 from .model_hash_index import ModelHashIndex
 from .model_lifecycle_service import delete_model_artifacts, _require_path_in_library_roots
@@ -1201,7 +1202,7 @@ class ModelScanner:
             'db_checked': bool(get_value('db_checked', False)),
             'last_checked_at': float(get_value('last_checked_at', 0.0) or 0.0),
             'tags': tags_list,
-            'civitai': civitai_slim,
+            'civitai': compact_civitai_payload(civitai_slim),
             'civitai_deleted': bool(get_value('civitai_deleted', False)),
             'skip_metadata_refresh': bool(get_value('skip_metadata_refresh', False)),
             # External model source (Hugging Face / ModelScope / TensorArt).

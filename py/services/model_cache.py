@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from natsort import natsorted
 
 from ..utils.paid_access import parse_civitai_timestamp
+from .compact_civitai import compact_civitai_payload
 
 # Supported sort modes: (sort_key, order)
 # order: 'asc' for ascending, 'desc' for descending
@@ -122,6 +123,8 @@ class ModelCache:
         for field in ("model_name", "file_name", "folder"):
             if field in item:
                 item[field] = self._ensure_string(item.get(field))
+        if "civitai" in item:
+            item["civitai"] = compact_civitai_payload(item.get("civitai"))
 
     def _normalize_raw_data(self) -> None:
         """Normalize every cached entry before it is consumed."""
@@ -167,6 +170,7 @@ class ModelCache:
     def add_to_version_index(self, item: Dict[str, Any]) -> None:
         """Register a cache item in the version/model indexes if possible."""
 
+        self._normalize_item(item)
         civitai_data = item.get('civitai') if isinstance(item, dict) else None
         if not isinstance(civitai_data, dict):
             return
@@ -207,6 +211,7 @@ class ModelCache:
     def remove_from_version_index(self, item: Dict[str, Any]) -> None:
         """Remove a cache item from the version/model indexes if present."""
 
+        self._normalize_item(item)
         civitai_data = item.get('civitai') if isinstance(item, dict) else None
         if not isinstance(civitai_data, dict):
             return
