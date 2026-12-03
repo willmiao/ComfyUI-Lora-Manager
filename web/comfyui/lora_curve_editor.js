@@ -12,6 +12,7 @@ import {
   fitStrengthRange,
   strengthOf,
 } from "./lora_curve_math.js";
+import { t } from "./i18n.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const EDGE = { left: 46, right: 12, top: 12, bottom: 34 };
@@ -24,6 +25,22 @@ const PRESET_LABELS = {
   "fade in": "Fade in",
   "ease out": "Ease out",
   "ease in": "Ease in",
+};
+
+const PRESET_LABEL_KEYS = {
+  flat: "curve.preset.flat",
+  "fade out": "curve.preset.fadeOut",
+  "fade in": "curve.preset.fadeIn",
+  "ease out": "curve.preset.easeOut",
+  "ease in": "curve.preset.easeIn",
+};
+
+const PRESET_TITLE_KEYS = {
+  flat: "curve.preset.flatTitle",
+  "fade out": "curve.preset.fadeOutTitle",
+  "fade in": "curve.preset.fadeInTitle",
+  "ease out": "curve.preset.easeOutTitle",
+  "ease in": "curve.preset.easeInTitle",
 };
 
 function el(tag, className, text) {
@@ -50,7 +67,7 @@ function createNumberField({
   const row = el("label", "lm-info-card__strength lm-curve-editor__field");
   row.appendChild(el("span", "lm-info-card__strength-label lm-curve-editor__field-label", labelText));
   const grip = el("span", "lm-info-card__strength-grip", "↔");
-  grip.title = "Drag horizontally to adjust";
+  grip.title = t("curve.dragToAdjust", "Drag horizontally to adjust");
   grip.setAttribute("aria-hidden", "true");
   row.appendChild(grip);
   const inputWrap = el("span", "lm-curve-editor__input-wrap");
@@ -143,16 +160,16 @@ export function createCurveEditor(options = {}) {
 
   const toolbar = el("div", "lm-curve-editor__toolbar");
   const presetLabel = el("div", "lm-curve-editor__preset-label");
-  presetLabel.appendChild(el("span", "", "Preset"));
+  presetLabel.appendChild(el("span", "", t("curve.presetLabel", "Preset")));
   const preset = el("select", "lm-curve-editor__preset");
-  preset.setAttribute("aria-label", "Curve preset");
+  preset.setAttribute("aria-label", t("curve.presetAria", "Curve preset"));
   for (const item of PRESETS) {
-    const option = el("option", "", PRESET_LABELS[item.name] || item.name);
+    const option = el("option", "", t(PRESET_LABEL_KEYS[item.name], PRESET_LABELS[item.name] || item.name));
     option.value = item.name;
-    option.title = item.title;
+    option.title = t(PRESET_TITLE_KEYS[item.name], item.title);
     preset.appendChild(option);
   }
-  const customOption = el("option", "", "Custom");
+  const customOption = el("option", "", t("curve.custom", "Custom"));
   customOption.value = "custom";
   customOption.disabled = true;
   preset.appendChild(customOption);
@@ -164,33 +181,33 @@ export function createCurveEditor(options = {}) {
   }, { capture: true, signal });
   presetLabel.appendChild(preset);
   toolbar.appendChild(presetLabel);
-  const reset = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Reset");
+  const reset = el("button", "lm-info-card__secondary lm-info-card__compact-action", t("curve.reset", "Reset"));
   reset.type = "button";
-  reset.title = "Reset to a flat curve at the row's static model strength";
+  reset.title = t("curve.resetTitle", "Reset to a flat curve at the row's static model strength");
   toolbar.appendChild(reset);
   root.appendChild(toolbar);
 
   const stage = el("div", "lm-curve-editor__stage");
   stage.setAttribute("role", "group");
-  stage.setAttribute("aria-label", "Strength curve. Drag points, or use the selected point fields below.");
+  stage.setAttribute("aria-label", t("curve.stageAria", "Strength curve. Drag points, or use the selected point fields below."));
   const svg = svgEl("svg");
   stage.appendChild(svg);
   root.appendChild(stage);
 
   const pointTitle = el("div", "lm-curve-editor__point-title");
-  pointTitle.appendChild(el("span", "", "Selected point"));
+  pointTitle.appendChild(el("span", "", t("curve.selectedPoint", "Selected point")));
   const actions = el("div", "lm-curve-editor__actions");
-  const add = el("button", "lm-info-card__secondary lm-info-card__compact-action", "+ Add point");
+  const add = el("button", "lm-info-card__secondary lm-info-card__compact-action", t("curve.addPoint", "+ Add point"));
   add.type = "button";
-  const remove = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Delete point");
+  const remove = el("button", "lm-info-card__secondary lm-info-card__compact-action", t("curve.deletePoint", "Delete point"));
   remove.type = "button";
   actions.append(add, remove);
   pointTitle.appendChild(actions);
   root.appendChild(pointTitle);
   const pointRow = el("div", "lm-curve-editor__point");
   const place = createNumberField({
-    labelText: "Position", value: state.points[state.selected][0] * 100,
-    min: 0, max: 100, step: 0.1, ariaLabel: "Selected point position in percent", suffix: "%",
+    labelText: t("curve.position", "Position"), value: state.points[state.selected][0] * 100,
+    min: 0, max: 100, step: 0.1, ariaLabel: t("curve.positionAria", "Selected point position in percent"), suffix: "%",
     bindValueDrag: options.bindValueDrag,
     onChange: (value, commit) => {
       const current = state.points[state.selected];
@@ -202,8 +219,8 @@ export function createCurveEditor(options = {}) {
     },
   });
   const pointValue = createNumberField({
-    labelText: "Strength", value: 1, min: -10, max: 10, step: 0.01,
-    ariaLabel: "Selected point model strength",
+    labelText: t("curve.strength", "Strength"), value: 1, min: -10, max: 10, step: 0.01,
+    ariaLabel: t("curve.strengthAria", "Selected point model strength"),
     bindValueDrag: options.bindValueDrag,
     onChange: (value, commit) => {
       const current = state.points[state.selected];
@@ -260,7 +277,9 @@ export function createCurveEditor(options = {}) {
     preset.value = state.preset === "custom" ? "custom" : (presetOf(state.points) || "custom");
     preset.classList.toggle("is-custom", preset.value === "custom");
     const selectedPreset = PRESETS.find((item) => item.name === preset.value);
-    preset.title = preset.value === "custom" ? "Hand-edited curve" : (selectedPreset?.title || "Curve preset");
+    preset.title = preset.value === "custom"
+      ? t("curve.handEdited", "Hand-edited curve")
+      : t(PRESET_TITLE_KEYS[preset.value], selectedPreset?.title || "Curve preset");
   };
 
   const render = () => {
@@ -309,14 +328,14 @@ export function createCurveEditor(options = {}) {
     label(state.high.toFixed(2), { x: strengthX, y: highY, "text-anchor": "middle", "font-size": 10 });
     label(state.low.toFixed(2), { x: strengthX, y: lowY, "text-anchor": "middle", "font-size": 10 });
     const strengthY = (highY + lowY) / 2;
-    label("Strength", {
+    label(t("curve.strength", "Strength"), {
       x: strengthX, y: strengthY, "text-anchor": "middle", "font-size": 10,
       transform: `rotate(-90 ${strengthX} ${strengthY})`,
     });
     const stepsY = box.height - 17;
     label("0%", { x: box.x(0), y: stepsY, "font-size": 10 });
     label("100%", { x: box.x(1), y: stepsY, "text-anchor": "end", "font-size": 10 });
-    label("Sampling progress", {
+    label(t("curve.samplingProgress", "Sampling progress"), {
       x: (box.x(0) + box.x(1)) / 2, y: stepsY, "text-anchor": "middle", "font-size": 10,
     });
 

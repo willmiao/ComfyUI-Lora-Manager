@@ -1,6 +1,7 @@
 import { fetchLoraBlockWeightSchema } from "./lora_canvas_api.js";
 import { normalizeLbwConfig } from "./lora_block_weight.js";
 import { findLoraIndex } from "./lora_selection.js";
+import { t } from "./i18n.js";
 import { createInfoCardSwitch } from "./lora_info_card_controls.js";
 import { normalizeLoraNameKey } from "./loras_widget_utils.js";
 
@@ -21,6 +22,17 @@ const GROUP_LABELS = {
   DOUBLE: "Double blocks",
   SINGLE: "Single blocks",
 };
+
+const GROUP_LABEL_KEYS = {
+  IN: "infoCard.blocks.group.IN",
+  MID: "infoCard.blocks.group.MID",
+  OUT: "infoCard.blocks.group.OUT",
+  DOUBLE: "infoCard.blocks.group.DOUBLE",
+  SINGLE: "infoCard.blocks.group.SINGLE",
+};
+
+const groupLabel = (group) =>
+  t(GROUP_LABEL_KEYS[group], GROUP_LABELS[group] || group);
 
 function el(tag, className, text) {
   const element = document.createElement(tag);
@@ -75,7 +87,7 @@ export class LoraInfoCardBlocks {
     const row = el("label", "lm-info-card__strength lm-info-card__lbw-weight");
     row.appendChild(el("span", "lm-info-card__lbw-weight-label", label));
     const grip = el("span", "lm-info-card__strength-grip", "↔");
-    grip.title = "Drag horizontally to adjust";
+    grip.title = t("infoCard.blocks.dragToAdjust", "Drag horizontally to adjust");
     grip.setAttribute("aria-hidden", "true");
     row.appendChild(grip);
     const input = el("input", "lm-info-card__number lm-info-card__lbw-number");
@@ -192,12 +204,12 @@ export class LoraInfoCardBlocks {
 
     const presetRow = el("div", "lm-info-card__lbw-preset-row");
     const preset = el("select", "lm-info-card__lbw-preset");
-    preset.setAttribute("aria-label", "Block weight preset");
+    preset.setAttribute("aria-label", t("infoCard.blocks.presetAria", "Block weight preset"));
     for (const [value, label] of [
-      ["", "Choose a preset…"],
-      ["all", "All blocks: 1.00"],
-      ["base", "BASE / other only"],
-      ...this.schema.groups.map((group) => [group, `${GROUP_LABELS[group] || group} only`]),
+      ["", t("infoCard.blocks.preset.choose", "Choose a preset…")],
+      ["all", t("infoCard.blocks.preset.all", "All blocks: 1.00")],
+      ["base", t("infoCard.blocks.preset.base", "BASE / other only")],
+      ...this.schema.groups.map((group) => [group, t("infoCard.blocks.preset.groupOnly", "{group} only", { group: groupLabel(group) })]),
     ]) {
       const option = el("option", "", label);
       option.value = value;
@@ -228,7 +240,7 @@ export class LoraInfoCardBlocks {
     for (const group of this.schema.groups) {
       controls.appendChild(this.numberInput(
         group,
-        GROUP_LABELS[group] || group,
+        groupLabel(group),
         config.weights[group] ?? 1,
         false,
         (value) => this.setGroupWeight(group, value),

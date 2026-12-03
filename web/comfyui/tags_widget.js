@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { forwardMiddleMouseToCanvas, forwardWheelToCanvas } from "./utils.js";
 import { copyToClipboard } from "./loras_widget_utils.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
+import { t } from "./i18n.js";
 
 const MIN_HEIGHT = 150;
 const GROUP_EDITOR_ID = "lm-trigger-group-editor";
@@ -502,7 +503,7 @@ function renderGroupEditor(widget, tagData, index) {
   if (!tagData.items.length) {
     const emptyHint = document.createElement("div");
     emptyHint.className = "lm-trigger-group-editor__empty";
-    emptyHint.textContent = "No tags in this group";
+    emptyHint.textContent = t("tagsWidget.noTags", "No tags in this group");
     Object.assign(emptyHint.style, {
       fontSize: `${metrics.titleFontSize}px`,
       opacity: "0.7",
@@ -816,7 +817,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
         opacity: groupState.hasInactiveChildren ? "0.9" : "0.72",
         flexShrink: "0",
       });
-      editButton.title = "Edit group tags";
+      editButton.title = t("tagsWidget.editGroupTags", "Edit group tags");
 
       const openEditor = (event) => {
         event.preventDefault();
@@ -886,7 +887,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       closeGroupEditor(widget);
       const emptyMessage = document.createElement("div");
       emptyMessage.className = "lm-tags-empty";
-      emptyMessage.textContent = "No trigger words detected";
+      emptyMessage.textContent = t("tagsWidget.noTriggerWords", "No trigger words detected");
       container.appendChild(emptyMessage);
       return;
     }

@@ -1,14 +1,29 @@
 import { app } from "../../scripts/app.js";
 import { lmUrl } from "./base_path.js";
+import { initI18n, onLocaleChange, t } from "./i18n.js";
 import { openLoraManagerHome } from "./lora_canvas_api.js";
 import { toggleQuickActionsMenu } from "./quick_actions_menu.js";
 
-const BUTTON_TOOLTIP = "Open LoRA Manager (Shift+Click opens in a new window)";
-const QUICK_ACTIONS_TOOLTIP = "LoRA Manager quick actions";
-const BUTTON_SELECTOR = `button[aria-label="${BUTTON_TOOLTIP}"]`;
-const QUICK_ACTIONS_SELECTOR = `button[aria-label="${QUICK_ACTIONS_TOOLTIP}"]`;
+const buttonTooltip = () =>
+    t("topMenu.open", "Open LoRA Manager (Shift+Click opens in a new window)");
+const quickActionsTooltip = () =>
+    t("topMenu.quickActions", "LoRA Manager quick actions");
+// Stable selectors: the aria-label is translated, so it cannot be the identity
+// of the button across locales.
+const BUTTON_CLASS = "lm-top-menu-button";
+const QUICK_ACTIONS_CLASS = "lm-quick-actions-button";
+// The class is the preferred identity; the aria-label fallback keeps older
+// frontends working if they ignore the `class` field on action bar buttons.
+const buttonSelector = () =>
+    `button.${BUTTON_CLASS}, button[aria-label="${buttonTooltip()}"]`;
+const quickActionsSelector = () =>
+    `button.${QUICK_ACTIONS_CLASS}, button[aria-label="${quickActionsTooltip()}"]`;
 const MAX_ATTACH_ATTEMPTS = 120;
 const BUTTON_GROUP_CLASS = "lora-manager-top-menu-group";
+
+// Legacy top-menu buttons (frontend < 1.33.9), kept for locale refreshes.
+let legacyTopMenuButton = null;
+let legacyQuickActionsButton = null;
 
 const MIN_VERSION_FOR_ACTION_BAR = [1, 33, 9];
 
@@ -91,16 +106,17 @@ const fetchVersionInfo = async () => {
 const createTopMenuButton = async () => {
     const { ComfyButton } = await import("../../scripts/ui/components/button.js");
 
+    const tooltip = buttonTooltip();
     const button = new ComfyButton({
         icon: "loramanager",
-        tooltip: BUTTON_TOOLTIP,
+        tooltip,
         app,
         enabled: true,
-        classList: "comfyui-button comfyui-menu-mobile-collapse primary",
+        classList: `comfyui-button comfyui-menu-mobile-collapse primary ${BUTTON_CLASS}`,
     });
 
-    button.element.setAttribute("aria-label", BUTTON_TOOLTIP);
-    button.element.title = BUTTON_TOOLTIP;
+    button.element.setAttribute("aria-label", tooltip);
+    button.element.title = tooltip;
 
     if (button.iconElement) {
         button.iconElement.innerHTML = getLoraManagerIcon();
@@ -116,10 +132,10 @@ const createQuickActionsButton = async () => {
     const { ComfyButton } = await import("../../scripts/ui/components/button.js");
     return new ComfyButton({
         icon: "chevron-down",
-        tooltip: QUICK_ACTIONS_TOOLTIP,
+        tooltip: quickActionsTooltip(),
         app,
         action: (event) => toggleQuickActionsMenu(event.currentTarget),
-        classList: "comfyui-button lm-quick-actions-button",
+        classList: `comfyui-button ${QUICK_ACTIONS_CLASS}`,
     });
 };
 
@@ -143,6 +159,8 @@ const attachTopMenuButton = async (attempt = 0) => {
         createTopMenuButton(),
         createQuickActionsButton(),
     ]);
+    legacyTopMenuButton = loraManagerButton;
+    legacyQuickActionsButton = quickActionsButton;
     const { ComfyButtonGroup } = await import("../../scripts/ui/components/buttonGroup.js");
 
     const buttonGroup = new ComfyButtonGroup(loraManagerButton, quickActionsButton);
@@ -198,7 +216,7 @@ const createExtensionObject = (useActionBar) => {
                         /* The brand artwork is a square tile; clipping its
                            corners would round off the mark itself. */
                     }
-                    ${QUICK_ACTIONS_SELECTOR}.lm-quick-actions-button[aria-expanded="true"] .lm-quick-actions-chevron {
+                    .${QUICK_ACTIONS_CLASS}[aria-expanded="true"] .lm-quick-actions-chevron {
                         transform: rotate(180deg);
                     }
                 `;
@@ -252,10 +270,10 @@ const createExtensionObject = (useActionBar) => {
             };
 
             const decorateActionBarButtons = () => {
-                const mainButtons = document.querySelectorAll(BUTTON_SELECTOR);
+                const mainButtons = document.querySelectorAll(buttonSelector());
                 mainButtons.forEach(applyNativeMainButton);
 
-                const quickButtons = document.querySelectorAll(QUICK_ACTIONS_SELECTOR);
+                const quickButtons = document.querySelectorAll(quickActionsSelector());
                 quickButtons.forEach(applyNativeQuickActionsButton);
 
                 return mainButtons.length > 0;
@@ -298,13 +316,14 @@ const createExtensionObject = (useActionBar) => {
         extensionObj.actionBarButtons = [
             {
                 icon: "icon-[lucide--layers] size-4",
-                tooltip: BUTTON_TOOLTIP,
+                tooltip: buttonTooltip(),
+                class: BUTTON_CLASS,
                 onClick: openLoraManager
             },
             {
                 icon: "icon-[lucide--chevron-down] size-3",
-                tooltip: QUICK_ACTIONS_TOOLTIP,
-                class: "lm-quick-actions-button",
+                tooltip: quickActionsTooltip(),
+                class: QUICK_ACTIONS_CLASS,
                 onClick: (event) => toggleQuickActionsMenu(event.currentTarget)
             }
         ];
@@ -313,7 +332,26 @@ const createExtensionObject = (useActionBar) => {
     return extensionObj;
 };
 
+// Keep the legacy top-menu buttons in sync when the user switches language
+// without reloading the page. Native action bar buttons are rendered by Vue
+// from the registration object and pick up a new language on the next reload.
+const refreshLegacyTooltips = () => {
+    if (legacyTopMenuButton) {
+        const tooltip = buttonTooltip();
+        legacyTopMenuButton.tooltip = tooltip;
+        legacyTopMenuButton.element.setAttribute("aria-label", tooltip);
+    }
+    if (legacyQuickActionsButton) {
+        const tooltip = quickActionsTooltip();
+        legacyQuickActionsButton.tooltip = tooltip;
+        legacyQuickActionsButton.element.setAttribute("aria-label", tooltip);
+    }
+};
+
+onLocaleChange(refreshLegacyTooltips);
+
 (async () => {
+    await initI18n();
     const useActionBar = await supportsActionBarButtons();
     const extensionObj = createExtensionObject(useActionBar);
     app.registerExtension(extensionObj);

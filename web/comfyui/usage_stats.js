@@ -2,6 +2,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { lmUrl } from "./base_path.js";
+import { t } from "./i18n.js";
 import { showToast } from "./utils.js";
 import { getAutoPathCorrectionPreference, getUsageStatisticsPreference } from "./settings.js";
 
@@ -142,16 +143,16 @@ app.registerExtension({
                     // Single match found - success
                     showToast({
                         severity: 'info',
-                        summary: 'LoRA Manager Path Correction',
-                        detail: `Updated path for ${fileName}: ${firstPath}`,
+                        summary: t("usageStats.pathCorrection", "LoRA Manager Path Correction"),
+                        detail: t("usageStats.pathUpdated", "Updated path for {fileName}: {path}", { fileName, path: firstPath }),
                         life: 5000
                     });
                 } else {
                     // Multiple matches found - warning
                     showToast({
                         severity: 'warn',
-                        summary: 'LoRA Manager Path Correction',
-                        detail: `Multiple paths found for ${fileName}, using: ${firstPath}`,
+                        summary: t("usageStats.pathCorrection", "LoRA Manager Path Correction"),
+                        detail: t("usageStats.multiplePaths", "Multiple paths found for {fileName}, using: {path}", { fileName, path: firstPath }),
                         life: 5000
                     });
                 }

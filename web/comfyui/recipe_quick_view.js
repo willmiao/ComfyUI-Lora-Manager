@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { hasRealPreview } from "./mediaTypes.js";
 
 function el(tag, className, text) {
@@ -64,7 +65,7 @@ export function appendRecipeRows({
     head.appendChild(el("span", "lm-quick__row-name", recipe.title));
     if (recipe.favorite) {
       const star = el("span", "lm-quick__recipe-favorite", "★");
-      star.title = "Favorite";
+      star.title = t("recipeQuickView.favorite", "Favorite");
       head.appendChild(star);
     }
     body.appendChild(head);
@@ -89,7 +90,7 @@ function appendLoraList(container, recipe) {
     `LoRAs (${recipe.loraCount})`,
   ));
   if (!recipe.loras.length) {
-    section.appendChild(el("div", "lm-quick__recipe-note", "This recipe has no LoRAs."));
+    section.appendChild(el("div", "lm-quick__recipe-note", t("recipeQuickView.noLoras", "This recipe has no LoRAs.")));
     container.appendChild(section);
     return;
   }
@@ -125,7 +126,7 @@ export function renderRecipeDetail({
 }) {
   container.replaceChildren();
   if (!recipe) {
-    container.appendChild(el("div", "lm-quick__empty", "Select a recipe to see its LoRAs."));
+    container.appendChild(el("div", "lm-quick__empty", t("recipeQuickView.selectRecipe", "Select a recipe to see its LoRAs.")));
     return;
   }
 
@@ -139,7 +140,7 @@ export function renderRecipeDetail({
   container.appendChild(el("div", "lm-quick__meta", recipeMeta(recipe)));
 
   if (loading) {
-    container.appendChild(el("div", "lm-quick__recipe-note", "Loading recipe details…"));
+    container.appendChild(el("div", "lm-quick__recipe-note", t("recipeQuickView.loading", "Loading recipe details…")));
   }
   if (error) {
     container.appendChild(el("div", "lm-quick__empty", error));
@@ -159,23 +160,23 @@ export function renderRecipeDetail({
     container.appendChild(el(
       "div",
       "lm-quick__recipe-note",
-      "No compatible LoRA node in this workflow.",
+      t("recipeQuickView.noCompatibleNode", "No compatible LoRA node in this workflow."),
     ));
   }
 
   const available = recipe.loras.filter((lora) => lora.status === "ready").length;
   const actions = el("div", "lm-quick__actions");
-  const append = el("button", "lm-quick__primary", "Append");
+  const append = el("button", "lm-quick__primary", t("recipeQuickView.append", "Append"));
   append.type = "button";
   append.disabled = !targetNode || available === 0;
-  append.title = "Add the recipe's available LoRAs to the target node";
+  append.title = t("recipeQuickView.appendTitle", "Add the recipe's available LoRAs to the target node");
   append.addEventListener("click", () => onApply("append"));
-  const replace = el("button", "lm-quick__secondary", "Replace");
+  const replace = el("button", "lm-quick__secondary", t("recipeQuickView.replace", "Replace"));
   replace.type = "button";
   replace.disabled = !targetNode || available === 0;
-  replace.title = "Replace the target node's LoRAs with the recipe's available LoRAs";
+  replace.title = t("recipeQuickView.replaceTitle", "Replace the target node's LoRAs with the recipe's available LoRAs");
   replace.addEventListener("click", () => onApply("replace"));
-  const open = el("button", "lm-quick__secondary", "Open in manager");
+  const open = el("button", "lm-quick__secondary", t("recipeQuickView.openInManager", "Open in manager"));
   open.type = "button";
   open.addEventListener("click", () => onOpen(recipe.id));
   actions.append(append, replace, open);
@@ -184,6 +185,6 @@ export function renderRecipeDetail({
   container.appendChild(el(
     "div",
     "lm-quick__recipe-note",
-    "Checkpoint and prompt are not applied.",
+    t("recipeQuickView.notApplied", "Checkpoint and prompt are not applied."),
   ));
 }

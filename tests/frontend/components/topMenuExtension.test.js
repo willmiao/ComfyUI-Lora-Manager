@@ -58,7 +58,9 @@ function renderActionBar() {
   const main = document.createElement('button');
   main.type = 'button';
   main.setAttribute('aria-label', BUTTON_TOOLTIP);
-  main.classList.add(...NATIVE_ACTION_BAR_CLASSES);
+  // The host applies the extension-declared class; the extension uses it as
+  // a stable selector because the aria-label is translated per locale.
+  main.classList.add('lm-top-menu-button', ...NATIVE_ACTION_BAR_CLASSES);
   main.innerHTML = '<i class="icon-[lucide--layers] size-4"></i>';
 
   const quick = document.createElement('button');
@@ -106,6 +108,7 @@ describe('LoRA Manager top menu extension', () => {
     expect(extension.actionBarButtons).toHaveLength(2);
     expect(extension.actionBarButtons[0]).toMatchObject({
       tooltip: BUTTON_TOOLTIP,
+      class: 'lm-top-menu-button',
       onClick: expect.any(Function),
     });
     expect(extension.actionBarButtons[1]).toMatchObject({

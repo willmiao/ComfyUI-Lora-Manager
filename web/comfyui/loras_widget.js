@@ -30,6 +30,7 @@ import { hasActiveLbw } from "./lora_block_weight.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
 import { registerPromotedHost } from "./subgraph_host_promotion.js";
 import { applyLoraValuesToText, debounce } from "./lora_syntax_utils.js";
+import { t } from "./i18n.js";
 
 // CSS-escape a LoRA name for use in a [data-lora-name="..."] selector. Module
 // scope so both the row rendering and the transient row feedback can use it.
@@ -494,16 +495,18 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
     }, {
       mixed: partiallyActive,
       disabled: !hasLoras,
-      label: allActive ? "Disable all LoRAs" : "Enable all LoRAs",
+      label: allActive ? t("widget.disableAllLoras", "Disable all LoRAs") : t("widget.enableAllLoras", "Enable all LoRAs"),
       focusable: true,
     });
     toggleAll.title = hasLoras
-      ? `${activeCount} of ${lorasData.length} LoRAs enabled · Click to ${allActive ? "disable" : "enable"} all`
-      : "No LoRAs to toggle";
+      ? (allActive
+        ? t("widget.toggleAllDisableTitle", "{active} of {total} LoRAs enabled · Click to disable all", { active: activeCount, total: lorasData.length })
+        : t("widget.toggleAllEnableTitle", "{active} of {total} LoRAs enabled · Click to enable all", { active: activeCount, total: lorasData.length }))
+      : t("widget.noLorasToToggle", "No LoRAs to toggle");
 
     // Add label to toggle all
     const toggleLabel = document.createElement("div");
-    toggleLabel.textContent = hasLoras ? `${activeCount}/${lorasData.length} on` : "0 LoRAs";
+    toggleLabel.textContent = hasLoras ? t("widget.activeCountOn", "{active}/{total} on", { active: activeCount, total: lorasData.length }) : t("widget.zeroLoras", "0 LoRAs");
     toggleLabel.className = "lm-toggle-label";
 
     const toggleContainer = document.createElement("div");
@@ -573,7 +576,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
     if (!hasLoras) {
       // Show message when no loras are added
       const emptyMessage = document.createElement("div");
-      emptyMessage.textContent = "No LoRAs added";
+      emptyMessage.textContent = t("widget.noLorasAdded", "No LoRAs added");
       emptyMessage.className = "lm-lora-empty-state";
       container.appendChild(emptyMessage);
       updateNodeErrorFlag(false);
@@ -728,7 +731,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         nameEl.dataset.loraFileName = name;
       }
       if (missing) {
-        nameEl.title = "LoRA not found in local library";
+        nameEl.title = t("widget.loraNotFound", "LoRA not found in local library");
       }
 
       // Opt-in shortcut for removing a row; the row context menu and the
@@ -736,7 +739,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
       let removeButton = null;
       if (rowControls.removeButton) {
         removeButton = createRemoveLoraButton(() => removeLoraRow(name), {
-          label: `Remove ${displayName} from this node`,
+          label: t("widget.removeLoraFromNode", "Remove {name} from this node", { name: displayName }),
         });
       }
 
@@ -827,8 +830,8 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         leftArrow = createArrowButton("left", () => {
           stepStrengthField(name, "strength", -getStrengthStepPreference());
         }, {
-          title: "Decrease model strength",
-          ariaLabel: `Decrease model strength: ${displayName}`,
+          title: t("widget.decreaseModelStrength", "Decrease model strength"),
+          ariaLabel: t("widget.decreaseModelStrengthNamed", "Decrease model strength: {name}", { name: displayName }),
         });
       }
 
@@ -836,7 +839,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
       const strengthEl = document.createElement("input");
       strengthEl.classList.add("lm-lora-strength-input", "lm-lora-model-strength-input");
       strengthEl.type = "text";
-      strengthEl.setAttribute("aria-label", `Model strength: ${displayName}`);
+      strengthEl.setAttribute("aria-label", t("widget.modelStrength", "Model strength: {name}", { name: displayName }));
       strengthEl.value = typeof strength === 'number' ? strength.toFixed(2) : Number(strength).toFixed(2);
       applyStrengthRangeCue(strengthEl, strength, getLoraStrengthRange(name));
       attachStrengthKeyStepping(strengthEl, name, "strength");
@@ -898,8 +901,8 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         rightArrow = createArrowButton("right", () => {
           stepStrengthField(name, "strength", getStrengthStepPreference());
         }, {
-          title: "Increase model strength",
-          ariaLabel: `Increase model strength: ${displayName}`,
+          title: t("widget.increaseModelStrength", "Increase model strength"),
+          ariaLabel: t("widget.increaseModelStrengthNamed", "Increase model strength: {name}", { name: displayName }),
         });
       }
 
@@ -942,11 +945,13 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
       // face, and the rest of the row's marks are SVG.
       infoButton.innerHTML = `<svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><circle cx="5" cy="1.7" r="1.3"/><rect x="3.8" y="4" width="2.4" height="4.7" rx="1.2"/></svg>`;
       const infoCues = [
-        hasActiveLbw(loraData.lbw) ? "block weights enabled" : "",
-        supportsCurve && followsCurve ? "strength curve enabled" : "",
+        hasActiveLbw(loraData.lbw) ? t("widget.infoCueBlockWeights", "block weights enabled") : "",
+        supportsCurve && followsCurve ? t("widget.infoCueStrengthCurve", "strength curve enabled") : "",
       ].filter(Boolean);
-      infoButton.title = `LoRA info${infoCues.length ? ` (${infoCues.join(", ")})` : ""}: ${displayName}`;
-      infoButton.setAttribute("aria-label", `LoRA info: ${displayName}`);
+      infoButton.title = infoCues.length
+        ? t("widget.loraInfoWithCues", "LoRA info ({cues}): {name}", { cues: infoCues.join(", "), name: displayName })
+        : t("widget.loraInfo", "LoRA info: {name}", { name: displayName });
+      infoButton.setAttribute("aria-label", t("widget.loraInfo", "LoRA info: {name}", { name: displayName }));
       infoButton.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -963,8 +968,8 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         // Sine wave drawn as a path: U+223F is missing from many UI faces and
         // falls back to a different shape (or a box) per platform.
         curveButton.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12c2.4-7 6.6-7 9 0s6.6 7 9 0"/></svg>`;
-        curveButton.title = curveActive ? "Edit strength curve (enabled)" : "Edit strength curve";
-        curveButton.setAttribute("aria-label", `Edit strength curve: ${displayName}`);
+        curveButton.title = curveActive ? t("widget.editStrengthCurveEnabled", "Edit strength curve (enabled)") : t("widget.editStrengthCurve", "Edit strength curve");
+        curveButton.setAttribute("aria-label", t("widget.editStrengthCurveNamed", "Edit strength curve: {name}", { name: displayName }));
         curveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
         curveButton.addEventListener("click", openCurve);
       }
@@ -991,7 +996,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         const modelLabel = document.createElement("span");
         modelLabel.className = "lm-lora-strength-label";
         modelLabel.textContent = "M";
-        modelLabel.title = `Model strength: ${displayName}`;
+        modelLabel.title = t("widget.modelStrength", "Model strength: {name}", { name: displayName });
         modelStrengthRow.appendChild(modelLabel);
       }
       if (curveActive) {
@@ -1000,14 +1005,14 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         // to assistive tech, where a hidden one just leaves a gap.
         for (const arrow of [leftArrow, rightArrow].filter(Boolean)) {
           arrow.disabled = true;
-          arrow.title = "Model strength follows the curve";
+          arrow.title = t("widget.modelStrengthFollowsCurve", "Model strength follows the curve");
         }
         strengthEl.hidden = true;
         const curveStatus = document.createElement("span");
         curveStatus.className = "lm-lora-curve-status";
-        curveStatus.textContent = "Curve";
-        curveStatus.title = "Model strength is controlled by the curve. Disable the curve to restore the saved static strength.";
-        curveStatus.setAttribute("aria-label", `Model strength follows a curve: ${displayName}`);
+        curveStatus.textContent = t("widget.curve", "Curve");
+        curveStatus.title = t("widget.curveStrengthHelp", "Model strength is controlled by the curve. Disable the curve to restore the saved static strength.");
+        curveStatus.setAttribute("aria-label", t("widget.curveStrengthAria", "Model strength follows a curve: {name}", { name: displayName }));
         strengthControl.insertBefore(curveStatus, strengthEl);
       }
       modelStrengthRow.appendChild(strengthControl);
@@ -1028,7 +1033,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         const clipLabel = document.createElement("span");
         clipLabel.className = "lm-lora-strength-label";
         clipLabel.textContent = "C";
-        clipLabel.title = `CLIP strength: ${displayName}`;
+        clipLabel.title = t("widget.clipStrength", "CLIP strength: {name}", { name: displayName });
         clipStrengthRow.appendChild(clipLabel);
 
         // Create clip strength control
@@ -1041,8 +1046,8 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
           clipLeftArrow = createArrowButton("left", () => {
             stepStrengthField(name, "clipStrength", -getStrengthStepPreference());
           }, {
-            title: "Decrease CLIP strength",
-            ariaLabel: `Decrease CLIP strength: ${displayName}`,
+            title: t("widget.decreaseClipStrength", "Decrease CLIP strength"),
+            ariaLabel: t("widget.decreaseClipStrengthNamed", "Decrease CLIP strength: {name}", { name: displayName }),
           });
         }
 
@@ -1050,7 +1055,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         const clipStrengthEl = document.createElement("input");
         clipStrengthEl.classList.add("lm-lora-strength-input", "lm-lora-clip-strength-input");
         clipStrengthEl.type = "text";
-        clipStrengthEl.setAttribute("aria-label", `CLIP strength: ${displayName}`);
+        clipStrengthEl.setAttribute("aria-label", t("widget.clipStrength", "CLIP strength: {name}", { name: displayName }));
         clipStrengthEl.value = typeof clipStrength === 'number' ? clipStrength.toFixed(2) : Number(clipStrength).toFixed(2);
         applyStrengthRangeCue(clipStrengthEl, clipStrength, getLoraStrengthRange(name));
         attachStrengthKeyStepping(clipStrengthEl, name, "clipStrength");
@@ -1111,8 +1116,8 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
           clipRightArrow = createArrowButton("right", () => {
             stepStrengthField(name, "clipStrength", getStrengthStepPreference());
           }, {
-            title: "Increase CLIP strength",
-            ariaLabel: `Increase CLIP strength: ${displayName}`,
+            title: t("widget.increaseClipStrength", "Increase CLIP strength"),
+            ariaLabel: t("widget.increaseClipStrengthNamed", "Increase CLIP strength: {name}", { name: displayName }),
           });
         }
 

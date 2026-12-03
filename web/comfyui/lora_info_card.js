@@ -26,6 +26,7 @@ import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
 import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
 import { applyNodeInfoCardTheme, nodeInfoCardThemeKey } from "./lora_info_card_theme.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
+import { t } from "./i18n.js";
 
 const PANEL_GAP = 10;
 const MIN_CANVAS_UI_SCALE = 0.85;
@@ -131,7 +132,7 @@ export class LoraInfoCard {
   open() {
     ensureLmStyles();
     this.panel = createFloatingPanel({
-      title: "LoRA info",
+      title: t("infoCard.title", "LoRA info"),
       context: this.loraName,
       className: "lm-info-card",
       width: 410,
@@ -219,7 +220,7 @@ export class LoraInfoCard {
 
   buildLoading() {
     this.panel.body.replaceChildren();
-    this.panel.body.appendChild(el("div", "lm-info-card__loading", "Loading local details…"));
+    this.panel.body.appendChild(el("div", "lm-info-card__loading", t("infoCard.loading", "Loading local details…")));
     this.panel.footer.replaceChildren();
   }
 
@@ -254,11 +255,15 @@ export class LoraInfoCard {
     this.panel.setContext(this.details.model_name || this.loraName);
 
     const tabs = el("nav", "lm-info-card__tabs");
-    tabs.setAttribute("aria-label", "LoRA information sections");
+    tabs.setAttribute("aria-label", t("infoCard.sectionsAriaLabel", "LoRA information sections"));
     this.tabButtons = {};
-    const availableTabs = [["overview", "Overview"], ["notes", "Notes"], ["description", "Description"]];
-    if (this.supportsCurve()) availableTabs.push(["curve", "Curve"]);
-    if (this.supportsBlockWeights()) availableTabs.push(["blocks", "Blocks"]);
+    const availableTabs = [
+      ["overview", t("infoCard.tabOverview", "Overview")],
+      ["notes", t("infoCard.tabNotes", "Notes")],
+      ["description", t("infoCard.tabDescription", "Description")],
+    ];
+    if (this.supportsCurve()) availableTabs.push(["curve", t("infoCard.tabCurve", "Curve")]);
+    if (this.supportsBlockWeights()) availableTabs.push(["blocks", t("infoCard.tabBlocks", "Blocks")]);
     if (!availableTabs.some(([id]) => id === this.activeTab)) this.activeTab = "overview";
     for (const [id, label] of availableTabs) {
       const button = el("button", "lm-info-card__tab", label);
@@ -326,7 +331,7 @@ export class LoraInfoCard {
     nameRow.appendChild(el("h2", "lm-info-card__name", details.model_name || this.loraName));
     nameRow.appendChild(this.buildFavoriteButton(details));
     identityText.appendChild(nameRow);
-    identityText.appendChild(el("div", "lm-info-card__meta", details.base_model || "Base model unknown"));
+    identityText.appendChild(el("div", "lm-info-card__meta", details.base_model || t("infoCard.baseModelUnknown", "Base model unknown")));
     const relativePath = [details.folder, details.file_name].filter(Boolean).join("/") || this.loraName;
     identityText.appendChild(el("div", "lm-info-card__path", relativePath));
     const badges = this.badgeRow(details);
@@ -336,42 +341,42 @@ export class LoraInfoCard {
 
     if (entry) {
       const strengths = el("section", "lm-info-card__section");
-      strengths.appendChild(el("h3", "lm-info-card__heading", "Current row"));
+      strengths.appendChild(el("h3", "lm-info-card__heading", t("infoCard.currentRow", "Current row")));
       const followsCurve = this.supportsCurve() && rowFollowsCurve(entry.curve);
       if (followsCurve) {
         const summary = el("div", "lm-info-card__strength");
-        summary.appendChild(el("span", "lm-info-card__strength-label", "Model strength"));
-        const curveButton = el("button", "lm-info-card__curve-summary", "∿ Curve");
+        summary.appendChild(el("span", "lm-info-card__strength-label", t("infoCard.modelStrength", "Model strength")));
+        const curveButton = el("button", "lm-info-card__curve-summary", t("infoCard.curveSummary", "∿ Curve"));
         curveButton.type = "button";
-        curveButton.title = "Edit this row's model strength curve";
+        curveButton.title = t("infoCard.editCurveTitle", "Edit this row's model strength curve");
         curveButton.addEventListener("click", () => this.setActiveTab("curve"));
         summary.appendChild(curveButton);
         strengths.appendChild(summary);
       } else {
-        strengths.appendChild(this.strengthInput("Strength", "strength", entry.strength));
+        strengths.appendChild(this.strengthInput(t("infoCard.strength", "Strength"), "strength", entry.strength));
       }
       if (entry.expanded || Number(entry.clipStrength) !== Number(entry.strength)) {
-        strengths.appendChild(this.strengthInput("Clip strength", "clipStrength", entry.clipStrength));
+        strengths.appendChild(this.strengthInput(t("infoCard.clipStrength", "Clip strength"), "clipStrength", entry.clipStrength));
       }
       if (this.supportsCurve() && !followsCurve) {
-        const editCurve = el("button", "lm-info-card__secondary lm-info-card__curve-edit", "Strength curve…");
+        const editCurve = el("button", "lm-info-card__secondary lm-info-card__curve-edit", t("infoCard.strengthCurve", "Strength curve…"));
         editCurve.type = "button";
         editCurve.addEventListener("click", () => this.setActiveTab("curve"));
         strengths.appendChild(editCurve);
       }
       this.tabContent.appendChild(strengths);
     } else {
-      this.tabContent.appendChild(el("div", "lm-info-card__warning", "This LoRA is no longer on the node. Metadata is read-only."));
+      this.tabContent.appendChild(el("div", "lm-info-card__warning", t("infoCard.notOnNode", "This LoRA is no longer on the node. Metadata is read-only.")));
     }
 
     const triggerSection = el("section", "lm-info-card__section");
-    triggerSection.appendChild(el("h3", "lm-info-card__heading", "Trigger words"));
+    triggerSection.appendChild(el("h3", "lm-info-card__heading", t("infoCard.triggerWords", "Trigger words")));
     const words = details.civitai?.trainedWords || [];
     const chips = el("div", "lm-info-card__chips");
     if (words.length) {
       words.forEach((word) => chips.appendChild(this.triggerWordChip(word)));
     } else {
-      chips.appendChild(el("span", "lm-info-card__empty", "No trigger words in the local metadata."));
+      chips.appendChild(el("span", "lm-info-card__empty", t("infoCard.noTriggerWords", "No trigger words in the local metadata.")));
     }
     triggerSection.appendChild(chips);
     this.tabContent.appendChild(triggerSection);
@@ -382,7 +387,7 @@ export class LoraInfoCard {
     const usage = formatUsageTips(details);
     if (usage) {
       const usageSection = el("section", "lm-info-card__section");
-      usageSection.appendChild(el("h3", "lm-info-card__heading", "Usage tips"));
+      usageSection.appendChild(el("h3", "lm-info-card__heading", t("infoCard.usageTips", "Usage tips")));
       usageSection.appendChild(el("div", "lm-info-card__usage", usage));
       this.tabContent.appendChild(usageSection);
     }
@@ -400,8 +405,8 @@ export class LoraInfoCard {
     const label = word == null ? "" : String(word);
     const button = el("button", "lm-info-card__chip lm-info-card__chip--copy");
     button.type = "button";
-    button.title = `Copy "${label}"`;
-    button.setAttribute("aria-label", `Copy trigger word: ${label}`);
+    button.title = t("infoCard.copyTriggerWordTitle", 'Copy "{word}"', { word: label });
+    button.setAttribute("aria-label", t("infoCard.copyTriggerWordAriaLabel", "Copy trigger word: {word}", { word: label }));
     button.appendChild(el("span", "lm-info-card__chip-label", label));
     const icon = el("i", "mdi mdi-content-copy lm-info-card__chip-copy-icon");
     icon.setAttribute("aria-hidden", "true");
@@ -409,7 +414,7 @@ export class LoraInfoCard {
     button.addEventListener("click", async () => {
       const copied = await copyToClipboard(label, "");
       if (!copied) {
-        this.setStatus("Could not copy the trigger word");
+        this.setStatus(t("infoCard.copyFailed", "Could not copy the trigger word"));
         return;
       }
       button.classList.add("is-copied");
@@ -423,22 +428,22 @@ export class LoraInfoCard {
     if (details.update_available) {
       badges.push({
         className: "lm-info-card__badge lm-info-card__badge--update",
-        label: "↑ Update available",
-        title: "An update to this LoRA is available on its source site",
+        label: t("infoCard.updateAvailable", "↑ Update available"),
+        title: t("infoCard.updateAvailableTitle", "An update to this LoRA is available on its source site"),
       });
     }
     if (details.exclude) {
       badges.push({
         className: "lm-info-card__badge lm-info-card__badge--muted",
-        label: "Excluded",
-        title: "This LoRA is excluded from the library views",
+        label: t("infoCard.excluded", "Excluded"),
+        title: t("infoCard.excludedTitle", "This LoRA is excluded from the library views"),
       });
     }
     if (details.skip_metadata_refresh) {
       badges.push({
         className: "lm-info-card__badge lm-info-card__badge--muted",
-        label: "Metadata refresh skipped",
-        title: "Metadata refresh is disabled for this LoRA",
+        label: t("infoCard.metadataRefreshSkipped", "Metadata refresh skipped"),
+        title: t("infoCard.metadataRefreshSkippedTitle", "Metadata refresh is disabled for this LoRA"),
       });
     }
     if (!badges.length) {
@@ -465,7 +470,7 @@ export class LoraInfoCard {
   updateFavoriteButton(button, isFavorite) {
     button.classList.toggle("is-favorite", isFavorite);
     button.textContent = isFavorite ? "★" : "☆";
-    const label = isFavorite ? "Remove from favorites" : "Add to favorites";
+    const label = isFavorite ? t("infoCard.removeFromFavorites", "Remove from favorites") : t("infoCard.addToFavorites", "Add to favorites");
     button.title = label;
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", String(isFavorite));
@@ -474,7 +479,7 @@ export class LoraInfoCard {
   async toggleFavorite(button) {
     if (this.savingFavorite) return;
     if (!this.details?.file_path) {
-      this.setStatus("This LoRA is outside the managed library");
+      this.setStatus(t("infoCard.outsideLibrary", "This LoRA is outside the managed library"));
       return;
     }
 
@@ -510,12 +515,14 @@ export class LoraInfoCard {
     }
 
     const section = el("section", "lm-info-card__section");
-    section.appendChild(el("h3", "lm-info-card__heading", "License"));
+    section.appendChild(el("h3", "lm-info-card__heading", t("infoCard.license", "License")));
     const row = el("div", "lm-info-card__license");
     row.setAttribute("role", "group");
     row.setAttribute(
       "aria-label",
-      useNew ? "License permissions" : "License restrictions"
+      useNew
+        ? t("infoCard.licensePermissions", "License permissions")
+        : t("infoCard.licenseRestrictions", "License restrictions")
     );
     for (const descriptor of icons) {
       row.appendChild(
@@ -532,7 +539,7 @@ export class LoraInfoCard {
     const row = el("div", "lm-info-card__strength");
     row.appendChild(el("span", "lm-info-card__strength-label", label));
     const grip = el("span", "lm-info-card__strength-grip", "↔");
-    grip.title = "Drag horizontally to adjust";
+    grip.title = t("infoCard.dragHint", "Drag horizontally to adjust");
     grip.setAttribute("aria-hidden", "true");
     row.appendChild(grip);
 
@@ -543,7 +550,7 @@ export class LoraInfoCard {
     input.setAttribute("aria-label", label);
     input.addEventListener("change", () => {
       if (!updateLoraStrength(this.widget, this.loraName, field, input.value)) {
-        this.setStatus("The LoRA row no longer exists");
+        this.setStatus(t("infoCard.rowMissing", "The LoRA row no longer exists"));
         return;
       }
       input.value = Number(input.value).toFixed(2);
@@ -607,7 +614,7 @@ export class LoraInfoCard {
       if (active?.matches?.(".lm-info-card__number")) active.blur();
       const rawValue = readValue();
       if (rawValue === null || rawValue === undefined) {
-        this.setStatus("The LoRA row no longer exists");
+        this.setStatus(t("infoCard.rowMissing", "The LoRA row no longer exists"));
         return;
       }
       const currentValue = Number(rawValue);
@@ -655,17 +662,17 @@ export class LoraInfoCard {
 
   renderNotes() {
     const section = el("section", "lm-info-card__notes-section");
-    section.appendChild(el("h3", "lm-info-card__heading", "Your notes"));
+    section.appendChild(el("h3", "lm-info-card__heading", t("infoCard.yourNotes", "Your notes")));
     const textarea = el("textarea", "lm-info-card__notes");
     textarea.value = this.notesDraft ?? this.originalNotes;
-    textarea.placeholder = "Add notes about this LoRA…";
+    textarea.placeholder = t("infoCard.notesPlaceholder", "Add notes about this LoRA…");
     textarea.disabled = this.savingNotes || !this.details.file_path;
     textarea.addEventListener("input", () => {
       this.notesDraft = textarea.value;
       save.disabled = !this.notesDirty() || this.savingNotes;
     });
     section.appendChild(textarea);
-    const save = el("button", "lm-info-card__primary", this.savingNotes ? "Saving…" : "Save notes");
+    const save = el("button", "lm-info-card__primary", this.savingNotes ? t("infoCard.saving", "Saving…") : t("infoCard.saveNotes", "Save notes"));
     save.type = "button";
     save.disabled = !this.notesDirty() || this.savingNotes || !this.details.file_path;
     save.addEventListener("click", () => this.saveNotes());
@@ -679,7 +686,7 @@ export class LoraInfoCard {
     const save = this.tabContent.querySelector(".lm-info-card__primary");
     if (save) {
       save.disabled = true;
-      save.textContent = "Saving…";
+      save.textContent = t("infoCard.saving", "Saving…");
     }
     try {
       await saveLoraNotes(this.details.file_path, this.notesDraft);
@@ -695,8 +702,8 @@ export class LoraInfoCard {
 
   renderDescription() {
     const sections = [
-      ["About this version", this.details.description || this.details.civitai?.description],
-      ["Model description", this.details.modelDescription || this.details.civitai?.model?.description],
+      [t("infoCard.aboutVersion", "About this version"), this.details.description || this.details.civitai?.description],
+      [t("infoCard.modelDescription", "Model description"), this.details.modelDescription || this.details.civitai?.model?.description],
     ];
     let hasContent = false;
     for (const [heading, value] of sections) {
@@ -710,29 +717,29 @@ export class LoraInfoCard {
       this.tabContent.appendChild(section);
     }
     if (!hasContent) {
-      this.tabContent.appendChild(el("div", "lm-info-card__empty", "No description in the local metadata."));
+      this.tabContent.appendChild(el("div", "lm-info-card__empty", t("infoCard.noDescription", "No description in the local metadata.")));
     }
   }
 
   renderFooter() {
     const { footer } = this.panel;
     footer.replaceChildren();
-    const full = el("button", "lm-info-card__secondary", "Full details");
+    const full = el("button", "lm-info-card__secondary", t("infoCard.fullDetails", "Full details"));
     full.type = "button";
     full.addEventListener("click", () => openLoraManager(this.details?.file_path || ""));
     footer.appendChild(full);
 
     if (this.details?.file_path) {
-      const refresh = el("button", "lm-info-card__secondary", "↻ Refresh");
+      const refresh = el("button", "lm-info-card__secondary", t("infoCard.refresh", "↻ Refresh"));
       refresh.type = "button";
-      refresh.title = "Refresh metadata from the configured remote provider";
+      refresh.title = t("infoCard.refreshTitle", "Refresh metadata from the configured remote provider");
       refresh.addEventListener("click", async () => {
         if (this.notesDirty()) {
-          this.setStatus("Save your notes before refreshing metadata");
+          this.setStatus(t("infoCard.saveNotesFirst", "Save your notes before refreshing metadata"));
           return;
         }
         refresh.disabled = true;
-        refresh.textContent = "Refreshing…";
+        refresh.textContent = t("infoCard.refreshing", "Refreshing…");
         try {
           await refreshLoraMetadata(this.details.file_path);
           await this.loadDetails();
@@ -740,14 +747,14 @@ export class LoraInfoCard {
           this.setStatus(error.message);
         } finally {
           refresh.disabled = false;
-          refresh.textContent = "↻ Refresh";
+          refresh.textContent = t("infoCard.refresh", "↻ Refresh");
         }
       });
       footer.appendChild(refresh);
     }
 
     if (this.currentEntry()) {
-      const replace = el("button", "lm-info-card__secondary", "Replace…");
+      const replace = el("button", "lm-info-card__secondary", t("infoCard.replace", "Replace…"));
       replace.type = "button";
       replace.addEventListener("click", () => {
         const { node, loraName } = this;

@@ -34,6 +34,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { lmUrl } from "./base_path.js";
+import { t } from "./i18n.js";
 import { showToast } from "./utils.js";
 
 const MARKER_KEY = "lm_source";
@@ -116,9 +117,15 @@ function canCreateWorkflow() {
 
 function createUnavailableTitle() {
     if (workflowLibraryState?.enabled === false) {
-        return "Workflow management is disabled in LoRA Manager";
+        return t(
+            "workflowWriteback.disabled",
+            "Workflow management is disabled in LoRA Manager"
+        );
     }
-    return "Configure the workflow library folder in LoRA Manager first";
+    return t(
+        "workflowWriteback.configure",
+        "Configure the workflow library folder in LoRA Manager first"
+    );
 }
 
 /**
@@ -565,7 +572,7 @@ function buildCreateItem() {
     icon.className = CREATE_MENU_ICON;
     const label = document.createElement("span");
     label.className = "flex-1";
-    label.textContent = CREATE_MENU_LABEL;
+    label.textContent = t("workflowWriteback.createMenu", CREATE_MENU_LABEL);
     item.append(icon, label);
 
     item.addEventListener("click", () => {
@@ -609,7 +616,10 @@ function applyUpdateLinkState(item) {
         item.removeAttribute("title");
     } else {
         item.setAttribute("aria-disabled", "true");
-        item.title = "Open a workflow from LoRA Manager, or create one first";
+        item.title = t(
+            "workflowWriteback.openFirst",
+            "Open a workflow from LoRA Manager, or create one first"
+        );
     }
 }
 
@@ -623,7 +633,7 @@ function buildUpdateItem() {
     icon.className = MENU_ICON;
     const label = document.createElement("span");
     label.className = "flex-1";
-    label.textContent = MENU_LABEL;
+    label.textContent = t("workflowWriteback.updateMenu", MENU_LABEL);
     item.append(icon, label);
 
     item.addEventListener("click", () => {
@@ -772,7 +782,10 @@ function applyTabUpdateState(item, tab) {
         item.removeAttribute("title");
     } else {
         item.setAttribute("aria-disabled", "true");
-        item.title = TAB_UPDATE_UNAVAILABLE_TITLE;
+        item.title = t(
+            "workflowWriteback.tabNotLinked",
+            TAB_UPDATE_UNAVAILABLE_TITLE
+        );
     }
 }
 
@@ -874,13 +887,13 @@ function injectIntoTabMenu(tab) {
 
     const createItem = buildTabActionItem(
         "create",
-        CREATE_MENU_LABEL,
+        t("workflowWriteback.createMenu", CREATE_MENU_LABEL),
         CREATE_MENU_ICON,
         tab
     );
     const updateItem = buildTabActionItem(
         "update",
-        MENU_LABEL,
+        t("workflowWriteback.updateMenu", MENU_LABEL),
         MENU_ICON,
         tab
     );
@@ -907,7 +920,10 @@ function injectIntoTabMenu(tab) {
             if (!alive && updateItem.isConnected) {
                 applyItemState(updateItem, false);
                 updateItem.setAttribute("aria-disabled", "true");
-                updateItem.title = "The library copy was deleted or moved";
+                updateItem.title = t(
+                    "workflowWriteback.libraryCopyMissing",
+                    "The library copy was deleted or moved"
+                );
             }
         });
     }

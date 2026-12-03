@@ -30,6 +30,7 @@ import {
 } from "./lora_added_state.js";
 import { applyLoraSelection, parseLoraCodeTags } from "./lora_selection.js";
 import { showToast } from "./utils.js";
+import { t } from "./i18n.js";
 
 // localStorage key for the one-time "how to disable" hint in the dropdown
 const FIRST_RUN_HINT_DISMISSED_KEY = 'lm:autocomplete-disable-tip-dismissed';
@@ -53,14 +54,14 @@ const TAG_COMMANDS = {
         type: 'toggle_setting',
         settingId: 'loramanager.prompt_tag_autocomplete',
         value: true,
-        label: 'Turn autocomplete ON',
+        get label() { return t("autocomplete.command.turnAutocompleteOn", "Turn autocomplete ON"); },
         condition: () => !getPromptTagAutocompletePreference()
     },
     '/noautocomplete': {
         type: 'toggle_setting',
         settingId: 'loramanager.prompt_tag_autocomplete',
         value: false,
-        label: 'Turn autocomplete OFF',
+        get label() { return t("autocomplete.command.turnAutocompleteOff", "Turn autocomplete OFF"); },
         condition: () => getPromptTagAutocompletePreference()
     },
 };
@@ -71,18 +72,18 @@ const LORAS_COMMANDS = {
         type: 'toggle_setting',
         settingId: 'loramanager.lora_active_filters_autocomplete',
         value: true,
-        label: 'Turn active filters search ON',
-        feedbackSummary: 'Active Filters Search: ON',
-        feedbackDetail: 'LoRA autocomplete now searches within the active filters of the LoRA Manager page.',
+        get label() { return t("autocomplete.command.turnActiveFiltersOn", "Turn active filters search ON"); },
+        get feedbackSummary() { return t("autocomplete.command.activeFiltersOnSummary", "Active Filters Search: ON"); },
+        get feedbackDetail() { return t("autocomplete.command.activeFiltersOnDetail", "LoRA autocomplete now searches within the active filters of the LoRA Manager page."); },
         condition: () => !getLoraActiveFiltersAutocompletePreference()
     },
     '/noactivefilters': {
         type: 'toggle_setting',
         settingId: 'loramanager.lora_active_filters_autocomplete',
         value: false,
-        label: 'Turn active filters search OFF',
-        feedbackSummary: 'Active Filters Search: OFF',
-        feedbackDetail: 'LoRA autocomplete searches the full library again.',
+        get label() { return t("autocomplete.command.turnActiveFiltersOff", "Turn active filters search OFF"); },
+        get feedbackSummary() { return t("autocomplete.command.activeFiltersOffSummary", "Active Filters Search: OFF"); },
+        get feedbackDetail() { return t("autocomplete.command.activeFiltersOffDetail", "LoRA autocomplete searches the full library again."); },
         condition: () => getLoraActiveFiltersAutocompletePreference()
     },
 };
@@ -1953,13 +1954,13 @@ class AutoComplete {
         if (this.modelType === 'prompt') {
             const enabled = getPromptTagAutocompletePreference();
             text = enabled
-                ? 'Tag autocomplete is ON — /noautocomplete to disable'
-                : 'Tag autocomplete is OFF — /autocomplete to enable';
+                ? t("autocomplete.footer.tagOn", "Tag autocomplete is ON — /noautocomplete to disable")
+                : t("autocomplete.footer.tagOff", "Tag autocomplete is OFF — /autocomplete to enable");
         } else if (this.modelType === 'loras') {
             const enabled = getLoraActiveFiltersAutocompletePreference();
             text = enabled
-                ? 'Active Filters Search: ON — /noactivefilters to disable'
-                : 'Active Filters Search: OFF — /activefilters to enable';
+                ? t("autocomplete.footer.activeFiltersOn", "Active Filters Search: ON — /noactivefilters to disable")
+                : t("autocomplete.footer.activeFiltersOff", "Active Filters Search: OFF — /activefilters to enable");
         } else {
             return;
         }
@@ -2006,7 +2007,7 @@ class AutoComplete {
                 || this.activeCommand) {
                 return;
             }
-            hintText = 'Tip: type /noautocomplete to turn off these suggestions';
+            hintText = t("autocomplete.hint.disableTagAutocomplete", "Tip: type /noautocomplete to turn off these suggestions");
             storageKey = FIRST_RUN_HINT_DISMISSED_KEY;
         } else if (this.modelType === 'loras') {
             // Only advertise active-filters search while it is disabled
@@ -2016,7 +2017,7 @@ class AutoComplete {
             if (getLoraActiveFiltersAutocompletePreference()) {
                 return;
             }
-            hintText = 'Tip: type /activefilters to search within the LoRA Manager page filters';
+            hintText = t("autocomplete.hint.searchActiveFilters", "Tip: type /activefilters to search within the LoRA Manager page filters");
             storageKey = ACTIVE_FILTERS_HINT_DISMISSED_KEY;
         } else {
             return;
@@ -2049,7 +2050,7 @@ class AutoComplete {
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
         closeBtn.textContent = '×';
-        closeBtn.title = 'Dismiss';
+        closeBtn.title = t("autocomplete.dismiss", "Dismiss");
         closeBtn.className = 'lm-autocomplete-first-run-hint__dismiss';
         closeBtn.addEventListener('click', () => {
             try {
@@ -2240,7 +2241,9 @@ class AutoComplete {
         const countSpan = document.createElement('span');
         countSpan.className = 'lm-autocomplete-count';
         countSpan.textContent = formatCompactCount(valuesCount);
-        const exactLabel = `${valuesCount.toLocaleString()} ${valuesCount === 1 ? 'value' : 'values'}`;
+        const exactLabel = valuesCount === 1
+            ? t("autocomplete.wildcard.valueCountOne", "{count} value", { count: valuesCount.toLocaleString() })
+            : t("autocomplete.wildcard.valueCountMany", "{count} values", { count: valuesCount.toLocaleString() });
         countSpan.title = exactLabel;
         countSpan.setAttribute('aria-label', exactLabel);
         metaSpan.appendChild(countSpan);
@@ -2258,7 +2261,7 @@ class AutoComplete {
 
         const title = document.createElement('div');
         title.className = 'lm-autocomplete-info-title';
-        title.textContent = itemData.title || 'Wildcards';
+        title.textContent = itemData.title || t("autocomplete.wildcard.title", "Wildcards");
         itemEl.appendChild(title);
 
         const description = document.createElement('div');
@@ -2274,7 +2277,7 @@ class AutoComplete {
         if (itemData.type === 'wildcard_no_matches') {
             actions.appendChild(this._createInfoAction(
                 'browse-wildcards',
-                `Browse Wildcards${shortcutSuffix}`,
+                t("autocomplete.wildcard.browse", "Browse Wildcards{shortcut}", { shortcut: shortcutSuffix }),
                 () => {
                     this.hide();
                     openWildcardQuickPanel();
@@ -2288,7 +2291,7 @@ class AutoComplete {
         if (itemData.primaryAction === 'open-quick-panel') {
             actions.appendChild(this._createInfoAction(
                 'browse-activate-wildcards',
-                `Browse & Activate${shortcutSuffix}`,
+                t("autocomplete.wildcard.browseAndActivate", "Browse & Activate{shortcut}", { shortcut: shortcutSuffix }),
                 () => {
                     this.hide();
                     openWildcardQuickPanel();
@@ -2297,7 +2300,7 @@ class AutoComplete {
             ));
             actions.appendChild(this._createInfoAction(
                 'open-wildcards-manager',
-                'Open Manager',
+                t("autocomplete.wildcard.openManager", "Open Manager"),
                 () => {
                     this.hide();
                     openWildcardManager();
@@ -2306,7 +2309,7 @@ class AutoComplete {
         } else {
             actions.appendChild(this._createInfoAction(
                 'open-wildcards-manager',
-                'Open Wildcards Manager',
+                t("autocomplete.wildcard.openManagerFull", "Open Wildcards Manager"),
                 () => {
                     this.hide();
                     openWildcardManager();
@@ -2319,7 +2322,7 @@ class AutoComplete {
         if (itemData.showGlobalNote) {
             const globalNote = document.createElement('div');
             globalNote.className = 'lm-autocomplete-info-note';
-            globalNote.textContent = 'Activation applies globally to all workflows.';
+            globalNote.textContent = t("autocomplete.wildcard.globalActivationNote", "Activation applies globally to all workflows.");
             itemEl.appendChild(globalNote);
         }
 
@@ -2340,7 +2343,7 @@ class AutoComplete {
         manualToggle.type = 'button';
         manualToggle.dataset.action = 'toggle-manual-wildcards';
         manualToggle.className = 'lm-autocomplete-manual-toggle';
-        manualToggle.textContent = 'Use manual files instead';
+        manualToggle.textContent = t("autocomplete.wildcard.useManualFiles", "Use manual files instead");
         manualToggle.setAttribute('aria-expanded', 'false');
 
         const manualDetails = document.createElement('div');
@@ -2358,13 +2361,13 @@ class AutoComplete {
         const pathBlock = document.createElement('div');
         pathBlock.className = 'lm-autocomplete-info-path';
         const pathTitle = document.createElement('strong');
-        pathTitle.textContent = 'Manual wildcards';
+        pathTitle.textContent = t("autocomplete.wildcard.manualTitle", "Manual wildcards");
         const path = document.createElement('code');
-        path.textContent = itemData.wildcardsDir || '(unavailable)';
+        path.textContent = itemData.wildcardsDir || t("autocomplete.wildcard.unavailable", "(unavailable)");
         path.title = itemData.wildcardsDir || '';
         const formats = document.createElement('div');
         formats.className = 'lm-autocomplete-info-note';
-        formats.textContent = `Supported formats: ${(itemData.supportedFormats || []).join(', ')}`;
+        formats.textContent = t("autocomplete.wildcard.supportedFormats", "Supported formats: {formats}", { formats: (itemData.supportedFormats || []).join(', ') });
         pathBlock.append(pathTitle, path, formats);
         manualDetails.appendChild(pathBlock);
 
@@ -2372,19 +2375,19 @@ class AutoComplete {
         manualActions.className = 'lm-autocomplete-info-actions';
         manualActions.appendChild(this._createInfoAction(
             'open-wildcards-folder',
-            'Open Folder',
+            t("autocomplete.wildcard.openFolder", "Open Folder"),
             () => this._openWildcardsFolder(),
         ));
         manualActions.appendChild(this._createInfoAction(
             'copy-wildcards-path',
-            'Copy Path',
+            t("autocomplete.wildcard.copyPath", "Copy Path"),
             () => this._copyWildcardPath(itemData.wildcardsDir || ''),
         ));
         manualDetails.appendChild(manualActions);
 
         const manualHelp = document.createElement('div');
         manualHelp.className = 'lm-autocomplete-info-note';
-        manualHelp.textContent = 'TXT uses one option per line. YAML/JSON use nested keys. Manual files are available without activation.';
+        manualHelp.textContent = t("autocomplete.wildcard.manualHelp", "TXT uses one option per line. YAML/JSON use nested keys. Manual files are available without activation.");
         manualDetails.appendChild(manualHelp);
         itemEl.append(manualToggle, manualDetails);
     }
@@ -2432,7 +2435,7 @@ class AutoComplete {
             const response = await api.fetchApi('/lm/wildcards/open-location', { method: 'POST' });
             const data = await response.json();
             if (!response.ok || data?.success === false) {
-                throw new Error(data?.error || 'Failed to open wildcards folder');
+                throw new Error(data?.error || t("autocomplete.wildcard.failedOpenFolder", "Failed to open wildcards folder"));
             }
 
             if (data?.mode === 'clipboard' && data?.path) {
@@ -2442,16 +2445,16 @@ class AutoComplete {
 
             showToast({
                 severity: 'success',
-                summary: 'Wildcards folder',
-                detail: 'Opened wildcards folder.',
+                summary: t("autocomplete.wildcard.folderToastTitle", "Wildcards folder"),
+                detail: t("autocomplete.wildcard.folderOpened", "Opened wildcards folder."),
                 life: 2500,
             });
         } catch (error) {
             console.error('[Lora Manager] Failed to open wildcards folder:', error);
             showToast({
                 severity: 'error',
-                summary: 'Error',
-                detail: error?.message || 'Failed to open wildcards folder',
+                summary: t("autocomplete.toast.error", "Error"),
+                detail: error?.message || t("autocomplete.wildcard.failedOpenFolder", "Failed to open wildcards folder"),
                 life: 3000,
             });
         }
@@ -2468,7 +2471,7 @@ class AutoComplete {
             }
             showToast({
                 severity: 'info',
-                summary: 'Wildcards path',
+                summary: t("autocomplete.wildcard.pathToastTitle", "Wildcards path"),
                 detail: path,
                 life: 3000,
             });
@@ -2476,7 +2479,7 @@ class AutoComplete {
             console.error('[Lora Manager] Failed to copy wildcards path:', error);
             showToast({
                 severity: 'warn',
-                summary: 'Wildcards path',
+                summary: t("autocomplete.wildcard.pathToastTitle", "Wildcards path"),
                 detail: path,
                 life: 4000,
             });
@@ -2662,7 +2665,7 @@ class AutoComplete {
         if (!loadingEl) {
             loadingEl = document.createElement('div');
             loadingEl.className = 'comfy-autocomplete-loading';
-            loadingEl.textContent = 'Loading more...';
+            loadingEl.textContent = t("autocomplete.loadingMore", "Loading more...");
             loadingEl.style.cssText = `
                 padding: 12px;
                 text-align: center;
@@ -3359,8 +3362,8 @@ class AutoComplete {
             console.error('[Lora Manager] Failed to toggle setting:', error);
             showToast({
                 severity: 'error',
-                summary: 'Error',
-                detail: 'Failed to toggle autocomplete setting',
+                summary: t("autocomplete.toast.error", "Error"),
+                detail: t("autocomplete.failedToggleSetting", "Failed to toggle autocomplete setting"),
                 life: 3000
             });
         }
@@ -3376,10 +3379,10 @@ class AutoComplete {
     _showToggleFeedback(command, enabled) {
         showToast({
             severity: enabled ? 'success' : 'secondary',
-            summary: command.feedbackSummary || (enabled ? 'Autocomplete Enabled' : 'Autocomplete Disabled'),
+            summary: command.feedbackSummary || (enabled ? t("autocomplete.toggle.enabled", "Autocomplete Enabled") : t("autocomplete.toggle.disabled", "Autocomplete Disabled")),
             detail: command.feedbackDetail || (enabled
-                ? 'Tag autocomplete is now ON. Type to see suggestions.'
-                : 'Tag autocomplete is now OFF. Use /autocomplete or the node right-click menu to re-enable.'),
+                ? t("autocomplete.toggle.nowOn", "Tag autocomplete is now ON. Type to see suggestions.")
+                : t("autocomplete.toggle.nowOff", "Tag autocomplete is now OFF. Use /autocomplete or the node right-click menu to re-enable.")),
             life: 3000
         });
     }

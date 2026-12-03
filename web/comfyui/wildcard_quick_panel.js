@@ -1,4 +1,5 @@
 import { createFloatingPanel } from "./floating_panel.js";
+import { t } from "./i18n.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { hasRealPreview, isVideoPreviewUrl } from "./mediaTypes.js";
 import {
@@ -105,8 +106,8 @@ export class WildcardQuickPanel {
   open() {
     ensureLmStyles();
     this.panel = createFloatingPanel({
-      title: "Global Wildcards",
-      context: "Activation affects autocomplete and subsequent executions",
+      title: t("wildcardPanel.title", "Global Wildcards"),
+      context: t("wildcardPanel.context", "Activation affects autocomplete and subsequent executions"),
       className: "lm-quick-panel lm-wildcard-quick-panel",
       storageKey: "lm:quick-panel:wildcards-rect",
       width: 880,
@@ -149,8 +150,8 @@ export class WildcardQuickPanel {
     const toolbar = el("div", "lm-quick__toolbar");
     this.searchInput = el("input", "lm-quick__search");
     this.searchInput.type = "search";
-    this.searchInput.placeholder = "Search resources or wildcard keys…";
-    this.searchInput.setAttribute("aria-label", "Search wildcards");
+    this.searchInput.placeholder = t("wildcardPanel.search.placeholder", "Search resources or wildcard keys…");
+    this.searchInput.setAttribute("aria-label", t("wildcardPanel.search.ariaLabel", "Search wildcards"));
     this.searchInput.addEventListener("input", () => {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = setTimeout(() => {
@@ -167,9 +168,12 @@ export class WildcardQuickPanel {
 
     const scopeSwitch = el("div", "lm-quick__view-switch");
     scopeSwitch.setAttribute("role", "group");
-    scopeSwitch.setAttribute("aria-label", "Wildcard scope");
+    scopeSwitch.setAttribute("aria-label", t("wildcardPanel.scope.ariaLabel", "Wildcard scope"));
     this.scopeButtons = {};
-    for (const [scope, label] of [["all", "All"], ["active", "Active"]]) {
+    for (const [scope, label] of [
+      ["all", t("wildcardPanel.scope.all", "All")],
+      ["active", t("wildcardPanel.state.active", "Active")],
+    ]) {
       const button = el("button", "lm-quick__view-button", label);
       button.type = "button";
       button.dataset.scope = scope;
@@ -184,7 +188,7 @@ export class WildcardQuickPanel {
     this.resultsElement.setAttribute("role", "listbox");
     this.resultsElement.setAttribute(
       "aria-label",
-      "Wildcard resources and manual keys",
+      t("wildcardPanel.results.ariaLabel", "Wildcard resources and manual keys"),
     );
     this.resultsElement.addEventListener("mouseover", (event) =>
       this.onRowPointerOver(event),
@@ -198,7 +202,7 @@ export class WildcardQuickPanel {
     content.append(this.resultsElement, this.detailElement);
     body.append(toolbar, content);
 
-    this.statusElement = el("span", "lm-quick__status", "Loading wildcards…");
+    this.statusElement = el("span", "lm-quick__status", t("wildcardPanel.status.loading", "Loading wildcards…"));
     this.statusElement.setAttribute("aria-live", "polite");
     this.hintsElement = el("span", "lm-quick__hints", this.defaultHints());
     footer.append(this.statusElement, this.hintsElement);
@@ -206,11 +210,11 @@ export class WildcardQuickPanel {
   }
 
   defaultHints() {
-    return "↑↓ Navigate · Enter Activate · Esc Close";
+    return t("wildcardPanel.hints.default", "↑↓ Navigate · Enter Activate · Esc Close");
   }
 
   manualHints() {
-    return "↑↓ Navigate · Enter Copy · Esc Close";
+    return t("wildcardPanel.hints.manual", "↑↓ Navigate · Enter Copy · Esc Close");
   }
 
   updateHints() {
@@ -303,7 +307,9 @@ export class WildcardQuickPanel {
     if (!preserveSelection) this.selected = null;
     this.loadError = "";
     this.setStatus(
-      this.searchQuery ? `Searching “${this.searchQuery}”…` : "Loading wildcards…",
+      this.searchQuery
+        ? t("wildcardPanel.status.searching", "Searching “{query}”…", { query: this.searchQuery })
+        : t("wildcardPanel.status.loading", "Loading wildcards…"),
     );
     try {
       const data = await searchWildcardLibrary(this.searchQuery);
@@ -320,7 +326,7 @@ export class WildcardQuickPanel {
       this.render();
     } catch (error) {
       if (sequence !== this.searchSequence || !this.panel?.isOpen()) return;
-      this.loadError = error.message || "Unable to load wildcards";
+      this.loadError = error.message || t("wildcardPanel.error.load", "Unable to load wildcards");
       this.items = [];
       this.manual = [];
       this.conflicts = [];
@@ -356,7 +362,7 @@ export class WildcardQuickPanel {
     if (this.loadError) {
       const empty = el("div", "lm-quick__empty");
       empty.append(el("div", "", this.loadError));
-      const retry = el("button", "lm-quick__secondary", "Retry");
+      const retry = el("button", "lm-quick__secondary", t("wildcardPanel.retry", "Retry"));
       retry.type = "button";
       retry.addEventListener("click", () => this.load());
       empty.append(retry);
@@ -378,13 +384,13 @@ export class WildcardQuickPanel {
     if (!active.length && !library.length && manual.length) {
       const note = el("div", "lm-quick__empty lm-quick__empty--inline");
       const noteText = this.searchQuery
-        ? "No managed resources match this search."
+        ? t("wildcardPanel.empty.noManagedMatch", "No managed resources match this search.")
         : this.scope === "active"
-          ? "No managed wildcards are active."
-          : "No managed wildcard resources.";
+          ? t("wildcardPanel.empty.noManagedActive", "No managed wildcards are active.")
+          : t("wildcardPanel.empty.noManagedResources", "No managed wildcard resources.");
       note.appendChild(el("span", "", noteText));
       if (this.scope === "active" && this.items.some((item) => !item.active)) {
-        const showAll = el("button", "lm-quick__secondary", "Show all");
+        const showAll = el("button", "lm-quick__secondary", t("wildcardPanel.showAll", "Show all"));
         showAll.type = "button";
         showAll.addEventListener("click", () => this.setScope("all"));
         note.appendChild(showAll);
@@ -393,10 +399,10 @@ export class WildcardQuickPanel {
     }
 
     if (active.length) {
-      this.appendSection("Active", active.length, active.map((item) => this.createResourceRow(item)));
+      this.appendSection(t("wildcardPanel.state.active", "Active"), active.length, active.map((item) => this.createResourceRow(item)));
     }
     if (library.length) {
-      this.appendSection("Library", library.length, library.map((item) => this.createResourceRow(item)));
+      this.appendSection(t("wildcardPanel.section.library", "Library"), library.length, library.map((item) => this.createResourceRow(item)));
     }
     if (manual.length) {
       this.appendManualSection(manual);
@@ -423,15 +429,15 @@ export class WildcardQuickPanel {
     const toggle = el("button", "lm-quick__section-toggle", "▾");
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", String(!this.manualCollapsed));
-    toggle.setAttribute("aria-label", "Toggle manual wildcards");
+    toggle.setAttribute("aria-label", t("wildcardPanel.manual.toggle", "Toggle manual wildcards"));
     toggle.addEventListener("click", () => this.toggleManual());
     head.append(
       toggle,
-      el("span", "", "Manual"),
+      el("span", "", t("wildcardPanel.state.manual", "Manual")),
       el(
         "span",
         "lm-quick__section-count",
-        plural(entries.length, "key"),
+        plural(entries.length, t("wildcardPanel.count.key", "key"), t("wildcardPanel.count.keys", "keys")),
       ),
     );
     const body = el("div", "lm-quick__section-body");
@@ -461,7 +467,7 @@ export class WildcardQuickPanel {
 
     const head = el("span", "lm-quick__row-head");
     head.appendChild(
-      el("span", "lm-quick__row-name", item.model_name || item.file_name || "Untitled"),
+      el("span", "lm-quick__row-name", item.model_name || item.file_name || t("wildcardPanel.untitled", "Untitled")),
     );
     if (item.active) head.appendChild(this.createBadge("active"));
     row.append(head, el("span", "lm-quick__row-path", this.resourceSubtitle(item)));
@@ -493,7 +499,7 @@ export class WildcardQuickPanel {
       el(
         "span",
         "lm-quick__row-path",
-        `${plural(Number(entry.values_count || 0), "value")} · manual wildcard`,
+        t("wildcardPanel.manual.rowSubtitle", "{values} · manual wildcard", { values: plural(Number(entry.values_count || 0), t("wildcardPanel.count.value", "value"), t("wildcardPanel.count.values", "values")) }),
       ),
     );
     row.addEventListener("click", () => {
@@ -507,15 +513,19 @@ export class WildcardQuickPanel {
     const badge = el(
       "span",
       `lm-wildcard-state is-${kind}`,
-      kind === "active" ? "Active" : kind === "manual" ? "Manual" : "Inactive",
+      kind === "active"
+        ? t("wildcardPanel.state.active", "Active")
+        : kind === "manual"
+          ? t("wildcardPanel.state.manual", "Manual")
+          : t("wildcardPanel.state.inactive", "Inactive"),
     );
     if (kind === "active") {
       const icon = el("span", "", "⚡");
       icon.setAttribute("aria-hidden", "true");
       badge.prepend(icon);
-      badge.title = "Active globally";
+      badge.title = t("wildcardPanel.badge.activeTitle", "Active globally");
     } else if (kind === "manual") {
-      badge.title = "Manual wildcard (always active)";
+      badge.title = t("wildcardPanel.badge.manualTitle", "Manual wildcard (always active)");
     }
     return badge;
   }
@@ -524,8 +534,8 @@ export class WildcardQuickPanel {
     const parts = [];
     if (item.file_name) parts.push(item.file_name);
     if (item.wildcard_format) parts.push(String(item.wildcard_format).toUpperCase());
-    parts.push(plural(Number(item.entry_count || 0), "key"));
-    parts.push(`${formatCount(item.value_count)} values`);
+    parts.push(plural(Number(item.entry_count || 0), t("wildcardPanel.count.key", "key"), t("wildcardPanel.count.keys", "keys")));
+    parts.push(t("wildcardPanel.values.count", "{count} values", { count: formatCount(item.value_count) }));
     return parts.join(" · ");
   }
 
@@ -533,15 +543,15 @@ export class WildcardQuickPanel {
     const empty = el("div", "lm-quick__empty");
     let message;
     if (this.searchQuery) {
-      message = `No resources or keys match “${this.searchQuery}”.`;
+      message = t("wildcardPanel.empty.noMatches", "No resources or keys match “{query}”.", { query: this.searchQuery });
     } else if (this.scope === "active") {
-      message = "No managed wildcards are active.";
+      message = t("wildcardPanel.empty.noManagedActive", "No managed wildcards are active.");
     } else {
-      message = "No wildcard resources or manual keys found.";
+      message = t("wildcardPanel.empty.noResources", "No wildcard resources or manual keys found.");
     }
     empty.appendChild(el("div", "", message));
     if (this.scope === "active" && this.items.some((item) => !item.active)) {
-      const showAll = el("button", "lm-quick__secondary", "Show all");
+      const showAll = el("button", "lm-quick__secondary", t("wildcardPanel.showAll", "Show all"));
       showAll.type = "button";
       showAll.addEventListener("click", () => this.setScope("all"));
       empty.appendChild(showAll);
@@ -562,16 +572,18 @@ export class WildcardQuickPanel {
         ? resources.filter((item) => !item.active).length
         : 0;
     const manual = this.visibleManual().length;
+    const manualKeys = plural(manual, t("wildcardPanel.count.manualKey", "manual key"), t("wildcardPanel.count.manualKeys", "manual keys"));
     let status;
     if (this.searchQuery) {
-      status = `${plural(active + library + manual, "result")} for “${this.searchQuery}”`;
+      const results = plural(active + library + manual, t("wildcardPanel.count.result", "result"), t("wildcardPanel.count.results", "results"));
+      status = t("wildcardPanel.status.searchResults", "{results} for “{query}”", { results, query: this.searchQuery });
     } else if (this.scope === "active") {
-      status = `${active} active · ${plural(manual, "manual key")}`;
+      status = t("wildcardPanel.status.activeOnly", "{active} active · {manualKeys}", { active, manualKeys });
     } else {
-      status = `${active} active · ${library} library · ${plural(manual, "manual key")}`;
+      status = t("wildcardPanel.status.all", "{active} active · {library} library · {manualKeys}", { active, library, manualKeys });
     }
     if (this.conflicts.length) {
-      status += ` · ${plural(this.conflicts.length, "runtime conflict")}`;
+      status += t("wildcardPanel.status.conflicts", " · {conflicts}", { conflicts: plural(this.conflicts.length, t("wildcardPanel.count.runtimeConflict", "runtime conflict"), t("wildcardPanel.count.runtimeConflicts", "runtime conflicts")) });
     }
     this.statusElement.textContent = status;
   }
@@ -612,7 +624,7 @@ export class WildcardQuickPanel {
     const selection = this.selectedItem();
     if (!selection) {
       this.detailElement.appendChild(
-        el("p", "lm-quick__empty", "Select a resource to inspect its wildcard keys."),
+        el("p", "lm-quick__empty", t("wildcardPanel.detail.empty", "Select a resource to inspect its wildcard keys.")),
       );
       return;
     }
@@ -645,7 +657,7 @@ export class WildcardQuickPanel {
     }
 
     this.detailElement.appendChild(
-      el("h2", "lm-quick__name", item.model_name || item.file_name || "Wildcard resource"),
+      el("h2", "lm-quick__name", item.model_name || item.file_name || t("wildcardPanel.untitledResource", "Wildcard resource")),
     );
     const meta = [
       item.file_name,
@@ -661,28 +673,28 @@ export class WildcardQuickPanel {
     const aliases = item.activation_aliases || {};
     let statusText;
     if (item.active) {
-      statusText = `Namespace: ${item.activation_namespace || "(none)"}`;
+      statusText = t("wildcardPanel.detail.namespace", "Namespace: {namespace}", { namespace: item.activation_namespace || t("wildcardPanel.detail.none", "(none)") });
       if (entries.length === 1) {
         const source = entries[0].key;
         const alias = source ? aliases[source] : "";
-        if (alias && alias !== source) statusText += ` · Alias: ${source} → ${alias}`;
+        if (alias && alias !== source) statusText += t("wildcardPanel.detail.alias", " · Alias: {source} → {alias}", { source, alias });
       }
     } else {
-      statusText = "Not active";
+      statusText = t("wildcardPanel.detail.notActive", "Not active");
     }
     status.appendChild(el("span", "lm-wildcard-status-text", statusText));
     const settings = el("button", "lm-wildcard-settings-trigger");
     settings.type = "button";
     settings.disabled = this.activationInFlight === item.file_path;
-    settings.title = "Activation settings";
-    settings.setAttribute("aria-label", "Activation settings");
+    settings.title = t("wildcardPanel.activation.title", "Activation settings");
+    settings.setAttribute("aria-label", t("wildcardPanel.activation.title", "Activation settings"));
     settings.setAttribute("aria-haspopup", "dialog");
     settings.innerHTML = SETTINGS_ICON;
     settings.addEventListener("click", () => this.openActivationSettings(item));
     status.appendChild(settings);
     this.detailElement.appendChild(status);
     this.detailElement.appendChild(
-      el("div", "lm-wildcard-counts", `${plural(entryCount, "key")} · ${valueCount} values`),
+      el("div", "lm-wildcard-counts", `${plural(entryCount, t("wildcardPanel.count.key", "key"), t("wildcardPanel.count.keys", "keys"))} · ${t("wildcardPanel.values.count", "{count} values", { count: valueCount })}`),
     );
 
     if (Array.isArray(item.errors) && item.errors.length) {
@@ -698,17 +710,17 @@ export class WildcardQuickPanel {
         el(
           "p",
           "lm-wildcard-note",
-          "Previous activation settings will be reused when you activate.",
+          t("wildcardPanel.activation.reuseNote", "Previous activation settings will be reused when you activate."),
         ),
       );
     }
 
     const keysHead = el("div", "lm-wildcard-keys-head");
-    keysHead.appendChild(el("span", "", `Keys (${entryCount})`));
+    keysHead.appendChild(el("span", "", t("wildcardPanel.keys.heading", "Keys ({count})", { count: entryCount })));
     const keyFilter = el("input", "");
     keyFilter.type = "search";
-    keyFilter.placeholder = "Filter keys…";
-    keyFilter.setAttribute("aria-label", "Filter wildcard keys");
+    keyFilter.placeholder = t("wildcardPanel.keys.filterPlaceholder", "Filter keys…");
+    keyFilter.setAttribute("aria-label", t("wildcardPanel.keys.filterAriaLabel", "Filter wildcard keys"));
     keyFilter.value = this.keyFilter;
     keysHead.appendChild(keyFilter);
     this.detailElement.appendChild(keysHead);
@@ -729,13 +741,13 @@ export class WildcardQuickPanel {
     const primary = el(
       "button",
       "lm-quick__primary",
-      item.active ? "Deactivate" : "Activate",
+      item.active ? t("wildcardPanel.actions.deactivate", "Deactivate") : t("wildcardPanel.actions.activate", "Activate"),
     );
     primary.type = "button";
     primary.disabled = this.activationInFlight === item.file_path;
     if (primary.disabled) primary.setAttribute("aria-busy", "true");
     primary.addEventListener("click", () => this.toggleActivation(item));
-    const manager = el("button", "lm-quick__secondary", "Open in manager");
+    const manager = el("button", "lm-quick__secondary", t("wildcardPanel.actions.openManager", "Open in manager"));
     manager.type = "button";
     manager.addEventListener("click", () => openWildcardManager(item.file_path || ""));
     actions.append(primary, manager);
@@ -746,7 +758,7 @@ export class WildcardQuickPanel {
         el(
           "p",
           "lm-wildcard-note",
-          "Global activation affects autocomplete and every subsequent execution.",
+          t("wildcardPanel.activation.globalNote", "Global activation affects autocomplete and every subsequent execution."),
         ),
       );
     }
@@ -768,7 +780,7 @@ export class WildcardQuickPanel {
         el(
           "div",
           "lm-wildcard-empty",
-          entries.length ? "No keys match this filter." : "No parsed keys. Refresh metadata in the manager.",
+          entries.length ? t("wildcardPanel.keys.noMatch", "No keys match this filter.") : t("wildcardPanel.keys.none", "No parsed keys. Refresh metadata in the manager."),
         ),
       );
       return;
@@ -784,11 +796,11 @@ export class WildcardQuickPanel {
       if (problem) {
         row.classList.add("is-unreferenceable");
         row.disabled = true;
-        row.title = `Cannot be referenced: ${problem}`;
-        row.setAttribute("aria-label", `Cannot be referenced: ${problem}`);
+        row.title = t("wildcardPanel.key.unreferenceable", "Cannot be referenced: {problem}", { problem });
+        row.setAttribute("aria-label", t("wildcardPanel.key.unreferenceable", "Cannot be referenced: {problem}", { problem }));
       } else {
-        row.title = `Copy __${keyText}__`;
-        row.setAttribute("aria-label", `Copy __${keyText}__`);
+        row.title = t("wildcardPanel.key.copy", "Copy __{key}__", { key: keyText });
+        row.setAttribute("aria-label", t("wildcardPanel.key.copy", "Copy __{key}__", { key: keyText }));
         row.addEventListener("click", () => this.copyKey(keyText, row));
       }
       row.appendChild(el("span", "lm-wildcard-key-name", keyText));
@@ -811,7 +823,7 @@ export class WildcardQuickPanel {
         el(
           "div",
           "lm-wildcard-empty",
-          `Showing ${MAX_RENDERED_KEYS} of ${visible.length} keys. Open the manager to browse all.`,
+          t("wildcardPanel.keys.truncated", "Showing {shown} of {total} keys. Open the manager to browse all.", { shown: MAX_RENDERED_KEYS, total: visible.length }),
         ),
       );
     }
@@ -819,23 +831,23 @@ export class WildcardQuickPanel {
 
   createActivationError(item) {
     const box = el("div", "lm-wildcard-error");
-    box.appendChild(el("strong", "", "Activation blocked"));
+    box.appendChild(el("strong", "", t("wildcardPanel.activation.blocked", "Activation blocked")));
     box.appendChild(el("p", "", this.activationError.message));
     for (const conflict of (this.activationError.conflicts || []).slice(0, 6)) {
       const owners = (conflict.owners || [])
         .map((owner) =>
-          owner.resource_id === item.file_path ? "this resource" : owner.resource_id,
+          owner.resource_id === item.file_path ? t("wildcardPanel.conflict.thisResource", "this resource") : owner.resource_id,
         )
         .join(", ");
       box.appendChild(
         el(
           "div",
           "lm-wildcard-error__conflict",
-          `${conflict.key}: ${owners || "another resource"}`,
+          `${conflict.key}: ${owners || t("wildcardPanel.conflict.anotherResource", "another resource")}`,
         ),
       );
     }
-    const resolve = el("button", "lm-quick__secondary", "Resolve in manager");
+    const resolve = el("button", "lm-quick__secondary", t("wildcardPanel.actions.resolve", "Resolve in manager"));
     resolve.type = "button";
     resolve.addEventListener("click", () => openWildcardManager(item.file_path || ""));
     box.appendChild(resolve);
@@ -850,37 +862,37 @@ export class WildcardQuickPanel {
       el(
         "div",
         "lm-quick__meta",
-        `Manual wildcard · ${plural(Number(entry.values_count || 0), "value")}`,
+        t("wildcardPanel.manual.meta", "Manual wildcard · {values}", { values: plural(Number(entry.values_count || 0), t("wildcardPanel.count.value", "value"), t("wildcardPanel.count.values", "values")) }),
       ),
     );
     const status = el("div", "lm-wildcard-status");
     status.appendChild(this.createBadge("manual"));
     status.appendChild(
-      el("span", "lm-wildcard-status-text", "Always active · not toggleable"),
+      el("span", "lm-wildcard-status-text", t("wildcardPanel.manual.status", "Always active · not toggleable")),
     );
     this.detailElement.appendChild(status);
     this.detailElement.appendChild(
       el(
         "p",
         "lm-wildcard-note",
-        "Loaded from the settings wildcards folder. Edit the source file to change the values.",
+        t("wildcardPanel.manual.note", "Loaded from the settings wildcards folder. Edit the source file to change the values."),
       ),
     );
     if (entry.source_path) {
       this.detailElement.appendChild(
-        el("p", "lm-wildcard-note", `Source: ${entry.source_path}`),
+        el("p", "lm-wildcard-note", t("wildcardPanel.manual.source", "Source: {path}", { path: entry.source_path })),
       );
     }
 
     const valuesHead = el("div", "lm-wildcard-keys-head");
     valuesHead.appendChild(
-      el("span", "", `Value preview (${Number(entry.values_count || 0)})`),
+      el("span", "", t("wildcardPanel.values.heading", "Value preview ({count})", { count: Number(entry.values_count || 0) })),
     );
     this.detailElement.appendChild(valuesHead);
     const values = el("div", "lm-wildcard-keys lm-wildcard-values");
     const samples = Array.isArray(entry.sample_values) ? entry.sample_values : [];
     if (!samples.length) {
-      values.appendChild(el("div", "lm-wildcard-empty", "No value preview available."));
+      values.appendChild(el("div", "lm-wildcard-empty", t("wildcardPanel.values.none", "No value preview available.")));
     } else {
       samples.forEach((value) => {
         const row = el("div", "lm-wildcard-key");
@@ -894,30 +906,30 @@ export class WildcardQuickPanel {
         el(
           "p",
           "lm-wildcard-note",
-          `Showing ${samples.length} of ${Number(entry.values_count || 0)} values. Open the wildcards folder to see all.`,
+          t("wildcardPanel.values.truncated", "Showing {shown} of {total} values. Open the wildcards folder to see all.", { shown: samples.length, total: Number(entry.values_count || 0) }),
         ),
       );
     }
 
     const actions = el("div", "lm-quick__actions");
     const problem = entry.reference_problem;
-    const copy = el("button", "lm-quick__primary", `Copy __${entry.key}__`);
+    const copy = el("button", "lm-quick__primary", t("wildcardPanel.key.copy", "Copy __{key}__", { key: entry.key }));
     copy.type = "button";
     if (problem) {
       copy.disabled = true;
-      copy.title = `Cannot be referenced: ${problem}`;
+      copy.title = t("wildcardPanel.key.unreferenceable", "Cannot be referenced: {problem}", { problem });
     } else {
       copy.addEventListener("click", () => this.copyKey(entry.key, copy));
     }
-    const folder = el("button", "lm-quick__secondary", "Open folder");
+    const folder = el("button", "lm-quick__secondary", t("wildcardPanel.manual.openFolder", "Open folder"));
     folder.type = "button";
-    folder.title = "Open wildcards folder";
+    folder.title = t("wildcardPanel.manual.openFolderTitle", "Open wildcards folder");
     folder.addEventListener("click", () => this.openFolder());
     actions.append(copy, folder);
     this.detailElement.appendChild(actions);
     if (problem) {
       this.detailElement.appendChild(
-        el("p", "lm-wildcard-note", `Cannot be referenced: ${problem}`),
+        el("p", "lm-wildcard-note", t("wildcardPanel.key.unreferenceable", "Cannot be referenced: {problem}", { problem })),
       );
     }
   }
@@ -925,13 +937,13 @@ export class WildcardQuickPanel {
   async copyKey(key, button) {
     const syntax = `__${key}__`;
     try {
-      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      if (!navigator.clipboard) throw new Error(t("wildcardPanel.error.clipboard", "Clipboard unavailable"));
       await navigator.clipboard.writeText(syntax);
       button?.classList.add("is-copied");
       setTimeout(() => button?.classList.remove("is-copied"), 900);
-      this.setStatus(`Copied ${syntax}`);
+      this.setStatus(t("wildcardPanel.status.copied", "Copied {syntax}", { syntax }));
     } catch (error) {
-      this.setStatus(error.message || `Unable to copy ${syntax}`);
+      this.setStatus(error.message || t("wildcardPanel.error.copy", "Unable to copy {syntax}", { syntax }));
     }
   }
 
@@ -955,33 +967,33 @@ export class WildcardQuickPanel {
     this.settingsDialog = dialog;
 
     const header = el("div", "lm-wildcard-settings__header");
-    const title = el("h2", "", "Activation settings");
+    const title = el("h2", "", t("wildcardPanel.activation.title", "Activation settings"));
     title.id = "lm-wildcard-settings-title";
     const close = el("button", "lm-wildcard-settings__close", "×");
     close.type = "button";
-    close.setAttribute("aria-label", "Close activation settings");
+    close.setAttribute("aria-label", t("wildcardPanel.activation.close", "Close activation settings"));
     header.append(title, close);
 
     const description = el(
       "p",
       "lm-wildcard-settings__description",
-      "Configure the keys used by ComfyUI. Source files are not modified.",
+      t("wildcardPanel.dialog.description", "Configure the keys used by ComfyUI. Source files are not modified."),
     );
     const namespaceField = el("label", "lm-wildcard-settings__field");
-    namespaceField.appendChild(el("span", "", "Key prefix (optional)"));
+    namespaceField.appendChild(el("span", "", t("wildcardPanel.dialog.prefixLabel", "Key prefix (optional)")));
     const namespaceInput = el("input");
     namespaceInput.type = "text";
     namespaceInput.value = item.activation_namespace || "";
-    namespaceInput.placeholder = "e.g. characters/fantasy";
+    namespaceInput.placeholder = t("wildcardPanel.dialog.prefixPlaceholder", "e.g. characters/fantasy");
     namespaceField.appendChild(namespaceInput);
     const namespaceHelp = el(
       "p",
       "lm-wildcard-settings__help",
-      "Added to every wildcard key when active. Leave empty to keep the original keys.",
+      t("wildcardPanel.dialog.prefixHelp", "Added to every wildcard key when active. Leave empty to keep the original keys."),
     );
 
     const aliasField = el("label", "lm-wildcard-settings__field");
-    aliasField.appendChild(el("span", "", "Wildcard key"));
+    aliasField.appendChild(el("span", "", t("wildcardPanel.dialog.keyLabel", "Wildcard key")));
     const aliasInput = el("input");
     aliasInput.type = "text";
     aliasInput.value = single ? storedAliases[sourceKey] || sourceKey : "";
@@ -989,11 +1001,11 @@ export class WildcardQuickPanel {
     const aliasHelp = el(
       "p",
       "lm-wildcard-settings__help",
-      "This changes the key used by ComfyUI without modifying the downloaded file.",
+      t("wildcardPanel.dialog.keyHelp", "This changes the key used by ComfyUI without modifying the downloaded file."),
     );
 
     const example = el("div", "lm-wildcard-settings__example");
-    example.appendChild(el("span", "", "Reference preview"));
+    example.appendChild(el("span", "", t("wildcardPanel.dialog.preview", "Reference preview")));
     const exampleKey = el("code");
     example.appendChild(exampleKey);
     const errorBox = el("div", "lm-wildcard-error lm-wildcard-settings__error");
@@ -1001,12 +1013,12 @@ export class WildcardQuickPanel {
     errorBox.hidden = true;
 
     const actions = el("div", "lm-wildcard-settings__actions");
-    const cancel = el("button", "lm-quick__secondary", "Cancel");
+    const cancel = el("button", "lm-quick__secondary", t("wildcardPanel.dialog.cancel", "Cancel"));
     cancel.type = "button";
     const save = el(
       "button",
       "lm-quick__primary",
-      item.active ? "Save settings" : "Save & Activate",
+      item.active ? t("wildcardPanel.dialog.save", "Save settings") : t("wildcardPanel.dialog.saveAndActivate", "Save & Activate"),
     );
     save.type = "button";
     actions.append(cancel, save);
@@ -1078,16 +1090,18 @@ export class WildcardQuickPanel {
           namespace: namespaceInput.value.trim(),
           aliases,
         });
-        const name = item.model_name || item.file_name || "wildcard";
+        const name = item.model_name || item.file_name || t("wildcardPanel.untitledName", "wildcard");
         this.settingsInFlight = false;
         this.closeActivationSettings();
         await this.load();
         this.setStatus(
-          item.active ? `Saved activation settings for ${name}` : `Activated ${name}`,
+          item.active
+            ? t("wildcardPanel.activation.saved", "Saved activation settings for {name}", { name })
+            : t("wildcardPanel.activation.activated", "Activated {name}", { name }),
         );
       } catch (error) {
-        errorBox.appendChild(el("strong", "", "Activation blocked"));
-        errorBox.appendChild(el("p", "", error.message || "Unable to save activation settings"));
+        errorBox.appendChild(el("strong", "", t("wildcardPanel.activation.blocked", "Activation blocked")));
+        errorBox.appendChild(el("p", "", error.message || t("wildcardPanel.error.save", "Unable to save activation settings")));
         for (const conflict of (error.payload?.conflicts || []).slice(0, 6)) {
           const owners = (conflict.owners || [])
             .map((owner) => owner.resource_id)
@@ -1096,15 +1110,15 @@ export class WildcardQuickPanel {
             el(
               "div",
               "lm-wildcard-error__conflict",
-              `${conflict.key}: ${owners || "another resource"}`,
+              `${conflict.key}: ${owners || t("wildcardPanel.conflict.anotherResource", "another resource")}`,
             ),
           );
         }
         errorBox.hidden = false;
         this.setStatus(
           error.payload?.conflicts?.length
-            ? "Activation blocked by a key conflict"
-            : error.message || "Unable to save activation settings",
+            ? t("wildcardPanel.activation.blockedByConflict", "Activation blocked by a key conflict")
+            : error.message || t("wildcardPanel.error.save", "Unable to save activation settings"),
         );
       } finally {
         this.settingsInFlight = false;
@@ -1130,18 +1144,22 @@ export class WildcardQuickPanel {
     this.renderDetail();
     try {
       await setWildcardActive(item.file_path, !wasActive);
-      const name = item.model_name || item.file_name || "wildcard";
+      const name = item.model_name || item.file_name || t("wildcardPanel.untitledName", "wildcard");
       await this.load();
-      this.setStatus(`${wasActive ? "Deactivated" : "Activated"} ${name}`);
+      this.setStatus(
+        wasActive
+          ? t("wildcardPanel.activation.deactivated", "Deactivated {name}", { name })
+          : t("wildcardPanel.activation.activated", "Activated {name}", { name }),
+      );
     } catch (error) {
       this.activationError = {
         filePath: item.file_path,
-        message: error.message || "Activation failed",
+        message: error.message || t("wildcardPanel.error.activationFailed", "Activation failed"),
         conflicts: error.payload?.conflicts || [],
       };
       this.setStatus(
         this.activationError.conflicts.length
-          ? "Activation blocked by a key conflict"
+          ? t("wildcardPanel.activation.blockedByConflict", "Activation blocked by a key conflict")
           : this.activationError.message,
       );
     } finally {
@@ -1153,9 +1171,9 @@ export class WildcardQuickPanel {
   async openFolder() {
     try {
       await openWildcardsFolder();
-      this.setStatus("Opened wildcards folder");
+      this.setStatus(t("wildcardPanel.status.openedFolder", "Opened wildcards folder"));
     } catch (error) {
-      this.setStatus(error.message || "Unable to open the wildcards folder");
+      this.setStatus(error.message || t("wildcardPanel.error.openFolder", "Unable to open the wildcards folder"));
     }
   }
 

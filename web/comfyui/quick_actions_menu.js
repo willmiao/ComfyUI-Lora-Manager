@@ -1,5 +1,6 @@
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { openComfyUISettingsDialog } from "./comfy_settings_dialog.js";
+import { t } from "./i18n.js";
 import { openLoraManagerHome } from "./lora_canvas_api.js";
 import { toggleLoraQuickPanel, toggleRecipeQuickPanel } from "./lora_quick_panel.js";
 import { toggleWildcardQuickPanel } from "./wildcard_quick_panel.js";
@@ -81,30 +82,30 @@ export function toggleQuickActionsMenu(anchor) {
   element.className = NATIVE_MENU_CONTAINER_CLASS;
   element.setAttribute("role", "menu");
   element.setAttribute("data-state", "open");
-  element.setAttribute("aria-label", "LoRA Manager quick actions");
+  element.setAttribute("aria-label", t("quickActions.label", "LoRA Manager quick actions"));
   // The badge follows the user's keybinding override, and is omitted when the
   // shortcut has been unbound. Rebuilt on every open, so remaps apply at once.
   element.appendChild(createMenuItem(
-    "Quick LoRA Picker",
+    t("quickActions.quickLoraPicker", "Quick LoRA Picker"),
     getCommandShortcutLabel(COMMAND_IDS.quickLoraPicker),
     toggleLoraQuickPanel,
     "icon-[lucide--layers]",
   ));
   element.appendChild(createMenuItem(
-    "Quick Recipe Picker",
+    t("quickActions.quickRecipePicker", "Quick Recipe Picker"),
     getCommandShortcutLabel(COMMAND_IDS.quickRecipePicker),
     toggleRecipeQuickPanel,
     "icon-[lucide--book-open]",
   ));
   element.appendChild(createMenuItem(
-    "Global Wildcards",
+    t("quickActions.globalWildcards", "Global Wildcards"),
     getCommandShortcutLabel(COMMAND_IDS.quickWildcardPicker),
     toggleWildcardQuickPanel,
     "icon-[lucide--sparkles]",
   ));
   element.appendChild(createDivider());
   element.appendChild(createMenuItem(
-    "Open LoRA Manager",
+    t("quickActions.open", "Open LoRA Manager"),
     "",
     () => openLoraManagerHome(),
     "icon-[lucide--external-link]",
@@ -115,7 +116,7 @@ export function toggleQuickActionsMenu(anchor) {
   // button, so the short label is unambiguous here.
   element.appendChild(createDivider());
   element.appendChild(createMenuItem(
-    "Settings",
+    t("quickActions.settings", "Settings"),
     "",
     () => void openComfyUISettingsDialog(),
     "icon-[lucide--settings]",

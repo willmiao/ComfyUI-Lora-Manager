@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Checkpoint Loader (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "Create Hook LoRA (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "Debug Metadata (LoraManager)",
+    "description": "Debug node to verify metadata_processor functionality"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "Load Image Metadata (LoraManager)",
+    "description": "Load an image and recover prompts, LoRAs and sampling settings from its metadata. Connect lora_stack to Lora Loader. Convert loader/sampler widgets to inputs for the other outputs. Extraction failures use starter defaults and are shown as ERROR messages in readable_report."
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "Lora Cycler (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "Lora Info (LoraManager)",
+    "description": "Displays information (filename, notes) about the currently selected LoRA. Connect any output from a LoRA Loader or Stacker to the lora_source input, then select a LoRA in the source widget — the info updates automatically. Does not affect workflow execution."
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "Lora Loader (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "LoRA Text Loader (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "Lora Pool (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "Lora Randomizer (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "Lora Stack Combiner (LoraManager)",
+    "description": "Combines multiple LoRA stacks into a single stack. Supports dynamic inputs: connect a stack to add more inputs."
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "Lora Stacker (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "LoRA Syntax → Path (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "LoRA Trigger Words (LoraManager)",
+    "description": "Resolve trigger words for LoRAs in loaded_loras syntax."
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "Metadata Overwrite (LoraManager)",
+    "description": "Manually specify generation parameters to override automatically collected metadata. Only filled/connected inputs will take effect — empty defaults are ignored. Wire the metadata output into a Save Image (LoraManager) node to scope the override to that Save node; when left unconnected, the override applies to every image saved in the run."
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "Prompt (LoraManager)",
+    "description": "Encodes a text prompt using a CLIP model into an embedding that can be used to guide the diffusion model towards generating specific images. Supports dynamic trigger words inputs and runtime wildcard expansion."
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "Save Image (LoraManager)",
+    "description": "Save images with embedded generation metadata in compatible format"
+  },
+  "Text (LoraManager)": {
+    "display_name": "Text (LoraManager)",
+    "description": "A simple text input node with autocomplete support for tags, styles, and wildcard expansion."
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "TriggerWord Toggle (LoraManager)",
+    "description": "Toggle trigger words on/off"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "Unet Loader (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "WanVideo Lora Select (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "WanVideo Lora Select From Text (LoraManager)"
+  }
+}

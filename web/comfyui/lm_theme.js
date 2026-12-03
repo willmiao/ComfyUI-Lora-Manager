@@ -18,6 +18,8 @@
  * declarations.
  */
 
+import { t } from "./i18n.js";
+
 export const LM_THEME_ACCENT_SETTING_ID = "loramanager.comfy_theme_accent";
 
 /**
@@ -40,6 +42,15 @@ export const LM_THEME_ACCENT_PRESETS = [
   { name: "Rose", color: "#f43f5e" },
   { name: "Slate", color: "#64748b" },
 ];
+
+const ACCENT_PRESET_KEYS = {
+  Azure: "theme.preset.azure",
+  Violet: "theme.preset.violet",
+  Teal: "theme.preset.teal",
+  Amber: "theme.preset.amber",
+  Rose: "theme.preset.rose",
+  Slate: "theme.preset.slate",
+};
 
 const LM_ACCENT_PROPERTY = "--lm-base-accent";
 const LM_ON_ACCENT_PROPERTY = "--lm-base-on-accent";
@@ -159,8 +170,8 @@ export function renderLmAccentSetting(name, setter, value) {
     const swatch = document.createElement("button");
     swatch.type = "button";
     swatch.className = "lm-accent-setting__swatch";
-    swatch.title = preset.name;
-    swatch.setAttribute("aria-label", preset.name);
+    swatch.title = t(ACCENT_PRESET_KEYS[preset.name], preset.name);
+    swatch.setAttribute("aria-label", t(ACCENT_PRESET_KEYS[preset.name], preset.name));
     swatch.setAttribute("aria-pressed", String(preset.color === current));
     swatch.style.setProperty(LM_SWATCH_COLOR_PROPERTY, preset.color);
     swatch.addEventListener("click", () => setter(preset.color));
@@ -171,8 +182,8 @@ export function renderLmAccentSetting(name, setter, value) {
   custom.type = "color";
   custom.className = "lm-accent-setting__custom";
   custom.value = current;
-  custom.title = "Custom color";
-  custom.setAttribute("aria-label", "Custom accent color");
+  custom.title = t("theme.customColor", "Custom color");
+  custom.setAttribute("aria-label", t("theme.customAccentAria", "Custom accent color"));
   custom.addEventListener("change", () => {
     if (custom.value) setter(custom.value);
   });

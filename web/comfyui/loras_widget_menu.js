@@ -3,6 +3,7 @@ import {
   createMenuItem,
   updateCheckableMenuItem,
 } from "./loras_widget_components.js";
+import { t } from "./i18n.js";
 import {
   NODE_LORA_THUMBNAILS_SETTING_ID,
   getNodeLoraControlSettingId,
@@ -34,11 +35,11 @@ const ADD_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" st
 const SWEEP_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 10.5 22 2"/><path d="M14.734 13.841a2 2 0 0 0-.314-2.42L12.58 9.58a2 2 0 0 0-2.421-.314l-7.657 4.461A1 1 0 0 0 2.3 15.3l6.403 6.403a1 1 0 0 0 1.571-.204z"/><path d="m5 18 2-2"/><path d="m7.699 10.7 5.602 5.601"/></svg>`;
 
 const ROW_CONTROL_ITEMS = [
-  ["strengthSteppers", "Strength steppers"],
-  ["curveButton", "Strength curve button"],
-  ["clipExpand", "CLIP expand button"],
-  ["reorderHandle", "Reorder handle"],
-  ["removeButton", "Remove button"],
+  ["strengthSteppers", "widgetMenu.control.strengthSteppers", "Strength steppers"],
+  ["curveButton", "widgetMenu.control.curveButton", "Strength curve button"],
+  ["clipExpand", "widgetMenu.control.clipExpand", "CLIP expand button"],
+  ["reorderHandle", "widgetMenu.control.reorderHandle", "Reorder handle"],
+  ["removeButton", "widgetMenu.control.removeButton", "Remove button"],
 ];
 
 let activeMenu = null;
@@ -129,15 +130,15 @@ export function openLorasWidgetMenu({
   const menu = document.createElement("div");
   menu.className = "lm-popover lm-lora-widget-menu";
   menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", "LoRA widget");
+  menu.setAttribute("aria-label", t("widgetMenu.title", "LoRA widget"));
 
   const title = document.createElement("div");
   title.className = "lm-lora-menu-title";
-  title.textContent = "LoRA widget";
+  title.textContent = t("widgetMenu.title", "LoRA widget");
   menu.appendChild(title);
 
   if (onAdd) {
-    menu.appendChild(createMenuItem("Add LoRA…", ADD_ICON, () => {
+    menu.appendChild(createMenuItem(t("widgetMenu.add", "Add LoRA…"), ADD_ICON, () => {
       closeActiveMenu();
       onAdd();
     }));
@@ -145,7 +146,7 @@ export function openLorasWidgetMenu({
   }
 
   const thumbnailItem = createCheckableMenuItem(
-    "Show row thumbnails",
+    t("widgetMenu.showThumbnails", "Show row thumbnails"),
     getNodeLoraThumbnailsPreference(),
     (next) => applySetting(thumbnailItem, NODE_LORA_THUMBNAILS_SETTING_ID, next)
   );
@@ -153,17 +154,17 @@ export function openLorasWidgetMenu({
 
   const group = document.createElement("div");
   group.className = "lm-lora-menu-group";
-  group.textContent = "Row controls";
+  group.textContent = t("widgetMenu.rowControls", "Row controls");
   menu.appendChild(group);
 
   const visibility = getNodeLoraControlVisibility();
-  for (const [key, label] of ROW_CONTROL_ITEMS) {
+  for (const [key, labelKey, fallbackLabel] of ROW_CONTROL_ITEMS) {
     const settingId = getNodeLoraControlSettingId(key);
     if (!settingId) {
       continue;
     }
     const item = createCheckableMenuItem(
-      label,
+      t(labelKey, fallbackLabel),
       visibility[key],
       (next) => applySetting(item, settingId, next)
     );
@@ -172,8 +173,10 @@ export function openLorasWidgetMenu({
 
   const count = Number.isFinite(offCount) ? Math.max(0, offCount) : 0;
   const sweepLabel = count === 0
-    ? "No turned-off LoRAs to remove"
-    : `Remove ${count} turned-off LoRA${count === 1 ? "" : "s"}`;
+    ? t("widgetMenu.sweepEmpty", "No turned-off LoRAs to remove")
+    : count === 1
+      ? t("widgetMenu.sweepOne", "Remove 1 turned-off LoRA")
+      : t("widgetMenu.sweepMany", "Remove {count} turned-off LoRAs", { count });
   menu.appendChild(document.createElement("hr"));
   menu.appendChild(createMenuItem(sweepLabel, SWEEP_ICON, () => {
     closeActiveMenu();

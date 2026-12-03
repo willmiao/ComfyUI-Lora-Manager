@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { t } from "./i18n.js";
 
 // =============================================================================
 // Node Marker – right-click node marking (no dedicated node required)
@@ -143,7 +144,7 @@ function buildSubmenuOptions(node) {
     for (const [key, def] of Object.entries(roles)) {
       const isActive = currentRole === key;
       options.push({
-        content: `${isActive ? "\u2713 " : ""}${def.label}`,
+        content: `${isActive ? "\u2713 " : ""}${t(`nodeMarker.roles.${key}`, def.label)}`,
         disabled: isActive,
         callback: () => setMarker(node, key),
       });
@@ -157,7 +158,7 @@ function buildSubmenuOptions(node) {
   if (currentRole) {
     options.push(null);  // separator
     options.push({
-      content: "Clear marker",
+      content: t("nodeMarker.clear", "Clear marker"),
       callback: () => clearMarker(node),
     });
   }
@@ -170,14 +171,14 @@ function buildMenuItems(node) {
   return [
     null,
     {
-      content: "\uD83C\uDFAF Mark as",
+      content: t("nodeMarker.markAs", "\uD83C\uDFAF Mark as"),
       has_submenu: true,
       submenu: {
         options: buildSubmenuOptions(node),
       },
     },
     {
-      content: `${excluded ? "\u2713 " : ""}\uD83D\uDEAB Exclude from Send Targets`,
+      content: `${excluded ? "\u2713 " : ""}${t("nodeMarker.exclude", "\uD83D\uDEAB Exclude from Send Targets")}`,
       callback: () => toggleExcludeFromSend(node),
     },
   ];

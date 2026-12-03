@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { createFloatingPanel } from "./floating_panel.js";
+import { t } from "./i18n.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { getAllGraphNodes, getWidgetByName } from "./utils.js";
 import { applyLoraSelection, applyLoraSet, findLoraIndex } from "./lora_selection.js";
@@ -59,7 +60,7 @@ function compatibleNodes() {
 }
 
 function nodeLabel(node) {
-  return `${node?.title || node?.comfyClass || "LoRA node"} (#${node?.id ?? "?"})`;
+  return `${node?.title || node?.comfyClass || t("quickPanel.loraNode", "LoRA node")} (#${node?.id ?? "?"})`;
 }
 
 function recentNames() {
@@ -79,14 +80,14 @@ function rememberName(name) {
 
 export function applyQuickLoraSelection(node, selection, replaceName = "") {
   const widget = loraWidget(node);
-  if (!widget) throw new Error("The target node no longer accepts LoRAs");
+  if (!widget) throw new Error(t("quickPanel.targetNodeNoLoras", "The target node no longer accepts LoRAs"));
   const current = Array.isArray(widget.value) ? widget.value : [];
   let next;
   let changed = true;
 
   if (replaceName) {
     const index = findLoraIndex(current, normalizeLoraNameKey(replaceName));
-    if (index < 0) throw new Error("The LoRA being replaced is no longer on this node");
+    if (index < 0) throw new Error(t("quickPanel.replacedLoraMissing", "The LoRA being replaced is no longer on this node"));
     const replacement = applyLoraSelection([], selection).loras[0];
     next = current.slice();
     next[index] = replacement;
@@ -119,7 +120,7 @@ export function applyQuickLoraSelection(node, selection, replaceName = "") {
  */
 export function applyQuickLoraSet(node, entries, mode = "append") {
   const widget = loraWidget(node);
-  if (!widget) throw new Error("The target node no longer accepts LoRAs");
+  if (!widget) throw new Error(t("quickPanel.targetNodeNoLoras", "The target node no longer accepts LoRAs"));
   const current = Array.isArray(widget.value) ? widget.value : [];
   const result = applyLoraSet(current, entries, { mode });
   if (result.changed) {
@@ -202,7 +203,9 @@ export class LoraQuickPanel {
   }
 
   panelTitle() {
-    return this.assetView === "recipe" ? "Quick Pick · Recipe" : "Quick Pick · LoRA";
+    return this.assetView === "recipe"
+      ? t("quickPanel.titleRecipe", "Quick Pick · Recipe")
+      : t("quickPanel.titleLora", "Quick Pick · LoRA");
   }
 
   wirePanelKeyboard() {
@@ -215,14 +218,14 @@ export class LoraQuickPanel {
 
   searchPlaceholder() {
     return this.assetView === "recipe"
-      ? "Search recipes, tags, LoRA names…"
-      : "Search file or model name…";
+      ? t("quickPanel.searchRecipesPlaceholder", "Search recipes, tags, LoRA names…")
+      : t("quickPanel.searchPlaceholder", "Search file or model name…");
   }
 
   footerHints() {
     return this.assetView === "recipe"
-      ? "↑↓ Navigate · Enter Append · Shift+Enter Keep open · Esc Close"
-      : "↑↓ Navigate · ←→ Folder · Enter Open/Apply · Shift+Enter Keep open · Esc Close";
+      ? t("quickPanel.hintsRecipe", "↑↓ Navigate · Enter Append · Shift+Enter Keep open · Esc Close")
+      : t("quickPanel.hintsLora", "↑↓ Navigate · ←→ Folder · Enter Open/Apply · Shift+Enter Keep open · Esc Close");
   }
 
   loadInitialForView() {
@@ -281,9 +284,11 @@ export class LoraQuickPanel {
   updateContext() {
     const label = this.targetNode
       ? this.assetView === "recipe"
-        ? `Apply recipe to ${nodeLabel(this.targetNode)}`
-        : `${this.replaceName ? "Replace in" : "Add to"} ${nodeLabel(this.targetNode)}`
-      : "No compatible LoRA Manager node on this workflow";
+        ? t("quickPanel.applyRecipeTo", "Apply recipe to {name}", { name: nodeLabel(this.targetNode) })
+        : this.replaceName
+          ? t("quickPanel.replaceIn", "Replace in {name}", { name: nodeLabel(this.targetNode) })
+          : t("quickPanel.addTo", "Add to {name}", { name: nodeLabel(this.targetNode) })
+      : t("quickPanel.noCompatibleNode", "No compatible LoRA Manager node on this workflow");
     this.panel?.setContext(label);
   }
 
@@ -303,9 +308,12 @@ export class LoraQuickPanel {
 
     const tabs = el("div", "lm-quick__tabs");
     tabs.setAttribute("role", "tablist");
-    tabs.setAttribute("aria-label", "Picker asset type");
+    tabs.setAttribute("aria-label", t("quickPanel.pickerAssetType", "Picker asset type"));
     this.assetTabs = {};
-    for (const [view, label] of [["lora", "LoRAs"], ["recipe", "Recipes"]]) {
+    for (const [view, label] of [
+      ["lora", t("quickPanel.tabLoras", "LoRAs")],
+      ["recipe", t("quickPanel.tabRecipes", "Recipes")],
+    ]) {
       const button = el("button", "lm-quick__tab", label);
       button.type = "button";
       button.setAttribute("role", "tab");
@@ -322,7 +330,9 @@ export class LoraQuickPanel {
     this.searchInput.placeholder = this.searchPlaceholder();
     this.searchInput.setAttribute(
       "aria-label",
-      this.assetView === "recipe" ? "Search recipes" : "Search LoRA library",
+      this.assetView === "recipe"
+        ? t("quickPanel.searchRecipesAria", "Search recipes")
+        : t("quickPanel.searchLoraLibraryAria", "Search LoRA library"),
     );
     this.searchInput.addEventListener("input", () => {
       clearTimeout(this.debounceTimer);
@@ -337,8 +347,11 @@ export class LoraQuickPanel {
     if (this.assetView === "lora") {
       viewSwitch = el("div", "lm-quick__view-switch");
       viewSwitch.setAttribute("role", "group");
-      viewSwitch.setAttribute("aria-label", "Library layout");
-      for (const [mode, label] of [["folders", "Folder"], ["flat", "Flat"]]) {
+      viewSwitch.setAttribute("aria-label", t("quickPanel.libraryLayout", "Library layout"));
+      for (const [mode, label] of [
+        ["folders", t("quickPanel.viewFolders", "Folder")],
+        ["flat", t("quickPanel.viewFlat", "Flat")],
+      ]) {
         const button = el("button", "lm-quick__view-button", label);
         button.type = "button";
         button.classList.toggle("is-active", this.viewMode === mode);
@@ -348,13 +361,13 @@ export class LoraQuickPanel {
         viewSwitch.appendChild(button);
       }
 
-      this.filterButton = el("button", "lm-quick__filter", "Filters");
+      this.filterButton = el("button", "lm-quick__filter", t("quickPanel.filters", "Filters"));
       this.filterButton.type = "button";
       this.filterButton.addEventListener("click", () => this.toggleActiveFilters());
 
-      this.recentButton = el("button", "lm-quick__filter", "Recent");
+      this.recentButton = el("button", "lm-quick__filter", t("quickPanel.recent", "Recent"));
       this.recentButton.type = "button";
-      this.recentButton.title = "Show recently applied LoRAs";
+      this.recentButton.title = t("quickPanel.recentTitle", "Show recently applied LoRAs");
       this.recentButton.setAttribute("aria-pressed", String(this.recentOnly));
       this.recentButton.addEventListener("click", () => {
         this.recentOnly = !this.recentOnly;
@@ -366,7 +379,7 @@ export class LoraQuickPanel {
     }
 
     this.targetSelect = el("select", "lm-quick__target");
-    this.targetSelect.setAttribute("aria-label", "Target LoRA node");
+    this.targetSelect.setAttribute("aria-label", t("quickPanel.targetNodeAria", "Target LoRA node"));
     this.targetSelect.addEventListener("change", () => this.onTargetChanged());
 
     toolbar.append(this.searchInput);
@@ -380,7 +393,9 @@ export class LoraQuickPanel {
     this.resultsElement.setAttribute(
       "role",
       "listbox",
-      this.assetView === "recipe" ? "Recipe results" : "LoRA results",
+      this.assetView === "recipe"
+        ? t("quickPanel.recipeResults", "Recipe results")
+        : t("quickPanel.loraResults", "LoRA results"),
     );
     this.resultsElement.addEventListener("mouseover", (event) => this.onRowPointerOver(event));
     this.resultsElement.addEventListener("mouseout", (event) => this.onRowPointerOut(event));
@@ -422,7 +437,9 @@ export class LoraQuickPanel {
   async loadSearch() {
     const sequence = ++this.searchSequence;
     const query = this.searchInput.value.trim();
-    this.setStatus(query ? `Searching “${query}”…` : "Loading library…");
+    this.setStatus(query
+      ? t("quickPanel.searchingQuery", "Searching “{query}”…", { query })
+      : t("quickPanel.loadingLibrary", "Loading library…"));
     try {
       const items = await searchLoraLibrary(query, 60, { useActiveFilters: this.activeFilters });
       if (
@@ -433,10 +450,14 @@ export class LoraQuickPanel {
       this.items = items;
       this.selectedIndex = items.length ? 0 : -1;
       this.renderResults();
-      const scope = this.activeFilters ? " within active filters" : "";
+      const scope = this.activeFilters
+        ? t("quickPanel.scopeActiveFilters", " within active filters")
+        : "";
       this.setStatus(items.length
-        ? `${items.length} result${items.length === 1 ? "" : "s"}${scope}`
-        : `No matching LoRAs${scope}`);
+        ? items.length === 1
+          ? t("quickPanel.resultsOne", "{count} result{scope}", { count: items.length, scope })
+          : t("quickPanel.resultsMany", "{count} results{scope}", { count: items.length, scope })
+        : t("quickPanel.noMatchingLoras", "No matching LoRAs{scope}", { scope }));
     } catch (error) {
       if (sequence !== this.searchSequence) return;
       if (this.assetView !== "lora") return;
@@ -450,7 +471,9 @@ export class LoraQuickPanel {
   async loadRecipeSearch() {
     const sequence = ++this.recipeSequence;
     const query = this.searchInput.value.trim();
-    this.setStatus(query ? `Searching “${query}”…` : "Loading recipes…");
+    this.setStatus(query
+      ? t("quickPanel.searchingQuery", "Searching “{query}”…", { query })
+      : t("quickPanel.loadingRecipes", "Loading recipes…"));
     try {
       const items = await searchRecipes(query, RECIPE_PAGE_SIZE);
       if (
@@ -462,10 +485,14 @@ export class LoraQuickPanel {
       this.selectedIndex = items.length ? 0 : -1;
       this.recipeDetails = null;
       this.renderRecipeResults();
-      const suffix = query ? ` for “${query}”` : "";
+      const suffix = query
+        ? t("quickPanel.scopeQuery", " for “{query}”", { query })
+        : "";
       this.setStatus(items.length
-        ? `${items.length} recipe${items.length === 1 ? "" : "s"}${suffix}`
-        : `No recipes match${suffix}`);
+        ? items.length === 1
+          ? t("quickPanel.recipesOne", "{count} recipe{suffix}", { count: items.length, suffix })
+          : t("quickPanel.recipesMany", "{count} recipes{suffix}", { count: items.length, suffix })
+        : t("quickPanel.noRecipesMatch", "No recipes match{suffix}", { suffix }));
     } catch (error) {
       if (sequence !== this.recipeSequence) return;
       if (this.assetView !== "recipe") return;
@@ -488,10 +515,10 @@ export class LoraQuickPanel {
       const query = this.searchInput?.value.trim() || "";
       const message = el("div", "lm-quick__empty");
       message.textContent = query
-        ? `No recipes match “${query}”.`
-        : "No recipes yet. Save one from the LoRA widget or the manager.";
+        ? t("quickPanel.noRecipesMatchQuery", "No recipes match “{query}”.", { query })
+        : t("quickPanel.noRecipesYet", "No recipes yet. Save one from the LoRA widget or the manager.");
       if (!query) {
-        const open = el("button", "lm-quick__secondary", "Open LoRA Manager");
+        const open = el("button", "lm-quick__secondary", t("quickPanel.openLoraManager", "Open LoRA Manager"));
         open.type = "button";
         open.addEventListener("click", () => openRecipeManager(""));
         message.appendChild(document.createElement("br"));
@@ -564,25 +591,33 @@ export class LoraQuickPanel {
     const recipe = this.recipeDetails || this.selectedRecipe();
     if (!recipe) return;
     if (!this.targetNode) {
-      this.setStatus("Select a LoRA node to apply this recipe.");
+      this.setStatus(t("quickPanel.selectLoraNode", "Select a LoRA node to apply this recipe."));
       return;
     }
     try {
       if (app.graph && !compatibleNodes().includes(this.targetNode)) {
-        throw new Error("The target node is no longer on this workflow. Reopen Quick Pick from the node.");
+        throw new Error(t("quickPanel.targetNodeGone", "The target node is no longer on this workflow. Reopen Quick Pick from the node."));
       }
       const result = applyQuickLoraSet(this.targetNode, recipe.loras, mode);
-      const skipped = result.skipped ? ` · ${result.skipped} skipped` : "";
+      const skipped = result.skipped
+        ? t("quickPanel.skipped", " · {count} skipped", { count: result.skipped })
+        : "";
       if (!result.applied) {
-        this.setStatus(`No available LoRAs in this recipe${skipped}`);
+        this.setStatus(t("quickPanel.noAvailableInRecipe", "No available LoRAs in this recipe{skipped}", { skipped }));
         return;
       }
       if (!result.changed) {
-        this.setStatus(`Recipe is already applied${skipped}`);
+        this.setStatus(t("quickPanel.recipeAlreadyApplied", "Recipe is already applied{skipped}", { skipped }));
         return;
       }
-      const verb = mode === "replace" ? "Replaced with" : "Applied";
-      this.setStatus(`${verb} ${result.applied} LoRA${result.applied === 1 ? "" : "s"}${skipped}`);
+      const status = mode === "replace"
+        ? result.applied === 1
+          ? t("quickPanel.replacedOne", "Replaced with 1 LoRA{skipped}", { skipped })
+          : t("quickPanel.replacedMany", "Replaced with {count} LoRAs{skipped}", { count: result.applied, skipped })
+        : result.applied === 1
+          ? t("quickPanel.appliedOne", "Applied 1 LoRA{skipped}", { skipped })
+          : t("quickPanel.appliedMany", "Applied {count} LoRAs{skipped}", { count: result.applied, skipped });
+      this.setStatus(status);
       if (!keepOpen) this.close();
     } catch (error) {
       this.setStatus(error.message);
@@ -632,14 +667,16 @@ export class LoraQuickPanel {
   renderFilterButton() {
     if (!this.filterButton) return;
     const count = this.activeFilterCount;
-    this.filterButton.textContent = count ? `Filters · ${count}` : "Filters";
+    this.filterButton.textContent = count
+      ? t("quickPanel.filtersWithCount", "Filters · {count}", { count })
+      : t("quickPanel.filters", "Filters");
     this.filterButton.classList.toggle("is-active", this.activeFilters);
     this.filterButton.setAttribute("aria-pressed", String(this.activeFilters));
     this.filterButton.title = this.activeFilters
-      ? `Showing LoRAs inside the LoRA Manager page's active filters${count ? ` (${count})` : ""}. Click to show the whole library.`
+      ? t("quickPanel.filterTitleActive", "Showing LoRAs inside the LoRA Manager page's active filters{countSuffix}. Click to show the whole library.", { countSuffix: count ? ` (${count})` : "" })
       : count
-        ? `Filter by the LoRA Manager page's active filters (${count}).`
-        : "No active filters are set on the LoRA Manager page.";
+        ? t("quickPanel.filterTitleFiltered", "Filter by the LoRA Manager page's active filters ({count}).", { count })
+        : t("quickPanel.noActiveFilters", "No active filters are set on the LoRA Manager page.");
   }
 
   async toggleActiveFilters() {
@@ -651,7 +688,7 @@ export class LoraQuickPanel {
     await this.loadActiveFilters();
     await Promise.all([this.loadFolderIndex(), this.loadSearch()]);
     if (this.activeFilters && !this.activeFilterCount) {
-      this.setStatus("No active filters are set on the LoRA Manager page.");
+      this.setStatus(t("quickPanel.noActiveFilters", "No active filters are set on the LoRA Manager page."));
     }
   }
 
@@ -687,7 +724,7 @@ export class LoraQuickPanel {
     this.renderResults();
     this.searchInput.focus();
     const count = this.currentFolderNode()?.count || 0;
-    this.setStatus(`${count} LoRA${count === 1 ? "" : "s"} in this folder`);
+    this.setStatus(t("quickPanel.folderCount", "{count} LoRA{plural} in this folder", { count, plural: count === 1 ? "" : "s" }));
   }
 
   closeFolder() {
@@ -929,8 +966,8 @@ export class LoraQuickPanel {
   renderFolderResults() {
     this.resultsElement.replaceChildren();
     if (this.folderError) {
-      const message = el("div", "lm-quick__empty", `Folder view unavailable: ${this.folderError}`);
-      const flat = el("button", "lm-quick__secondary", "Use Flat view");
+      const message = el("div", "lm-quick__empty", t("quickPanel.folderViewUnavailable", "Folder view unavailable: {error}", { error: this.folderError }));
+      const flat = el("button", "lm-quick__secondary", t("quickPanel.useFlatView", "Use Flat view"));
       flat.type = "button";
       flat.addEventListener("click", () => this.setViewMode("flat"));
       message.appendChild(document.createElement("br"));
@@ -940,7 +977,7 @@ export class LoraQuickPanel {
       return;
     }
     if (!this.folderIndex) {
-      this.resultsElement.appendChild(el("div", "lm-quick__loading", "Loading folders…"));
+      this.resultsElement.appendChild(el("div", "lm-quick__loading", t("quickPanel.loadingFolders", "Loading folders…")));
       this.renderDetail();
       return;
     }
@@ -956,12 +993,12 @@ export class LoraQuickPanel {
     }
     const navigation = el("div", "lm-quick__folder-nav");
     if (this.currentFolder) {
-      const back = el("button", "lm-quick__folder-back", "‹ Back");
+      const back = el("button", "lm-quick__folder-back", t("quickPanel.back", "‹ Back"));
       back.type = "button";
       back.addEventListener("click", () => this.closeFolder());
       navigation.appendChild(back);
     }
-    navigation.appendChild(el("span", "lm-quick__folder-current", this.currentFolder || "All"));
+    navigation.appendChild(el("span", "lm-quick__folder-current", this.currentFolder || t("quickPanel.allFolders", "All")));
     this.resultsElement.appendChild(navigation);
 
     const folders = Object.entries(node.folders || {});
@@ -970,7 +1007,7 @@ export class LoraQuickPanel {
       const row = el("button", "lm-quick__folder-row");
       row.type = "button";
       row.setAttribute("role", "option");
-      row.setAttribute("aria-label", `Open folder ${name}, ${child.count} LoRAs`);
+      row.setAttribute("aria-label", t("quickPanel.openFolder", "Open folder {name}, {count} LoRAs", { name, count: child.count }));
       row.setAttribute("aria-selected", String(index === this.selectedIndex));
       row.classList.toggle("is-selected", index === this.selectedIndex);
       row.append(
@@ -986,7 +1023,7 @@ export class LoraQuickPanel {
     const visible = this.visibleItems();
     this.appendLoraRows(visible, folders.length);
     if (!folders.length && !visible.length) {
-      this.resultsElement.appendChild(el("div", "lm-quick__empty", "This folder is empty."));
+      this.resultsElement.appendChild(el("div", "lm-quick__empty", t("quickPanel.folderEmpty", "This folder is empty.")));
     }
     this.renderDetail();
   }
@@ -1004,20 +1041,20 @@ export class LoraQuickPanel {
     const visible = this.visibleItems();
     this.resultsElement.replaceChildren();
     if (!visible.length) {
-      let message = "No LoRAs to show. Try another search or clear Recent.";
+      let message = t("quickPanel.noLorasToShow", "No LoRAs to show. Try another search or clear Recent.");
       if (this.recentOnly) {
         message = this.searchInput?.value.trim()
-          ? "No recently applied LoRAs match this search."
-          : "No recently applied LoRAs yet. Apply one from this picker to build the list.";
+          ? t("quickPanel.noRecentMatches", "No recently applied LoRAs match this search.")
+          : t("quickPanel.noRecentYet", "No recently applied LoRAs yet. Apply one from this picker to build the list.");
       }
       this.resultsElement.appendChild(el("div", "lm-quick__empty", message));
-      if (this.recentOnly) this.setStatus("No recently applied LoRAs");
+      if (this.recentOnly) this.setStatus(t("quickPanel.noRecent", "No recently applied LoRAs"));
       this.renderDetail();
       return;
     }
     if (this.selectedIndex >= visible.length) this.selectedIndex = 0;
     if (this.recentOnly) {
-      this.setStatus(`${visible.length} recently applied LoRA${visible.length === 1 ? "" : "s"}`);
+      this.setStatus(t("quickPanel.recentCount", "{count} recently applied LoRA{plural}", { count: visible.length, plural: visible.length === 1 ? "" : "s" }));
     }
     this.appendLoraRows(visible);
     this.renderDetail();
@@ -1053,11 +1090,11 @@ export class LoraQuickPanel {
     this.details = null;
     this.detailElement.replaceChildren();
     if (!item) {
-      this.detailElement.appendChild(el("div", "lm-quick__empty", "Select a LoRA to see its details."));
+      this.detailElement.appendChild(el("div", "lm-quick__empty", t("quickPanel.selectLoraDetails", "Select a LoRA to see its details.")));
       return;
     }
 
-    this.detailElement.appendChild(el("div", "lm-quick__loading", "Loading local details…"));
+    this.detailElement.appendChild(el("div", "lm-quick__loading", t("quickPanel.loadingDetails", "Loading local details…")));
     try {
       const details = await fetchLoraDetails(item.relativePath);
       if (sequence !== this.detailSequence || !this.panel?.isOpen()) return;
@@ -1091,15 +1128,17 @@ export class LoraQuickPanel {
       }
 
       const actions = el("div", "lm-quick__actions");
-      const applyButton = el("button", "lm-quick__primary", this.replaceName ? "Replace LoRA" : "Add LoRA");
+      const applyButton = el("button", "lm-quick__primary", this.replaceName
+        ? t("quickPanel.replaceLora", "Replace LoRA")
+        : t("quickPanel.addLora", "Add LoRA"));
       applyButton.type = "button";
       applyButton.disabled = !this.targetNode;
       applyButton.addEventListener("click", () => this.apply(false));
-      const keepButton = el("button", "lm-quick__secondary", "Apply & keep open");
+      const keepButton = el("button", "lm-quick__secondary", t("quickPanel.applyKeepOpen", "Apply & keep open"));
       keepButton.type = "button";
       keepButton.disabled = !this.targetNode;
       keepButton.addEventListener("click", () => this.apply(true));
-      const fullButton = el("button", "lm-quick__secondary", "Full details");
+      const fullButton = el("button", "lm-quick__secondary", t("quickPanel.fullDetails", "Full details"));
       fullButton.type = "button";
       fullButton.addEventListener("click", () => openLoraManager(details.file_path || ""));
       actions.append(applyButton, keepButton, fullButton);
@@ -1117,7 +1156,7 @@ export class LoraQuickPanel {
     if (!item) return;
     try {
       if (this.targetNode && app.graph && !compatibleNodes().includes(this.targetNode)) {
-        throw new Error("The target node is no longer on this workflow. Reopen Quick Pick from the node.");
+        throw new Error(t("quickPanel.targetNodeGone", "The target node is no longer on this workflow. Reopen Quick Pick from the node."));
       }
       const name = normalizeLoraNameKey(item.relativePath);
       const result = applyQuickLoraSelection(this.targetNode, {
@@ -1132,7 +1171,9 @@ export class LoraQuickPanel {
         this.renderResults();
       }
       this.refreshAddedMarkers();
-      this.setStatus(result.changed ? `Applied ${item.modelName}` : `${item.modelName} is already active`);
+      this.setStatus(result.changed
+        ? t("quickPanel.appliedName", "Applied {name}", { name: item.modelName })
+        : t("quickPanel.alreadyActive", "{name} is already active", { name: item.modelName }));
       if (this.replaceName || !keepOpen) this.close();
     } catch (error) {
       this.setStatus(error.message);
@@ -1250,7 +1291,7 @@ app.registerExtension({
   name: "LoraManager.QuickPanel",
   commands: [{
     id: COMMAND_ID,
-    label: "Quick LoRA Picker",
+    label: t("quickPanel.quickLoraPicker", "Quick LoRA Picker"),
     icon: "pi pi-search",
     function: toggleLoraQuickPanel,
   }],
@@ -1258,7 +1299,7 @@ app.registerExtension({
   getNodeMenuItems(node) {
     if (!loraWidget(node)) return [];
     return [null, {
-      content: "Quick LoRA Picker",
+      content: t("quickPanel.quickLoraPicker", "Quick LoRA Picker"),
       callback: () => openLoraQuickPanel({ node }),
     }];
   },

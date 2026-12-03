@@ -3,6 +3,7 @@ import { app } from "../../scripts/app.js";
 import { createMenuItem, createDropIndicator } from "./loras_widget_components.js";
 import { parseLoraValue, formatLoraValue, syncClipStrengthIfCollapsed, saveRecipeDirectly, copyToClipboard, showToast, moveLoraByDirection, getDropTargetIndex, getLoraStrengthRange, applyStrengthRangeCue } from "./loras_widget_utils.js";
 import { rowFollowsCurve, scaleCurveConfig } from "./lora_curve_row.js";
+import { t } from "./i18n.js";
 
 // Function to handle strength adjustment via dragging
 export function handleStrengthDrag(name, initialStrength, initialX, event, widget, isClipStrength = false, updateWidget = true) {
@@ -778,7 +779,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // View on Civitai option with globe icon
   const viewOnCivitaiOption = createMenuItem(
-    'View on Civitai',
+    t("widget.viewOnCivitai", "View on Civitai"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
     async () => {
       menu.remove();
@@ -792,7 +793,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
         
         if (!response.ok) {
           const errorText = await response.text();
-          throw new Error(errorText || 'Failed to get Civitai URL');
+          throw new Error(errorText || t("widget.failedGetCivitaiUrl", "Failed to get Civitai URL"));
         }
         
         const data = await response.json();
@@ -801,18 +802,18 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
           window.open(data.civitai_url, '_blank');
         } else {
           // Show error message if no Civitai URL
-          showToast('This LoRA has no associated Civitai URL', 'warning');
+          showToast(t("widget.noCivitaiUrl", "This LoRA has no associated Civitai URL"), 'warning');
         }
       } catch (error) {
         console.error('Error getting Civitai URL:', error);
-        showToast(error.message || 'Failed to get Civitai URL', 'error');
+        showToast(error.message || t("widget.failedGetCivitaiUrl", "Failed to get Civitai URL"), 'error');
       }
     }
   );
 
   // Remove this row from the node's list (not the model file) with trash icon
   const deleteOption = createMenuItem(
-    'Remove from List',
+    t("widget.removeFromList", "Remove from List"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>',
     () => {
       menu.remove();
@@ -825,7 +826,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // New option: Copy Notes with note icon
   const copyNotesOption = createMenuItem(
-    'Copy Notes',
+    t("widget.copyNotes", "Copy Notes"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>',
     async () => {
       menu.remove();
@@ -839,30 +840,30 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
         
         if (!response.ok) {
           const errorText = await response.text();
-          throw new Error(errorText || 'Failed to get notes');
+          throw new Error(errorText || t("widget.failedGetNotes", "Failed to get notes"));
         }
         
         const data = await response.json();
         if (data.success) {
           const notes = data.notes || '';
           if (notes.trim()) {
-            await copyToClipboard(notes, 'Notes copied to clipboard');
+            await copyToClipboard(notes, t("widget.notesCopied", "Notes copied to clipboard"));
           } else {
-            showToast('No notes available for this LoRA', 'info');
+            showToast(t("widget.noNotes", "No notes available for this LoRA"), 'info');
           }
         } else {
-          throw new Error(data.error || 'Failed to get notes');
+          throw new Error(data.error || t("widget.failedGetNotes", "Failed to get notes"));
         }
       } catch (error) {
         console.error('Error getting notes:', error);
-        showToast(error.message || 'Failed to get notes', 'error');
+        showToast(error.message || t("widget.failedGetNotes", "Failed to get notes"), 'error');
       }
     }
   );
 
   // New option: Copy Trigger Words with tag icon
   const copyTriggerWordsOption = createMenuItem(
-    'Copy Trigger Words',
+    t("widget.copyTriggerWords", "Copy Trigger Words"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>',
     async () => {
       menu.remove();
@@ -876,7 +877,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
         
         if (!response.ok) {
           const errorText = await response.text();
-          throw new Error(errorText || 'Failed to get trigger words');
+          throw new Error(errorText || t("widget.failedGetTriggerWords", "Failed to get trigger words"));
         }
         
         const data = await response.json();
@@ -885,16 +886,16 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
           if (triggerWords.length > 0) {
             // Join trigger words with commas
             const triggerWordsText = triggerWords.join(', ');
-            await copyToClipboard(triggerWordsText, 'Trigger words copied to clipboard');
+            await copyToClipboard(triggerWordsText, t("widget.triggerWordsCopied", "Trigger words copied to clipboard"));
           } else {
-            showToast('No trigger words available for this LoRA', 'info');
+            showToast(t("widget.noTriggerWords", "No trigger words available for this LoRA"), 'info');
           }
         } else {
-          throw new Error(data.error || 'Failed to get trigger words');
+          throw new Error(data.error || t("widget.failedGetTriggerWords", "Failed to get trigger words"));
         }
       } catch (error) {
         console.error('Error getting trigger words:', error);
-        showToast(error.message || 'Failed to get trigger words', 'error');
+        showToast(error.message || t("widget.failedGetTriggerWords", "Failed to get trigger words"), 'error');
       }
     }
   );
@@ -902,7 +903,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
   const capabilityNode = widget?.__lmSourceNode ?? widget?.node;
   const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(capabilityNode?.comfyClass);
   const curveOption = supportsCurve ? createMenuItem(
-    'Edit strength curve…',
+    t("widget.editStrengthCurveMenu", "Edit strength curve…"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 18C8 18 8 6 14 6s6 12 8 12"></path></svg>',
     async () => {
       menu.remove();
@@ -914,7 +915,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // Save recipe option with bookmark icon
   const saveOption = createMenuItem(
-    'Save Recipe',
+    t("widget.saveRecipe", "Save Recipe"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>',
     () => {
       menu.remove();
@@ -927,7 +928,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
   // folded into "Save Recipe": the workflow dwarfs every other metadata field
   // and can carry sensitive widget values, so it stays an explicit choice.
   const saveWithWorkflowOption = createMenuItem(
-    'Save Recipe with Workflow',
+    t("widget.saveRecipeWithWorkflow", "Save Recipe with Workflow"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>',
     () => {
       menu.remove();
@@ -938,7 +939,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // Move Up option with arrow up icon
   const moveUpOption = createMenuItem(
-    'Move Up',
+    t("widget.moveUp", "Move Up"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"></path></svg>',
     () => {
       menu.remove();
@@ -955,7 +956,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // Move Down option with arrow down icon
   const moveDownOption = createMenuItem(
-    'Move Down',
+    t("widget.moveDown", "Move Down"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg>',
     () => {
       menu.remove();
@@ -972,7 +973,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // Move to Top option with chevrons up icon
   const moveTopOption = createMenuItem(
-    'Move to Top',
+    t("widget.moveToTop", "Move to Top"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 11l-5-5-5 5M17 18l-5-5-5 5"></path></svg>',
     () => {
       menu.remove();
@@ -989,7 +990,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   // Move to Bottom option with chevrons down icon
   const moveBottomOption = createMenuItem(
-    'Move to Bottom',
+    t("widget.moveToBottom", "Move to Bottom"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 13l5 5 5-5M7 6l5 5 5-5"></path></svg>',
     () => {
       menu.remove();

@@ -1,10 +1,11 @@
 import { COMMAND_IDS, getCommandShortcutLabel } from "./shortcuts.js";
+import { t } from "./i18n.js";
 
 // Function to create toggle element
 export function createToggle(active, onChange, {
   mixed = false,
   disabled = false,
-  label = "Toggle LoRA",
+  label = t("widget.toggleLora", "Toggle LoRA"),
   focusable = false,
 } = {}) {
   const toggle = document.createElement("div");
@@ -49,8 +50,8 @@ export function createStrengthDragHandle() {
   handle.className = "lm-lora-strength-drag-handle";
   handle.type = "button";
   handle.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 8 4 4-4 4"/><path d="m6 8-4 4 4 4"/><path d="M2 12h20"/></svg>`;
-  handle.title = "Drag to scale all strengths";
-  handle.setAttribute("aria-label", "Drag to scale all strengths");
+  handle.title = t("widget.dragToScaleAll", "Drag to scale all strengths");
+  handle.setAttribute("aria-label", t("widget.dragToScaleAll", "Drag to scale all strengths"));
   return handle;
 }
 
@@ -67,8 +68,8 @@ export function createWidgetMenuButton(onClick) {
   button.type = "button";
   button.className = "lm-lora-widget-menu-button";
   button.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>`;
-  button.title = "LoRA widget menu";
-  button.setAttribute("aria-label", "LoRA widget menu");
+  button.title = t("widget.menu", "LoRA widget menu");
+  button.setAttribute("aria-label", t("widget.menu", "LoRA widget menu"));
   button.setAttribute("aria-haspopup", "menu");
   button.setAttribute("aria-expanded", "false");
   button.addEventListener("click", (e) => {
@@ -89,8 +90,8 @@ export function createAddLoraButton(onClick) {
   const updateShortcutHint = () => {
     const shortcut = getCommandShortcutLabel(COMMAND_IDS.quickLoraPicker);
     const suffix = shortcut ? ` (${shortcut})` : "";
-    button.title = `Add LoRA · Quick Picker${suffix}`;
-    button.setAttribute("aria-label", `Add LoRA with Quick Picker${suffix}`);
+    button.title = t("widget.addLoraQuickPicker", "Add LoRA · Quick Picker{shortcut}", { shortcut: suffix });
+    button.setAttribute("aria-label", t("widget.addLoraWithQuickPicker", "Add LoRA with Quick Picker{shortcut}", { shortcut: suffix }));
   };
   updateShortcutHint();
   button.addEventListener("pointerenter", updateShortcutHint);
@@ -108,7 +109,7 @@ export function createAddLoraButton(onClick) {
  * sweep action, so the button is a shortcut for people who want one, not a
  * destructive target everyone gets.
  */
-export function createRemoveLoraButton(onClick, { label = "Remove LoRA from this node" } = {}) {
+export function createRemoveLoraButton(onClick, { label = t("widget.removeLora", "Remove LoRA from this node") } = {}) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "lm-lora-remove-button";
@@ -140,7 +141,7 @@ export function createArrowButton(direction, onClick, { title, ariaLabel } = {})
     ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`
     : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
 
-  const label = title || (direction === "left" ? "Decrease strength" : "Increase strength");
+  const label = title || (direction === "left" ? t("widget.decreaseStrength", "Decrease strength") : t("widget.increaseStrength", "Increase strength"));
   button.title = label;
   button.setAttribute("aria-label", ariaLabel || label);
 
@@ -158,7 +159,7 @@ export function createDragHandle() {
   const handle = document.createElement("div");
   handle.className = "lm-lora-drag-handle";
   handle.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>`;
-  handle.title = "Drag to reorder LoRA";
+  handle.title = t("widget.dragToReorder", "Drag to reorder LoRA");
   return handle;
 }
 
@@ -255,10 +256,10 @@ export function createExpandButton(isExpanded, onClick) {
 export function updateExpandButtonState(button, isExpanded) {
   if (isExpanded) {
     button.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
-    button.title = "Collapse clip controls";
+    button.title = t("widget.collapseClipControls", "Collapse clip controls");
   } else {
     button.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
-    button.title = "Expand clip controls";
+    button.title = t("widget.expandClipControls", "Expand clip controls");
   }
 }
 
@@ -285,11 +286,11 @@ export function createLockButton(isLocked, onChange) {
 export function updateLockButtonState(button, isLocked) {
   if (isLocked) {
     button.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
-    button.title = "Unlock this LoRA (allow re-rolling)";
+    button.title = t("widget.unlockLora", "Unlock this LoRA (allow re-rolling)");
     button.classList.add("lm-lora-lock-button--locked");
   } else {
     button.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>`;
-    button.title = "Lock this LoRA (prevent re-rolling)";
+    button.title = t("widget.lockLora", "Lock this LoRA (prevent re-rolling)");
     button.classList.remove("lm-lora-lock-button--locked");
   }
 }
