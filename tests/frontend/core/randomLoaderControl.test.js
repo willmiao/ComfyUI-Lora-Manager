@@ -477,6 +477,33 @@ describe("subgraph boundary widget migration", () => {
     expect(subgraphNode.onWidgetChanged).not.toHaveBeenCalled();
   });
 
+  // Regression for #1243: a native ComfyUI CheckpointLoaderSimple / UNETLoader
+  // combo keeps the host separator on Windows (folder_paths.get_filename_list
+  // spells "dir\model.safetensors" through os.path.relpath), so that spelling
+  // is already valid for the widget even though the LoRA Manager pool spells
+  // the same model with "/". Rewriting it leaves a value the combo cannot
+  // resolve and the loader reports a missing model.
+  it.each(["ckpt_name", "unet_name"])(
+    "keeps a Windows native %s value its own combo list accepts",
+    async (name) => {
+      const boundary = {
+        name,
+        type: "combo",
+        value: "dir\\model.safetensors",
+        options: {
+          values: ["aaa\\first.safetensors", "dir\\model.safetensors"],
+        },
+      };
+      const subgraphNode = makeSubgraphNode([boundary]);
+      const root = makeCheckpointNode();
+
+      await loadGraphWith([root, subgraphNode]);
+
+      expect(boundary.value).toBe("dir\\model.safetensors");
+      expect(subgraphNode.onWidgetChanged).not.toHaveBeenCalled();
+    }
+  );
+
   it("sweeps boundary widgets after a pasted loader node configures", async () => {
     const extension = state.registerExtension.mock.calls.map(
       (call) => call[0]

@@ -67,6 +67,14 @@ function migrateWidgetValue(node, widget, names) {
   if (names.includes(value)) return;
   const normalized = value.replace(/\\/g, "/");
   if (!names.includes(normalized)) return;
+  // The pool speaks forward slashes, but the widget may not. A native ComfyUI
+  // loader keeps the host separator on Windows: folder_paths.get_filename_list()
+  // spells "dir\model.safetensors" through os.path.relpath, so its own combo
+  // lists that spelling and the value is valid as written. Rewriting it would
+  // leave a value the combo cannot resolve, which the frontend reports as a
+  // missing model (issue #1243). Only migrate values the widget's list rejects.
+  const values = widget.options?.values;
+  if (Array.isArray(values) && values.includes(value)) return;
   widget.value = normalized;
   // Fire the standard widget-changed hook so the frontend's error-clearing
   // chain drops the stale "value not in list" flag on the corrected widget.
