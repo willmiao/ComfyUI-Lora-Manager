@@ -276,9 +276,8 @@
 }
 
 .lm-lora-add-button,
-.lm-lora-thumbnail-button,
-.lm-lora-strength-drag-handle,
-.lm-lora-sweep-button {
+.lm-lora-widget-menu-button,
+.lm-lora-strength-drag-handle {
   width: 24px;
   height: 24px;
   display: flex;
@@ -296,23 +295,17 @@
 }
 
 .lm-lora-add-button:hover,
-.lm-lora-thumbnail-button:hover,
-.lm-lora-strength-drag-handle:hover,
-.lm-lora-sweep-button:hover:not(:disabled) {
+.lm-lora-widget-menu-button:hover,
+.lm-lora-widget-menu-button[aria-expanded="true"],
+.lm-lora-strength-drag-handle:hover {
   color: var(--lm-fg);
   background: var(--lm-accent-soft);
   border-color: var(--lm-accent-border);
 }
 
-.lm-lora-thumbnail-button[aria-pressed="true"] {
-  color: var(--lm-accent);
-  background: var(--lm-accent-soft);
-}
-
 .lm-lora-add-button:focus-visible,
-.lm-lora-thumbnail-button:focus-visible,
-.lm-lora-strength-drag-handle:focus-visible,
-.lm-lora-sweep-button:focus-visible {
+.lm-lora-widget-menu-button:focus-visible,
+.lm-lora-strength-drag-handle:focus-visible {
   outline: 2px solid var(--lm-accent-border);
   outline-offset: 1px;
 }
@@ -320,13 +313,6 @@
 .lm-lora-strength-drag-handle {
   cursor: ew-resize;
   touch-action: none;
-}
-
-/* Nothing switched off to remove: the button stays in place so the header
-   keeps its geometry, dimmed and untargetable. */
-.lm-lora-sweep-button:disabled {
-  opacity: 0.35;
-  cursor: default;
 }
 
 .lm-lora-entry {
@@ -932,6 +918,65 @@ body.lm-lora-reordering * {
 }
 
 .lm-lora-context-menu hr {
+  border: none;
+  border-top: 1px solid var(--lm-border-soft);
+  margin: 6px 0;
+}
+
+/* Widget overflow menu: same popover chrome as the row menu, sized for the
+   action list plus the row-control switches. Mounted on <body> (fixed) so the
+   widget's own scroll container cannot clip it. */
+.lm-lora-widget-menu {
+  position: fixed;
+  min-width: 224px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 6px 0;
+  background: var(--lm-surface);
+  border: 1px solid var(--lm-accent-soft);
+  border-radius: 8px;
+  box-shadow: var(--lm-shadow-lg);
+  backdrop-filter: blur(6px);
+  z-index: 10000;
+}
+
+.lm-lora-widget-menu .lm-lora-menu-title {
+  padding: 2px 20px 6px;
+  color: var(--lm-fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lm-lora-widget-menu .lm-lora-menu-group {
+  padding: 8px 20px 2px;
+  color: var(--lm-fg-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Check items reserve the icon column, so the labels of checked and unchecked
+   rows line up and the list does not jitter as values are flipped. */
+.lm-lora-widget-menu .lm-lora-menu-toggle .lm-lora-menu-item-icon {
+  opacity: 0;
+}
+
+.lm-lora-widget-menu .lm-lora-menu-toggle.is-checked .lm-lora-menu-item-icon {
+  opacity: 1;
+  color: var(--lm-accent-text);
+}
+
+.lm-lora-widget-menu .lm-lora-menu-item.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lm-lora-widget-menu .lm-lora-menu-item.is-disabled:hover {
+  background: transparent;
+}
+
+.lm-lora-widget-menu hr {
   border: none;
   border-top: 1px solid var(--lm-border-soft);
   margin: 6px 0;
@@ -3324,6 +3369,28 @@ body.lm-lora-reordering * {
 .lm-lora-curve-button:hover {
   color: var(--lm-accent-text);
   border-color: var(--lm-accent-border);
+}
+
+/* Opt-in row removal shortcut; reads as a close affordance, not a disk delete. */
+.lm-lora-remove-button {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lm-fg-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lm-lora-remove-button:hover {
+  color: var(--lm-danger-text);
+  background: var(--lm-danger-soft);
+  border-color: var(--lm-danger-border);
 }
 
 .lm-lora-curve-status {

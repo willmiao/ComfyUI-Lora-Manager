@@ -50,6 +50,7 @@ vi.mock('../../../web/comfyui/lm_styles_loader.js', () => ({
 }));
 
 import { addLorasWidget } from '../../../web/comfyui/loras_widget.js';
+import { closeLorasWidgetMenu } from '../../../web/comfyui/loras_widget_menu.js';
 import { clearLoraPreviewCache } from '../../../web/comfyui/loras_widget_preview.js';
 import {
   getAvailableLoras,
@@ -148,6 +149,7 @@ describe('addLorasWidget row thumbnails', () => {
   });
 
   afterEach(() => {
+    closeLorasWidgetMenu();
     vi.useRealTimers();
   });
 
@@ -165,7 +167,7 @@ describe('addLorasWidget row thumbnails', () => {
     expect(node.container.querySelectorAll('.lm-lora-thumbnail-media')).toHaveLength(2);
     expect(leftSection.querySelector('.lm-lora-thumbnail + .lm-lora-name-area .lm-lora-name')).not.toBeNull();
     expect(firstRow.querySelector('.lm-lora-clip-strength-input').value).toBe('0.60');
-    expect(node.container.querySelector('.lm-lora-thumbnail-button').getAttribute('aria-pressed')).toBe('true');
+    expect(node.container.querySelector('.lm-lora-thumbnail-button')).toBeNull();
     expect(thumbnailSetting().defaultValue).toBe(true);
   });
 
@@ -176,17 +178,21 @@ describe('addLorasWidget row thumbnails', () => {
 
     expect(node.container.classList.contains('lm-loras-container--thumbnails')).toBe(false);
     expect(node.container.querySelector('.lm-lora-thumbnail')).toBeNull();
-    expect(node.container.querySelector('.lm-lora-thumbnail-button').getAttribute('aria-label'))
-      .toBe('Show LoRA thumbnails');
+    expect(node.container.querySelector('.lm-lora-thumbnail-button')).toBeNull();
     expect(previewRequests()).toHaveLength(0);
   });
 
-  it('persists the thumbnail switch without changing LoRA data', async () => {
+  it('persists the thumbnail switch from the widget menu without changing LoRA data', async () => {
     respondWith({ loras: [{ file_name: 'one' }] });
     const node = await mountWidget([entry('one')]);
     const before = node.widget.value;
 
-    node.container.querySelector('.lm-lora-thumbnail-button').click();
+    node.container.querySelector('.lm-lora-widget-menu-button').click();
+    await flush();
+    const item = [...document.querySelectorAll('.lm-lora-widget-menu .lm-lora-menu-item')]
+      .find((el) => el.textContent.trim() === 'Show row thumbnails');
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    item.click();
     await flush();
 
     expect(settingSetMock).toHaveBeenCalledWith('loramanager.node_lora_thumbnails', false);

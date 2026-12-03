@@ -75,6 +75,33 @@ const NODE_LORA_NAME_DISPLAY_DEFAULT = "file_name";
 const NODE_LORA_THUMBNAILS_SETTING_ID = "loramanager.node_lora_thumbnails";
 const NODE_LORA_THUMBNAILS_DEFAULT = true;
 
+// Row chrome the widget menu can show or hide. Each control is its own boolean
+// setting so the in-node menu and the settings dialog write the same value:
+// the menu is a shortcut, not a second store. Hiding a control never removes
+// its alternative path (keyboard shortcuts, the row context menu, this menu).
+const NODE_LORA_CONTROLS = {
+    strengthSteppers: {
+        id: "loramanager.node_lora_show_strength_steppers",
+        defaultValue: true,
+    },
+    curveButton: {
+        id: "loramanager.node_lora_show_curve_button",
+        defaultValue: true,
+    },
+    clipExpand: {
+        id: "loramanager.node_lora_show_clip_expand",
+        defaultValue: true,
+    },
+    reorderHandle: {
+        id: "loramanager.node_lora_show_reorder_handle",
+        defaultValue: true,
+    },
+    removeButton: {
+        id: "loramanager.node_lora_show_remove_button",
+        defaultValue: false,
+    },
+};
+
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -609,6 +636,98 @@ const getNodeLoraThumbnailsPreference = (() => {
     };
 })();
 
+// One listener for every row-control toggle: the widget re-renders once per
+// change, whichever control the user switched.
+const nodeLoraControlListeners = new Set();
+
+export function onNodeLoraControlsChanged(callback) {
+    nodeLoraControlListeners.add(callback);
+    return () => {
+        nodeLoraControlListeners.delete(callback);
+    };
+}
+
+const notifyNodeLoraControlsChanged = () => {
+    for (const listener of nodeLoraControlListeners) {
+        try {
+            listener();
+        } catch (error) {
+            console.warn("LoRA Manager: node LoRA control listener failed", error);
+        }
+    }
+};
+
+const readNodeLoraControlValue = (control) => {
+    const settingManager = app?.extensionManager?.setting;
+    if (!settingManager || typeof settingManager.get !== "function") {
+        return control.defaultValue;
+    }
+    try {
+        const value = settingManager.get(control.id);
+        return value === undefined ? control.defaultValue : value !== false;
+    } catch (error) {
+        return control.defaultValue;
+    }
+};
+
+/**
+ * Which row controls the node widget should render. Read at render time, so a
+ * change in the widget menu or the settings dialog applies to every open node
+ * through the matching listener.
+ */
+export function getNodeLoraControlVisibility() {
+    const visibility = {};
+    for (const [key, control] of Object.entries(NODE_LORA_CONTROLS)) {
+        visibility[key] = readNodeLoraControlValue(control);
+    }
+    return visibility;
+}
+
+export function getNodeLoraControlSettingId(key) {
+    return NODE_LORA_CONTROLS[key]?.id ?? "";
+}
+
+// Settings-dialog entries for the row controls the widget menu toggles. The
+// dialog is the fallback for changes made in the menu, and the only place to
+// change them without opening a node.
+const NODE_LORA_CONTROL_ENTRIES = [
+    [
+        "strengthSteppers",
+        "Show row strength steppers",
+        "Show the < and > buttons on every LoRA row. The value field, the keyboard and row dragging still adjust strength when they are hidden.",
+    ],
+    [
+        "curveButton",
+        "Show row strength curve button",
+        "Show the curve button on LoRA Loader and Stacker rows. A row's right-click menu can still toggle its curve when the button is hidden.",
+    ],
+    [
+        "clipExpand",
+        "Show row CLIP expand button",
+        "Show the button that reveals the CLIP strength controls on a row. Rows already expanded keep their controls; re-enable this to collapse them.",
+    ],
+    [
+        "reorderHandle",
+        "Show row reorder handle",
+        "Show the drag handle that reorders rows. Ctrl/Cmd+Arrow, Ctrl/Cmd+Home/End and the row's right-click menu still move a row when it is hidden.",
+    ],
+    [
+        "removeButton",
+        "Show row remove button",
+        "Show a remove button at the end of every row. Off by default: right-click a row and choose Remove from List, or press Delete, to remove it instead.",
+    ],
+].map(([key, name, tooltip]) => ({
+    id: NODE_LORA_CONTROLS[key].id,
+    name,
+    type: "boolean",
+    defaultValue: NODE_LORA_CONTROLS[key].defaultValue,
+    tooltip,
+    category: ["LoRA Manager", "LoRA Widget", "Row Controls"],
+    onChange: () => {
+        notifyNodeLoraControlsChanged();
+    },
+}));
+
 // ============================================================================
 // Register Extension with All Settings
 // ============================================================================
@@ -771,6 +890,7 @@ app.registerExtension({
                 notifyNodeLoraThumbnailsChanged();
             },
         },
+        ...NODE_LORA_CONTROL_ENTRIES,
     ],
     async setup() {
         await loadWorkflowOptions();
