@@ -215,3 +215,91 @@ def test_text_lm_input_types_declare_hidden_prompt_inputs():
     hidden = TextLM.INPUT_TYPES()["hidden"]
 
     assert hidden == {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"}
+
+
+def _install_stub_encoder(monkeypatch, expected_prompt):
+    class StubEncoder:
+        def encode(self, clip, prompt):
+            assert clip == "clip"
+            assert prompt == expected_prompt
+            return ("conditioning",)
+
+    monkeypatch.setattr("nodes.CLIPTextEncode", lambda: StubEncoder(), raising=False)
+
+
+def test_prompt_lm_strips_comment_lines_before_expansion(monkeypatch):
+    node = PromptLM()
+    expand_calls = []
+
+    class StubService:
+        def expand_text(self, text, seed=None):
+            expand_calls.append((text, seed))
+            return "expanded text"
+
+    monkeypatch.setattr("py.nodes.prompt.get_wildcard_service", lambda: StubService())
+    _install_stub_encoder(monkeypatch, "artist style, expanded text")
+
+    result = node.encode(
+        "//Lighting\nSoft dim daylight\n\n//Pose\nStanding",
+        "clip",
+        seed=3,
+        trigger_words1="artist style",
+    )
+
+    assert expand_calls == [("Soft dim daylight\n\nStanding", 3)]
+    assert result == ("conditioning", "artist style, expanded text")
+
+
+def test_prompt_lm_comment_only_text_keeps_trigger_words_clean(monkeypatch):
+    node = PromptLM()
+
+    class StubService:
+        def expand_text(self, text, seed=None):
+            assert text == ""
+            return ""
+
+    monkeypatch.setattr("py.nodes.prompt.get_wildcard_service", lambda: StubService())
+    _install_stub_encoder(monkeypatch, "artist style")
+
+    result = node.encode("// only a note", "clip", seed=None, trigger_words1="artist style")
+
+    assert result == ("conditioning", "artist style")
+
+
+def test_text_lm_strips_comment_lines_before_expansion(monkeypatch):
+    node = TextLM()
+
+    class StubService:
+        def expand_text(self, text, seed=None):
+            assert text == "city"
+            return "expanded text"
+
+    monkeypatch.setattr("py.nodes.text.get_wildcard_service", lambda: StubService())
+
+    assert node.process("// note\ncity", seed=4) == ("expanded text",)
+
+
+def test_prompt_lm_is_changed_ignores_dynamic_syntax_inside_comments():
+    assert PromptLM.IS_CHANGED("// {red|blue}\nstatic text", clip="clip", seed=None) is False
+
+    result = PromptLM.IS_CHANGED("// comment\n{red|blue}", clip="clip", seed=None)
+    assert result != result
+
+
+def test_text_lm_is_changed_ignores_dynamic_syntax_inside_comments():
+    assert TextLM.IS_CHANGED("// __flower__\nstatic text", seed=None) is False
+
+    result = TextLM.IS_CHANGED("// comment\n__flower__", seed=None)
+    assert result != result
+
+
+def test_prompt_lm_is_changed_keeps_cache_for_commented_linked_text():
+    prompt = _linked_prompt({"text": "// {red|blue}\nstatic text"})
+
+    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="2") is False
+
+
+def test_text_lm_is_changed_keeps_cache_for_commented_linked_text():
+    prompt = _linked_prompt({"text": "// __flower__\nstatic text"})
+
+    assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="2") is False

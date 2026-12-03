@@ -8,6 +8,7 @@ from ..services.wildcard_service import (
     is_trigger_words_input,
     linked_text_requires_rerun,
 )
+from ..utils.prompt_text import strip_prompt_comments
 
 
 class _PromptOptionalInputs(dict):
@@ -52,7 +53,8 @@ class PromptLM:
     DESCRIPTION = (
         "Encodes a text prompt using a CLIP model into an embedding that can be used "
         "to guide the diffusion model towards generating specific images. "
-        "Supports dynamic trigger words inputs and runtime wildcard expansion."
+        "Supports dynamic trigger words inputs and runtime wildcard expansion. "
+        "Prompt lines starting with // are comments and are not encoded."
     )
 
     @classmethod
@@ -81,7 +83,7 @@ class PromptLM:
                     {
                         "widgetType": "AUTOCOMPLETE_TEXT_PROMPT",
                         "placeholder": "Enter prompt... /character, /artist, /wildcard for quick search",
-                        "tooltip": "The text to be encoded. Wildcard references inserted with /wildcard are expanded at runtime.",
+                        "tooltip": "The text to be encoded. Wildcard references inserted with /wildcard are expanded at runtime. Lines starting with // are comments and are not encoded.",
                     },
                 ),
                 "clip": (
@@ -116,7 +118,7 @@ class PromptLM:
         del clip, kwargs
         if seed is not None:
             return False
-        if contains_dynamic_syntax(text):
+        if contains_dynamic_syntax(strip_prompt_comments(text)):
             return float("NaN")
         if text is None and linked_text_requires_rerun(prompt, unique_id, "text"):
             return float("NaN")
@@ -132,7 +134,9 @@ class PromptLM:
         **kwargs: Any,
     ):
         del prompt, unique_id
-        expanded_text = get_wildcard_service().expand_text(text, seed=seed)
+        expanded_text = get_wildcard_service().expand_text(
+            strip_prompt_comments(text), seed=seed
+        )
 
         trigger_words = []
         for key, value in kwargs.items():
@@ -140,7 +144,11 @@ class PromptLM:
                 trigger_words.append(value)
 
         if trigger_words:
-            prompt = ", ".join(trigger_words + [expanded_text])
+            # A prompt made only of comments expands to an empty string; do
+            # not leave a trailing ", " behind the trigger words.
+            if expanded_text:
+                trigger_words.append(expanded_text)
+            prompt = ", ".join(trigger_words)
         else:
             prompt = expanded_text
 

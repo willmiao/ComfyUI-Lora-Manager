@@ -268,6 +268,12 @@ export function formatAutocompleteTextOnBlur(text = '') {
                 return '';
             }
 
+            // Comment lines are notes, not prompt text: formatting must not
+            // rewrite their commas or spacing.
+            if (line.trimStart().startsWith('//')) {
+                return line;
+            }
+
             const cleanedSegments = line
                 .split(',')
                 .map(normalizeAutocompleteSegment)
@@ -876,6 +882,13 @@ class AutoComplete {
 
         // For prompt model type, check if we're searching embeddings, commands, or tags
         if (this.modelType === 'prompt') {
+            // Comment lines are annotations for the user, not prompt text: no
+            // suggestions belong inside one.
+            if (this._caretIsOnCommentLine(value)) {
+                this.hide();
+                return;
+            }
+
             const match = rawSearchTerm.match(/^emb:(.*)$/i);
             if (match) {
                 // User typed "emb:" prefix - always allow embeddings search
@@ -955,6 +968,24 @@ class AutoComplete {
         return this.getActiveSearchRange(value).text;
     }
 
+    /**
+     * Whether the caret sits on a `//` comment line.
+     *
+     * The prompt nodes drop a comment line before encoding, so none of it is
+     * prompt text — not even the part after a comma, where the regular token
+     * parser would otherwise see a fresh token and offer suggestions.
+     */
+    _caretIsOnCommentLine(value = null) {
+        const currentValue = typeof value === 'string' ? value : this.inputElement.value;
+        const caretPos = this.getCaretPosition();
+        const beforeCursor = this.helper.getBeforeCursor() ?? currentValue.substring(0, caretPos);
+        const lineStart = Math.max(
+            beforeCursor.lastIndexOf('\n'),
+            beforeCursor.lastIndexOf('\r')
+        ) + 1;
+        return beforeCursor.slice(lineStart).trimStart().startsWith('//');
+    }
+
     getActiveSearchRange(value = null) {
         const currentValue = typeof value === 'string' ? value : this.inputElement.value;
         const caretPos = this.getCaretPosition();
@@ -1007,6 +1038,19 @@ class AutoComplete {
                 rawText: '',
                 text: '',
                 tokenType: 'empty',
+            };
+        }
+
+        // A `//` line is a comment the nodes drop before encoding, so the
+        // leading slash must not open the command list. Anything typed after
+        // the marker is ordinary comment text, not a search term.
+        if (trimmedText.startsWith('//')) {
+            return {
+                start: trimmedStart,
+                trimmedStart,
+                rawText: trimmedText,
+                text: trimmedText,
+                tokenType: 'comment',
             };
         }
 

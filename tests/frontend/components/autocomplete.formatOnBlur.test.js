@@ -55,4 +55,14 @@ describe('formatAutocompleteTextOnBlur', () => {
       'masterpiece, best quality'
     );
   });
+
+  it('leaves // comment lines untouched', async () => {
+    const { formatAutocompleteTextOnBlur } = await import(AUTOCOMPLETE_MODULE);
+
+    const text = '// Lighting:  soft,  dim\nSoft dim daylight,   standing';
+
+    expect(formatAutocompleteTextOnBlur(text)).toBe(
+      '// Lighting:  soft,  dim\nSoft dim daylight, standing'
+    );
+  });
 });

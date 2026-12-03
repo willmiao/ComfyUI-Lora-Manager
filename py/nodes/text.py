@@ -5,6 +5,7 @@ from ..services.wildcard_service import (
     get_wildcard_service,
     linked_text_requires_rerun,
 )
+from ..utils.prompt_text import strip_prompt_comments
 
 
 class TextLM:
@@ -13,7 +14,8 @@ class TextLM:
     NAME = "Text (LoraManager)"
     CATEGORY = "Lora Manager/utils"
     DESCRIPTION = (
-        "A simple text input node with autocomplete support for tags, styles, and wildcard expansion."
+        "A simple text input node with autocomplete support for tags, styles, "
+        "and wildcard expansion. Lines starting with // are comments and are not output."
     )
 
     @classmethod
@@ -25,7 +27,7 @@ class TextLM:
                     {
                         "widgetType": "AUTOCOMPLETE_TEXT_PROMPT",
                         "placeholder": "Enter text... /character, /artist, /wildcard for quick search",
-                        "tooltip": "The text output. Wildcard references inserted with /wildcard are expanded at runtime.",
+                        "tooltip": "The text output. Wildcard references inserted with /wildcard are expanded at runtime. Lines starting with // are comments and are not output.",
                     },
                 ),
             },
@@ -59,7 +61,7 @@ class TextLM:
     ):
         if seed is not None:
             return False
-        if contains_dynamic_syntax(text):
+        if contains_dynamic_syntax(strip_prompt_comments(text)):
             return float("NaN")
         if text is None and linked_text_requires_rerun(prompt, unique_id, "text"):
             return float("NaN")
@@ -73,4 +75,4 @@ class TextLM:
         unique_id: str | None = None,
     ):
         del prompt, unique_id
-        return (get_wildcard_service().expand_text(text, seed=seed),)
+        return (get_wildcard_service().expand_text(strip_prompt_comments(text), seed=seed),)

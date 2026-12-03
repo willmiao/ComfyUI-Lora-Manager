@@ -286,6 +286,95 @@ def test_prompt_lm_keeps_raw_text_when_prompt_output_missing(
     assert metadata[PROMPTS]["encode_pos"]["conditioning"] is conditioning
 
 
+def test_prompt_lm_drops_comment_lines_from_saved_prompt(
+    metadata_registry, monkeypatch
+):
+    """Saved image metadata records the PROMPT output of PromptLM, which is
+    the text that reached the encoder. `//` comment lines are not prompt text,
+    so they must not leak into saved metadata or recipes."""
+    from py.nodes.prompt import PromptLM
+
+    raw_text = "//Lighting\nSoft dim daylight\n\n//Pose\nStanding"
+    encoded_text = "Soft dim daylight\n\nStanding"
+
+    class StubService:
+        def expand_text(self, text, seed=None):
+            assert text == encoded_text
+            return text
+
+    class StubEncoder:
+        def encode(self, clip, prompt):
+            assert prompt == encoded_text
+            return ("conditioning",)
+
+    monkeypatch.setattr("py.nodes.prompt.get_wildcard_service", lambda: StubService())
+    monkeypatch.setattr("nodes.CLIPTextEncode", lambda: StubEncoder(), raising=False)
+    monkeypatch.setattr(metadata_processor, "standalone_mode", False)
+
+    conditioning, prompt_text = PromptLM().encode(raw_text, "clip")
+    assert prompt_text == encoded_text
+
+    prompt_graph = {
+        "encode_pos": {
+            "class_type": "PromptLM",
+            "inputs": {"text": raw_text, "clip": ["clip", 0]},
+        },
+        "encode_neg": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {"text": "low quality", "clip": ["clip", 0]},
+        },
+        "sampler": {
+            "class_type": "KSampler",
+            "inputs": {
+                "seed": 123,
+                "steps": 20,
+                "cfg": 7.0,
+                "sampler_name": "Euler",
+                "scheduler": "karras",
+                "denoise": 1.0,
+                "positive": ["encode_pos", 0],
+                "negative": ["encode_neg", 0],
+                "latent_image": {"samples": types.SimpleNamespace(shape=(1, 4, 16, 16))},
+            },
+        },
+    }
+
+    neg_conditioning = object()
+
+    metadata_registry.start_collection("prompt-comments")
+    metadata_registry.set_current_prompt(SimpleNamespace(original_prompt=prompt_graph))
+    metadata_registry.record_node_execution(
+        "encode_pos", "PromptLM", {"text": raw_text}, None
+    )
+    metadata_registry.update_node_execution(
+        "encode_pos", "PromptLM", [(conditioning, prompt_text)]
+    )
+    metadata_registry.record_node_execution(
+        "encode_neg", "CLIPTextEncode", {"text": "low quality"}, None
+    )
+    metadata_registry.update_node_execution(
+        "encode_neg", "CLIPTextEncode", [(neg_conditioning,)]
+    )
+    metadata_registry.record_node_execution(
+        "sampler",
+        "KSampler",
+        {
+            "seed": 123,
+            "positive": conditioning,
+            "negative": neg_conditioning,
+            "latent_image": {"samples": types.SimpleNamespace(shape=(1, 4, 16, 16))},
+        },
+        None,
+    )
+
+    metadata = metadata_registry.get_metadata("prompt-comments")
+    params = MetadataProcessor.extract_generation_params(metadata)
+
+    assert metadata[PROMPTS]["encode_pos"]["text"] == encoded_text
+    assert params["prompt"] == encoded_text
+    assert "//" not in params["prompt"]
+
+
 def test_myoriginalwaifu_text_provider_uses_processed_prompt_outputs(
     metadata_registry, monkeypatch
 ):

@@ -2356,4 +2356,67 @@ describe('AutoComplete widget interactions', () => {
     expect(tokenRange.rawText).toBe(rawText);
     expect(tokenRange.text).toBe('');
   });
+
+  it('treats a // line as a comment instead of a command', async () => {
+    const input = document.createElement('textarea');
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'prompt', {
+      debounceDelay: 0,
+      showPreview: false,
+    });
+
+    const rawText = '  //Lighting';
+    const tokenRange = autoComplete._getPromptTokenRange(rawText, 2, rawText.length);
+
+    expect(tokenRange.tokenType).toBe('comment');
+    expect(tokenRange.text).toBe('//Lighting');
+  });
+
+  it('does not search or list commands inside a // comment line', async () => {
+    caretHelperInstance.getBeforeCursor.mockReturnValue('//Lighting');
+
+    const input = document.createElement('textarea');
+    input.value = '//Lighting';
+    input.selectionStart = input.value.length;
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'prompt', {
+      debounceDelay: 0,
+      showPreview: false,
+      minChars: 1,
+    });
+    const showCommandsSpy = vi.spyOn(autoComplete, '_showCommandList');
+
+    autoComplete.handleInput('//Lighting');
+
+    expect(showCommandsSpy).not.toHaveBeenCalled();
+    expect(autoComplete.debounceTimer).toBeNull();
+    expect(autoComplete.isVisible).toBe(false);
+    expect(autoComplete.dropdown.style.display).toBe('none');
+  });
+
+  it('stays out of a // comment line after a comma', async () => {
+    caretHelperInstance.getBeforeCursor.mockReturnValue('// note, 1gi');
+
+    const input = document.createElement('textarea');
+    input.value = '// note, 1gi';
+    input.selectionStart = input.value.length;
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'prompt', {
+      debounceDelay: 0,
+      showPreview: false,
+      minChars: 1,
+    });
+
+    autoComplete.handleInput('// note, 1gi');
+
+    // Without the line check this would have started a tag search.
+    expect(autoComplete.debounceTimer).toBeNull();
+    expect(autoComplete.isVisible).toBe(false);
+  });
 });
