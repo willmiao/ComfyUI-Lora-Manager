@@ -548,8 +548,11 @@ export function addLorasWidget(node, name, opts, callback) {
       const { name, strength, clipStrength, active } = loraData;
       const missing = !isLoraNameAvailable(name, availableSet);
       
-      // Determine expansion state using our helper function
-      const isExpanded = shouldShowClipEntry(loraData);
+      // Determine expansion state using our helper function. With the expand
+      // control hidden every row renders collapsed: a value that still carries
+      // `expanded: true` must not show CLIP controls the user cannot collapse.
+      // The stored CLIP strengths are left alone and come back with the button.
+      const isExpanded = rowControls.clipExpand && shouldShowClipEntry(loraData);
       const strengthFocusEntry = createFocusEntry(name, "strength");
       
       // Create the main LoRA entry
@@ -637,9 +640,7 @@ export function addLorasWidget(node, name, opts, callback) {
         }
       });
 
-      // Create expand button. Hiding it does not collapse rows that are
-      // already expanded: the value owns that state, and re-showing the button
-      // is the way back.
+      // Create expand button (the visibility check is part of isExpanded).
       let expandButton = null;
       if (rowControls.clipExpand) {
         expandButton = createExpandButton(isExpanded, (shouldExpand) => {

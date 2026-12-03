@@ -704,7 +704,7 @@ const NODE_LORA_CONTROL_ENTRIES = [
     [
         "clipExpand",
         "Show row CLIP expand button",
-        "Show the button that reveals the CLIP strength controls on a row. Rows already expanded keep their controls; re-enable this to collapse them.",
+        "Show the button that reveals the CLIP strength controls on a row. While it is hidden every row renders collapsed; the stored CLIP strengths stay in the node and the expanded rows come back when the button is shown again.",
     ],
     [
         "reorderHandle",

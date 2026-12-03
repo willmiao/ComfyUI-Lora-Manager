@@ -421,6 +421,14 @@ describe('addLorasWidget overflow menu', () => {
     await flush();
     expect(settingSetMock).toHaveBeenCalledWith('loramanager.node_lora_show_clip_expand', false);
     expect(node.container.querySelectorAll('.lm-lora-expand-button')).toHaveLength(0);
+    // The expanded row renders collapsed, but its value keeps the state.
+    expect(node.container.querySelectorAll('.lm-lora-clip-strength-input')).toHaveLength(0);
+    expect(node.widget.value[1].expanded).toBe(true);
+
+    menuItem(menu, 'CLIP expand button').click();
+    await flush();
+    expect(node.container.querySelectorAll('.lm-lora-clip-strength-input')).toHaveLength(1);
+    expect(node.container.querySelector('.lm-lora-clip-strength-input').value).toBe('1.00');
 
     menuItem(menu, 'Strength curve button').click();
     await flush();
