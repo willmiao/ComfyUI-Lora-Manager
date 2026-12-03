@@ -127,22 +127,38 @@ describe('strength stepping', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it('does not also move the row selection while the field is edited', async () => {
+  it('does not select the row when a strength field takes focus', async () => {
     const node = await mountWidget([
       { name: 'first', strength: '1.00', active: true },
       { name: 'second', strength: '0.80', active: true },
     ]);
     const inputs = node.container.querySelectorAll('.lm-lora-model-strength-input');
-    const second = inputs[1];
-    second.focus();
-    expect(document.activeElement).toBe(second);
 
-    second.dispatchEvent(keyDown('ArrowUp'));
+    inputs[1].focus();
+
+    expect(document.activeElement).toBe(inputs[1]);
+    const selected = node.container.querySelectorAll('.lm-lora-entry[data-selected="true"]');
+    expect(selected).toHaveLength(0);
+  });
+
+  it('does not move an existing row selection while the field is edited', async () => {
+    const node = await mountWidget([
+      { name: 'first', strength: '1.00', active: true },
+      { name: 'second', strength: '0.80', active: true },
+    ]);
+    const rows = node.container.querySelectorAll('.lm-lora-entry');
+    const inputs = node.container.querySelectorAll('.lm-lora-model-strength-input');
+
+    rows[0].click();
+    expect(rows[0].dataset.selected).toBe('true');
+
+    inputs[1].focus();
+    inputs[1].dispatchEvent(keyDown('ArrowUp'));
 
     const selected = [...node.container.querySelectorAll('.lm-lora-entry[data-selected="true"]')]
       .map((row) => row.dataset.loraName);
-    expect(selected).toEqual(['second']);
-    expect(second.value).toBe('0.85');
+    expect(selected).toEqual(['first']);
+    expect(inputs[1].value).toBe('0.85');
   });
 
   it('steps from the stepper buttons without rebuilding the row', async () => {

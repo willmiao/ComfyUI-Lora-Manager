@@ -520,9 +520,10 @@ export function addLorasWidget(node, name, opts, callback) {
         loraEl.setAttribute("data-missing", "true");
       }
 
-      // Add click handler for selection
+      // Add click handler for selection.
+      // Controls and value surfaces do not select the row: selecting is what
+      // clicking the row body (name, empty space) means.
       loraEl.addEventListener('click', (e) => {
-        // Skip if clicking on interactive elements
         if (e.target.closest('.lm-lora-toggle') ||
             e.target.closest('input') ||
             e.target.closest('.lm-lora-arrow') ||
@@ -530,7 +531,8 @@ export function addLorasWidget(node, name, opts, callback) {
             e.target.closest('.lm-lora-lock-button') ||
             e.target.closest('.lm-lora-expand-button') ||
             e.target.closest('.lm-lora-info-button') ||
-            e.target.closest('.lm-lora-curve-button')) {
+            e.target.closest('.lm-lora-curve-button') ||
+            e.target.closest('.lm-lora-strength-stack')) {
           return;
         }
 
@@ -700,12 +702,13 @@ export function addLorasWidget(node, name, opts, callback) {
         pendingFocusTarget = { name, type: "strength" };
       });
 
-        // Handle focus
+        // Handle focus. Focusing the field only means "edit this value": it
+        // does not select the row, so the selection stays on whatever the user
+        // picked and the prompt-text highlight is not moved by a click here.
         strengthEl.addEventListener('focus', () => {
           pendingFocusTarget = null;
           // Auto-select all content
           strengthEl.select();
-          selectLora(name);
         });
 
       // Handle input changes
@@ -770,7 +773,6 @@ export function addLorasWidget(node, name, opts, callback) {
       const openCurve = (event) => {
         event.preventDefault();
         event.stopPropagation();
-        selectLora(name);
         previewTooltip.hide();
         openLoraInfoCard({
           node,
@@ -796,7 +798,6 @@ export function addLorasWidget(node, name, opts, callback) {
       infoButton.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        selectLora(name);
         previewTooltip.hide();
         openLoraInfoCard({ node, widget, loraName: name, anchorElement: infoButton });
       });
@@ -892,12 +893,12 @@ export function addLorasWidget(node, name, opts, callback) {
           pendingFocusTarget = { name, type: "clip" };
         });
 
-        // Handle focus
+        // Handle focus. Same rule as the model field: editing a value does not
+        // select the row.
         clipStrengthEl.addEventListener('focus', () => {
           pendingFocusTarget = null;
           // Auto-select all content
           clipStrengthEl.select();
-          selectLora(name);
         });
 
         // Handle input changes
@@ -1024,7 +1025,6 @@ export function addLorasWidget(node, name, opts, callback) {
             if (typeof targetInput.select === "function") {
               targetInput.select();
             }
-            selectLora(focusTarget.name, { silent: true });
           });
         }
       }

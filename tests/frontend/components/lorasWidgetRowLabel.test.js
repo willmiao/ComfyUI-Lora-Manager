@@ -160,15 +160,22 @@ describe('addLorasWidget row labels', () => {
     expect(labels(node)[0].textContent).toBe('Example model title');
   });
 
-  it('selects the row when its info button is clicked', async () => {
+  it('keeps the row actions from selecting the row', async () => {
     respondWith({ loras: [{ file_name: 'one' }, { file_name: 'two' }] });
     const node = await mountWidget(['one', 'two']);
-    const infoButtons = node.container.querySelectorAll('.lm-lora-info-button');
-
-    infoButtons[1].click();
-
     const rows = [...node.container.querySelectorAll('.lm-lora-entry')];
-    expect(rows.map((entry) => entry.dataset.selected)).toEqual(['false', 'true']);
+    const selected = () => rows.map((entry) => entry.dataset.selected);
+
+    node.container.querySelectorAll('.lm-lora-info-button')[1].click();
+    expect(selected()).toEqual(['false', 'false']);
+
+    node.container.querySelectorAll('.lm-lora-curve-button')[1].click();
+    expect(selected()).toEqual(['false', 'false']);
+
+    // The row body is still the way to select; the actions only open their
+    // own surface.
+    rows[1].click();
+    expect(selected()).toEqual(['false', 'true']);
   });
 });
 
@@ -310,11 +317,6 @@ describe('addLorasWidget header and strength controls', () => {
     expect(clipInput.value).toBe('0.60');
     expect(modelInput.getAttribute('aria-label')).toBe('Model strength: Example model title');
     expect(clipInput.getAttribute('aria-label')).toBe('CLIP strength: Example model title');
-
-    mainRow.querySelector('.lm-lora-info-button').click();
-    expect(mainRow.dataset.selected).toBe('true');
-    mainRow.click();
-    expect(mainRow.dataset.selected).toBe('false');
   });
 
   it('drags CLIP strength without also changing model strength', async () => {
