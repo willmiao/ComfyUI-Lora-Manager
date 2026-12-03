@@ -59,6 +59,12 @@ def test_metadata_hook_installs_and_traces_execution(monkeypatch, metadata_regis
 
     metadata_registry.clear_metadata()
 
+    recorded_caches: list[Any] = []
+    monkeypatch.setattr(
+        "py.metadata_collector.metadata_hook.note_execution_cache",
+        lambda caches: recorded_caches.append(caches),
+    )
+
     prompt = SimpleNamespace(original_prompt={})
     execute_wrapper = fake_execution.execute
     execute_wrapper("server", prompt, {}, None, None, None, "prompt-2")
@@ -66,6 +72,9 @@ def test_metadata_hook_installs_and_traces_execution(monkeypatch, metadata_regis
     registry = MetadataRegistry()
     assert registry.current_prompt_id == "prompt-2"
     assert registry.get_metadata("prompt-2")["current_prompt"] is prompt
+    # The GC freeze guard needs the prompt's CacheSet to tell whether node
+    # outputs (model loaders included) are still cached.
+    assert recorded_caches == [{}]
 
 
 def test_metadata_processor_extracts_generation_params(populated_registry, monkeypatch):

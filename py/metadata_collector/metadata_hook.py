@@ -2,6 +2,7 @@ import sys
 import inspect
 import logging
 from .metadata_registry import MetadataRegistry
+from ..utils.gc_utils import note_execution_cache
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +129,9 @@ class MetadataHook:
         def execute_with_prompt_tracking(*args, **kwargs):
             if len(args) >= 7:  # Check if we have enough arguments
                 server, prompt, caches, node_id, extra_data, executed, prompt_id = args[:7]
+                # The GC freeze refuses to run while this cache holds node
+                # outputs: a cached MODEL would be frozen with its patcher.
+                note_execution_cache(caches)
                 registry = MetadataRegistry()
                 
                 # Start collection if this is a new prompt
@@ -199,6 +203,9 @@ class MetadataHook:
         async def async_execute_with_prompt_tracking(*args, **kwargs):
             if len(args) >= 7:  # Check if we have enough arguments
                 server, prompt, caches, node_id, extra_data, executed, prompt_id = args[:7]
+                # The GC freeze refuses to run while this cache holds node
+                # outputs: a cached MODEL would be frozen with its patcher.
+                note_execution_cache(caches)
                 registry = MetadataRegistry()
 
                 # Start collection if this is a new prompt

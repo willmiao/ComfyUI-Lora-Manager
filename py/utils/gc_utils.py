@@ -22,9 +22,12 @@ mapped, which the next run reports as ``VRAM reservation failed`` (issue
 ``__globals__`` points back at the module dict), so freezing them makes
 reference-counted native extensions such as nanobind report leaks at
 interpreter shutdown that the final collection would otherwise have reclaimed
-(issue #1236). Freezes are therefore gated on an idle prompt queue and on no
-loaded models, and the permanent generation is released at exit so Python's
-finalization can still break the remaining cycles.
+(issue #1236). Freezes are therefore gated on an idle prompt queue, on no
+loaded models, and on an empty ComfyUI node cache: a cached ``MODEL`` keeps its
+patcher and VBAR reservations alive even after ComfyUI unloads the weights from
+VRAM, so "no models loaded" alone is not enough. The permanent generation is
+released at exit so Python's finalization can still break the remaining
+cycles.
 """
 
 from __future__ import annotations
@@ -36,7 +39,8 @@ import importlib
 import logging
 import os
 import time
-from typing import Optional
+import weakref
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -84,24 +88,75 @@ def _models_loaded() -> bool:
         return True
 
 
+_execution_cache: Optional[weakref.ref] = None
+
+
+def note_execution_cache(caches: Any) -> None:
+    """Remember the CacheSet of the prompt currently running.
+
+    ComfyUI keeps every node output there, model loaders included, and a
+    cached ``MODEL`` keeps its ``ModelPatcher`` and its VBAR reservations alive
+    even after the weights are unloaded from VRAM. Freezing such a patcher
+    makes it permanently uncollectable, so the node cache has to stay empty for
+    a freeze to be safe (issue #1242).
+    """
+    global _execution_cache
+    try:
+        _execution_cache = weakref.ref(caches)
+    except TypeError:
+        # Not weak-referenceable: forget any stale handle rather than guessing.
+        _execution_cache = None
+
+
+def _execution_cache_populated() -> bool:
+    """Return True when ComfyUI's node caches still hold anything.
+
+    Both caches matter: ``outputs`` holds node return values (a cached
+    ``MODEL`` keeps its patcher and VBAR reservations alive) and ``objects``
+    holds the node instances, which often keep their own model references.
+    Deliberately conservative, and the entries themselves cannot be inspected
+    synchronously, so the freeze waits until the caches are cleared
+    (``PromptExecutor.reset``) or replaced.
+    """
+    cache_ref = _execution_cache
+    caches = cache_ref() if cache_ref is not None else None
+    if caches is None:
+        return False
+    for attribute in ("outputs", "objects"):
+        cache = getattr(caches, attribute, None)
+        all_node_ids = getattr(cache, "all_node_ids", None)
+        if not callable(all_node_ids):
+            continue
+        try:
+            if all_node_ids():
+                return True
+        except Exception:
+            return True
+    return False
+
+
 def _can_freeze_safely() -> bool:
     """Whether freezing now would leave the collector nothing left to reclaim."""
-    return _comfyui_queue_is_idle() and not _models_loaded()
+    return (
+        _comfyui_queue_is_idle()
+        and not _models_loaded()
+        and not _execution_cache_populated()
+    )
 
 
 def freeze_long_lived_objects(reason: str) -> bool:
     """Move all currently tracked objects into the permanent generation.
 
-    Returns ``False``, without touching the heap, when a prompt is running or a
-    model is still resident: freezing either object graph makes it permanently
-    uncollectable (see the module docstring). Runs a full collection first so
-    only reachable objects are frozen. Best-effort: failures are logged, never
-    raised.
+    Returns ``False``, without touching the heap, when a prompt is running, a
+    model is still resident, or ComfyUI's node cache still holds outputs:
+    freezing those object graphs makes them permanently uncollectable (see the
+    module docstring). Runs a full collection first so only reachable objects
+    are frozen. Best-effort: failures are logged, never raised.
     """
     if not _can_freeze_safely():
         logger.debug(
-            "LoRA Manager: skipped GC freeze after %s; prompt queue busy or "
-            "models still loaded",
+            "LoRA Manager: skipped GC freeze after %s; prompt queue busy, "
+            "models still loaded, or node cache not cleared",
             reason,
         )
         return False
@@ -115,8 +170,8 @@ def freeze_long_lived_objects(reason: str) -> bool:
         # have started (or a model loaded) while it ran.
         if not _can_freeze_safely():
             logger.debug(
-                "LoRA Manager: skipped GC freeze after %s; prompt queue busy "
-                "or models still loaded",
+                "LoRA Manager: skipped GC freeze after %s; prompt queue busy, "
+                "models still loaded, or node cache not cleared",
                 reason,
             )
             return False
@@ -202,9 +257,10 @@ def schedule_refreeze(
     expensive once more. Re-freezing after a short settle delay moves the new
     objects into the permanent generation. Debounced: only the last schedule
     wins. When the timer fires while ComfyUI still has prompts queued or
-    running, or while a model is still resident, it reschedules instead of
-    freezing an execution graph that could never be reclaimed (bounded by
-    ``_REFREEZE_MAX_RETRIES``). No-op when no event loop is running.
+    running, a model still resident, or node outputs still cached, it
+    reschedules instead of freezing an execution graph that could never be
+    reclaimed (bounded by ``_REFREEZE_MAX_RETRIES``). No-op when no event loop
+    is running.
     """
     global _pending_refreeze
     try:
@@ -224,7 +280,8 @@ def schedule_refreeze(
         else:
             logger.debug(
                 "LoRA Manager: skipped GC re-freeze after %s; prompt queue "
-                "stayed busy or models stayed loaded",
+                "stayed busy, models stayed loaded, or the node cache stayed "
+                "populated",
                 reason,
             )
 
