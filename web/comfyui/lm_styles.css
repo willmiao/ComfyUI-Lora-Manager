@@ -325,7 +325,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  column-gap: 12px;
+  /* One gap value for the whole row: the icon cluster, the name and the
+     [< value >] stepper all sit 6px apart. The stepper is picked out by its
+     own chips, not by extra air. */
+  column-gap: 6px;
   padding: 6px;
   border-radius: 6px;
   transition: all 0.2s ease;
@@ -440,7 +443,7 @@
 .lm-lora-strength-control {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .lm-lora-strength-input,
@@ -491,26 +494,47 @@
   color: var(--lm-fg-subtle);
 }
 
+/* Stepper arrow: a bordered chip like the curve button, so the two controls
+   beside the value read as objects rather than floating glyphs. */
 .lm-lora-arrow {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0;
   cursor: pointer;
   user-select: none;
   color: var(--lm-fg-muted);
-  transition: all 0.2s ease;
+  background: transparent;
+  border: 1px solid var(--lm-border-soft);
+  border-radius: 4px;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.lm-lora-arrow:hover {
-  color: var(--lm-fg);
-  transform: scale(1.2);
+/* Hover is text + border only, matching the info and curve buttons: no fill,
+   because the curve button's own enabled state is the one that uses a fill. */
+.lm-lora-arrow:hover:not(:disabled) {
+  color: var(--lm-accent-text);
+  border-color: var(--lm-accent-border);
+}
+
+.lm-lora-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lm-lora-arrow:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 1px;
 }
 
 .lm-lora-arrow svg {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
 }
 
 .lm-lora-expand-button {
@@ -1789,18 +1813,24 @@ body.lm-lora-reordering * {
   width: 18px;
   height: 18px;
   padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--lm-fg-muted);
   background: transparent;
   border: 1px solid var(--lm-border-soft);
   border-radius: 50%;
   cursor: pointer;
-  font: 600 11px/16px serif !important;
-  text-align: center;
 }
 
 .lm-lora-info-button:hover {
   color: var(--lm-accent-text);
   border-color: var(--lm-accent-border);
+}
+
+.lm-lora-info-button:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 1px;
 }
 
 .lm-lora-info-button--lbw {
@@ -3206,18 +3236,20 @@ body.lm-lora-reordering * {
   width: 20px;
   height: 20px;
   padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--lm-fg-muted);
-  font-size: 15px;
-  line-height: 18px;
   background: transparent;
   border: 1px solid var(--lm-border-soft);
   border-radius: 4px;
   cursor: pointer;
 }
 
+/* Hover is text + border only, the same as the info button and the stepper
+   arrows: a fill would collide with the button's own "curve enabled" state. */
 .lm-lora-curve-button:hover {
   color: var(--lm-accent-text);
-  background: var(--lm-surface-raised);
   border-color: var(--lm-accent-border);
 }
 

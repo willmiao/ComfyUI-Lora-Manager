@@ -116,15 +116,26 @@ export function updateSweepButtonState(button, offCount) {
   button.setAttribute("aria-label", label);
 }
 
-// Create arrow button for strength adjustment
-export function createArrowButton(direction, onClick) {
-  const button = document.createElement("div");
+// Create arrow button for strength adjustment.
+// A real <button> so it carries an accessible name and the same control
+// semantics as the info and curve buttons. tabIndex is -1 on purpose: the
+// widget's Tab path jumps between strength inputs, so putting the arrows in
+// the tab order would leave the right arrow unreachable.
+export function createArrowButton(direction, onClick, { title, ariaLabel } = {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.tabIndex = -1;
   button.className = `lm-lora-arrow lm-lora-arrow-${direction}`;
   button.innerHTML = direction === "left"
-    ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`
-    : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+
+  const label = title || (direction === "left" ? "Decrease strength" : "Increase strength");
+  button.title = label;
+  button.setAttribute("aria-label", ariaLabel || label);
 
   button.addEventListener("click", (e) => {
+    e.preventDefault();
     e.stopPropagation();
     onClick();
   });
