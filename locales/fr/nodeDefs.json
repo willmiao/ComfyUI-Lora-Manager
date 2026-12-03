@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Chargeur Checkpoint (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "Créer un Hook LoRA (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "Débogage des métadonnées (LoraManager)",
+    "description": "Nœud de débogage pour vérifier le fonctionnement de metadata_processor"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "Charger les métadonnées d'image (LoraManager)",
+    "description": "Charge une image et récupère les prompts, les LoRA et les paramètres d'échantillonnage depuis ses métadonnées. Connectez lora_stack au nœud Chargeur LoRA. Convertissez les widgets du chargeur et de l'échantillonneur en entrées pour les autres sorties. En cas d'échec de l'extraction, des valeurs par défaut de départ sont utilisées et affichées comme messages ERROR dans readable_report."
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "Cycleur LoRA (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "Infos LoRA (LoraManager)",
+    "description": "Affiche des informations (nom de fichier, notes) sur le LoRA actuellement sélectionné. Connectez n'importe quelle sortie d'un Chargeur LoRA ou d'un Empileur LoRA à l'entrée lora_source, puis sélectionnez un LoRA dans le widget source : les informations se mettent à jour automatiquement. N'affecte pas l'exécution du workflow."
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "Chargeur LoRA (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "Chargeur de texte LoRA (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "Réserve LoRA (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "Sélecteur aléatoire LoRA (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "Combineur de piles LoRA (LoraManager)",
+    "description": "Combine plusieurs piles LoRA en une seule pile. Prend en charge les entrées dynamiques : connectez une pile pour ajouter d'autres entrées."
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "Empileur LoRA (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "Syntaxe LoRA → Chemin (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "Mots-clés LoRA (LoraManager)",
+    "description": "Résout les mots-clés des LoRA dans la syntaxe loaded_loras."
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "Remplacement des métadonnées (LoraManager)",
+    "description": "Spécifiez manuellement les paramètres de génération pour remplacer les métadonnées collectées automatiquement. Seules les entrées remplies ou connectées prennent effet — les valeurs par défaut vides sont ignorées. Reliez la sortie metadata à un nœud Enregistrer l'image (LoraManager) pour limiter le remplacement à ce nœud d'enregistrement ; laissé non connecté, le remplacement s'applique à toutes les images enregistrées pendant l'exécution."
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "Prompt (LoraManager)",
+    "description": "Encode un prompt textuel à l'aide d'un modèle CLIP en un embedding pouvant servir à guider le modèle de diffusion vers la génération d'images spécifiques. Prend en charge les entrées de mots-clés dynamiques et l'expansion des wildcards à l'exécution."
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "Enregistrer l'image (LoraManager)",
+    "description": "Enregistre les images avec les métadonnées de génération intégrées dans un format compatible"
+  },
+  "Text (LoraManager)": {
+    "display_name": "Texte (LoraManager)",
+    "description": "Un nœud de saisie de texte simple avec prise en charge de l'autocomplétion pour les tags et les styles, ainsi que l'expansion des wildcards."
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "Bascule des mots-clés (LoraManager)",
+    "description": "Active ou désactive les mots-clés"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "Chargeur UNet (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "Sélection LoRA WanVideo (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "Sélection LoRA WanVideo depuis le texte (LoraManager)"
+  }
+}

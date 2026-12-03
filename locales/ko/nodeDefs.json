@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Checkpoint 불러오기 (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "Hook LoRA 만들기 (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "메타데이터 디버그 (LoraManager)",
+    "description": "metadata_processor 기능을 검증하기 위한 디버그 노드"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "이미지 메타데이터 불러오기 (LoraManager)",
+    "description": "이미지를 불러오고 메타데이터에서 프롬프트, LoRA, 샘플링 설정을 복원합니다. lora_stack을 LoRA 불러오기 노드에 연결하세요. 나머지 출력을 사용하려면 로더/샘플러 위젯을 입력으로 변환하세요. 추출에 실패하면 초기 기본값을 사용하며 readable_report에 ERROR 메시지로 표시됩니다."
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "LoRA 순환기 (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "LoRA 정보 (LoraManager)",
+    "description": "현재 선택한 LoRA의 정보(파일명, 메모)를 표시합니다. LoRA 불러오기 또는 LoRA 스태커의 아무 출력이나 lora_source 입력에 연결한 뒤 소스 위젯에서 LoRA를 선택하면 정보가 자동으로 업데이트됩니다. 워크플로 실행에는 영향을 주지 않습니다."
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "LoRA 불러오기 (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "LoRA 텍스트 불러오기 (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "LoRA 풀 (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "LoRA 무작위 선택기 (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "LoRA 스택 결합기 (LoraManager)",
+    "description": "여러 LoRA 스택을 하나의 스택으로 결합합니다. 동적 입력을 지원합니다: 스택을 연결하면 입력이 추가됩니다."
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "LoRA 스태커 (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "LoRA 문법 → 경로 (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "LoRA 트리거 단어 (LoraManager)",
+    "description": "loaded_loras 문법에 포함된 LoRA의 트리거 단어를 해석합니다."
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "메타데이터 덮어쓰기 (LoraManager)",
+    "description": "자동으로 수집된 메타데이터를 덮어쓸 생성 파라미터를 직접 지정합니다. 값이 채워졌거나 연결된 입력만 적용되며, 비어 있는 기본값은 무시됩니다. metadata 출력을 이미지 저장 (LoraManager) 노드에 연결하면 해당 저장 노드에만 덮어쓰기가 적용됩니다. 연결하지 않으면 이번 실행에서 저장되는 모든 이미지에 적용됩니다."
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "프롬프트 (LoraManager)",
+    "description": "CLIP 모델을 사용해 텍스트 프롬프트를 임베딩으로 인코딩하여, 특정 이미지를 생성하도록 확산 모델을 유도하는 데 사용할 수 있습니다. 동적 트리거 단어 입력과 런타임 와일드카드 확장을 지원합니다."
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "이미지 저장 (LoraManager)",
+    "description": "호환되는 형식의 생성 메타데이터를 포함하여 이미지를 저장합니다"
+  },
+  "Text (LoraManager)": {
+    "display_name": "텍스트 (LoraManager)",
+    "description": "태그와 스타일 자동 완성, 와일드카드 확장을 지원하는 간단한 텍스트 입력 노드입니다."
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "트리거 단어 토글 (LoraManager)",
+    "description": "트리거 단어를 켜거나 끕니다"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "UNet 불러오기 (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "WanVideo LoRA 선택 (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "WanVideo LoRA 텍스트에서 선택 (LoraManager)"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Checkpoint 載入器 (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "建立 Hook LoRA (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "除錯中繼資料 (LoraManager)",
+    "description": "用於驗證 metadata_processor 功能的除錯節點"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "載入圖片中繼資料 (LoraManager)",
+    "description": "載入圖片，並從圖片的中繼資料還原提示詞、LoRA 與取樣設定。將 lora_stack 連接到 LoRA 載入器。若要使用其他輸出，請將載入器/取樣器小工具轉換為輸入。擷取失敗時會使用起始預設值，並在 readable_report 中以 ERROR 訊息顯示。"
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "LoRA 輪換器 (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "LoRA 資訊 (LoraManager)",
+    "description": "顯示目前所選 LoRA 的資訊（檔案名稱、備註）。將 LoRA 載入器或堆疊器的任一輸出連接到 lora_source 輸入，然後在來源小工具中選取 LoRA——資訊會自動更新。不影響工作流執行。"
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "LoRA 載入器 (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "LoRA 文字載入器 (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "LoRA 池 (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "LoRA 隨機選擇器 (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "LoRA 堆疊合併器 (LoraManager)",
+    "description": "將多個 LoRA 堆疊合併為單一堆疊。支援動態輸入：連接一個堆疊即可新增更多輸入。"
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "LoRA 堆疊器 (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "LoRA 語法 → 路徑 (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "LoRA 觸發詞 (LoraManager)",
+    "description": "解析 loaded_loras 語法中 LoRA 的觸發詞。"
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "中繼資料覆寫 (LoraManager)",
+    "description": "手動指定生成參數，以覆寫自動收集的中繼資料。只有已填寫/已連接的輸入會生效——空的預設值會被忽略。將 metadata 輸出連接到 儲存圖片 (LoraManager) 節點，即可將覆寫範圍限定在該儲存節點；未連接時，覆寫會套用至本次執行中儲存的所有圖片。"
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "提示詞 (LoraManager)",
+    "description": "使用 CLIP 模型將文字提示詞編碼為嵌入，用以引導擴散模型產生特定圖片。支援動態觸發詞輸入與執行時通配符展開。"
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "儲存圖片 (LoraManager)",
+    "description": "以相容格式儲存內嵌生成中繼資料的圖片"
+  },
+  "Text (LoraManager)": {
+    "display_name": "文字 (LoraManager)",
+    "description": "簡單的文字輸入節點，支援標籤、樣式與通配符展開的自動補全。"
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "觸發詞切換 (LoraManager)",
+    "description": "切換觸發詞的開啟/關閉"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "UNet 載入器 (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "WanVideo LoRA 選擇 (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "WanVideo LoRA 從文字選擇 (LoraManager)"
+  }
+}

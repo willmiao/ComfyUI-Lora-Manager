@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "Color de acento de los widgets",
+    "tooltip": "Color de resaltado de los nodos de LoRA Manager, sus elementos emergentes y el panel rápido de LoRA (selección, anillo de enfoque, insignias, etiquetas de acento). Las superficies y el texto siempre siguen la paleta de ComfyUI, así que aquí solo se puede ajustar el acento; un color de tono medio se lee mejor tanto como relleno como en un tinte de fondo. Esto no afecta a la página del navegador de LoRA Manager."
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "Sensibilidad de la rueda de palabras de activación",
+    "tooltip": "Sensibilidad de la rueda del ratón para ajustar la fuerza de las palabras de activación (predeterminado: 0.02)"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "Corrección automática de rutas",
+    "tooltip": "Actualiza automáticamente las rutas de los modelos a sus ubicaciones de archivo actuales."
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "Activar el autocompletado de etiquetas en los nodos Prompt",
+    "tooltip": "Cuando está activado, escribir en un nodo Prompt (LoraManager) muestra sugerencias de autocompletado de etiquetas. También puedes alternarlo escribiendo /autocomplete o /noautocomplete en el nodo, o desde el menú contextual del nodo. Los comandos con barra (p. ej., /character, /artist) funcionan siempre, independientemente de este ajuste."
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "Buscar el autocompletado de LoRA dentro de los filtros activos",
+    "tooltip": "Cuando está activado, las sugerencias de autocompletado de LoRA respetan los filtros activos (carpeta/modelo base/etiquetas) establecidos en la página de LoRA Manager. También puedes alternarlo escribiendo /activefilters o /noactivefilters en el campo de LoRA, o desde el menú contextual del nodo."
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "Añadir una coma después del autocompletado",
+    "tooltip": "Cuando está activado, las sugerencias de autocompletado aceptadas añaden una coma y un espacio al texto insertado."
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "Formatear automáticamente el texto del autocompletado al perder el foco",
+    "tooltip": "Cuando está activado, al salir de un área de texto de autocompletado se eliminan las comas duplicadas y se contraen los espacios innecesarios."
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "Tecla de aceptación del autocompletado",
+    "tooltip": "Elige qué tecla acepta la sugerencia de autocompletado seleccionada. Las teclas no seleccionadas aquí mantienen su comportamiento normal en el área de texto.",
+    "options": {
+      "Tab or Enter": "Tab o Enter",
+      "Tab only": "Solo Tab",
+      "Enter only": "Solo Enter"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "Reemplazar guiones bajos por espacios en las etiquetas",
+    "tooltip": "Cuando está activado, los guiones bajos de los nombres de etiqueta se sustituyen por espacios al insertarlos (p. ej., 'blonde_hair' se convierte en 'blonde hair')."
+  },
+  "loramanager_usage_statistics": {
+    "name": "Activar el seguimiento de estadísticas de uso",
+    "tooltip": "Cuando está activado, LoRA Manager registra estadísticas de uso de los modelos durante la ejecución de workflows. Desactivarlo evita escrituras innecesarias en el disco."
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "Remapeo de bloques de LoRA Anima heredado",
+    "tooltip": "Cómo tratar un LoRA Anima entrenado para una versión de modelo diferente. 'warn' (predeterminado) lo remapea cuando es posible y, si no, lo carga sin cambios con una advertencia; 'skip' lo remapea cuando es posible y lo deja fuera de la ejecución (con una advertencia) cuando no puede coincidir; 'off' carga todos los LoRA sin cambios, como hace ComfyUI."
+  },
+  "loramanager_new_tab_template": {
+    "name": "Workflow de plantilla para pestaña nueva",
+    "tooltip": "Elige un workflow de plantilla para cargar al crear una pestaña de workflow nueva. 'Default (Blank)' mantiene el comportamiento original de ComfyUI con un workflow en blanco."
+  },
+  "loramanager_strength_step": {
+    "name": "Paso de ajuste de fuerza",
+    "tooltip": "Tamaño del paso para ajustar la fuerza del LoRA con los botones de flecha o el teclado (predeterminado: 0.05)"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "Etiqueta de LoRA en los nodos",
+    "tooltip": "Etiqueta las filas de LoRA de los nodos Cargador de LoRA, Apilador de LoRA, Crear Hook LoRA, Pool de LoRA, Aleatorizador de LoRA y Selección de LoRA de WanVideo con el nombre del archivo en disco o con el nombre del modelo en la biblioteca. Los nombres de modelo compartidos por varios archivos reciben un prefijo distintivo.",
+    "options": {
+      "File Name": "Nombre del archivo",
+      "Model Name": "Nombre del modelo"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "Mostrar miniaturas de LoRA en los nodos",
+    "tooltip": "Muestra una pequeña vista previa junto al nombre de cada LoRA cargado en los nodos Cargador de LoRA, Apilador de LoRA, Crear Hook LoRA, Aleatorizador de LoRA y Selección de LoRA de WanVideo. Pasa el ratón sobre la miniatura o el nombre para ver la vista previa completa."
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "Mostrar los botones de paso de fuerza de las filas",
+    "tooltip": "Muestra los botones < y > en cada fila de LoRA. El campo de valor, el teclado y el arrastre de filas siguen ajustando la fuerza cuando están ocultos."
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "Mostrar el botón de curva de fuerza de las filas",
+    "tooltip": "Muestra el botón de curva en las filas del Cargador de LoRA y del Apilador de LoRA. El menú contextual de una fila puede seguir alternando su curva cuando el botón está oculto."
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "Mostrar el botón de expansión de CLIP de las filas",
+    "tooltip": "Muestra el botón que revela los controles de fuerza de CLIP en una fila. Mientras está oculto, todas las filas se muestran contraídas; las fuerzas de CLIP guardadas permanecen en el nodo y las filas expandidas vuelven a aparecer cuando se muestra el botón de nuevo."
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "Mostrar el asa para reordenar las filas",
+    "tooltip": "Muestra el asa de arrastre que reordena las filas. Ctrl/Cmd+Flecha, Ctrl/Cmd+Inicio/Fin y el menú contextual de la fila siguen moviendo una fila cuando está oculta."
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "Mostrar el botón de eliminación de las filas",
+    "tooltip": "Muestra un botón de eliminación al final de cada fila. Desactivado de forma predeterminada: haz clic derecho en una fila y elige Quitar de la lista, o pulsa Suprimir, para eliminarla."
+  }
+}

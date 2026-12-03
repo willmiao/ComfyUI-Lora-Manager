@@ -1,0 +1,17 @@
+{
+  "LoraManager_ToggleQuickPanel": {
+    "label": "Selector rápido de LoRA"
+  },
+  "LoraManager_ToggleRecipeQuickPanel": {
+    "label": "Selector rápido de recetas"
+  },
+  "LoraManager_ToggleWildcardQuickPanel": {
+    "label": "Comodines globales"
+  },
+  "LoraManager_CreateManagedWorkflow": {
+    "label": "Crear workflow gestionado por LM"
+  },
+  "LoraManager_UpdateManagedWorkflow": {
+    "label": "Actualizar workflow gestionado por LM"
+  }
+}

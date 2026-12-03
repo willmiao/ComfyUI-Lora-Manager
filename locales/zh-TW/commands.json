@@ -1,0 +1,17 @@
+{
+  "LoraManager_ToggleQuickPanel": {
+    "label": "LoRA 快速選擇器"
+  },
+  "LoraManager_ToggleRecipeQuickPanel": {
+    "label": "配方快速選擇器"
+  },
+  "LoraManager_ToggleWildcardQuickPanel": {
+    "label": "全域通配符"
+  },
+  "LoraManager_CreateManagedWorkflow": {
+    "label": "建立 LM 管理工作流"
+  },
+  "LoraManager_UpdateManagedWorkflow": {
+    "label": "更新 LM 管理工作流"
+  }
+}

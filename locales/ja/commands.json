@@ -1,0 +1,17 @@
+{
+  "LoraManager_ToggleQuickPanel": {
+    "label": "LoRA クイックピッカー"
+  },
+  "LoraManager_ToggleRecipeQuickPanel": {
+    "label": "レシピクイックピッカー"
+  },
+  "LoraManager_ToggleWildcardQuickPanel": {
+    "label": "グローバルワイルドカード"
+  },
+  "LoraManager_CreateManagedWorkflow": {
+    "label": "LM 管理ワークフローを作成"
+  },
+  "LoraManager_UpdateManagedWorkflow": {
+    "label": "LM 管理ワークフローを更新"
+  }
+}

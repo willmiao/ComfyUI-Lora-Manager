@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "Couleur d'accent du widget",
+    "tooltip": "Couleur de mise en évidence des nœuds LoRA Manager, de leurs fenêtres contextuelles et du panneau rapide LoRA (sélection, anneau de focus, badges, libellés d'accent). Les surfaces et le texte suivent toujours la palette de ComfyUI ; seule la couleur d'accent est réglable ici. Une couleur de ton moyen est la plus lisible, en remplissage comme en teinte d'arrière-plan. Cela n'affecte pas la page web de LoRA Manager."
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "Sensibilité de la molette pour les mots-clés",
+    "tooltip": "Sensibilité de la molette de la souris pour ajuster la force des mots-clés (par défaut : 0.02)"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "Correction automatique des chemins",
+    "tooltip": "Met automatiquement à jour les chemins des modèles vers leur emplacement de fichier actuel."
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "Activer l'autocomplétion des tags dans les nœuds Prompt",
+    "tooltip": "Lorsque cette option est activée, la saisie dans un nœud Prompt (LoraManager) déclenche des suggestions d'autocomplétion de tags. Vous pouvez aussi l'activer ou la désactiver en tapant /autocomplete ou /noautocomplete dans le nœud, ou depuis le menu contextuel du nœud. Les commandes slash (par ex. /character, /artist) fonctionnent toujours, quel que soit ce paramètre."
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "Rechercher l'autocomplétion LoRA dans les filtres actifs",
+    "tooltip": "Lorsque cette option est activée, les suggestions d'autocomplétion LoRA respectent les filtres actifs (dossier/modèle de base/tags) définis sur la page LoRA Manager. Vous pouvez aussi l'activer ou la désactiver en tapant /activefilters ou /noactivefilters dans le champ LoRA, ou depuis le menu contextuel du nœud."
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "Ajouter une virgule après l'autocomplétion",
+    "tooltip": "Lorsque cette option est activée, les suggestions d'autocomplétion acceptées ajoutent ', ' au texte inséré."
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "Formater automatiquement le texte d'autocomplétion à la perte de focus",
+    "tooltip": "Lorsque cette option est activée, quitter une zone de texte à autocomplétion supprime les virgules en double et réduit les espaces superflus."
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "Touche de validation de l'autocomplétion",
+    "tooltip": "Choisissez la touche qui accepte la suggestion d'autocomplétion sélectionnée. Les touches non sélectionnées ici conservent leur comportement normal dans la zone de texte.",
+    "options": {
+      "Tab or Enter": "Tab ou Enter",
+      "Tab only": "Tab uniquement",
+      "Enter only": "Enter uniquement"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "Remplacer les traits de soulignement par des espaces dans les tags",
+    "tooltip": "Lorsque cette option est activée, les traits de soulignement des noms de tags sont remplacés par des espaces lors de l'insertion (par ex. 'blonde_hair' devient 'blonde hair')."
+  },
+  "loramanager_usage_statistics": {
+    "name": "Activer le suivi des statistiques d'utilisation",
+    "tooltip": "Lorsque cette option est activée, LoRA Manager suit les statistiques d'utilisation des modèles pendant l'exécution des workflows. La désactiver évite des écritures disque inutiles."
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "Remappage des blocs des LoRA Anima hérités",
+    "tooltip": "Comment traiter un LoRA Anima entraîné pour une autre version du modèle. 'warn' (par défaut) le remappe lorsque c'est possible et, sinon, le charge tel quel avec un avertissement ; 'skip' le remappe lorsque c'est possible et l'exclut de l'exécution (avec un avertissement) lorsqu'aucune correspondance n'est trouvée ; 'off' charge chaque LoRA tel quel, comme le fait ComfyUI."
+  },
+  "loramanager_new_tab_template": {
+    "name": "Workflow modèle du nouvel onglet",
+    "tooltip": "Choisissez un workflow modèle à charger lors de la création d'un nouvel onglet de workflow. 'Default (Blank)' conserve le comportement d'origine de ComfyUI, avec un workflow vide."
+  },
+  "loramanager_strength_step": {
+    "name": "Incrément d'ajustement de la force",
+    "tooltip": "Taille de l'incrément pour ajuster la force des LoRA avec les boutons fléchés ou le clavier (par défaut : 0.05)"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "Libellé LoRA des nœuds",
+    "tooltip": "Libelle les lignes de LoRA des nœuds Chargeur LoRA, Empileur LoRA, Créer un Hook LoRA, Réserve LoRA, Sélecteur aléatoire LoRA et Sélection LoRA WanVideo avec le nom du fichier sur le disque ou avec le nom du modèle dans la bibliothèque. Les noms de modèles partagés par plusieurs fichiers reçoivent un préfixe distinctif.",
+    "options": {
+      "File Name": "Nom de fichier",
+      "Model Name": "Nom du modèle"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "Afficher les vignettes LoRA sur les nœuds",
+    "tooltip": "Affiche un petit aperçu à côté de chaque nom de LoRA chargé sur les nœuds Chargeur LoRA, Empileur LoRA, Créer un Hook LoRA, Sélecteur aléatoire LoRA et Sélection LoRA WanVideo. Survolez la vignette ou le nom pour afficher l'aperçu complet."
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "Afficher les boutons d'incrément de force des lignes",
+    "tooltip": "Affiche les boutons < et > sur chaque ligne de LoRA. Le champ de valeur, le clavier et le glisser-déposer de ligne permettent toujours d'ajuster la force lorsqu'ils sont masqués."
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "Afficher le bouton de courbe de force des lignes",
+    "tooltip": "Affiche le bouton de courbe sur les lignes des nœuds Chargeur LoRA et Empileur LoRA. Le menu contextuel d'une ligne permet toujours d'activer ou de désactiver sa courbe lorsque le bouton est masqué."
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "Afficher le bouton de développement CLIP des lignes",
+    "tooltip": "Affiche le bouton qui révèle les contrôles de force CLIP d'une ligne. Tant qu'il est masqué, toutes les lignes sont affichées réduites ; les forces CLIP enregistrées restent dans le nœud et les lignes développées réapparaissent lorsque le bouton est de nouveau affiché."
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "Afficher la poignée de réorganisation des lignes",
+    "tooltip": "Affiche la poignée de glisser-déposer qui réordonne les lignes. Ctrl/Cmd+Flèche, Ctrl/Cmd+Home/End et le menu contextuel de la ligne permettent toujours de déplacer une ligne lorsqu'elle est masquée."
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "Afficher le bouton de suppression des lignes",
+    "tooltip": "Affiche un bouton de suppression à la fin de chaque ligne. Désactivé par défaut : pour retirer une ligne, faites un clic droit dessus et choisissez « Retirer de la liste », ou appuyez sur Delete."
+  }
+}

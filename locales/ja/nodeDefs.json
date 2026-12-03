@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Checkpoint ローダー (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "Hook LoRA 作成 (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "メタデータデバッグ (LoraManager)",
+    "description": "metadata_processor の機能を検証するデバッグノード"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "画像メタデータ読み込み (LoraManager)",
+    "description": "画像を読み込み、そのメタデータからプロンプト、LoRA、サンプリング設定を復元します。lora_stack を LoRA ローダーに接続してください。その他の出力を使用するには、ローダー/サンプラーのウィジェットを入力に変換します。抽出に失敗した場合は初期デフォルトが使用され、readable_report に ERROR メッセージとして表示されます。"
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "LoRA サイクラー (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "LoRA 情報 (LoraManager)",
+    "description": "現在選択中の LoRA に関する情報（ファイル名、メモ）を表示します。LoRA ローダーまたはスタッカーの任意の出力を lora_source 入力に接続し、ソースウィジェットで LoRA を選択すると、情報が自動的に更新されます。ワークフローの実行には影響しません。"
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "LoRA ローダー (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "LoRA テキストローダー (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "LoRA プール (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "LoRA ランダマイザー (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "LoRA スタック結合 (LoraManager)",
+    "description": "複数の LoRA スタックを 1 つのスタックに結合します。動的入力をサポートします。スタックを接続すると入力が追加されます。"
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "LoRA スタッカー (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "LoRA 構文 → パス (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "LoRA トリガーワード (LoraManager)",
+    "description": "loaded_loras 構文の LoRA のトリガーワードを解決します。"
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "メタデータ上書き (LoraManager)",
+    "description": "自動収集されたメタデータを上書きする生成パラメータを手動で指定します。入力済みまたは接続済みの入力のみが有効になり、空のデフォルト値は無視されます。metadata 出力を 画像を保存 (LoraManager) ノードに接続すると、上書き範囲をその保存ノードに限定できます。未接続の場合は、その実行で保存されるすべての画像に上書きが適用されます。"
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "プロンプト (LoraManager)",
+    "description": "CLIP モデルを使用してテキストプロンプトを埋め込みにエンコードし、特定の画像の生成へ拡散モデルを導くために使用できます。動的なトリガーワード入力と実行時のワイルドカード展開をサポートします。"
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "画像を保存 (LoraManager)",
+    "description": "生成メタデータを埋め込んだ画像を互換性のある形式で保存します"
+  },
+  "Text (LoraManager)": {
+    "display_name": "テキスト (LoraManager)",
+    "description": "タグ、スタイルのオートコンプリートとワイルドカード展開をサポートするシンプルなテキスト入力ノードです。"
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "トリガーワード切り替え (LoraManager)",
+    "description": "トリガーワードのオン/オフを切り替えます"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "UNet ローダー (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "WanVideo LoRA 選択 (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "WanVideo LoRA テキストから選択 (LoraManager)"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "LoraManager_ToggleQuickPanel": {
+    "label": "LoRA 빠른 선택기"
+  },
+  "LoraManager_ToggleRecipeQuickPanel": {
+    "label": "레시피 빠른 선택기"
+  },
+  "LoraManager_ToggleWildcardQuickPanel": {
+    "label": "전역 와일드카드"
+  },
+  "LoraManager_CreateManagedWorkflow": {
+    "label": "LM 관리 워크플로 만들기"
+  },
+  "LoraManager_UpdateManagedWorkflow": {
+    "label": "LM 관리 워크플로 업데이트"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "Widget-Akzentfarbe",
+    "tooltip": "Hervorhebungsfarbe für LoRA Manager-Knoten, ihre Popover und die LoRA-Schnellauswahl (Auswahl, Fokusring, Abzeichen, Akzentbeschriftungen). Oberflächen und Text folgen immer der ComfyUI-Palette, daher lässt sich hier nur der Akzent anpassen; ein mittlerer Farbton eignet sich am besten sowohl als Füllung als auch als Hintergrundtönung. Dies betrifft nicht die Browser-Seite von LoRA Manager."
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "Mausrad-Empfindlichkeit für Trigger Words",
+    "tooltip": "Mausrad-Empfindlichkeit beim Anpassen der Trigger-Word-Stärke (Standard: 0.02)"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "Automatische Pfadkorrektur",
+    "tooltip": "Aktualisiert Modellpfade automatisch auf die aktuellen Speicherorte der Dateien."
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "Tag-Autovervollständigung in Prompt-Knoten aktivieren",
+    "tooltip": "Wenn aktiviert, löst die Eingabe in einem Prompt (LoraManager)-Knoten Vorschläge zur Tag-Autovervollständigung aus. Sie können die Autovervollständigung auch über /autocomplete oder /noautocomplete im Knoten oder über das Rechtsklickmenü des Knotens umschalten. Slash-Befehle (z. B. /character, /artist) funktionieren unabhängig von dieser Einstellung jederzeit."
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "LoRA-Autovervollständigung in aktiven Filtern durchsuchen",
+    "tooltip": "Wenn aktiviert, richten sich die Vorschläge der LoRA-Autovervollständigung nach den aktiven Filtern (Ordner/Basismodell/Tags), die auf der LoRA Manager-Seite gesetzt sind. Sie können die Autovervollständigung auch über /activefilters oder /noactivefilters im LoRA-Feld oder über das Rechtsklickmenü des Knotens umschalten."
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "Komma nach der Autovervollständigung anhängen",
+    "tooltip": "Wenn aktiviert, hängen akzeptierte Autovervollständigungsvorschläge „, “ an den eingefügten Text an."
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "Autovervollständigungstext beim Verlassen automatisch formatieren",
+    "tooltip": "Wenn aktiviert, entfernt das Verlassen eines Autovervollständigungs-Textbereichs doppelte Kommas und fasst unnötige Leerzeichen zusammen."
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "Taste zum Akzeptieren der Autovervollständigung",
+    "tooltip": "Wählen Sie, mit welcher Taste der ausgewählte Autovervollständigungsvorschlag akzeptiert wird. Tasten, die hier nicht ausgewählt sind, behalten ihr normales Verhalten im Textbereich.",
+    "options": {
+      "Tab or Enter": "Tab oder Enter",
+      "Tab only": "Nur Tab",
+      "Enter only": "Nur Enter"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "Unterstriche in Tags durch Leerzeichen ersetzen",
+    "tooltip": "Wenn aktiviert, werden Unterstriche in Tag-Namen beim Einfügen durch Leerzeichen ersetzt (z. B. wird aus „blonde_hair“ „blonde hair“)."
+  },
+  "loramanager_usage_statistics": {
+    "name": "Nutzungsstatistiken erfassen",
+    "tooltip": "Wenn aktiviert, erfasst LoRA Manager während der Workflow-Ausführung Nutzungsstatistiken zu Modellen. Das Deaktivieren verhindert unnötige Schreibzugriffe auf die Festplatte."
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "Legacy-Anima-LoRA-Blockzuordnung",
+    "tooltip": "Wie mit einer Anima-LoRA umgegangen wird, die für eine andere Modellversion trainiert wurde. „warn“ (Standard) ordnet sie neu zu, wenn möglich, und lädt sie andernfalls unverändert mit einer Warnung; „skip“ ordnet sie neu zu, wenn möglich, und lässt sie aus dem Lauf weg (mit einer Warnung), wenn keine Zuordnung möglich ist; „off“ lädt jede LoRA unverändert, wie ComfyUI."
+  },
+  "loramanager_new_tab_template": {
+    "name": "Vorlagen-Workflow für neue Tabs",
+    "tooltip": "Wählen Sie einen Vorlagen-Workflow, der beim Erstellen eines neuen Workflow-Tabs geladen wird. „Default (Blank)“ behält das ursprüngliche leere Workflow-Verhalten von ComfyUI bei."
+  },
+  "loramanager_strength_step": {
+    "name": "Schrittweite der Stärkeanpassung",
+    "tooltip": "Schrittweite zum Anpassen der LoRA-Stärke über Pfeiltasten-Schaltflächen oder die Tastatur (Standard: 0.05)"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "LoRA-Beschriftung auf Knoten",
+    "tooltip": "Beschriftet LoRA-Zeilen auf den Knoten LoRA-Loader, LoRA-Stacker, Hook-LoRA erstellen, LoRA-Pool, LoRA-Randomizer und WanVideo-LoRA-Auswahl mit dem Dateinamen auf dem Datenträger oder dem Modellnamen aus der Bibliothek. Modellnamen, die von mehreren Dateien geteilt werden, erhalten ein unterscheidendes Präfix.",
+    "options": {
+      "File Name": "Dateiname",
+      "Model Name": "Modellname"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "LoRA-Miniaturbilder auf Knoten anzeigen",
+    "tooltip": "Zeigt neben jedem geladenen LoRA-Namen auf den Knoten LoRA-Loader, LoRA-Stacker, Hook-LoRA erstellen, LoRA-Randomizer und WanVideo-LoRA-Auswahl eine kleine Vorschau an. Fahren Sie mit der Maus über die Miniaturansicht oder den Namen, um die vollständige Vorschau zu sehen."
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "Stärke-Schrittsteuerung in Zeilen anzeigen",
+    "tooltip": "Zeigt die Schaltflächen < und > in jeder LoRA-Zeile. Das Wertfeld, die Tastatur und das Ziehen der Zeile passen die Stärke auch dann an, wenn sie ausgeblendet sind."
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "Stärkekurven-Schaltfläche in Zeilen anzeigen",
+    "tooltip": "Zeigt die Kurven-Schaltfläche in den Zeilen von LoRA-Loader und LoRA-Stacker. Über das Rechtsklickmenü einer Zeile lässt sich ihre Kurve auch bei ausgeblendeter Schaltfläche umschalten."
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "CLIP-Ausklapp-Schaltfläche in Zeilen anzeigen",
+    "tooltip": "Zeigt die Schaltfläche, die die Steuerelemente für die CLIP-Stärke einer Zeile einblendet. Solange sie ausgeblendet ist, werden alle Zeilen eingeklappt dargestellt; die gespeicherten CLIP-Stärken bleiben im Knoten erhalten, und die ausgeklappten Zeilen erscheinen wieder, sobald die Schaltfläche erneut angezeigt wird."
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "Sortiergriff in Zeilen anzeigen",
+    "tooltip": "Zeigt den Ziehgriff, mit dem Zeilen umsortiert werden. Ctrl/Cmd+Pfeiltaste, Ctrl/Cmd+Home/End und das Rechtsklickmenü der Zeile verschieben eine Zeile auch dann, wenn er ausgeblendet ist."
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "Entfernen-Schaltfläche in Zeilen anzeigen",
+    "tooltip": "Zeigt am Ende jeder Zeile eine Entfernen-Schaltfläche. Standardmäßig aus: Klicken Sie mit der rechten Maustaste auf eine Zeile und wählen Sie „Aus der Liste entfernen“, oder drücken Sie Delete, um sie zu entfernen."
+  }
+}

@@ -29,6 +29,11 @@ Locale directory names are ComfyUI's codes (`en`, `zh`, `zh-TW`, `ru`, `ja`,
 `ko`, `fr`, `es`, `ar`, `fa`, `he`, `it`, `pt-BR`, `tr`). Note `zh`, not
 `zh-CN`: `Comfy.Locale` and `<html lang>` use the ComfyUI spelling.
 
+The tree currently ships translations for `zh`, `zh-TW`, `ja`, `ko`, `fr`,
+`de`, `es` and `ru` (English is the source). Hebrew is deliberately not
+translated yet; the extension-side layout is RTL-ready (`isRTL()` /
+`applyDirection()`), only the catalogs are missing.
+
 ## Layer 2 — text the extension draws itself
 
 ComfyUI does not expose its translator to extension JavaScript (the build only

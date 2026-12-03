@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "위젯 강조 색상",
+    "tooltip": "LoRA Manager 노드, 해당 노드의 팝오버, LoRA 빠른 패널의 강조 색상(선택, 포커스 링, 배지, 강조 레이블)입니다. 표면과 텍스트는 항상 ComfyUI 팔레트를 따르므로 여기서는 강조 색상만 조정할 수 있습니다. 중간 톤 색상이 채우기와 배경 틴트 모두에서 가장 잘 읽힙니다. LoRA Manager 브라우저 페이지에는 영향을 주지 않습니다."
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "트리거 단어 휠 감도",
+    "tooltip": "트리거 단어 강도를 조정할 때의 마우스 휠 감도입니다 (기본값: 0.02)"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "자동 경로 수정",
+    "tooltip": "모델 경로를 현재 파일 위치로 자동 업데이트합니다."
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "프롬프트 노드에서 태그 자동 완성 활성화",
+    "tooltip": "활성화하면 프롬프트 (LoraManager) 노드에 입력할 때 태그 자동 완성 제안이 표시됩니다. 노드에서 /autocomplete 또는 /noautocomplete를 입력하거나 노드 우클릭 메뉴에서 전환할 수도 있습니다. 슬래시 명령(예: /character, /artist)은 이 설정과 관계없이 항상 작동합니다."
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "활성 필터 범위에서 LoRA 자동 완성 검색",
+    "tooltip": "활성화하면 LoRA 자동 완성 제안이 LoRA Manager 페이지에서 설정한 활성 필터(폴더/베이스 모델/태그)를 따릅니다. LoRA 입력란에서 /activefilters 또는 /noactivefilters를 입력하거나 노드 우클릭 메뉴에서 전환할 수도 있습니다."
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "자동 완성 후 쉼표 추가",
+    "tooltip": "활성화하면 자동 완성 제안을 수락할 때 삽입된 텍스트 뒤에 ', '를 추가합니다."
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "포커스를 잃을 때 자동 완성 텍스트 자동 서식",
+    "tooltip": "활성화하면 자동 완성 텍스트 영역에서 포커스가 벗어날 때 중복 쉼표를 제거하고 불필요한 공백을 정리합니다."
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "자동 완성 확인 키",
+    "tooltip": "선택한 자동 완성 제안을 확인할 키를 선택합니다. 여기서 선택하지 않은 키는 텍스트 영역의 일반 동작을 유지합니다.",
+    "options": {
+      "Tab or Enter": "Tab 또는 Enter",
+      "Tab only": "Tab만",
+      "Enter only": "Enter만"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "태그의 밑줄을 공백으로 바꾸기",
+    "tooltip": "활성화하면 밑줄이 포함된 태그 이름을 삽입할 때 밑줄을 공백으로 바꿉니다 (예: 'blonde_hair'가 'blonde hair'로 변경됨)."
+  },
+  "loramanager_usage_statistics": {
+    "name": "사용량 통계 추적 활성화",
+    "tooltip": "활성화하면 LoRA Manager가 워크플로 실행 중에 모델 사용량 통계를 추적합니다. 비활성화하면 불필요한 디스크 쓰기를 방지합니다."
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "레거시 Anima LoRA 블록 재매핑",
+    "tooltip": "다른 모델 버전용으로 학습된 Anima LoRA를 처리하는 방법입니다. 'warn'(기본값)은 가능한 경우 재매핑하고, 그렇지 않으면 경고와 함께 그대로 로드합니다. 'skip'은 가능한 경우 재매핑하고, 일치하지 않으면 경고와 함께 이번 실행에서 제외합니다. 'off'는 ComfyUI처럼 모든 LoRA를 그대로 로드합니다."
+  },
+  "loramanager_new_tab_template": {
+    "name": "새 탭 템플릿 워크플로",
+    "tooltip": "새 워크플로 탭을 만들 때 불러올 템플릿 워크플로를 선택합니다. 'Default (Blank)'는 ComfyUI의 기본 빈 워크플로 동작을 유지합니다."
+  },
+  "loramanager_strength_step": {
+    "name": "강도 조정 단계",
+    "tooltip": "화살표 버튼이나 키보드로 LoRA 강도를 조정할 때의 단계 크기입니다 (기본값: 0.05)"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "노드 LoRA 레이블",
+    "tooltip": "LoRA 불러오기, 스태커, Hook LoRA 만들기, 풀, 무작위 선택기, WanVideo LoRA 선택 노드의 LoRA 행을 디스크 파일명 또는 라이브러리 모델명으로 표시합니다. 여러 파일이 공유하는 모델명에는 구분 접두사가 붙습니다.",
+    "options": {
+      "File Name": "파일명",
+      "Model Name": "모델명"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "노드에 LoRA 썸네일 표시",
+    "tooltip": "LoRA 불러오기, 스태커, Hook LoRA 만들기, 무작위 선택기, WanVideo LoRA 선택 노드에서 로드된 각 LoRA 이름 옆에 작은 미리보기를 표시합니다. 썸네일이나 이름에 마우스를 올리면 전체 미리보기가 표시됩니다."
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "행 강도 조정 버튼 표시",
+    "tooltip": "모든 LoRA 행에 < 및 > 버튼을 표시합니다. 버튼을 숨겨도 값 입력란, 키보드, 행 드래그로 강도를 조정할 수 있습니다."
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "행 강도 곡선 버튼 표시",
+    "tooltip": "LoRA 불러오기 및 스태커 행에 곡선 버튼을 표시합니다. 버튼을 숨겨도 행의 우클릭 메뉴에서 곡선을 전환할 수 있습니다."
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "행 CLIP 펼치기 버튼 표시",
+    "tooltip": "행에서 CLIP 강도 컨트롤을 펼치는 버튼을 표시합니다. 숨겨져 있으면 모든 행이 접힌 상태로 표시되며, 저장된 CLIP 강도는 노드에 그대로 남아 있고 버튼을 다시 표시하면 펼친 행이 복원됩니다."
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "행 순서 변경 핸들 표시",
+    "tooltip": "행 순서를 변경하는 드래그 핸들을 표시합니다. 숨겨져 있어도 Ctrl/Cmd+화살표, Ctrl/Cmd+Home/End, 행의 우클릭 메뉴로 행을 이동할 수 있습니다."
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "행 제거 버튼 표시",
+    "tooltip": "모든 LoRA 행 끝에 제거 버튼을 표시합니다. 기본값은 꺼짐입니다. 대신 행을 마우스 오른쪽 버튼으로 클릭하고 '목록에서 제거'를 선택하거나 Delete 키를 누르면 제거됩니다."
+  }
+}

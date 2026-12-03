@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "ウィジェットのアクセントカラー",
+    "tooltip": "LoRA Manager のノード、そのポップオーバー、および LoRA クイックパネルのハイライトカラー（選択、フォーカスリング、バッジ、アクセントラベル）です。サーフェスとテキストは常に ComfyUI のパレットに従うため、ここで調整できるのはアクセントのみです。中間調の色は、塗りつぶしとしても背景の色付けとしても最も見やすくなります。この設定は LoRA Manager のブラウザページには影響しません。"
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "トリガーワードのホイール感度",
+    "tooltip": "トリガーワードの強度を調整するときのマウスホイール感度（デフォルト：0.02）"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "パスの自動修正",
+    "tooltip": "モデルのパスを現在のファイル位置に自動で更新します。"
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "プロンプトノードでタグのオートコンプリートを有効化",
+    "tooltip": "有効にすると、プロンプト (LoraManager) ノードでの入力時にタグのオートコンプリート候補が表示されます。ノード内で /autocomplete または /noautocomplete を入力するか、ノードの右クリックメニューからも切り替えられます。スラッシュコマンド（例：/character、/artist）はこの設定に関係なく常に使用できます。"
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "アクティブフィルタ内で LoRA のオートコンプリートを検索",
+    "tooltip": "有効にすると、LoRA のオートコンプリート候補が LoRA Manager ページで設定されたアクティブフィルタ（フォルダ/ベースモデル/タグ）に従います。LoRA フィールドで /activefilters または /noactivefilters を入力するか、ノードの右クリックメニューからも切り替えられます。"
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "オートコンプリート後にカンマを追加",
+    "tooltip": "有効にすると、オートコンプリート候補を確定したときに挿入したテキストへ「, 」を追加します。"
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "フォーカスを外したときにオートコンプリートテキストを自動フォーマット",
+    "tooltip": "有効にすると、オートコンプリートのテキストエリアからフォーカスを外したときに、重複したカンマを削除し、不要な空白をまとめます。"
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "オートコンプリートの確定キー",
+    "tooltip": "選択中のオートコンプリート候補を確定するキーを選択します。ここで選択されていないキーは、テキストエリアの通常の動作を維持します。",
+    "options": {
+      "Tab or Enter": "Tab または Enter",
+      "Tab only": "Tab のみ",
+      "Enter only": "Enter のみ"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "タグ内のアンダースコアをスペースに置換",
+    "tooltip": "有効にすると、アンダースコアを含むタグ名を挿入するときにスペースへ置換します（例：「blonde_hair」は「blonde hair」になります）。"
+  },
+  "loramanager_usage_statistics": {
+    "name": "使用統計の追跡を有効化",
+    "tooltip": "有効にすると、LoRA Manager がワークフロー実行中にモデルの使用統計を追跡します。無効にすると、不要なディスク書き込みを防げます。"
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "レガシー Anima LoRA のブロックリマップ",
+    "tooltip": "異なるモデルバージョン向けに学習された Anima LoRA の扱いを指定します。「warn」（デフォルト）は可能な場合にリマップし、それ以外は変更せずに警告付きで読み込みます。「skip」は可能な場合にリマップし、一致できない場合は警告付きで実行から除外します。「off」は ComfyUI と同様に、すべての LoRA を変更せずに読み込みます。"
+  },
+  "loramanager_new_tab_template": {
+    "name": "新規タブのテンプレートワークフロー",
+    "tooltip": "新しいワークフロータブを作成するときに読み込むテンプレートワークフローを選択します。「Default (Blank)」は ComfyUI 本来の空のワークフロー動作を維持します。"
+  },
+  "loramanager_strength_step": {
+    "name": "強度調整のステップ",
+    "tooltip": "矢印ボタンまたはキーボードで LoRA の強度を調整するときのステップ幅（デフォルト：0.05）"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "ノードの LoRA ラベル",
+    "tooltip": "LoRA ローダー、スタッカー、Hook LoRA 作成、プール、ランダマイザー、WanVideo LoRA 選択の各ノードで、LoRA 行をディスク上のファイル名またはライブラリのモデル名で表示します。複数のファイルで共有されるモデル名には、区別用のプレフィックスが付きます。",
+    "options": {
+      "File Name": "ファイル名",
+      "Model Name": "モデル名"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "ノードに LoRA のサムネイルを表示",
+    "tooltip": "LoRA ローダー、スタッカー、Hook LoRA 作成、ランダマイザー、WanVideo LoRA 選択の各ノードで、読み込んだ各 LoRA 名の横に小さなプレビューを表示します。サムネイルまたは名前をホバーすると、フルサイズのプレビューが表示されます。"
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "行の強度ステッパーを表示",
+    "tooltip": "すべての LoRA 行に < と > のボタンを表示します。非表示にしても、値フィールド、キーボード、行のドラッグで強度を調整できます。"
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "行の強度カーブボタンを表示",
+    "tooltip": "LoRA ローダーとスタッカーの行にカーブボタンを表示します。ボタンを非表示にしても、行の右クリックメニューからカーブを切り替えられます。"
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "行の CLIP 展開ボタンを表示",
+    "tooltip": "行の CLIP 強度コントロールを展開するボタンを表示します。非表示の間はすべての行が折りたたまれて表示されますが、保存された CLIP 強度はノード内に保持され、ボタンを再表示すると展開状態が戻ります。"
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "行の並べ替えハンドルを表示",
+    "tooltip": "行を並べ替えるドラッグハンドルを表示します。非表示にしても、Ctrl/Cmd+矢印キー、Ctrl/Cmd+Home/End、行の右クリックメニューで行を移動できます。"
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "行の削除ボタンを表示",
+    "tooltip": "すべての行の末尾に削除ボタンを表示します。デフォルトではオフです。代わりに行を右クリックして「リストから削除」を選択するか、Delete キーを押して削除できます。"
+  }
+}

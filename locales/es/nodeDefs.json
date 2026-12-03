@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Cargador de Checkpoint (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "Crear Hook LoRA (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "Depurar metadatos (LoraManager)",
+    "description": "Nodo de depuración para verificar la funcionalidad de metadata_processor"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "Cargar metadatos de imagen (LoraManager)",
+    "description": "Carga una imagen y recupera los prompts, los LoRAs y los ajustes de muestreo de sus metadatos. Conecta lora_stack al Cargador de LoRA. Convierte los widgets del cargador/muestreador en entradas para las demás salidas. Si la extracción falla, se usan los valores predeterminados iniciales y se muestran como mensajes ERROR en readable_report."
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "Rotador de LoRA (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "Información de LoRA (LoraManager)",
+    "description": "Muestra información (nombre de archivo, notas) sobre el LoRA seleccionado actualmente. Conecta cualquier salida de un Cargador de LoRA o un Apilador de LoRA a la entrada lora_source y luego selecciona un LoRA en el widget de origen — la información se actualiza automáticamente. No afecta a la ejecución del workflow."
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "Cargador de LoRA (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "Cargador de texto LoRA (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "Pool de LoRA (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "Aleatorizador de LoRA (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "Combinador de pilas de LoRA (LoraManager)",
+    "description": "Combina varias pilas de LoRA en una sola. Admite entradas dinámicas: conecta una pila para añadir más entradas."
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "Apilador de LoRA (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "Sintaxis de LoRA → Ruta (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "Palabras de activación de LoRA (LoraManager)",
+    "description": "Resuelve las palabras de activación de los LoRA con sintaxis loaded_loras."
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "Sobrescritura de metadatos (LoraManager)",
+    "description": "Especifica manualmente los parámetros de generación para sobrescribir los metadatos recopilados automáticamente. Solo surtirán efecto las entradas rellenas o conectadas — los valores predeterminados vacíos se ignoran. Conecta la salida metadata a un nodo Guardar imagen (LoraManager) para limitar la sobrescritura a ese nodo de guardado; si se deja sin conectar, la sobrescritura se aplica a todas las imágenes guardadas en la ejecución."
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "Prompt (LoraManager)",
+    "description": "Codifica un prompt de texto con un modelo CLIP en un embedding que se puede usar para guiar al modelo de difusión hacia la generación de imágenes concretas. Admite entradas dinámicas de palabras de activación y la expansión de comodines en tiempo de ejecución."
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "Guardar imagen (LoraManager)",
+    "description": "Guarda imágenes con metadatos de generación incrustados en un formato compatible"
+  },
+  "Text (LoraManager)": {
+    "display_name": "Texto (LoraManager)",
+    "description": "Un nodo de entrada de texto simple con compatibilidad de autocompletado para etiquetas, estilos y expansión de comodines."
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "Alternador de palabras de activación (LoraManager)",
+    "description": "Activa o desactiva las palabras de activación"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "Cargador de UNet (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "Selección de LoRA de WanVideo (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "Selección de LoRA de WanVideo a partir de texto (LoraManager)"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "Checkpoint Loader (LoraManager)": {
+    "display_name": "Загрузчик Checkpoint (LoraManager)"
+  },
+  "Create Hook LoRA (LoraManager)": {
+    "display_name": "Создание Hook LoRA (LoraManager)"
+  },
+  "Debug Metadata (LoraManager)": {
+    "display_name": "Отладка метаданных (LoraManager)",
+    "description": "Отладочный узел для проверки работы metadata_processor"
+  },
+  "Load Image Metadata (LoraManager)": {
+    "display_name": "Загрузка метаданных изображения (LoraManager)",
+    "description": "Загружает изображение и восстанавливает из его метаданных промпты, LoRA и настройки сэмплирования. Подключите lora_stack к узлу Загрузчик LoRA. Для остальных выходов преобразуйте виджеты загрузчика/сэмплера во входы. При ошибках извлечения используются исходные значения по умолчанию, а в readable_report выводятся сообщения ERROR."
+  },
+  "Lora Cycler (LoraManager)": {
+    "display_name": "Перебор LoRA (LoraManager)"
+  },
+  "Lora Info (LoraManager)": {
+    "display_name": "Информация о LoRA (LoraManager)",
+    "description": "Показывает информацию (имя файла, заметки) о выбранной в данный момент LoRA. Подключите любой выход узла Загрузчик LoRA или Стекинг LoRA ко входу lora_source, затем выберите LoRA в виджете источника — информация обновится автоматически. Не влияет на выполнение workflow."
+  },
+  "Lora Loader (LoraManager)": {
+    "display_name": "Загрузчик LoRA (LoraManager)"
+  },
+  "LoRA Text Loader (LoraManager)": {
+    "display_name": "Текстовый загрузчик LoRA (LoraManager)"
+  },
+  "Lora Pool (LoraManager)": {
+    "display_name": "Пул LoRA (LoraManager)"
+  },
+  "Lora Randomizer (LoraManager)": {
+    "display_name": "Случайный выбор LoRA (LoraManager)"
+  },
+  "Lora Stack Combiner (LoraManager)": {
+    "display_name": "Объединитель стеков LoRA (LoraManager)",
+    "description": "Объединяет несколько стеков LoRA в один стек. Поддерживает динамические входы: подключите стек, чтобы добавить входы."
+  },
+  "Lora Stacker (LoraManager)": {
+    "display_name": "Стекинг LoRA (LoraManager)"
+  },
+  "LoRA Syntax → Path (LoraManager)": {
+    "display_name": "Синтаксис LoRA → Путь (LoraManager)"
+  },
+  "LoRA Trigger Words (LoraManager)": {
+    "display_name": "Триггерные слова LoRA (LoraManager)",
+    "description": "Определяет триггерные слова для LoRA в синтаксисе loaded_loras."
+  },
+  "Metadata Overwrite (LoraManager)": {
+    "display_name": "Перезапись метаданных (LoraManager)",
+    "description": "Вручную задаёт параметры генерации, переопределяя автоматически собранные метаданные. Применяются только заполненные/подключённые входы — пустые значения по умолчанию игнорируются. Подключите выход metadata к узлу Сохранение изображения (LoraManager), чтобы ограничить переопределение этим узлом сохранения; если оставить его неподключённым, переопределение применяется ко всем изображениям, сохранённым во время запуска."
+  },
+  "Prompt (LoraManager)": {
+    "display_name": "Промпт (LoraManager)",
+    "description": "Кодирует текстовый промпт с помощью модели CLIP в embedding, который направляет диффузионную модель на генерацию определённых изображений. Поддерживает динамические входы триггерных слов и раскрытие вайлдкардов во время выполнения."
+  },
+  "Save Image (LoraManager)": {
+    "display_name": "Сохранение изображения (LoraManager)",
+    "description": "Сохраняет изображения со встроенными метаданными генерации в совместимом формате"
+  },
+  "Text (LoraManager)": {
+    "display_name": "Текст (LoraManager)",
+    "description": "Простой узел ввода текста с поддержкой автодополнения тегов, стилей и раскрытия вайлдкардов."
+  },
+  "TriggerWord Toggle (LoraManager)": {
+    "display_name": "Переключатель триггерных слов (LoraManager)",
+    "description": "Переключает триггерные слова вкл/выкл"
+  },
+  "Unet Loader (LoraManager)": {
+    "display_name": "Загрузчик UNet (LoraManager)"
+  },
+  "WanVideo Lora Select (LoraManager)": {
+    "display_name": "Выбор LoRA WanVideo (LoraManager)"
+  },
+  "WanVideo Lora Select From Text (LoraManager)": {
+    "display_name": "Выбор LoRA WanVideo из текста (LoraManager)"
+  }
+}
