@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "控件强调色",
+    "tooltip": "LoRA Manager 节点、其弹出面板以及 LoRA 快速面板的高亮颜色（选中、焦点环、徽标、强调文字）。界面与文字始终跟随 ComfyUI 调色板，因此这里只能调整强调色；中等色调作为填充和背景着色都最易读。此设置不影响 LoRA Manager 浏览页面。"
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "触发词滚轮灵敏度",
+    "tooltip": "调整触发词强度时的鼠标滚轮灵敏度（默认：0.02）"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "自动修正路径",
+    "tooltip": "自动把模型路径更新为其当前文件位置。"
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "在提示词节点中启用标签自动补全",
+    "tooltip": "启用后，在 提示词 (LoraManager) 节点中输入会触发标签自动补全建议。也可以在节点中输入 /autocomplete 或 /noautocomplete，或通过节点右键菜单切换。斜杠命令（例如 /character、/artist）始终可用，不受此设置影响。"
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "在活动筛选范围内搜索 LoRA 自动补全",
+    "tooltip": "启用后，LoRA 自动补全建议会遵循 LoRA Manager 页面中设置的活动筛选（文件夹/基础模型/标签）。也可以在 LoRA 输入框中输入 /activefilters 或 /noactivefilters，或通过节点右键菜单切换。"
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "自动补全后追加逗号",
+    "tooltip": "启用后，接受自动补全建议时会在插入文本后追加 “, ”。"
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "失焦时自动格式化自动补全文本",
+    "tooltip": "启用后，离开自动补全文本框时会移除重复逗号并合并多余空格。"
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "自动补全接受键",
+    "tooltip": "选择用哪个键接受选中的自动补全建议。未在此选择的键会保留文本框的正常行为。",
+    "options": {
+      "Tab or Enter": "Tab 或 Enter",
+      "Tab only": "仅 Tab",
+      "Enter only": "仅 Enter"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "将标签中的下划线替换为空格",
+    "tooltip": "启用后，插入带下划线的标签名时会将其中的下划线替换为空格（例如 'blonde_hair' 变成 'blonde hair'）。"
+  },
+  "loramanager_usage_statistics": {
+    "name": "启用使用统计跟踪",
+    "tooltip": "启用后，LoRA Manager 会在工作流执行期间跟踪模型使用统计。禁用可避免不必要的磁盘写入。"
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "旧版 Anima LoRA 块重映射",
+    "tooltip": "如何处理为不同模型版本训练的 Anima LoRA。'warn'（默认）会在可能时重映射，否则原样加载并给出警告；'skip' 会在可能时重映射，无法匹配时则不参与本次运行（并给出警告）；'off' 会像 ComfyUI 一样原样加载每个 LoRA。"
+  },
+  "loramanager_new_tab_template": {
+    "name": "新标签页模板工作流",
+    "tooltip": "选择新建工作流标签页时要加载的模板工作流。'Default (Blank)' 会保持 ComfyUI 原有的空白工作流行为。"
+  },
+  "loramanager_strength_step": {
+    "name": "强度调整步长",
+    "tooltip": "通过箭头按钮或键盘调整 LoRA 强度时的步长（默认：0.05）"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "节点上的 LoRA 标签",
+    "tooltip": "在 LoRA 加载器、LoRA 堆叠器、创建 Hook LoRA、LoRA 池、LoRA 随机选择器和 WanVideo LoRA 选择节点上，用磁盘文件名或模型库中的模型名标记 LoRA 行。多个文件共享同一模型名时会加上区分前缀。",
+    "options": {
+      "File Name": "文件名",
+      "Model Name": "模型名"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "在节点上显示 LoRA 缩略图",
+    "tooltip": "在 LoRA 加载器、LoRA 堆叠器、创建 Hook LoRA、LoRA 随机选择器和 WanVideo LoRA 选择节点上，每个已加载的 LoRA 名称旁显示小预览。将鼠标悬停在缩略图或名称上可查看完整预览。"
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "显示行强度步进按钮",
+    "tooltip": "在每个 LoRA 行上显示 < 和 > 按钮。隐藏后，数值输入框、键盘和行拖动仍可调整强度。"
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "显示行强度曲线按钮",
+    "tooltip": "在 LoRA 加载器和堆叠器行上显示曲线按钮。隐藏后，行的右键菜单仍可切换其曲线。"
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "显示行 CLIP 展开按钮",
+    "tooltip": "显示用于展开行内 CLIP 强度控件的按钮。隐藏时所有行都会折叠显示；已存储的 CLIP 强度仍保留在节点中，再次显示按钮时展开的行会恢复。"
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "显示行重排序手柄",
+    "tooltip": "显示用于重排行顺序的拖动手柄。隐藏后，Ctrl/Cmd+方向键、Ctrl/Cmd+Home/End 以及行的右键菜单仍可移动行。"
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "显示行移除按钮",
+    "tooltip": "在每个 LoRA 行末尾显示移除按钮。默认关闭：右键点击行并选择“从列表中移除”，或按 Delete 键来移除。"
+  }
+}

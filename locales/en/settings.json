@@ -1,0 +1,91 @@
+{
+  "loramanager_comfy_theme_accent": {
+    "name": "Widget accent color",
+    "tooltip": "Highlight color for LoRA Manager nodes, their popovers and the LoRA quick panel (selection, focus ring, badges, accent labels). Surfaces and text always follow the ComfyUI palette, so only the accent is adjustable here; a mid-tone color reads best both as a fill and as a background tint. This does not affect the LoRA Manager browser page."
+  },
+  "loramanager_trigger_word_wheel_sensitivity": {
+    "name": "Trigger Word Wheel Sensitivity",
+    "tooltip": "Mouse wheel sensitivity for adjusting trigger word strength (default: 0.02)"
+  },
+  "loramanager_auto_path_correction": {
+    "name": "Auto path correction",
+    "tooltip": "Automatically update model paths to their current file locations."
+  },
+  "loramanager_prompt_tag_autocomplete": {
+    "name": "Enable Tag Autocomplete in Prompt Nodes",
+    "tooltip": "When enabled, typing in a Prompt (LoraManager) node triggers tag autocomplete suggestions. You can also toggle it by typing /autocomplete or /noautocomplete in the node, or from the node's right-click menu. Slash commands (e.g., /character, /artist) always work regardless of this setting."
+  },
+  "loramanager_lora_active_filters_autocomplete": {
+    "name": "Search LoRA autocomplete within active filters",
+    "tooltip": "When enabled, LoRA autocomplete suggestions respect the active filters (folder/base model/tags) set in the LoRA Manager page. You can also toggle it by typing /activefilters or /noactivefilters in the LoRA field, or from the node's right-click menu."
+  },
+  "loramanager_autocomplete_append_comma": {
+    "name": "Append comma after autocomplete",
+    "tooltip": "When enabled, accepted autocomplete suggestions append ', ' to the inserted text."
+  },
+  "loramanager_autocomplete_auto_format": {
+    "name": "Auto format autocomplete text on blur",
+    "tooltip": "When enabled, leaving an autocomplete textarea removes duplicate commas and collapses unnecessary spaces."
+  },
+  "loramanager_autocomplete_accept_key": {
+    "name": "Autocomplete accept key",
+    "tooltip": "Choose which key accepts the selected autocomplete suggestion. Keys not selected here keep their normal textarea behavior.",
+    "options": {
+      "Tab or Enter": "Tab or Enter",
+      "Tab only": "Tab only",
+      "Enter only": "Enter only"
+    }
+  },
+  "loramanager_tag_space_replacement": {
+    "name": "Replace underscores with spaces in tags",
+    "tooltip": "When enabled, tag names with underscores will have them replaced with spaces when inserted (e.g., 'blonde_hair' becomes 'blonde hair')."
+  },
+  "loramanager_usage_statistics": {
+    "name": "Enable usage statistics tracking",
+    "tooltip": "When enabled, LoRA Manager will track model usage statistics during workflow execution. Disabling this will prevent unnecessary disk writes."
+  },
+  "loramanager_anima_lora_block_remap": {
+    "name": "Legacy Anima LoRA block remap",
+    "tooltip": "How to handle an Anima LoRA trained for a different model version. 'warn' (default) remaps it when possible and otherwise loads it unchanged with a warning; 'skip' remaps it when possible and leaves it out of the run (with a warning) when it cannot match; 'off' loads every LoRA unchanged, like ComfyUI does."
+  },
+  "loramanager_new_tab_template": {
+    "name": "New Tab Template Workflow",
+    "tooltip": "Choose a template workflow to load when creating a new workflow tab. 'Default (Blank)' keeps ComfyUI's original blank workflow behavior."
+  },
+  "loramanager_strength_step": {
+    "name": "Strength Adjustment Step",
+    "tooltip": "Step size for adjusting LoRA strength via arrow buttons or keyboard (default: 0.05)"
+  },
+  "loramanager_node_lora_name_display": {
+    "name": "Node LoRA label",
+    "tooltip": "Label LoRA rows on the LoRA Loader, Stacker, Create Hook LoRA, Pool, Randomizer and WanVideo Lora Select nodes with the on-disk file name or with the library model name. Model names shared by several files gain a distinguishing prefix.",
+    "options": {
+      "File Name": "File Name",
+      "Model Name": "Model Name"
+    }
+  },
+  "loramanager_node_lora_thumbnails": {
+    "name": "Show LoRA thumbnails on nodes",
+    "tooltip": "Show a small preview beside each loaded LoRA name on the LoRA Loader, Stacker, Create Hook LoRA, Randomizer and WanVideo Lora Select nodes. Hover the thumbnail or name for the full preview."
+  },
+  "loramanager_node_lora_show_strength_steppers": {
+    "name": "Show row strength steppers",
+    "tooltip": "Show the < and > buttons on every LoRA row. The value field, the keyboard and row dragging still adjust strength when they are hidden."
+  },
+  "loramanager_node_lora_show_curve_button": {
+    "name": "Show row strength curve button",
+    "tooltip": "Show the curve button on LoRA Loader and Stacker rows. A row's right-click menu can still toggle its curve when the button is hidden."
+  },
+  "loramanager_node_lora_show_clip_expand": {
+    "name": "Show row CLIP expand button",
+    "tooltip": "Show the button that reveals the CLIP strength controls on a row. While it is hidden every row renders collapsed; the stored CLIP strengths stay in the node and the expanded rows come back when the button is shown again."
+  },
+  "loramanager_node_lora_show_reorder_handle": {
+    "name": "Show row reorder handle",
+    "tooltip": "Show the drag handle that reorders rows. Ctrl/Cmd+Arrow, Ctrl/Cmd+Home/End and the row's right-click menu still move a row when it is hidden."
+  },
+  "loramanager_node_lora_show_remove_button": {
+    "name": "Show row remove button",
+    "tooltip": "Show a remove button at the end of every row. Off by default: right-click a row and choose Remove from List, or press Delete, to remove it instead."
+  }
+}
