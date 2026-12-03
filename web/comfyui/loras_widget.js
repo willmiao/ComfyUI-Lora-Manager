@@ -627,7 +627,18 @@ export function addLorasWidget(node, name, opts, callback) {
         nameEl.title = "LoRA not found in local library";
       }
 
-      // Move preview tooltip events to nameEl instead of loraEl
+      // The preview trigger is the name column across the row's full height,
+      // not the name line: its line box is only ~15px in a 36px row, so the
+      // row's padding above and below the file name was dead space. The
+      // wrapper is that column (styled in lm_styles.css); the name stays
+      // inside it, so the label, its ellipsis and its dataset are unchanged.
+      const nameArea = document.createElement("div");
+      nameArea.className = "lm-lora-name-area";
+      nameArea.appendChild(nameEl);
+
+      // Preview tooltip events live on the name column instead of the row:
+      // the controls and the strength stepper keep their own pointer
+      // behaviour, and the column's right edge anchors the tooltip.
       let previewTimer = null; // Timer for delayed preview
 
       const clearPreviewTimer = () => {
@@ -637,7 +648,7 @@ export function addLorasWidget(node, name, opts, callback) {
         }
       };
 
-      nameEl.addEventListener('mouseenter', (e) => {
+      nameArea.addEventListener('mouseenter', (e) => {
         e.stopPropagation();
         // Missing LoRAs have no preview data — skip the placeholder tooltip.
         if (missing || shouldSuppressPreview()) {
@@ -648,12 +659,12 @@ export function addLorasWidget(node, name, opts, callback) {
           if (shouldSuppressPreview()) {
             return;
           }
-          const rect = nameEl.getBoundingClientRect();
+          const rect = nameArea.getBoundingClientRect();
           await previewTooltip.show(name, rect.right, rect.top);
         }, 400); // 400ms delay
       });
 
-      nameEl.addEventListener('mouseleave', (e) => {
+      nameArea.addEventListener('mouseleave', (e) => {
         e.stopPropagation();
         clearPreviewTimer(); // Cancel if not triggered
         previewTooltip.hide();
@@ -820,7 +831,7 @@ export function addLorasWidget(node, name, opts, callback) {
       leftSection.appendChild(dragHandleOrLockButton); // Add drag handle or lock button first
       leftSection.appendChild(toggle);
       leftSection.appendChild(expandButton); // Add expand button
-      leftSection.appendChild(nameEl);
+      leftSection.appendChild(nameArea);
       if (curveButton) leftSection.appendChild(curveButton);
       leftSection.appendChild(infoButton);
 

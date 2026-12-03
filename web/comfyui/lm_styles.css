@@ -422,8 +422,26 @@
   }
 }
 
-.lm-lora-name {
+/* The name column is the preview tooltip's hover target, so it spans the whole
+   row height while keeping the filename's width. The name's own line box is
+   only its text height (~15px), which left the row's padding above and below
+   the text dead; the negative block margins cancel `.lm-lora-entry`'s 6px
+   padding so the hit area reaches the row's border. The name still ellipsises:
+   the column is a `min-width: 0` flex row and the name is the flexing child.
+   The filename's old 4px leading margin lives here so the column's box starts
+   where the name's did. */
+.lm-lora-name-area {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
   margin-left: 4px;
+  margin-top: -6px;
+  margin-bottom: -6px;
+}
+
+.lm-lora-name {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -777,6 +795,9 @@ body.lm-lora-reordering * {
   flex: 1;
   min-width: 0;
   gap: 6px;
+  /* Stretch so the name column can use the row's full height as its hover
+     target, including on rows that grow when the CLIP controls are open. */
+  align-self: stretch;
 }
 
 .lm-lora-strength-stack {
