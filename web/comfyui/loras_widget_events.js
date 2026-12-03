@@ -639,6 +639,30 @@ export function initReorderDrag(dragHandle, loraName, widget, renderFunction) {
   });
 }
 
+// Apply a row list as one explicit undo transaction. ComfyUI's change tracker
+// samples on mouseup, before the click or key press that changes the value, so
+// a context-menu move or a Delete needs its own bounds to become a single undo
+// step. No-op moves (first row up, already at the bottom) are skipped.
+const commitLorasValue = (widget, renderFunction, nextLoras) => {
+  const nextValue = formatLoraValue(nextLoras);
+  if (nextValue === formatLoraValue(parseLoraValue(widget.value))) {
+    return false;
+  }
+  app.canvas?.emitBeforeChange?.();
+  try {
+    widget.value = nextValue;
+    if (widget.callback) {
+      widget.callback(nextValue);
+    }
+  } finally {
+    app.canvas?.emitAfterChange?.();
+  }
+  if (renderFunction) {
+    renderFunction(widget.value, widget);
+  }
+  return true;
+};
+
 // Function to handle keyboard navigation
 export function handleKeyboardNavigation(event, selectedLora, widget, renderFunction, selectLora) {
   if (!selectedLora) return false;
@@ -653,37 +677,41 @@ export function handleKeyboardNavigation(event, selectedLora, widget, renderFunc
     switch (event.key) {
       case 'ArrowUp':
         event.preventDefault();
-        const newLorasUp = moveLoraByDirection(lorasData, selectedLora, 'up');
-        widget.value = formatLoraValue(newLorasUp);
-        if (widget.callback) widget.callback(widget.value);
-        if (renderFunction) renderFunction(widget.value, widget);
+        commitLorasValue(
+          widget,
+          renderFunction,
+          moveLoraByDirection(lorasData, selectedLora, 'up')
+        );
         handled = true;
         break;
         
       case 'ArrowDown':
         event.preventDefault();
-        const newLorasDown = moveLoraByDirection(lorasData, selectedLora, 'down');
-        widget.value = formatLoraValue(newLorasDown);
-        if (widget.callback) widget.callback(widget.value);
-        if (renderFunction) renderFunction(widget.value, widget);
+        commitLorasValue(
+          widget,
+          renderFunction,
+          moveLoraByDirection(lorasData, selectedLora, 'down')
+        );
         handled = true;
         break;
         
       case 'Home':
         event.preventDefault();
-        const newLorasTop = moveLoraByDirection(lorasData, selectedLora, 'top');
-        widget.value = formatLoraValue(newLorasTop);
-        if (widget.callback) widget.callback(widget.value);
-        if (renderFunction) renderFunction(widget.value, widget);
+        commitLorasValue(
+          widget,
+          renderFunction,
+          moveLoraByDirection(lorasData, selectedLora, 'top')
+        );
         handled = true;
         break;
         
       case 'End':
         event.preventDefault();
-        const newLorasBottom = moveLoraByDirection(lorasData, selectedLora, 'bottom');
-        widget.value = formatLoraValue(newLorasBottom);
-        if (widget.callback) widget.callback(widget.value);
-        if (renderFunction) renderFunction(widget.value, widget);
+        commitLorasValue(
+          widget,
+          renderFunction,
+          moveLoraByDirection(lorasData, selectedLora, 'bottom')
+        );
         handled = true;
         break;
     }
@@ -714,10 +742,11 @@ export function handleKeyboardNavigation(event, selectedLora, widget, renderFunc
           break;
         }
         event.preventDefault();
-        const filtered = lorasData.filter(l => l.name !== selectedLora);
-        widget.value = formatLoraValue(filtered);
-        if (widget.callback) widget.callback(widget.value);
-        if (renderFunction) renderFunction(widget.value, widget);
+        commitLorasValue(
+          widget,
+          renderFunction,
+          lorasData.filter(l => l.name !== selectedLora)
+        );
         selectLora(null); // Clear selection
         handled = true;
         break;
@@ -790,16 +819,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
       document.removeEventListener('click', closeMenu);
       
       const lorasData = parseLoraValue(widget.value).filter(l => l.name !== loraName);
-      widget.value = formatLoraValue(lorasData);
-
-      if (widget.callback) {
-        widget.callback(widget.value);
-      }
-      
-      // Re-render
-      if (renderFunction) {
-        renderFunction(widget.value, widget);
-      }
+      commitLorasValue(widget, renderFunction, lorasData);
     }
   );
 
@@ -924,16 +944,11 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
       document.removeEventListener('click', closeMenu);
       
       const lorasData = parseLoraValue(widget.value);
-      const newLoras = moveLoraByDirection(lorasData, loraName, 'up');
-      widget.value = formatLoraValue(newLoras);
-      
-      if (widget.callback) {
-        widget.callback(widget.value);
-      }
-      
-      if (renderFunction) {
-        renderFunction(widget.value, widget);
-      }
+      commitLorasValue(
+        widget,
+        renderFunction,
+        moveLoraByDirection(lorasData, loraName, 'up')
+      );
     }
   );
 
@@ -946,16 +961,11 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
       document.removeEventListener('click', closeMenu);
       
       const lorasData = parseLoraValue(widget.value);
-      const newLoras = moveLoraByDirection(lorasData, loraName, 'down');
-      widget.value = formatLoraValue(newLoras);
-      
-      if (widget.callback) {
-        widget.callback(widget.value);
-      }
-      
-      if (renderFunction) {
-        renderFunction(widget.value, widget);
-      }
+      commitLorasValue(
+        widget,
+        renderFunction,
+        moveLoraByDirection(lorasData, loraName, 'down')
+      );
     }
   );
 
@@ -968,16 +978,11 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
       document.removeEventListener('click', closeMenu);
       
       const lorasData = parseLoraValue(widget.value);
-      const newLoras = moveLoraByDirection(lorasData, loraName, 'top');
-      widget.value = formatLoraValue(newLoras);
-      
-      if (widget.callback) {
-        widget.callback(widget.value);
-      }
-      
-      if (renderFunction) {
-        renderFunction(widget.value, widget);
-      }
+      commitLorasValue(
+        widget,
+        renderFunction,
+        moveLoraByDirection(lorasData, loraName, 'top')
+      );
     }
   );
 
@@ -990,16 +995,11 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
       document.removeEventListener('click', closeMenu);
       
       const lorasData = parseLoraValue(widget.value);
-      const newLoras = moveLoraByDirection(lorasData, loraName, 'bottom');
-      widget.value = formatLoraValue(newLoras);
-      
-      if (widget.callback) {
-        widget.callback(widget.value);
-      }
-      
-      if (renderFunction) {
-        renderFunction(widget.value, widget);
-      }
+      commitLorasValue(
+        widget,
+        renderFunction,
+        moveLoraByDirection(lorasData, loraName, 'bottom')
+      );
     }
   );
 
