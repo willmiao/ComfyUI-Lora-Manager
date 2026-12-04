@@ -1,0 +1,189 @@
+{
+  "id": "9a1b6f74-3c1d-4a52-9c2e-124300000001",
+  "revision": 0,
+  "last_node_id": 12,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 11,
+      "type": "Checkpoint Loader (LoraManager)",
+      "pos": [
+        200,
+        400
+      ],
+      "size": [
+        320,
+        130
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": null
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": null
+        },
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Checkpoint Loader (LoraManager)"
+      },
+      "widgets_values": [
+        "SDXL/DreamShaperXL/DreamShaperXL.safetensors",
+        "fixed",
+        "",
+        "Any"
+      ]
+    },
+    {
+      "id": 12,
+      "type": "8f3b1c2d-1111-4b3a-9f2e-124300000010",
+      "pos": [
+        200,
+        200
+      ],
+      "size": [
+        260,
+        60
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "SDXL\\DreamShaperXL\\DreamShaperXL.safetensors"
+      ]
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "8f3b1c2d-1111-4b3a-9f2e-124300000010",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 1,
+          "lastLinkId": 1,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Native loader boundary",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            60,
+            120,
+            120,
+            60
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            520,
+            120,
+            120,
+            60
+          ]
+        },
+        "inputs": [
+          {
+            "id": "c3a0d1e2-2222-4c4b-8a7f-124300000011",
+            "name": "ckpt_name",
+            "type": "COMBO",
+            "linkIds": [
+              1
+            ],
+            "pos": {
+              "0": 90,
+              "1": 140
+            }
+          }
+        ],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 1,
+            "type": "CheckpointLoaderSimple",
+            "pos": [
+              280,
+              40
+            ],
+            "size": [
+              320,
+              100
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "ckpt_name",
+                "type": "COMBO",
+                "widget": {
+                  "name": "ckpt_name"
+                },
+                "link": 1
+              }
+            ],
+            "outputs": [
+              {
+                "name": "MODEL",
+                "type": "MODEL",
+                "links": null
+              },
+              {
+                "name": "CLIP",
+                "type": "CLIP",
+                "links": null
+              },
+              {
+                "name": "VAE",
+                "type": "VAE",
+                "links": null
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "CheckpointLoaderSimple"
+            },
+            "widgets_values": [
+              "SDXL\\DreamShaperXL\\DreamShaperXL.safetensors"
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 1,
+            "target_slot": 0,
+            "type": "COMBO"
+          }
+        ],
+        "extra": {}
+      }
+    ]
+  }
+}
