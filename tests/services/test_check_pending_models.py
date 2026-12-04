@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from types import SimpleNamespace
 from typing import Any
 
@@ -368,6 +369,62 @@ async def test_check_pending_models_handles_corrupted_progress_file(
     assert result["success"] is True
     assert result["total_models"] == 1
     assert result["pending_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_check_pending_models_keeps_all_folder_io_off_event_loop(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    settings_manager,
+):
+    """Periodic pre-checks must not stall ComfyUI on slow model storage."""
+    manager = download_module.DownloadManager(
+        ws_manager=RecordingWebSocketManager()
+    )
+    monkeypatch.setitem(settings_manager.settings, "example_images_path", str(tmp_path))
+
+    processed_hash = "a" * 64
+    failed_hash = "b" * 64
+    candidate_hash = "c" * 64
+    models = [
+        {"sha256": model_hash, "model_name": model_hash[:1]}
+        for model_hash in (processed_hash, failed_hash, candidate_hash)
+    ]
+    (tmp_path / ".download_progress.json").write_text(
+        json.dumps(
+            {
+                "processed_models": [processed_hash],
+                "failed_models": [failed_hash],
+            }
+        ),
+        encoding="utf-8",
+    )
+    for model_hash in (processed_hash, failed_hash, candidate_hash):
+        model_dir = tmp_path / model_hash
+        model_dir.mkdir()
+        (model_dir / "image_0.png").write_text("data", encoding="utf-8")
+        (model_dir / download_module.COMPLETION_MARKER_FILENAME).write_text(
+            '{"version": 1}', encoding="utf-8"
+        )
+
+    _patch_scanners(monkeypatch, lora_scanner=StubScanner(models))
+    event_loop_thread = threading.get_ident()
+    io_threads = []
+    original_has_files = download_module._model_directory_has_files
+
+    def recording_has_files(path: str) -> bool:
+        io_threads.append(threading.get_ident())
+        return original_has_files(path)
+
+    monkeypatch.setattr(
+        download_module, "_model_directory_has_files", recording_has_files
+    )
+
+    result = await manager.check_pending_models(["lora"])
+
+    assert result["pending_count"] == 0
+    assert len(io_threads) == 3
+    assert all(thread_id != event_loop_thread for thread_id in io_threads)
 
 
 @pytest.mark.asyncio

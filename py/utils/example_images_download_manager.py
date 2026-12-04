@@ -232,6 +232,72 @@ def _build_example_folder_index(output_dir: str) -> dict[str, bool]:
     return index
 
 
+def _find_pending_example_models(
+    all_models_with_hash: list[tuple[str, str]],
+    processed_models: Set[str],
+    failed_models: Set[str],
+    output_dir: str,
+    library_name: str,
+) -> Set[str]:
+    """Inspect example folders without running storage I/O on the event loop."""
+
+    candidate_hashes = [
+        model_hash
+        for model_hash, _ in all_models_with_hash
+        if model_hash not in processed_models and model_hash not in failed_models
+    ]
+
+    pending_hashes: Set[str] = set()
+    # For small candidate counts the existing per-folder check is fine and
+    # handles legacy-folder migration. For large libraries, scan the library
+    # root once and do set lookups.
+    if len(candidate_hashes) <= _BULK_LOOKUP_THRESHOLD or not output_dir:
+        for model_hash in candidate_hashes:
+            model_dir = ExampleImagePathResolver.get_model_folder(
+                model_hash, library_name
+            )
+            if not _model_directory_has_files(model_dir) or not has_completion_marker(
+                model_dir
+            ):
+                pending_hashes.add(model_hash)
+    else:
+        folder_index = _build_example_folder_index(output_dir)
+        for model_hash in candidate_hashes:
+            if not folder_index.get(model_hash, False):
+                pending_hashes.add(model_hash)
+
+    if output_dir:
+        # A failed model can still be repairable: an interrupted run may have
+        # left files without a marker.
+        for model_hash, _ in all_models_with_hash:
+            if model_hash not in failed_models or model_hash in pending_hashes:
+                continue
+            model_dir = ExampleImagePathResolver.get_model_folder(
+                model_hash, library_name
+            )
+            if _model_directory_has_files(model_dir) and not has_completion_marker(
+                model_dir
+            ):
+                pending_hashes.add(model_hash)
+
+        # A processed model without a verified folder is pending too: this is
+        # the first run after the marker feature, or its marker was invalidated
+        # by a metadata refresh.
+        for model_hash, _ in all_models_with_hash:
+            if model_hash not in processed_models or model_hash in pending_hashes:
+                continue
+            model_dir = ExampleImagePathResolver.get_model_folder(
+                model_hash, library_name
+            )
+            if not (
+                _model_directory_has_files(model_dir)
+                and has_completion_marker(model_dir)
+            ):
+                pending_hashes.add(model_hash)
+
+    return pending_hashes
+
+
 # Written once into the example-images root after a legacy library has been
 # backfilled, so later runs do not rescan (and, more importantly, so folders
 # left unmarked by an interrupted run are still verified instead of trusted).
@@ -703,70 +769,18 @@ class DownloadManager:
 
             models_with_hash = len(all_models_with_hash)
 
-            # Calculate pending count: check which models actually need processing.
-            # A model is pending if it has a hash, is not already processed or known-failed,
-            # and its folder doesn't exist or is empty.
-            candidate_hashes = [
-                model_hash
-                for model_hash, _ in all_models_with_hash
-                if model_hash not in processed_models
-                and model_hash not in failed_models
-            ]
-
-            pending_hashes: set[str] = set()
-            # For small candidate counts the existing per-folder check is fine
-            # and handles legacy folder migration.
-            # For large libraries, scan the library root once and do set lookups.
-            if len(candidate_hashes) <= _BULK_LOOKUP_THRESHOLD or not output_dir:
-                for model_hash in candidate_hashes:
-                    model_dir = ExampleImagePathResolver.get_model_folder(
-                        model_hash, library_name
-                    )
-                    if not _model_directory_has_files(model_dir) or not has_completion_marker(
-                        model_dir
-                    ):
-                        pending_hashes.add(model_hash)
-            else:
-                folder_index = await asyncio.get_event_loop().run_in_executor(
-                    None, _build_example_folder_index, output_dir
-                )
-                for model_hash in candidate_hashes:
-                    if not folder_index.get(model_hash, False):
-                        pending_hashes.add(model_hash)
-
-            # A failed model can still be repairable: an older interrupted run
-            # may have left files without a marker. The per-model run repairs
-            # those, but the auto-download pre-check must report them as pending
-            # or that run never starts. Failed models are few, so probe them
-            # individually even in the bulk path.
-            if output_dir:
-                for model_hash, _ in all_models_with_hash:
-                    if model_hash not in failed_models or model_hash in pending_hashes:
-                        continue
-                    model_dir = ExampleImagePathResolver.get_model_folder(
-                        model_hash, library_name
-                    )
-                    if _model_directory_has_files(
-                        model_dir
-                    ) and not has_completion_marker(model_dir):
-                        pending_hashes.add(model_hash)
-
-                # A model recorded as processed without a verified folder is
-                # also pending: this is the first run after the marker feature,
-                # or a folder whose marker was invalidated by a metadata
-                # refresh.
-                for model_hash, _ in all_models_with_hash:
-                    if model_hash not in processed_models or model_hash in pending_hashes:
-                        continue
-                    model_dir = ExampleImagePathResolver.get_model_folder(
-                        model_hash, library_name
-                    )
-                    if not (
-                        _model_directory_has_files(model_dir)
-                        and has_completion_marker(model_dir)
-                    ):
-                        pending_hashes.add(model_hash)
-
+            # Keep every folder probe in the worker, including processed/failed
+            # models. A periodic check over a large or network-backed library
+            # must not block ComfyUI's HTTP and WebSocket event loop.
+            pending_hashes = await asyncio.get_event_loop().run_in_executor(
+                None,
+                _find_pending_example_models,
+                all_models_with_hash,
+                processed_models,
+                failed_models,
+                output_dir,
+                library_name,
+            )
             pending_count = len(pending_hashes)
 
             return {
