@@ -23,6 +23,7 @@ import {
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
 import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
+import { applyNodeInfoCardTheme, nodeInfoCardThemeKey } from "./lora_info_card_theme.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
 
 const PANEL_GAP = 10;
@@ -129,6 +130,7 @@ export class LoraInfoCard {
     }
     this.followFrame = null;
     this.userMoved = false;
+    this.nodeThemeKey = null;
     this.panel = null;
     this.notesDraft = null;
     this.originalNotes = "";
@@ -200,6 +202,7 @@ export class LoraInfoCard {
 
   followAnchor() {
     if (!this.panel?.isOpen()) return;
+    this.syncNodeTheme();
     const scale = getInfoCardCanvasScale(app.canvas);
     this.panel.setScale(scale);
     if (!this.userMoved) {
@@ -216,6 +219,23 @@ export class LoraInfoCard {
       this.panel.setPosition(position.left, position.top);
     }
     this.followFrame = requestAnimationFrame(() => this.followAnchor());
+  }
+
+  /**
+   * Tint the card with the node's own colours (right-click → Colors): the
+   * header follows the node title colour and the body takes a wash of the node
+   * background, so a coloured node no longer sits next to a theme-coloured
+   * card. Re-applied only when the node colours change, which keeps the
+   * per-frame follow cheap while still tracking a colour edit made with the
+   * card open.
+   */
+  syncNodeTheme() {
+    const element = this.panel?.element;
+    if (!element) return;
+    const key = nodeInfoCardThemeKey(this.node);
+    if (key === this.nodeThemeKey) return;
+    applyNodeInfoCardTheme(element, this.node);
+    this.nodeThemeKey = key;
   }
 
   buildLoading() {

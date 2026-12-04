@@ -137,6 +137,34 @@ describe('LoRA info card', () => {
     expect(widget.callback).toHaveBeenCalledOnce();
   });
 
+  it('tints the card with the node colours and tracks later edits', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const node = { id: 1, color: '#323', bgcolor: '#535' };
+    const card = new LoraInfoCard({
+      node,
+      widget: makeWidget(),
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    }).open();
+
+    const element = card.panel.element;
+    expect(element.style.getPropertyValue('--lm-panel-header-bg')).toBe('#332233');
+    const body = element.style.getPropertyValue('--lm-surface');
+    expect(body).toMatch(/^#[0-9a-f]{6}$/);
+    // The body is a wash of the node colour, not the colour itself.
+    expect(body).not.toBe('#553355');
+
+    node.bgcolor = '#335';
+    card.followAnchor();
+    expect(element.style.getPropertyValue('--lm-surface')).not.toBe(body);
+
+    delete node.bgcolor;
+    delete node.color;
+    card.followAnchor();
+    expect(element.style.getPropertyValue('--lm-surface')).toBe('');
+    card.close();
+  });
+
   it('adjusts strength by dragging horizontally on the row', async () => {
     const { LoraInfoCard } = await import(INFO_CARD_MODULE);
     const widget = makeWidget();

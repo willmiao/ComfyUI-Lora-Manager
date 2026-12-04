@@ -1418,7 +1418,10 @@ body.lm-lora-reordering * {
   padding: 8px 10px 8px 14px;
   cursor: grab;
   user-select: none;
-  background: var(--lm-surface-raised);
+  /* --lm-panel-header-* are set by panels that tint themselves from their node
+     (the LoRA info card); everything else keeps the palette surfaces. */
+  color: var(--lm-panel-header-fg, inherit);
+  background: var(--lm-panel-header-bg, var(--lm-surface-raised));
   border-bottom: 1px solid var(--lm-border-soft);
   touch-action: none;
 }
@@ -1439,7 +1442,7 @@ body.lm-lora-reordering * {
 .lm-floating-panel__context {
   min-width: 0;
   overflow: hidden;
-  color: var(--lm-fg-muted);
+  color: var(--lm-panel-header-fg-muted, var(--lm-fg-muted));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1448,7 +1451,7 @@ body.lm-lora-reordering * {
   width: 28px;
   height: 28px;
   padding: 0;
-  color: var(--lm-fg-muted);
+  color: var(--lm-panel-header-fg-muted, var(--lm-fg-muted));
   background: transparent;
   border: 0;
   border-radius: 5px;
@@ -1457,7 +1460,7 @@ body.lm-lora-reordering * {
 }
 
 .lm-floating-panel__close:hover {
-  color: var(--lm-fg);
+  color: var(--lm-panel-header-fg, var(--lm-fg));
   background: var(--lm-surface-hover);
 }
 
