@@ -2131,12 +2131,6 @@ body.lm-lora-reordering * {
   -webkit-appearance: none;
 }
 
-.lm-info-card__lbw {
-  color: var(--lm-fg-muted);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
 .lm-info-card__help {
   margin: 0 0 12px;
   color: var(--lm-fg-muted);
@@ -2172,6 +2166,8 @@ body.lm-lora-reordering * {
   cursor: pointer;
 }
 
+/* Weight rows reuse the strength row markup, so they inherit the card's body
+   type (12px/1.45, --lm-fg); only the label steps down to the muted colour. */
 .lm-info-card__lbw-weight {
   display: flex;
   align-items: center;
@@ -3254,11 +3250,15 @@ body.lm-lora-reordering * {
   line-height: 1.5;
 }
 
+/* The enable switch is 20px tall and the heading is centered against it. Keep
+   that height when the switch is absent (loading, error, unsupported layout)
+   so the first line of a section never jumps when the switch appears. */
 .lm-info-card__section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 20px;
   margin-bottom: 8px;
 }
 
