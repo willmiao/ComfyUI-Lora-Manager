@@ -6,6 +6,11 @@ from aiohttp import web
 from .base_model_routes import BaseModelRoutes
 from .model_route_registrar import ModelRouteRegistrar
 from ..services.checkpoint_service import CheckpointService
+from ..services.sampling_preset_service import (
+    SamplingPresetModelAmbiguous,
+    SamplingPresetModelNotFound,
+    SamplingPresetService,
+)
 from ..services.service_registry import ServiceRegistry
 from ..config import config
 from ..utils.utils import _format_model_name_for_comfyui
@@ -29,6 +34,9 @@ class CheckpointRoutes(BaseModelRoutes):
 
         # Attach service dependencies
         self.attach_service(self.service)
+        self.sampling_presets = SamplingPresetService(
+            checkpoint_scanner, self._metadata_sync_service
+        )
     
     def setup_routes(self, app: web.Application, prefix: str = "checkpoints"):
         """Setup Checkpoint routes"""
@@ -49,7 +57,56 @@ class CheckpointRoutes(BaseModelRoutes):
 
         # Name/base_model pool for the Checkpoint/Unet Loader nodes' base_model filtering
         registrar.add_prefixed_route('GET', '/api/lm/{prefix}/loader-pool', prefix, self.get_loader_pool)
-    
+        registrar.add_prefixed_route('GET', '/api/lm/{prefix}/sampling-presets', prefix, self.get_sampling_presets)
+        registrar.add_prefixed_route('PUT', '/api/lm/{prefix}/sampling-presets/custom', prefix, self.save_custom_sampling_preset)
+
+    def _sampling_preset_service(self) -> SamplingPresetService:
+        service = getattr(self, "sampling_presets", None)
+        if service is None:
+            service = SamplingPresetService(
+                self.service.scanner, self._metadata_sync_service
+            )
+            self.sampling_presets = service
+        return service
+
+    @staticmethod
+    def _sampling_preset_error(exc: Exception) -> web.Response:
+        if isinstance(exc, SamplingPresetModelNotFound):
+            status = 404
+        elif isinstance(exc, SamplingPresetModelAmbiguous):
+            status = 409
+        elif isinstance(exc, ValueError):
+            status = 400
+        else:
+            status = 500
+        return web.json_response({"success": False, "error": str(exc)}, status=status)
+
+    async def get_sampling_presets(self, request: web.Request) -> web.Response:
+        try:
+            result = await self._sampling_preset_service().get_presets(
+                file_path=request.query.get("file_path"),
+                name=request.query.get("name"),
+            )
+            return web.json_response({"success": True, **result})
+        except Exception as exc:
+            if not isinstance(exc, (ValueError, LookupError)):
+                logger.error("Error getting sampling presets: %s", exc, exc_info=True)
+            return self._sampling_preset_error(exc)
+
+    async def save_custom_sampling_preset(self, request: web.Request) -> web.Response:
+        try:
+            data = await request.json()
+            result = await self._sampling_preset_service().save_custom_preset(
+                data.get("preset"),
+                file_path=data.get("file_path"),
+                name=data.get("name"),
+            )
+            return web.json_response({"success": True, **result})
+        except Exception as exc:
+            if not isinstance(exc, (ValueError, LookupError)):
+                logger.error("Error saving custom sampling preset: %s", exc, exc_info=True)
+            return self._sampling_preset_error(exc)
+
     async def get_loader_pool(self, request: web.Request) -> web.Response:
         """Return ComfyUI-formatted model names with their base_model.
 

@@ -1902,3 +1902,193 @@
 .modal-send-btn span {
     white-space: nowrap;
 }
+
+.sampling-presets-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+}
+
+.sampling-presets-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.sampling-presets-section button {
+    font: inherit;
+}
+
+.sampling-presets-mode {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--lora-border);
+    border-radius: var(--border-radius-sm);
+    background: var(--card-bg);
+}
+
+.sampling-presets-mode button {
+    padding: 3px 8px;
+    border: 0;
+    border-radius: calc(var(--border-radius-sm) - 1px);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 0.8em;
+    line-height: 1.4;
+}
+
+.sampling-presets-mode button.is-active {
+    background: var(--bg-hover, var(--surface-subtle));
+    color: var(--text-color);
+    box-shadow: 0 0 0 1px var(--lora-border);
+}
+
+.sampling-presets-icon-btn,
+.sampling-presets-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    border-radius: var(--border-radius-sm);
+    cursor: pointer;
+    font-size: 0.82em;
+    transition: var(--transition-base);
+}
+
+.sampling-presets-icon-btn {
+    width: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+}
+
+.sampling-presets-icon-btn:hover:not(:disabled) {
+    background: var(--bg-hover, var(--surface-subtle));
+    color: var(--lora-accent);
+}
+
+.sampling-presets-action-btn {
+    width: 28px;
+    padding: 0;
+    border: 1px solid var(--lora-border);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+}
+
+.sampling-presets-action-btn:hover:not(:disabled) {
+    border-color: var(--lora-accent);
+    color: var(--lora-accent);
+}
+
+.sampling-presets-action-btn[data-state="success"] {
+    border-color: var(--color-success, #40c057);
+    color: var(--color-success, #40c057);
+}
+
+.sampling-presets-action-btn[data-state="error"] {
+    border-color: var(--color-error, #fa5252);
+    color: var(--color-error, #fa5252);
+}
+
+.sampling-presets-source {
+    min-height: 1.4em;
+    margin-bottom: var(--space-2);
+    color: var(--text-secondary);
+    font-size: 0.8em;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sampling-presets-source[data-status="no_metadata"],
+.sampling-presets-source[data-status="no_examples"],
+.sampling-presets-source[data-status="no_sampling_metadata"] {
+    color: var(--text-muted);
+}
+
+.sampling-presets-fields {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sampling-preset-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sampling-preset-field-label {
+    color: var(--text-muted);
+    font-size: 0.75em;
+}
+
+.sampling-preset-value {
+    display: block;
+    box-sizing: border-box;
+    height: 30px;
+    min-height: 30px;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-color);
+    font-size: 0.9em;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    line-height: 30px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sampling-preset-field input,
+.sampling-preset-field select {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 30px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--lora-border);
+    border-radius: var(--border-radius-sm);
+    background: var(--card-bg);
+    box-shadow: none;
+    color: var(--text-color);
+    font-size: 0.85em;
+    line-height: 1.4;
+}
+
+.sampling-preset-field input:focus,
+.sampling-preset-field select:focus {
+    border-color: var(--lora-accent);
+    outline: none;
+}
+
+.sampling-preset-field .is-hidden {
+    display: none !important;
+}
+
+.sampling-presets-section button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+    .sampling-presets-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sampling-presets-header-actions {
+        justify-content: flex-start;
+    }
+}

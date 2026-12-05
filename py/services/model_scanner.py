@@ -1216,6 +1216,9 @@ class ModelScanner:
             'source_model_id': get_value('source_model_id', '') or '',
             'source_version_id': get_value('source_version_id', '') or '',
         }
+        sampling_presets = get_value('sampling_presets', None)
+        if sampling_presets:
+            entry['sampling_presets'] = sampling_presets
         normalize_metadata_source(entry)
 
         license_source: Dict[str, Any] = {}

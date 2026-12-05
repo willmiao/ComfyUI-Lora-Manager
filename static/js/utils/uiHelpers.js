@@ -1533,7 +1533,7 @@ export async function sendGenParamsToWorkflow(genParams) {
   const raw = {
     seed: genParams.seed,
     steps: genParams.steps,
-    cfg: genParams.cfg_scale,
+    cfg: genParams.cfg_scale ?? genParams.cfg,
   };
 
   // 2. Resolve sampler/scheduler
@@ -1541,6 +1541,9 @@ export async function sendGenParamsToWorkflow(genParams) {
   if (resolved) {
     if (resolved.sampler) raw.sampler = resolved.sampler;
     if (resolved.scheduler) raw.scheduler = resolved.scheduler;
+  }
+  if (genParams.scheduler !== undefined && genParams.scheduler !== null && genParams.scheduler !== '') {
+    raw.scheduler = genParams.scheduler;
   }
 
   // Check if we have anything to send

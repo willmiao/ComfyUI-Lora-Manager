@@ -24,6 +24,7 @@ import { initVersionsTab } from './ModelVersionsTab.js';
 import { loadRecipesForModel } from './RecipeTab.js';
 import { translate } from '../../utils/i18nHelpers.js';
 import { syncWildcardCardState } from '../../utils/wildcardCardState.js';
+import { renderSamplingPresetSection, setupSamplingPresetSection } from './SamplingPresetSection.js';
 import { showDeleteModal } from '../../utils/modalUtils.js';
 import { sendWorkflowToComfy } from '../../utils/workflowActions.js';
 import { state } from '../../state/index.js';
@@ -792,6 +793,8 @@ export async function showModelModal(model, modelType, options = {}) {
         typeSpecificContent = renderLoraSpecificContent(modelWithFullData, escapedWords);
     } else if (modelType === 'embeddings') {
         typeSpecificContent = renderEmbeddingSpecificContent(modelWithFullData, escapedWords);
+    } else if (modelType === 'checkpoints') {
+        typeSpecificContent = renderSamplingPresetSection(modelWithFullData);
     } else if (modelType === 'wildcards') {
         typeSpecificContent = renderWildcardSection(modelWithFullData, {
             expanded: options.openWildcardsSection === true,
@@ -1151,6 +1154,9 @@ export async function showModelModal(model, modelType, options = {}) {
         onUpdateStatusChange: handleUpdateStatusChange,
     });
     setupEditableFields(modelWithFullData.file_path, modelType);
+    if (modelType === 'checkpoints') {
+        setupSamplingPresetSection(modelWithFullData);
+    }
     setupTabSwitching({
         onTabChange: async (tab) => {
             if (tab === 'versions') {

@@ -228,6 +228,15 @@
           "type": "string",
           "default": "checkpoint",
           "description": "Model sub-type (checkpoint, diffusion_model, etc.)"
+        },
+        "sampling_presets": {
+          "type": "object",
+          "properties": {
+            "custom": {
+              "$ref": "#/definitions/samplingPreset"
+            }
+          },
+          "additionalProperties": true
         }
       },
       "required": [
@@ -428,6 +437,29 @@
         }
       },
       "additionalProperties": true
+    },
+    "samplingPreset": {
+      "type": "object",
+      "required": ["steps", "cfg", "sampler", "scheduler"],
+      "properties": {
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cfg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sampler": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scheduler": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     },
     "usageTips": {
       "type": "object",

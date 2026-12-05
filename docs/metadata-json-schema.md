@@ -109,6 +109,20 @@ LoRA models do not have a `model_type` field in metadata.json. The type is infer
 | Field | Type | Required | Auto-Updated | Description |
 |-------|------|----------|--------------|-------------|
 | `model_type` | string | ❌ No (default: `"checkpoint"`) | ❌ No | Model type: `"checkpoint"`, `"diffusion_model"` |
+| `sampling_presets` | object | ❌ No (default: `{}`) | ❌ No | User sampling presets. `custom` contains `steps`, `cfg`, `sampler`, and `scheduler`; recommended presets are inferred from example images and are not persisted. |
+
+**`sampling_presets` structure:**
+
+```json
+{
+  "custom": {
+    "steps": 28,
+    "cfg": 4.5,
+    "sampler": "dpmpp_2m",
+    "scheduler": "karras"
+  }
+}
+```
 
 ---
 
@@ -361,6 +375,7 @@ These fields can be edited by users at any time through the Lora Manager UI or b
 - `civitai.trainedWords` — Trigger words
 - `civitai.customImages` — Custom example images
 - `usage_tips` — Usage recommendations (LoRA only)
+- `sampling_presets.custom` — Custom sampling parameters (Checkpoint and diffusion models)
 
 ---
 
@@ -397,6 +412,7 @@ These fields can be edited by users at any time through the Lora Manager UI or b
 | `hash_status` | `"completed"` |
 | `autov3` | absent (not checked) or `null` (checked, no value) |
 | `usage_tips` | `"{}"` (LoRA only) |
+| `sampling_presets` | `{}` (Checkpoint and diffusion models) |
 | `model_type` | `"checkpoint"` or `"embedding"` (not present in LoRA models) |
 
 ---

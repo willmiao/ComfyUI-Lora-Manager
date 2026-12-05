@@ -225,7 +225,7 @@ class BaseModelMetadata:
             data_copy["quantization"] = data_copy["quantization"] or ""
 
         # Use cached fields if available, otherwise compute them
-        if not hasattr(cls, "_known_fields_cache"):
+        if "_known_fields_cache" not in cls.__dict__:
             known_fields = set()
             for c in cls.mro():
                 if hasattr(c, "__annotations__"):
@@ -422,6 +422,7 @@ class CheckpointMetadata(BaseModelMetadata):
     """Represents the metadata structure for a Checkpoint model"""
 
     sub_type: str = "checkpoint"  # Model sub-type (checkpoint, diffusion_model, etc.)
+    sampling_presets: Dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_civitai_info(
