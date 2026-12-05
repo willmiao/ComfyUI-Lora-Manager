@@ -792,6 +792,7 @@ async def test_filename_template_use_case_filters_folder_paths_recursively() -> 
         _filename_template_model("/library/foobar/gamma.safetensors", "Gamma"),
         _filename_template_model("/library/delta.safetensors", "Delta"),
     ]))
+    scanner.get_model_roots = lambda: ["/library"]  # type: ignore[attr-defined]
     lifecycle = StubLifecycleService()
     use_case = _make_filename_template_use_case(scanner, lifecycle)
 

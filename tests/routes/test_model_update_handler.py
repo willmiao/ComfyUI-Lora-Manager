@@ -35,6 +35,9 @@ class DummyScanner:
     async def get_cached_data(self):
         return self._cache
 
+    def get_model_roots(self):
+        return ["/"]
+
 
 class DummyService:
     def __init__(self, cache):
@@ -1080,7 +1083,9 @@ def test_serialize_version_file_count_defaults_to_none():
 
 def _build_relink_handler(metadata_sync):
     service = SimpleNamespace(
-        scanner=SimpleNamespace(update_single_model_cache=AsyncMock())
+        scanner=SimpleNamespace(
+            update_single_model_cache=AsyncMock(), get_model_roots=lambda: ["/"]
+        )
     )
     return ModelManagementHandler(
         service=service,
@@ -1177,6 +1182,7 @@ async def test_relink_civitai_carries_location_derived_sub_type():
     scanner = SimpleNamespace(
         update_single_model_cache=AsyncMock(),
         resolve_sub_type_for_path=lambda file_path: "diffusion_model",
+        get_model_roots=lambda: ["/"],
     )
     handler = ModelManagementHandler(
         service=SimpleNamespace(scanner=scanner),
@@ -1265,7 +1271,8 @@ async def test_relink_civitai_returns_formatted_entry_for_the_linked_card():
     )
     service = SimpleNamespace(
         scanner=SimpleNamespace(
-            update_single_model_cache=AsyncMock(return_value=cache_entry)
+            update_single_model_cache=AsyncMock(return_value=cache_entry),
+            get_model_roots=lambda: ["/"],
         ),
         format_response=AsyncMock(return_value=formatted_entry),
     )
@@ -1307,7 +1314,8 @@ async def test_relink_civitai_still_succeeds_when_entry_formatting_fails():
     )
     service = SimpleNamespace(
         scanner=SimpleNamespace(
-            update_single_model_cache=AsyncMock(return_value={"file_path": "/tmp/model.safetensors"})
+            update_single_model_cache=AsyncMock(return_value={"file_path": "/tmp/model.safetensors"}),
+            get_model_roots=lambda: ["/"],
         ),
         format_response=AsyncMock(side_effect=RuntimeError("boom")),
     )

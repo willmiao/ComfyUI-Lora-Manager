@@ -389,6 +389,25 @@ def test_deep_symlink_points_outside_roots(monkeypatch: pytest.MonkeyPatch, tmp_
     assert normalized_outside in cfg._path_mappings
 
 
+def test_symlink_outside_configured_roots_does_not_expand_preview_roots(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+):
+    _setup_paths(monkeypatch, tmp_path)
+    private_dir = tmp_path / "private"
+    private_dir.mkdir()
+    private_file = private_dir / "secret.png"
+    private_file.write_bytes(b"secret")
+    external_link = tmp_path / "system-link"
+    external_link.symlink_to(private_dir, target_is_directory=True)
+
+    cfg = config_module.Config()
+    original_roots = set(cfg._preview_root_paths)
+
+    assert not cfg.is_preview_path_allowed(str(external_link / "secret.png"))
+    assert set(cfg._preview_root_paths) == original_roots
+    assert _normalize(str(private_dir)) not in cfg._path_mappings
+
+
 def test_normal_path_unaffected_by_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path):
     """Normal paths (no symlinks) are not affected by symlink discovery logic."""
     loras_dir, settings_dir = _setup_paths(monkeypatch, tmp_path)

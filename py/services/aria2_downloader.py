@@ -22,6 +22,7 @@ import aiohttp
 from .downloader import DownloadProgress, get_downloader, is_ssl_cert_verify_error
 from .aria2_transfer_state import Aria2TransferStateStore
 from .settings_manager import get_settings_manager
+from ..utils.redaction import redact_sensitive_text
 
 logger = logging.getLogger(__name__)
 
@@ -748,7 +749,8 @@ class Aria2Downloader:
 
                 body = await response.text()
                 raise Aria2Error(
-                    f"Failed to resolve authenticated redirect: status={response.status} body={body[:300]}"
+                    f"Failed to resolve authenticated redirect: status={response.status} "
+                    f"body={redact_sensitive_text(body[:300])}"
                 )
         except aiohttp.ClientError as exc:
             if is_ssl_cert_verify_error(exc):
@@ -761,7 +763,8 @@ class Aria2Downloader:
                     url,
                 )
             raise Aria2Error(
-                f"Failed to resolve authenticated redirect: {exc}"
+                "Failed to resolve authenticated redirect: "
+                f"{redact_sensitive_text(exc)}"
             ) from exc
 
     async def _ensure_process(self) -> None:

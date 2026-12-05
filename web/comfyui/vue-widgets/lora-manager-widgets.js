@@ -2226,7 +2226,7 @@ to { transform: rotate(360deg);
   resize: vertical !important;
 }
 
-.lora-info-widget[data-v-50784163] {
+.lora-info-widget[data-v-e6a939ed] {
   padding: 12px;
   /* Let the node surface show through; only inner controls are painted. */
   background: transparent;
@@ -2243,45 +2243,45 @@ to { transform: rotate(360deg);
    determined solely by CSS — not by descendant content. This breaks the
    feedback loop where content grows → ResizeObserver resizes → content
    reflows → repeat. Same technique used by tags_widget.js + lm_styles.css. */
-.lora-info-widget.lm-vue-node[data-v-50784163] {
+.lora-info-widget.lm-vue-node[data-v-e6a939ed] {
   contain: layout size;
 }
 
 /* ── Tab bar ── */
-.lora-info-tabs[data-v-50784163] {
+.lora-info-tabs[data-v-e6a939ed] {
   display: flex;
   gap: 0;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--lm-border);
   flex-shrink: 0;
 }
-.lora-info-tab[data-v-50784163] {
+.lora-info-tab[data-v-e6a939ed] {
   flex: 1;
   text-align: center;
   cursor: pointer;
   padding: 6px 0;
   position: relative;
 }
-.lora-info-tab-input[data-v-50784163] {
+.lora-info-tab-input[data-v-e6a939ed] {
   position: absolute;
   opacity: 0;
   width: 0;
   height: 0;
 }
-.lora-info-tab-label[data-v-50784163] {
+.lora-info-tab-label[data-v-e6a939ed] {
   font-size: 12px;
   font-weight: 500;
   color: var(--lm-fg);
   opacity: 0.5;
   transition: opacity 0.15s;
 }
-.lora-info-tab:hover .lora-info-tab-label[data-v-50784163] {
+.lora-info-tab:hover .lora-info-tab-label[data-v-e6a939ed] {
   opacity: 0.75;
 }
-.lora-info-tab.active .lora-info-tab-label[data-v-50784163] {
+.lora-info-tab.active .lora-info-tab-label[data-v-e6a939ed] {
   opacity: 1;
 }
-.lora-info-tab.active[data-v-50784163]::after {
+.lora-info-tab.active[data-v-e6a939ed]::after {
   content: '';
   position: absolute;
   bottom: -1px;
@@ -2293,16 +2293,16 @@ to { transform: rotate(360deg);
 }
 
 /* ── Tab content ── */
-.tab-content[data-v-50784163] {
+.tab-content[data-v-e6a939ed] {
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
-.notes-tab[data-v-50784163] {
+.notes-tab[data-v-e6a939ed] {
   display: flex;
   flex-direction: column;
 }
-.description-tab[data-v-50784163] {
+.description-tab[data-v-e6a939ed] {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -2310,12 +2310,12 @@ to { transform: rotate(360deg);
 }
 
 /* ── Info fields (shared) ── */
-.info-field[data-v-50784163] {
+.info-field[data-v-e6a939ed] {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.info-label[data-v-50784163] {
+.info-label[data-v-e6a939ed] {
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
@@ -2323,7 +2323,7 @@ to { transform: rotate(360deg);
   color: var(--lm-fg);
   opacity: 0.6;
 }
-.lora-filename[data-v-50784163] {
+.lora-filename[data-v-e6a939ed] {
   font-size: 13px;
   font-weight: 500;
   color: var(--lm-fg);
@@ -2334,11 +2334,11 @@ to { transform: rotate(360deg);
   user-select: text;
   -webkit-user-select: text;
 }
-.notes-field[data-v-50784163] {
+.notes-field[data-v-e6a939ed] {
   flex: 1;
   min-height: 0;
 }
-.lora-notes[data-v-50784163] {
+.lora-notes[data-v-e6a939ed] {
   width: 100%;
   flex: 1;
   min-height: 60px;
@@ -2353,14 +2353,14 @@ to { transform: rotate(360deg);
   font-family: inherit;
   outline: none;
 }
-.lora-notes[data-v-50784163]:focus {
+.lora-notes[data-v-e6a939ed]:focus {
   border-color: var(--comfy-input-border, #444);
 }
-.lora-notes[data-v-50784163]:disabled {
+.lora-notes[data-v-e6a939ed]:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
-.save-btn[data-v-50784163] {
+.save-btn[data-v-e6a939ed] {
   width: 100%;
   margin-top: 8px;
   padding: 6px 12px;
@@ -2374,11 +2374,11 @@ to { transform: rotate(360deg);
   box-sizing: border-box;
   flex-shrink: 0;
 }
-.save-btn[data-v-50784163]:hover:not(:disabled) {
+.save-btn[data-v-e6a939ed]:hover:not(:disabled) {
   background: var(--lm-accent-soft);
   border-color: var(--lm-accent-border);
 }
-.save-btn[data-v-50784163]:disabled {
+.save-btn[data-v-e6a939ed]:disabled {
   opacity: 0.4;
   cursor: not-allowed;
   background: var(--lm-accent-soft);
@@ -2386,7 +2386,7 @@ to { transform: rotate(360deg);
 }
 
 /* ── Description states ── */
-.description-state[data-v-50784163] {
+.description-state[data-v-e6a939ed] {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2398,22 +2398,22 @@ to { transform: rotate(360deg);
   min-height: 0;
   flex-shrink: 0;
 }
-.description-state.error[data-v-50784163] {
+.description-state.error[data-v-e6a939ed] {
   opacity: 0.7;
   color: var(--lm-danger-text);
 }
 
 /* ── Description content ── */
-.description-content[data-v-50784163] {
+.description-content[data-v-e6a939ed] {
   min-height: 0;
 }
-.description-section[data-v-50784163] {
+.description-section[data-v-e6a939ed] {
   margin-bottom: 14px;
 }
-.description-section[data-v-50784163]:last-child {
+.description-section[data-v-e6a939ed]:last-child {
   margin-bottom: 0;
 }
-.description-text[data-v-50784163] {
+.description-text[data-v-e6a939ed] {
   padding: 8px 0;
   font-size: 12px;
   line-height: 1.5;
@@ -2425,41 +2425,41 @@ to { transform: rotate(360deg);
   user-select: text;
   -webkit-user-select: text;
 }
-.description-text[data-v-50784163] p {
+.description-text[data-v-e6a939ed] p {
   margin: 0 0 8px 0;
 }
-.description-text[data-v-50784163] p:last-child {
+.description-text[data-v-e6a939ed] p:last-child {
   margin-bottom: 0;
 }
-.description-text[data-v-50784163] a {
+.description-text[data-v-e6a939ed] a {
   color: var(--lm-accent);
 }
-.description-text[data-v-50784163] ul,
-.description-text[data-v-50784163] ol {
+.description-text[data-v-e6a939ed] ul,
+.description-text[data-v-e6a939ed] ol {
   padding-left: 20px;
   margin: 4px 0;
 }
-.description-text[data-v-50784163] h1,
-.description-text[data-v-50784163] h2,
-.description-text[data-v-50784163] h3 {
+.description-text[data-v-e6a939ed] h1,
+.description-text[data-v-e6a939ed] h2,
+.description-text[data-v-e6a939ed] h3 {
   font-size: 13px;
   margin: 10px 0 4px 0;
   font-weight: 600;
   opacity: 0.95;
 }
-.description-text[data-v-50784163] code {
+.description-text[data-v-e6a939ed] code {
   background: var(--lm-surface-hover);
   padding: 1px 4px;
   border-radius: 3px;
   font-size: 11px;
 }
-.description-text[data-v-50784163] img {
+.description-text[data-v-e6a939ed] img {
   max-width: 100%;
   border-radius: 4px;
 }
 
 /* ── Placeholder (shared) ── */
-.placeholder[data-v-50784163] {
+.placeholder[data-v-e6a939ed] {
   font-style: italic;
   color: var(--lm-fg-subtle);
   text-align: center;
@@ -2468,10 +2468,10 @@ to { transform: rotate(360deg);
 }
 
 /* ── Spinner (Font Awesome) ── */
-.fa-spinner[data-v-50784163] {
-  animation: fa-spin-50784163 1s linear infinite;
+.fa-spinner[data-v-e6a939ed] {
+  animation: fa-spin-e6a939ed 1s linear infinite;
 }
-@keyframes fa-spin-50784163 {
+@keyframes fa-spin-e6a939ed {
 0% { transform: rotate(0deg);
 }
 100% { transform: rotate(360deg);
@@ -15428,6 +15428,47 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
   }
 });
 const AutocompleteTextWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-ba49c841"]]);
+function sanitizeDescriptionHtml(value) {
+  const documentNode = new DOMParser().parseFromString(String(value || ""), "text/html");
+  documentNode.querySelectorAll("script, style, iframe, object, embed, link, meta, base, form, input, button, svg, math, noscript, template, xmp, noembed, noframes, plaintext").forEach((element) => element.remove());
+  documentNode.querySelectorAll("*").forEach((element) => {
+    for (const attribute of [...element.attributes]) {
+      const name = attribute.name.toLowerCase();
+      if (name.startsWith("on")) {
+        element.removeAttribute(attribute.name);
+        continue;
+      }
+      if (name === "style") {
+        const color = element.style.color;
+        const backgroundColor = element.style.backgroundColor;
+        element.removeAttribute(attribute.name);
+        if (color) element.style.color = color;
+        if (backgroundColor) element.style.backgroundColor = backgroundColor;
+        continue;
+      }
+      if (name === "srcset" || name === "poster" || name === "background") {
+        element.removeAttribute(attribute.name);
+        continue;
+      }
+      if (name !== "href" && name !== "src") continue;
+      const url = attribute.value.trim();
+      let safe = name === "src" ? /^https?:/i.test(url) : /^(https?:|mailto:)/i.test(url) || /^(#|\/(?!\/)|\.{1,2}\/)/.test(url);
+      if (name === "src" && safe) {
+        try {
+          safe = !/^\/api\/lm(?:\/|$)/.test(new URL(url).pathname);
+        } catch {
+          safe = false;
+        }
+      }
+      if (!safe) element.removeAttribute(attribute.name);
+    }
+    if (element.tagName === "A") {
+      element.setAttribute("target", "_blank");
+      element.setAttribute("rel", "noopener noreferrer nofollow");
+    }
+  });
+  return documentNode.body.innerHTML;
+}
 const _hoisted_1 = { class: "lora-info-tabs" };
 const _hoisted_2 = { class: "tab-content notes-tab" };
 const _hoisted_3 = { class: "info-field" };
@@ -15737,14 +15778,14 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
                 _cache[10] || (_cache[10] = createBaseVNode("label", { class: "info-label" }, "About this version", -1)),
                 createBaseVNode("div", {
                   class: "description-text",
-                  innerHTML: versionDescription.value
+                  innerHTML: unref(sanitizeDescriptionHtml)(versionDescription.value)
                 }, null, 8, _hoisted_14)
               ])) : createCommentVNode("", true),
               modelDescription.value ? (openBlock(), createElementBlock("div", _hoisted_15, [
                 _cache[11] || (_cache[11] = createBaseVNode("label", { class: "info-label" }, "Model Description", -1)),
                 createBaseVNode("div", {
                   class: "description-text",
-                  innerHTML: modelDescription.value
+                  innerHTML: unref(sanitizeDescriptionHtml)(modelDescription.value)
                 }, null, 8, _hoisted_16)
               ])) : createCommentVNode("", true)
             ]))
@@ -15756,7 +15797,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const LoraInfoWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-50784163"]]);
+const LoraInfoWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-e6a939ed"]]);
 function createVueWidgetCleanup(vueApp, onCleanup) {
   let didUnmount = false;
   return () => {

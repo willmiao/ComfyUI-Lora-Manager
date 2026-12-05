@@ -86,6 +86,22 @@ def patch_other_models_availability(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_get_settings_masks_proxy_password(
+    monkeypatch, patch_other_models_availability
+):
+    monkeypatch.delenv("LORA_MANAGER_STANDALONE", raising=False)
+    handler = make_get_handler({"proxy_password": "secret", "proxy_host": "proxy"})
+
+    response = await handler.get_settings(FakeRequest())
+    settings = json_payload(response)["settings"]
+
+    assert response.status == 200
+    assert "proxy_password" not in settings
+    assert settings["proxy_password_set"] is True
+    assert settings["proxy_host"] == "proxy"
+
+
+@pytest.mark.asyncio
 async def test_get_settings_plugin_mode_hides_folder_paths(
     monkeypatch, patch_other_models_availability
 ):

@@ -44,6 +44,11 @@ def _sidecar_path(model_path) -> str:
     return f"{os.path.splitext(str(model_path))[0]}.metadata.json"
 
 
+@pytest.fixture(autouse=True)
+def configured_download_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_source_handlers.config, "loras_roots", [str(tmp_path)])
+
+
 @pytest.fixture
 def source_env(tmp_path, monkeypatch):
     """Point HF linking at *tmp_path* and stub the scanner cache write."""
@@ -692,8 +697,24 @@ async def test_download_model_source_rejects_unsafe_input(tmp_path, monkeypatch)
             "relative_path must not be absolute",
         ),
         (
+            {"repo": "u/r", "filename": "f.safetensors", "relative_path": "C:/Windows"},
+            "relative_path must not be absolute",
+        ),
+        (
             {"repo": "u/r", "filename": "f.safetensors", "relative_path": "../up"},
             "Invalid relative_path",
+        ),
+        (
+            {"repo": "u/r", "filename": "__init__.py"},
+            "supported model file extension",
+        ),
+        (
+            {
+                "repo": "u/r",
+                "filename": "model.safetensors",
+                "model_root": "../custom_nodes",
+            },
+            "configured model library root",
         ),
     ]
     for extra, expected in cases:

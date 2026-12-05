@@ -36,6 +36,7 @@ from .services.websocket_manager import ws_manager
 from .services.example_images_cleanup_service import ExampleImagesCleanupService
 from .middleware.csp_middleware import relax_csp_for_remote_media
 from .middleware.error_middleware import api_json_error
+from .middleware.request_security import create_plugin_request_security_middleware
 from .utils.gc_utils import freeze_long_lived_objects, schedule_refreeze
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,14 @@ class _SettingsProxy:
 settings = _SettingsProxy()
 
 
+def _get_comfy_bind_hosts() -> str:
+    try:
+        from comfy.cli_args import args
+    except ImportError:
+        return getattr(PromptServer.instance, "address", "127.0.0.1")
+    return getattr(args, "listen", "127.0.0.1")
+
+
 class LoraManager:
     """Main entry point for LoRA Manager plugin"""
 
@@ -84,6 +93,10 @@ class LoraManager:
         # middleware so it catches errors from all other middlewares.
         if api_json_error not in app.middlewares:
             app.middlewares.insert(0, api_json_error)
+
+        app.middlewares.insert(
+            1, create_plugin_request_security_middleware(_get_comfy_bind_hosts)
+        )
 
         if relax_csp_for_remote_media not in app.middlewares:
             # Ensure CSP relaxer executes after ComfyUI's block_external_middleware so it can

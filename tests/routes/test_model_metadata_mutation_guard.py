@@ -20,13 +20,16 @@ class FakeRequest:
         return self._payload
 
 
-def make_handler() -> ModelManagementHandler:
+def make_handler(roots=None) -> ModelManagementHandler:
     metadata_sync = SimpleNamespace(
         save_metadata_updates=AsyncMock(return_value={"tags": ["new"]}),
         load_local_metadata=AsyncMock(return_value={}),
     )
+    scanner = SimpleNamespace(update_single_model_cache=AsyncMock())
+    if roots is not None:
+        scanner.get_model_roots = lambda: roots
     return ModelManagementHandler(
-        service=SimpleNamespace(scanner=SimpleNamespace(update_single_model_cache=AsyncMock())),
+        service=SimpleNamespace(scanner=scanner),
         logger=logging.getLogger(__name__),
         metadata_sync=metadata_sync,
         preview_service=None,
@@ -40,7 +43,7 @@ def make_handler() -> ModelManagementHandler:
 async def test_missing_model_does_not_create_ghost_sidecar(tmp_path, method_name):
     model_path = tmp_path / "old-folder" / "model.safetensors"
     sidecar_path = model_path.with_suffix(".metadata.json")
-    handler = make_handler()
+    handler = make_handler(roots=[str(tmp_path)])
 
     response = await getattr(handler, method_name)(
         FakeRequest({"file_path": str(model_path), "tags": ["new"]})
@@ -56,10 +59,48 @@ async def test_missing_model_does_not_create_ghost_sidecar(tmp_path, method_name
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("method_name", ["save_metadata", "add_tags"])
+async def test_empty_library_roots_fail_closed(tmp_path, method_name):
+    model_path = tmp_path / "model.safetensors"
+    model_path.write_bytes(b"model")
+    handler = make_handler(roots=[])
+
+    response = await getattr(handler, method_name)(
+        FakeRequest({"file_path": str(model_path), "tags": ["new"]})
+    )
+
+    assert response.status == 400
+    assert "no model library directories are configured" in json.loads(response.text)["error"]
+    assert not model_path.with_suffix(".metadata.json").exists()
+    handler._metadata_sync.save_metadata_updates.assert_not_called()
+    handler._tag_update_service.add_tags.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method_name", ["save_metadata", "add_tags"])
+async def test_model_outside_library_is_rejected(tmp_path, method_name):
+    models_root = tmp_path / "models"
+    models_root.mkdir()
+    outside_model = tmp_path / "outside.safetensors"
+    outside_model.write_bytes(b"model")
+    handler = make_handler(roots=[str(models_root)])
+
+    response = await getattr(handler, method_name)(
+        FakeRequest({"file_path": str(outside_model), "tags": ["new"]})
+    )
+
+    assert response.status == 400
+    assert "outside configured library directories" in json.loads(response.text)["error"]
+    assert not outside_model.with_suffix(".metadata.json").exists()
+    handler._metadata_sync.save_metadata_updates.assert_not_called()
+    handler._tag_update_service.add_tags.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method_name", ["save_metadata", "add_tags"])
 async def test_existing_model_can_update_metadata(tmp_path, method_name):
     model_path = tmp_path / "model.safetensors"
     model_path.write_bytes(b"model")
-    handler = make_handler()
+    handler = make_handler(roots=[str(tmp_path)])
 
     response = await getattr(handler, method_name)(
         FakeRequest({"file_path": str(model_path), "tags": ["new"]})
@@ -78,7 +119,7 @@ async def test_existing_model_can_update_metadata(tmp_path, method_name):
 async def test_save_metadata_rejects_invalid_creator(tmp_path):
     model_path = tmp_path / "model.safetensors"
     model_path.write_bytes(b"model")
-    handler = make_handler()
+    handler = make_handler(roots=[str(tmp_path)])
 
     response = await handler.save_metadata(
         FakeRequest(
@@ -100,7 +141,7 @@ async def test_save_metadata_rejects_invalid_creator(tmp_path):
 async def test_save_metadata_normalizes_creator_before_saving(tmp_path):
     model_path = tmp_path / "model.safetensors"
     model_path.write_bytes(b"model")
-    handler = make_handler()
+    handler = make_handler(roots=[str(tmp_path)])
 
     response = await handler.save_metadata(
         FakeRequest(

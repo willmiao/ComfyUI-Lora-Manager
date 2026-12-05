@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Dict
 
 from .errors import RecipeNotFoundError
+from .file_paths import require_recipe_image_path
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,12 @@ class RecipeSharingService:
             raise RecipeNotFoundError("Recipe not found")
 
         image_path = recipe.get("file_path")
-        if not image_path or not os.path.exists(image_path):
+        if not image_path:
+            raise RecipeNotFoundError("Recipe image not found")
+        image_path = require_recipe_image_path(
+            image_path, recipe_scanner.recipes_dir
+        )
+        if not os.path.exists(image_path):
             raise RecipeNotFoundError("Recipe image not found")
 
         ext = os.path.splitext(image_path)[1]

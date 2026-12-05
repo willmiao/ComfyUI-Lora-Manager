@@ -188,7 +188,7 @@ class PostProcessor:
         if not short_desc:
             short_desc = site_description
         if short_desc and is_source_model:
-            self._merge_civitai(updates, metadata, description=short_desc)
+            self._merge_civitai(updates, metadata, description=html.escape(short_desc))
 
         # The version label completes the card the way a CivitAI download does:
         # the UI renders `civitai.name` as the version chip.  It is per file,

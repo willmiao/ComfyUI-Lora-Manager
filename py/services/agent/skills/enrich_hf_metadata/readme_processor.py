@@ -1182,44 +1182,43 @@ def _collect_indented_code(lines: list[str], start: int) -> Tuple[List[str], int
 
 
 def _inline_md(text: str) -> str:
-    """Convert inline markdown within a paragraph/heading.
+    """Convert inline markdown within a paragraph/heading."""
+    text = html_module.escape(text)
 
-    Each pattern independently HTML-escapes its captured content, so no
-    global pre-escape is needed.  This avoids double-escaping issues
-    (e.g. `` `a < b` `` → ``<code>a &lt; b</code>``, not ``&amp;lt;``).
-    """
     # Image: ![alt](url) → alt text
     text = re.sub(
         r"!\[([^\]]*)\]\([^)]+\)",
-        lambda m: html_module.escape(m.group(1) or ""),
+        lambda m: m.group(1) or "",
         text,
     )
 
+    def render_link(match: re.Match[str]) -> str:
+        label, url = match.group(1), match.group(2)
+        if not re.match(r"^(?:https?:|mailto:|#|/(?!/)|\.{1,2}/)", url, re.IGNORECASE):
+            return label
+        return f'<a href="{url}">{label}</a>'
+
     # Link: [text](url) → <a href="url">text</a>
-    text = re.sub(
-        r"\[([^\]]+)\]\(([^)]+)\)",
-        lambda m: f'<a href="{html_module.escape(m.group(2))}">{html_module.escape(m.group(1))}</a>',
-        text,
-    )
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", render_link, text)
 
     text = re.sub(
         r"\*\*(.+?)\*\*",
-        lambda m: f"<strong>{html_module.escape(m.group(1))}</strong>",
+        lambda m: f"<strong>{m.group(1)}</strong>",
         text,
     )
     text = re.sub(
         r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)",
-        lambda m: f"<em>{html_module.escape(m.group(1))}</em>",
+        lambda m: f"<em>{m.group(1)}</em>",
         text,
     )
     text = re.sub(
         r"`([^`]+)`",
-        lambda m: f"<code>{html_module.escape(m.group(1))}</code>",
+        lambda m: f"<code>{m.group(1)}</code>",
         text,
     )
     text = re.sub(
         r"~~(.+?)~~",
-        lambda m: f"<s>{html_module.escape(m.group(1))}</s>",
+        lambda m: f"<s>{m.group(1)}</s>",
         text,
     )
     return text

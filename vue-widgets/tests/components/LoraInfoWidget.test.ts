@@ -151,6 +151,39 @@ describe('LoraInfoWidget', () => {
       expect(wrapper.html()).toContain('Model desc')
     })
 
+    it('sanitizes remote descriptions before rendering HTML', async () => {
+      const fetchApi = createMockFetchApi({
+        response: {
+          success: true,
+          metadata: {
+            description: '<p>Version<img src="https://example.com/x.png" onerror="alert(1)"><a href="javascript:alert(2)">bad</a></p>',
+            model: { description: '<p>Model<strong>safe</strong><script>alert(3)</script></p>' },
+          },
+        },
+      })
+      const widget = createMockWidget()
+      const wrapper = shallowMount(LoraInfoWidget, {
+        props: {
+          widget,
+          node: { id: 1 },
+          api: { fetchApi },
+          app: { extensionManager: { toast: createMockToast() } },
+        },
+      })
+
+      widget._setLoraInfo!({ name: 'test.safetensors', notes: '', filePath: '/path/test.safetensors' })
+      await nextTick()
+      await wrapper.findAll('.lora-info-tab-input')[1].setValue('description')
+      await nextTick()
+      await nextTick()
+
+      const description = wrapper.find('.description-tab')
+      expect(description.find('strong').text()).toBe('safe')
+      expect(description.find('script').exists()).toBe(false)
+      expect(description.find('img').attributes('onerror')).toBeUndefined()
+      expect(description.find('a').attributes('href')).toBeUndefined()
+    })
+
     it('shows loading state while fetching', async () => {
       // Use a never-resolving promise to simulate loading
       const fetchApi = vi.fn().mockReturnValue(new Promise(() => {}))

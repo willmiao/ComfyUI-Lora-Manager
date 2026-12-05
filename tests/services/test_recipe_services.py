@@ -22,6 +22,15 @@ from py.recipes.parsers.civitai_image import CivitaiApiMetadataParser
 from py.utils.exif_utils import ExifUtils
 
 
+@pytest.fixture(autouse=True)
+def allow_test_preview_paths(tmp_path, monkeypatch):
+    root = os.path.abspath(tmp_path)
+    monkeypatch.setattr(
+        "py.services.recipes.analysis_service.config.is_preview_path_allowed",
+        lambda path: os.path.abspath(path).startswith(root + os.sep),
+    )
+
+
 class DummyExifUtils:
     def __init__(self):
         self.appended = None
@@ -67,6 +76,36 @@ class DummyExifUtils:
             "workflow": self.workflow_value,
             "comment": None,
         }
+
+
+@pytest.mark.asyncio
+async def test_analyze_local_image_rejects_path_outside_preview_roots(tmp_path):
+    outside = tmp_path.parent / "outside.txt"
+    outside.write_text("secret", encoding="utf-8")
+    service = _make_analysis_service(
+        SimpleNamespace(create_parser=lambda metadata: None), DummyExifUtils()
+    )
+
+    with pytest.raises(RecipeValidationError, match="outside allowed directories"):
+        await service.analyze_local_image(
+            file_path=str(outside), recipe_scanner=SimpleNamespace()
+        )
+
+
+@pytest.mark.asyncio
+async def test_analyze_local_image_does_not_echo_non_media_file(tmp_path):
+    path = tmp_path / "not-an-image.png"
+    path.write_text("sensitive text", encoding="utf-8")
+    service = _make_analysis_service(
+        SimpleNamespace(create_parser=lambda metadata: None), DummyExifUtils()
+    )
+
+    result = await service.analyze_local_image(
+        file_path=str(path), recipe_scanner=SimpleNamespace()
+    )
+
+    assert result.payload["error"] == "No metadata found in this image"
+    assert "image_base64" not in result.payload
 
 
 @pytest.mark.asyncio
@@ -249,7 +288,7 @@ async def test_analyze_remote_image_download_failure_cleans_temp(tmp_path, monke
 
     async def downloader_factory():
         class Downloader:
-            async def download_file(self, url, path, use_auth=False):
+            async def download_public_file(self, url, path):
                 return False, "failure"
 
         return Downloader()
@@ -1231,6 +1270,33 @@ async def test_update_recipe_accepts_gen_params() -> None:
 
 
 @pytest.mark.asyncio
+async def test_update_recipe_drops_unallowed_fields() -> None:
+    class DummyScanner:
+        def __init__(self):
+            self.calls = []
+
+        async def update_recipe_metadata(self, recipe_id: str, updates: dict[str, object]):
+            self.calls.append((recipe_id, updates))
+            return True
+
+    scanner = DummyScanner()
+    service = RecipePersistenceService(
+        exif_utils=DummyExifUtils(),
+        card_preview_width=512,
+        logger=logging.getLogger("test"),
+    )
+
+    result = await service.update_recipe(
+        recipe_scanner=scanner,
+        recipe_id="recipe-1",
+        updates={"title": "safe", "file_path": "/outside/secret.txt"},
+    )
+
+    assert scanner.calls == [("recipe-1", {"title": "safe"})]
+    assert result.payload["updates"] == {"title": "safe"}
+
+
+@pytest.mark.asyncio
 async def test_update_recipe_rejects_non_object_gen_params() -> None:
     service = RecipePersistenceService(
         exif_utils=DummyExifUtils(),
@@ -1258,8 +1324,8 @@ async def test_analyze_remote_video(tmp_path):
 
     async def downloader_factory():
         class Downloader:
-            async def download_file(self, url, path, use_auth=False):
-                Path(path).write_bytes(b"video-content")
+            async def download_public_file(self, url, path):
+                Path(path).write_bytes(b"\x00\x00\x00\x18ftypisom" + b"\x00" * 16)
                 return True, "success"
 
         return Downloader()
@@ -1311,7 +1377,7 @@ async def test_analyze_remote_image_supports_civitai_red():
 
     async def downloader_factory():
         class Downloader:
-            async def download_file(self, url, path, use_auth=False):
+            async def download_public_file(self, url, path):
                 Path(path).write_bytes(b"fake-image")
                 return True, "success"
 
@@ -1382,7 +1448,7 @@ async def test_analyze_remote_image_returns_workflow_from_original_rendition():
 
     async def downloader_factory():
         class Downloader:
-            async def download_file(self, url, path, use_auth=False):
+            async def download_public_file(self, url, path):
                 downloaded.append(url)
                 Path(path).write_bytes(b"fake-image")
                 return True, "success"
@@ -2016,7 +2082,7 @@ async def test_analyze_remote_image_meta_null_keeps_exif_loras(tmp_path, monkeyp
             return A1111_METADATA
 
     class FakeDownloader:
-        async def download_file(self, url, path, use_auth=False):
+        async def download_public_file(self, url, path):
             with open(path, "wb") as fh:
                 fh.write(b"fake-image")
             return True, None

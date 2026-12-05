@@ -23,6 +23,7 @@ import { parsePresets, renderPresetTags } from './PresetTags.js';
 import { initVersionsTab } from './ModelVersionsTab.js';
 import { loadRecipesForModel } from './RecipeTab.js';
 import { translate } from '../../utils/i18nHelpers.js';
+import { sanitizeDescriptionHtml } from '../../utils/descriptionHtml.js';
 import { syncWildcardCardState } from '../../utils/wildcardCardState.js';
 import { renderSamplingPresetSection, setupSamplingPresetSection } from './SamplingPresetSection.js';
 import { createSelectDropdown } from './SelectDropdown.js';
@@ -946,7 +947,7 @@ export async function showModelModal(model, modelType, options = {}) {
                         <div class="info-item">
                             <label>${translate('modals.model.metadata.version', {}, 'Version')}</label>
                             <div class="version-name-wrapper">
-                                <span class="version-name-content">${modelWithFullData.civitai?.name || 'N/A'}</span>
+                                <span class="version-name-content">${escapeHtml(modelWithFullData.civitai?.name || 'N/A')}</span>
                                 <button class="edit-version-name-btn" title="${translate('modals.model.actions.editVersionName', {}, 'Edit version name')}">
                                     <i class="fas fa-pencil-alt"></i>
                                 </button>
@@ -955,7 +956,7 @@ export async function showModelModal(model, modelType, options = {}) {
                         <div class="info-item">
                             <label>${translate('modals.model.metadata.fileName', {}, 'File Name')}</label>
                             <div class="file-name-wrapper">
-                                <span id="file-name" class="file-name-content">${modelWithFullData.file_name || 'N/A'}</span>
+                                <span id="file-name" class="file-name-content">${escapeHtml(modelWithFullData.file_name || 'N/A')}</span>
                                 <button class="edit-file-name-btn" title="${translate('modals.model.actions.editFileName', {}, 'Edit file name')}">
                                     <i class="fas fa-pencil-alt"></i>
                                 </button>
@@ -978,7 +979,7 @@ export async function showModelModal(model, modelType, options = {}) {
                             <div class="base-wrapper">
                                 <label>${translate('modals.model.metadata.baseModel', {}, 'Base Model')}</label>
                                 <div class="base-model-display">
-                                    <span class="base-model-content">${modelWithFullData.base_model || translate('modals.model.metadata.unknown', {}, 'Unknown')}</span>
+                                    <span class="base-model-content">${escapeHtml(modelWithFullData.base_model || translate('modals.model.metadata.unknown', {}, 'Unknown'))}</span>
                                     <button class="edit-base-model-btn" title="${translate('modals.model.actions.editBaseModel', {}, 'Edit base model')}">
                                         <i class="fas fa-pencil-alt"></i>
                                     </button>
@@ -999,17 +1000,17 @@ export async function showModelModal(model, modelType, options = {}) {
                                 </button>
                             </div>
                             <div class="editable-field">
-                                <div class="notes-content" contenteditable="true" spellcheck="false">${modelWithFullData.notes || translate('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...')}</div>
+                                <div class="notes-content" contenteditable="true" spellcheck="false">${escapeHtml(modelWithFullData.notes || translate('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...'))}</div>
                             </div>
                         </div>
                         <div class="info-item full-width">
                             <label>${translate('modals.model.metadata.aboutThisVersion', {}, 'About this version')}</label>
-                            <div class="description-text">${modelWithFullData.civitai?.description || 'N/A'}</div>
+                            <div class="description-text">${sanitizeDescriptionHtml(modelWithFullData.civitai?.description || 'N/A')}</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="showcase-section" data-model-hash="${modelWithFullData.sha256 || ''}" data-model-name="${escapeAttribute(modelWithFullData.file_name || modelWithFullData.model_name || '')}" data-model-type="${modelType}" data-filepath="${escapedFilePathAttr}">
+                <div class="showcase-section" data-model-hash="${escapeAttribute(modelWithFullData.sha256 || '')}" data-model-name="${escapeAttribute(modelWithFullData.file_name || modelWithFullData.model_name || '')}" data-model-type="${modelType}" data-filepath="${escapedFilePathAttr}">
                     <div class="showcase-tabs">
                         ${tabsContent}
                     </div>

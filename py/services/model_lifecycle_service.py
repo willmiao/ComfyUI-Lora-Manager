@@ -101,8 +101,8 @@ def _require_path_in_library_roots(file_path: str, scanner, *, label: str = "pat
 
     Uses ``os.path.abspath()`` (NOT ``realpath``) to resolve ``..`` and ``.``
     while preserving symlinks — this keeps the check in business-path space.
-    Skips when the scanner does not expose ``get_model_roots`` or the list
-    is empty.
+    Raises when the scanner cannot provide any configured roots: an empty
+    allowlist must never make every path valid.
     """
 
     roots = None
@@ -112,14 +112,19 @@ def _require_path_in_library_roots(file_path: str, scanner, *, label: str = "pat
         except NotImplementedError:
             roots = None
     if not roots:
-        return
+        raise ValueError(
+            f"{label} '{file_path}' cannot be validated because no model library directories are configured"
+        )
 
-    resolved = os.path.abspath(os.path.normpath(file_path))
+    resolved = os.path.normcase(os.path.abspath(os.path.normpath(file_path)))
 
     for root in roots:
-        root_resolved = os.path.abspath(os.path.normpath(root))
-        if resolved == root_resolved or resolved.startswith(root_resolved + os.sep):
-            return
+        root_resolved = os.path.normcase(os.path.abspath(os.path.normpath(root)))
+        try:
+            if os.path.commonpath((resolved, root_resolved)) == root_resolved:
+                return
+        except ValueError:
+            continue
 
     raise ValueError(
         f"{label} '{file_path}' is outside configured library directories"

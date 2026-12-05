@@ -9,6 +9,8 @@ import tempfile
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
+from ...config import config
+from ...utils.exif_utils import ExifUtils
 from ...utils.utils import calculate_recipe_fingerprint
 from ...utils.civitai_utils import extract_civitai_image_id, rewrite_preview_url
 from ...recipes.enrichment import RecipeEnricher
@@ -41,6 +43,7 @@ class RecipeAnalysisService:
         metadata_processor_cls: Optional[type] = None,
         metadata_registry_cls: Optional[type] = None,
         standalone_mode: bool = False,
+        preview_path_validator: Optional[Callable[[str], bool]] = None,
         logger,
     ) -> None:
         self._exif_utils = exif_utils
@@ -50,6 +53,7 @@ class RecipeAnalysisService:
         self._metadata_processor_cls = metadata_processor_cls
         self._metadata_registry_cls = metadata_registry_cls
         self._standalone_mode = standalone_mode
+        self._preview_path_validator = preview_path_validator or config.is_preview_path_allowed
         self._logger = logger
 
     async def analyze_uploaded_image(
@@ -391,6 +395,8 @@ class RecipeAnalysisService:
             raise RecipeValidationError("No file path provided")
 
         normalized_path = os.path.normpath(file_path.strip('"').strip("'"))
+        if not self._preview_path_validator(normalized_path):
+            raise RecipeValidationError("Local image path is outside allowed directories")
         if not os.path.isfile(normalized_path):
             raise RecipeNotFoundError("File not found")
 
@@ -509,7 +515,9 @@ class RecipeAnalysisService:
                 error_msg = "No parser found for this image"
             payload: dict[str, Any] = {"error": error_msg, "loras": []}
             if include_image_base64 and image_path:
-                payload["image_base64"] = self._encode_file(image_path)
+                image_base64 = self._encode_media_file(image_path)
+                if image_base64 is not None:
+                    payload["image_base64"] = image_base64
             payload["is_video"] = is_video
             payload["extension"] = extension
             return AnalysisResult(payload)
@@ -534,7 +542,9 @@ class RecipeAnalysisService:
         result["parser"] = parser.__class__.__name__
 
         if include_image_base64 and image_path:
-            result["image_base64"] = self._encode_file(image_path)
+            image_base64 = self._encode_media_file(image_path)
+            if image_base64 is not None:
+                result["image_base64"] = image_base64
 
         result["is_video"] = is_video
         result["extension"] = extension
@@ -556,7 +566,7 @@ class RecipeAnalysisService:
 
     async def _download_image(self, url: str, temp_path: str) -> None:
         downloader = await self._downloader_factory()
-        success, result = await downloader.download_file(url, temp_path, use_auth=False)
+        success, result = await downloader.download_public_file(url, temp_path)
         if not success:
             raise RecipeDownloadError(f"Failed to download image from URL: {result}")
 
@@ -585,7 +595,9 @@ class RecipeAnalysisService:
             "loras": [],
         }
         if os.path.exists(path):
-            payload["image_base64"] = self._encode_file(path)
+            image_base64 = self._encode_media_file(path)
+            if image_base64 is not None:
+                payload["image_base64"] = image_base64
         return AnalysisResult(payload)
 
     def _write_temp_file(self, data: bytes) -> str:
@@ -603,6 +615,29 @@ class RecipeAnalysisService:
                 os.unlink(path)
             except Exception as exc:  # pragma: no cover - defensive logging
                 self._logger.error("Error deleting temporary file: %s", exc)
+
+    def _encode_media_file(self, path: str) -> Optional[str]:
+        if not self._is_supported_media_file(path):
+            return None
+        return self._encode_file(path)
+
+    @staticmethod
+    def _is_supported_media_file(path: str) -> bool:
+        try:
+            with open(path, "rb") as media_file:
+                header = media_file.read(64)
+        except OSError:
+            return False
+
+        if header.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"\xff\x0a")):
+            return True
+        if len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+            return True
+        if len(header) >= 12 and header[4:8] == b"ftyp":
+            return True
+        if header.startswith(b"\x1a\x45\xdf\xa3"):
+            return True
+        return ExifUtils._is_jxl_container(header) or ExifUtils._is_avif_container(header)
 
     def _encode_file(self, path: str) -> str:
         with open(path, "rb") as image_file:

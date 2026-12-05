@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import aiohttp
 import pytest
 
 from py.services.aria2_downloader import (
@@ -606,6 +607,43 @@ async def test_resolve_authenticated_redirect_url_returns_location(monkeypatch):
     )
 
     assert result == "https://signed.example.com/file.safetensors"
+
+
+@pytest.mark.asyncio
+async def test_resolve_authenticated_redirect_url_redacts_proxy_credentials(monkeypatch):
+    downloader = Aria2Downloader()
+
+    class FakeSession:
+        def get(self, _url, headers=None, allow_redirects=False, proxy=None):
+            raise aiohttp.ClientError(
+                "url='http://u:FAKE-PROXY-PW@127.0.0.1:8080'"
+            )
+
+    class FakeDownloader:
+        default_headers = {}
+        proxy_url = "http://u:FAKE-PROXY-PW@127.0.0.1:8080"
+
+        @property
+        def session(self):
+            async def _session():
+                return FakeSession()
+
+            return _session()
+
+    monkeypatch.setattr(
+        "py.services.aria2_downloader.get_downloader",
+        AsyncMock(return_value=FakeDownloader()),
+    )
+
+    with pytest.raises(Aria2Error) as exc_info:
+        await downloader._resolve_authenticated_redirect_url(
+            "https://civitai.com/api/download/models/123",
+            {"Authorization": "Bearer FAKE-CIVITAI-KEY"},
+        )
+
+    message = str(exc_info.value)
+    assert "FAKE-PROXY-PW" not in message
+    assert "http://***@127.0.0.1:8080" in message
 
 
 @pytest.mark.asyncio

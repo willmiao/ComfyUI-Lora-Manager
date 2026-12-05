@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS_BASE = Object.freeze({
     proxy_port: '',
     proxy_username: '',
     proxy_password: '',
+    proxy_password_set: false,
     default_lora_root: '',
     default_checkpoint_root: '',
     default_embedding_root: '',

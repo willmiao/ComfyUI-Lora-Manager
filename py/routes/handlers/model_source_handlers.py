@@ -37,6 +37,7 @@ from ...services.model_sources import (
 from ...services.settings_manager import get_settings_manager
 from ...services.service_registry import ServiceRegistry
 from ...services.websocket_manager import ws_manager
+from ...utils.constants import MODEL_FILE_EXTENSIONS
 from ...utils.metadata_manager import MetadataManager
 from ...utils.models import (
     LoraMetadata,
@@ -49,6 +50,39 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_MODEL_CLASS = LoraMetadata
 _DEFAULT_SCANNER_GETTER = "get_lora_scanner"
+
+
+def _configured_model_roots() -> tuple[str, ...]:
+    groups = (
+        (config.loras_roots or []) + (config.extra_loras_roots or []),
+        (config.checkpoints_roots or []) + (config.extra_checkpoints_roots or []),
+        (config.unet_roots or []) + (config.extra_unet_roots or []),
+        (config.embeddings_roots or []) + (config.extra_embeddings_roots or []),
+        config.other_roots or [],
+    )
+    return tuple(path for group in groups for path in group)
+
+
+def _resolve_model_root(model_root: str) -> str:
+    if not model_root:
+        raise ValueError("model_root is required")
+
+    if os.path.isabs(model_root):
+        base_dir = os.path.abspath(os.path.normpath(model_root))
+    else:
+        base_dir = os.path.abspath(
+            os.path.normpath(os.path.join(os.getcwd(), "models", model_root))
+        )
+
+    supplied = os.path.normcase(os.path.normpath(model_root))
+    resolved = os.path.normcase(base_dir)
+    for root in _configured_model_roots():
+        configured = os.path.normcase(os.path.normpath(root))
+        configured_absolute = os.path.normcase(os.path.abspath(os.path.normpath(root)))
+        if supplied == configured or resolved == configured_absolute:
+            return base_dir
+
+    raise ValueError("model_root must be a configured model library root")
 
 
 def _infer_model_type(model_root: str) -> tuple[Any, str]:
@@ -499,22 +533,24 @@ class ModelSourceHandler:
 
         # Validate relative_path — must not be absolute or escape base directory
         if relative_path:
-            if os.path.isabs(relative_path):
+            has_drive = (
+                len(relative_path) >= 2
+                and relative_path[0].isalpha()
+                and relative_path[1] == ":"
+            )
+            if (
+                os.path.isabs(relative_path)
+                or relative_path.startswith(("/", "\\"))
+                or has_drive
+            ):
                 return web.json_response({"error": "relative_path must not be absolute"}, status=400)
             if ".." in relative_path.split("/") or "\\" in relative_path:
                 return web.json_response({"error": "Invalid relative_path"}, status=400)
 
-        # Use model_root directly as the base directory — same approach as
-        # CivitAI's download path (download_manager.py).  No realpath, no
-        # allowed-roots validation, no path-traversal check; those are
-        # unnecessary when the frontend sends the path from its own dropdown
-        # (populated from scanner roots).  Using the "business path" directly
-        # keeps dest_path consistent with scanner roots so that later folder
-        # derivation (in _save_source_metadata) works correctly.
-        if os.path.isabs(model_root):
-            base_dir = os.path.normpath(model_root)
-        else:
-            base_dir = os.path.normpath(os.path.join(os.getcwd(), "models", model_root))
+        try:
+            base_dir = _resolve_model_root(model_root)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
 
         if use_default_paths:
             target_dir = os.path.join(base_dir, *source.default_subdir_parts(repo))
@@ -526,9 +562,26 @@ class ModelSourceHandler:
         # Strip the repository sub-directory — "diffusion_models/xxx.safetensors"
         # is a repository convention, not meaningful for local storage.
         file_base = os.path.basename(filename)
+        if os.path.splitext(file_base)[1].lower() not in MODEL_FILE_EXTENSIONS:
+            return web.json_response(
+                {"error": "filename must have a supported model file extension"},
+                status=400,
+            )
+
+        dest_path = os.path.abspath(os.path.join(target_dir, file_base))
+        normalized_base = os.path.normcase(base_dir)
+        normalized_dest = os.path.normcase(dest_path)
+        try:
+            inside_root = os.path.commonpath((normalized_dest, normalized_base)) == normalized_base
+        except ValueError:
+            inside_root = False
+        if not inside_root:
+            return web.json_response(
+                {"error": "Download destination must stay inside model_root"},
+                status=400,
+            )
 
         os.makedirs(target_dir, exist_ok=True)
-        dest_path = os.path.join(target_dir, file_base)
 
         # Built per request: sites that redirect to a CDN hand out a
         # time-limited token in the redirect, so the URL must never be cached.
