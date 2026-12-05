@@ -157,12 +157,13 @@ def test_enumerate_model_artifacts_centralized(
 
 
 class _RecordingScanner:
-    def __init__(self):
+    def __init__(self, root: Path):
         self.calls: List[tuple] = []
         self.model_type = "lora"
+        self._root = root
 
     def get_model_roots(self):
-        return [os.path.abspath(os.sep)]
+        return [str(self._root)]
 
     async def update_single_model_cache(self, old_path, new_path, metadata):
         self.calls.append((old_path, new_path, metadata))
@@ -187,7 +188,7 @@ async def test_rename_model_centralized(library_root: Path, centralized: Path):
     _write_sidecar(mirror, "model", file_path=model, preview_name="model.preview.webp")
 
     service = ModelLifecycleService(
-        scanner=_RecordingScanner(),
+        scanner=_RecordingScanner(library_root),
         metadata_manager=_PassthroughMetadataManager(),
         metadata_loader=_json_metadata_loader,
     )

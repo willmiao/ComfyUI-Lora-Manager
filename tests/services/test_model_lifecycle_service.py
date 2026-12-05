@@ -204,16 +204,17 @@ class DummyHashIndex:
 
 
 class VersionAwareScanner:
-    def __init__(self, raw_data, model_type="lora"):
+    def __init__(self, raw_data, model_type="lora", root: Path | None = None):
         self.model_type = model_type
         self.cache = DummyCache(raw_data)
         self._hash_index = DummyHashIndex()
+        self._root = root
 
     async def get_cached_data(self):
         return self.cache
 
     def get_model_roots(self):
-        return [os.path.abspath(os.sep)]
+        return [str(self._root)] if self._root is not None else []
 
     async def get_model_versions_by_id(self, model_id):
         collected = []
@@ -252,12 +253,13 @@ class DummyUpdateService:
 
 
 class DummyScanner:
-    def __init__(self):
+    def __init__(self, root: Path | None = None):
         self.calls = []
         self.model_type = "checkpoint"
+        self._root = root
 
     def get_model_roots(self):
-        return [os.path.abspath(os.sep)]
+        return [str(self._root)] if self._root is not None else []
 
     async def update_single_model_cache(self, old_path, new_path, metadata):
         self.calls.append((old_path, new_path, metadata))
@@ -295,7 +297,7 @@ async def test_rename_model_preserves_compound_extensions(tmp_path: Path):
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
 
-    scanner = DummyScanner()
+    scanner = DummyScanner(tmp_path)
     metadata_manager = PassthroughMetadataManager()
     service = ModelLifecycleService(
         scanner=scanner,
@@ -350,7 +352,7 @@ async def test_delete_model_updates_update_service(tmp_path: Path):
         },
     ]
 
-    scanner = VersionAwareScanner(raw_data)
+    scanner = VersionAwareScanner(raw_data, root=tmp_path)
     metadata_manager = DummyMetadataManager({"civitai": {"modelId": 42, "id": 1001}})
 
     async def metadata_loader(path: str):
@@ -395,7 +397,7 @@ async def test_rename_model_preserves_extension(tmp_path: Path):
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
 
-    scanner = DummyScanner()
+    scanner = DummyScanner(tmp_path)
     metadata_manager = PassthroughMetadataManager()
     service = ModelLifecycleService(
         scanner=scanner,
@@ -451,7 +453,7 @@ async def test_rename_model_records_original_file_name(tmp_path: Path):
             return json.load(handle)
 
     service = ModelLifecycleService(
-        scanner=DummyScanner(),
+        scanner=DummyScanner(tmp_path),
         metadata_manager=PassthroughMetadataManager(),
         metadata_loader=metadata_loader,
     )
@@ -497,7 +499,7 @@ async def test_rename_model_with_dotted_basename(tmp_path: Path):
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
 
-    scanner = DummyScanner()
+    scanner = DummyScanner(tmp_path)
     metadata_manager = PassthroughMetadataManager()
     service = ModelLifecycleService(
         scanner=scanner,
@@ -525,7 +527,7 @@ async def test_rename_model_with_dotted_basename(tmp_path: Path):
     assert saved_metadata["file_path"].endswith(f"{new_name}{old_extension}")
 
 @pytest.mark.asyncio
-async def test_delete_model_removes_gguf_file(tmp_path: Path):
+async def test_delete_model_removes_gguf_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     model_path = tmp_path / "model.gguf"
     model_path.write_bytes(b"content")
 
@@ -542,7 +544,7 @@ async def test_delete_model_removes_gguf_file(tmp_path: Path):
         }
     ]
 
-    scanner = VersionAwareScanner(raw_data)
+    scanner = VersionAwareScanner(raw_data, root=tmp_path)
     metadata_manager = DummyMetadataManager({"civitai": {"modelId": 1, "id": 10}})
 
     async def metadata_loader(path: str):
@@ -552,6 +554,20 @@ async def test_delete_model_removes_gguf_file(tmp_path: Path):
         scanner=scanner,
         metadata_manager=metadata_manager,
         metadata_loader=metadata_loader,
+    )
+
+    # Undo staging is covered by its own tests; force the hard-delete fallback
+    # so this test keeps asserting the returned deleted-file list.
+    class _NoStagePendingDelete:
+        async def stage_model_delete(self, **_kwargs):
+            return None
+
+    async def _no_stage_service():
+        return _NoStagePendingDelete()
+
+    monkeypatch.setattr(
+        "py.services.model_lifecycle_service.get_pending_delete_service",
+        _no_stage_service,
     )
 
     result = await service.delete_model(model_path.as_posix())
@@ -599,7 +615,7 @@ async def test_exclude_model_marks_as_excluded(tmp_path: Path):
             return self.cache
 
         def get_model_roots(self):
-            return [os.path.abspath(os.sep)]
+            return [str(tmp_path)]
 
     scanner = ExcludeTestScanner(raw_data)
 
@@ -655,7 +671,7 @@ async def test_exclude_model_updates_tag_counts(tmp_path: Path):
             return self.cache
 
         def get_model_roots(self):
-            return [os.path.abspath(os.sep)]
+            return [str(tmp_path)]
 
     scanner = TagCountScanner(raw_data)
 
@@ -718,7 +734,7 @@ async def test_unexclude_model_restores_cache_entry(tmp_path: Path):
             self.updated = []
 
         def get_model_roots(self):
-            return [os.path.abspath(os.sep)]
+            return [str(tmp_path)]
 
         async def update_single_model_cache(self, old_path, new_path, metadata):
             exclude_value = metadata.get("exclude") if isinstance(metadata, dict) else metadata.exclude
@@ -775,7 +791,7 @@ async def test_bulk_delete_models_deletes_multiple_files(tmp_path: Path):
             self.bulk_delete_calls = []
 
         def get_model_roots(self):
-            return [os.path.abspath(os.sep)]
+            return [str(tmp_path)]
 
         async def bulk_delete_models(self, paths):
             self.bulk_delete_calls.append(paths)
@@ -847,7 +863,7 @@ async def test_rename_model_empty_name_raises_error(tmp_path: Path):
     model_path.write_bytes(b"content")
 
     service = ModelLifecycleService(
-        scanner=DummyScanner(),
+        scanner=DummyScanner(tmp_path),
         metadata_manager=DummyMetadataManager({}),
         metadata_loader=_empty_metadata_loader,
     )
@@ -863,7 +879,7 @@ async def test_rename_model_invalid_characters_raises_error(tmp_path: Path):
     model_path.write_bytes(b"content")
 
     service = ModelLifecycleService(
-        scanner=DummyScanner(),
+        scanner=DummyScanner(tmp_path),
         metadata_manager=DummyMetadataManager({}),
         metadata_loader=_empty_metadata_loader,
     )
@@ -901,7 +917,7 @@ async def test_rename_model_existing_file_raises_error(tmp_path: Path):
     existing_path.write_bytes(b"existing content")
 
     service = ModelLifecycleService(
-        scanner=DummyScanner(),
+        scanner=DummyScanner(tmp_path),
         metadata_manager=DummyMetadataManager({}),
         metadata_loader=_empty_metadata_loader,
     )
@@ -1160,7 +1176,7 @@ async def test_rename_model_carries_derived_workflow_document(tmp_path: Path):
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
 
-    scanner = DummyScanner()
+    scanner = DummyScanner(tmp_path)
     metadata_manager = PassthroughMetadataManager()
     service = ModelLifecycleService(
         scanner=scanner,
@@ -1201,7 +1217,7 @@ async def test_rename_image_workflow_artifact_renames_main_file_once(tmp_path: P
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
 
-    scanner = DummyScanner()
+    scanner = DummyScanner(tmp_path)
     metadata_manager = PassthroughMetadataManager()
     service = ModelLifecycleService(
         scanner=scanner,
