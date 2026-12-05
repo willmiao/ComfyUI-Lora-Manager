@@ -25,6 +25,7 @@ import { loadRecipesForModel } from './RecipeTab.js';
 import { translate } from '../../utils/i18nHelpers.js';
 import { syncWildcardCardState } from '../../utils/wildcardCardState.js';
 import { renderSamplingPresetSection, setupSamplingPresetSection } from './SamplingPresetSection.js';
+import { createSelectDropdown } from './SelectDropdown.js';
 import { showDeleteModal } from '../../utils/modalUtils.js';
 import { sendWorkflowToComfy } from '../../utils/workflowActions.js';
 import { state } from '../../state/index.js';
@@ -496,9 +497,11 @@ export async function showModelModal(model, modelType, options = {}) {
     const priorModal = document.getElementById(modalId);
     priorModal?._creatorPicker?.destroy?.();
     priorModal?._samplingPresetSection?.destroy?.();
+    priorModal?._usageTipsPresetDropdown?.destroy?.();
     if (priorModal) {
         priorModal._creatorPicker = null;
         priorModal._samplingPresetSection = null;
+        priorModal._usageTipsPresetDropdown = null;
     }
 
     // Fetch complete civitai metadata. The backend falls back to the cached
@@ -1106,14 +1109,16 @@ export async function showModelModal(model, modelType, options = {}) {
             modalElement.removeEventListener('click', modalElement._clickHandler);
             delete modalElement._clickHandler;
         }
-        // The creator picker and sampling preset dropdowns portal their panels
-        // to <body>; destroy them explicitly so closing the modal cannot leave
-        // a panel floating on the page.
+        // The creator picker, sampling preset dropdown and usage tips dropdown
+        // portal their panels to <body>; destroy them explicitly so closing the
+        // modal cannot leave a panel floating on the page.
         modalElement?._creatorPicker?.destroy?.();
         modalElement?._samplingPresetSection?.destroy?.();
+        modalElement?._usageTipsPresetDropdown?.destroy?.();
         if (modalElement) {
             modalElement._creatorPicker = null;
             modalElement._samplingPresetSection = null;
+            modalElement._usageTipsPresetDropdown = null;
         }
         cleanupNavigationShortcuts();
     };
@@ -1478,6 +1483,17 @@ function setupLoraSpecificFields(filePath) {
 
     if (!presetSelector || !presetValue || !addPresetBtn || !presetTags) return;
 
+    // Use the shared custom dropdown so this select matches the sampling
+    // preset pickers instead of opening the OS-native menu.
+    const modalElement = document.getElementById('modelModal');
+    modalElement?._usageTipsPresetDropdown?.destroy?.();
+    const presetDropdown = createSelectDropdown(presetSelector, {
+        ariaLabel: translate('modals.model.metadata.usageTips', {}, 'Usage Tips'),
+    });
+    if (modalElement) {
+        modalElement._usageTipsPresetDropdown = presetDropdown;
+    }
+
     // Add button stays disabled until both a parameter and a value are provided
     const updateAddPresetButtonState = () => {
         addPresetBtn.disabled = !(presetSelector.value && presetValue.value.trim());
@@ -1570,7 +1586,11 @@ function setupLoraSpecificFields(filePath) {
             isUpdate ? 'Preset parameter updated' : 'Preset parameter added'
         );
 
-        presetSelector.value = '';
+        if (presetDropdown) {
+            presetDropdown.setValue('');
+        } else {
+            presetSelector.value = '';
+        }
         presetValue.value = '';
         presetValue.style.display = 'none';
         addPresetBtn.disabled = true;
