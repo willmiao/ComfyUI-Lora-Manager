@@ -220,7 +220,7 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
         let actionLabel;
         let actionIcon;
         if (saving) {
-            actionLabel = t('saving', 'Saving…');
+            actionLabel = t('saving', 'Saving...');
             actionIcon = 'fa-spinner fa-spin';
         } else if (saveFeedback === 'success') {
             actionLabel = t('saved', 'Custom preset saved');

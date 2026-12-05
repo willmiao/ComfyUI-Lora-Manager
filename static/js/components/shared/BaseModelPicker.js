@@ -169,7 +169,7 @@ export function createBaseModelPicker(options = {}) {
     const searchInput = document.createElement('input');
     searchInput.type = 'text';
     searchInput.className = 'base-model-search-input';
-    searchInput.placeholder = translate('modals.model.metadata.baseModelSearchPlaceholder', {}, 'Search base model…');
+    searchInput.placeholder = translate('modals.model.metadata.baseModelSearchPlaceholder', {}, 'Search base model...');
     searchInput.autocomplete = 'off';
     searchInput.spellcheck = false;
     inputWrapper.appendChild(searchInput);
