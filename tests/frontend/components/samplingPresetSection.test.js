@@ -67,6 +67,8 @@ describe('SamplingPresetSection', () => {
     expect(document.querySelector('[data-sampling-value="steps"]').textContent).toBe('8');
     expect(document.querySelector('[data-sampling-field="steps"]').classList.contains('is-hidden')).toBe(true);
     expect(document.querySelector('[data-sampling-field="steps"]').disabled).toBe(false);
+    expect(document.querySelector('[data-sampling-field="sampler"]').closest('.lm-select')
+      .classList.contains('is-hidden')).toBe(true);
     expect(document.querySelector('[data-sampling-source]').textContent).toBe('Inferred from sampling metadata in 4 example images');
   });
 
@@ -93,6 +95,11 @@ describe('SamplingPresetSection', () => {
     expect(scheduler.value).toBe('custom_scheduler');
     expect([...sampler.options].map((option) => option.value)).toContain('euler');
     expect([...scheduler.options].map((option) => option.value)).toContain('normal');
+    expect(sampler.closest('.lm-select')?.querySelector('.lm-select-trigger')?.textContent)
+      .toContain('custom_sampler');
+    expect(scheduler.closest('.lm-select')?.querySelector('.lm-select-trigger')?.textContent)
+      .toContain('custom_scheduler');
+    expect(sampler.closest('.lm-select').classList.contains('is-hidden')).toBe(false);
 
     sampler.value = 'dpmpp_2m';
     sampler.dispatchEvent(new Event('change'));
@@ -105,6 +112,27 @@ describe('SamplingPresetSection', () => {
       sampler: 'dpmpp_2m',
       scheduler: 'karras',
     });
+    expect(document.querySelector('[data-sampling-save]').disabled).toBe(false);
+  });
+
+  it('updates the sampler through the custom dropdown', async () => {
+    global.fetch.mockResolvedValue(response(recommendedResponse()));
+    const { controller } = mount();
+    await vi.waitFor(() => expect(document.querySelector('[data-sampling-field="steps"]').value).toBe('8'));
+
+    document.querySelector('[data-preset-mode="custom"]').click();
+    const trigger = document.querySelector('.lm-select [data-sampling-field="sampler"]')
+      .closest('.lm-select')
+      .querySelector('.lm-select-trigger');
+    trigger.click();
+
+    const menu = trigger.getAttribute('aria-controls');
+    const option = [...document.getElementById(menu).querySelectorAll('.lm-select-option')]
+      .find((item) => item.textContent.trim() === 'dpmpp_2m');
+    option.click();
+
+    expect(controller.selectedValues().sampler).toBe('dpmpp_2m');
+    expect(trigger.textContent).toContain('dpmpp_2m');
     expect(document.querySelector('[data-sampling-save]').disabled).toBe(false);
   });
 
@@ -184,6 +212,17 @@ describe('SamplingPresetSection', () => {
     expect(saved.steps).toBe(30);
     expect(steps.value).toBe('30');
     expect(model.sampling_presets.custom.steps).toBe(30);
+  });
+
+  it('removes the portalled dropdown menus when the section is destroyed', async () => {
+    global.fetch.mockResolvedValue(response(recommendedResponse()));
+    const { controller } = mount();
+    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+    expect(document.querySelectorAll('.lm-select-menu').length).toBe(2);
+    controller.destroy();
+    expect(document.querySelectorAll('.lm-select-menu').length).toBe(0);
+    expect(document.querySelectorAll('.lm-select').length).toBe(0);
   });
 
   it('creates a custom preset from the current values and updates model state', async () => {

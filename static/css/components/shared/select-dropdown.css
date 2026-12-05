@@ -1,0 +1,185 @@
+/* ── Select dropdown ──────────────────────────────────────────────────────
+   Shared custom trigger + listbox used where a native <select> would render
+   the OS menu (sampler/scheduler pickers, and other selects migrated to the
+   same look). The native <select> is kept in the DOM for `.value` /
+   `.disabled` access but visually removed; see SelectDropdown.js. */
+
+.lm-select {
+    position: relative;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+}
+
+select.lm-select-native {
+    display: none !important;
+}
+
+.lm-select-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--lora-border);
+    border-radius: var(--border-radius-sm);
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 0.85em;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.lm-select-trigger:hover:not(:disabled) {
+    border-color: var(--lora-accent);
+}
+
+.lm-select-trigger:focus-visible,
+.lm-select.is-open .lm-select-trigger {
+    border-color: var(--lora-accent);
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--lora-accent) 18%, transparent);
+}
+
+.lm-select-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lm-select.is-empty .lm-select-value {
+    color: var(--text-muted);
+}
+
+.lm-select-caret {
+    flex: none;
+    color: var(--text-color);
+    font-size: 0.62em;
+    opacity: 0.55;
+    transition: transform var(--transition-base), color var(--transition-base);
+}
+
+.lm-select.is-open .lm-select-caret {
+    color: var(--lora-accent);
+    opacity: 0.9;
+    transform: rotate(180deg);
+}
+
+.lm-select.is-disabled .lm-select-trigger,
+.lm-select-trigger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: var(--bg-color);
+    border-color: var(--lora-border);
+    box-shadow: none;
+}
+
+/* Portalled overlay menu: fixed so modal scroll containers cannot clip it. */
+.lm-select-menu {
+    position: fixed;
+    z-index: var(--z-overlay);
+    display: none;
+    box-sizing: border-box;
+    min-width: 120px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg-color);
+    border: 1px solid var(--lora-border);
+    border-radius: var(--border-radius-sm);
+    box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.18),
+        0 2px 6px rgba(0, 0, 0, 0.08);
+    scrollbar-width: thin;
+}
+
+[data-theme="dark"] .lm-select-menu {
+    box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.55),
+        0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.lm-select-menu.is-open {
+    display: block;
+}
+
+.lm-select-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--border-radius-xs);
+    color: var(--text-color);
+    font-size: 0.85em;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.lm-select-option-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lm-select-option:hover,
+.lm-select-option.is-active {
+    background: color-mix(in oklch, var(--lora-accent) 10%, transparent);
+}
+
+.lm-select-option.is-selected {
+    color: var(--lora-accent);
+    font-weight: 600;
+}
+
+.lm-select-option.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.lm-select-option.is-disabled:hover {
+    background: transparent;
+}
+
+.lm-select-check {
+    flex: none;
+    color: var(--lora-accent);
+    font-size: 0.78em;
+    opacity: 0;
+}
+
+.lm-select-option.is-selected .lm-select-check {
+    opacity: 1;
+}
+
+.lm-select-group-label {
+    padding: 6px 8px 3px;
+    color: var(--text-muted);
+    font-size: 0.72em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    user-select: none;
+}
+
+.lm-select-group-label:first-child {
+    padding-top: 2px;
+}
+
+.lm-select-empty {
+    padding: 10px 8px;
+    color: var(--text-muted);
+    font-size: 0.85em;
+    text-align: center;
+}

@@ -495,8 +495,10 @@ export async function showModelModal(model, modelType, options = {}) {
     detachModalHandlers(modalId);
     const priorModal = document.getElementById(modalId);
     priorModal?._creatorPicker?.destroy?.();
+    priorModal?._samplingPresetSection?.destroy?.();
     if (priorModal) {
         priorModal._creatorPicker = null;
+        priorModal._samplingPresetSection = null;
     }
 
     // Fetch complete civitai metadata. The backend falls back to the cached
@@ -1104,11 +1106,14 @@ export async function showModelModal(model, modelType, options = {}) {
             modalElement.removeEventListener('click', modalElement._clickHandler);
             delete modalElement._clickHandler;
         }
-        // The creator picker portals its panel to <body>; destroy it explicitly
-        // so closing the modal cannot leave the panel floating on the page.
+        // The creator picker and sampling preset dropdowns portal their panels
+        // to <body>; destroy them explicitly so closing the modal cannot leave
+        // a panel floating on the page.
         modalElement?._creatorPicker?.destroy?.();
+        modalElement?._samplingPresetSection?.destroy?.();
         if (modalElement) {
             modalElement._creatorPicker = null;
+            modalElement._samplingPresetSection = null;
         }
         cleanupNavigationShortcuts();
     };
@@ -1155,7 +1160,11 @@ export async function showModelModal(model, modelType, options = {}) {
     });
     setupEditableFields(modelWithFullData.file_path, modelType);
     if (modelType === 'checkpoints') {
-        setupSamplingPresetSection(modelWithFullData);
+        const samplingPresetSection = setupSamplingPresetSection(modelWithFullData);
+        const modalElement = document.getElementById(modalId);
+        if (modalElement) {
+            modalElement._samplingPresetSection = samplingPresetSection;
+        }
     }
     setupTabSwitching({
         onTabChange: async (tab) => {

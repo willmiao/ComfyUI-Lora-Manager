@@ -1920,7 +1920,7 @@
     gap: 6px;
 }
 
-.sampling-presets-section button {
+.sampling-presets-header button {
     font: inherit;
 }
 
@@ -2035,43 +2035,47 @@
 .sampling-preset-value {
     display: block;
     box-sizing: border-box;
-    height: 30px;
-    min-height: 30px;
+    height: 32px;
+    min-height: 32px;
     margin: 0;
+    padding: 0 10px;
     overflow: hidden;
     color: var(--text-color);
-    font-size: 0.9em;
+    font-size: 0.85em;
     font-variant-numeric: tabular-nums;
     font-weight: 500;
-    line-height: 30px;
+    line-height: 32px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.sampling-preset-field input,
-.sampling-preset-field select {
+.sampling-preset-field input {
     display: block;
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    height: 30px;
-    min-height: 30px;
+    height: 32px;
+    min-height: 32px;
     margin: 0;
-    padding: 0 8px;
+    padding: 0 10px;
     border: 1px solid var(--lora-border);
     border-radius: var(--border-radius-sm);
-    background: var(--card-bg);
+    background: var(--bg-color);
     box-shadow: none;
     color: var(--text-color);
     font-size: 0.85em;
     line-height: 1.4;
 }
 
-.sampling-preset-field input:focus,
-.sampling-preset-field select:focus {
+.sampling-preset-field .lm-select {
+    width: 100%;
+}
+
+.sampling-preset-field input:focus {
     border-color: var(--lora-accent);
     outline: none;
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--lora-accent) 18%, transparent);
 }
 
 .sampling-preset-field .is-hidden {

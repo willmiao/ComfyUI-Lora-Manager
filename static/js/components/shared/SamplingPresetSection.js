@@ -1,6 +1,8 @@
 import { state } from '../../state/index.js';
 import { sendGenParamsToWorkflow, showToast } from '../../utils/uiHelpers.js';
 import { translate } from '../../utils/i18nHelpers.js';
+import { createSelectDropdown } from './SelectDropdown.js';
+import { escapeAttribute } from './utils.js';
 
 const DEFAULT_CUSTOM = {
     steps: 20,
@@ -42,7 +44,7 @@ function fieldMarkup(field) {
     const control = numeric
         ? `<input type="number" data-sampling-field="${field}" class="is-hidden"
             ${field === 'steps' ? 'min="1" step="1"' : 'min="0" step="0.1"'}>`
-        : `<select data-sampling-field="${field}" class="is-hidden">
+        : `<select data-sampling-field="${field}" class="is-hidden" aria-label="${escapeAttribute(labels[field])}">
             ${options.map((value) => `<option value="${value}">${value}</option>`).join('')}
         </select>`;
     return `
@@ -53,7 +55,7 @@ function fieldMarkup(field) {
         </div>`;
 }
 
-function setFieldValue(control, value) {
+function setFieldValue(control, value, dropdown = null) {
     const normalized = String(value ?? '');
     if (control.tagName === 'SELECT') {
         for (const option of [...control.options]) {
@@ -67,7 +69,11 @@ function setFieldValue(control, value) {
             control.appendChild(option);
         }
     }
-    control.value = normalized;
+    if (dropdown) {
+        dropdown.setValue(normalized);
+    } else {
+        control.value = normalized;
+    }
 }
 
 export function renderSamplingPresetSection() {
@@ -109,6 +115,12 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
     const valueDisplays = Object.fromEntries(
         FIELDS.map((field) => [field, root.querySelector(`[data-sampling-value="${field}"]`)]),
     );
+    const dropdowns = Object.fromEntries(
+        FIELDS
+            .filter((field) => inputs[field]?.tagName === 'SELECT')
+            .map((field) => [field, createSelectDropdown(inputs[field])])
+            .filter(([, dropdown]) => Boolean(dropdown)),
+    );
     let selectedMode = 'recommended';
     let recommended = {
         values: {},
@@ -124,6 +136,7 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
     let saveFeedback = null;
     let saveFeedbackTimer = null;
     let loadFailed = false;
+    let destroyed = false;
 
     const customValues = () => {
         if (custom && !dirty) return custom;
@@ -168,7 +181,7 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
         saveFeedbackTimer = setTimeout(() => {
             saveFeedback = null;
             saveFeedbackTimer = null;
-            if (root.isConnected) render();
+            if (!destroyed && root.isConnected) render();
         }, feedback === 'success' ? 1800 : 2500);
     };
 
@@ -186,9 +199,14 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
             valueDisplays[field].textContent = value;
             valueDisplays[field].title = String(value);
             valueDisplays[field].classList.toggle('is-hidden', !isRecommended);
-            setFieldValue(inputs[field], values[field]);
-            inputs[field].disabled = busy;
+            setFieldValue(inputs[field], values[field], dropdowns[field]);
+            if (dropdowns[field]) {
+                dropdowns[field].setDisabled(busy);
+            } else {
+                inputs[field].disabled = busy;
+            }
             inputs[field].classList.toggle('is-hidden', isRecommended);
+            dropdowns[field]?.element.classList.toggle('is-hidden', isRecommended);
         }
         source.textContent = isRecommended
             ? recommendedStatusText()
@@ -255,7 +273,7 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
             showToast('modals.model.samplingPresets.loadFailed', {}, 'error', 'Failed to load sampling presets');
         } finally {
             loading = false;
-            if (root.isConnected) render();
+            if (!destroyed && root.isConnected) render();
         }
     };
 
@@ -324,7 +342,7 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
             showToast('modals.model.samplingPresets.saveFailed', {}, 'error', 'Failed to save custom preset');
         } finally {
             saving = false;
-            if (root.isConnected) render();
+            if (!destroyed && root.isConnected) render();
         }
     });
 
@@ -334,5 +352,17 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
 
     render();
     void load();
-    return { load, render, selectedValues };
+    return {
+        load,
+        render,
+        selectedValues,
+        destroy: () => {
+            destroyed = true;
+            clearTimeout(saveFeedbackTimer);
+            saveFeedbackTimer = null;
+            for (const dropdown of Object.values(dropdowns)) {
+                dropdown?.destroy?.();
+            }
+        },
+    };
 }
