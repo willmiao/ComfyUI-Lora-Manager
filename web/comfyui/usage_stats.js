@@ -131,12 +131,23 @@ app.registerExtension({
             
             const foundPaths = data.relative_paths;
             const firstPath = foundPaths[0];
-            
+
+            // Only apply a correction the widget can accept. LoraManager indexes
+            // models from the models root ("diffusion_models/<dir>/<file>"), while
+            // a loader's own combo list is relative to its folder ("<dir>/<file>").
+            // Writing a value outside the list leaves the node invalid and fails
+            // prompt validation ("Value not in list"), so keep the current path.
+            const widget = node.widgets[widgetIndex];
+            const allowedValues = widget?.options?.values;
+            if (Array.isArray(allowedValues) && allowedValues.length > 0 && !allowedValues.includes(firstPath)) {
+                return;
+            }
+
             // Check if we need to update the path
             if (firstPath !== currentPath) {
                 // Update the widget value
                 // node.widgets_values[widgetIndex] = firstPath;
-                node.widgets[widgetIndex].value = firstPath;
+                widget.value = firstPath;
                 
                 if (foundPaths.length === 1) {
                     // Single match found - success
