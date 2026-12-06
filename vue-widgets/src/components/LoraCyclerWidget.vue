@@ -57,6 +57,8 @@ type CyclerWidget = ComponentWidget<CyclerConfig>
 const props = defineProps<{
   widget: CyclerWidget
   node: { id: number; inputs?: any[]; widgets?: any[]; graph?: any }
+  /** Interior node when this editor is mounted on a subgraph host. */
+  sourceNode?: { inputs?: any[]; widgets?: any[]; graph?: any; onExecuted?: any } | null
   api?: any  // ComfyUI API for execution events
   /** Push the refreshed LoRA set to downstream TriggerWord Toggle nodes. */
   syncTriggerWords?: (node: any) => void
@@ -64,6 +66,10 @@ const props = defineProps<{
 
 // State management
 const state = useLoraCyclerState(props.widget)
+
+// The node whose links/execution this editor follows: the interior node when
+// mounted on a subgraph host, otherwise this node.
+const execNode = computed(() => (props.sourceNode ?? props.node) as any)
 
 // Symbol to track if the widget has been executed at least once
 const HAS_EXECUTED = Symbol('HAS_EXECUTED')
@@ -140,10 +146,10 @@ const isNoLora = computed(() => {
 // Get pool config from connected node
 const getPoolConfig = (): LoraPoolConfig | null => {
   // Check if getPoolConfig method exists on node (added by main.ts)
-  if ((props.node as any).getPoolConfig) {
-    return (props.node as any).getPoolConfig()
-  }
-  return null
+  const poolConfig =
+    (props.node as any).getPoolConfig?.() ??
+    (props.sourceNode as any)?.getPoolConfig?.()
+  return poolConfig ?? null
 }
 
 // Update display from LoRA list and index
@@ -198,7 +204,7 @@ const handleIndexUpdate = async (newIndex: number) => {
     // The display now holds the LoRA the next run will use. Wait for the Vue
     // flush that writes it back to the widget value, then refresh the
     // downstream toggles so their word list matches that run.
-    nextTick(() => props.syncTriggerWords?.(props.node))
+    nextTick(() => props.syncTriggerWords?.(execNode.value))
   } catch (error) {
     console.error('[LoraCyclerWidget] Error updating index:', error)
   }
@@ -264,7 +270,7 @@ const handleResetIndex = async () => {
     updateDisplayFromLoraList(loraList, 1)
     // Same as a manual pick: the reset LoRA is what the next run will load,
     // so the downstream toggles must describe it.
-    nextTick(() => props.syncTriggerWords?.(props.node))
+    nextTick(() => props.syncTriggerWords?.(execNode.value))
   } catch (error) {
     console.error('[LoraCyclerWidget] Error resetting index:', error)
   }
@@ -447,9 +453,9 @@ onMounted(async () => {
 
   // Override onExecuted to handle backend UI updates
   // This defers the UI update until workflow completes (via API events)
-  const originalOnExecuted = (props.node as any).onExecuted?.bind(props.node)
+  const originalOnExecuted = execNode.value.onExecuted?.bind(execNode.value)
 
-  ;(props.node as any).onExecuted = function(output: any) {
+  execNode.value.onExecuted = function(output: any) {
     console.log("[LoraCyclerWidget] Node executed with output:", output)
 
     // Pop execution context from queue (FIFO order)
@@ -551,7 +557,7 @@ onMounted(async () => {
       // flush that writes it back to the widget value, then refresh the
       // downstream toggles so their word list matches that run.
       if (pending.output) {
-        nextTick(() => props.syncTriggerWords?.(props.node))
+        nextTick(() => props.syncTriggerWords?.(execNode.value))
       }
     }
 

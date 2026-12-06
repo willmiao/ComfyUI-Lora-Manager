@@ -951,3 +951,54 @@ describe('LoRA info card block-weight dragging', () => {
     card.close();
   });
 });
+
+describe('LoRA info card capability tabs', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('shows curve and block tabs for a promoted LoRA Loader editor', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget();
+    // A promoted copy lives on a subgraph node; the loader's class lives on
+    // the node it was promoted from.
+    widget.__lmSourceNode = { comfyClass: 'Lora Loader (LoraManager)' };
+    const card = new LoraInfoCard({
+      node: { id: 9, comfyClass: undefined },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    });
+
+    expect(card.supportsCurve()).toBe(true);
+    expect(card.supportsBlockWeights()).toBe(true);
+  });
+
+  it('keeps block weights hidden for a promoted LoRA Stacker editor', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget();
+    widget.__lmSourceNode = { comfyClass: 'Lora Stacker (LoraManager)' };
+    const card = new LoraInfoCard({
+      node: { id: 9, comfyClass: undefined },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    });
+
+    expect(card.supportsCurve()).toBe(true);
+    expect(card.supportsBlockWeights()).toBe(false);
+  });
+
+  it('still uses the node itself for a regular LoRA Loader', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Lora Loader (LoraManager)' },
+      widget: makeWidget(),
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    });
+
+    expect(card.supportsCurve()).toBe(true);
+    expect(card.supportsBlockWeights()).toBe(true);
+  });
+});

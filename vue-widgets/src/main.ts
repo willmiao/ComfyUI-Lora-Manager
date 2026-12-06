@@ -7,6 +7,7 @@ import JsonDisplayWidget from '@/components/JsonDisplayWidget.vue'
 import AutocompleteTextWidget from '@/components/AutocompleteTextWidget.vue'
 import LoraInfoWidget from '@/components/LoraInfoWidget.vue'
 import { createVueWidgetCleanup } from './vue-widget-cleanup'
+import { findVisibleLorasWidget, mergeTextIntoVisibleLoras } from './promoted-loras-merge'
 import type { LoraPoolConfig, RandomizerConfig, CyclerConfig } from './composables/types'
 import {
   setupModeChangeHandler,
@@ -40,6 +41,54 @@ const AUTOCOMPLETE_TEXT_MIN_HEIGHT_DEFAULT = 300
 const AUTOCOMPLETE_METADATA_VERSION = 1
 const LORA_MANAGER_WIDGET_IDS_PROPERTY = '__lm_widget_ids'
 
+/** Bridge to the value the frontend stores for a promoted subgraph input. */
+export interface PromotedHostBridge {
+  read: () => unknown
+  write: (next: unknown) => void
+}
+
+interface PromotedHostContextLike {
+  subgraphNode: any
+  value: { get: () => unknown; set: (next: unknown) => void }
+  source?: { node?: any }
+}
+
+/**
+ * Register a builder for this widget's promoted copy: when the input is wired
+ * to a subgraph input, `build` mounts a second editor on the subgraph node,
+ * bound to the promoted value instead of the node's own widget state.
+ */
+function registerPromotedHostBuilder(
+  widget: any,
+  build: (
+    node: any,
+    bridge: PromotedHostBridge,
+    sourceNode: any
+  ) => { widget: any }
+) {
+  const element = widget?.element
+  if (!element) return
+  registerPromotedHost(element, (context: PromotedHostContextLike) => {
+    const bridge: PromotedHostBridge = {
+      read: () => context.value.get(),
+      write: (next) => context.value.set(next)
+    }
+    const hostWidget = build(
+      context.subgraphNode,
+      bridge,
+      context.source?.node ?? null
+    ).widget
+    if (hostWidget) {
+      // Saved promoted values are applied by the frontend after the host was
+      // built; let the load-time sweep point the editor at the store.
+      hostWidget.__lmSyncFromStore = () => {
+        hostWidget.options?.setValue?.(bridge.read())
+      }
+    }
+    return hostWidget
+  })
+}
+
 // Access LiteGraph global for Vue DOM mode detection (matches AutocompleteTextWidget.vue)
 declare const LiteGraph: { vueNodesMode?: boolean } | undefined
 
@@ -53,6 +102,8 @@ import { getPoolConfigFromConnectedNode, getActiveLorasFromNode, updateConnected
 import { stripAutocompleteMetadataFromPromptResult } from '../../web/comfyui/autocomplete.js'
 // @ts-ignore
 import { ensureLmStyles } from '../../web/comfyui/lm_styles_loader.js'
+// @ts-ignore
+import { registerPromotedHost } from '../../web/comfyui/subgraph_host_promotion.js'
 
 // Strip the autocomplete lastAccepted boundary from exported workflows.
 // lastAccepted carries old prompt text (insertedText/textSnapshot) and is
@@ -143,8 +194,10 @@ export function createAutocompleteTextWidgetInstanceId() {
   return autocompleteTextWidgetInstanceId
 }
 
-// @ts-ignore
-function createLoraPoolWidget(node) {
+function createLoraPoolWidget(
+  node: any,
+  hostBridge: PromotedHostBridge | null = null
+) {
   const container = document.createElement('div')
   container.id = `lora-pool-widget-${node.id}`
   container.style.width = '100%'
@@ -157,6 +210,17 @@ function createLoraPoolWidget(node) {
   forwardMiddleMouseToCanvas(container)
 
   let internalValue: LoraPoolConfig | undefined
+  // A promoted host owns no state of its own: its value is the frontend's
+  // stored value for the subgraph input.
+  const readValue = (): LoraPoolConfig | undefined =>
+    hostBridge ? (hostBridge.read() as LoraPoolConfig | undefined) : internalValue
+  const writeValue = (v: LoraPoolConfig) => {
+    if (hostBridge) {
+      hostBridge.write(v)
+    } else {
+      internalValue = v
+    }
+  }
 
   const widget = node.addDOMWidget(
     'pool_config',
@@ -164,12 +228,10 @@ function createLoraPoolWidget(node) {
     container,
     {
       getValue() {
-        return internalValue
+        return readValue()
       },
       setValue(v: LoraPoolConfig) {
-        internalValue = v
-        // ComfyUI automatically calls widget.callback after setValue
-        // No need for custom onSetValue mechanism
+        writeValue(v)
       },
       serialize: true,
       // Keep LM DOM widgets out of the right-side Properties Panel: the panel
@@ -216,8 +278,11 @@ function createLoraPoolWidget(node) {
   return { widget }
 }
 
-// @ts-ignore
-function createLoraRandomizerWidget(node) {
+function createLoraRandomizerWidget(
+  node: any,
+  hostBridge: PromotedHostBridge | null = null,
+  sourceNode: any = null
+) {
   const container = document.createElement('div')
   container.id = `lora-randomizer-widget-${node.id}`
   container.style.width = '100%'
@@ -246,6 +311,19 @@ function createLoraRandomizerWidget(node) {
     recommended_strength_scale_max: 1.0,
   }
   let internalValue: RandomizerConfig = defaultConfig
+  // A promoted host owns no state of its own: its value is the frontend's
+  // stored value for the subgraph input.
+  const readValue = (): RandomizerConfig =>
+    hostBridge
+      ? ((hostBridge.read() as RandomizerConfig | undefined) ?? defaultConfig)
+      : internalValue
+  const writeValue = (v: RandomizerConfig) => {
+    if (hostBridge) {
+      hostBridge.write(v)
+    } else {
+      internalValue = v
+    }
+  }
 
   const widget = node.addDOMWidget(
     'randomizer_config',
@@ -253,12 +331,10 @@ function createLoraRandomizerWidget(node) {
     container,
     {
       getValue() {
-        return internalValue
+        return readValue()
       },
       setValue(v: RandomizerConfig) {
-        internalValue = v
-        // ComfyUI automatically calls widget.callback after setValue
-        // No need for custom onSetValue mechanism
+        writeValue(v)
       },
       serialize: true,
       hideInPanel: true,
@@ -268,13 +344,22 @@ function createLoraRandomizerWidget(node) {
     }
   )
 
-  // Add method to get pool config from connected node
-  node.getPoolConfig = () => getPoolConfigFromConnectedNode(node)
+  // Pool config: a promoted pool_config widget on this node wins, then the
+  // node's own pool link, then the interior node's link (host mode).
+  node.getPoolConfig = () => {
+    const connected = getPoolConfigFromConnectedNode(node)
+    if (connected) return connected
+    const own = node.widgets?.find((w: any) => w.name === 'pool_config')?.value
+    if (own) return own
+    return sourceNode ? getPoolConfigFromConnectedNode(sourceNode) : null
+  }
 
   // Handle roll event from Vue component
   widget.onRoll = (randomLoras: any[]) => {
-    // Find the loras widget on this node and update it
-    const lorasWidget = node.widgets.find((w: any) => w.name === 'loras')
+    // Find the loras widget shown for this node (the promoted one on a host)
+    const lorasWidget =
+      node.widgets?.find((w: any) => w.name === 'loras') ??
+      sourceNode?.widgets?.find((w: any) => w.name === 'loras')
     if (lorasWidget) {
       lorasWidget.value = randomLoras
     }
@@ -283,6 +368,7 @@ function createLoraRandomizerWidget(node) {
   const vueApp = createApp(LoraRandomizerWidget, {
     widget,
     node,
+    sourceNode,
     api,
     syncTriggerWords: syncTriggerWordsForChain
   })
@@ -314,8 +400,11 @@ function createLoraRandomizerWidget(node) {
   return { widget }
 }
 
-// @ts-ignore
-function createLoraCyclerWidget(node) {
+function createLoraCyclerWidget(
+  node: any,
+  hostBridge: PromotedHostBridge | null = null,
+  sourceNode: any = null
+) {
   const container = document.createElement('div')
   container.id = `lora-cycler-widget-${node.id}`
   container.style.width = '100%'
@@ -345,6 +434,22 @@ function createLoraCyclerWidget(node) {
     include_no_lora: false,
   }
   let internalValue: CyclerConfig | undefined = defaultConfig
+  // The node the runtime side effects belong to: the interior node owns the
+  // chain links, the host only owns the value.
+  const execNode = sourceNode ?? node
+  // A promoted host owns no state of its own: its value is the frontend's
+  // stored value for the subgraph input.
+  const readValue = (): CyclerConfig | undefined =>
+    hostBridge
+      ? ((hostBridge.read() as CyclerConfig | undefined) ?? defaultConfig)
+      : internalValue
+  const writeValue = (v: CyclerConfig) => {
+    if (hostBridge) {
+      hostBridge.write(v)
+    } else {
+      internalValue = v
+    }
+  }
 
   const widget = node.addDOMWidget(
     'cycler_config',
@@ -352,16 +457,14 @@ function createLoraCyclerWidget(node) {
     container,
     {
       getValue() {
-        return internalValue
+        return readValue()
       },
       setValue(v: CyclerConfig) {
-        const oldFilename = internalValue?.current_lora_filename
-        internalValue = v
-        // ComfyUI automatically calls widget.callback after setValue
-        // No need for custom onSetValue mechanism
+        const oldFilename = readValue()?.current_lora_filename
+        writeValue(v)
         // Update downstream loaders when the active LoRA filename changes
         if (oldFilename !== v?.current_lora_filename) {
-          updateDownstreamLoaders(node)
+          updateDownstreamLoaders(execNode)
         }
       },
       serialize: true,
@@ -372,12 +475,20 @@ function createLoraCyclerWidget(node) {
     }
   )
 
-  // Add method to get pool config from connected node
-  node.getPoolConfig = () => getPoolConfigFromConnectedNode(node)
+  // Pool config: a promoted pool_config widget on this node wins, then the
+  // node's own pool link, then the interior node's link (host mode).
+  node.getPoolConfig = () => {
+    const connected = getPoolConfigFromConnectedNode(node)
+    if (connected) return connected
+    const own = node.widgets?.find((w: any) => w.name === 'pool_config')?.value
+    if (own) return own
+    return sourceNode ? getPoolConfigFromConnectedNode(sourceNode) : null
+  }
 
   const vueApp = createApp(LoraCyclerWidget, {
     widget,
     node,
+    sourceNode,
     api,
     // The widget caches the next LoRA after an execution; push that pick to the
     // downstream TriggerWord Toggle nodes once the display has moved.
@@ -426,6 +537,8 @@ function createJsonDisplayWidget(node) {
 
   let internalValue: Record<string, unknown> | undefined
 
+  let domWidget: any = null
+
   const widget = node.addDOMWidget(
     'metadata',
     'JSON_DISPLAY',
@@ -436,8 +549,8 @@ function createJsonDisplayWidget(node) {
       },
       setValue(v: Record<string, unknown>) {
         internalValue = v
-        if (typeof widget.onSetValue === 'function') {
-          widget.onSetValue(v)
+        if (typeof domWidget?.onSetValue === 'function') {
+          domWidget.onSetValue(v)
         }
       },
       serialize: false, // Display-only widget - don't save metadata in workflows
@@ -447,6 +560,8 @@ function createJsonDisplayWidget(node) {
       }
     }
   )
+
+  domWidget = widget
 
   const vueApp = createApp(JsonDisplayWidget, {
     widget,
@@ -744,6 +859,8 @@ function createLoraInfoWidget(node: any) {
 
   let internalValue: { name?: string; notes?: string; filePath?: string; activeTab?: string } | undefined
 
+  let domWidget: any = null
+
   const widget = node.addDOMWidget(
     'lora_info_display',
     'LORA_INFO_DISPLAY',
@@ -754,8 +871,8 @@ function createLoraInfoWidget(node: any) {
       },
       setValue(v: { name?: string; notes?: string; filePath?: string; activeTab?: string }) {
         internalValue = v
-        if (typeof widget.onSetValue === 'function') {
-          widget.onSetValue(v)
+        if (typeof domWidget?.onSetValue === 'function') {
+          domWidget.onSetValue(v)
         }
       },
       serialize: true,
@@ -765,6 +882,8 @@ function createLoraInfoWidget(node: any) {
       }
     }
   )
+
+  domWidget = widget
 
   const vueApp = createApp(LoraInfoWidget, {
     widget,
@@ -801,24 +920,29 @@ function createLoraInfoWidget(node: any) {
 }
 
 // Factory function for creating autocomplete text widgets
-// @ts-ignore
 function createAutocompleteTextWidgetFactory(
   node: any,
   widgetName: string,
   modelType: 'loras' | 'prompt',
-  inputOptions: { placeholder?: string } = {}
+  inputOptions: { placeholder?: string } = {},
+  hostBridge: PromotedHostBridge | null = null,
+  sourceNode: any = null
 ) {
   const metadataWidgetName = `__lm_autocomplete_meta_${widgetName}`
 
   let container: HTMLElement | null = null
 
-  const existingContainers = document.querySelectorAll<HTMLElement>(
-    '[id^="autocomplete-text-widget-"]'
-  )
-  for (const el of existingContainers) {
-    if (el.children.length === 0) {
-      container = el
-      break
+  // A promoted host builds a second, independent editor on a subgraph node, so
+  // it must never adopt a container left over from another mount.
+  if (!hostBridge) {
+    const existingContainers = document.querySelectorAll<HTMLElement>(
+      '[id^="autocomplete-text-widget-"]'
+    )
+    for (const el of existingContainers) {
+      if (el.children.length === 0) {
+        container = el
+        break
+      }
     }
   }
 
@@ -841,15 +965,26 @@ function createAutocompleteTextWidgetFactory(
   const widgetElementRef = { inputEl: undefined as HTMLTextAreaElement | undefined }
   ;(container as any).__widgetInputEl = widgetElementRef
 
-  const metadataWidget = node.addWidget('text', metadataWidgetName, {
-    version: AUTOCOMPLETE_METADATA_VERSION,
-    textWidgetName: widgetName
-  })
-  metadataWidget.value = createAutocompleteMetadataValue(widgetName)
-  metadataWidget.type = 'LORA_MANAGER_AUTOCOMPLETE_METADATA'
-  metadataWidget.hidden = true
-  metadataWidget.computeSize = () => [0, -4]
-  metadataWidget.serializeValue = () => metadataWidget.value
+  // The hidden metadata widget only exists to carry serialization state for a
+  // node's own text widget; a promoted host stores its value in the frontend's
+  // widget store instead.
+  let metadataWidget: any = null
+  if (!hostBridge) {
+    metadataWidget = node.addWidget('text', metadataWidgetName, {
+      version: AUTOCOMPLETE_METADATA_VERSION,
+      textWidgetName: widgetName
+    })
+    metadataWidget.value = createAutocompleteMetadataValue(widgetName)
+    metadataWidget.type = 'LORA_MANAGER_AUTOCOMPLETE_METADATA'
+    metadataWidget.hidden = true
+    metadataWidget.computeSize = () => [0, -4]
+    metadataWidget.serializeValue = () => metadataWidget.value
+  }
+
+  // The frontend can read the value while registering the widget, which
+  // happens before `const widget` is initialized; keep a mutable reference so
+  // the accessors never touch the binding during its temporal dead zone.
+  let domWidget: any = null
 
   const widget = node.addDOMWidget(
     widgetName,
@@ -857,25 +992,35 @@ function createAutocompleteTextWidgetFactory(
     container,
     {
       getValue() {
+        // A promoted host's value is the store's, not the textarea's: the
+        // textarea is empty until the Vue component mounts, and reading it
+        // first would hand the frontend "" while the input is being seeded
+        // from the interior widget (and the component would then write that
+        // empty value straight back).
+        if (hostBridge) return String(hostBridge.read() ?? '')
         // Access inputEl from widget or from the shared element reference
-        const inputEl = widget.inputEl ?? (container as any).__widgetInputEl?.inputEl
-        return inputEl?.value ?? ''
+        const inputEl = domWidget?.inputEl ?? (container as any).__widgetInputEl?.inputEl
+        if (inputEl) return inputEl.value
+        return ''
       },
       setValue(v: string) {
         // Access inputEl from widget or from the shared element reference
-        const inputEl = widget.inputEl ?? (container as any).__widgetInputEl?.inputEl
+        const inputEl = domWidget?.inputEl ?? (container as any).__widgetInputEl?.inputEl
         if (inputEl) {
           inputEl.value = v ?? ''
           // Notify Vue component of value change via custom event
           inputEl.dispatchEvent(new CustomEvent('lora-manager:autocomplete-value-changed', {
             detail: { value: v ?? '' }
           }))
-        } else {
-          ;(widget as any)._pendingValue = v ?? ''
+        } else if (domWidget) {
+          ;(domWidget as any)._pendingValue = v ?? ''
         }
+        // A promoted host owns no state of its own: its value is the value the
+        // frontend stored for the subgraph input.
+        hostBridge?.write(v ?? '')
         // Also call onSetValue if defined (for Vue component integration)
-        if (typeof widget.onSetValue === 'function') {
-          widget.onSetValue(v ?? '')
+        if (typeof domWidget?.onSetValue === 'function') {
+          domWidget.onSetValue(v ?? '')
         }
       },
       serialize: true,
@@ -890,16 +1035,48 @@ function createAutocompleteTextWidgetFactory(
       })
     }
   )
+  domWidget = widget
   widget.metadataWidget = metadataWidget
+  if (hostBridge) {
+    // The node's own text callback (set by the loader) merges the typed LoRA
+    // syntax into its loras widget. On a host the loader's callback still
+    // points at the interior widgets, whose promoted value is link-fed, so the
+    // merge has to target the widget shown for this host instead.
+    widget.callback = (value: string) => {
+      // The host LoRA list writes this text back when the list changes; stop
+      // there so the text -> list merge cannot bounce.
+      if (node.__lmPromotedWidgetSync) return
+      // The Vue component reports every edit through the widget callback; on a
+      // host that is what writes the promoted value.
+      hostBridge.write(value)
+      mergeTextIntoVisibleLoras(node, sourceNode, value)
+    }
+    widget.__lmSyncFromStore = () => {
+      widget.options?.setValue?.(hostBridge.read())
+    }
+  }
 
   // Get spellcheck setting from ComfyUI settings (default: false)
   const spellcheck = app.ui?.settings?.getSettingValue?.('Comfy.TextareaWidget.Spellcheck') ?? false
 
   const maxHeight = modelType === 'loras' ? AUTOCOMPLETE_TEXT_WIDGET_MAX_HEIGHT : undefined
 
+  // The vanilla autocomplete edits `options.node.lorasWidget`. On a host that
+  // must be the promoted copy on the subgraph node, not the interior widget
+  // whose value the link feeds; the getter resolves it lazily so a later
+  // promotion is still picked up.
+  const autocompleteNode = hostBridge
+    ? {
+        id: node.id,
+        get lorasWidget() {
+          return findVisibleLorasWidget(node, sourceNode)
+        }
+      }
+    : node
+
   const vueApp = createApp(AutocompleteTextWidget, {
     widget,
-    node,
+    node: autocompleteNode,
     modelType,
     placeholder: inputOptions.placeholder || widgetName,
     showPreview: true,
@@ -952,27 +1129,51 @@ app.registerExtension({
     return {
       // @ts-ignore
       LORA_POOL_CONFIG(node) {
-        return createLoraPoolWidget(node)
+        const result = createLoraPoolWidget(node)
+        registerPromotedHostBuilder(result.widget, (hostNode, bridge) =>
+          createLoraPoolWidget(hostNode, bridge)
+        )
+        return result
       },
       // @ts-ignore
       RANDOMIZER_CONFIG(node) {
-        return createLoraRandomizerWidget(node)
+        const result = createLoraRandomizerWidget(node)
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge, sourceNode) =>
+            createLoraRandomizerWidget(hostNode, bridge, sourceNode)
+        )
+        return result
       },
       // @ts-ignore
       CYCLER_CONFIG(node) {
-        return createLoraCyclerWidget(node)
+        const result = createLoraCyclerWidget(node)
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge, sourceNode) =>
+            createLoraCyclerWidget(hostNode, bridge, sourceNode)
+        )
+        return result
       },
       // Autocomplete text widget for LoRAs (used by Lora Loader, Lora Stacker, WanVideo Lora Select)
       // @ts-ignore
       AUTOCOMPLETE_TEXT_LORAS(node) {
         const options = widgetInputOptions.get(`${node.comfyClass}:text`) || {}
-        return createAutocompleteTextWidgetFactory(node, 'text', 'loras', options)
+        const result = createAutocompleteTextWidgetFactory(node, 'text', 'loras', options)
+        registerPromotedHostBuilder(result.widget, (hostNode, bridge, sourceNode) =>
+          createAutocompleteTextWidgetFactory(hostNode, 'text', 'loras', options, bridge, sourceNode)
+        )
+        return result
       },
       // Autocomplete text widget for prompt (used by Prompt and Text nodes)
       // @ts-ignore
       AUTOCOMPLETE_TEXT_PROMPT(node) {
         const options = widgetInputOptions.get(`${node.comfyClass}:text`) || {}
-        return createAutocompleteTextWidgetFactory(node, 'text', 'prompt', options)
+        const result = createAutocompleteTextWidgetFactory(node, 'text', 'prompt', options)
+        registerPromotedHostBuilder(result.widget, (hostNode, bridge, sourceNode) =>
+          createAutocompleteTextWidgetFactory(hostNode, 'text', 'prompt', options, bridge, sourceNode)
+        )
+        return result
       },
     }
   },

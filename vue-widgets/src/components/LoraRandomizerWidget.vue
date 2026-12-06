@@ -51,6 +51,8 @@ type RandomizerWidget = ComponentWidget<RandomizerConfig>
 const props = defineProps<{
   widget: RandomizerWidget
   node: { id: number; inputs?: any[]; widgets?: any[]; graph?: any }
+  /** Interior node when this editor is mounted on a subgraph host. */
+  sourceNode?: { inputs?: any[]; widgets?: any[]; graph?: any; onExecuted?: any } | null
   api?: any
   /** Push the refreshed LoRA set to downstream TriggerWord Toggle nodes. */
   syncTriggerWords?: (node: any) => void
@@ -58,6 +60,16 @@ const props = defineProps<{
 
 // State management
 const state = useLoraRandomizerState(props.widget)
+
+// The node whose links/execution this editor follows: the interior node when
+// mounted on a subgraph host, otherwise this node.
+const execNode = computed(() => (props.sourceNode ?? props.node) as any)
+
+// The loras widget shown for this editor: the promoted one on a host, else
+// the interior node's.
+const findLorasWidget = () =>
+  props.node.widgets?.find((w: any) => w.name === 'loras') ??
+  props.sourceNode?.widgets?.find((w: any) => w.name === 'loras')
 
 // Symbol to track if the widget has been executed at least once
 const HAS_EXECUTED = Symbol('HAS_EXECUTED')
@@ -108,10 +120,10 @@ const resetSeedChain = () => {
 const handleGenerateFixed = async () => {
   try {
     // Get pool config from connected pool_config input
-    const poolConfig = (props.node as any).getPoolConfig?.() || null
+    const poolConfig = (props.node as any).getPoolConfig?.() ?? (props.sourceNode as any)?.getPoolConfig?.() ?? null
 
     // Get locked loras from the loras widget
-    const lorasWidget = props.node.widgets?.find((w: any) => w.name === "loras")
+    const lorasWidget = findLorasWidget()
     const lockedLoras: LoraEntry[] = (lorasWidget?.value || []).filter((lora: LoraEntry) => lora.locked === true)
 
     // Call API to get random loras
@@ -136,10 +148,10 @@ const handleGenerateFixed = async () => {
 const handleAlwaysRandomize = async () => {
   try {
     // Get pool config from connected pool_config input
-    const poolConfig = (props.node as any).getPoolConfig?.() || null
+    const poolConfig = (props.node as any).getPoolConfig?.() ?? (props.sourceNode as any)?.getPoolConfig?.() ?? null
 
     // Get locked loras from the loras widget
-    const lorasWidget = props.node.widgets?.find((w: any) => w.name === "loras")
+    const lorasWidget = findLorasWidget()
     const lockedLoras: LoraEntry[] = (lorasWidget?.value || []).filter((lora: LoraEntry) => lora.locked === true)
 
     // Call API to get random loras
@@ -165,7 +177,7 @@ const handleReuseLast = () => {
   const lastUsedLoras = state.useLastUsed()
   if (lastUsedLoras) {
     // Update the loras widget with the last used combination
-    const lorasWidget = props.node.widgets?.find((w: any) => w.name === 'loras')
+    const lorasWidget = findLorasWidget()
     if (lorasWidget) {
       lorasWidget.value = lastUsedLoras
       currentLoras.value = lastUsedLoras
@@ -225,7 +237,7 @@ const onWheel = (event: WheelEvent) => {
 }
 
 // Watch for changes to the loras widget to track current loras
-watch(() => props.node.widgets?.find((w: any) => w.name === 'loras')?.value, (newVal) => {
+watch(() => findLorasWidget()?.value, (newVal) => {
   // Only update after component is mounted
   if (isMounted.value) {
     if (newVal && Array.isArray(newVal)) {
@@ -238,7 +250,7 @@ watch(() => props.node.widgets?.find((w: any) => w.name === 'loras')?.value, (ne
 onMounted(async () => {
   // IMPORTANT: Save the current loras widget value BEFORE setting isMounted to true
   // This prevents the watch from overwriting an empty value
-  const lorasWidget = props.node.widgets?.find((w: any) => w.name === 'loras')
+  const lorasWidget = findLorasWidget()
   if (lorasWidget) {
     const currentWidgetValue = lorasWidget.value
     if (currentWidgetValue && Array.isArray(currentWidgetValue) && currentWidgetValue.length > 0) {
@@ -283,9 +295,9 @@ onMounted(async () => {
   }
 
   // Override onExecuted to handle backend UI updates
-  const originalOnExecuted = (props.node as any).onExecuted?.bind(props.node)
+  const originalOnExecuted = execNode.value.onExecuted?.bind(execNode.value)
 
-  ;(props.node as any).onExecuted = function(output: any) {
+  execNode.value.onExecuted = function(output: any) {
     console.log("[LoraRandomizerWidget] Node executed with output:", output)
 
     const pendingUpdate: PendingExecution = {}
@@ -323,14 +335,14 @@ onMounted(async () => {
       }
 
       if (pending.loras !== undefined) {
-        const lorasWidget = props.node.widgets?.find((w: any) => w.name === 'loras')
+        const lorasWidget = findLorasWidget()
         if (lorasWidget) {
           lorasWidget.value = pending.loras
         }
         currentLoras.value = pending.loras
         // The roll shown now is the one the next run will load; refresh the
         // downstream toggles so their word list matches it.
-        props.syncTriggerWords?.(props.node)
+        props.syncTriggerWords?.(execNode.value)
       }
     }
 

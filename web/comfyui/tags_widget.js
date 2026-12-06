@@ -619,7 +619,19 @@ function installTagWheelCaptureHook() {
   );
 }
 
+/**
+ * @param {object} node
+ * @param {string} name
+ * @param {object} opts
+ * @param {Function|null} callback
+ * @param {number} wheelSensitivity
+ * @param {{allowStrengthAdjustment?: boolean, hostBridge?: null|{read: () => unknown, write: (next: unknown) => void}}} options
+ *   `hostBridge` is set when this widget edits a promoted subgraph input: the
+ *   value then lives in the frontend's store for that input instead of this
+ *   node's own widget state.
+ */
 export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.02, options = {}) {
+  const hostBridge = options?.hostBridge ?? null;
   const container = document.createElement("div");
   container.className = "lm-widget-root comfy-tags-container";
 
@@ -676,7 +688,11 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     container.classList.add("lm-vue-node");
   }
 
-  const initialTagsData = opts?.defaultVal || [];
+  // A promoted host reads the value the frontend stores for the subgraph input
+  // instead of the node definition's default.
+  const initialTagsData = hostBridge
+    ? hostBridge.read?.() ?? []
+    : opts?.defaultVal || [];
 
   function renderSimpleTag(tagData, index, widget, showStrengthInfo) {
     const { text, active, highlighted, strength } = tagData;
@@ -908,6 +924,9 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     },
     setValue: function(v) {
       widgetValue = Array.isArray(v) ? v : [];
+      // A promoted host owns no state of its own: every edit goes back to the
+      // value the frontend stored for the subgraph input.
+      hostBridge?.write?.(widgetValue);
       renderTags(widgetValue, widget);
     },
     getMinHeight: () => MIN_HEIGHT,

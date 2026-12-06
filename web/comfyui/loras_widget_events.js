@@ -899,7 +899,8 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
     }
   );
 
-  const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(widget?.node?.comfyClass);
+  const capabilityNode = widget?.__lmSourceNode ?? widget?.node;
+  const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(capabilityNode?.comfyClass);
   const curveOption = supportsCurve ? createMenuItem(
     'Edit strength curve…',
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 18C8 18 8 6 14 6s6 12 8 12"></path></svg>',

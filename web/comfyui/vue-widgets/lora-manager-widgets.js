@@ -1579,7 +1579,7 @@ to { transform: rotate(360deg);
   transform: translateY(4px);
 }
 
-.lora-randomizer-widget[data-v-27f9092f] {
+.lora-randomizer-widget[data-v-80547705] {
   padding: 6px;
   /* Let the node surface show through; only inner controls are painted. */
   background: transparent;
@@ -2080,7 +2080,7 @@ to { transform: rotate(360deg);
   font-size: 13px;
 }
 
-.lora-cycler-widget[data-v-bac959a0] {
+.lora-cycler-widget[data-v-7954c8b1] {
   padding: 6px;
   /* Let the node surface show through; only inner controls are painted. */
   background: transparent;
@@ -2487,6 +2487,7 @@ var _a;
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import "../settings.js";
+import { registerPromotedHost } from "../subgraph_host_promotion.js";
 /**
 * @vue/shared v3.5.26
 * (c) 2018-present Yuxi (Evan) You and Vue contributors
@@ -13633,12 +13634,18 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
   props: {
     widget: {},
     node: {},
+    sourceNode: {},
     api: {},
     syncTriggerWords: { type: Function }
   },
   setup(__props) {
     const props = __props;
     const state = useLoraRandomizerState(props.widget);
+    const execNode = computed(() => props.sourceNode ?? props.node);
+    const findLorasWidget = () => {
+      var _a2, _b, _c;
+      return ((_a2 = props.node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "loras")) ?? ((_c = (_b = props.sourceNode) == null ? void 0 : _b.widgets) == null ? void 0 : _c.find((w2) => w2.name === "loras"));
+    };
     const HAS_EXECUTED = Symbol("HAS_EXECUTED");
     const currentLoras = ref([]);
     const isMounted = ref(false);
@@ -13662,10 +13669,10 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       props.widget.value = state.buildConfig();
     };
     const handleGenerateFixed = async () => {
-      var _a2, _b, _c;
+      var _a2, _b, _c, _d;
       try {
-        const poolConfig = ((_b = (_a2 = props.node).getPoolConfig) == null ? void 0 : _b.call(_a2)) || null;
-        const lorasWidget = (_c = props.node.widgets) == null ? void 0 : _c.find((w2) => w2.name === "loras");
+        const poolConfig = ((_b = (_a2 = props.node).getPoolConfig) == null ? void 0 : _b.call(_a2)) ?? ((_d = (_c = props.sourceNode) == null ? void 0 : _c.getPoolConfig) == null ? void 0 : _d.call(_c)) ?? null;
+        const lorasWidget = findLorasWidget();
         const lockedLoras = ((lorasWidget == null ? void 0 : lorasWidget.value) || []).filter((lora) => lora.locked === true);
         const randomLoras = await state.rollLoras(poolConfig, lockedLoras);
         if (lorasWidget) {
@@ -13680,10 +13687,10 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       }
     };
     const handleAlwaysRandomize = async () => {
-      var _a2, _b, _c;
+      var _a2, _b, _c, _d;
       try {
-        const poolConfig = ((_b = (_a2 = props.node).getPoolConfig) == null ? void 0 : _b.call(_a2)) || null;
-        const lorasWidget = (_c = props.node.widgets) == null ? void 0 : _c.find((w2) => w2.name === "loras");
+        const poolConfig = ((_b = (_a2 = props.node).getPoolConfig) == null ? void 0 : _b.call(_a2)) ?? ((_d = (_c = props.sourceNode) == null ? void 0 : _c.getPoolConfig) == null ? void 0 : _d.call(_c)) ?? null;
+        const lorasWidget = findLorasWidget();
         const lockedLoras = ((lorasWidget == null ? void 0 : lorasWidget.value) || []).filter((lora) => lora.locked === true);
         const randomLoras = await state.rollLoras(poolConfig, lockedLoras);
         if (lorasWidget) {
@@ -13698,10 +13705,9 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       }
     };
     const handleReuseLast = () => {
-      var _a2;
       const lastUsedLoras = state.useLastUsed();
       if (lastUsedLoras) {
-        const lorasWidget = (_a2 = props.node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "loras");
+        const lorasWidget = findLorasWidget();
         if (lorasWidget) {
           lorasWidget.value = lastUsedLoras;
           currentLoras.value = lastUsedLoras;
@@ -13740,8 +13746,8 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       app2.canvas.processMouseWheel(event);
     };
     watch(() => {
-      var _a2, _b;
-      return (_b = (_a2 = props.node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "loras")) == null ? void 0 : _b.value;
+      var _a2;
+      return (_a2 = findLorasWidget()) == null ? void 0 : _a2.value;
     }, (newVal) => {
       if (isMounted.value) {
         if (newVal && Array.isArray(newVal)) {
@@ -13750,8 +13756,8 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       }
     }, { immediate: true, deep: true });
     onMounted(async () => {
-      var _a2, _b;
-      const lorasWidget = (_a2 = props.node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "loras");
+      var _a2;
+      const lorasWidget = findLorasWidget();
       if (lorasWidget) {
         const currentWidgetValue = lorasWidget.value;
         if (currentWidgetValue && Array.isArray(currentWidgetValue) && currentWidgetValue.length > 0) {
@@ -13778,8 +13784,8 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
           props.widget.value = state.buildConfig();
         }
       };
-      const originalOnExecuted = (_b = props.node.onExecuted) == null ? void 0 : _b.bind(props.node);
-      props.node.onExecuted = function(output) {
+      const originalOnExecuted = (_a2 = execNode.value.onExecuted) == null ? void 0 : _a2.bind(execNode.value);
+      execNode.value.onExecuted = function(output) {
         console.log("[LoraRandomizerWidget] Node executed with output:", output);
         const pendingUpdate = {};
         if ((output == null ? void 0 : output.last_used) !== void 0) {
@@ -13799,7 +13805,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       };
       if (props.api) {
         const handleExecutionComplete = () => {
-          var _a3, _b2;
+          var _a3;
           if (pendingExecutions.length === 0) {
             return;
           }
@@ -13808,12 +13814,12 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
             state.lastUsed.value = pending.lastUsed;
           }
           if (pending.loras !== void 0) {
-            const lorasWidget2 = (_a3 = props.node.widgets) == null ? void 0 : _a3.find((w2) => w2.name === "loras");
+            const lorasWidget2 = findLorasWidget();
             if (lorasWidget2) {
               lorasWidget2.value = pending.loras;
             }
             currentLoras.value = pending.loras;
-            (_b2 = props.syncTriggerWords) == null ? void 0 : _b2.call(props, props.node);
+            (_a3 = props.syncTriggerWords) == null ? void 0 : _a3.call(props, execNode.value);
           }
         };
         props.api.addEventListener("execution_success", handleExecutionComplete);
@@ -13876,7 +13882,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const LoraRandomizerWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-27f9092f"]]);
+const LoraRandomizerWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-80547705"]]);
 const _hoisted_1$4 = { class: "cycler-settings" };
 const _hoisted_2$4 = { class: "setting-section progress-section" };
 const _hoisted_3$3 = { class: "progress-label" };
@@ -14669,12 +14675,14 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
   props: {
     widget: {},
     node: {},
+    sourceNode: {},
     api: {},
     syncTriggerWords: { type: Function }
   },
   setup(__props) {
     const props = __props;
     const state = useLoraCyclerState(props.widget);
+    const execNode = computed(() => props.sourceNode ?? props.node);
     const HAS_EXECUTED = Symbol("HAS_EXECUTED");
     const executionQueue = [];
     const hasQueuedPrompts = ref(false);
@@ -14699,10 +14707,9 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
       return state.includeNoLora.value && state.currentIndex.value === state.totalCount.value + 1;
     });
     const getPoolConfig = () => {
-      if (props.node.getPoolConfig) {
-        return props.node.getPoolConfig();
-      }
-      return null;
+      var _a2, _b, _c, _d;
+      const poolConfig = ((_b = (_a2 = props.node).getPoolConfig) == null ? void 0 : _b.call(_a2)) ?? ((_d = (_c = props.sourceNode) == null ? void 0 : _c.getPoolConfig) == null ? void 0 : _d.call(_c));
+      return poolConfig ?? null;
     };
     const updateDisplayFromLoraList = (loraList, index) => {
       const actualLoraCount = loraList.length;
@@ -14735,7 +14742,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
         updateDisplayFromLoraList(loraList, clampedIndex);
         nextTick(() => {
           var _a2;
-          return (_a2 = props.syncTriggerWords) == null ? void 0 : _a2.call(props, props.node);
+          return (_a2 = props.syncTriggerWords) == null ? void 0 : _a2.call(props, execNode.value);
         });
       } catch (error) {
         console.error("[LoraCyclerWidget] Error updating index:", error);
@@ -14778,7 +14785,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
         updateDisplayFromLoraList(loraList, 1);
         nextTick(() => {
           var _a2;
-          return (_a2 = props.syncTriggerWords) == null ? void 0 : _a2.call(props, props.node);
+          return (_a2 = props.syncTriggerWords) == null ? void 0 : _a2.call(props, execNode.value);
         });
       } catch (error) {
         console.error("[LoraCyclerWidget] Error resetting index:", error);
@@ -14890,8 +14897,8 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
       } catch (error) {
         console.error("[LoraCyclerWidget] Error on initial load:", error);
       }
-      const originalOnExecuted = (_a2 = props.node.onExecuted) == null ? void 0 : _a2.bind(props.node);
-      props.node.onExecuted = function(output) {
+      const originalOnExecuted = (_a2 = execNode.value.onExecuted) == null ? void 0 : _a2.bind(execNode.value);
+      execNode.value.onExecuted = function(output) {
         console.log("[LoraCyclerWidget] Node executed with output:", output);
         const context = executionQueue.shift();
         hasQueuedPrompts.value = executionQueue.length > 0;
@@ -14950,7 +14957,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
           if (pending.output) {
             nextTick(() => {
               var _a3;
-              return (_a3 = props.syncTriggerWords) == null ? void 0 : _a3.call(props, props.node);
+              return (_a3 = props.syncTriggerWords) == null ? void 0 : _a3.call(props, execNode.value);
             });
           }
         };
@@ -15024,7 +15031,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const LoraCyclerWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-bac959a0"]]);
+const LoraCyclerWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-7954c8b1"]]);
 const _hoisted_1$2 = { class: "json-display-widget" };
 const _hoisted_2$2 = {
   class: "json-content",
@@ -15994,6 +16001,19 @@ function getLoraNodeAdapter(nodeOrClass) {
   const nodeClass = getNodeClass(nodeOrClass);
   return nodeClass ? adaptersByClass.get(nodeClass) ?? null : null;
 }
+function parseLbwSyntax(value) {
+  const text = String(value || "");
+  if (!text.toUpperCase().startsWith("LBW=")) return null;
+  const weights = {};
+  for (const item of text.slice(4).split(";")) {
+    const [blockId, rawValue] = item.split("=");
+    const weight = Number(rawValue);
+    if (/^(BASE|IN|MID|OUT|DOUBLE|SINGLE|IN\d+|MID\d+|OUT\d+|D\d+|S\d+)$/.test(blockId) && Number.isFinite(weight)) {
+      weights[blockId] = weight;
+    }
+  }
+  return { enabled: true, weights };
+}
 const ROOT_GRAPH_ID = "root";
 const LORA_PROVIDER_NODE_TYPES$1 = [
   "Lora Stacker (LoraManager)",
@@ -16017,6 +16037,28 @@ function isLoraChainNode(comfyClass) {
 function isMapLike(collection) {
   return collection && typeof collection.entries === "function" && typeof collection.values === "function";
 }
+function getChildGraphs(graph) {
+  if (!graph || !graph._subgraphs) {
+    return [];
+  }
+  const rawSubgraphs = isMapLike(graph._subgraphs) ? Array.from(graph._subgraphs.values()) : Object.values(graph._subgraphs);
+  return rawSubgraphs.map((subgraph) => (subgraph == null ? void 0 : subgraph.graph) || (subgraph == null ? void 0 : subgraph._graph) || subgraph).filter((subgraph) => subgraph && subgraph !== graph);
+}
+function traverseGraphs(rootGraph, visitor, visited = /* @__PURE__ */ new Set()) {
+  const graph = rootGraph || app.graph;
+  if (!graph) {
+    return;
+  }
+  const graphId = getGraphId(graph);
+  if (visited.has(graphId)) {
+    return;
+  }
+  visited.add(graphId);
+  visitor(graph);
+  for (const subgraph of getChildGraphs(graph)) {
+    traverseGraphs(subgraph, visitor, visited);
+  }
+}
 function getGraphId(graph) {
   return (graph == null ? void 0 : graph.id) ?? ROOT_GRAPH_ID;
 }
@@ -16025,6 +16067,17 @@ function getNodeGraphId(node) {
     return ROOT_GRAPH_ID;
   }
   return getGraphId(node.graph || app.graph);
+}
+function getAllGraphNodes(rootGraph = app.graph) {
+  const nodes = [];
+  traverseGraphs(rootGraph, (graph) => {
+    if (Array.isArray(graph._nodes)) {
+      for (const node of graph._nodes) {
+        nodes.push({ graph, node });
+      }
+    }
+  });
+  return nodes;
 }
 function getNodeReference(node) {
   if (!node) {
@@ -16142,54 +16195,164 @@ function interceptModeChange(node, onModeChange) {
     }
   });
 }
+const LORA_PATTERN = /<lora:([^:]+):([-\d\.]+)(?::([-\d\.]+))?(?::(LBW=[^>]+))?>/g;
 function isLoraStackInput(input) {
   return (input == null ? void 0 : input.type) === "LORA_STACK";
 }
+function getDefinitionRootGraph(graph) {
+  return (graph == null ? void 0 : graph._rootGraph) || (graph == null ? void 0 : graph.rootGraph) || app.graph;
+}
+function getSubgraphHostInstances(definition) {
+  if (!definition) {
+    return [];
+  }
+  const root = getDefinitionRootGraph(definition);
+  if (!root) {
+    return [];
+  }
+  return getAllGraphNodes(root).map(({ node }) => node).filter((node) => {
+    var _a2;
+    return ((_a2 = node == null ? void 0 : node.isSubgraphNode) == null ? void 0 : _a2.call(node)) && node.subgraph === definition;
+  });
+}
+function followGraphLink(graph, link, visitNode) {
+  var _a2, _b, _c, _d, _e2, _f;
+  const targetNode = (_a2 = graph == null ? void 0 : graph.getNodeById) == null ? void 0 : _a2.call(graph, link.target_id);
+  if (!targetNode) {
+    if ((graph == null ? void 0 : graph.outputNode) && String(link.target_id) === String(graph.outputNode.id)) {
+      (_b = visitNode.leaveDefinition) == null ? void 0 : _b.call(visitNode, graph, link.target_slot);
+    }
+    return;
+  }
+  if (targetNode.comfyClass === "TriggerWord Toggle (LoraManager)") {
+    (_c = visitNode.direct) == null ? void 0 : _c.call(visitNode, targetNode);
+    return;
+  }
+  if (targetNode.comfyClass === "LoRA Trigger Words (LoraManager)") {
+    visitNode(targetNode);
+    return;
+  }
+  if (((_d = targetNode.isSubgraphNode) == null ? void 0 : _d.call(targetNode)) && targetNode.subgraph) {
+    (_e2 = visitNode.enterInstance) == null ? void 0 : _e2.call(visitNode, targetNode, link.target_slot);
+    return;
+  }
+  if (targetNode === graph.outputNode) {
+    (_f = visitNode.leaveDefinition) == null ? void 0 : _f.call(visitNode, graph, link.target_slot);
+  }
+}
+function getUpstreamNodes(targetNode, input) {
+  var _a2, _b, _c, _d;
+  const graph = targetNode == null ? void 0 : targetNode.graph;
+  if (!graph || (input == null ? void 0 : input.link) == null) {
+    return [];
+  }
+  const link = getLinkFromGraph(graph, input.link);
+  if (!link) {
+    return [];
+  }
+  const inputNode = graph.inputNode;
+  const originNode = (_a2 = graph.getNodeById) == null ? void 0 : _a2.call(graph, link.origin_id);
+  if (!originNode || originNode === inputNode || inputNode && link.origin_id === inputNode.id) {
+    if (!inputNode) {
+      return [];
+    }
+    const slotIndex = link.origin_slot;
+    return getSubgraphHostInstances(graph).flatMap((host) => {
+      var _a3;
+      const hostInput = (_a3 = host.inputs) == null ? void 0 : _a3[slotIndex];
+      return hostInput ? getUpstreamNodes(host, hostInput) : [];
+    });
+  }
+  if (((_b = originNode.isSubgraphNode) == null ? void 0 : _b.call(originNode)) && originNode.subgraph) {
+    const slot = (_d = (_c = originNode.subgraph.outputNode) == null ? void 0 : _c.slots) == null ? void 0 : _d[link.origin_slot];
+    return ((slot == null ? void 0 : slot.linkIds) ?? []).flatMap(
+      (linkId) => getUpstreamNodes(originNode.subgraph, { link: linkId })
+    );
+  }
+  return [originNode];
+}
 function getConnectedInputLoraChainNodes(node) {
-  var _a2, _b;
   const connectedNodes = [];
+  const seen = /* @__PURE__ */ new Set();
   if (!(node == null ? void 0 : node.inputs)) {
     return connectedNodes;
   }
   for (const input of node.inputs) {
-    if (!isLoraStackInput(input) || !input.link) {
+    if (!isLoraStackInput(input) || input.link == null) {
       continue;
     }
-    const link = getLinkFromGraph(node.graph, input.link);
-    if (!link) {
-      continue;
-    }
-    const sourceNode = (_b = (_a2 = node.graph) == null ? void 0 : _a2.getNodeById) == null ? void 0 : _b.call(_a2, link.origin_id);
-    if (sourceNode && (isLoraChainNode(sourceNode.comfyClass) || getLoraNodeAdapter(sourceNode))) {
-      connectedNodes.push(sourceNode);
+    for (const sourceNode of getUpstreamNodes(node, input)) {
+      if (sourceNode && !seen.has(sourceNode) && (isLoraChainNode(sourceNode.comfyClass) || getLoraNodeAdapter(sourceNode))) {
+        seen.add(sourceNode);
+        connectedNodes.push(sourceNode);
+      }
     }
   }
   return connectedNodes;
 }
 function getConnectedTriggerToggleNodes(node) {
   const connectedNodes = /* @__PURE__ */ new Set();
-  const visited = /* @__PURE__ */ new Set();
-  function visit(currentNode) {
-    var _a2, _b;
-    if (!currentNode || visited.has(currentNode)) {
+  const visitedNodes = /* @__PURE__ */ new Set();
+  const visitedBoundaries = /* @__PURE__ */ new Set();
+  function visitNode(currentNode) {
+    if (!currentNode) {
       return;
     }
-    visited.add(currentNode);
+    const key = getNodeKey(currentNode);
+    if (key) {
+      if (visitedNodes.has(key)) {
+        return;
+      }
+      visitedNodes.add(key);
+    }
+    const graph = currentNode.graph;
     for (const output of currentNode.outputs ?? []) {
       for (const linkId of (output == null ? void 0 : output.links) ?? []) {
-        const link = getLinkFromGraph(currentNode.graph, linkId);
-        if (!link) {
-          continue;
-        }
-        const targetNode = (_b = (_a2 = currentNode.graph) == null ? void 0 : _a2.getNodeById) == null ? void 0 : _b.call(_a2, link.target_id);
-        if ((targetNode == null ? void 0 : targetNode.comfyClass) === "TriggerWord Toggle (LoraManager)") {
-          connectedNodes.add(targetNode);
-        } else if ((targetNode == null ? void 0 : targetNode.comfyClass) === "LoRA Trigger Words (LoraManager)") {
-          visit(targetNode);
+        const link = getLinkFromGraph(graph, linkId);
+        if (link) {
+          followGraphLink(graph, link, visit);
         }
       }
     }
   }
+  const visit = Object.assign(visitNode, {
+    direct: (targetNode) => connectedNodes.add(targetNode),
+    enterInstance: (host, slotIndex) => {
+      var _a2, _b, _c, _d;
+      const key = `in:${getNodeKey(host)}:${slotIndex}`;
+      if (visitedBoundaries.has(key)) {
+        return;
+      }
+      visitedBoundaries.add(key);
+      const subgraphInput = (_b = (_a2 = host.inputs) == null ? void 0 : _a2[slotIndex]) == null ? void 0 : _b._subgraphSlot;
+      if (!subgraphInput || !host.subgraph) {
+        return;
+      }
+      for (const linkId of subgraphInput.linkIds ?? []) {
+        const link = ((_d = (_c = host.subgraph).getLink) == null ? void 0 : _d.call(_c, linkId)) ?? getLinkFromGraph(host.subgraph, linkId);
+        if (link) {
+          followGraphLink(host.subgraph, link, visit);
+        }
+      }
+    },
+    leaveDefinition: (graph, slotIndex) => {
+      var _a2;
+      for (const host of getSubgraphHostInstances(graph)) {
+        const key = `out:${getNodeKey(host)}:${slotIndex}`;
+        if (visitedBoundaries.has(key)) {
+          continue;
+        }
+        visitedBoundaries.add(key);
+        const output = (_a2 = host.outputs) == null ? void 0 : _a2[slotIndex];
+        for (const linkId of (output == null ? void 0 : output.links) ?? []) {
+          const link = getLinkFromGraph(host.graph, linkId);
+          if (link) {
+            followGraphLink(host.graph, link, visit);
+          }
+        }
+      }
+    }
+  });
   visit(node);
   return Array.from(connectedNodes);
 }
@@ -16291,6 +16454,48 @@ function updateConnectedTriggerWords(node, loraNames) {
     }).catch((err) => console.error("Error fetching trigger words:", err));
   }, TRIGGER_WORD_SYNC_DELAY_MS);
 }
+function mergeLoras(lorasText, lorasArr) {
+  const parsedLoras = {};
+  let match;
+  LORA_PATTERN.lastIndex = 0;
+  while ((match = LORA_PATTERN.exec(lorasText)) !== null) {
+    const name = match[1];
+    const modelStrength = Number(match[2]);
+    const clipStrength = match[3] ? Number(match[3]) : modelStrength;
+    parsedLoras[name] = { strength: modelStrength, clipStrength, lbw: parseLbwSyntax(match[4]) };
+  }
+  const result = [];
+  const usedNames = /* @__PURE__ */ new Set();
+  for (const lora of lorasArr) {
+    if (parsedLoras[lora.name]) {
+      result.push({
+        name: lora.name,
+        strength: lora.strength !== void 0 ? lora.strength : parsedLoras[lora.name].strength,
+        active: lora.active !== void 0 ? lora.active : true,
+        expanded: lora.expanded !== void 0 ? lora.expanded : false,
+        clipStrength: lora.clipStrength !== void 0 ? lora.clipStrength : parsedLoras[lora.name].clipStrength,
+        selected: !!lora.selected,
+        locked: lora.locked !== void 0 ? lora.locked : false,
+        ...lora.lbw !== void 0 ? { lbw: lora.lbw } : {},
+        ...lora.curve !== void 0 ? { curve: lora.curve } : {}
+      });
+      usedNames.add(lora.name);
+    }
+  }
+  for (const name in parsedLoras) {
+    if (!usedNames.has(name)) {
+      result.push({
+        name,
+        strength: parsedLoras[name].strength,
+        active: true,
+        clipStrength: parsedLoras[name].clipStrength,
+        selected: false,
+        ...parsedLoras[name].lbw ? { lbw: parsedLoras[name].lbw } : {}
+      });
+    }
+  }
+  return result;
+}
 function getConnectedPoolConfigNode(node) {
   var _a2, _b;
   if (!(node == null ? void 0 : node.inputs)) {
@@ -16377,6 +16582,17 @@ function installTriggerWordConnectionSync(nodeType) {
     return result;
   };
 }
+function findVisibleLorasWidget(node, sourceNode) {
+  var _a2, _b;
+  return ((_a2 = node == null ? void 0 : node.widgets) == null ? void 0 : _a2.find((widget) => widget.name === "loras")) ?? (sourceNode == null ? void 0 : sourceNode.lorasWidget) ?? ((_b = sourceNode == null ? void 0 : sourceNode.widgets) == null ? void 0 : _b.find((widget) => widget.name === "loras"));
+}
+function mergeTextIntoVisibleLoras(node, sourceNode, text) {
+  const lorasWidget = findVisibleLorasWidget(node, sourceNode);
+  if (!lorasWidget) return false;
+  const current = Array.isArray(lorasWidget.value) ? lorasWidget.value : [];
+  lorasWidget.value = mergeLoras(text ?? "", current);
+  return true;
+}
 const LORA_PROVIDER_NODE_TYPES = [
   "Lora Stacker (LoraManager)",
   "Lora Randomizer (LoraManager)",
@@ -16460,6 +16676,29 @@ const AUTOCOMPLETE_TEXT_MIN_WIDTH_DEFAULT = 400;
 const AUTOCOMPLETE_TEXT_MIN_HEIGHT_DEFAULT = 300;
 const AUTOCOMPLETE_METADATA_VERSION = 1;
 const LORA_MANAGER_WIDGET_IDS_PROPERTY = "__lm_widget_ids";
+function registerPromotedHostBuilder(widget, build) {
+  const element = widget == null ? void 0 : widget.element;
+  if (!element) return;
+  registerPromotedHost(element, (context) => {
+    var _a2;
+    const bridge = {
+      read: () => context.value.get(),
+      write: (next) => context.value.set(next)
+    };
+    const hostWidget = build(
+      context.subgraphNode,
+      bridge,
+      ((_a2 = context.source) == null ? void 0 : _a2.node) ?? null
+    ).widget;
+    if (hostWidget) {
+      hostWidget.__lmSyncFromStore = () => {
+        var _a3, _b;
+        (_b = (_a3 = hostWidget.options) == null ? void 0 : _a3.setValue) == null ? void 0 : _b.call(_a3, bridge.read());
+      };
+    }
+    return hostWidget;
+  });
+}
 ensureLmStyles();
 const originalGraphToPrompt = app.graphToPrompt.bind(app);
 app.graphToPrompt = async (...args) => {
@@ -16517,7 +16756,7 @@ function createAutocompleteTextWidgetInstanceId() {
   autocompleteTextWidgetInstanceId += 1;
   return autocompleteTextWidgetInstanceId;
 }
-function createLoraPoolWidget(node) {
+function createLoraPoolWidget(node, hostBridge = null) {
   const container = document.createElement("div");
   container.id = `lora-pool-widget-${node.id}`;
   container.style.width = "100%";
@@ -16528,16 +16767,24 @@ function createLoraPoolWidget(node) {
   applyWidgetThemeClasses(container);
   forwardMiddleMouseToCanvas(container);
   let internalValue;
+  const readValue = () => hostBridge ? hostBridge.read() : internalValue;
+  const writeValue = (v2) => {
+    if (hostBridge) {
+      hostBridge.write(v2);
+    } else {
+      internalValue = v2;
+    }
+  };
   const widget = node.addDOMWidget(
     "pool_config",
     "LORA_POOL_CONFIG",
     container,
     {
       getValue() {
-        return internalValue;
+        return readValue();
       },
       setValue(v2) {
-        internalValue = v2;
+        writeValue(v2);
       },
       serialize: true,
       // Keep LM DOM widgets out of the right-side Properties Panel: the panel
@@ -16576,7 +16823,7 @@ function createLoraPoolWidget(node) {
   };
   return { widget };
 }
-function createLoraRandomizerWidget(node) {
+function createLoraRandomizerWidget(node, hostBridge = null, sourceNode = null) {
   const container = document.createElement("div");
   container.id = `lora-randomizer-widget-${node.id}`;
   container.style.width = "100%";
@@ -16602,16 +16849,24 @@ function createLoraRandomizerWidget(node) {
     recommended_strength_scale_max: 1
   };
   let internalValue = defaultConfig;
+  const readValue = () => hostBridge ? hostBridge.read() ?? defaultConfig : internalValue;
+  const writeValue = (v2) => {
+    if (hostBridge) {
+      hostBridge.write(v2);
+    } else {
+      internalValue = v2;
+    }
+  };
   const widget = node.addDOMWidget(
     "randomizer_config",
     "RANDOMIZER_CONFIG",
     container,
     {
       getValue() {
-        return internalValue;
+        return readValue();
       },
       setValue(v2) {
-        internalValue = v2;
+        writeValue(v2);
       },
       serialize: true,
       hideInPanel: true,
@@ -16620,9 +16875,17 @@ function createLoraRandomizerWidget(node) {
       }
     }
   );
-  node.getPoolConfig = () => getPoolConfigFromConnectedNode(node);
+  node.getPoolConfig = () => {
+    var _a2, _b;
+    const connected = getPoolConfigFromConnectedNode(node);
+    if (connected) return connected;
+    const own = (_b = (_a2 = node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "pool_config")) == null ? void 0 : _b.value;
+    if (own) return own;
+    return sourceNode ? getPoolConfigFromConnectedNode(sourceNode) : null;
+  };
   widget.onRoll = (randomLoras) => {
-    const lorasWidget = node.widgets.find((w2) => w2.name === "loras");
+    var _a2, _b;
+    const lorasWidget = ((_a2 = node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "loras")) ?? ((_b = sourceNode == null ? void 0 : sourceNode.widgets) == null ? void 0 : _b.find((w2) => w2.name === "loras"));
     if (lorasWidget) {
       lorasWidget.value = randomLoras;
     }
@@ -16630,6 +16893,7 @@ function createLoraRandomizerWidget(node) {
   const vueApp = createApp(LoraRandomizerWidget, {
     widget,
     node,
+    sourceNode,
     api,
     syncTriggerWords: syncTriggerWordsForChain
   });
@@ -16654,7 +16918,7 @@ function createLoraRandomizerWidget(node) {
   };
   return { widget };
 }
-function createLoraCyclerWidget(node) {
+function createLoraCyclerWidget(node, hostBridge = null, sourceNode = null) {
   const container = document.createElement("div");
   container.id = `lora-cycler-widget-${node.id}`;
   container.style.width = "100%";
@@ -16682,19 +16946,29 @@ function createLoraCyclerWidget(node) {
     include_no_lora: false
   };
   let internalValue = defaultConfig;
+  const execNode = sourceNode ?? node;
+  const readValue = () => hostBridge ? hostBridge.read() ?? defaultConfig : internalValue;
+  const writeValue = (v2) => {
+    if (hostBridge) {
+      hostBridge.write(v2);
+    } else {
+      internalValue = v2;
+    }
+  };
   const widget = node.addDOMWidget(
     "cycler_config",
     "CYCLER_CONFIG",
     container,
     {
       getValue() {
-        return internalValue;
+        return readValue();
       },
       setValue(v2) {
-        const oldFilename = internalValue == null ? void 0 : internalValue.current_lora_filename;
-        internalValue = v2;
+        var _a2;
+        const oldFilename = (_a2 = readValue()) == null ? void 0 : _a2.current_lora_filename;
+        writeValue(v2);
         if (oldFilename !== (v2 == null ? void 0 : v2.current_lora_filename)) {
-          updateDownstreamLoaders(node);
+          updateDownstreamLoaders(execNode);
         }
       },
       serialize: true,
@@ -16704,10 +16978,18 @@ function createLoraCyclerWidget(node) {
       }
     }
   );
-  node.getPoolConfig = () => getPoolConfigFromConnectedNode(node);
+  node.getPoolConfig = () => {
+    var _a2, _b;
+    const connected = getPoolConfigFromConnectedNode(node);
+    if (connected) return connected;
+    const own = (_b = (_a2 = node.widgets) == null ? void 0 : _a2.find((w2) => w2.name === "pool_config")) == null ? void 0 : _b.value;
+    if (own) return own;
+    return sourceNode ? getPoolConfigFromConnectedNode(sourceNode) : null;
+  };
   const vueApp = createApp(LoraCyclerWidget, {
     widget,
     node,
+    sourceNode,
     api,
     // The widget caches the next LoRA after an execution; push that pick to the
     // downstream TriggerWord Toggle nodes once the display has moved.
@@ -16745,6 +17027,7 @@ function createJsonDisplayWidget(node) {
   applyWidgetThemeClasses(container);
   forwardMiddleMouseToCanvas(container);
   let internalValue;
+  let domWidget = null;
   const widget = node.addDOMWidget(
     "metadata",
     "JSON_DISPLAY",
@@ -16755,8 +17038,8 @@ function createJsonDisplayWidget(node) {
       },
       setValue(v2) {
         internalValue = v2;
-        if (typeof widget.onSetValue === "function") {
-          widget.onSetValue(v2);
+        if (typeof (domWidget == null ? void 0 : domWidget.onSetValue) === "function") {
+          domWidget.onSetValue(v2);
         }
       },
       serialize: false,
@@ -16767,6 +17050,7 @@ function createJsonDisplayWidget(node) {
       }
     }
   );
+  domWidget = widget;
   const vueApp = createApp(JsonDisplayWidget, {
     widget,
     node
@@ -16974,6 +17258,7 @@ function createLoraInfoWidget(node) {
   applyWidgetThemeClasses(container);
   forwardMiddleMouseToCanvas(container);
   let internalValue;
+  let domWidget = null;
   const widget = node.addDOMWidget(
     "lora_info_display",
     "LORA_INFO_DISPLAY",
@@ -16984,8 +17269,8 @@ function createLoraInfoWidget(node) {
       },
       setValue(v2) {
         internalValue = v2;
-        if (typeof widget.onSetValue === "function") {
-          widget.onSetValue(v2);
+        if (typeof (domWidget == null ? void 0 : domWidget.onSetValue) === "function") {
+          domWidget.onSetValue(v2);
         }
       },
       serialize: true,
@@ -16995,6 +17280,7 @@ function createLoraInfoWidget(node) {
       }
     }
   );
+  domWidget = widget;
   const vueApp = createApp(LoraInfoWidget, {
     widget,
     node,
@@ -17022,17 +17308,19 @@ function createLoraInfoWidget(node) {
   };
   return { widget };
 }
-function createAutocompleteTextWidgetFactory(node, widgetName, modelType, inputOptions = {}) {
+function createAutocompleteTextWidgetFactory(node, widgetName, modelType, inputOptions = {}, hostBridge = null, sourceNode = null) {
   var _a2, _b, _c;
   const metadataWidgetName = `__lm_autocomplete_meta_${widgetName}`;
   let container = null;
-  const existingContainers = document.querySelectorAll(
-    '[id^="autocomplete-text-widget-"]'
-  );
-  for (const el of existingContainers) {
-    if (el.children.length === 0) {
-      container = el;
-      break;
+  if (!hostBridge) {
+    const existingContainers = document.querySelectorAll(
+      '[id^="autocomplete-text-widget-"]'
+    );
+    for (const el of existingContainers) {
+      if (el.children.length === 0) {
+        container = el;
+        break;
+      }
     }
   }
   if (!container) {
@@ -17049,15 +17337,19 @@ function createAutocompleteTextWidgetFactory(node, widgetName, modelType, inputO
   }
   const widgetElementRef = { inputEl: void 0 };
   container.__widgetInputEl = widgetElementRef;
-  const metadataWidget = node.addWidget("text", metadataWidgetName, {
-    version: AUTOCOMPLETE_METADATA_VERSION,
-    textWidgetName: widgetName
-  });
-  metadataWidget.value = createAutocompleteMetadataValue(widgetName);
-  metadataWidget.type = "LORA_MANAGER_AUTOCOMPLETE_METADATA";
-  metadataWidget.hidden = true;
-  metadataWidget.computeSize = () => [0, -4];
-  metadataWidget.serializeValue = () => metadataWidget.value;
+  let metadataWidget = null;
+  if (!hostBridge) {
+    metadataWidget = node.addWidget("text", metadataWidgetName, {
+      version: AUTOCOMPLETE_METADATA_VERSION,
+      textWidgetName: widgetName
+    });
+    metadataWidget.value = createAutocompleteMetadataValue(widgetName);
+    metadataWidget.type = "LORA_MANAGER_AUTOCOMPLETE_METADATA";
+    metadataWidget.hidden = true;
+    metadataWidget.computeSize = () => [0, -4];
+    metadataWidget.serializeValue = () => metadataWidget.value;
+  }
+  let domWidget = null;
   const widget = node.addDOMWidget(
     widgetName,
     `AUTOCOMPLETE_TEXT_${modelType.toUpperCase()}`,
@@ -17065,22 +17357,25 @@ function createAutocompleteTextWidgetFactory(node, widgetName, modelType, inputO
     {
       getValue() {
         var _a3;
-        const inputEl = widget.inputEl ?? ((_a3 = container.__widgetInputEl) == null ? void 0 : _a3.inputEl);
-        return (inputEl == null ? void 0 : inputEl.value) ?? "";
+        if (hostBridge) return String(hostBridge.read() ?? "");
+        const inputEl = (domWidget == null ? void 0 : domWidget.inputEl) ?? ((_a3 = container.__widgetInputEl) == null ? void 0 : _a3.inputEl);
+        if (inputEl) return inputEl.value;
+        return "";
       },
       setValue(v2) {
         var _a3;
-        const inputEl = widget.inputEl ?? ((_a3 = container.__widgetInputEl) == null ? void 0 : _a3.inputEl);
+        const inputEl = (domWidget == null ? void 0 : domWidget.inputEl) ?? ((_a3 = container.__widgetInputEl) == null ? void 0 : _a3.inputEl);
         if (inputEl) {
           inputEl.value = v2 ?? "";
           inputEl.dispatchEvent(new CustomEvent("lora-manager:autocomplete-value-changed", {
             detail: { value: v2 ?? "" }
           }));
-        } else {
-          widget._pendingValue = v2 ?? "";
+        } else if (domWidget) {
+          domWidget._pendingValue = v2 ?? "";
         }
-        if (typeof widget.onSetValue === "function") {
-          widget.onSetValue(v2 ?? "");
+        hostBridge == null ? void 0 : hostBridge.write(v2 ?? "");
+        if (typeof (domWidget == null ? void 0 : domWidget.onSetValue) === "function") {
+          domWidget.onSetValue(v2 ?? "");
         }
       },
       serialize: true,
@@ -17095,12 +17390,30 @@ function createAutocompleteTextWidgetFactory(node, widgetName, modelType, inputO
       }
     }
   );
+  domWidget = widget;
   widget.metadataWidget = metadataWidget;
+  if (hostBridge) {
+    widget.callback = (value) => {
+      if (node.__lmPromotedWidgetSync) return;
+      hostBridge.write(value);
+      mergeTextIntoVisibleLoras(node, sourceNode, value);
+    };
+    widget.__lmSyncFromStore = () => {
+      var _a3, _b2;
+      (_b2 = (_a3 = widget.options) == null ? void 0 : _a3.setValue) == null ? void 0 : _b2.call(_a3, hostBridge.read());
+    };
+  }
   const spellcheck = ((_c = (_b = (_a2 = app.ui) == null ? void 0 : _a2.settings) == null ? void 0 : _b.getSettingValue) == null ? void 0 : _c.call(_b, "Comfy.TextareaWidget.Spellcheck")) ?? false;
   const maxHeight = modelType === "loras" ? AUTOCOMPLETE_TEXT_WIDGET_MAX_HEIGHT : void 0;
+  const autocompleteNode = hostBridge ? {
+    id: node.id,
+    get lorasWidget() {
+      return findVisibleLorasWidget(node, sourceNode);
+    }
+  } : node;
   const vueApp = createApp(AutocompleteTextWidget, {
     widget,
-    node,
+    node: autocompleteNode,
     modelType,
     placeholder: inputOptions.placeholder || widgetName,
     showPreview: true,
@@ -17140,27 +17453,52 @@ app.registerExtension({
     return {
       // @ts-ignore
       LORA_POOL_CONFIG(node) {
-        return createLoraPoolWidget(node);
+        const result = createLoraPoolWidget(node);
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge) => createLoraPoolWidget(hostNode, bridge)
+        );
+        return result;
       },
       // @ts-ignore
       RANDOMIZER_CONFIG(node) {
-        return createLoraRandomizerWidget(node);
+        const result = createLoraRandomizerWidget(node);
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge, sourceNode) => createLoraRandomizerWidget(hostNode, bridge, sourceNode)
+        );
+        return result;
       },
       // @ts-ignore
       CYCLER_CONFIG(node) {
-        return createLoraCyclerWidget(node);
+        const result = createLoraCyclerWidget(node);
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge, sourceNode) => createLoraCyclerWidget(hostNode, bridge, sourceNode)
+        );
+        return result;
       },
       // Autocomplete text widget for LoRAs (used by Lora Loader, Lora Stacker, WanVideo Lora Select)
       // @ts-ignore
       AUTOCOMPLETE_TEXT_LORAS(node) {
         const options = widgetInputOptions.get(`${node.comfyClass}:text`) || {};
-        return createAutocompleteTextWidgetFactory(node, "text", "loras", options);
+        const result = createAutocompleteTextWidgetFactory(node, "text", "loras", options);
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge, sourceNode) => createAutocompleteTextWidgetFactory(hostNode, "text", "loras", options, bridge, sourceNode)
+        );
+        return result;
       },
       // Autocomplete text widget for prompt (used by Prompt and Text nodes)
       // @ts-ignore
       AUTOCOMPLETE_TEXT_PROMPT(node) {
         const options = widgetInputOptions.get(`${node.comfyClass}:text`) || {};
-        return createAutocompleteTextWidgetFactory(node, "text", "prompt", options);
+        const result = createAutocompleteTextWidgetFactory(node, "text", "prompt", options);
+        registerPromotedHostBuilder(
+          result.widget,
+          (hostNode, bridge, sourceNode) => createAutocompleteTextWidgetFactory(hostNode, "text", "prompt", options, bridge, sourceNode)
+        );
+        return result;
       }
     };
   },

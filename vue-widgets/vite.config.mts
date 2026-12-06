@@ -55,6 +55,18 @@ export default defineConfig({
                 ) {
                     return { id: '../settings.js', external: true }
                 }
+                // The promoted-subgraph host registry must be one instance for
+                // every creator: the vanilla modules and this bundle register
+                // into the same WeakMap, and its extension hook must be
+                // installed once. Keep it external like settings.js.
+                if (
+                    importer &&
+                    /[\\/]web[\\/]comfyui[\\/]subgraph_host_promotion\.js$/.test(
+                        resolve(dirname(importer), source)
+                    )
+                ) {
+                    return { id: '../subgraph_host_promotion.js', external: true }
+                }
                 return null
             },
         },

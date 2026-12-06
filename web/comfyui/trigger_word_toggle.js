@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { CONVERTED_TYPE, getNodeFromGraph, getWidgetSerializedValue } from "./utils.js";
 import { addTagsWidget } from "./tags_widget.js";
+import { registerPromotedHost, schedulePromotedHostRefresh } from "./subgraph_host_promotion.js";
 import { getWheelSensitivity } from "./settings.js";
 
 function normalizeTagText(text) {
@@ -197,6 +198,29 @@ function consumeQueuedState(stateMap, key) {
   return null;
 }
 
+/**
+ * ComfyUI only promotes widgets that own an input slot, and the tag editor is a
+ * JS-only DOM widget, so give it one. Promotion then links a subgraph input to
+ * this slot and the editor hides behind the socket like any other widget.
+ *
+ * The slot must exist before `configure()` restores the graph, otherwise a
+ * saved promotion link inside a subgraph would land on a missing input and be
+ * dropped on reload.
+ */
+export function ensureTriggerWordsWidgetSlot(node) {
+  const name = "toggle_trigger_words";
+  const occupied = node.inputs?.some(
+    (input) => input?.widget?.name === name
+  );
+  if (occupied) {
+    return;
+  }
+
+  node.addInput(name, "TRIGGER_WORDS", {
+    widget: { name },
+  });
+}
+
 app.registerExtension({
   name: "LoraManager.TriggerWordToggle",
 
@@ -216,30 +240,87 @@ app.registerExtension({
     node.addInput("trigger_words", "string", {
       shape: 7,
     });
+    ensureTriggerWordsWidgetSlot(node);
+
+    // The slot only survives if its widget exists before the graph is
+    // configured: Comfy.WidgetInputs.onGraphConfigured removes widget-input
+    // slots with no matching widget, and a saved promotion restores its link
+    // during configure, where the slot must already be present. Create the
+    // editor here, in the constructor, like a stock widget.
+    const wheelSensitivity = getWheelSensitivity();
+    const initialStrengthAdjustment = Boolean(node.widgets[2]?.value);
+    const result = addTagsWidget(node, "toggle_trigger_words", {
+      defaultVal: [],
+    }, null, wheelSensitivity, {
+      allowStrengthAdjustment: initialStrengthAdjustment,
+    });
+    node.tagWidget = result.widget;
+
+    // Show the same tag editor when this input is promoted to a subgraph
+    // node; the frontend only builds a promoted DOM widget for its stock
+    // textarea, so the editor registers its own host builder. Registering now,
+    // next to the widget, means a saved promotion can build the host while the
+    // graph configures, like any other widget of ours.
+    registerPromotedHost(result.widget.element, (context) => {
+      const sourceNode = context.source?.node ?? null;
+      const hostWidget = addTagsWidget(
+        context.subgraphNode,
+        context.inputName,
+        {},
+        null,
+        wheelSensitivity,
+        {
+          allowStrengthAdjustment: Boolean(sourceNode?.widgets?.[2]?.value),
+          hostBridge: {
+            read: () => context.value.get(),
+            write: (next) => context.value.set(next),
+          },
+        }
+      ).widget;
+      hostWidget.__lmSyncFromStore = () => {
+        hostWidget.options?.setValue?.(context.value.get());
+      };
+
+      // Trigger-word updates arrive as a websocket event for the interior
+      // node; keep the promoted copies registered there so they can be
+      // updated with it.
+      if (sourceNode) {
+        hostWidget.__lmSourceNode = sourceNode;
+        const promotedWidgets = (sourceNode.__lmPromotedTagWidgets ??= new Set());
+        promotedWidgets.add(hostWidget);
+
+        const baseOnRemove = typeof hostWidget.onRemove === "function"
+          ? hostWidget.onRemove.bind(hostWidget)
+          : null;
+        hostWidget.onRemove = () => {
+          promotedWidgets.delete(hostWidget);
+          baseOnRemove?.();
+        };
+      }
+
+      return hostWidget;
+    });
 
     requestAnimationFrame(async () => {
-      const wheelSensitivity = getWheelSensitivity();
       const groupModeWidget = node.widgets[0];
       const defaultActiveWidget = node.widgets[1];
       const strengthAdjustmentWidget = node.widgets[2];
-      const initialStrengthAdjustment = Boolean(strengthAdjustmentWidget?.value);
 
-      const result = addTagsWidget(node, "toggle_trigger_words", {
-        defaultVal: [],
-      }, null, wheelSensitivity, {
-        allowStrengthAdjustment: initialStrengthAdjustment,
-      });
+      // The saved value of the strength toggle is restored by configure, after
+      // the editor was built; sync it and re-render when it differs.
+      const configuredStrengthAdjustment = Boolean(strengthAdjustmentWidget?.value);
+      if (configuredStrengthAdjustment !== initialStrengthAdjustment) {
+        node.tagWidget.allowStrengthAdjustment = configuredStrengthAdjustment;
+        node.tagWidget.value = node.tagWidget.value;
+      }
 
-      node.tagWidget = result.widget;
-      node.tagWidget.allowStrengthAdjustment = initialStrengthAdjustment;
+      // The editor mounts a frame after the node is configured, so the hosts
+      // could not resolve this widget while loading; let them re-bind now.
+      schedulePromotedHostRefresh();
 
-      const applyHighlightState = () => {
-        if (!node.tagWidget) {
-          return;
-        }
-
+      const withHighlight = (tags) => {
         const highlightSet = node._highlightedTriggerWords || new Set();
-        const updatedTags = (node.tagWidget.value || []).map((tag) => {
+        return (tags || []).map((tag) => {
           if (Array.isArray(tag.items)) {
             const items = tag.items.map((item) => ({
               ...item,
@@ -261,8 +342,22 @@ app.registerExtension({
             highlighted: highlightSet.size > 0 && highlightSet.has(normalizeTagText(tag.text)),
           };
         });
+      };
 
-        node.tagWidget.value = updatedTags;
+      const applyHighlightState = () => {
+        if (node.tagWidget) {
+          node.tagWidget.value = withHighlight(node.tagWidget.value);
+        }
+
+        // The promoted copies are the same editor on the host nodes; their
+        // value is the one the frontend runs with, so the highlight has to be
+        // applied to them as well.
+        for (const hostWidget of node.__lmPromotedTagWidgets ?? []) {
+          if (!hostWidget || !hostWidget.value) {
+            continue;
+          }
+          hostWidget.value = withHighlight(hostWidget.value);
+        }
       };
 
       node.highlightTriggerWords = (triggerWords) => {
@@ -436,17 +531,54 @@ app.registerExtension({
       node.tagWidget.allowStrengthAdjustment = allowStrengthAdjustment;
       this.updateTagsBasedOnMode(node, message, groupMode, allowStrengthAdjustment, triggerGroups);
     }
+
+    // Promoted copies live on subgraph nodes; their own value is the one the
+    // graph runs with, so they need the same update.
+    const promotedWidgets = node.__lmPromotedTagWidgets;
+    if (promotedWidgets?.size) {
+      const groupMode = node.widgets[0] ? node.widgets[0].value : false;
+      const allowStrengthAdjustment = Boolean(node.widgets[2]?.value);
+      for (const hostWidget of [...promotedWidgets]) {
+        const hostNode = hostWidget.node;
+        const hostGroupMode = hostNode?.widgets?.find(
+          (widget) => widget.name === "group_mode"
+        )?.value;
+        const hostAllowStrength = hostNode?.widgets?.find(
+          (widget) => widget.name === "allow_strength_adjustment"
+        )?.value;
+
+        this.updateTagsBasedOnMode(
+          node,
+          message,
+          hostGroupMode ?? groupMode,
+          hostAllowStrength ?? allowStrengthAdjustment,
+          triggerGroups,
+          hostWidget
+        );
+      }
+    }
   },
 
-  updateTagsBasedOnMode(node, message, groupMode, allowStrengthAdjustment = false, triggerGroups = null) {
-    if (!node.tagWidget) {
+  updateTagsBasedOnMode(node, message, groupMode, allowStrengthAdjustment = false, triggerGroups = null, targetWidget = null) {
+    const tagWidget = targetWidget ?? node.tagWidget;
+    if (!tagWidget) {
       return;
     }
-    node.tagWidget.closeGroupEditor?.();
-    node.tagWidget.allowStrengthAdjustment = allowStrengthAdjustment;
+    tagWidget.closeGroupEditor?.();
+    tagWidget.allowStrengthAdjustment = allowStrengthAdjustment;
 
-    const existingTags = (node.tagWidget.value || []).map(cloneTag);
-    const defaultActive = node.widgets[1] ? node.widgets[1].value : true;
+    const existingTags = (tagWidget.value || []).map(cloneTag);
+
+    // A promoted copy edits the subgraph node; its own promoted copies of the
+    // option widgets are authoritative when they exist (the interior ones are
+    // link-fed and stale at that point).
+    const hostNode = tagWidget !== node.tagWidget ? tagWidget.node : null;
+    const readOption = (name, index, fallback) => {
+      const promoted = hostNode?.widgets?.find((widget) => widget.name === name);
+      if (promoted && promoted.value !== undefined) return promoted.value;
+      return node.widgets[index]?.value ?? fallback;
+    };
+    const defaultActive = Boolean(readOption("default_active", 1, true));
     let tagArray = [];
 
     if (groupMode) {
@@ -494,7 +626,9 @@ app.registerExtension({
       });
     }
 
-    node.tagWidget.value = tagArray;
-    node.applyTriggerHighlightState?.();
+    tagWidget.value = tagArray;
+    if (tagWidget === node.tagWidget) {
+      node.applyTriggerHighlightState?.();
+    }
   },
 });

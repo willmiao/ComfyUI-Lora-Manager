@@ -17,7 +17,7 @@ import {
 } from "./loras_widget_utils.js";
 import { findLoraIndex } from "./lora_selection.js";
 import { initDrag, createContextMenu, initHeaderDrag, initReorderDrag, handleKeyboardNavigation } from "./loras_widget_events.js";
-import { forwardMiddleMouseToCanvas, forwardWheelToCanvas, enableListWheelScroll, updateDownstreamLoaders } from "./utils.js";
+import { forwardMiddleMouseToCanvas, forwardWheelToCanvas, enableListWheelScroll, updateDownstreamLoaders, updateConnectedTriggerWords, getConnectedInputLoraChainNodes, collectActiveLorasFromChain } from "./utils.js";
 import { applySelectionHighlight } from "./trigger_word_highlight.js";
 import { updateConnectedLoraInfoNodes } from "./lora_info.js";
 import { PreviewTooltip } from "./preview_tooltip.js";
@@ -28,6 +28,8 @@ import { openLorasWidgetMenu, closeLorasWidgetMenu } from "./loras_widget_menu.j
 import { openLoraInfoCard, closeLoraInfoCardFor } from "./lora_info_card.js";
 import { hasActiveLbw } from "./lora_block_weight.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
+import { registerPromotedHost } from "./subgraph_host_promotion.js";
+import { applyLoraValuesToText, debounce } from "./lora_syntax_utils.js";
 
 // CSS-escape a LoRA name for use in a [data-lora-name="..."] selector. Module
 // scope so both the row rendering and the transient row feedback can use it.
@@ -75,7 +77,47 @@ const measureRowScroll = (container, row) => {
   return 0;
 };
 
-export function addLorasWidget(node, name, opts, callback) {
+/**
+ * Normalize a stored LoRA list: drop duplicates (the last occurrence of a name
+ * wins), then fill in the per-row fields the editor renders. Shared by the
+ * widget's `setValue` and by a promoted host's initial read so both sides agree
+ * on what the stored value means.
+ */
+const normalizeLoraValue = (value) => {
+  const entries = Array.isArray(value) ? value : [];
+  const uniqueEntries = entries.reduce((acc, lora) => {
+    const filtered = acc.filter((existing) => existing.name !== lora.name);
+    return [...filtered, lora];
+  }, []);
+
+  return uniqueEntries.map((lora) => {
+    const clipStrength =
+      lora.clipStrength !== undefined && lora.clipStrength !== null
+        ? lora.clipStrength
+        : lora.strength;
+    return {
+      ...lora,
+      clipStrength,
+      expanded: lora.hasOwnProperty("expanded")
+        ? lora.expanded
+        : Number(clipStrength) !== Number(lora.strength),
+      // Initialize locked to false when absent.
+      locked: lora.hasOwnProperty("locked") ? lora.locked : false,
+    };
+  });
+};
+
+/**
+ * @param {object} node
+ * @param {string} name
+ * @param {object} opts
+ * @param {Function|null} callback
+ * @param {null|{read: () => unknown, write: (next: unknown) => void}} [hostBridge]
+ *   Set when this widget is built for a promoted subgraph input: values are
+ *   then read from and written to the frontend's promoted value instead of
+ *   this node's own widget state.
+ */
+export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
   ensureLmStyles();
 
   // Create container for loras — search for an empty container already
@@ -85,12 +127,16 @@ export function addLorasWidget(node, name, opts, callback) {
   // instead of creating an orphaned replacement.
   let container = null;
   let reuseExisting = false;
-  const existingContainers = document.querySelectorAll('.lm-loras-container');
-  for (const el of existingContainers) {
-    if (el.children.length === 0) {
-      container = el;
-      reuseExisting = true;
-      break;
+  // A promoted host builds a second, independent editor on a subgraph node, so
+  // it must never adopt a container left over from another mount.
+  if (!hostBridge) {
+    const existingContainers = document.querySelectorAll('.lm-loras-container');
+    for (const el of existingContainers) {
+      if (el.children.length === 0) {
+        container = el;
+        reuseExisting = true;
+        break;
+      }
     }
   }
 
@@ -124,8 +170,11 @@ export function addLorasWidget(node, name, opts, callback) {
   // Check if this is a randomizer node (lock button instead of drag handle)
   const isRandomizerNode = opts?.isRandomizerNode === true;
 
-  // Initialize default value
-  const defaultValue = opts?.defaultVal || [];
+  // Initialize default value. A promoted host reads the value the frontend
+  // stores for the subgraph input, not the node definition's default.
+  const defaultValue = hostBridge
+    ? normalizeLoraValue(hostBridge.read?.())
+    : opts?.defaultVal || [];
   const onSelectionChange = typeof opts?.onSelectionChange === "function"
     ? opts.onSelectionChange
     : null;
@@ -867,7 +916,10 @@ export function addLorasWidget(node, name, opts, callback) {
       leftSection.className = "lm-lora-entry-left";
 
       const followsCurve = rowFollowsCurve(loraData.curve);
-      const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(node?.comfyClass);
+      // Capability lives on the node class that owns the editor. A promoted
+      // copy sits on a subgraph node, so look at the node it came from.
+      const capabilityClass = (widget.__lmSourceNode ?? node)?.comfyClass;
+      const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(capabilityClass);
       const curveActive = supportsCurve && followsCurve;
       loraEl.classList.toggle("lm-lora-entry--curve", curveActive);
       const openCurve = (event) => {
@@ -1166,34 +1218,12 @@ export function addLorasWidget(node, name, opts, callback) {
       });
     },
     setValue: function(v) {
-      // Ensure v is an array; handle falsy, string, or object values safely
-      v = Array.isArray(v) ? v : [];
-      // Remove duplicates by keeping the last occurrence of each lora name
-      const uniqueValue = v.reduce((acc, lora) => {
-        // Remove any existing lora with the same name
-        const filtered = acc.filter(l => l.name !== lora.name);
-        // Add the current lora
-        return [...filtered, lora];
-      }, []);
-      
-      // Apply existing clip strength values and transfer them to the new value
-      const updatedValue = uniqueValue.map(lora => {
-        // For new loras, default clip strength to model strength and expanded to false
-        // unless clipStrength is already different from strength
-        const clipStrength = lora.clipStrength !== undefined && lora.clipStrength !== null
-          ? lora.clipStrength
-          : lora.strength;
-        return {
-          ...lora,
-          clipStrength: clipStrength,
-          expanded: lora.hasOwnProperty('expanded') ?
-                    lora.expanded :
-                    Number(clipStrength) !== Number(lora.strength),
-          locked: lora.hasOwnProperty('locked') ? lora.locked : false  // Initialize locked to false if not present
-        };
-      });
-
+      const updatedValue = normalizeLoraValue(v);
       widgetValue = updatedValue;
+
+      // A promoted host owns no state of its own: every edit goes back to the
+      // value the frontend stored for the subgraph input.
+      hostBridge?.write?.(updatedValue);
 
       // Restore selection state when loading a saved workflow
       if (!selectedLora) {
@@ -1216,6 +1246,13 @@ export function addLorasWidget(node, name, opts, callback) {
     // widget.width, which squashes the canvas overlay (frontend #11574).
     hideInPanel: true
   });
+
+  // Capability gates (curve, block weights) read the node class; a promoted
+  // copy gets the node it was promoted from so its first render already shows
+  // the right controls.
+  if (opts?.sourceNode) {
+    widget.__lmSourceNode = opts.sourceNode;
+  }
 
   widget.value = defaultValue;
   
@@ -1325,6 +1362,13 @@ export function addLorasWidget(node, name, opts, callback) {
     return true;
   };
 
+  // Keep the DOM widget layer informed: the base implementation unregisters
+  // the element from the frontend's DOM widget store, which is what removes a
+  // promoted host's copy after a demotion or re-bind.
+  const baseOnRemove = typeof widget.onRemove === "function"
+    ? widget.onRemove.bind(widget)
+    : null;
+
   widget.onRemove = () => {
     if (flashRowTimer !== null) {
       clearTimeout(flashRowTimer);
@@ -1347,6 +1391,7 @@ export function addLorasWidget(node, name, opts, callback) {
     }
     previewTooltip.cleanup();
     container.removeEventListener('keydown', handleKeyboardNavigation);
+    baseOnRemove?.();
   };
 
   return { minWidth: 400, minHeight: defaultHeight, widget };
@@ -1393,7 +1438,105 @@ app.registerExtension({
           ? () => updateDownstreamLoaders(node)
           : null;
 
-        return addLorasWidget(node, "loras", opts, callback);
+        const result = addLorasWidget(node, "loras", opts, callback);
+
+        // Show the same editor when the LoRA input is promoted to a subgraph
+        // node. The frontend only builds a promoted DOM widget for its stock
+        // textarea, so the editor registers its own host builder here; the
+        // promoted value stays in the frontend's store either way.
+        registerPromotedHost(result.widget.element, (context) => {
+          const hostNode = context.subgraphNode;
+          const sourceNode = context.source?.node ?? null;
+          const hostBridge = {
+            read: () => context.value.get(),
+            write: (next) => context.value.set(next),
+          };
+          const hostWidget = addLorasWidget(
+            hostNode,
+            context.inputName,
+            { isRandomizerNode, sourceNode },
+            null,
+            hostBridge
+          ).widget;
+
+          // Mirror the list back into the promoted text widget, the way the
+          // loader's own list callback does on the interior node (whose copy
+          // is link-fed and dead here). The two callbacks share a reentrancy
+          // flag on the host node so the text -> list merge cannot bounce.
+          // Debounced like the loader's own input sync: the list changes on
+          // every pointermove while dragging, and rewriting the textarea per
+          // frame would fight the caret.
+          // The store can change without this widget (saved values are applied
+          // while the graph configures, after the widget was built), so expose
+          // a way to re-read it.
+          hostWidget.__lmSyncFromStore = () => {
+            hostWidget.options?.setValue?.(hostBridge.read());
+          };
+
+          const syncTextFromList = debounce((value) => {
+            const textWidget =
+              hostNode.widgets?.find((w) => w.name === "text") ??
+              sourceNode?.widgets?.find((w) => w.name === "text");
+            if (!textWidget) return;
+
+            const nextText = applyLoraValuesToText(textWidget.value, value);
+            if (nextText === textWidget.value) return;
+
+            hostNode.__lmPromotedWidgetSync = true;
+            try {
+              textWidget.value = nextText;
+            } finally {
+              hostNode.__lmPromotedWidgetSync = false;
+            }
+          });
+
+          // LoRAs the node will actually run with: the promoted list plus the
+          // upstream chain inside the subgraph. The interior loader cannot
+          // compute this any more (its own list is link-fed), so the host
+          // editor sends the refresh for it.
+          const syncTriggerWordsFromList = (value) => {
+            if (!sourceNode) return;
+
+            const activeNames = new Set();
+            const nodeActive =
+              sourceNode.mode === undefined ||
+              sourceNode.mode === 0 ||
+              sourceNode.mode === 3;
+
+            if (nodeActive) {
+              for (const lora of Array.isArray(value) ? value : []) {
+                if (lora?.name && lora.active !== false) activeNames.add(lora.name);
+              }
+              for (const chainNode of getConnectedInputLoraChainNodes(sourceNode)) {
+                for (const name of collectActiveLorasFromChain(chainNode)) {
+                  activeNames.add(name);
+                }
+              }
+            }
+
+            updateConnectedTriggerWords(sourceNode, activeNames);
+          };
+
+          hostWidget.callback = (value) => {
+            syncTextFromList(value);
+            syncTriggerWordsFromList(value);
+          };
+
+          // The interior loader's own list callback no longer runs (its widget
+          // is link-fed), so the trigger words are refreshed once when the host
+          // is live: saved tag values can be older than the library.
+          setTimeout(() => {
+            try {
+              syncTriggerWordsFromList(hostWidget.value);
+            } catch (error) {
+              console.error("[LoraManager] Could not sync trigger words:", error);
+            }
+          }, 0);
+
+          return hostWidget;
+        });
+
+        return result;
       },
     };
   },

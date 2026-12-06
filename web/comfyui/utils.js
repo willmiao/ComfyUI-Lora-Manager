@@ -433,63 +433,208 @@ function isLoraStackInput(input) {
     return input?.type === "LORA_STACK";
 }
 
+// The root graph a subgraph definition belongs to (definitions do not keep a
+// public link back to it).
+function getDefinitionRootGraph(graph) {
+    return graph?._rootGraph || graph?.rootGraph || app.graph;
+}
+
+// Every SubgraphNode instance of a definition, wherever it sits.
+function getSubgraphHostInstances(definition) {
+    if (!definition) {
+        return [];
+    }
+
+    const root = getDefinitionRootGraph(definition);
+    if (!root) {
+        return [];
+    }
+
+    return getAllGraphNodes(root)
+        .map(({ node }) => node)
+        .filter((node) => node?.isSubgraphNode?.() && node.subgraph === definition);
+}
+
+// Follow a link inside a subgraph definition/graph and hand the target node to
+// `visit`. Links into a subgraph instance continue at the interior target(s);
+// links to the definition's output continue at every instance's output.
+function followGraphLink(graph, link, visitNode) {
+    const targetNode = graph?.getNodeById?.(link.target_id);
+    if (!targetNode) {
+        // A subgraph's output node is not part of the node list.
+        if (
+            graph?.outputNode &&
+            String(link.target_id) === String(graph.outputNode.id)
+        ) {
+            visitNode.leaveDefinition?.(graph, link.target_slot);
+        }
+        return;
+    }
+
+    if (targetNode.comfyClass === "TriggerWord Toggle (LoraManager)") {
+        visitNode.direct?.(targetNode);
+        return;
+    }
+    if (targetNode.comfyClass === "LoRA Trigger Words (LoraManager)") {
+        visitNode(targetNode);
+        return;
+    }
+
+    if (targetNode.isSubgraphNode?.() && targetNode.subgraph) {
+        visitNode.enterInstance?.(targetNode, link.target_slot);
+        return;
+    }
+
+    if (targetNode === graph.outputNode) {
+        visitNode.leaveDefinition?.(graph, link.target_slot);
+    }
+}
+
+// Upstream nodes feeding `input` of `targetNode`, crossing subgraph boundaries.
+// A link that starts at the definition's input node is resolved through every
+// instance's matching input; a link that starts at an instance follows the
+// definition output it comes from.
+function getUpstreamNodes(targetNode, input) {
+    const graph = targetNode?.graph;
+    if (!graph || input?.link == null) {
+        return [];
+    }
+
+    const link = getLinkFromGraph(graph, input.link);
+    if (!link) {
+        return [];
+    }
+
+    const inputNode = graph.inputNode;
+    const originNode = graph.getNodeById?.(link.origin_id);
+
+    // The value enters through a subgraph input: resolve it through every
+    // instance's matching input.
+    if (!originNode || originNode === inputNode || (inputNode && link.origin_id === inputNode.id)) {
+        if (!inputNode) {
+            return [];
+        }
+
+        const slotIndex = link.origin_slot;
+        return getSubgraphHostInstances(graph).flatMap((host) => {
+            const hostInput = host.inputs?.[slotIndex];
+            return hostInput ? getUpstreamNodes(host, hostInput) : [];
+        });
+    }
+
+    // The value is produced inside a subgraph instance: follow the definition
+    // output it comes from.
+    if (originNode.isSubgraphNode?.() && originNode.subgraph) {
+        const slot = originNode.subgraph.outputNode?.slots?.[link.origin_slot];
+        return (slot?.linkIds ?? []).flatMap((linkId) =>
+            getUpstreamNodes(originNode.subgraph, { link: linkId })
+        );
+    }
+
+    return [originNode];
+}
+
 // Get connected LORA_STACK chain nodes that feed into the current node
 export function getConnectedInputLoraChainNodes(node) {
     const connectedNodes = [];
+    const seen = new Set();
 
     if (!node?.inputs) {
         return connectedNodes;
     }
 
     for (const input of node.inputs) {
-        if (!isLoraStackInput(input) || !input.link) {
+        if (!isLoraStackInput(input) || input.link == null) {
             continue;
         }
 
-        const link = getLinkFromGraph(node.graph, input.link);
-        if (!link) {
-            continue;
-        }
-
-        const sourceNode = node.graph?.getNodeById?.(link.origin_id);
-        if (
-            sourceNode &&
-            (isLoraChainNode(sourceNode.comfyClass) || getLoraNodeAdapter(sourceNode))
-        ) {
-            connectedNodes.push(sourceNode);
+        for (const sourceNode of getUpstreamNodes(node, input)) {
+            if (
+                sourceNode &&
+                !seen.has(sourceNode) &&
+                (isLoraChainNode(sourceNode.comfyClass) || getLoraNodeAdapter(sourceNode))
+            ) {
+                seen.add(sourceNode);
+                connectedNodes.push(sourceNode);
+            }
         }
     }
 
     return connectedNodes;
 }
 
-// Get connected TriggerWord Toggle nodes that receive output from the current node
+// Get connected TriggerWord Toggle nodes that receive output from the current
+// node, following links across subgraph boundaries in both directions: into an
+// instance input, and out of a definition output to every instance output.
 export function getConnectedTriggerToggleNodes(node) {
     const connectedNodes = new Set();
-    const visited = new Set();
+    const visitedNodes = new Set();
+    const visitedBoundaries = new Set();
 
-    function visit(currentNode) {
-        if (!currentNode || visited.has(currentNode)) {
+    function visitNode(currentNode) {
+        if (!currentNode) {
             return;
         }
-        visited.add(currentNode);
+        const key = getNodeKey(currentNode);
+        if (key) {
+            if (visitedNodes.has(key)) {
+                return;
+            }
+            visitedNodes.add(key);
+        }
 
+        const graph = currentNode.graph;
         for (const output of currentNode.outputs ?? []) {
             for (const linkId of output?.links ?? []) {
-                const link = getLinkFromGraph(currentNode.graph, linkId);
-                if (!link) {
-                    continue;
-                }
-
-                const targetNode = currentNode.graph?.getNodeById?.(link.target_id);
-                if (targetNode?.comfyClass === "TriggerWord Toggle (LoraManager)") {
-                    connectedNodes.add(targetNode);
-                } else if (targetNode?.comfyClass === "LoRA Trigger Words (LoraManager)") {
-                    visit(targetNode);
+                const link = getLinkFromGraph(graph, linkId);
+                if (link) {
+                    followGraphLink(graph, link, visit);
                 }
             }
         }
     }
+
+    const visit = Object.assign(visitNode, {
+        direct: (targetNode) => connectedNodes.add(targetNode),
+        enterInstance: (host, slotIndex) => {
+            const key = `in:${getNodeKey(host)}:${slotIndex}`;
+            if (visitedBoundaries.has(key)) {
+                return;
+            }
+            visitedBoundaries.add(key);
+
+            const subgraphInput = host.inputs?.[slotIndex]?._subgraphSlot;
+            if (!subgraphInput || !host.subgraph) {
+                return;
+            }
+
+            for (const linkId of subgraphInput.linkIds ?? []) {
+                const link =
+                    host.subgraph.getLink?.(linkId) ??
+                    getLinkFromGraph(host.subgraph, linkId);
+                if (link) {
+                    followGraphLink(host.subgraph, link, visit);
+                }
+            }
+        },
+        leaveDefinition: (graph, slotIndex) => {
+            for (const host of getSubgraphHostInstances(graph)) {
+                const key = `out:${getNodeKey(host)}:${slotIndex}`;
+                if (visitedBoundaries.has(key)) {
+                    continue;
+                }
+                visitedBoundaries.add(key);
+
+                const output = host.outputs?.[slotIndex];
+                for (const linkId of output?.links ?? []) {
+                    const link = getLinkFromGraph(host.graph, linkId);
+                    if (link) {
+                        followGraphLink(host.graph, link, visit);
+                    }
+                }
+            }
+        },
+    });
 
     visit(node);
     return Array.from(connectedNodes);

@@ -111,12 +111,20 @@ export class LoraInfoCard {
     this.curveEditor = new LoraInfoCardCurve(this);
   }
 
+  /**
+   * The node whose class decides the available tabs. A promoted copy sits on a
+   * subgraph node; its editor points back at the node it was promoted from.
+   */
+  capabilityNode() {
+    return this.widget?.__lmSourceNode ?? this.node;
+  }
+
   supportsBlockWeights() {
-    return this.node?.comfyClass === "Lora Loader (LoraManager)" && !!this.currentEntry();
+    return this.capabilityNode()?.comfyClass === "Lora Loader (LoraManager)" && !!this.currentEntry();
   }
 
   supportsCurve() {
-    return ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(this.node?.comfyClass)
+    return ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(this.capabilityNode()?.comfyClass)
       && !!this.currentEntry();
   }
 
