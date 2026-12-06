@@ -2762,6 +2762,9 @@
         "deleteSelected": "Supprimer la sélection",
         "exitMode": "Quitter le mode",
         "exitDuplicates": "Quitter les doublons",
+        "verifyAll": "Vérifier tous les hash",
+        "verifyAllTooltip": "Recalcule le hash SHA256 de chaque fichier dans chaque groupe de doublons. Cela lit le contenu complet des fichiers et peut prendre un certain temps.",
+        "verifyingAll": "Vérification des hash... {done}/{total} groupes",
         "help": {
             "identicalHashes": "Des hash identiques signifient des fichiers de modèle identiques, même s'ils ont des noms ou aperçus différents.",
             "keepOne": "Gardez seulement une version (de préférence avec de meilleures métadonnées/aperçus) et supprimez les autres en toute sécurité."
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "Vérification terminée. {count} fichier(s) ont des hash différents.",
             "verificationCompleteSuccess": "Vérification terminée. Tous les fichiers sont confirmés comme doublons.",
             "verificationFailed": "Échec de la vérification des hash : {message}",
+            "verificationAllAlreadyDone": "Tous les groupes de doublons ont déjà été vérifiés",
+            "verificationAllComplete": "Vérification de {groups} groupe(s) de doublons terminée. Tous les fichiers sont confirmés comme doublons.",
+            "verificationAllMismatch": "Vérification de {groups} groupe(s) de doublons terminée. {count} fichier(s) ont des hash différents.",
+            "verificationAllFailed": "Échec de la vérification de {count} groupe(s) de doublons",
+            "verificationAllCancelled": "Vérification interrompue. {count} groupe(s) de doublons vérifié(s).",
             "noTagsToAdd": "Aucun tag à ajouter",
             "bulkTagsUpdating": "Mise à jour des tags pour {count} modèle(s)...",
             "tagsAddedSuccessfully": "{tagCount} tag(s) ajouté(s) avec succès à {count} {type}(s)",

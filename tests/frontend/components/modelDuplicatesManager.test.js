@@ -78,6 +78,12 @@ beforeEach(() => {
 
   state.loadingManager = {
     showSimpleLoading: vi.fn(),
+    showEnhancedProgress: vi.fn(() => ({
+      updateProgress: vi.fn(),
+      showCancelButton: vi.fn(),
+      complete: vi.fn(),
+    })),
+    setStatus: vi.fn(),
     hide: vi.fn(),
   };
 });
@@ -712,5 +718,223 @@ describe('ModelDuplicatesManager confirmDeleteDuplicates undo flows', () => {
 
     expect(manager._isDeleting).toBe(false);
     expect(state.loadingManager.hide).toHaveBeenCalled();
+  });
+});
+
+describe('ModelDuplicatesManager verify all hashes', () => {
+  function createGroupWithPaths(hash, filePaths) {
+    return {
+      hash,
+      models: filePaths.map(filePath => createModel(filePath, hash)),
+    };
+  }
+
+  function mockVerificationResponses(responses) {
+    global.fetch = vi.fn(() => {
+      const next = responses.shift();
+      if (next instanceof Error) {
+        return Promise.reject(next);
+      }
+      return Promise.resolve({
+        ok: true,
+        statusText: 'OK',
+        json: async () => next,
+      });
+    });
+  }
+
+  function verifiedResponse() {
+    return {
+      success: true,
+      verified_as_duplicates: true,
+      mismatched_files: [],
+      new_hash_map: {},
+    };
+  }
+
+  it('verifies every unverified group in a single run', async () => {
+    const manager = await createManager();
+    const first = createGroupWithPaths('hash-a', ['/models/a1.safetensors', '/models/a2.safetensors']);
+    const second = createGroupWithPaths('hash-b', ['/models/b1.safetensors', '/models/b2.safetensors']);
+    manager.duplicateGroups = [first, second];
+    manager.inDuplicateMode = true;
+    mockVerificationResponses([verifiedResponse(), verifiedResponse()]);
+
+    await manager.handleVerifyAllHashes();
+
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    const urls = global.fetch.mock.calls.map(([url]) => String(url));
+    expect(urls).toEqual([
+      '/api/lm/loras/verify-duplicates',
+      '/api/lm/loras/verify-duplicates',
+    ]);
+    const bodies = global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body));
+    expect(bodies).toEqual([
+      { file_paths: ['/models/a1.safetensors', '/models/a2.safetensors'] },
+      { file_paths: ['/models/b1.safetensors', '/models/b2.safetensors'] },
+    ]);
+    expect(manager.verifiedGroups.has('hash-a')).toBe(true);
+    expect(manager.verifiedGroups.has('hash-b')).toBe(true);
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllComplete',
+      { groups: 2 },
+      'success'
+    );
+
+    const progress = state.loadingManager.showEnhancedProgress.mock.results[0].value;
+    expect(progress.updateProgress).toHaveBeenLastCalledWith(
+      100,
+      '',
+      expect.stringContaining('2/2')
+    );
+    expect(state.loadingManager.hide).toHaveBeenCalled();
+    expect(manager._isVerifyingAll).toBe(false);
+  });
+
+  it('skips groups that were already verified', async () => {
+    const manager = await createManager();
+    const verified = createGroupWithPaths('hash-a', ['/models/a1.safetensors', '/models/a2.safetensors']);
+    const pending = createGroupWithPaths('hash-b', ['/models/b1.safetensors', '/models/b2.safetensors']);
+    manager.duplicateGroups = [verified, pending];
+    manager.inDuplicateMode = true;
+    manager.verifiedGroups.add('hash-a');
+    mockVerificationResponses([verifiedResponse()]);
+
+    await manager.handleVerifyAllHashes();
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    const [[, options]] = global.fetch.mock.calls;
+    expect(JSON.parse(options.body)).toEqual({
+      file_paths: ['/models/b1.safetensors', '/models/b2.safetensors'],
+    });
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllComplete',
+      { groups: 1 },
+      'success'
+    );
+  });
+
+  it('reports when there is nothing left to verify', async () => {
+    const manager = await createManager();
+    manager.duplicateGroups = [createGroupWithPaths('hash-a', ['/models/a1.safetensors'])];
+    manager.inDuplicateMode = true;
+    manager.verifiedGroups.add('hash-a');
+
+    await manager.handleVerifyAllHashes();
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllAlreadyDone',
+      {},
+      'info'
+    );
+  });
+
+  it('aggregates hash mismatches across groups and clears their selection', async () => {
+    const manager = await createManager();
+    const first = createGroupWithPaths('hash-a', ['/models/a1.safetensors', '/models/a2.safetensors']);
+    const second = createGroupWithPaths('hash-b', ['/models/b1.safetensors', '/models/b2.safetensors']);
+    manager.duplicateGroups = [first, second];
+    manager.inDuplicateMode = true;
+    manager.selectedForDeletion.add('/models/a1.safetensors');
+    manager.selectedForDeletion.add('/models/b1.safetensors');
+    mockVerificationResponses([
+      {
+        success: true,
+        verified_as_duplicates: false,
+        mismatched_files: ['/models/a1.safetensors'],
+        new_hash_map: { '/models/a1.safetensors': 'actual-a1-hash' },
+      },
+      {
+        success: true,
+        verified_as_duplicates: false,
+        mismatched_files: ['/models/b1.safetensors'],
+        new_hash_map: { '/models/b1.safetensors': 'actual-b1-hash' },
+      },
+    ]);
+
+    await manager.handleVerifyAllHashes();
+
+    expect(manager.mismatchedFiles.get('/models/a1.safetensors')).toBe('actual-a1-hash');
+    expect(manager.mismatchedFiles.get('/models/b1.safetensors')).toBe('actual-b1-hash');
+    expect(manager.selectedForDeletion.size).toBe(0);
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllMismatch',
+      { count: 2, groups: 2 },
+      'warning'
+    );
+  });
+
+  it('keeps verifying after a group fails and reports the failure', async () => {
+    const manager = await createManager();
+    const failing = createGroupWithPaths('hash-a', ['/models/a1.safetensors', '/models/a2.safetensors']);
+    const passing = createGroupWithPaths('hash-b', ['/models/b1.safetensors', '/models/b2.safetensors']);
+    manager.duplicateGroups = [failing, passing];
+    manager.inDuplicateMode = true;
+    mockVerificationResponses([new Error('network down'), verifiedResponse()]);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await manager.handleVerifyAllHashes();
+
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(manager.verifiedGroups.has('hash-a')).toBe(false);
+    expect(manager.verifiedGroups.has('hash-b')).toBe(true);
+    expect(consoleError).toHaveBeenCalled();
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllFailed',
+      { count: 1 },
+      'error'
+    );
+  });
+
+  it('stops after the current group when cancelled', async () => {
+    const manager = await createManager();
+    const first = createGroupWithPaths('hash-a', ['/models/a1.safetensors']);
+    const second = createGroupWithPaths('hash-b', ['/models/b1.safetensors']);
+    manager.duplicateGroups = [first, second];
+    manager.inDuplicateMode = true;
+    mockVerificationResponses([verifiedResponse(), verifiedResponse()]);
+
+    // Simulate the user pressing Cancel as the second group starts.
+    let cancel;
+    state.loadingManager.showEnhancedProgress.mockImplementation(() => {
+      const progress = {
+        updateProgress: vi.fn(),
+        showCancelButton: vi.fn(callback => {
+          cancel = callback;
+        }),
+        complete: vi.fn(),
+      };
+      progress.updateProgress.mockImplementation((percent, name, message) => {
+        if (String(message).includes('1/2')) {
+          cancel?.();
+        }
+      });
+      return progress;
+    });
+
+    await manager.handleVerifyAllHashes();
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(manager.verifiedGroups.has('hash-a')).toBe(true);
+    expect(manager.verifiedGroups.has('hash-b')).toBe(false);
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllCancelled',
+      { count: 1 },
+      'info'
+    );
+  });
+
+  it('does not start a second run while one is in progress', async () => {
+    const manager = await createManager();
+    manager.duplicateGroups = [createGroupWithPaths('hash-a', ['/models/a1.safetensors'])];
+    manager.inDuplicateMode = true;
+    manager._isVerifyingAll = true;
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await manager.handleVerifyAllHashes();
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });

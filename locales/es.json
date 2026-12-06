@@ -2762,6 +2762,9 @@
         "deleteSelected": "Eliminar seleccionados",
         "exitMode": "Salir del modo",
         "exitDuplicates": "Salir de duplicados",
+        "verifyAll": "Verificar todos los hashes",
+        "verifyAllTooltip": "Recalcula el hash SHA256 de cada archivo en cada grupo de duplicados. Esto lee el contenido completo de los archivos y puede tardar un tiempo.",
+        "verifyingAll": "Verificando hashes... {done}/{total} grupos",
         "help": {
             "identicalHashes": "Hashes idénticos significan archivos de modelo idénticos, incluso si tienen nombres o vistas previas diferentes.",
             "keepOne": "Mantén solo una versión (preferiblemente con mejores metadatos/vistas previas) y elimina de forma segura las otras."
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "Verificación completa. {count} archivo(s) tienen hashes reales diferentes.",
             "verificationCompleteSuccess": "Verificación completa. Todos los archivos son confirmados duplicados.",
             "verificationFailed": "Error al verificar hashes: {message}",
+            "verificationAllAlreadyDone": "Todos los grupos de duplicados ya han sido verificados",
+            "verificationAllComplete": "Se verificaron {groups} grupo(s) de duplicados. Todos los archivos son duplicados confirmados.",
+            "verificationAllMismatch": "Se verificaron {groups} grupo(s) de duplicados. {count} archivo(s) tienen hashes reales diferentes.",
+            "verificationAllFailed": "Error al verificar {count} grupo(s) de duplicados",
+            "verificationAllCancelled": "Verificación detenida antes de terminar. Se verificaron {count} grupo(s) de duplicados.",
             "noTagsToAdd": "No hay etiquetas para añadir",
             "bulkTagsUpdating": "Actualizando etiquetas para {count} modelo(s)...",
             "tagsAddedSuccessfully": "Se añadieron exitosamente {tagCount} etiqueta(s) a {count} {type}(s)",

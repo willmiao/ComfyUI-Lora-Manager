@@ -2762,6 +2762,9 @@
         "deleteSelected": "Ausgewählte löschen",
         "exitMode": "Modus verlassen",
         "exitDuplicates": "Duplikate beenden",
+        "verifyAll": "Alle Hashes verifizieren",
+        "verifyAllTooltip": "Berechnet den SHA256-Hash jeder Datei in jeder Duplikat-Gruppe neu. Dabei wird der vollständige Dateiinhalt gelesen, was eine Weile dauern kann.",
+        "verifyingAll": "Hashes werden verifiziert... {done}/{total} Gruppen",
         "help": {
             "identicalHashes": "Identische Hashes bedeuten identische Modelldateien, auch wenn sie unterschiedliche Namen oder Vorschauen haben.",
             "keepOne": "Behalten Sie nur eine Version (vorzugsweise mit besseren Metadaten/Vorschauen) und löschen Sie die anderen sicher."
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "Verifikation abgeschlossen. {count} Datei(en) haben unterschiedliche tatsächliche Hashes.",
             "verificationCompleteSuccess": "Verifikation abgeschlossen. Alle Dateien sind bestätigte Duplikate.",
             "verificationFailed": "Fehler beim Verifizieren der Hashes: {message}",
+            "verificationAllAlreadyDone": "Alle Duplikat-Gruppen wurden bereits verifiziert",
+            "verificationAllComplete": "{groups} Duplikat-Gruppe(n) verifiziert. Alle Dateien sind bestätigte Duplikate.",
+            "verificationAllMismatch": "{groups} Duplikat-Gruppe(n) verifiziert. {count} Datei(en) haben unterschiedliche tatsächliche Hashes.",
+            "verificationAllFailed": "Verifikation von {count} Duplikat-Gruppe(n) fehlgeschlagen",
+            "verificationAllCancelled": "Verifikation vorzeitig beendet. {count} Duplikat-Gruppe(n) verifiziert.",
             "noTagsToAdd": "Keine Tags zum Hinzufügen",
             "bulkTagsUpdating": "Tags für {count} Modell(e) werden aktualisiert...",
             "tagsAddedSuccessfully": "Erfolgreich {tagCount} Tag(s) zu {count} {type}(s) hinzugefügt",

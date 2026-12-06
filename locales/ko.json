@@ -2762,6 +2762,9 @@
         "deleteSelected": "선택된 항목 삭제",
         "exitMode": "모드 종료",
         "exitDuplicates": "중복 종료",
+        "verifyAll": "모든 해시 검증",
+        "verifyAllTooltip": "모든 중복 그룹의 각 파일에 대해 SHA256 해시를 다시 계산합니다. 파일 전체 내용을 읽으므로 시간이 걸릴 수 있습니다.",
+        "verifyingAll": "해시 검증 중... {done}/{total}개 그룹",
         "help": {
             "identicalHashes": "동일한 해시는 이름이나 미리보기가 다르더라도 동일한 모델 파일을 의미합니다.",
             "keepOne": "하나의 버전만 유지하고 (더 나은 메타데이터/미리보기가 있는 것이 바람직) 나머지는 안전하게 삭제하세요."
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "검증 완료. {count}개 파일의 실제 해시가 다릅니다.",
             "verificationCompleteSuccess": "검증 완료. 모든 파일이 중복임을 확인했습니다.",
             "verificationFailed": "해시 검증 실패: {message}",
+            "verificationAllAlreadyDone": "모든 중복 그룹이 이미 검증되었습니다",
+            "verificationAllComplete": "{groups}개의 중복 그룹을 검증했습니다. 모든 파일이 중복임을 확인했습니다.",
+            "verificationAllMismatch": "{groups}개의 중복 그룹을 검증했습니다. {count}개 파일의 실제 해시가 다릅니다.",
+            "verificationAllFailed": "{count}개 중복 그룹 검증 실패",
+            "verificationAllCancelled": "검증이 중단되었습니다. {count}개 중복 그룹을 검증했습니다.",
             "noTagsToAdd": "추가할 태그가 없습니다",
             "bulkTagsUpdating": "{count}개 모델의 태그를 업데이트 중입니다...",
             "tagsAddedSuccessfully": "{count}개의 {type}에 {tagCount}개의 태그가 성공적으로 추가되었습니다",

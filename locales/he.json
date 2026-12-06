@@ -2762,6 +2762,9 @@
         "deleteSelected": "מחק נבחרים",
         "exitMode": "צא ממצב",
         "exitDuplicates": "צא מכפילויות",
+        "verifyAll": "אמת את כל ה-hashes",
+        "verifyAllTooltip": "מחשב מחדש את ה-hash SHA256 של כל קובץ בכל קבוצות הכפילויות. הפעולה קוראת את תוכן הקבצים במלואו ועשויה להימשך זמן מה.",
+        "verifyingAll": "מאמת hashes... {done}/{total} קבוצות",
         "help": {
             "identicalHashes": "hashes זהים פירושם קבצי מודל זהים, גם אם יש להם שמות או תצוגות מקדימות שונות.",
             "keepOne": "שמור רק גרסה אחת (רצוי עם מטא-נתונים/תצוגות מקדימות טובות יותר) ומחק בבטחה את האחרות."
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "האימות הושלם. ל-{count} קובץ(ים) יש hashes שונים בפועל.",
             "verificationCompleteSuccess": "האימות הושלם. כל הקבצים אושרו ככפולים.",
             "verificationFailed": "אימות ה-hashes נכשל: {message}",
+            "verificationAllAlreadyDone": "כל קבוצות הכפילויות כבר אומתו",
+            "verificationAllComplete": "אומתו {groups} קבוצות כפילויות. כל הקבצים אושרו ככפולים.",
+            "verificationAllMismatch": "אומתו {groups} קבוצות כפילויות. ל-{count} קובץ(ים) יש hashes שונים בפועל.",
+            "verificationAllFailed": "אימות {count} קבוצות כפילויות נכשל",
+            "verificationAllCancelled": "האימות הופסק לפני שהסתיים. אומתו {count} קבוצות כפילויות.",
             "noTagsToAdd": "אין תגיות להוספה",
             "bulkTagsUpdating": "מעדכן תגיות עבור {count} מודלים...",
             "tagsAddedSuccessfully": "נוספו בהצלחה {tagCount} תגית(ות) ל-{count} {type}(ים)",

@@ -2762,6 +2762,9 @@
         "deleteSelected": "刪除所選",
         "exitMode": "離開模式",
         "exitDuplicates": "離開重複項",
+        "verifyAll": "驗證所有雜湊",
+        "verifyAllTooltip": "重新計算所有重複項中每個檔案的 SHA256 雜湊。此操作會讀取完整檔案內容，可能需要一段時間。",
+        "verifyingAll": "正在驗證雜湊... {done}/{total} 組",
         "help": {
             "identicalHashes": "相同雜湊值代表模型檔案完全一致，即使名稱或預覽不同。",
             "keepOne": "僅保留一個版本（建議選擇 metadata 或預覽較佳者），安全刪除其他版本。"
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "驗證完成。{count} 個檔案的實際雜湊不同。",
             "verificationCompleteSuccess": "驗證完成。所有檔案均確認為重複項。",
             "verificationFailed": "驗證雜湊失敗：{message}",
+            "verificationAllAlreadyDone": "所有重複項都已驗證過",
+            "verificationAllComplete": "已驗證 {groups} 組重複項。所有檔案均確認為重複項。",
+            "verificationAllMismatch": "已驗證 {groups} 組重複項。{count} 個檔案的實際雜湊不同。",
+            "verificationAllFailed": "驗證 {count} 組重複項失敗",
+            "verificationAllCancelled": "驗證已提前停止。已驗證 {count} 組重複項。",
             "noTagsToAdd": "沒有可新增的標籤",
             "bulkTagsUpdating": "正在更新 {count} 個模型的標籤...",
             "tagsAddedSuccessfully": "已成功將 {tagCount} 個標籤新增到 {count} 個 {type}",

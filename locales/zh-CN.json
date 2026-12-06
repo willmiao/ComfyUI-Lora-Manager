@@ -2762,6 +2762,9 @@
         "deleteSelected": "删除已选",
         "exitMode": "退出模式",
         "exitDuplicates": "退出重复项",
+        "verifyAll": "验证所有哈希",
+        "verifyAllTooltip": "重新计算所有重复组中每个文件的 SHA256 哈希。此操作会读取完整文件内容，可能需要一段时间。",
+        "verifyingAll": "正在验证哈希... {done}/{total} 组",
         "help": {
             "identicalHashes": "哈希相同表示模型文件完全一致，即使文件名或预览不同。",
             "keepOne": "只保留一个版本（建议保留元数据/预览更好的），安全删除其他版本。"
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "验证完成。{count} 个文件实际哈希不同。",
             "verificationCompleteSuccess": "验证完成。所有文件均为重复项。",
             "verificationFailed": "验证哈希失败：{message}",
+            "verificationAllAlreadyDone": "所有重复组都已验证过",
+            "verificationAllComplete": "已验证 {groups} 个重复组。所有文件均为重复项。",
+            "verificationAllMismatch": "已验证 {groups} 个重复组。{count} 个文件实际哈希不同。",
+            "verificationAllFailed": "验证 {count} 个重复组失败",
+            "verificationAllCancelled": "验证已提前停止。已验证 {count} 个重复组。",
             "noTagsToAdd": "没有可添加的标签",
             "bulkTagsUpdating": "正在更新 {count} 个模型的标签...",
             "tagsAddedSuccessfully": "已成功为 {count} 个 {type} 添加 {tagCount} 个标签",

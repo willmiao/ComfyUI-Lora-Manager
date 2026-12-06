@@ -2762,6 +2762,9 @@
         "deleteSelected": "選択したものを削除",
         "exitMode": "モードを終了",
         "exitDuplicates": "重複を終了",
+        "verifyAll": "すべてのハッシュを検証",
+        "verifyAllTooltip": "すべての重複グループ内の各ファイルの SHA256 ハッシュを再計算します。ファイル全体を読み込むため、時間がかかる場合があります。",
+        "verifyingAll": "ハッシュを検証中... {done}/{total} グループ",
         "help": {
             "identicalHashes": "同一のハッシュは、名前やプレビューが異なっていても、同一のモデルファイルを意味します。",
             "keepOne": "1つのバージョンのみを保持し（より良いメタデータ/プレビューを持つものが望ましい）、他は安全に削除してください。"
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "検証完了。{count} ファイルの実際のハッシュが異なります。",
             "verificationCompleteSuccess": "検証完了。すべてのファイルが重複であることが確認されました。",
             "verificationFailed": "ハッシュの検証に失敗しました：{message}",
+            "verificationAllAlreadyDone": "すべての重複グループは既に検証済みです",
+            "verificationAllComplete": "{groups} 個の重複グループを検証しました。すべてのファイルが重複であることが確認されました。",
+            "verificationAllMismatch": "{groups} 個の重複グループを検証しました。{count} ファイルの実際のハッシュが異なります。",
+            "verificationAllFailed": "{count} 個の重複グループの検証に失敗しました",
+            "verificationAllCancelled": "検証を途中で停止しました。{count} 個の重複グループを検証済みです。",
             "noTagsToAdd": "追加するタグがありません",
             "bulkTagsUpdating": "{count} 個のモデルのタグを更新しています...",
             "tagsAddedSuccessfully": "{count} {type} に {tagCount} 個のタグを追加しました",
