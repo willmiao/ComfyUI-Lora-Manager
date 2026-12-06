@@ -367,6 +367,52 @@ describe('DownloadManager.proceedToLocationContent (other page)', () => {
 });
 
 
+describe('DownloadManager root preselection', () => {
+  let manager;
+
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <select id="modelRoot"></select>
+      <label id="modelRootLabel"></label>
+    `;
+    state.global.settings = {};
+    manager = new DownloadManager();
+    manager.apiClient = {
+      modelType: 'loras',
+      apiConfig: { config: { displayName: 'LoRA' } },
+      fetchModelRoots: vi.fn().mockResolvedValue({
+        roots: ['C:/AI/LoRAs', 'D:/AI/LoRAs', 'E:/AI/Archive'],
+      }),
+    };
+  });
+
+  it('preselects the saved default root using the API option spelling', async () => {
+    state.global.settings.default_lora_root = 'd:\\ai\\loras\\';
+
+    await manager._populateModelRoots();
+
+    expect(document.getElementById('modelRoot').value).toBe('D:/AI/LoRAs');
+  });
+
+  it('preselects a matched download rule root across separator differences', async () => {
+    state.global.settings.default_lora_root = 'D:/AI/LoRAs';
+    manager._resolvedRoot = 'E:\\AI\\Archive\\';
+
+    await manager._populateModelRoots();
+
+    expect(document.getElementById('modelRoot').value).toBe('E:/AI/Archive');
+  });
+
+  it('leaves an unmatched configured root unselected instead of choosing the first root', async () => {
+    state.global.settings.default_lora_root = 'F:/AI/Missing';
+
+    await manager._populateModelRoots();
+
+    expect(document.getElementById('modelRoot').value).toBe('');
+  });
+});
+
+
 describe('DownloadManager matched-rule hint', () => {
   let manager;
   let fetchMock;

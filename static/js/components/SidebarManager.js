@@ -14,6 +14,7 @@ import { positionFixedMenu } from '../utils/menuPosition.js';
 import { closeContextMenus, registerContextMenuCloser } from '../utils/contextMenuCoordinator.js';
 import { MODEL_CARD_DRAG_MIME_TYPE } from '../utils/constants.js';
 import { buildFilenameTemplateConfirmation, filenameTemplateSettingKey } from '../utils/filenameTemplateScope.js';
+import { findRootOption, isSameRoot, resolveRootSelection } from '../utils/rootPaths.js';
 
 // Sidebar menu elements. They are also the ids used to keep these menus
 // mutually exclusive with the page-side context menus.
@@ -1016,16 +1017,7 @@ export class SidebarManager {
     }
 
     _resolveDefaultRoot(roots) {
-        if (!roots || roots.length === 0) {
-            return '';
-        }
-
-        const defaultRoot = this._configuredDefaultRoot();
-        if (defaultRoot && roots.includes(defaultRoot)) {
-            return defaultRoot;
-        }
-
-        return roots[0];
+        return resolveRootSelection(roots, this._configuredDefaultRoot());
     }
 
     /** The library's configured default root (may be empty or not a known root). */
@@ -1101,8 +1093,8 @@ export class SidebarManager {
     _orderCandidates(candidates, defaultRoot) {
         if (!defaultRoot) return [...candidates];
         return [...candidates].sort((a, b) => {
-            const aPreferred = a?.root === defaultRoot ? 0 : 1;
-            const bPreferred = b?.root === defaultRoot ? 0 : 1;
+            const aPreferred = isSameRoot(a?.root, defaultRoot) ? 0 : 1;
+            const bPreferred = isSameRoot(b?.root, defaultRoot) ? 0 : 1;
             return aPreferred - bPreferred;
         });
     }
@@ -1116,7 +1108,10 @@ export class SidebarManager {
         const selectable = (candidates || []).filter((candidate) => !candidate?.is_symlink);
         if (selectable.length === 0) return null;
         const preferredRoot = defaultRoot || this._configuredDefaultRoot();
-        return selectable.find((candidate) => candidate.root === preferredRoot) || selectable[0];
+        const matchedRoot = findRootOption(
+            selectable.map((candidate) => candidate.root), preferredRoot
+        );
+        return selectable.find((candidate) => candidate.root === matchedRoot) || selectable[0];
     }
 
     async _resolveFolderCandidatesSafe(relativePath) {

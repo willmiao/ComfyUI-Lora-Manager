@@ -100,24 +100,28 @@ describe('SettingsManager root selects', () => {
         {
             method: 'loadLoraRoots',
             selectId: 'defaultLoraRoot',
+            settingKey: 'default_lora_root',
             endpoint: '/api/lm/loras/roots',
             errorKey: 'toast.settings.loraRootsFailed',
         },
         {
             method: 'loadCheckpointRoots',
             selectId: 'defaultCheckpointRoot',
+            settingKey: 'default_checkpoint_root',
             endpoint: '/api/lm/checkpoints/checkpoints_roots',
             errorKey: 'toast.settings.checkpointRootsFailed',
         },
         {
             method: 'loadUnetRoots',
             selectId: 'defaultUnetRoot',
+            settingKey: 'default_unet_root',
             endpoint: '/api/lm/checkpoints/unet_roots',
             errorKey: 'toast.settings.unetRootsFailed',
         },
         {
             method: 'loadEmbeddingRoots',
             selectId: 'defaultEmbeddingRoot',
+            settingKey: 'default_embedding_root',
             endpoint: '/api/lm/embeddings/roots',
             errorKey: 'toast.settings.embeddingRootsFailed',
         },
@@ -154,6 +158,52 @@ describe('SettingsManager root selects', () => {
             ]);
             expect(select.disabled).toBe(false);
             expect(showToast).not.toHaveBeenCalled();
+        }
+    );
+
+    it.each(rootCases)(
+        'selects the saved $method root across Windows separator and case differences',
+        async ({ method, selectId, settingKey }) => {
+            const manager = createManager();
+            manager.saveSetting = vi.fn();
+            const select = appendRootSelect(selectId);
+            state.global.settings[settingKey] = 'd:\\ai\\models\\';
+
+            global.fetch = vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    roots: ['C:/AI/Models', 'D:/AI/Models'],
+                }),
+            });
+
+            await manager[method]();
+
+            expect(select.value).toBe('D:/AI/Models');
+            expect(state.global.settings[settingKey]).toBe('d:\\ai\\models\\');
+            expect(manager.saveSetting).not.toHaveBeenCalled();
+        }
+    );
+
+    it.each(rootCases)(
+        'does not silently replace an unmatched $method default with the first root',
+        async ({ method, selectId, settingKey }) => {
+            const manager = createManager();
+            const select = appendRootSelect(selectId);
+            state.global.settings[settingKey] = 'E:/AI/Missing';
+
+            global.fetch = vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    roots: ['C:/AI/Models', 'D:/AI/Models'],
+                }),
+            });
+
+            await manager[method]();
+
+            expect(select.value).toBe('');
+            expect(select.disabled).toBe(false);
         }
     );
 
@@ -437,6 +487,30 @@ describe('SettingsManager other-model root selects', () => {
             // No configured default: first root wins
             expect(selects.upscaler.value).toBe('/models/upscale');
             expect(showToast).not.toHaveBeenCalled();
+        });
+
+        it('preselects other-model defaults across Windows separator differences', async () => {
+            const manager = createManager();
+            manager.saveSetting = vi.fn();
+            const selects = appendOtherRootSelects('vae');
+            state.global.settings = {
+                default_other_roots: { vae: 'D:\\AI\\VAE\\' },
+            };
+
+            global.fetch = vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    roots_by_subtype: {
+                        vae: ['C:/AI/VAE', 'D:/AI/VAE'],
+                    },
+                }),
+            });
+
+            await manager.loadOtherRoots();
+
+            expect(selects.vae.value).toBe('D:/AI/VAE');
+            expect(manager.saveSetting).not.toHaveBeenCalled();
         });
 
         it('shows a placeholder on selects whose sub_type has no roots', async () => {

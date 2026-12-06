@@ -9,6 +9,7 @@ import { sidebarManager } from '../components/SidebarManager.js';
 import { getStorageItem, setStorageItem } from '../utils/storageHelpers.js';
 import { translate } from '../utils/i18nHelpers.js';
 import { MODEL_TYPES } from '../api/apiConfig.js';
+import { resolveRootSelection } from '../utils/rootPaths.js';
 
 class MoveManager {
     constructor() {
@@ -152,9 +153,7 @@ class MoveManager {
             // Set default root if available
             const settingsKey = `default_${modelConfig.singularName}_root`;
             const defaultRoot = state.global.settings[settingsKey];
-            if (defaultRoot && rootsData.roots.includes(defaultRoot)) {
-                modelRootSelect.value = defaultRoot;
-            }
+            modelRootSelect.value = resolveRootSelection(rootsData.roots, defaultRoot);
 
             // Store roots for path calculations
             this.modelRoots = rootsData.roots || [];

@@ -54,6 +54,7 @@ describe('MoveManager', () => {
         vi.clearAllMocks();
         state.currentPageType = 'loras';
         state.selectedModels.clear();
+        delete state.global.settings.default_lora_root;
         
         // Setup DOM
         document.body.innerHTML = `
@@ -74,6 +75,7 @@ describe('MoveManager', () => {
             apiConfig: {
                 config: {
                     displayName: 'LoRA',
+                    singularName: 'lora',
                     supportsMove: true
                 },
                 endpoints: {
@@ -125,6 +127,23 @@ describe('MoveManager', () => {
 
         expect(document.getElementById('moveModalTitle').textContent).toBe('Move LoRA');
         expect(document.getElementById('moveRootLabel').textContent).toBe('Select LoRA Root:');
+    });
+
+    it('should move to the saved root spelled with Windows separators', async () => {
+        state.global.settings.default_lora_root = 'D:\\AI\\LoRAs';
+        mockApiClient.fetchModelRoots.mockResolvedValue({
+            roots: ['C:/AI/LoRAs', 'D:/AI/LoRAs'],
+        });
+        await moveManager.showMoveModal('C:/AI/LoRAs/example.safetensors');
+        moveManager.useDefaultPath = false;
+        await moveManager.moveModel();
+
+        expect(document.getElementById('moveModelRoot').value).toBe('D:/AI/LoRAs');
+        expect(mockApiClient.moveSingleModel).toHaveBeenCalledWith(
+            'C:/AI/LoRAs/example.safetensors',
+            'D:/AI/LoRAs',
+            false
+        );
     });
 
     it('should use page-specific copy for move toasts', () => {

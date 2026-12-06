@@ -190,3 +190,33 @@ describe('BulkMissingLoraDownloadManager unresolvable-failure write-back', () =>
     expect(requests.some(r => r.url === '/api/lm/recipe/lora/mark-hash-invalid')).toBe(false);
   });
 });
+
+
+describe('BulkMissingLoraDownloadManager root selection', () => {
+  let state;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    ({ state } = await import('../../../static/js/state/index.js'));
+  });
+
+  it('returns the API spelling of the saved Windows default root', async () => {
+    state.global.settings = { default_lora_root: 'D:\\AI\\LoRAs' };
+    mockApiClient.fetchModelRoots.mockResolvedValue({
+      roots: ['C:/AI/LoRAs', 'D:/AI/LoRAs'],
+    });
+    const { bulkMissingLoraDownloadManager: manager } = await import(MODULE);
+
+    await expect(manager.getLoraRoot()).resolves.toBe('D:/AI/LoRAs');
+  });
+
+  it('does not substitute the first root for an unmatched saved root', async () => {
+    state.global.settings = { default_lora_root: 'E:/AI/Missing' };
+    mockApiClient.fetchModelRoots.mockResolvedValue({
+      roots: ['C:/AI/LoRAs', 'D:/AI/LoRAs'],
+    });
+    const { bulkMissingLoraDownloadManager: manager } = await import(MODULE);
+
+    await expect(manager.getLoraRoot()).resolves.toBeNull();
+  });
+});

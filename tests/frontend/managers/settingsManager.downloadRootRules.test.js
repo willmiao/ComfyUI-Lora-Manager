@@ -170,6 +170,32 @@ describe('SettingsManager download root rules', () => {
         expect(embeddingsGroup.querySelector('.add-mapping-btn')).toBeNull();
     });
 
+    it('renders a saved Windows-spelled rule root with the API option value', () => {
+        appendDownloadRootRulesUi();
+        state.global.settings.default_lora_root = 'D:\\models\\lora-archive';
+        state.global.settings.download_root_rules = {
+            loras: [{
+                match_type: 'base_model',
+                match: ['Flux.1 D'],
+                root: 'D:\\models\\lora-archive\\',
+            }],
+            checkpoints: [],
+            unet: [],
+            embeddings: [],
+        };
+        const manager = createManager();
+        manager.downloadRootRuleRoots = {
+            ...ROOTS,
+            loras: ['C:/models/loras', 'D:/models/lora-archive'],
+        };
+
+        manager.renderDownloadRootRules();
+
+        const select = groupRows('loras')[0].querySelector('select.download-root-rule-root');
+        expect(select.value).toBe('D:/models/lora-archive');
+        expect(select.selectedOptions[0].textContent).toContain('(default)');
+    });
+
     it('add rule creates a draft and the first base model selection promotes and persists it', async () => {
         appendDownloadRootRulesUi();
         const manager = createManager();

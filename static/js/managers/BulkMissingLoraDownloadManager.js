@@ -6,6 +6,7 @@ import { MODEL_TYPES } from '../api/apiConfig.js';
 import { extractRecipeId } from '../api/recipeApi.js';
 import { state } from '../state/index.js';
 import { modalManager } from './ModalManager.js';
+import { resolveRootSelection } from '../utils/rootPaths.js';
 
 /**
  * Manager for downloading missing LoRAs for selected recipes in bulk
@@ -449,13 +450,7 @@ export class BulkMissingLoraDownloadManager {
             const defaultRootKey = 'default_lora_root';
             const defaultRoot = state.global?.settings?.[defaultRootKey];
             
-            // If default root is set and exists in available roots, use it
-            if (defaultRoot && rootsData.roots.includes(defaultRoot)) {
-                return defaultRoot;
-            }
-            
-            // Otherwise, return the first available root
-            return rootsData.roots[0];
+            return resolveRootSelection(rootsData.roots, defaultRoot) || null;
             
         } catch (error) {
             console.error('Error getting LoRA root:', error);

@@ -462,6 +462,29 @@ describe('SidebarManager folder creation', () => {
     expect(root).toBe('/models/loras-main');
   });
 
+  it('resolves and prefers roots matching the saved Windows spelling', () => {
+    const manager = createManager(createApiClient());
+    state.global.settings = { default_lora_root: 'D:\\models\\loras\\' };
+    const candidates = [
+      { folder_path: 'C:/models/loras/Pony', root: 'C:/models/loras', is_symlink: false },
+      { folder_path: 'D:/models/loras/Pony', root: 'D:/models/loras', is_symlink: false },
+    ];
+
+    expect(manager._resolveDefaultRoot(['C:/models/loras', 'D:/models/loras']))
+      .toBe('D:/models/loras');
+    expect(manager._orderCandidates(candidates, state.global.settings.default_lora_root)[0].root)
+      .toBe('D:/models/loras');
+    expect(manager._preferredCandidate(candidates, state.global.settings.default_lora_root).root)
+      .toBe('D:/models/loras');
+  });
+
+  it('does not replace an unmatched configured root with the first root', () => {
+    const manager = createManager(createApiClient());
+    state.global.settings = { default_lora_root: 'E:/models/missing' };
+
+    expect(manager._resolveDefaultRoot(['C:/models/loras', 'D:/models/loras'])).toBe('');
+  });
+
   it('falls back to the first root when no default is configured', () => {
     const manager = createManager(createApiClient());
 

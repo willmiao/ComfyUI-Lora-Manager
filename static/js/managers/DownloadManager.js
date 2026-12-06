@@ -13,6 +13,7 @@ import { buildCivitaiUrl, extractCivitaiModelUrlParts, normalizeCivitaiPageHost,
 import { formatFileSize } from '../utils/formatters.js';
 import { showDownloadBatchSummary } from '../components/DownloadBatchSummaryModal.js';
 import { openOtherModelsSettings } from '../utils/otherModels.js';
+import { findRootOption, resolveRootSelection } from '../utils/rootPaths.js';
 import {
     buildModelSourceFilePage,
     detectModelSourceDownloadUrl,
@@ -1156,13 +1157,8 @@ export class DownloadManager {
         console.log('Available roots:', rootsData.roots);
         // A download_root_rules hit preselects the rule's root so the
         // location-step preview matches where the download will land.
-        const preferredRoot = (this._resolvedRoot && rootsData.roots.includes(this._resolvedRoot))
-            ? this._resolvedRoot
-            : defaultRoot;
-        if (preferredRoot && rootsData.roots.includes(preferredRoot)) {
-            console.log(`Setting default root: ${preferredRoot}`);
-            modelRoot.value = preferredRoot;
-        }
+        const preferredRoot = findRootOption(rootsData.roots, this._resolvedRoot) ?? defaultRoot;
+        modelRoot.value = resolveRootSelection(rootsData.roots, preferredRoot);
 
         document.getElementById('modelRootLabel').textContent =
             translate('modals.download.selectTypeRoot', { type: subtypeDisplay });

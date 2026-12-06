@@ -12,6 +12,7 @@ import { state } from '../state/index.js';
 import { MODEL_TYPES } from '../api/apiConfig.js';
 import { showToast } from '../utils/uiHelpers.js';
 import { translate } from '../utils/i18nHelpers.js';
+import { resolveRootSelection } from '../utils/rootPaths.js';
 
 export class ImportManager {
     constructor() {
@@ -293,9 +294,7 @@ export class ImportManager {
             // Set default root if available
             const defaultRootKey = 'default_lora_root';
             const defaultRoot = state.global.settings[defaultRootKey];
-            if (defaultRoot && rootsData.roots.includes(defaultRoot)) {
-                loraRoot.value = defaultRoot;
-            }
+            loraRoot.value = resolveRootSelection(rootsData.roots, defaultRoot);
 
             // Set autocomplete="off" on folderPath input
             const folderPathInput = document.getElementById('importFolderPath');
