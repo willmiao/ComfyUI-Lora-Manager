@@ -149,6 +149,145 @@ async def test_wildcard_bind_accepts_ip_but_not_attacker_hostname():
 
 
 @pytest.mark.asyncio
+async def test_explicit_allowed_hosts_accept_only_named_hosts(monkeypatch):
+    monkeypatch.setenv(
+        "LORA_MANAGER_ALLOWED_HOSTS", " Comfy.Example.Com, comfy.internal "
+    )
+    client = await _client(bind_host="0.0.0.0")
+    try:
+        allowed = await client.get(
+            "/api/lm/settings", headers={"Host": "comfy.example.com:8188"}
+        )
+        normalized = await client.get(
+            "/api/lm/settings", headers={"Host": "COMFY.INTERNAL.:8188"}
+        )
+        direct_ip = await client.get(
+            "/api/lm/settings", headers={"Host": "192.168.1.10:8188"}
+        )
+        unknown = await client.get(
+            "/api/lm/settings", headers={"Host": "other.example.com"}
+        )
+        same_origin = await client.post(
+            "/api/lm/settings",
+            json={},
+            headers={
+                "Host": "comfy.example.com",
+                "Origin": "https://comfy.example.com",
+            },
+        )
+        assert allowed.status == 200
+        assert normalized.status == 200
+        assert direct_ip.status == 200
+        assert unknown.status == 403
+        assert same_origin.status == 200
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://evil.example"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Sec-Fetch-Site": "same-site"},
+    ],
+)
+async def test_allowed_host_does_not_bypass_origin_or_fetch_metadata_checks(
+    monkeypatch, headers
+):
+    monkeypatch.setenv("LORA_MANAGER_ALLOWED_HOSTS", "comfy.example.com")
+    client = await _client(bind_host="0.0.0.0")
+    try:
+        response = await client.post(
+            "/api/lm/settings",
+            json={},
+            headers={"Host": "comfy.example.com", **headers},
+        )
+        assert response.status == 403
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_allowed_host_does_not_bypass_embedded_api_check(monkeypatch):
+    monkeypatch.setenv("LORA_MANAGER_ALLOWED_HOSTS", "comfy.example.com")
+    client = await _client(bind_host="0.0.0.0")
+    try:
+        headers = {
+            "Host": "comfy.example.com",
+            "Sec-Fetch-Site": "same-origin",
+            "Sec-Fetch-Mode": "no-cors",
+        }
+        embedded = await client.get(
+            "/api/lm/downloads/history/clear", headers=headers
+        )
+        preview = await client.get("/api/lm/previews?path=preview.png", headers=headers)
+        assert embedded.status == 403
+        assert preview.status == 200
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_allowed_host_websocket_still_checks_origin(monkeypatch):
+    monkeypatch.setenv("LORA_MANAGER_ALLOWED_HOSTS", "comfy.example.com")
+    client = await _client(bind_host="0.0.0.0")
+    try:
+        socket = await client.ws_connect(
+            "/ws/fetch-progress",
+            headers={
+                "Host": "comfy.example.com",
+                "Origin": "https://comfy.example.com",
+                "Sec-Fetch-Site": "same-origin",
+            },
+        )
+        await socket.close()
+
+        with pytest.raises(WSServerHandshakeError) as exc_info:
+            await client.ws_connect(
+                "/ws/fetch-progress",
+                headers={
+                    "Host": "comfy.example.com",
+                    "Origin": "https://evil.example",
+                },
+            )
+        assert exc_info.value.status == 403
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_plugin_middleware_accepts_explicit_allowed_host(monkeypatch):
+    monkeypatch.setenv("LORA_MANAGER_ALLOWED_HOSTS", "comfy.example.com")
+    app = web.Application(
+        middlewares=[
+            request_security.create_plugin_request_security_middleware(
+                lambda: "0.0.0.0"
+            )
+        ]
+    )
+
+    async def handler(request):
+        return web.json_response({"success": True})
+
+    app.router.add_get("/api/lm/version-info", handler)
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    try:
+        allowed = await client.get(
+            "/api/lm/version-info", headers={"Host": "comfy.example.com"}
+        )
+        unknown = await client.get(
+            "/api/lm/version-info", headers={"Host": "other.example.com"}
+        )
+        assert allowed.status == 200
+        assert unknown.status == 403
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
 async def test_plugin_middleware_protects_only_lora_manager_routes():
     app = web.Application(
         middlewares=[

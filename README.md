@@ -98,6 +98,8 @@ Standalone listens on `127.0.0.1` by default. Use `python standalone.py --host 0
 
 See [Getting Started](https://github.com/willmiao/ComfyUI-Lora-Manager/wiki/Getting-Started) for model paths, portable settings, and first-run configuration.
 
+For reverse proxy or DNS hostname access in either mode, set `LORA_MANAGER_ALLOWED_HOSTS` to a comma-separated list of exact hostnames, such as `comfy.example.com,comfy.internal`. Do not include schemes, ports, paths, or wildcards. Configure the proxy to preserve the original `Host` header so it matches the browser's `Origin` header.
+
 ## Quick start
 
 1. Click **Launch LoRA Manager** in ComfyUI, or open `http://localhost:8188/loras`.

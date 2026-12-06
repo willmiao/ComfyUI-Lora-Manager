@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 from typing import Awaitable, Callable
 from urllib.parse import urlsplit
 
@@ -43,6 +44,13 @@ def _host_allowed(host_header: str, bind_host: str) -> bool:
     normalized_binds = {
         _normalized_host(value) for value in bind_host.split(",")
     }
+    allowed_hosts = {
+        _normalized_host(value)
+        for value in os.environ.get("LORA_MANAGER_ALLOWED_HOSTS", "").split(",")
+        if value.strip()
+    }
+    if hostname in allowed_hosts:
+        return True
     if _is_loopback_host(hostname):
         return True
     if normalized_binds & _WILDCARD_HOSTS:
