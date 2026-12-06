@@ -887,41 +887,100 @@ describe('ModelDuplicatesManager verify all hashes', () => {
     );
   });
 
-  it('stops after the current group when cancelled', async () => {
+  it('applies the in-flight group result before stopping after cancel', async () => {
     const manager = await createManager();
-    const first = createGroupWithPaths('hash-a', ['/models/a1.safetensors']);
-    const second = createGroupWithPaths('hash-b', ['/models/b1.safetensors']);
+    const first = createGroupWithPaths('hash-a', ['/models/a1.safetensors', '/models/a2.safetensors']);
+    const second = createGroupWithPaths('hash-b', ['/models/b1.safetensors', '/models/b2.safetensors']);
     manager.duplicateGroups = [first, second];
     manager.inDuplicateMode = true;
-    mockVerificationResponses([verifiedResponse(), verifiedResponse()]);
+    manager.selectedForDeletion.add('/models/a1.safetensors');
 
-    // Simulate the user pressing Cancel as the second group starts.
+    let resolveRequest;
+    global.fetch = vi.fn(() => new Promise(resolve => {
+      resolveRequest = resolve;
+    }));
+
     let cancel;
-    state.loadingManager.showEnhancedProgress.mockImplementation(() => {
-      const progress = {
-        updateProgress: vi.fn(),
-        showCancelButton: vi.fn(callback => {
-          cancel = callback;
-        }),
-        complete: vi.fn(),
-      };
-      progress.updateProgress.mockImplementation((percent, name, message) => {
-        if (String(message).includes('1/2')) {
-          cancel?.();
-        }
-      });
-      return progress;
+    state.loadingManager.showEnhancedProgress.mockImplementation(() => ({
+      updateProgress: vi.fn(),
+      showCancelButton: vi.fn(callback => {
+        cancel = callback;
+      }),
+      complete: vi.fn(),
+    }));
+
+    const run = manager.handleVerifyAllHashes();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+
+    // Cancel while the first group is still hashing, then let its response
+    // arrive: the result must be applied before the run stops.
+    cancel();
+    resolveRequest({
+      ok: true,
+      statusText: 'OK',
+      json: async () => ({
+        success: true,
+        verified_as_duplicates: false,
+        mismatched_files: ['/models/a1.safetensors'],
+        new_hash_map: { '/models/a1.safetensors': 'actual-a1-hash' },
+      }),
     });
 
-    await manager.handleVerifyAllHashes();
+    await run;
 
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(manager.verifiedGroups.has('hash-a')).toBe(true);
     expect(manager.verifiedGroups.has('hash-b')).toBe(false);
+    expect(manager.mismatchedFiles.get('/models/a1.safetensors')).toBe('actual-a1-hash');
+    expect(manager.selectedForDeletion.size).toBe(0);
     expect(showToastMock).toHaveBeenCalledWith(
       'toast.models.verificationAllCancelled',
       { count: 1 },
       'info'
+    );
+    expect(state.loadingManager.hide).toHaveBeenCalled();
+  });
+
+  it('reports completion when cancel lands on the last group', async () => {
+    const manager = await createManager();
+    const only = createGroupWithPaths('hash-a', ['/models/a1.safetensors', '/models/a2.safetensors']);
+    manager.duplicateGroups = [only];
+    manager.inDuplicateMode = true;
+
+    let resolveRequest;
+    global.fetch = vi.fn(() => new Promise(resolve => {
+      resolveRequest = resolve;
+    }));
+
+    let cancel;
+    state.loadingManager.showEnhancedProgress.mockImplementation(() => ({
+      updateProgress: vi.fn(),
+      showCancelButton: vi.fn(callback => {
+        cancel = callback;
+      }),
+      complete: vi.fn(),
+    }));
+
+    const run = manager.handleVerifyAllHashes();
+    cancel();
+    resolveRequest({
+      ok: true,
+      statusText: 'OK',
+      json: async () => verifiedResponse(),
+    });
+
+    await run;
+
+    expect(manager.verifiedGroups.has('hash-a')).toBe(true);
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.models.verificationAllComplete',
+      { groups: 1 },
+      'success'
+    );
+    expect(showToastMock).not.toHaveBeenCalledWith(
+      'toast.models.verificationAllCancelled',
+      expect.anything(),
+      expect.anything()
     );
   });
 
