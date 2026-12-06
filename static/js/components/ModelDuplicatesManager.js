@@ -969,7 +969,6 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
         let failedGroups = 0;
         let cancelled = false;
 
-        const abortController = new AbortController();
         const loadingManager = state.loadingManager;
         const progress = typeof loadingManager?.showEnhancedProgress === 'function'
             ? loadingManager.showEnhancedProgress(this._verifyAllProgressMessage(0, totalGroups))
@@ -979,11 +978,16 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
             loadingManager.showSimpleLoading(this._verifyAllProgressMessage(0, totalGroups));
         }
 
-        // Hashing already sent to the server cannot be interrupted, but aborting
-        // the request stops the loop after the current group.
+        // Cancelling stops the run before the next group instead of aborting the
+        // request in flight: the server keeps hashing that group even after the
+        // connection drops, and its result is what unselects files whose actual
+        // hash differs. Discarding it would leave files selected for deletion
+        // after a hash says they are not duplicates.
         progress?.showCancelButton?.(() => {
             cancelled = true;
-            abortController.abort();
+            loadingManager?.setStatus?.(
+                translate('common.status.cancelling', {}, 'Cancelling...')
+            );
         });
 
         const reportProgress = (doneGroups, doneFiles) => {
@@ -998,20 +1002,14 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
 
         try {
             for (const group of pendingGroups) {
-                reportProgress(processedGroups, processedFiles);
-
                 if (cancelled) break;
 
+                reportProgress(processedGroups, processedFiles);
+
                 try {
-                    const data = await this._requestGroupVerification(group, {
-                        signal: abortController.signal
-                    });
+                    const data = await this._requestGroupVerification(group);
                     mismatchedCount += this._applyVerificationResult(group, data).length;
                 } catch (error) {
-                    if (error?.name === 'AbortError') {
-                        cancelled = true;
-                        break;
-                    }
                     failedGroups += 1;
                     console.error('Error verifying duplicate group:', group.hash, error);
                 }
@@ -1027,7 +1025,7 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
             this.updateSelectedCount();
         }
 
-        if (cancelled) {
+        if (cancelled && processedGroups < totalGroups) {
             showToast('toast.models.verificationAllCancelled', { count: processedGroups }, 'info');
         } else if (failedGroups > 0) {
             showToast('toast.models.verificationAllFailed', { count: failedGroups }, 'error');
@@ -1046,7 +1044,7 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
         );
     }
 
-    async _requestGroupVerification(group, { signal } = {}) {
+    async _requestGroupVerification(group) {
         // Get file paths for all models in the group
         const filePaths = (group.models || []).map(model => model.file_path);
 
@@ -1056,8 +1054,7 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ file_paths: filePaths }),
-            signal
+            body: JSON.stringify({ file_paths: filePaths })
         });
 
         if (!response.ok) {
