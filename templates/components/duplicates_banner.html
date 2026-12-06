@@ -26,6 +26,11 @@
           </label>
         </div>
         {% endif %}
+        {% if not is_recipe_duplicates %}
+        <button class="btn-verify-all-hashes" id="verifyAllHashesBtn" onclick="modelDuplicatesManager.handleVerifyAllHashes()" title="{{ t('duplicates.verifyAllTooltip') }}">
+          <i class="fas fa-fingerprint"></i> {{ t('duplicates.verifyAll') }}
+        </button>
+        {% endif %}
         <button class="btn-select-latest" onclick="{{ 'recipeManager.selectLatestDuplicates()' if is_recipe_duplicates else 'modelDuplicatesManager.selectLatestDuplicates()' }}">
           {{ t('duplicates.keepLatest') }}
         </button>

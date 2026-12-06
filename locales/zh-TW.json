@@ -2762,6 +2762,9 @@
         "deleteSelected": "刪除所選",
         "exitMode": "離開模式",
         "exitDuplicates": "離開重複項",
+        "verifyAll": "[TODO: Translate] Verify All Hashes",
+        "verifyAllTooltip": "[TODO: Translate] Recalculate the SHA256 hash of every file in every duplicate group. This reads the full file contents and can take a while.",
+        "verifyingAll": "[TODO: Translate] Verifying hashes... {done}/{total} groups",
         "help": {
             "identicalHashes": "相同雜湊值代表模型檔案完全一致，即使名稱或預覽不同。",
             "keepOne": "僅保留一個版本（建議選擇 metadata 或預覽較佳者），安全刪除其他版本。"
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "驗證完成。{count} 個檔案的實際雜湊不同。",
             "verificationCompleteSuccess": "驗證完成。所有檔案均確認為重複項。",
             "verificationFailed": "驗證雜湊失敗：{message}",
+            "verificationAllAlreadyDone": "[TODO: Translate] All duplicate groups have already been verified",
+            "verificationAllComplete": "[TODO: Translate] Verified {groups} duplicate group(s). All files are confirmed duplicates.",
+            "verificationAllMismatch": "[TODO: Translate] Verified {groups} duplicate group(s). {count} file(s) have different actual hashes.",
+            "verificationAllFailed": "[TODO: Translate] Verification failed for {count} duplicate group(s)",
+            "verificationAllCancelled": "[TODO: Translate] Verification stopped early. Verified {count} duplicate group(s).",
             "noTagsToAdd": "沒有可新增的標籤",
             "bulkTagsUpdating": "正在更新 {count} 個模型的標籤...",
             "tagsAddedSuccessfully": "已成功將 {tagCount} 個標籤新增到 {count} 個 {type}",

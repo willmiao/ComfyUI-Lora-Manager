@@ -18,6 +18,7 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
         // Verification tracking
         this.verifiedGroups = new Set(); // Track which groups have been verified
         this.mismatchedFiles = new Map(); // Map file paths to actual hashes for mismatched files
+        this._isVerifyingAll = false; // Prevent concurrent "verify all" runs
         
         // Badge visibility preference
         this.showBadge = getShowDuplicatesNotification(); // Default to true (show badge)
@@ -35,6 +36,7 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
         this.renderTooltip = this.renderTooltip.bind(this);
         this.checkDuplicatesCount = this.checkDuplicatesCount.bind(this);
         this.handleVerifyHashes = this.handleVerifyHashes.bind(this);
+        this.handleVerifyAllHashes = this.handleVerifyAllHashes.bind(this);
         
         // Keep track of which controls need to be re-enabled
         this.disabledControls = [];
@@ -914,44 +916,9 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
             // Show loading state
             state.loadingManager.showSimpleLoading('Verifying hashes...');
             
-            // Get file paths for all models in the group
-            const filePaths = group.models.map(model => model.file_path);
-            
             // Make API request to verify hashes
-            const response = await fetch(`/api/lm/${this.modelType}/verify-duplicates`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ file_paths: filePaths })
-            });
-            
-            if (!response.ok) {
-                throw new Error(`Verification failed: ${response.statusText}`);
-            }
-            
-            const data = await response.json();
-            
-            if (!data.success) {
-                throw new Error(data.error || 'Unknown error during verification');
-            }
-            
-            // Process verification results
-            const verifiedAsDuplicates = data.verified_as_duplicates;
-            const mismatchedFiles = data.mismatched_files || [];
-
-            this._clearMismatchStateForGroup(group);
-            
-            // Update mismatchedFiles map
-            if (data.new_hash_map) {
-                Object.entries(data.new_hash_map).forEach(([path, hash]) => {
-                    this.mismatchedFiles.set(path, hash);
-                    this.selectedForDeletion.delete(path);
-                });
-            }
-            
-            // Mark this group as verified
-            this.verifiedGroups.add(groupHash);
+            const data = await this._requestGroupVerification(group);
+            const mismatchedFiles = this._applyVerificationResult(group, data);
             
             // Re-render the duplicate groups to show verification status
             this.renderDuplicateGroups();
@@ -971,6 +938,159 @@ export class ModelDuplicatesManager extends DuplicatesViewManager {
             // Hide loading state
             state.loadingManager.hide();
         }
+    }
+
+    /**
+     * Verify every file in every duplicate group that has not been verified yet.
+     *
+     * Hashing reads the full contents of each file, so the groups are verified
+     * one after another (each group is still a single request) and the loading
+     * overlay reports both group and file progress.
+     */
+    async handleVerifyAllHashes() {
+        if (this._isVerifyingAll || !this.inDuplicateMode) return;
+
+        const pendingGroups = this.duplicateGroups.filter(
+            group => !this.verifiedGroups.has(group.hash) && (group.models || []).length > 0
+        );
+
+        if (pendingGroups.length === 0) {
+            showToast('toast.models.verificationAllAlreadyDone', {}, 'info');
+            return;
+        }
+
+        this._isVerifyingAll = true;
+
+        const totalGroups = pendingGroups.length;
+        const totalFiles = pendingGroups.reduce((sum, group) => sum + group.models.length, 0);
+        let processedGroups = 0;
+        let processedFiles = 0;
+        let mismatchedCount = 0;
+        let failedGroups = 0;
+        let cancelled = false;
+
+        const abortController = new AbortController();
+        const loadingManager = state.loadingManager;
+        const progress = typeof loadingManager?.showEnhancedProgress === 'function'
+            ? loadingManager.showEnhancedProgress(this._verifyAllProgressMessage(0, totalGroups))
+            : null;
+
+        if (!progress && loadingManager) {
+            loadingManager.showSimpleLoading(this._verifyAllProgressMessage(0, totalGroups));
+        }
+
+        // Hashing already sent to the server cannot be interrupted, but aborting
+        // the request stops the loop after the current group.
+        progress?.showCancelButton?.(() => {
+            cancelled = true;
+            abortController.abort();
+        });
+
+        const reportProgress = (doneGroups, doneFiles) => {
+            const message = this._verifyAllProgressMessage(doneGroups, totalGroups);
+            if (progress) {
+                const percent = totalFiles > 0 ? Math.round((doneFiles / totalFiles) * 100) : 0;
+                progress.updateProgress(percent, '', message);
+            } else {
+                loadingManager?.setStatus?.(message);
+            }
+        };
+
+        try {
+            for (const group of pendingGroups) {
+                reportProgress(processedGroups, processedFiles);
+
+                if (cancelled) break;
+
+                try {
+                    const data = await this._requestGroupVerification(group, {
+                        signal: abortController.signal
+                    });
+                    mismatchedCount += this._applyVerificationResult(group, data).length;
+                } catch (error) {
+                    if (error?.name === 'AbortError') {
+                        cancelled = true;
+                        break;
+                    }
+                    failedGroups += 1;
+                    console.error('Error verifying duplicate group:', group.hash, error);
+                }
+
+                processedGroups += 1;
+                processedFiles += group.models.length;
+            }
+        } finally {
+            reportProgress(processedGroups, processedFiles);
+            loadingManager?.hide();
+            this._isVerifyingAll = false;
+            this.renderDuplicateGroups();
+            this.updateSelectedCount();
+        }
+
+        if (cancelled) {
+            showToast('toast.models.verificationAllCancelled', { count: processedGroups }, 'info');
+        } else if (failedGroups > 0) {
+            showToast('toast.models.verificationAllFailed', { count: failedGroups }, 'error');
+        } else if (mismatchedCount > 0) {
+            showToast('toast.models.verificationAllMismatch', { count: mismatchedCount, groups: processedGroups }, 'warning');
+        } else {
+            showToast('toast.models.verificationAllComplete', { groups: processedGroups }, 'success');
+        }
+    }
+
+    _verifyAllProgressMessage(doneGroups, totalGroups) {
+        return translate(
+            'duplicates.verifyingAll',
+            { done: doneGroups, total: totalGroups },
+            `Verifying hashes... ${doneGroups}/${totalGroups} groups`
+        );
+    }
+
+    async _requestGroupVerification(group, { signal } = {}) {
+        // Get file paths for all models in the group
+        const filePaths = (group.models || []).map(model => model.file_path);
+
+        // Make API request to verify hashes
+        const response = await fetch(`/api/lm/${this.modelType}/verify-duplicates`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ file_paths: filePaths }),
+            signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`Verification failed: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+
+        if (!data.success) {
+            throw new Error(data.error || 'Unknown error during verification');
+        }
+
+        return data;
+    }
+
+    _applyVerificationResult(group, data) {
+        // Process verification results
+        const mismatchedFiles = data.mismatched_files || [];
+
+        this._clearMismatchStateForGroup(group);
+
+        // Update mismatchedFiles map
+        if (data.new_hash_map) {
+            Object.entries(data.new_hash_map).forEach(([path, hash]) => {
+                this.mismatchedFiles.set(path, hash);
+                this.selectedForDeletion.delete(path);
+            });
+        }
+
+        // Mark this group as verified
+        this.verifiedGroups.add(group.hash);
+
+        return mismatchedFiles;
     }
     
     // Add this new method for badge toggle setup

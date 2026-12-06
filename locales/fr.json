@@ -2762,6 +2762,9 @@
         "deleteSelected": "Supprimer la sélection",
         "exitMode": "Quitter le mode",
         "exitDuplicates": "Quitter les doublons",
+        "verifyAll": "[TODO: Translate] Verify All Hashes",
+        "verifyAllTooltip": "[TODO: Translate] Recalculate the SHA256 hash of every file in every duplicate group. This reads the full file contents and can take a while.",
+        "verifyingAll": "[TODO: Translate] Verifying hashes... {done}/{total} groups",
         "help": {
             "identicalHashes": "Des hash identiques signifient des fichiers de modèle identiques, même s'ils ont des noms ou aperçus différents.",
             "keepOne": "Gardez seulement une version (de préférence avec de meilleures métadonnées/aperçus) et supprimez les autres en toute sécurité."
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "Vérification terminée. {count} fichier(s) ont des hash différents.",
             "verificationCompleteSuccess": "Vérification terminée. Tous les fichiers sont confirmés comme doublons.",
             "verificationFailed": "Échec de la vérification des hash : {message}",
+            "verificationAllAlreadyDone": "[TODO: Translate] All duplicate groups have already been verified",
+            "verificationAllComplete": "[TODO: Translate] Verified {groups} duplicate group(s). All files are confirmed duplicates.",
+            "verificationAllMismatch": "[TODO: Translate] Verified {groups} duplicate group(s). {count} file(s) have different actual hashes.",
+            "verificationAllFailed": "[TODO: Translate] Verification failed for {count} duplicate group(s)",
+            "verificationAllCancelled": "[TODO: Translate] Verification stopped early. Verified {count} duplicate group(s).",
             "noTagsToAdd": "Aucun tag à ajouter",
             "bulkTagsUpdating": "Mise à jour des tags pour {count} modèle(s)...",
             "tagsAddedSuccessfully": "{tagCount} tag(s) ajouté(s) avec succès à {count} {type}(s)",

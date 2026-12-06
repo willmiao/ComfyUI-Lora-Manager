@@ -2762,6 +2762,9 @@
         "deleteSelected": "選択したものを削除",
         "exitMode": "モードを終了",
         "exitDuplicates": "重複を終了",
+        "verifyAll": "[TODO: Translate] Verify All Hashes",
+        "verifyAllTooltip": "[TODO: Translate] Recalculate the SHA256 hash of every file in every duplicate group. This reads the full file contents and can take a while.",
+        "verifyingAll": "[TODO: Translate] Verifying hashes... {done}/{total} groups",
         "help": {
             "identicalHashes": "同一のハッシュは、名前やプレビューが異なっていても、同一のモデルファイルを意味します。",
             "keepOne": "1つのバージョンのみを保持し（より良いメタデータ/プレビューを持つものが望ましい）、他は安全に削除してください。"
@@ -3194,6 +3197,11 @@
             "verificationCompleteMismatch": "検証完了。{count} ファイルの実際のハッシュが異なります。",
             "verificationCompleteSuccess": "検証完了。すべてのファイルが重複であることが確認されました。",
             "verificationFailed": "ハッシュの検証に失敗しました：{message}",
+            "verificationAllAlreadyDone": "[TODO: Translate] All duplicate groups have already been verified",
+            "verificationAllComplete": "[TODO: Translate] Verified {groups} duplicate group(s). All files are confirmed duplicates.",
+            "verificationAllMismatch": "[TODO: Translate] Verified {groups} duplicate group(s). {count} file(s) have different actual hashes.",
+            "verificationAllFailed": "[TODO: Translate] Verification failed for {count} duplicate group(s)",
+            "verificationAllCancelled": "[TODO: Translate] Verification stopped early. Verified {count} duplicate group(s).",
             "noTagsToAdd": "追加するタグがありません",
             "bulkTagsUpdating": "{count} 個のモデルのタグを更新しています...",
             "tagsAddedSuccessfully": "{count} {type} に {tagCount} 個のタグを追加しました",

@@ -2762,6 +2762,9 @@
     "deleteSelected": "Delete Selected",
     "exitMode": "Exit Mode",
     "exitDuplicates": "Exit Duplicates",
+    "verifyAll": "Verify All Hashes",
+    "verifyAllTooltip": "Recalculate the SHA256 hash of every file in every duplicate group. This reads the full file contents and can take a while.",
+    "verifyingAll": "Verifying hashes... {done}/{total} groups",
     "help": {
       "identicalHashes": "Identical hashes mean identical model files, even if they have different names or previews.",
       "keepOne": "Keep only one version (preferably with better metadata/previews) and safely delete the others."
@@ -3194,6 +3197,11 @@
       "verificationCompleteMismatch": "Verification complete. {count} file(s) have different actual hashes.",
       "verificationCompleteSuccess": "Verification complete. All files are confirmed duplicates.",
       "verificationFailed": "Failed to verify hashes: {message}",
+      "verificationAllAlreadyDone": "All duplicate groups have already been verified",
+      "verificationAllComplete": "Verified {groups} duplicate group(s). All files are confirmed duplicates.",
+      "verificationAllMismatch": "Verified {groups} duplicate group(s). {count} file(s) have different actual hashes.",
+      "verificationAllFailed": "Verification failed for {count} duplicate group(s)",
+      "verificationAllCancelled": "Verification stopped early. Verified {count} duplicate group(s).",
       "noTagsToAdd": "No tags to add",
       "bulkTagsUpdating": "Updating tags for {count} model(s)...",
       "tagsAddedSuccessfully": "Successfully added {tagCount} tag(s) to {count} {type}(s)",
