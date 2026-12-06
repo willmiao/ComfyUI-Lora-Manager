@@ -168,6 +168,10 @@ unresolved, so they cannot force that second full re-bind.
   interior widget (twice: immediately and after the frontend's own restore),
   and a `widget-promoted` listener seeds a promoted input that starts empty
   from the interior widget.
+- **Selection highlight.** Selecting a row in the promoted loras list runs the
+  same highlight chain as the interior editor, starting at the interior node,
+  so the LoRA's trigger words light up on the promoted toggle and on toggles
+  outside the subgraph.
 - **Trigger words across subgraphs.** Both directions of the graph walk follow
   subgraph boundaries: a link entering a subgraph instance continues at the
   interior target, and a link reaching a definition's output node continues at

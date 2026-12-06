@@ -1451,10 +1451,27 @@ app.registerExtension({
             read: () => context.value.get(),
             write: (next) => context.value.set(next),
           };
+          // Selecting a row in the promoted list must highlight its trigger
+          // words like the interior editor does; the chain starts at the
+          // interior node, which still owns the links (and the traversal now
+          // follows them across subgraph boundaries).
+          const hostSelectionChange = sourceNode
+            ? (selection) => {
+                if (LORAS_WIDGET_HIGHLIGHT_NODE_CLASSES.has(sourceNode.comfyClass)) {
+                  applySelectionHighlight(sourceNode, selection);
+                }
+                updateConnectedLoraInfoNodes(sourceNode, selection);
+              }
+            : null;
+
           const hostWidget = addLorasWidget(
             hostNode,
             context.inputName,
-            { isRandomizerNode, sourceNode },
+            {
+              isRandomizerNode,
+              sourceNode,
+              onSelectionChange: hostSelectionChange,
+            },
             null,
             hostBridge
           ).widget;
