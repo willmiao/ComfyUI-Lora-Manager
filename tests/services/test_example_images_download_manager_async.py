@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -1156,6 +1157,40 @@ async def _run_single_model_download(
     return manager, images_root
 
 
+async def test_model_folder_io_runs_off_event_loop(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    settings_manager,
+):
+    model_hash = "2" * 64
+    model_path = tmp_path / "model.safetensors"
+    model_path.write_text("data", encoding="utf-8")
+    model_metadata = {
+        "sha256": model_hash,
+        "model_name": "Slow Folder",
+        "file_path": str(model_path),
+        "file_name": "model.safetensors",
+    }
+    event_loop_thread = threading.get_ident()
+    io_threads = []
+    original_has_files = download_module._model_directory_has_files
+
+    def recording_has_files(path: str) -> bool:
+        io_threads.append(threading.get_ident())
+        return original_has_files(path)
+
+    monkeypatch.setattr(
+        download_module, "_model_directory_has_files", recording_has_files
+    )
+
+    await _run_single_model_download(
+        monkeypatch, tmp_path, settings_manager, model_metadata
+    )
+
+    assert io_threads
+    assert all(thread_id != event_loop_thread for thread_id in io_threads)
+
+
 async def test_model_without_civitai_metadata_stays_pending(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
@@ -1353,6 +1388,10 @@ def test_unblock_failed_example_image_models_updates_file_and_memory(
                 "processed_models": [other_hash],
                 "failed_models": [model_hash, other_hash],
                 "rate_limited_models": [],
+                "failure_reasons": {
+                    model_hash: "unavailable",
+                    other_hash: "no_media",
+                },
             }
         ),
         encoding="utf-8",
@@ -1360,6 +1399,10 @@ def test_unblock_failed_example_image_models_updates_file_and_memory(
 
     manager = download_module.DownloadManager(ws_manager=RecordingWebSocketManager())
     manager._progress["failed_models"] = {model_hash, other_hash}
+    manager._progress["failure_reasons"] = {
+        model_hash: "unavailable",
+        other_hash: "no_media",
+    }
     monkeypatch.setattr(download_module, "_default_download_manager", manager)
 
     removed = download_module.unblock_failed_example_image_models([model_hash.upper()])
@@ -1368,7 +1411,9 @@ def test_unblock_failed_example_image_models_updates_file_and_memory(
     saved = json.loads(progress_file.read_text(encoding="utf-8"))
     assert saved["failed_models"] == [other_hash]
     assert saved["processed_models"] == [other_hash]
+    assert saved["failure_reasons"] == {other_hash: "no_media"}
     assert manager._progress["failed_models"] == {other_hash}
+    assert manager._progress["failure_reasons"] == {other_hash: "no_media"}
 
     # Second call is a no-op and does not rewrite the file
     assert download_module.unblock_failed_example_image_models([model_hash]) == 0

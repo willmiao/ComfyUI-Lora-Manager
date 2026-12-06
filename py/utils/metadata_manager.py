@@ -1,8 +1,10 @@
+import asyncio
 from datetime import datetime
 import os
 import json
 import logging
 import time
+import uuid
 from typing import Any, Dict, Optional, Type, Union, cast
 
 from .models import BaseModelMetadata, CheckpointMetadata, EmbeddingMetadata, LoraMetadata
@@ -33,15 +35,9 @@ class MetadataManager:
     """
     
     @staticmethod
-    async def load_metadata(file_path: str, model_class: Type[BaseModelMetadata] = LoraMetadata) -> tuple[Optional[BaseModelMetadata], bool]:
-        """
-        Load metadata safely.
-        
-        Returns:
-            tuple: (metadata, should_skip)
-            - metadata: BaseModelMetadata instance or None
-            - should_skip: True if corrupted metadata file exists and model should be skipped
-        """
+    def _load_metadata_sync(
+        file_path: str, model_class: Type[BaseModelMetadata]
+    ) -> tuple[Optional[BaseModelMetadata], bool]:
         metadata_path = get_metadata_path(file_path)
 
         if not os.path.exists(metadata_path):
@@ -50,23 +46,32 @@ class MetadataManager:
                 metadata_path = legacy_path
             else:
                 return None, False
-        
+
         try:
-            with open(metadata_path, 'r', encoding='utf-8') as f:
+            with open(metadata_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            
-            # Create model instance
-            metadata = model_class.from_dict(data)
-                
-            # Normalize paths
-            await MetadataManager._normalize_metadata_paths(metadata, file_path)
-            
-            return metadata, False
-            
+            return model_class.from_dict(data), False
         except (json.JSONDecodeError, Exception) as e:
             error_type = "Invalid JSON" if isinstance(e, json.JSONDecodeError) else "Parse error"
             logger.error(f"{error_type} in metadata file: {metadata_path}. Error: {str(e)}. Skipping model to preserve existing data.")
-            return None, True  # should_skip = True
+            return None, True
+
+    @staticmethod
+    async def load_metadata(file_path: str, model_class: Type[BaseModelMetadata] = LoraMetadata) -> tuple[Optional[BaseModelMetadata], bool]:
+        """
+        Load metadata safely.
+
+        Returns:
+            tuple: (metadata, should_skip)
+            - metadata: BaseModelMetadata instance or None
+            - should_skip: True if corrupted metadata file exists and model should be skipped
+        """
+        metadata, should_skip = await asyncio.to_thread(
+            MetadataManager._load_metadata_sync, file_path, model_class
+        )
+        if metadata is not None:
+            await MetadataManager._normalize_metadata_paths(metadata, file_path)
+        return metadata, should_skip
 
     @staticmethod
     def _fill_local_file_facts(payload: Dict[str, Any], file_path: str) -> None:
@@ -185,21 +190,12 @@ class MetadataManager:
         return model_data
     
     @staticmethod
-    async def save_metadata(path: str, metadata: Union[BaseModelMetadata, Dict[str, Any]]) -> bool:
-        """
-        Save metadata with atomic write operations.
-        
-        Args:
-          path: Path to the model file or directly to the metadata file
-          metadata: Metadata to save (either BaseModelMetadata object or dict)
-          
-        Returns:
-          bool: Success or failure
-        """
-        # Determine if the input is a metadata path or a model file path
+    def _save_metadata_sync(
+        path: str, metadata: Union[BaseModelMetadata, Dict[str, Any]]
+    ) -> bool:
         metadata_path = resolve_metadata_path(path)
-        temp_path = f"{metadata_path}.tmp"
-        
+        temp_path = f"{metadata_path}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+
         try:
             # Centralized sidecar mirrors may not exist yet (unlike the model's
             # own directory in alongside mode, which always does).
@@ -207,23 +203,34 @@ class MetadataManager:
 
             metadata_dict = MetadataManager._metadata_payload(metadata)
 
-            # Write to temporary file first
-            with open(temp_path, 'w', encoding='utf-8') as f:
+            with open(temp_path, "w", encoding="utf-8") as f:
                 json.dump(metadata_dict, f, indent=2, ensure_ascii=False)
-            
-            # Atomic rename operation
             os.replace(temp_path, metadata_path)
             return True
-            
         except Exception as e:
             logger.error(f"Error saving metadata to {metadata_path}: {str(e)}")
-            # Clean up temporary file if it exists
             if os.path.exists(temp_path):
                 try:
                     os.remove(temp_path)
-                except:
+                except OSError:
                     pass
             return False
+
+    @staticmethod
+    async def save_metadata(path: str, metadata: Union[BaseModelMetadata, Dict[str, Any]]) -> bool:
+        """
+        Save metadata with atomic write operations.
+
+        Args:
+          path: Path to the model file or directly to the metadata file
+          metadata: Metadata to save (either BaseModelMetadata object or dict)
+
+        Returns:
+          bool: Success or failure
+        """
+        return await asyncio.to_thread(
+            MetadataManager._save_metadata_sync, path, metadata
+        )
     
     @staticmethod
     def _metadata_payload(metadata: Union[BaseModelMetadata, Dict[str, Any]]) -> Dict[str, Any]:

@@ -1,12 +1,45 @@
 from __future__ import annotations
 
+import builtins
 import json
+import threading
 
 import pytest
 import os
 
 from py.utils.metadata_manager import MetadataManager
 from py.utils.models import LoraMetadata
+
+
+@pytest.mark.asyncio
+async def test_metadata_file_io_runs_off_event_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    model_path = tmp_path / "MyModel.safetensors"
+    model_path.write_bytes(b"fake model data")
+    event_loop_thread = threading.get_ident()
+    io_threads = []
+    original_open = builtins.open
+
+    def recording_open(*args, **kwargs):
+        io_threads.append(threading.get_ident())
+        return original_open(*args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", recording_open)
+    assert await MetadataManager.save_metadata(
+        str(model_path),
+        {
+            "file_path": str(model_path),
+            "model_name": "My Model",
+            "sha256": "abc123",
+            "base_model": "SDXL",
+            "preview_url": "",
+        },
+    )
+    await MetadataManager.load_metadata(str(model_path), LoraMetadata)
+
+    assert len(io_threads) >= 2
+    assert all(thread_id != event_loop_thread for thread_id in io_threads)
 
 
 @pytest.mark.asyncio

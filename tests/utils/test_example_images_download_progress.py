@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 
 from py.utils import example_images_download_manager as download_module
@@ -108,6 +110,27 @@ def test_failure_summary_counts_reasons():
         "total": 2,
     }
     assert progress.snapshot()["failure_summary"]["total"] == 2
+
+
+async def test_progress_file_io_runs_off_event_loop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+):
+    manager = DownloadManager(ws_manager=_RecordingWebSocket())
+    manager._progress["processed_models"].add("a" * 64)
+    event_loop_thread = threading.get_ident()
+    io_threads = []
+    original_save_progress = manager._save_progress
+
+    def recording_save_progress(output_dir):
+        io_threads.append(threading.get_ident())
+        return original_save_progress(output_dir)
+
+    monkeypatch.setattr(manager, "_save_progress", recording_save_progress)
+
+    await manager._save_progress_async(str(tmp_path))
+
+    assert io_threads and io_threads[0] != event_loop_thread
+    assert (tmp_path / ".download_progress.json").is_file()
 
 
 def test_failure_reasons_roundtrip_through_progress_file(tmp_path):

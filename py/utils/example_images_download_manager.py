@@ -194,6 +194,22 @@ def _model_directory_has_files(path: str) -> bool:
     return False
 
 
+def _get_example_folder_state(
+    model_hash: str, library_name: str
+) -> tuple[str, bool, bool]:
+    model_dir = ExampleImagePathResolver.get_model_folder(model_hash, library_name)
+    return (
+        model_dir,
+        _model_directory_has_files(model_dir),
+        has_completion_marker(model_dir),
+    )
+
+
+def _prepare_example_folder(model_dir: str) -> None:
+    os.makedirs(model_dir, exist_ok=True)
+    clear_example_completion_marker(model_dir)
+
+
 def _build_example_folder_index(output_dir: str) -> dict[str, bool]:
     """Build a ``{hash: verified}`` index for a library's example-image folders.
 
@@ -374,6 +390,7 @@ class DownloadManager:
         self._ws_manager = ws_manager
         self._state_lock = state_lock or asyncio.Lock()
         self._metadata_refresh_lock = asyncio.Lock()
+        self._progress_save_lock = asyncio.Lock()
         self._stop_requested = False
         # Whether this run loaded a previous progress file. A force pass only
         # skips verified folders when the failed list can be trusted; without
@@ -973,7 +990,7 @@ class DownloadManager:
                     self._should_save_progress()
                     or self._progress["completed"] == self._progress["total"] - 1
                 ):
-                    self._save_progress(output_dir)
+                    await self._save_progress_async(output_dir)
 
                 async with self._state_lock:
                     current_status = self._progress["status"]
@@ -1072,7 +1089,7 @@ class DownloadManager:
         finally:
             # Save final progress to file
             try:
-                self._save_progress(output_dir)
+                await self._save_progress_async(output_dir)
             except Exception as e:
                 logger.error(f"Failed to save progress file: {e}")
 
@@ -1154,10 +1171,9 @@ class DownloadManager:
             self._progress["current_model"] = f"{model_name} ({model_hash[:8]})"
             await self._broadcast_progress(status="running")
 
-            model_dir = ExampleImagePathResolver.get_model_folder(
-                model_hash, library_name
+            model_dir, existing_files, has_marker = await asyncio.to_thread(
+                _get_example_folder_state, model_hash, library_name
             )
-            existing_files = _model_directory_has_files(model_dir)
 
             # Skip a known failed model unless its folder has files but no
             # verification marker: that is exactly the partial-download state
@@ -1168,7 +1184,7 @@ class DownloadManager:
                 and not explicit_targets
                 and model_hash in self._progress["failed_models"]
             ):
-                if not existing_files or has_completion_marker(model_dir):
+                if not existing_files or has_marker:
                     logger.debug(f"Skipping known failed model: {model_name}")
                     return False
                 logger.debug(
@@ -1188,7 +1204,7 @@ class DownloadManager:
             # stat and marker rewrite for every model in a large library. If
             # the failed list was not loaded, force keeps the historical full
             # re-check because there is no way to know which models are pending.
-            verified = existing_files and has_completion_marker(model_dir)
+            verified = existing_files and has_marker
             if not explicit_targets and verified:
                 if not force or (
                     self._progress_loaded
@@ -1220,8 +1236,7 @@ class DownloadManager:
 
             # Create model directory and drop any stale marker: if this pass
             # fails or is interrupted, the next run must verify the folder.
-            os.makedirs(model_dir, exist_ok=True)
-            clear_example_completion_marker(model_dir)
+            await asyncio.to_thread(_prepare_example_folder, model_dir)
 
             # First check for local example images - local processing doesn't need delay
             local_images_processed = (
@@ -1236,7 +1251,7 @@ class DownloadManager:
                     model_hash, model, scanner_type, scanner, model_dir
                 )
                 self._progress["processed_models"].add(model_hash)
-                mark_example_folder_complete(model_dir)
+                await asyncio.to_thread(mark_example_folder_complete, model_dir)
                 return False  # Return False to indicate no remote download happened
 
             full_model = await MetadataUpdater.get_updated_model(
@@ -1380,7 +1395,9 @@ class DownloadManager:
                     )
 
                 if not (rate_limited_urls or transient_urls):
-                    mark_example_folder_complete(model_dir, len(images))
+                    await asyncio.to_thread(
+                        mark_example_folder_complete, model_dir, len(images)
+                    )
 
                 return True  # Return True to indicate a remote download happened
             else:
@@ -1488,6 +1505,10 @@ class DownloadManager:
                     os.remove(temp_file)
                 except OSError:
                     pass
+
+    async def _save_progress_async(self, output_dir: str) -> None:
+        async with self._progress_save_lock:
+            await asyncio.to_thread(self._save_progress, output_dir)
 
     async def start_force_download(self, options: Dict[str, Any]):
         """Force download example images for specific models."""
@@ -1641,7 +1662,7 @@ class DownloadManager:
                     self._should_save_progress()
                     or self._progress["completed"] == self._progress["total"] - 1
                 ):
-                    self._save_progress(output_dir)
+                    await self._save_progress_async(output_dir)
 
                 async with self._state_lock:
                     current_status = self._progress["status"]
@@ -1756,8 +1777,8 @@ class DownloadManager:
             self._progress["current_model"] = f"{model_name} ({model_hash[:8]})"
             await self._broadcast_progress(status="running")
 
-            model_dir = ExampleImagePathResolver.get_model_folder(
-                model_hash, library_name
+            model_dir = await asyncio.to_thread(
+                ExampleImagePathResolver.get_model_folder, model_hash, library_name
             )
             if not model_dir:
                 logger.warning(
@@ -1767,8 +1788,7 @@ class DownloadManager:
                 )
                 return False
 
-            os.makedirs(model_dir, exist_ok=True)
-            clear_example_completion_marker(model_dir)
+            await asyncio.to_thread(_prepare_example_folder, model_dir)
 
             # First check for local example images - local processing doesn't need delay
             local_images_processed = (
@@ -1783,7 +1803,7 @@ class DownloadManager:
                     model_hash, model, scanner_type, scanner, model_dir
                 )
                 self._progress["processed_models"].add(model_hash)
-                mark_example_folder_complete(model_dir)
+                await asyncio.to_thread(mark_example_folder_complete, model_dir)
                 return False  # Return False to indicate no remote download happened
 
             full_model = await MetadataUpdater.get_updated_model(
@@ -1903,7 +1923,9 @@ class DownloadManager:
                         self._progress.clear_failed(model_hash)
 
                 if not (rate_limited_urls or transient_urls):
-                    mark_example_folder_complete(model_dir, len(images))
+                    await asyncio.to_thread(
+                        mark_example_folder_complete, model_dir, len(images)
+                    )
 
                 return True  # Return True to indicate a remote download happened
             else:
@@ -2189,7 +2211,7 @@ def _remove_hashes_from_progress_file(progress_file: str, hashes: Set[str]) -> i
     data["failed_models"] = remaining
     reasons = data.get("failure_reasons")
     if isinstance(reasons, dict):
-        for model_hash in normalized:
+        for model_hash in hashes:
             reasons.pop(model_hash, None)
     try:
         with open(progress_file, "w", encoding="utf-8") as f:

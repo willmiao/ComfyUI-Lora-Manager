@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from typing import Awaitable, Callable, Dict, Optional, Sequence
@@ -158,7 +159,8 @@ class PreviewAssetService:
                 return
 
             try:
-                optimized_data, _ = self._exif_utils.optimize_image(
+                optimized_data, _ = await asyncio.to_thread(
+                    self._exif_utils.optimize_image,
                     image_data=content,
                     target_width=CARD_PREVIEW_WIDTH,
                     format="webp",
@@ -238,7 +240,8 @@ class PreviewAssetService:
         if original_ext.endswith(".gif") or content_type.lower() == "image/gif":
             return ".gif", data
 
-        optimized_data, _ = self._exif_utils.optimize_image(
+        optimized_data, _ = await asyncio.to_thread(
+            self._exif_utils.optimize_image,
             image_data=data,
             target_width=CARD_PREVIEW_WIDTH,
             format="webp",

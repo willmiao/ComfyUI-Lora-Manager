@@ -503,36 +503,12 @@ class ExampleImagesProcessor:
         return False
 
     @staticmethod
-    async def download_model_images_with_tracking(
-        model_hash,
-        model_name,
+    def _collect_download_candidates(
         model_images,
         model_dir,
-        optimize,
-        downloader,
-        limiter: MediaDownloadLimiter | None = None,
-        retry_failed: bool = False,
-    ) -> ImageDownloadOutcome:
-        """Download all pending media for one model concurrently.
-
-        Each image is still one CDN request (Civitai has no batch-binary
-        endpoint), but the requests are pipelined through ``limiter`` instead
-        of being serialized.  A 429 arms the limiter's shared cooldown, so one
-        rate-limited response pauses every worker rather than letting each
-        URL sleep and retry on its own.
-
-        ``retry_failed`` re-attempts image-level ``downloadFailed`` entries
-        for Genur URLs.  Genur images are the ones affected by the old
-        network-error classification bug; retrying them lets the caller clear
-        the flag only after a real download succeeds.
-
-        Returns:
-            ImageDownloadOutcome: per-URL lists and a ``success`` property.
-                URL lists contain the *original* metadata URLs so callers can
-                match them against the model's ``civitai.images`` entries.
-        """
-
-        limiter = limiter or MediaDownloadLimiter()
+        retry_failed,
+        model_name,
+    ) -> tuple[ImageDownloadOutcome, list[tuple[int, dict[str, Any], str, bool]]]:
         outcome = ImageDownloadOutcome()
         candidates: list[tuple[int, dict[str, Any], str, bool]] = []
 
@@ -573,6 +549,47 @@ class ExampleImagesProcessor:
                 continue
 
             candidates.append((index, image, original_url, False))
+
+        return outcome, candidates
+
+    @staticmethod
+    async def download_model_images_with_tracking(
+        model_hash,
+        model_name,
+        model_images,
+        model_dir,
+        optimize,
+        downloader,
+        limiter: MediaDownloadLimiter | None = None,
+        retry_failed: bool = False,
+    ) -> ImageDownloadOutcome:
+        """Download all pending media for one model concurrently.
+
+        Each image is still one CDN request (Civitai has no batch-binary
+        endpoint), but the requests are pipelined through ``limiter`` instead
+        of being serialized.  A 429 arms the limiter's shared cooldown, so one
+        rate-limited response pauses every worker rather than letting each
+        URL sleep and retry on its own.
+
+        ``retry_failed`` re-attempts image-level ``downloadFailed`` entries
+        for Genur URLs.  Genur images are the ones affected by the old
+        network-error classification bug; retrying them lets the caller clear
+        the flag only after a real download succeeds.
+
+        Returns:
+            ImageDownloadOutcome: per-URL lists and a ``success`` property.
+                URL lists contain the *original* metadata URLs so callers can
+                match them against the model's ``civitai.images`` entries.
+        """
+
+        limiter = limiter or MediaDownloadLimiter()
+        outcome, candidates = await asyncio.to_thread(
+            ExampleImagesProcessor._collect_download_candidates,
+            model_images,
+            model_dir,
+            retry_failed,
+            model_name,
+        )
 
         async def download_one(
             index: int,
@@ -707,7 +724,19 @@ class ExampleImagesProcessor:
 
     @staticmethod
     async def process_local_examples(model_file_path, model_file_name, model_name, model_dir, optimize):
-        """Process local example images
+        """Process local example images without blocking the caller's event loop."""
+        return await asyncio.to_thread(
+            ExampleImagesProcessor._process_local_examples_sync,
+            model_file_path,
+            model_file_name,
+            model_name,
+            model_dir,
+            optimize,
+        )
+
+    @staticmethod
+    def _process_local_examples_sync(model_file_path, model_file_name, model_name, model_dir, optimize):
+        """Process local example images.
         
         Returns:
             bool: True if local images were processed successfully, False otherwise

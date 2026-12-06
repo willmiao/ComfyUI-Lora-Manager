@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -387,7 +388,9 @@ class MetadataSyncService:
             raise MetadataPersistError(
                 f"Failed to write metadata sidecar: {metadata_path}"
             )
-        self._unblock_example_image_failures(local_metadata)
+        await asyncio.to_thread(
+            self._unblock_example_image_failures, local_metadata
+        )
         return local_metadata
 
     @staticmethod
