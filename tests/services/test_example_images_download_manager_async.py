@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import threading
 import time
 from pathlib import Path
@@ -1502,16 +1503,20 @@ async def test_transient_failure_leaves_model_retryable(
 
 @pytest.mark.asyncio
 async def test_skipped_flagged_image_is_not_reported_as_recovered(
-    monkeypatch: pytest.MonkeyPatch, tmp_path, settings_manager
+    monkeypatch: pytest.MonkeyPatch, tmp_path, settings_manager, caplog
 ) -> None:
     outcome = ImageDownloadOutcome(skipped_failed=1)
-    manager, model_hash, _ = await _run_single_outcome(
-        monkeypatch, tmp_path, settings_manager, outcome
-    )
+    with caplog.at_level(logging.INFO, logger=download_module.__name__):
+        manager, model_hash, _ = await _run_single_outcome(
+            monkeypatch, tmp_path, settings_manager, outcome
+        )
 
     assert model_hash in manager._progress["failed_models"]
     assert model_hash not in manager._progress["processed_models"]
     assert manager._progress.snapshot()["failure_summary"]["unavailable"] == 1
+    assert "despite metadata refresh" not in caplog.text
+    assert "1 previously failed image(s) skipped" in caplog.text
+    assert model_hash[:8] in caplog.text
 
 
 @pytest.mark.asyncio

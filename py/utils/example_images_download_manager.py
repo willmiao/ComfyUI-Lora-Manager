@@ -1280,6 +1280,7 @@ class DownloadManager:
                 transient_urls: Set[str] = set(outcome.transient)
                 recovered_urls: Set[str] = set(outcome.recovered)
                 final_success = outcome.success
+                skipped_failed = outcome.skipped_failed
 
                 if recovered_urls:
                     await self._clear_failed_images_from_metadata(
@@ -1325,6 +1326,7 @@ class DownloadManager:
                         transient_urls = set(retry_outcome.transient)
                         recovered_urls.update(retry_outcome.recovered)
                         final_success = retry_outcome.success
+                        skipped_failed = retry_outcome.skipped_failed
                         if retry_outcome.recovered:
                             await self._clear_failed_images_from_metadata(
                                 model_hash, model_name, retry_outcome.recovered, scanner
@@ -1389,9 +1391,18 @@ class DownloadManager:
                         )
                 else:
                     self._progress.mark_failed(model_hash, "unavailable")
+                    refresh_note = (
+                        "; metadata refresh attempted"
+                        if model_hash in self._progress["refreshed_models"]
+                        else ""
+                    )
                     logger.info(
-                        "Example images download failed for %s despite metadata refresh",
+                        "Example images download incomplete for %s (%s): "
+                        "%d previously failed image(s) skipped%s",
                         model_name,
+                        model_hash[:8],
+                        skipped_failed,
+                        refresh_note,
                     )
 
                 if not (rate_limited_urls or transient_urls):
