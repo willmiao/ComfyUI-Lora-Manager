@@ -238,7 +238,14 @@ export function createCurveEditor(options = {}) {
   });
   pointRow.append(place.row, pointValue.row);
   root.appendChild(pointRow);
-  root.appendChild(el("div", "lm-curve-editor__hint", "Drag points to adjust · Double-click empty space to add · Right-click a point to remove"));
+  root.appendChild(el(
+    "div",
+    "lm-curve-editor__hint",
+    t(
+      "infoCard.curve.hint",
+      "Drag points to adjust · Double-click empty space to add · Right-click a point to remove",
+    ),
+  ));
 
   const geo = () => {
     const width = stage.clientWidth || 300;

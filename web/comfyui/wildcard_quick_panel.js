@@ -1,5 +1,5 @@
 import { createFloatingPanel } from "./floating_panel.js";
-import { t } from "./i18n.js";
+import { t, onLocaleChange } from "./i18n.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { hasRealPreview, isVideoPreviewUrl } from "./mediaTypes.js";
 import {
@@ -1385,3 +1385,7 @@ export function toggleWildcardQuickPanel() {
   if (activePanel) activePanel.close();
   else openWildcardQuickPanel();
 }
+
+// Same rule as the LoRA quick panel: the panel text is built once per open, so
+// a language switch closes it rather than leaving the old language on screen.
+onLocaleChange(() => activePanel?.close());

@@ -55,6 +55,9 @@
         "valueCountOne": "{count} 件の値"
       }
     },
+    "common": {
+      "unknown": "不明"
+    },
     "curve": {
       "addPoint": "+ ポイントを追加",
       "custom": "カスタム",
@@ -95,7 +98,9 @@
       "addToFavorites": "お気に入りに追加",
       "baseModelUnknown": "ベースモデル不明",
       "blocks": {
+        "baseLabel": "BASE / その他",
         "dragToAdjust": "水平にドラッグして調整",
+        "enable": "ブロックウェイトを有効化",
         "group": {
           "DOUBLE": "ダブルブロック",
           "IN": "入力ブロック",
@@ -103,18 +108,33 @@
           "OUT": "出力ブロック",
           "SINGLE": "シングルブロック"
         },
+        "help": "この行のモデル強度と CLIP 強度に乗算されます。指定のないブロックは 1.00 を使用し、BASE は Text Encoder とその他のウェイトを対象とします。",
+        "individual": "個別ブロック（{count}）",
+        "inspecting": "LoRA ブロックを検査中...",
         "preset": {
           "all": "すべてのブロック：1.00",
           "base": "BASE / その他のみ",
           "choose": "プリセットを選択...",
           "groupOnly": "{group} のみ"
         },
-        "presetAria": "ブロックウェイトのプリセット"
+        "presetAria": "ブロックウェイトのプリセット",
+        "reset": "リセット",
+        "title": "ブロックウェイト",
+        "unsupported": "この LoRA は対応する SD/SDXL U-Net または FLUX のブロックレイアウトを使用していません。",
+        "weightAria": "{label} ブロックウェイト"
       },
       "clipStrength": "CLIP 強度",
       "copyFailed": "トリガーワードをコピーできませんでした",
       "copyTriggerWordAriaLabel": "トリガーワードをコピー：{word}",
       "currentRow": "現在の行",
+      "curve": {
+        "enable": "強度カーブを有効化",
+        "help": "サンプリング中にモデル強度が変化します。CLIP 強度は {strength} に固定されます。",
+        "hint": "ポイントをドラッグして調整 · 空白をダブルクリックで追加 · ポイントを右クリックで削除",
+        "notOnNode": "この LoRA はもうノード上にありません。",
+        "storage": "このワークフローにのみ保存されます。標準のレシピと LoRA テキストにはカーブは含まれません。",
+        "title": "強度カーブ"
+      },
       "curveSummary": "∿ カーブ",
       "dragHint": "水平にドラッグして調整",
       "editCurveTitle": "この行のモデル強度カーブを編集",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "LoRA 情報セクション",
       "strength": "強度",
       "strengthCurve": "強度カーブ...",
+      "switchOff": "オフ",
+      "switchOn": "オン",
       "tabBlocks": "ブロック",
       "tabCurve": "カーブ",
       "tabDescription": "説明",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "この LoRA のアップデートがソースサイトで利用可能です",
       "usageTips": "使用のヒント",
       "yourNotes": "あなたのメモ"
+    },
+    "loraAdded": {
+      "active": "追加済み",
+      "activeTitle": "このノードに追加済み",
+      "inactive": "オフ",
+      "inactiveTitle": "追加済みですがオフです — 選択して有効化"
     },
     "nodeMarker": {
       "clear": "マーカーをクリア",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "追加",
       "appendTitle": "レシピ内の利用可能な LoRA をターゲットノードに追加します",
+      "deletedCount": "{count} 件削除済み",
       "favorite": "お気に入り",
       "loading": "レシピの詳細を読み込み中...",
+      "loraCountMany": "{count} 件の LoRA",
+      "loraCountOne": "{count} 件の LoRA",
+      "lorasHeading": "LoRA（{count}）",
+      "missingCount": "{count} 件不足",
       "noCompatibleNode": "このワークフローに互換性のある LoRA ノードはありません。",
       "noLoras": "このレシピには LoRA がありません。",
       "notApplied": "Checkpoint とプロンプトは適用されません。",
@@ -283,6 +316,9 @@
       "toastTitle": "サンプリングプリセット"
     },
     "tagsWidget": {
+      "copied": "クリップボードにコピーしました",
+      "copy": "コピー",
+      "editGroup": "グループを編集",
       "editGroupTags": "グループタグを編集",
       "noTags": "このグループにタグはありません",
       "noTriggerWords": "トリガーワードが検出されませんでした"

@@ -26,7 +26,7 @@ import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
 import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
 import { applyNodeInfoCardTheme, nodeInfoCardThemeKey } from "./lora_info_card_theme.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
-import { t } from "./i18n.js";
+import { t, onLocaleChange } from "./i18n.js";
 
 const PANEL_GAP = 10;
 const MIN_CANVAS_UI_SCALE = 0.85;
@@ -331,7 +331,10 @@ export class LoraInfoCard {
     nameRow.appendChild(el("h2", "lm-info-card__name", details.model_name || this.loraName));
     nameRow.appendChild(this.buildFavoriteButton(details));
     identityText.appendChild(nameRow);
-    identityText.appendChild(el("div", "lm-info-card__meta", details.base_model || t("infoCard.baseModelUnknown", "Base model unknown")));
+    const baseModel = !details.base_model || details.base_model === "Unknown"
+      ? t("infoCard.baseModelUnknown", "Base model unknown")
+      : details.base_model;
+    identityText.appendChild(el("div", "lm-info-card__meta", baseModel));
     const relativePath = [details.folder, details.file_name].filter(Boolean).join("/") || this.loraName;
     identityText.appendChild(el("div", "lm-info-card__path", relativePath));
     const badges = this.badgeRow(details);
@@ -788,6 +791,10 @@ export function closeLoraInfoCardFor(widget) {
 export function closeLoraInfoCard() {
   activeInfoCard?.close();
 }
+
+// The card's tabs, headings and actions are created when it opens, so a
+// language switch closes it; reopening renders the new language.
+onLocaleChange(closeLoraInfoCard);
 
 app.registerExtension({
   name: "LoraManager.LoraInfoCard",

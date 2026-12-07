@@ -55,6 +55,9 @@
         "valueCountOne": "{count} value"
       }
     },
+    "common": {
+      "unknown": "Unknown"
+    },
     "curve": {
       "addPoint": "+ Add point",
       "custom": "Custom",
@@ -95,7 +98,9 @@
       "addToFavorites": "Add to favorites",
       "baseModelUnknown": "Base model unknown",
       "blocks": {
+        "baseLabel": "BASE / other",
         "dragToAdjust": "Drag horizontally to adjust",
+        "enable": "Enable block weights",
         "group": {
           "DOUBLE": "Double blocks",
           "IN": "Input blocks",
@@ -103,18 +108,33 @@
           "OUT": "Output blocks",
           "SINGLE": "Single blocks"
         },
+        "help": "Multiplies this row's model and CLIP strengths. Unspecified blocks use 1.00; BASE covers text encoders and other weights.",
+        "individual": "Individual blocks ({count})",
+        "inspecting": "Inspecting LoRA blocks…",
         "preset": {
           "all": "All blocks: 1.00",
           "base": "BASE / other only",
           "choose": "Choose a preset…",
           "groupOnly": "{group} only"
         },
-        "presetAria": "Block weight preset"
+        "presetAria": "Block weight preset",
+        "reset": "Reset",
+        "title": "Block weights",
+        "unsupported": "This LoRA does not use a supported SD/SDXL U-Net or FLUX block layout.",
+        "weightAria": "{label} block weight"
       },
       "clipStrength": "Clip strength",
       "copyFailed": "Could not copy the trigger word",
       "copyTriggerWordAriaLabel": "Copy trigger word: {word}",
       "currentRow": "Current row",
+      "curve": {
+        "enable": "Enable strength curve",
+        "help": "Model strength changes during sampling. CLIP strength remains fixed at {strength}.",
+        "hint": "Drag points to adjust · Double-click empty space to add · Right-click a point to remove",
+        "notOnNode": "This LoRA is no longer on the node.",
+        "storage": "Saved in this workflow. Standard recipes and LoRA text do not include the curve.",
+        "title": "Strength curve"
+      },
       "curveSummary": "∿ Curve",
       "dragHint": "Drag horizontally to adjust",
       "editCurveTitle": "Edit this row's model strength curve",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "LoRA information sections",
       "strength": "Strength",
       "strengthCurve": "Strength curve…",
+      "switchOff": "Off",
+      "switchOn": "On",
       "tabBlocks": "Blocks",
       "tabCurve": "Curve",
       "tabDescription": "Description",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "An update to this LoRA is available on its source site",
       "usageTips": "Usage tips",
       "yourNotes": "Your notes"
+    },
+    "loraAdded": {
+      "active": "Added",
+      "activeTitle": "Added to this node",
+      "inactive": "Off",
+      "inactiveTitle": "Added but turned off — select to enable"
     },
     "nodeMarker": {
       "clear": "Clear marker",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "Append",
       "appendTitle": "Add the recipe's available LoRAs to the target node",
+      "deletedCount": "{count} deleted",
       "favorite": "Favorite",
       "loading": "Loading recipe details…",
+      "loraCountMany": "{count} LoRAs",
+      "loraCountOne": "{count} LoRA",
+      "lorasHeading": "LoRAs ({count})",
+      "missingCount": "{count} missing",
       "noCompatibleNode": "No compatible LoRA node in this workflow.",
       "noLoras": "This recipe has no LoRAs.",
       "notApplied": "Checkpoint and prompt are not applied.",
@@ -283,6 +316,9 @@
       "toastTitle": "Sampling Preset"
     },
     "tagsWidget": {
+      "copied": "Copied to clipboard",
+      "copy": "Copy",
+      "editGroup": "Edit Group",
       "editGroupTags": "Edit group tags",
       "noTags": "No tags in this group",
       "noTriggerWords": "No trigger words detected"

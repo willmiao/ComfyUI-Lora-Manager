@@ -32,7 +32,17 @@ Locale directory names are ComfyUI's codes (`en`, `zh`, `zh-TW`, `ru`, `ja`,
 The tree currently ships translations for `zh`, `zh-TW`, `ja`, `ko`, `fr`,
 `de`, `es` and `ru` (English is the source). Hebrew is deliberately not
 translated yet; the extension-side layout is RTL-ready (`isRTL()` /
-`applyDirection()`), only the catalogs are missing.
+`applyDirection()`), only the catalogs are missing. The other ComfyUI
+locales (`ar`, `fa`, `he`, `it`, `pt-BR`, `tr`) have no catalogs and render
+the English source.
+
+`de` is not one of ComfyUI's locales yet: the frontend's locale registry
+offers `en`, `zh`, `zh-TW`, `ru`, `ja`, `ko`, `fr`, `es`, `ar`, `tr`,
+`pt-BR`, `fa`, `he` and `it`, and `Comfy.Locale` clamps an unknown code to
+`en`, which the extension then follows. The German catalog is kept so it
+takes effect when a ComfyUI release ships German; until then the extension
+stays English even in a German browser. The LoRA Manager web UI page has its
+own `de` catalog and is unaffected.
 
 ## Layer 2 — text the extension draws itself
 

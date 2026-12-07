@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { createCurveEditor } from "./lora_curve_editor.js";
 import { normalizeCurveConfig, rowFollowsCurve, setRowCurveConfig, updateLoraCurve } from "./lora_curve_row.js";
 import { createInfoCardSwitch } from "./lora_info_card_controls.js";
@@ -24,7 +25,11 @@ export class LoraInfoCardCurve {
     this.destroy();
     const entry = this.card.currentEntry();
     if (!entry) {
-      container.appendChild(el("div", "lm-info-card__warning", "This LoRA is no longer on the node."));
+      container.appendChild(el(
+        "div",
+        "lm-info-card__warning",
+        t("infoCard.curve.notOnNode", "This LoRA is no longer on the node."),
+      ));
       return;
     }
 
@@ -32,13 +37,13 @@ export class LoraInfoCardCurve {
     const enabled = rowFollowsCurve(entry.curve);
     const section = el("section", "lm-info-card__section lm-info-card__curve");
     const header = el("div", "lm-info-card__section-header");
-    header.appendChild(el("h3", "lm-info-card__heading", "Strength curve"));
+    header.appendChild(el("h3", "lm-info-card__heading", t("infoCard.curve.title", "Strength curve")));
     const enable = createInfoCardSwitch({
       checked: enabled,
-      label: "Enable strength curve",
+      label: t("infoCard.curve.enable", "Enable strength curve"),
       onChange: (next) => {
         if (!updateLoraCurve(this.card.widget, this.card.loraName, next)) {
-          this.card.setStatus("The LoRA row no longer exists");
+          this.card.setStatus(t("infoCard.rowMissing", "The LoRA row no longer exists"));
           return;
         }
         this.card.renderActiveTab();
@@ -51,7 +56,11 @@ export class LoraInfoCardCurve {
     section.appendChild(el(
       "p",
       "lm-info-card__help",
-      `Model strength changes during sampling. CLIP strength remains fixed at ${clipStrength}.`,
+      t(
+        "infoCard.curve.help",
+        "Model strength changes during sampling. CLIP strength remains fixed at {strength}.",
+        { strength: clipStrength },
+      ),
     ));
 
     this.editor = createCurveEditor({
@@ -61,7 +70,7 @@ export class LoraInfoCardCurve {
       bindValueDrag: this.card.bindValueDrag.bind(this.card),
       onChange: (next, { commit }) => {
         if (!setRowCurveConfig(this.card.widget, this.card.loraName, next, { commit })) {
-          this.card.setStatus("The LoRA row no longer exists");
+          this.card.setStatus(t("infoCard.rowMissing", "The LoRA row no longer exists"));
         }
       },
     });
@@ -69,7 +78,10 @@ export class LoraInfoCardCurve {
     section.appendChild(el(
       "p",
       "lm-info-card__curve-storage",
-      "Saved in this workflow. Standard recipes and LoRA text do not include the curve.",
+      t(
+        "infoCard.curve.storage",
+        "Saved in this workflow. Standard recipes and LoRA text do not include the curve.",
+      ),
     ));
     container.appendChild(section);
   }

@@ -14,15 +14,24 @@ export function formatStrength(value) {
 }
 
 export function recipeMeta(recipe) {
-  const parts = [`${recipe.loraCount} LoRA${recipe.loraCount === 1 ? "" : "s"}`];
-  if (recipe.baseModel) parts.push(recipe.baseModel);
+  const parts = [recipe.loraCount === 1
+    ? t("recipeQuickView.loraCountOne", "{count} LoRA", { count: recipe.loraCount })
+    : t("recipeQuickView.loraCountMany", "{count} LoRAs", { count: recipe.loraCount })];
+  const baseModel = recipe.baseModel === "Unknown"
+    ? t("common.unknown", "Unknown")
+    : recipe.baseModel;
+  if (baseModel) parts.push(baseModel);
   return parts.join(" · ");
 }
 
 function issueText(recipe) {
   const issues = [];
-  if (recipe.missing) issues.push(`${recipe.missing} missing`);
-  if (recipe.deleted) issues.push(`${recipe.deleted} deleted`);
+  if (recipe.missing) {
+    issues.push(t("recipeQuickView.missingCount", "{count} missing", { count: recipe.missing }));
+  }
+  if (recipe.deleted) {
+    issues.push(t("recipeQuickView.deletedCount", "{count} deleted", { count: recipe.deleted }));
+  }
   return issues.join(" · ");
 }
 
@@ -87,7 +96,7 @@ function appendLoraList(container, recipe) {
   section.appendChild(el(
     "h3",
     "lm-quick__recipe-heading",
-    `LoRAs (${recipe.loraCount})`,
+    t("recipeQuickView.lorasHeading", "LoRAs ({count})", { count: recipe.loraCount }),
   ));
   if (!recipe.loras.length) {
     section.appendChild(el("div", "lm-quick__recipe-note", t("recipeQuickView.noLoras", "This recipe has no LoRAs.")));

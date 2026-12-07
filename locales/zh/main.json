@@ -55,6 +55,9 @@
         "valueCountOne": "{count} 个值"
       }
     },
+    "common": {
+      "unknown": "未知"
+    },
     "curve": {
       "addPoint": "+ 添加点",
       "custom": "自定义",
@@ -95,7 +98,9 @@
       "addToFavorites": "添加到收藏",
       "baseModelUnknown": "基础模型未知",
       "blocks": {
+        "baseLabel": "BASE / 其他",
         "dragToAdjust": "水平拖动以调整",
+        "enable": "启用块权重",
         "group": {
           "DOUBLE": "双重块",
           "IN": "输入块",
@@ -103,18 +108,33 @@
           "OUT": "输出块",
           "SINGLE": "单块"
         },
+        "help": "会乘以该行的模型强度和 CLIP 强度。未指定的块使用 1.00；BASE 涵盖 Text Encoder 和其他权重。",
+        "individual": "单个块（{count}）",
+        "inspecting": "正在检查 LoRA 块...",
         "preset": {
           "all": "所有块：1.00",
           "base": "仅 BASE / 其他",
           "choose": "选择预设...",
           "groupOnly": "仅{group}"
         },
-        "presetAria": "块权重预设"
+        "presetAria": "块权重预设",
+        "reset": "重置",
+        "title": "块权重",
+        "unsupported": "此 LoRA 不使用受支持的 SD/SDXL U-Net 或 FLUX 块布局。",
+        "weightAria": "{label} 块权重"
       },
       "clipStrength": "CLIP 强度",
       "copyFailed": "无法复制触发词",
       "copyTriggerWordAriaLabel": "复制触发词：{word}",
       "currentRow": "当前行",
+      "curve": {
+        "enable": "启用强度曲线",
+        "help": "采样过程中模型强度会变化。CLIP 强度固定为 {strength}。",
+        "hint": "拖动点以调整 · 双击空白处添加 · 右键点击删除",
+        "notOnNode": "此 LoRA 已不在节点上。",
+        "storage": "仅保存在此工作流中。标准配方和 LoRA 文本不包含曲线。",
+        "title": "强度曲线"
+      },
       "curveSummary": "∿ 曲线",
       "dragHint": "水平拖动以调整",
       "editCurveTitle": "编辑此行的模型强度曲线",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "LoRA 信息分区",
       "strength": "强度",
       "strengthCurve": "强度曲线...",
+      "switchOff": "关",
+      "switchOn": "开",
       "tabBlocks": "块",
       "tabCurve": "曲线",
       "tabDescription": "描述",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "此 LoRA 在其来源站点有可用更新",
       "usageTips": "使用提示",
       "yourNotes": "你的备注"
+    },
+    "loraAdded": {
+      "active": "已添加",
+      "activeTitle": "已添加到该节点",
+      "inactive": "已关闭",
+      "inactiveTitle": "已添加但已关闭 — 选择以启用"
     },
     "nodeMarker": {
       "clear": "清除标记",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "追加",
       "appendTitle": "将此配方中可用的 LoRA 添加到目标节点",
+      "deletedCount": "已删除 {count} 个",
       "favorite": "收藏",
       "loading": "正在加载配方详情...",
+      "loraCountMany": "{count} 个 LoRA",
+      "loraCountOne": "{count} 个 LoRA",
+      "lorasHeading": "LoRA（{count}）",
+      "missingCount": "缺失 {count} 个",
       "noCompatibleNode": "此工作流中没有兼容的 LoRA 节点。",
       "noLoras": "此配方没有 LoRA。",
       "notApplied": "不会应用 Checkpoint 和提示词。",
@@ -283,6 +316,9 @@
       "toastTitle": "采样预设"
     },
     "tagsWidget": {
+      "copied": "已复制到剪贴板",
+      "copy": "复制",
+      "editGroup": "编辑分组",
       "editGroupTags": "编辑分组标签",
       "noTags": "此分组中没有标签",
       "noTriggerWords": "未检测到触发词"

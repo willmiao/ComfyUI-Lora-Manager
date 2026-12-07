@@ -55,6 +55,9 @@
         "valueCountOne": "{count} valor"
       }
     },
+    "common": {
+      "unknown": "Desconocido"
+    },
     "curve": {
       "addPoint": "+ Añadir punto",
       "custom": "Personalizada",
@@ -95,7 +98,9 @@
       "addToFavorites": "Añadir a favoritos",
       "baseModelUnknown": "Modelo base desconocido",
       "blocks": {
+        "baseLabel": "BASE / otros",
         "dragToAdjust": "Arrastra horizontalmente para ajustar",
+        "enable": "Activar los pesos de bloques",
         "group": {
           "DOUBLE": "Bloques dobles",
           "IN": "Bloques de entrada",
@@ -103,18 +108,33 @@
           "OUT": "Bloques de salida",
           "SINGLE": "Bloques simples"
         },
+        "help": "Multiplica la fuerza del modelo y la fuerza CLIP de esta fila. Los bloques no especificados usan 1.00; BASE cubre los Text Encoder y otros pesos.",
+        "individual": "Bloques individuales ({count})",
+        "inspecting": "Inspeccionando los bloques del LoRA...",
         "preset": {
           "all": "Todos los bloques: 1,00",
           "base": "Solo BASE / otros",
           "choose": "Elige un preajuste...",
           "groupOnly": "Solo {group}"
         },
-        "presetAria": "Preajuste de pesos de bloques"
+        "presetAria": "Preajuste de pesos de bloques",
+        "reset": "Restablecer",
+        "title": "Pesos de bloques",
+        "unsupported": "Este LoRA no usa una disposición de bloques SD/SDXL U-Net o FLUX compatible.",
+        "weightAria": "Peso del bloque {label}"
       },
       "clipStrength": "Fuerza de CLIP",
       "copyFailed": "No se pudo copiar la palabra de activación",
       "copyTriggerWordAriaLabel": "Copiar palabra de activación: {word}",
       "currentRow": "Fila actual",
+      "curve": {
+        "enable": "Activar la curva de fuerza",
+        "help": "La fuerza del modelo cambia durante el muestreo. La fuerza CLIP permanece fija en {strength}.",
+        "hint": "Arrastra los puntos para ajustar · Haz doble clic en un espacio vacío para añadir · Haz clic derecho en un punto para eliminar",
+        "notOnNode": "Este LoRA ya no está en el nodo.",
+        "storage": "Se guarda en este workflow. Las recetas estándar y el texto LoRA no incluyen la curva.",
+        "title": "Curva de fuerza"
+      },
       "curveSummary": "∿ Curva",
       "dragHint": "Arrastra horizontalmente para ajustar",
       "editCurveTitle": "Editar la curva de fuerza del modelo de esta fila",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "Secciones de información del LoRA",
       "strength": "Fuerza",
       "strengthCurve": "Curva de fuerza...",
+      "switchOff": "Desactivado",
+      "switchOn": "Activado",
       "tabBlocks": "Bloques",
       "tabCurve": "Curva",
       "tabDescription": "Descripción",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "Hay una actualización de este LoRA disponible en su sitio de origen",
       "usageTips": "Consejos de uso",
       "yourNotes": "Tus notas"
+    },
+    "loraAdded": {
+      "active": "Añadido",
+      "activeTitle": "Ya añadido a este nodo",
+      "inactive": "Desactivado",
+      "inactiveTitle": "Añadido pero desactivado — selecciona para activar"
     },
     "nodeMarker": {
       "clear": "Borrar marca",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "Añadir",
       "appendTitle": "Añadir los LoRAs disponibles de la receta al nodo de destino",
+      "deletedCount": "{count} eliminado(s)",
       "favorite": "Favorito",
       "loading": "Cargando detalles de la receta...",
+      "loraCountMany": "{count} LoRAs",
+      "loraCountOne": "{count} LoRA",
+      "lorasHeading": "LoRAs ({count})",
+      "missingCount": "{count} faltante(s)",
       "noCompatibleNode": "No hay ningún nodo de LoRA compatible en este workflow.",
       "noLoras": "Esta receta no tiene LoRAs.",
       "notApplied": "No se aplican el Checkpoint ni el prompt.",
@@ -283,6 +316,9 @@
       "toastTitle": "Preajuste de muestreo"
     },
     "tagsWidget": {
+      "copied": "Copiado al portapapeles",
+      "copy": "Copiar",
+      "editGroup": "Editar grupo",
       "editGroupTags": "Editar etiquetas del grupo",
       "noTags": "No hay etiquetas en este grupo",
       "noTriggerWords": "No se detectaron palabras de activación"

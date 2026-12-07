@@ -55,6 +55,9 @@
         "valueCountOne": "{count} значение"
       }
     },
+    "common": {
+      "unknown": "Неизвестно"
+    },
     "curve": {
       "addPoint": "+ Добавить точку",
       "custom": "Своя",
@@ -95,7 +98,9 @@
       "addToFavorites": "Добавить в избранное",
       "baseModelUnknown": "Базовая модель неизвестна",
       "blocks": {
+        "baseLabel": "BASE / прочее",
         "dragToAdjust": "Перетащите по горизонтали, чтобы настроить",
+        "enable": "Включить веса блоков",
         "group": {
           "DOUBLE": "Двойные блоки",
           "IN": "Входные блоки",
@@ -103,18 +108,33 @@
           "OUT": "Выходные блоки",
           "SINGLE": "Одиночные блоки"
         },
+        "help": "Умножает силу модели и силу CLIP этой строки. Блоки без настроек используют 1.00; BASE охватывает Text Encoder и другие веса.",
+        "individual": "Отдельные блоки ({count})",
+        "inspecting": "Проверка блоков LoRA...",
         "preset": {
           "all": "Все блоки: 1.00",
           "base": "Только BASE / прочие",
           "choose": "Выберите пресет...",
           "groupOnly": "Только {group}"
         },
-        "presetAria": "Пресет весов блоков"
+        "presetAria": "Пресет весов блоков",
+        "reset": "Сбросить",
+        "title": "Веса блоков",
+        "unsupported": "Эта LoRA не использует поддерживаемую раскладку блоков SD/SDXL U-Net или FLUX.",
+        "weightAria": "Вес блока {label}"
       },
       "clipStrength": "Сила CLIP",
       "copyFailed": "Не удалось скопировать триггерное слово",
       "copyTriggerWordAriaLabel": "Копировать триггерное слово: {word}",
       "currentRow": "Текущая строка",
+      "curve": {
+        "enable": "Включить кривую силы",
+        "help": "Сила модели меняется во время сэмплинга. Сила CLIP остаётся фиксированной на {strength}.",
+        "hint": "Перетаскивайте точки для настройки · Двойной щелчок по пустому месту, чтобы добавить · Правый щелчок по точке, чтобы удалить",
+        "notOnNode": "Этой LoRA больше нет на узле.",
+        "storage": "Сохраняется только в этом workflow. Стандартные рецепты и текст LoRA не включают кривую.",
+        "title": "Кривая силы"
+      },
       "curveSummary": "∿ Кривая",
       "dragHint": "Перетащите по горизонтали, чтобы настроить",
       "editCurveTitle": "Изменить кривую силы модели этой строки",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "Разделы информации о LoRA",
       "strength": "Сила",
       "strengthCurve": "Кривая силы...",
+      "switchOff": "Выкл.",
+      "switchOn": "Вкл.",
       "tabBlocks": "Блоки",
       "tabCurve": "Кривая",
       "tabDescription": "Описание",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "На сайте-источнике этой LoRA доступно обновление",
       "usageTips": "Советы по использованию",
       "yourNotes": "Ваши заметки"
+    },
+    "loraAdded": {
+      "active": "Добавлено",
+      "activeTitle": "Уже добавлено в этот узел",
+      "inactive": "Выключено",
+      "inactiveTitle": "Добавлено, но выключено — выберите, чтобы включить"
     },
     "nodeMarker": {
       "clear": "Очистить маркер",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "Добавить",
       "appendTitle": "Добавить доступные LoRA из рецепта в целевой узел",
+      "deletedCount": "{count} удалено",
       "favorite": "В избранное",
       "loading": "Загрузка деталей рецепта...",
+      "loraCountMany": "{count} LoRA",
+      "loraCountOne": "{count} LoRA",
+      "lorasHeading": "LoRA ({count})",
+      "missingCount": "{count} отсутствует",
       "noCompatibleNode": "В этом workflow нет совместимого узла LoRA.",
       "noLoras": "В этом рецепте нет LoRA.",
       "notApplied": "Checkpoint и промпт не применяются.",
@@ -283,6 +316,9 @@
       "toastTitle": "Пресет сэмплинга"
     },
     "tagsWidget": {
+      "copied": "Скопировано в буфер обмена",
+      "copy": "Копировать",
+      "editGroup": "Изменить группу",
       "editGroupTags": "Изменить теги группы",
       "noTags": "В этой группе нет тегов",
       "noTriggerWords": "Триггерные слова не обнаружены"

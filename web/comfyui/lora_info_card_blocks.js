@@ -98,7 +98,7 @@ export class LoraInfoCardBlocks {
     input.value = Number(value).toFixed(2);
     input.disabled = disabled;
     input.dataset.blockId = blockId;
-    input.setAttribute("aria-label", `${label} block weight`);
+    input.setAttribute("aria-label", t("infoCard.blocks.weightAria", "{label} block weight", { label }));
     input.addEventListener("change", () => {
       const next = Number(input.value);
       if (!Number.isFinite(next)) {
@@ -161,17 +161,24 @@ export class LoraInfoCardBlocks {
     container.replaceChildren();
     const section = el("section", "lm-info-card__section lm-info-card__lbw");
     const header = el("div", "lm-info-card__section-header");
-    header.appendChild(el("h3", "lm-info-card__heading", "Block weights"));
+    header.appendChild(el("h3", "lm-info-card__heading", t("infoCard.blocks.title", "Block weights")));
     section.appendChild(header);
     section.appendChild(el(
       "p",
       "lm-info-card__help",
-      "Multiplies this row's model and CLIP strengths. Unspecified blocks use 1.00; BASE covers text encoders and other weights.",
+      t(
+        "infoCard.blocks.help",
+        "Multiplies this row's model and CLIP strengths. Unspecified blocks use 1.00; BASE covers text encoders and other weights.",
+      ),
     ));
     container.appendChild(section);
 
     if (!this.schema && !this.error) {
-      section.appendChild(el("div", "lm-info-card__loading", "Inspecting LoRA blocks…"));
+      section.appendChild(el(
+        "div",
+        "lm-info-card__loading",
+        t("infoCard.blocks.inspecting", "Inspecting LoRA blocks…"),
+      ));
       this.loadSchema();
       return;
     }
@@ -183,7 +190,10 @@ export class LoraInfoCardBlocks {
       section.appendChild(el(
         "div",
         "lm-info-card__warning",
-        "This LoRA does not use a supported SD/SDXL U-Net or FLUX block layout.",
+        t(
+          "infoCard.blocks.unsupported",
+          "This LoRA does not use a supported SD/SDXL U-Net or FLUX block layout.",
+        ),
       ));
       return;
     }
@@ -191,7 +201,7 @@ export class LoraInfoCardBlocks {
     const config = this.config();
     const enable = createInfoCardSwitch({
       checked: config.enabled,
-      label: "Enable block weights",
+      label: t("infoCard.blocks.enable", "Enable block weights"),
       onChange: (enabled) => {
         this.writeConfig({ ...config, enabled });
       },
@@ -223,7 +233,11 @@ export class LoraInfoCardBlocks {
       this.writeConfig({ ...config, weights });
     });
     presetRow.appendChild(preset);
-    const reset = el("button", "lm-info-card__secondary lm-info-card__compact-action", "Reset");
+    const reset = el(
+      "button",
+      "lm-info-card__secondary lm-info-card__compact-action",
+      t("infoCard.blocks.reset", "Reset"),
+    );
     reset.type = "button";
     reset.addEventListener("click", () => this.writeConfig({ ...config, weights: {} }));
     presetRow.appendChild(reset);
@@ -231,7 +245,7 @@ export class LoraInfoCardBlocks {
 
     controls.appendChild(this.numberInput(
       "BASE",
-      "BASE / other",
+      t("infoCard.blocks.baseLabel", "BASE / other"),
       config.weights.BASE ?? 1,
       false,
       (value) => this.setWeight("BASE", value),
@@ -252,7 +266,13 @@ export class LoraInfoCardBlocks {
     details.addEventListener("toggle", () => {
       this.individualBlocksOpen = details.open;
     });
-    details.appendChild(el("summary", "", `Individual blocks (${this.schema.blocks.length})`));
+    details.appendChild(el(
+      "summary",
+      "",
+      t("infoCard.blocks.individual", "Individual blocks ({count})", {
+        count: this.schema.blocks.length,
+      }),
+    ));
     const list = el("div", "lm-info-card__lbw-individual-list");
     for (const block of this.schema.blocks) {
       const effectiveValue = config.weights[block.id] ?? config.weights[block.group] ?? 1;

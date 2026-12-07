@@ -55,6 +55,9 @@
         "valueCountOne": "값 {count}개"
       }
     },
+    "common": {
+      "unknown": "알 수 없음"
+    },
     "curve": {
       "addPoint": "+ 점 추가",
       "custom": "사용자 정의",
@@ -95,7 +98,9 @@
       "addToFavorites": "즐겨찾기에 추가",
       "baseModelUnknown": "베이스 모델 알 수 없음",
       "blocks": {
+        "baseLabel": "BASE / 기타",
         "dragToAdjust": "가로로 드래그하여 조정",
+        "enable": "블록 가중치 활성화",
         "group": {
           "DOUBLE": "더블 블록",
           "IN": "입력 블록",
@@ -103,18 +108,33 @@
           "OUT": "출력 블록",
           "SINGLE": "싱글 블록"
         },
+        "help": "이 행의 모델 강도와 CLIP 강도에 곱해집니다. 지정하지 않은 블록은 1.00을 사용하며, BASE는 Text Encoder와 기타 가중치를 포함합니다.",
+        "individual": "개별 블록 ({count})",
+        "inspecting": "LoRA 블록 검사 중...",
         "preset": {
           "all": "모든 블록: 1.00",
           "base": "BASE / 기타만",
           "choose": "프리셋 선택...",
           "groupOnly": "{group}만"
         },
-        "presetAria": "블록 가중치 프리셋"
+        "presetAria": "블록 가중치 프리셋",
+        "reset": "재설정",
+        "title": "블록 가중치",
+        "unsupported": "이 LoRA는 지원되는 SD/SDXL U-Net 또는 FLUX 블록 레이아웃을 사용하지 않습니다.",
+        "weightAria": "{label} 블록 가중치"
       },
       "clipStrength": "CLIP 강도",
       "copyFailed": "트리거 단어를 복사하지 못했습니다",
       "copyTriggerWordAriaLabel": "트리거 단어 복사: {word}",
       "currentRow": "현재 행",
+      "curve": {
+        "enable": "강도 곡선 활성화",
+        "help": "샘플링 중에 모델 강도가 변경됩니다. CLIP 강도는 {strength}로 고정됩니다.",
+        "hint": "점을 드래그하여 조정 · 빈 공간을 두 번 클릭하여 추가 · 점을 마우스 오른쪽 버튼으로 클릭하여 삭제",
+        "notOnNode": "이 LoRA는 더 이상 노드에 없습니다.",
+        "storage": "이 워크플로에만 저장됩니다. 표준 레시피와 LoRA 텍스트에는 곡선이 포함되지 않습니다.",
+        "title": "강도 곡선"
+      },
       "curveSummary": "∿ 곡선",
       "dragHint": "가로로 드래그하여 조정",
       "editCurveTitle": "이 행의 모델 강도 곡선 편집",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "LoRA 정보 섹션",
       "strength": "강도",
       "strengthCurve": "강도 곡선...",
+      "switchOff": "꺼짐",
+      "switchOn": "켜짐",
       "tabBlocks": "블록",
       "tabCurve": "곡선",
       "tabDescription": "설명",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "원본 사이트에서 이 LoRA의 업데이트를 사용할 수 있습니다",
       "usageTips": "사용 팁",
       "yourNotes": "내 메모"
+    },
+    "loraAdded": {
+      "active": "추가됨",
+      "activeTitle": "이 노드에 추가됨",
+      "inactive": "꺼짐",
+      "inactiveTitle": "추가되었지만 꺼져 있음 — 선택하여 활성화"
     },
     "nodeMarker": {
       "clear": "표시 지우기",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "추가",
       "appendTitle": "레시피에서 사용할 수 있는 LoRA를 대상 노드에 추가합니다",
+      "deletedCount": "{count}개 삭제됨",
       "favorite": "즐겨찾기",
       "loading": "레시피 세부 정보 불러오는 중...",
+      "loraCountMany": "LoRA {count}개",
+      "loraCountOne": "LoRA {count}개",
+      "lorasHeading": "LoRA ({count})",
+      "missingCount": "{count}개 누락",
       "noCompatibleNode": "이 워크플로에 호환되는 LoRA 노드가 없습니다.",
       "noLoras": "이 레시피에는 LoRA가 없습니다.",
       "notApplied": "Checkpoint와 프롬프트는 적용되지 않습니다.",
@@ -283,6 +316,9 @@
       "toastTitle": "샘플링 프리셋"
     },
     "tagsWidget": {
+      "copied": "클립보드에 복사됨",
+      "copy": "복사",
+      "editGroup": "그룹 편집",
       "editGroupTags": "그룹 태그 편집",
       "noTags": "이 그룹에 태그가 없습니다",
       "noTriggerWords": "트리거 단어가 감지되지 않았습니다"

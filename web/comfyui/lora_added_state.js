@@ -7,6 +7,7 @@
  * identical.
  */
 
+import { t } from "./i18n.js";
 import { normalizeLoraNameKey } from "./loras_widget_utils.js";
 
 /**
@@ -61,7 +62,9 @@ export function createAddedLoraCue(state) {
   const isActive = state === "active";
   const cue = document.createElement("span");
   cue.className = `lm-lora-added ${isActive ? "is-active" : "is-inactive"}`;
-  cue.title = isActive ? "Added to this node" : "Added but turned off — select to enable";
+  cue.title = isActive
+    ? t("loraAdded.activeTitle", "Added to this node")
+    : t("loraAdded.inactiveTitle", "Added but turned off — select to enable");
   cue.setAttribute("aria-label", cue.title);
 
   const icon = document.createElement("span");
@@ -71,7 +74,9 @@ export function createAddedLoraCue(state) {
   cue.appendChild(icon);
 
   const label = document.createElement("span");
-  label.textContent = isActive ? "Added" : "Off";
+  label.textContent = isActive
+    ? t("loraAdded.active", "Added")
+    : t("loraAdded.inactive", "Off");
   cue.appendChild(label);
 
   return cue;

@@ -55,6 +55,9 @@
         "valueCountOne": "{count} 個值"
       }
     },
+    "common": {
+      "unknown": "未知"
+    },
     "curve": {
       "addPoint": "+ 新增點",
       "custom": "自訂",
@@ -95,7 +98,9 @@
       "addToFavorites": "加入收藏",
       "baseModelUnknown": "基礎模型未知",
       "blocks": {
+        "baseLabel": "BASE / 其他",
         "dragToAdjust": "水平拖曳以調整",
+        "enable": "啟用區塊權重",
         "group": {
           "DOUBLE": "雙區塊",
           "IN": "輸入區塊",
@@ -103,18 +108,33 @@
           "OUT": "輸出區塊",
           "SINGLE": "單一區塊"
         },
+        "help": "會乘上該列的模型強度與 CLIP 強度。未指定的區塊使用 1.00；BASE 涵蓋 Text Encoder 與其他權重。",
+        "individual": "個別區塊（{count}）",
+        "inspecting": "正在檢查 LoRA 區塊...",
         "preset": {
           "all": "所有區塊：1.00",
           "base": "僅 BASE / 其他",
           "choose": "選擇預設...",
           "groupOnly": "僅{group}"
         },
-        "presetAria": "區塊權重預設"
+        "presetAria": "區塊權重預設",
+        "reset": "重設",
+        "title": "區塊權重",
+        "unsupported": "此 LoRA 不使用支援的 SD/SDXL U-Net 或 FLUX 區塊配置。",
+        "weightAria": "{label} 區塊權重"
       },
       "clipStrength": "CLIP 強度",
       "copyFailed": "無法複製觸發詞",
       "copyTriggerWordAriaLabel": "複製觸發詞：{word}",
       "currentRow": "目前列",
+      "curve": {
+        "enable": "啟用強度曲線",
+        "help": "取樣過程中模型強度會變化。CLIP 強度固定為 {strength}。",
+        "hint": "拖曳點以調整 · 雙擊空白處新增 · 右鍵點擊刪除",
+        "notOnNode": "此 LoRA 已不在節點上。",
+        "storage": "僅儲存在此工作流中。標準配方與 LoRA 文字不包含曲線。",
+        "title": "強度曲線"
+      },
       "curveSummary": "∿ 曲線",
       "dragHint": "水平拖曳以調整",
       "editCurveTitle": "編輯此列的模型強度曲線",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "LoRA 資訊區段",
       "strength": "強度",
       "strengthCurve": "強度曲線...",
+      "switchOff": "關",
+      "switchOn": "開",
       "tabBlocks": "區塊",
       "tabCurve": "曲線",
       "tabDescription": "描述",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "此 LoRA 在其來源網站有可用更新",
       "usageTips": "使用提示",
       "yourNotes": "您的備註"
+    },
+    "loraAdded": {
+      "active": "已加入",
+      "activeTitle": "已加入此節點",
+      "inactive": "已關閉",
+      "inactiveTitle": "已加入但已關閉 — 選取以啟用"
     },
     "nodeMarker": {
       "clear": "清除標記",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "附加",
       "appendTitle": "將配方中可用的 LoRA 新增至目標節點",
+      "deletedCount": "已刪除 {count} 個",
       "favorite": "收藏",
       "loading": "正在載入配方詳細資訊...",
+      "loraCountMany": "{count} 個 LoRA",
+      "loraCountOne": "{count} 個 LoRA",
+      "lorasHeading": "LoRA（{count}）",
+      "missingCount": "缺少 {count} 個",
       "noCompatibleNode": "此工作流中沒有相容的 LoRA 節點。",
       "noLoras": "此配方沒有 LoRA。",
       "notApplied": "不會套用 Checkpoint 和提示詞。",
@@ -283,6 +316,9 @@
       "toastTitle": "取樣預設"
     },
     "tagsWidget": {
+      "copied": "已複製到剪貼簿",
+      "copy": "複製",
+      "editGroup": "編輯群組",
       "editGroupTags": "編輯群組標籤",
       "noTags": "此群組中沒有標籤",
       "noTriggerWords": "未偵測到觸發詞"

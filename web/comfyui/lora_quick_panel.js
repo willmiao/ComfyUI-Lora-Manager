@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { createFloatingPanel } from "./floating_panel.js";
-import { t } from "./i18n.js";
+import { t, onLocaleChange } from "./i18n.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { getAllGraphNodes, getWidgetByName } from "./utils.js";
 import { applyLoraSelection, applyLoraSet, findLoraIndex } from "./lora_selection.js";
@@ -1118,7 +1118,10 @@ export class LoraQuickPanel {
         this.detailElement.appendChild(preview);
       }
       this.detailElement.appendChild(el("h2", "lm-quick__name", details.model_name || item.modelName));
-      const meta = [details.base_model, details.folder].filter(Boolean).join(" · ");
+      const baseModel = details.base_model === "Unknown"
+        ? t("common.unknown", "Unknown")
+        : details.base_model;
+      const meta = [baseModel, details.folder].filter(Boolean).join(" · ");
       this.detailElement.appendChild(el("div", "lm-quick__meta", meta || item.relativePath));
       const triggers = details.civitai?.trainedWords || [];
       if (triggers.length) {
@@ -1286,6 +1289,11 @@ export function toggleRecipeQuickPanel() {
     openRecipeQuickPanel();
   }
 }
+
+// A mounted panel keeps the language it was built in (its labels, tabs and
+// hints are created once). Close it on a language switch so the next open is
+// built from the new catalog instead of showing the previous language.
+onLocaleChange(closeQuickPanel);
 
 app.registerExtension({
   name: "LoraManager.QuickPanel",

@@ -55,6 +55,9 @@
         "valueCountOne": "{count} Wert"
       }
     },
+    "common": {
+      "unknown": "Unbekannt"
+    },
     "curve": {
       "addPoint": "+ Punkt hinzufügen",
       "custom": "Benutzerdefiniert",
@@ -95,7 +98,9 @@
       "addToFavorites": "Zu Favoriten hinzufügen",
       "baseModelUnknown": "Basismodell unbekannt",
       "blocks": {
+        "baseLabel": "BASE / andere",
         "dragToAdjust": "Horizontal ziehen zum Anpassen",
+        "enable": "Blockgewichte aktivieren",
         "group": {
           "DOUBLE": "Doppelblöcke",
           "IN": "Eingangsblöcke",
@@ -103,18 +108,33 @@
           "OUT": "Ausgangsblöcke",
           "SINGLE": "Einzelblöcke"
         },
+        "help": "Multipliziert die Modellstärke und CLIP-Stärke dieser Zeile. Nicht angegebene Blöcke verwenden 1.00; BASE deckt Text Encoder und andere Gewichte ab.",
+        "individual": "Einzelne Blöcke ({count})",
+        "inspecting": "LoRA-Blöcke werden geprüft...",
         "preset": {
           "all": "Alle Blöcke: 1.00",
           "base": "Nur BASE / Sonstige",
           "choose": "Voreinstellung wählen...",
           "groupOnly": "Nur {group}"
         },
-        "presetAria": "Voreinstellung für Blockgewichte"
+        "presetAria": "Voreinstellung für Blockgewichte",
+        "reset": "Zurücksetzen",
+        "title": "Blockgewichte",
+        "unsupported": "Diese LoRA verwendet kein unterstütztes SD/SDXL U-Net- oder FLUX-Blocklayout.",
+        "weightAria": "Blockgewicht {label}"
       },
       "clipStrength": "CLIP-Stärke",
       "copyFailed": "Trigger Word konnte nicht kopiert werden",
       "copyTriggerWordAriaLabel": "Trigger Word kopieren: {word}",
       "currentRow": "Aktuelle Zeile",
+      "curve": {
+        "enable": "Stärkekurve aktivieren",
+        "help": "Die Modellstärke ändert sich während des Samplings. Die CLIP-Stärke bleibt bei {strength} fixiert.",
+        "hint": "Punkte ziehen zum Anpassen · Doppelklick auf freie Fläche zum Hinzufügen · Rechtsklick auf einen Punkt zum Entfernen",
+        "notOnNode": "Diese LoRA ist nicht mehr auf dem Knoten.",
+        "storage": "Nur in diesem Workflow gespeichert. Standard-Rezepte und LoRA-Text enthalten die Kurve nicht.",
+        "title": "Stärkekurve"
+      },
       "curveSummary": "∿ Kurve",
       "dragHint": "Horizontal ziehen zum Anpassen",
       "editCurveTitle": "Stärkekurve dieser Zeile bearbeiten",
@@ -146,6 +166,8 @@
       "sectionsAriaLabel": "LoRA-Informationsbereiche",
       "strength": "Stärke",
       "strengthCurve": "Stärkekurve...",
+      "switchOff": "Aus",
+      "switchOn": "An",
       "tabBlocks": "Blöcke",
       "tabCurve": "Kurve",
       "tabDescription": "Beschreibung",
@@ -157,6 +179,12 @@
       "updateAvailableTitle": "Ein Update für diese LoRA ist auf ihrer Quellseite verfügbar",
       "usageTips": "Nutzungshinweise",
       "yourNotes": "Ihre Notizen"
+    },
+    "loraAdded": {
+      "active": "Hinzugefügt",
+      "activeTitle": "Bereits zu diesem Knoten hinzugefügt",
+      "inactive": "Inaktiv",
+      "inactiveTitle": "Hinzugefügt, aber deaktiviert — auswählen zum Aktivieren"
     },
     "nodeMarker": {
       "clear": "Markierung entfernen",
@@ -261,8 +289,13 @@
     "recipeQuickView": {
       "append": "Anhängen",
       "appendTitle": "Die verfügbaren LoRAs des Rezepts zum Zielknoten hinzufügen",
+      "deletedCount": "{count} gelöscht",
       "favorite": "Favorit",
       "loading": "Rezeptdetails werden geladen...",
+      "loraCountMany": "{count} LoRAs",
+      "loraCountOne": "{count} LoRA",
+      "lorasHeading": "LoRAs ({count})",
+      "missingCount": "{count} fehlen",
       "noCompatibleNode": "Kein kompatibler LoRA-Knoten in diesem Workflow.",
       "noLoras": "Dieses Rezept enthält keine LoRAs.",
       "notApplied": "Checkpoint und Prompt werden nicht angewendet.",
@@ -283,6 +316,9 @@
       "toastTitle": "Sampling-Voreinstellung"
     },
     "tagsWidget": {
+      "copied": "In die Zwischenablage kopiert",
+      "copy": "Kopieren",
+      "editGroup": "Gruppe bearbeiten",
       "editGroupTags": "Gruppen-Tags bearbeiten",
       "noTags": "Keine Tags in dieser Gruppe",
       "noTriggerWords": "Keine Trigger Words erkannt"
