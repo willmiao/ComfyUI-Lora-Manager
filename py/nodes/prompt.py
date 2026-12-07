@@ -5,6 +5,7 @@ from typing import Any
 from ..services.wildcard_service import (
     contains_dynamic_syntax,
     get_wildcard_service,
+    has_linked_input,
     is_trigger_words_input,
     linked_text_requires_rerun,
 )
@@ -116,7 +117,7 @@ class PromptLM:
         **kwargs: Any,
     ):
         del clip, kwargs
-        if seed is not None:
+        if seed is not None or has_linked_input(prompt, unique_id, "seed"):
             return False
         if contains_dynamic_syntax(strip_prompt_comments(text)):
             return float("NaN")

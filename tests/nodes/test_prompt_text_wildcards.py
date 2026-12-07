@@ -130,6 +130,17 @@ def _linked_prompt(upstream_inputs):
     }
 
 
+def _chained_prompt(text):
+    return {
+        "1": {"class_type": "TextMultiline", "inputs": {"text": text}},
+        "2": {"class_type": "StringTrim", "inputs": {"text": ["1", 0]}},
+        "3": {
+            "class_type": "PromptLM",
+            "inputs": {"text": ["2", 0], "clip": ["4", 0]},
+        },
+    }
+
+
 def test_prompt_lm_is_changed_forces_rerun_for_linked_dynamic_text():
     prompt = _linked_prompt({"text": "{red|blue|green}"})
 
@@ -145,19 +156,36 @@ def test_prompt_lm_is_changed_keeps_cache_for_linked_static_text():
     assert PromptLM.IS_CHANGED(None, clip="clip", seed=5, prompt=prompt, unique_id="2") is False
 
 
-def test_prompt_lm_is_changed_forces_rerun_when_linked_text_unresolvable():
+def test_prompt_lm_is_changed_keeps_cache_when_linked_text_unresolvable():
     chained = _linked_prompt({"text": ["9", 0]})
 
-    result = PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=chained, unique_id="2")
-
-    assert result != result
-    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=None, unique_id="2") != 0
+    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=chained, unique_id="2") is False
+    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=None, unique_id="2") is False
     missing_upstream = _linked_prompt({"text": "static"})
     missing_upstream["2"]["inputs"]["text"] = ["99", 0]
     assert (
         PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=missing_upstream, unique_id="2")
-        != 0
+        is False
     )
+
+
+def test_prompt_lm_is_changed_keeps_cache_for_chained_static_text():
+    prompt = _chained_prompt("a cat")
+
+    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="3") is False
+
+
+def test_prompt_lm_is_changed_defaults_to_cache_for_chained_dynamic_text():
+    prompt = _chained_prompt("{red|blue|green}")
+
+    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="3") is False
+
+
+def test_prompt_lm_is_changed_keeps_cache_with_linked_seed():
+    prompt = _linked_prompt({"text": "{red|blue|green}"})
+    prompt["2"]["inputs"]["seed"] = ["9", 0]
+
+    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="2") is False
 
 
 def test_text_lm_is_changed_forces_rerun_for_linked_dynamic_text():
@@ -170,6 +198,25 @@ def test_text_lm_is_changed_forces_rerun_for_linked_dynamic_text():
 
 def test_text_lm_is_changed_keeps_cache_for_linked_static_text():
     prompt = _linked_prompt({"text": "a plain static prompt"})
+
+    assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="2") is False
+
+
+def test_text_lm_is_changed_keeps_cache_for_chained_static_text():
+    prompt = _chained_prompt("a cat")
+
+    assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="3") is False
+
+
+def test_text_lm_is_changed_defaults_to_cache_for_chained_dynamic_text():
+    prompt = _chained_prompt("__flower__")
+
+    assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="3") is False
+
+
+def test_text_lm_is_changed_keeps_cache_with_linked_seed():
+    prompt = _linked_prompt({"text": "__flower__"})
+    prompt["2"]["inputs"]["seed"] = ["9", 0]
 
     assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="2") is False
 

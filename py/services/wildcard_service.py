@@ -58,40 +58,51 @@ def _is_prompt_link(value: Any) -> bool:
     )
 
 
+def has_linked_input(prompt: Any, node_id: Any, input_name: str) -> bool:
+    """Return True when a node input is connected in the prompt graph."""
+
+    if not isinstance(prompt, dict) or node_id is None:
+        return False
+    node = prompt.get(str(node_id))
+    if not isinstance(node, dict):
+        return False
+    inputs = node.get("inputs")
+    return isinstance(inputs, dict) and _is_prompt_link(inputs.get(input_name))
+
+
 def linked_text_requires_rerun(prompt: Any, node_id: Any, input_name: str) -> bool:
-    """Decide if a linked text input forces re-execution for dynamic expansion.
+    """Return True only for dynamic syntax in an inspectable linked text input.
 
     IS_CHANGED only receives constant inputs, so a linked text arrives as None.
-    This walks the prompt graph to the upstream node and returns False only
-    when that node is fully constant and free of dynamic syntax. Comment lines
-    are not part of the encoded text, so dynamic syntax inside them is ignored.
-    Dynamic syntax — or anything that cannot be statically resolved — returns
-    True.
+    An immediate upstream node with only constant inputs can be inspected for
+    dynamic syntax. Chained or otherwise unresolvable inputs stay cacheable;
+    callers can connect a changing seed to invalidate them through ComfyUI's
+    normal ancestor signatures. Dynamic syntax inside comments is ignored.
     """
 
     if not isinstance(prompt, dict) or node_id is None:
-        return True
+        return False
     node = prompt.get(str(node_id))
     if not isinstance(node, dict):
-        return True
+        return False
     inputs = node.get("inputs")
     if not isinstance(inputs, dict):
-        return True
+        return False
     value = inputs.get(input_name)
     if not _is_prompt_link(value):
         return contains_dynamic_syntax(strip_prompt_comments(value))
     upstream = prompt.get(value[0])
     if not isinstance(upstream, dict):
-        return True
+        return False
     upstream_inputs = upstream.get("inputs")
     if not isinstance(upstream_inputs, dict):
-        return True
-    for upstream_value in upstream_inputs.values():
-        if _is_prompt_link(upstream_value):
-            return True
-        if contains_dynamic_syntax(strip_prompt_comments(upstream_value)):
-            return True
-    return False
+        return False
+    if any(_is_prompt_link(value) for value in upstream_inputs.values()):
+        return False
+    return any(
+        contains_dynamic_syntax(strip_prompt_comments(value))
+        for value in upstream_inputs.values()
+    )
 
 
 def get_wildcards_dir(create: bool = False) -> str:

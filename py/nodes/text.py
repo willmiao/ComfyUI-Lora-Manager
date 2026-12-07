@@ -3,6 +3,7 @@ from __future__ import annotations
 from ..services.wildcard_service import (
     contains_dynamic_syntax,
     get_wildcard_service,
+    has_linked_input,
     linked_text_requires_rerun,
 )
 from ..utils.prompt_text import strip_prompt_comments
@@ -59,7 +60,7 @@ class TextLM:
         prompt: dict | None = None,
         unique_id: str | None = None,
     ):
-        if seed is not None:
+        if seed is not None or has_linked_input(prompt, unique_id, "seed"):
             return False
         if contains_dynamic_syntax(strip_prompt_comments(text)):
             return float("NaN")
