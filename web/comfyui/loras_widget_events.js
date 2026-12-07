@@ -4,6 +4,7 @@ import { createMenuItem, createDropIndicator } from "./loras_widget_components.j
 import { parseLoraValue, formatLoraValue, syncClipStrengthIfCollapsed, saveRecipeDirectly, copyToClipboard, showToast, moveLoraByDirection, getDropTargetIndex, getLoraStrengthRange, applyStrengthRangeCue } from "./loras_widget_utils.js";
 import { rowFollowsCurve, scaleCurveConfig } from "./lora_curve_row.js";
 import { t } from "./i18n.js";
+import { getCanvasScale } from "./ui_mode.js";
 
 // Function to handle strength adjustment via dragging
 export function handleStrengthDrag(name, initialStrength, initialX, event, widget, isClipStrength = false, updateWidget = true) {
@@ -468,7 +469,9 @@ export function initReorderDrag(dragHandle, loraName, widget, renderFunction) {
       document.body.classList.add('lm-lora-reordering');
 
       // Store workflow scale for accurate positioning
-      scale = app.canvas.ds.scale;
+      // App mode renders the list outside the canvas transform, so the
+      // drop indicator must use visual pixels there (scale 1).
+      scale = getCanvasScale(1);
     }
     
     const targetIndex = getDropTargetIndex(container, e.clientY);

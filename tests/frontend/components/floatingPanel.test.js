@@ -25,6 +25,14 @@ describe('floating panel scaling', () => {
     panel.close();
   });
 
+  it('mounts on the body when App mode hides the canvas container', () => {
+    document.body.innerHTML = '<div id="graph-canvas-container" style="display: none"><div id="node-layer"><canvas id="graph-canvas"></canvas></div></div>';
+    const panel = makePanel();
+    expect(panel.element.parentElement).toBe(document.body);
+    expect(panel.isOpen()).toBe(true);
+    panel.close();
+  });
+
   it('keeps logical dimensions and constrains the visual rectangle to the viewport', () => {
     const panel = makePanel();
     panel.setPosition(100, 100);

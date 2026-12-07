@@ -2419,4 +2419,79 @@ describe('AutoComplete widget interactions', () => {
     expect(autoComplete.debounceTimer).toBeNull();
     expect(autoComplete.isVisible).toBe(false);
   });
+  it('clamps the dropdown inside the viewport when the caret is near the right edge', async () => {
+    window.innerWidth = 1024;
+    window.innerHeight = 768;
+
+    const input = document.createElement('textarea');
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'loras', { debounceDelay: 0, showPreview: false });
+
+    const wideItem = document.createElement('div');
+    wideItem.className = 'comfy-autocomplete-item';
+    Object.defineProperty(wideItem, 'scrollWidth', { value: 600 });
+    autoComplete.contentContainer.appendChild(wideItem);
+
+    caretHelperInstance.getCursorOffset.mockReturnValue({ left: 1000, top: 100, lineHeight: 18 });
+    autoComplete.positionAtCursor();
+
+    const left = parseFloat(autoComplete.dropdown.style.left);
+    const width = parseFloat(autoComplete.dropdown.style.width);
+    expect(width).toBe(400);
+    expect(left + width).toBeLessThanOrEqual(window.innerWidth - 8);
+  });
+
+  it('flips above the caret when the dropdown would overflow the bottom', async () => {
+    window.innerWidth = 1024;
+    window.innerHeight = 768;
+
+    const input = document.createElement('textarea');
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'loras', { debounceDelay: 0, showPreview: false });
+    Object.defineProperty(autoComplete.dropdown, 'offsetHeight', { value: 500, configurable: true });
+
+    caretHelperInstance.getCursorOffset.mockReturnValue({ left: 120, top: 700, lineHeight: 18 });
+    autoComplete.positionAtCursor();
+
+    expect(parseFloat(autoComplete.dropdown.style.top)).toBe(178);
+    expect(parseFloat(autoComplete.dropdown.style.left)).toBe(120);
+  });
+
+  it('caps and scrolls a list taller than the room on either side', async () => {
+    window.innerWidth = 1024;
+    window.innerHeight = 768;
+
+    const input = document.createElement('textarea');
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'loras', { debounceDelay: 0, showPreview: false });
+    Object.defineProperty(autoComplete.dropdown, 'offsetHeight', { value: 800, configurable: true });
+
+    caretHelperInstance.getCursorOffset.mockReturnValue({ left: 120, top: 400, lineHeight: 18 });
+    autoComplete.positionAtCursor();
+
+    expect(autoComplete.dropdown.style.maxHeight).toBe('374px');
+    expect(autoComplete.dropdown.style.overflowY).toBe('auto');
+  });
+
+  it('never places the dropdown outside the viewport for a scrolled-out caret', async () => {
+    window.innerWidth = 1024;
+    window.innerHeight = 768;
+
+    const input = document.createElement('textarea');
+    document.body.append(input);
+
+    const { AutoComplete } = await import(AUTOCOMPLETE_MODULE);
+    const autoComplete = new AutoComplete(input, 'loras', { debounceDelay: 0, showPreview: false });
+
+    caretHelperInstance.getCursorOffset.mockReturnValue({ left: 120, top: -40, lineHeight: 18 });
+    autoComplete.positionAtCursor();
+
+    expect(parseFloat(autoComplete.dropdown.style.top)).toBeGreaterThanOrEqual(8);
+  });
 });

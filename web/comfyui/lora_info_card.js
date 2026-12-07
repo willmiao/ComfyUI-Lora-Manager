@@ -27,6 +27,7 @@ import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
 import { applyNodeInfoCardTheme, nodeInfoCardThemeKey } from "./lora_info_card_theme.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
 import { t, onLocaleChange } from "./i18n.js";
+import { isAppMode } from "./ui_mode.js";
 
 const PANEL_GAP = 10;
 const MIN_CANVAS_UI_SCALE = 0.85;
@@ -45,6 +46,9 @@ function el(tag, className, text) {
 export { sanitizeDescriptionHtml } from "./description_html.js";
 
 export function getInfoCardCanvasScale(canvas) {
+  // App mode re-hosts the widget in a fixed panel: canvas zoom no longer
+  // applies to it, so render the card at its normal size.
+  if (isAppMode()) return 1;
   const rawScale = Number(canvas?.ds?.scale);
   if (!Number.isFinite(rawScale) || rawScale <= 0) return 1;
   return Math.min(MAX_CANVAS_UI_SCALE, Math.max(MIN_CANVAS_UI_SCALE, rawScale));
@@ -91,6 +95,9 @@ export class LoraInfoCard {
     this.node = node;
     this.widget = widget;
     this.loraName = loraName;
+    // The row button that opened the card. App mode has no visible node to
+    // anchor to, so the card follows the button instead.
+    this.anchorElement = anchorElement || null;
     this.details = null;
     this.useNewLicenseIcons = true;
     this.activeTab = VALID_TABS.has(initialTab) ? initialTab : "overview";
@@ -157,6 +164,16 @@ export class LoraInfoCard {
   }
 
   anchorRect() {
+    if (isAppMode()) {
+      // No visible node exists in App mode and the hidden canvas cannot map
+      // graph coordinates to the screen, so follow the row button instead.
+      const anchorElement = this.anchorElement;
+      if (anchorElement?.isConnected) {
+        const rect = anchorElement.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) return rect;
+      }
+      return null;
+    }
     if (this.node?.id != null) {
       const nodeElement = document.querySelector(`[data-node-id="${this.node.id}"]`);
       if (nodeElement?.isConnected) return nodeElement.getBoundingClientRect();
@@ -188,15 +205,21 @@ export class LoraInfoCard {
     if (!this.userMoved) {
       const anchor = this.anchorRect();
       if (!anchor) {
-        this.close();
-        return;
+        // App mode rebuilds rows while the user edits; a transient missing
+        // anchor must not close a card the user is reading. Canvas mode keeps
+        // closing (e.g. the node itself went away).
+        if (!isAppMode()) {
+          this.close();
+          return;
+        }
+      } else {
+        const panelRect = this.panel.getVisualRect();
+        const position = computeInfoCardPosition(anchor, panelRect, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        }, PANEL_GAP * scale);
+        this.panel.setPosition(position.left, position.top);
       }
-      const panelRect = this.panel.getVisualRect();
-      const position = computeInfoCardPosition(anchor, panelRect, {
-        width: window.innerWidth,
-        height: window.innerHeight,
-      }, PANEL_GAP * scale);
-      this.panel.setPosition(position.left, position.top);
     }
     this.followFrame = requestAnimationFrame(() => this.followAnchor());
   }

@@ -435,6 +435,58 @@ describe('LoRA info card', () => {
     card.close();
   });
 
+  it('anchors to the clicked row when App mode hides the canvas (App mode)', async () => {
+    const container = document.createElement('div');
+    container.id = 'graph-canvas-container';
+    container.style.display = 'none';
+    document.body.appendChild(container);
+    appMock.canvas = { ds: { scale: 0.4 } };
+
+    const anchor = makeAnchor();
+    const nodeElement = anchor.closest('[data-node-id]');
+    nodeElement.getBoundingClientRect = () => ({
+      left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0,
+    });
+    anchor.getBoundingClientRect = () => ({
+      left: 100, top: 80, right: 200, bottom: 120, width: 100, height: 40,
+    });
+
+    const { LoraInfoCard, getInfoCardCanvasScale } = await import(INFO_CARD_MODULE);
+    // App mode re-hosts the widget outside the canvas transform, so the card
+    // must render at its normal size instead of following the canvas zoom.
+    expect(getInfoCardCanvasScale(appMock.canvas)).toBe(1);
+
+    const card = new LoraInfoCard({
+      node: { id: 1 },
+      widget: makeWidget(),
+      loraName: 'astral',
+      anchorElement: anchor,
+    }).open();
+
+    expect(card.anchorRect()).toEqual(expect.objectContaining({ left: 100, top: 80 }));
+    expect(card.panel.getRect()).toMatchObject({ left: 210, top: 80 });
+    card.close();
+  });
+
+  it('keeps the card open when App mode cannot resolve a visible anchor', async () => {
+    const container = document.createElement('div');
+    container.id = 'graph-canvas-container';
+    container.style.display = 'none';
+    document.body.appendChild(container);
+    appMock.canvas = { ds: { scale: 0.4 } };
+
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const card = new LoraInfoCard({
+      node: { id: 7 },
+      widget: makeWidget(),
+      loraName: 'astral',
+    }).open();
+
+    expect(card.panel.isOpen()).toBe(true);
+    expect(card.anchorRect()).toBeNull();
+    card.close();
+  });
+
   it('renders trigger words as copy buttons without a Send to prompt action', async () => {
     const { LoraInfoCard } = await import(INFO_CARD_MODULE);
     const card = new LoraInfoCard({

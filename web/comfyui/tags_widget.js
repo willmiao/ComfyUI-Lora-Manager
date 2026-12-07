@@ -3,6 +3,7 @@ import { forwardMiddleMouseToCanvas, forwardWheelToCanvas } from "./utils.js";
 import { copyToClipboard } from "./loras_widget_utils.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { t } from "./i18n.js";
+import { getUiScale } from "./ui_mode.js";
 
 const MIN_HEIGHT = 150;
 const GROUP_EDITOR_ID = "lm-trigger-group-editor";
@@ -150,11 +151,9 @@ function ensureGroupEditorState(widget) {
 }
 
 function getCanvasUiScale() {
-  const rawScale = Number(app?.canvas?.ds?.scale);
-  if (!Number.isFinite(rawScale) || rawScale <= 0) {
-    return 1;
-  }
-  return Math.min(1.35, Math.max(0.85, rawScale));
+  // App mode re-hosts the tags widget into the fixed App panel, where the
+  // canvas zoom no longer applies to its size.
+  return getUiScale();
 }
 
 function roundScaled(value, scale) {

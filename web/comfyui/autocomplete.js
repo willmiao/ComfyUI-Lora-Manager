@@ -31,6 +31,7 @@ import {
 import { applyLoraSelection, parseLoraCodeTags } from "./lora_selection.js";
 import { showToast } from "./utils.js";
 import { t } from "./i18n.js";
+import { getCanvasScale } from "./ui_mode.js";
 
 // localStorage key for the one-time "how to disable" hint in the dropdown
 const FIRST_RUN_HINT_DISMISSED_KEY = 'lm:autocomplete-disable-tip-dismissed';
@@ -639,13 +640,15 @@ class AutoComplete {
         this.showingCommands = false;  // Whether showing command list dropdown
 
         // Initialize TextAreaCaretHelper
-        this.helper = new TextAreaCaretHelper(inputElement, () => app.canvas.ds.scale);
+        this.helper = new TextAreaCaretHelper(inputElement, getCanvasScale);
 
         this.onInput = null;
         this.onKeyDown = null;
         this.onBlur = null;
         this.onDocumentClick = null;
         this.onScroll = null;
+        this.onViewportScroll = null;
+        this.viewportScrollFrame = null;
 
         this.init();
     }
@@ -768,6 +771,28 @@ class AutoComplete {
         };
         document.addEventListener('click', this.onDocumentClick);
 
+        // Keep the dropdown anchored while a scrolling ancestor moves the
+        // textarea, most notably ComfyUI's App-mode widget panel. Re-anchor on
+        // the next frame so a burst of scroll events costs one measurement.
+        this.onViewportScroll = (event) => {
+            if (!this.isVisible || !this.dropdown) return;
+            if (event.target instanceof Node && this.dropdown.contains(event.target)) return;
+            if (this.viewportScrollFrame) return;
+            this.viewportScrollFrame = requestAnimationFrame(() => {
+                this.viewportScrollFrame = null;
+                if (!this.isVisible || !this.dropdown || !this.isValid()) return;
+                const inputRect = this.inputElement.getBoundingClientRect();
+                if (inputRect.bottom <= 0 || inputRect.top >= window.innerHeight) {
+                    // The input itself scrolled out of view; a detached list
+                    // would only hover over unrelated UI.
+                    this.hide();
+                    return;
+                }
+                this.positionAtCursor();
+            });
+        };
+        document.addEventListener('scroll', this.onViewportScroll, true);
+
         // Mark this element as having autocomplete events bound
         this.inputElement._autocompleteEventsBound = true;
 
@@ -824,7 +849,7 @@ class AutoComplete {
      */
     refreshHelper() {
         if (this.inputElement && document.body.contains(this.inputElement)) {
-            this.helper = new TextAreaCaretHelper(this.inputElement, () => app.canvas.ds.scale);
+            this.helper = new TextAreaCaretHelper(this.inputElement, getCanvasScale);
         }
     }
     
@@ -2945,15 +2970,18 @@ class AutoComplete {
     
     positionAtCursor() {
         const position = this.helper.getCursorOffset();
-        this.dropdown.style.left = (position.left ?? 0) + "px";
-        this.dropdown.style.top = (position.top ?? 0) + "px";
-        this.dropdown.style.maxHeight = (window.innerHeight - position.top) + "px";
+        const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+        const margin = 8;
 
         // Adjust width to fit content
         // Temporarily show the dropdown to measure content width
         const originalDisplay = this.dropdown.style.display;
         this.dropdown.style.display = 'block';
         this.dropdown.style.visibility = 'hidden';
+        // A cap from the previous placement would distort the height measured
+        // below; reset it before measuring this open.
+        this.dropdown.style.maxHeight = 'none';
 
         // Temporarily remove width constraints to allow content to expand naturally
         // This prevents items.scrollWidth from being limited by a narrow container
@@ -2973,10 +3001,65 @@ class AutoComplete {
             maxWidth = Math.max(maxWidth, itemWidth);
         });
 
-        // Set the width and restore visibility
-        this.dropdown.style.width = Math.min(maxWidth, 400) + 'px'; // Cap at 400px
+        // Cap the width at 400px and at the viewport so a caret near the right
+        // edge (common in ComfyUI's App mode side panel) cannot push the
+        // dropdown outside the window.
+        const width = Math.max(
+            200,
+            Math.min(maxWidth, 400, Math.max(200, viewportWidth - margin * 2))
+        );
+        this.dropdown.style.width = width + 'px';
         this.dropdown.style.minWidth = '';
         this.dropdown.style.visibility = 'visible';
+
+        // Measure the rendered height so the placement can pick the side with
+        // room; `offsetHeight` is valid while the element is visible-but-hidden.
+        const measuredHeight = this.dropdown.offsetHeight || 0;
+
+        // The dropdown is absolutely positioned against <body>, so use page
+        // coordinates for `top`; the room above/below the caret is viewport
+        // based (body scrolling is disabled in ComfyUI, but stay correct).
+        const pageOffsetY = window.pageYOffset || 0;
+        const caretBottom = position.top ?? margin;
+        const caretLineTop = caretBottom - (position.lineHeight || 0);
+        const caretLeft = position.left ?? margin;
+
+        const spaceBelow = viewportHeight - (caretBottom - pageOffsetY) - margin;
+        const spaceAbove = caretLineTop - pageOffsetY - margin;
+
+        let left = caretLeft;
+        // Keep the box inside the viewport; when the caret is near the right
+        // edge, shift it left rather than letting it overflow.
+        left = Math.min(Math.max(left, margin), Math.max(margin, viewportWidth - width - margin));
+
+        let top = caretBottom;
+        let availableHeight = spaceBelow;
+        if (measuredHeight > spaceBelow && spaceAbove > spaceBelow) {
+            // Flip above the caret line when that side has more room.
+            availableHeight = spaceAbove;
+            top = Math.max(margin, caretLineTop - Math.min(measuredHeight, spaceAbove) - 4);
+        } else if (spaceBelow <= 0) {
+            // The caret scrolled out of the visible area (e.g. the App-mode
+            // side panel was scrolled); pin the dropdown inside the viewport.
+            top = margin + pageOffsetY;
+            availableHeight = viewportHeight - margin * 2;
+        }
+
+        // Never leave the viewport, even if the caret itself scrolled out.
+        const viewportTop = pageOffsetY + margin;
+        const viewportBottom = pageOffsetY + viewportHeight - margin;
+        top = Math.min(
+            Math.max(top, viewportTop),
+            Math.max(viewportTop, viewportBottom - Math.min(measuredHeight, availableHeight))
+        );
+
+        this.dropdown.style.left = Math.max(0, left) + 'px';
+        this.dropdown.style.top = Math.max(0, top) + 'px';
+        const capped = measuredHeight > availableHeight;
+        this.dropdown.style.maxHeight = capped ? `${Math.max(0, availableHeight)}px` : '';
+        // A cap smaller than the rendered list would otherwise hide the rest
+        // behind the dropdown's `overflow: hidden`; let the box scroll instead.
+        this.dropdown.style.overflowY = capped ? 'auto' : '';
         this.dropdown.style.display = originalDisplay;
     }
     
@@ -3339,7 +3422,7 @@ class AutoComplete {
      */
     refreshCaretHelper() {
         if (this.inputElement && document.body.contains(this.inputElement)) {
-            this.helper = new TextAreaCaretHelper(this.inputElement, () => app.canvas.ds.scale);
+            this.helper = new TextAreaCaretHelper(this.inputElement, getCanvasScale);
         }
     }
 
@@ -3469,6 +3552,16 @@ class AutoComplete {
         if (this.onDocumentClick) {
             document.removeEventListener('click', this.onDocumentClick);
             this.onDocumentClick = null;
+        }
+
+        if (this.onViewportScroll) {
+            document.removeEventListener('scroll', this.onViewportScroll, true);
+            this.onViewportScroll = null;
+        }
+
+        if (this.viewportScrollFrame) {
+            cancelAnimationFrame(this.viewportScrollFrame);
+            this.viewportScrollFrame = null;
         }
 
         if (this.onScroll && this.scrollContainer) {
