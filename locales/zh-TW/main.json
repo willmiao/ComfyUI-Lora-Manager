@@ -271,6 +271,17 @@
       "replaceTitle": "以配方中可用的 LoRA 取代目標節點的 LoRA",
       "selectRecipe": "選取配方以查看其 LoRA。"
     },
+    "samplingPreset": {
+      "connectModelFirst": "儲存前請先連接模型或執行一次此節點",
+      "errorTitle": "錯誤",
+      "loadFailed": "載入取樣預設失敗",
+      "saveButton": "儲存為自訂預設",
+      "saveFailed": "儲存失敗",
+      "saveFailedDetail": "儲存自訂取樣預設失敗",
+      "saved": "✓ 已儲存",
+      "saving": "正在儲存...",
+      "toastTitle": "取樣預設"
+    },
     "tagsWidget": {
       "editGroupTags": "編輯群組標籤",
       "noTags": "此群組中沒有標籤",

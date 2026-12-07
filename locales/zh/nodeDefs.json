@@ -50,9 +50,13 @@
     "display_name": "元数据覆盖 (LoraManager)",
     "description": "手动指定生成参数，以覆盖自动收集的元数据。只有已填写/已连接的输入会生效——空的默认值会被忽略。将 metadata 输出连接到 保存图像 (LoraManager) 节点，可将覆盖范围限定到该保存节点；未连接时，覆盖会应用于本次运行中保存的所有图像。"
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "模型采样预设 (LoraManager)",
+    "description": "为 Checkpoint 或扩散模型解析步数、CFG、采样器和调度器。推荐与自定义预设会在执行时根据实际的 MODEL 重新解析，并同步回控件。手动使用当前控件值，不读取也不写入预设。"
+  },
   "Prompt (LoraManager)": {
     "display_name": "提示词 (LoraManager)",
-    "description": "使用 CLIP 模型将文本提示词编码为嵌入，用于引导扩散模型生成特定图像。支持动态触发词输入和运行时通配符展开。"
+    "description": "使用 CLIP 模型将文本提示词编码为嵌入，用于引导扩散模型生成特定图像。支持动态触发词输入和运行时通配符展开。以 // 开头的提示词行是注释，不会被编码。"
   },
   "Save Image (LoraManager)": {
     "display_name": "保存图像 (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "文本 (LoraManager)",
-    "description": "一个简单的文本输入节点，支持标签、样式和通配符展开的自动补全。"
+    "description": "一个简单的文本输入节点，支持标签、样式和通配符展开的自动补全。以 // 开头的行是注释，不会被输出。"
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "触发词开关 (LoraManager)",

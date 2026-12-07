@@ -50,9 +50,13 @@
     "display_name": "Metadaten überschreiben (LoraManager)",
     "description": "Geben Sie Generierungsparameter manuell an, um automatisch erfasste Metadaten zu überschreiben. Nur ausgefüllte oder verbundene Eingänge greifen — leere Standardwerte werden ignoriert. Verbinden Sie den metadata-Ausgang mit einem Knoten „Bild speichern (LoraManager)“, um das Überschreiben auf diesen Speicher-Knoten zu begrenzen; bleibt der Ausgang unverbunden, gilt das Überschreiben für jedes in diesem Lauf gespeicherte Bild."
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "Sampling-Voreinstellung (LoraManager)",
+    "description": "Ermittelt Schritte, CFG, Sampler und Scheduler für ein Checkpoint- oder Diffusionsmodell. Empfohlen und Benutzerdefiniert werden bei der Ausführung erneut aus dem tatsächlichen MODEL ermittelt und in die Widgets gespiegelt. Manuell verwendet die aktuellen Widget-Werte, ohne Voreinstellungen zu lesen oder zu schreiben."
+  },
   "Prompt (LoraManager)": {
     "display_name": "Prompt (LoraManager)",
-    "description": "Kodiert einen Text-Prompt mit einem CLIP-Modell in ein Embedding, das genutzt werden kann, um das Diffusion Model bei der Erzeugung bestimmter Bilder zu lenken. Unterstützt dynamische Trigger-Word-Eingänge und Wildcard-Erweiterung zur Laufzeit."
+    "description": "Kodiert einen Text-Prompt mit einem CLIP-Modell in ein Embedding, das genutzt werden kann, um das Diffusion Model bei der Erzeugung bestimmter Bilder zu lenken. Unterstützt dynamische Trigger-Word-Eingänge und Wildcard-Erweiterung zur Laufzeit. Prompt-Zeilen, die mit // beginnen, sind Kommentare und werden nicht kodiert."
   },
   "Save Image (LoraManager)": {
     "display_name": "Bild speichern (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "Text (LoraManager)",
-    "description": "Ein einfacher Texteingabe-Knoten mit Autovervollständigung für Tags und Stile sowie Wildcard-Erweiterung."
+    "description": "Ein einfacher Texteingabe-Knoten mit Autovervollständigung für Tags und Stile sowie Wildcard-Erweiterung. Zeilen, die mit // beginnen, sind Kommentare und werden nicht ausgegeben."
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "Trigger-Word-Umschalter (LoraManager)",

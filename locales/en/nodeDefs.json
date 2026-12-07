@@ -50,9 +50,13 @@
     "display_name": "Metadata Overwrite (LoraManager)",
     "description": "Manually specify generation parameters to override automatically collected metadata. Only filled/connected inputs will take effect — empty defaults are ignored. Wire the metadata output into a Save Image (LoraManager) node to scope the override to that Save node; when left unconnected, the override applies to every image saved in the run."
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "Model Sampling Preset (LoraManager)",
+    "description": "Resolve steps, CFG, sampler and scheduler for a checkpoint or diffusion model. Recommended and Custom are resolved again from the actual MODEL at execution and mirrored back to the widgets. Manual uses the current widget values without reading or writing presets."
+  },
   "Prompt (LoraManager)": {
     "display_name": "Prompt (LoraManager)",
-    "description": "Encodes a text prompt using a CLIP model into an embedding that can be used to guide the diffusion model towards generating specific images. Supports dynamic trigger words inputs and runtime wildcard expansion."
+    "description": "Encodes a text prompt using a CLIP model into an embedding that can be used to guide the diffusion model towards generating specific images. Supports dynamic trigger words inputs and runtime wildcard expansion. Prompt lines starting with // are comments and are not encoded."
   },
   "Save Image (LoraManager)": {
     "display_name": "Save Image (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "Text (LoraManager)",
-    "description": "A simple text input node with autocomplete support for tags, styles, and wildcard expansion."
+    "description": "A simple text input node with autocomplete support for tags, styles, and wildcard expansion. Lines starting with // are comments and are not output."
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "TriggerWord Toggle (LoraManager)",

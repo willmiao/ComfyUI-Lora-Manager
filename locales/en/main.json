@@ -271,6 +271,17 @@
       "replaceTitle": "Replace the target node's LoRAs with the recipe's available LoRAs",
       "selectRecipe": "Select a recipe to see its LoRAs."
     },
+    "samplingPreset": {
+      "connectModelFirst": "Connect a model or run the node once before saving",
+      "errorTitle": "Error",
+      "loadFailed": "Failed to load sampling preset",
+      "saveButton": "Save as Custom Preset",
+      "saveFailed": "Save Failed",
+      "saveFailedDetail": "Failed to save custom sampling preset",
+      "saved": "✓ Saved",
+      "saving": "Saving…",
+      "toastTitle": "Sampling Preset"
+    },
     "tagsWidget": {
       "editGroupTags": "Edit group tags",
       "noTags": "No tags in this group",

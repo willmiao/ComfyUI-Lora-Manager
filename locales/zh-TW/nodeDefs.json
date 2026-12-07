@@ -50,9 +50,13 @@
     "display_name": "中繼資料覆寫 (LoraManager)",
     "description": "手動指定生成參數，以覆寫自動收集的中繼資料。只有已填寫/已連接的輸入會生效——空的預設值會被忽略。將 metadata 輸出連接到 儲存圖片 (LoraManager) 節點，即可將覆寫範圍限定在該儲存節點；未連接時，覆寫會套用至本次執行中儲存的所有圖片。"
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "模型取樣預設 (LoraManager)",
+    "description": "為 Checkpoint 或擴散模型解析步數、CFG、取樣器和排程器。建議與自訂預設會在執行時依實際的 MODEL 重新解析，並同步回控制項。手動使用目前控制項值，不讀取也不寫入預設。"
+  },
   "Prompt (LoraManager)": {
     "display_name": "提示詞 (LoraManager)",
-    "description": "使用 CLIP 模型將文字提示詞編碼為嵌入，用以引導擴散模型產生特定圖片。支援動態觸發詞輸入與執行時通配符展開。"
+    "description": "使用 CLIP 模型將文字提示詞編碼為嵌入，用以引導擴散模型產生特定圖片。支援動態觸發詞輸入與執行時通配符展開。以 // 開頭的提示詞行是註解，不會被編碼。"
   },
   "Save Image (LoraManager)": {
     "display_name": "儲存圖片 (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "文字 (LoraManager)",
-    "description": "簡單的文字輸入節點，支援標籤、樣式與通配符展開的自動補全。"
+    "description": "簡單的文字輸入節點，支援標籤、樣式與通配符展開的自動補全。以 // 開頭的行是註解，不會被輸出。"
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "觸發詞切換 (LoraManager)",

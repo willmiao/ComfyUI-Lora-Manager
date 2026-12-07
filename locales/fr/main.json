@@ -271,6 +271,17 @@
       "replaceTitle": "Remplacer les LoRA du nœud cible par les LoRA disponibles de la Recipe",
       "selectRecipe": "Sélectionnez une Recipe pour voir ses LoRA."
     },
+    "samplingPreset": {
+      "connectModelFirst": "Connectez un modèle ou exécutez le nœud une fois avant d'enregistrer",
+      "errorTitle": "Erreur",
+      "loadFailed": "Impossible de charger le préréglage d'échantillonnage",
+      "saveButton": "Enregistrer comme préréglage personnalisé",
+      "saveFailed": "Échec de l'enregistrement",
+      "saveFailedDetail": "Impossible d'enregistrer le préréglage d'échantillonnage personnalisé",
+      "saved": "✓ Enregistré",
+      "saving": "Enregistrement...",
+      "toastTitle": "Préréglage d'échantillonnage"
+    },
     "tagsWidget": {
       "editGroupTags": "Modifier les tags du groupe",
       "noTags": "Aucun tag dans ce groupe",

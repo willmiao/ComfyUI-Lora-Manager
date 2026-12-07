@@ -50,9 +50,13 @@
     "display_name": "Remplacement des métadonnées (LoraManager)",
     "description": "Spécifiez manuellement les paramètres de génération pour remplacer les métadonnées collectées automatiquement. Seules les entrées remplies ou connectées prennent effet — les valeurs par défaut vides sont ignorées. Reliez la sortie metadata à un nœud Enregistrer l'image (LoraManager) pour limiter le remplacement à ce nœud d'enregistrement ; laissé non connecté, le remplacement s'applique à toutes les images enregistrées pendant l'exécution."
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "Préréglage d'échantillonnage du modèle (LoraManager)",
+    "description": "Résout les étapes, le CFG, l'échantillonneur et le planificateur pour un checkpoint ou un modèle de diffusion. Les préréglages Recommandé et Personnalisé sont résolus à nouveau à partir du MODEL réel lors de l'exécution, puis répercutés sur les widgets. Le mode Manuel utilise les valeurs actuelles des widgets sans lire ni écrire de préréglages."
+  },
   "Prompt (LoraManager)": {
     "display_name": "Prompt (LoraManager)",
-    "description": "Encode un prompt textuel à l'aide d'un modèle CLIP en un embedding pouvant servir à guider le modèle de diffusion vers la génération d'images spécifiques. Prend en charge les entrées de mots-clés dynamiques et l'expansion des wildcards à l'exécution."
+    "description": "Encode un prompt textuel à l'aide d'un modèle CLIP en un embedding pouvant servir à guider le modèle de diffusion vers la génération d'images spécifiques. Prend en charge les entrées de mots-clés dynamiques et l'expansion des wildcards à l'exécution. Les lignes de prompt commençant par // sont des commentaires et ne sont pas encodées."
   },
   "Save Image (LoraManager)": {
     "display_name": "Enregistrer l'image (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "Texte (LoraManager)",
-    "description": "Un nœud de saisie de texte simple avec prise en charge de l'autocomplétion pour les tags et les styles, ainsi que l'expansion des wildcards."
+    "description": "Un nœud de saisie de texte simple avec prise en charge de l'autocomplétion pour les tags et les styles, ainsi que l'expansion des wildcards. Les lignes commençant par // sont des commentaires et ne sont pas transmises en sortie."
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "Bascule des mots-clés (LoraManager)",

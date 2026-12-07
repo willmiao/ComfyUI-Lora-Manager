@@ -5,6 +5,7 @@ import {
   getLinkFromGraph,
   getWidgetByName,
 } from "./utils.js";
+import { t } from "./i18n.js";
 
 const NODE_CLASS = "Model Sampling Preset (LoraManager)";
 const LOADER_WIDGETS = {
@@ -23,7 +24,9 @@ const VALUE_WIDGETS = {
 function showMessage(severity, detail) {
   app.extensionManager?.toast?.add({
     severity,
-    summary: severity === "error" ? "Error" : "Sampling Preset",
+    summary: severity === "error"
+      ? t("samplingPreset.errorTitle", "Error")
+      : t("samplingPreset.toastTitle", "Sampling Preset"),
     detail,
     life: 3000,
   });
@@ -97,7 +100,10 @@ export async function applySelectedPreset(node) {
     );
     const data = await response.json();
     if (!response.ok || data.success === false) {
-      throw new Error(data.error || "Failed to load sampling preset");
+      throw new Error(
+        data.error ||
+          t("samplingPreset.loadFailed", "Failed to load sampling preset"),
+      );
     }
     if (node.__lmSamplingPresetRequest !== requestId) return;
 
@@ -117,7 +123,8 @@ function refreshConnectedPresetNodes() {
   }
 }
 
-const SAVE_BUTTON_LABEL = "Save as Custom Preset";
+const saveButtonLabel = () =>
+  t("samplingPreset.saveButton", "Save as Custom Preset");
 
 function setSaveButtonState(node, label, disabled) {
   const button = node.__lmSamplingSaveButton;
@@ -132,14 +139,14 @@ function resetSaveButton(node) {
   clearTimeout(node.__lmSamplingSaveResetTimer);
   node.__lmSamplingSaveResetTimer = null;
   node.__lmSamplingSaveOperation = (node.__lmSamplingSaveOperation || 0) + 1;
-  setSaveButtonState(node, SAVE_BUTTON_LABEL, false);
+  setSaveButtonState(node, saveButtonLabel(), false);
 }
 
 function finishSaveButton(node, operation, label, delay) {
   setSaveButtonState(node, label, true);
   node.__lmSamplingSaveResetTimer = setTimeout(() => {
     if (node.__lmSamplingSaveOperation === operation) {
-      setSaveButtonState(node, SAVE_BUTTON_LABEL, false);
+      setSaveButtonState(node, saveButtonLabel(), false);
     }
   }, delay);
 }
@@ -151,13 +158,24 @@ async function saveCustomPreset(node) {
   const modelName = resolveSourceModelName(node);
   const lastExecution = node.__lmLastSamplingExecution;
   if (!modelName && !lastExecution?.file_path) {
-    showMessage("warn", "Connect a model or run the node once before saving");
-    finishSaveButton(node, operation, "Save Failed", 2500);
+    showMessage(
+      "warn",
+      t(
+        "samplingPreset.connectModelFirst",
+        "Connect a model or run the node once before saving",
+      ),
+    );
+    finishSaveButton(
+      node,
+      operation,
+      t("samplingPreset.saveFailed", "Save Failed"),
+      2500,
+    );
     return;
   }
 
   node.__lmSamplingSaveInProgress = true;
-  setSaveButtonState(node, "Saving…", true);
+  setSaveButtonState(node, t("samplingPreset.saving", "Saving…"), true);
   try {
     const identity = modelName
       ? { name: modelName }
@@ -169,15 +187,31 @@ async function saveCustomPreset(node) {
     });
     const data = await response.json();
     if (!response.ok || data.success === false) {
-      throw new Error(data.error || "Failed to save custom sampling preset");
+      throw new Error(
+        data.error ||
+          t(
+            "samplingPreset.saveFailedDetail",
+            "Failed to save custom sampling preset",
+          ),
+      );
     }
     if (node.__lmSamplingSaveOperation === operation) {
-      finishSaveButton(node, operation, "✓ Saved", 1800);
+      finishSaveButton(
+        node,
+        operation,
+        t("samplingPreset.saved", "✓ Saved"),
+        1800,
+      );
     }
   } catch (error) {
     console.error("LoRA Manager: failed to save custom sampling preset", error);
     if (node.__lmSamplingSaveOperation === operation) {
-      finishSaveButton(node, operation, "Save Failed", 2500);
+      finishSaveButton(
+        node,
+        operation,
+        t("samplingPreset.saveFailed", "Save Failed"),
+        2500,
+      );
     }
     showMessage("error", error.message);
   } finally {
@@ -220,7 +254,7 @@ function setupSamplingNode(node) {
 
   const saveButton = node.addWidget(
     "button",
-    "Save as Custom Preset",
+    saveButtonLabel(),
     null,
     () => void saveCustomPreset(node),
   );
@@ -246,7 +280,7 @@ function setupSamplingNode(node) {
     return true;
   };
   node.__lmSamplingSaveButton = saveButton;
-  setSaveButtonState(node, SAVE_BUTTON_LABEL, false);
+  setSaveButtonState(node, saveButtonLabel(), false);
 
   const onRemoved = node.onRemoved;
   node.onRemoved = function () {

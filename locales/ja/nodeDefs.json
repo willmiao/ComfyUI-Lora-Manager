@@ -50,9 +50,13 @@
     "display_name": "メタデータ上書き (LoraManager)",
     "description": "自動収集されたメタデータを上書きする生成パラメータを手動で指定します。入力済みまたは接続済みの入力のみが有効になり、空のデフォルト値は無視されます。metadata 出力を 画像を保存 (LoraManager) ノードに接続すると、上書き範囲をその保存ノードに限定できます。未接続の場合は、その実行で保存されるすべての画像に上書きが適用されます。"
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "モデルサンプリングプリセット (LoraManager)",
+    "description": "Checkpoint または拡散モデルのステップ数、CFG、サンプラー、スケジューラーを解決します。推奨とカスタムは実行時に実際の MODEL から再解決され、ウィジェットに反映されます。手動は現在のウィジェット値を使用し、プリセットの読み書きは行いません。"
+  },
   "Prompt (LoraManager)": {
     "display_name": "プロンプト (LoraManager)",
-    "description": "CLIP モデルを使用してテキストプロンプトを埋め込みにエンコードし、特定の画像の生成へ拡散モデルを導くために使用できます。動的なトリガーワード入力と実行時のワイルドカード展開をサポートします。"
+    "description": "CLIP モデルを使用してテキストプロンプトを埋め込みにエンコードし、特定の画像の生成へ拡散モデルを導くために使用できます。動的なトリガーワード入力と実行時のワイルドカード展開をサポートします。// で始まるプロンプト行はコメントとして扱われ、エンコードされません。"
   },
   "Save Image (LoraManager)": {
     "display_name": "画像を保存 (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "テキスト (LoraManager)",
-    "description": "タグ、スタイルのオートコンプリートとワイルドカード展開をサポートするシンプルなテキスト入力ノードです。"
+    "description": "タグ、スタイルのオートコンプリートとワイルドカード展開をサポートするシンプルなテキスト入力ノードです。// で始まる行はコメントとして扱われ、出力されません。"
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "トリガーワード切り替え (LoraManager)",

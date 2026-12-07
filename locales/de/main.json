@@ -271,6 +271,17 @@
       "replaceTitle": "Die LoRAs des Zielknotens durch die verfügbaren LoRAs des Rezepts ersetzen",
       "selectRecipe": "Wählen Sie ein Rezept, um seine LoRAs anzuzeigen."
     },
+    "samplingPreset": {
+      "connectModelFirst": "Verbinden Sie ein Modell oder führen Sie den Knoten einmal aus, bevor Sie speichern",
+      "errorTitle": "Fehler",
+      "loadFailed": "Sampling-Voreinstellung konnte nicht geladen werden",
+      "saveButton": "Als benutzerdefinierte Voreinstellung speichern",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "saveFailedDetail": "Benutzerdefinierte Sampling-Voreinstellung konnte nicht gespeichert werden",
+      "saved": "✓ Gespeichert",
+      "saving": "Wird gespeichert...",
+      "toastTitle": "Sampling-Voreinstellung"
+    },
     "tagsWidget": {
       "editGroupTags": "Gruppen-Tags bearbeiten",
       "noTags": "Keine Tags in dieser Gruppe",

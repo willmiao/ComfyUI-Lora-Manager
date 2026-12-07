@@ -50,9 +50,13 @@
     "display_name": "메타데이터 덮어쓰기 (LoraManager)",
     "description": "자동으로 수집된 메타데이터를 덮어쓸 생성 파라미터를 직접 지정합니다. 값이 채워졌거나 연결된 입력만 적용되며, 비어 있는 기본값은 무시됩니다. metadata 출력을 이미지 저장 (LoraManager) 노드에 연결하면 해당 저장 노드에만 덮어쓰기가 적용됩니다. 연결하지 않으면 이번 실행에서 저장되는 모든 이미지에 적용됩니다."
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "모델 샘플링 프리셋 (LoraManager)",
+    "description": "Checkpoint 또는 확산 모델의 스텝 수, CFG, 샘플러, 스케줄러를 결정합니다. 권장과 사용자 지정은 실행 시 실제 MODEL을 기준으로 다시 결정되어 위젯에 반영됩니다. 수동은 현재 위젯 값을 그대로 사용하며 프리셋을 읽거나 쓰지 않습니다."
+  },
   "Prompt (LoraManager)": {
     "display_name": "프롬프트 (LoraManager)",
-    "description": "CLIP 모델을 사용해 텍스트 프롬프트를 임베딩으로 인코딩하여, 특정 이미지를 생성하도록 확산 모델을 유도하는 데 사용할 수 있습니다. 동적 트리거 단어 입력과 런타임 와일드카드 확장을 지원합니다."
+    "description": "CLIP 모델을 사용해 텍스트 프롬프트를 임베딩으로 인코딩하여, 특정 이미지를 생성하도록 확산 모델을 유도하는 데 사용할 수 있습니다. 동적 트리거 단어 입력과 런타임 와일드카드 확장을 지원합니다. //로 시작하는 프롬프트 줄은 주석으로 처리되어 인코딩되지 않습니다."
   },
   "Save Image (LoraManager)": {
     "display_name": "이미지 저장 (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "텍스트 (LoraManager)",
-    "description": "태그와 스타일 자동 완성, 와일드카드 확장을 지원하는 간단한 텍스트 입력 노드입니다."
+    "description": "태그와 스타일 자동 완성, 와일드카드 확장을 지원하는 간단한 텍스트 입력 노드입니다. //로 시작하는 줄은 주석으로 처리되어 출력되지 않습니다."
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "트리거 단어 토글 (LoraManager)",

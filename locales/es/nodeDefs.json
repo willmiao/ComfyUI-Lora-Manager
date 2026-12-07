@@ -50,9 +50,13 @@
     "display_name": "Sobrescritura de metadatos (LoraManager)",
     "description": "Especifica manualmente los parámetros de generación para sobrescribir los metadatos recopilados automáticamente. Solo surtirán efecto las entradas rellenas o conectadas — los valores predeterminados vacíos se ignoran. Conecta la salida metadata a un nodo Guardar imagen (LoraManager) para limitar la sobrescritura a ese nodo de guardado; si se deja sin conectar, la sobrescritura se aplica a todas las imágenes guardadas en la ejecución."
   },
+  "Model Sampling Preset (LoraManager)": {
+    "display_name": "Preajuste de muestreo del modelo (LoraManager)",
+    "description": "Resuelve los pasos, el CFG, el muestreador y el programador para un checkpoint o modelo de difusión. Los preajustes Recomendado y Personalizado se vuelven a resolver a partir del MODEL real durante la ejecución y se reflejan en los widgets. El modo Manual usa los valores actuales de los widgets sin leer ni escribir preajustes."
+  },
   "Prompt (LoraManager)": {
     "display_name": "Prompt (LoraManager)",
-    "description": "Codifica un prompt de texto con un modelo CLIP en un embedding que se puede usar para guiar al modelo de difusión hacia la generación de imágenes concretas. Admite entradas dinámicas de palabras de activación y la expansión de comodines en tiempo de ejecución."
+    "description": "Codifica un prompt de texto con un modelo CLIP en un embedding que se puede usar para guiar al modelo de difusión hacia la generación de imágenes concretas. Admite entradas dinámicas de palabras de activación y la expansión de comodines en tiempo de ejecución. Las líneas de prompt que comienzan por // son comentarios y no se codifican."
   },
   "Save Image (LoraManager)": {
     "display_name": "Guardar imagen (LoraManager)",
@@ -60,7 +64,7 @@
   },
   "Text (LoraManager)": {
     "display_name": "Texto (LoraManager)",
-    "description": "Un nodo de entrada de texto simple con compatibilidad de autocompletado para etiquetas, estilos y expansión de comodines."
+    "description": "Un nodo de entrada de texto simple con compatibilidad de autocompletado para etiquetas, estilos y expansión de comodines. Las líneas que comienzan por // son comentarios y no se envían a la salida."
   },
   "TriggerWord Toggle (LoraManager)": {
     "display_name": "Alternador de palabras de activación (LoraManager)",

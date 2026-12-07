@@ -271,6 +271,17 @@
       "replaceTitle": "ターゲットノードの LoRA をレシピ内の利用可能な LoRA に置き換えます",
       "selectRecipe": "LoRA を表示するレシピを選択してください。"
     },
+    "samplingPreset": {
+      "connectModelFirst": "保存する前にモデルを接続するか、ノードを一度実行してください",
+      "errorTitle": "エラー",
+      "loadFailed": "サンプリングプリセットを読み込めませんでした",
+      "saveButton": "カスタムプリセットとして保存",
+      "saveFailed": "保存に失敗しました",
+      "saveFailedDetail": "カスタムサンプリングプリセットを保存できませんでした",
+      "saved": "✓ 保存しました",
+      "saving": "保存中...",
+      "toastTitle": "サンプリングプリセット"
+    },
     "tagsWidget": {
       "editGroupTags": "グループタグを編集",
       "noTags": "このグループにタグはありません",

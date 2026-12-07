@@ -271,6 +271,17 @@
       "replaceTitle": "Reemplazar los LoRAs del nodo de destino por los LoRAs disponibles de la receta",
       "selectRecipe": "Selecciona una receta para ver sus LoRAs."
     },
+    "samplingPreset": {
+      "connectModelFirst": "Conecta un modelo o ejecuta el nodo una vez antes de guardar",
+      "errorTitle": "Error",
+      "loadFailed": "No se pudo cargar el preajuste de muestreo",
+      "saveButton": "Guardar como preajuste personalizado",
+      "saveFailed": "Error al guardar",
+      "saveFailedDetail": "No se pudo guardar el preajuste de muestreo personalizado",
+      "saved": "✓ Guardado",
+      "saving": "Guardando...",
+      "toastTitle": "Preajuste de muestreo"
+    },
     "tagsWidget": {
       "editGroupTags": "Editar etiquetas del grupo",
       "noTags": "No hay etiquetas en este grupo",
