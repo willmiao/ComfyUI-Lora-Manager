@@ -146,3 +146,109 @@ async def test_combined_filters():
     filtered = await service._apply_allow_selling_filter(filtered, allow_selling=False)
     assert len(filtered) == 1
     assert filtered[0]["file_path"] == "model4.safetensors"
+
+@pytest.mark.asyncio
+async def test_license_permissions_filter():
+    """Fine-grained permission filters test the matching license_flags bit.
+
+    ``genServices`` is the OR of ``RentCivit`` and ``Rent``; the other keys
+    map to a single bit. Items without cached flags keep the all-permissions
+    default (127), matching the two legacy license filters.
+    """
+    service = DummyModelService()
+
+    test_data = [
+        # CivitAI defaults: Sell, no credit, merges, different merge terms.
+        {"file_path": "default.safetensors", "license_flags": build_license_flags(None)},
+        # Nothing granted.
+        {"file_path": "none.safetensors", "license_flags": build_license_flags({
+            "allowNoCredit": False,
+            "allowCommercialUse": [],
+            "allowDerivatives": False,
+            "allowDifferentLicense": False,
+        })},
+        # Sell the model only.
+        {"file_path": "sell-model.safetensors", "license_flags": build_license_flags({
+            "allowCommercialUse": ["Sell"]
+        })},
+        # CivitAI-hosted generation only.
+        {"file_path": "rent-civit.safetensors", "license_flags": build_license_flags({
+            "allowCommercialUse": ["RentCivit"]
+        })},
+        # Third-party generation services only.
+        {"file_path": "rent.safetensors", "license_flags": build_license_flags({
+            "allowCommercialUse": ["Rent"]
+        })},
+        # Merges and different merge permissions denied.
+        {"file_path": "no-merges.safetensors", "license_flags": build_license_flags({
+            "allowDerivatives": False,
+            "allowDifferentLicense": False,
+        })},
+        # No cached license_flags at all.
+        {"file_path": "missing.safetensors"},
+    ]
+
+    async def filtered_paths(permissions):
+        filtered = await service._apply_license_permissions_filter(test_data, permissions)
+        return {item["file_path"] for item in filtered}
+
+    assert await filtered_paths({"sellModel": "include"}) == {
+        "default.safetensors",
+        "sell-model.safetensors",
+        "no-merges.safetensors",
+        "missing.safetensors",
+    }
+    assert await filtered_paths({"sellModel": "exclude"}) == {
+        "none.safetensors",
+        "rent-civit.safetensors",
+        "rent.safetensors",
+    }
+
+    # Generation services cover both CivitAI (RentCivit) and Rent.
+    assert await filtered_paths({"genServices": "include"}) == {
+        "rent-civit.safetensors",
+        "rent.safetensors",
+        "missing.safetensors",
+    }
+    assert await filtered_paths({"genServices": "exclude"}) == {
+        "default.safetensors",
+        "none.safetensors",
+        "sell-model.safetensors",
+        "no-merges.safetensors",
+    }
+
+    assert await filtered_paths({"merges": "include"}) == {
+        "default.safetensors",
+        "sell-model.safetensors",
+        "rent-civit.safetensors",
+        "rent.safetensors",
+        "missing.safetensors",
+    }
+    assert await filtered_paths({"merges": "exclude"}) == {
+        "none.safetensors",
+        "no-merges.safetensors",
+    }
+
+    assert await filtered_paths({"mergeRelicense": "include"}) == {
+        "default.safetensors",
+        "sell-model.safetensors",
+        "rent-civit.safetensors",
+        "rent.safetensors",
+        "missing.safetensors",
+    }
+    assert await filtered_paths({"mergeRelicense": "exclude"}) == {
+        "none.safetensors",
+        "no-merges.safetensors",
+    }
+
+    # Multiple permissions combine with AND.
+    assert await filtered_paths({"sellModel": "include", "genServices": "exclude"}) == {
+        "default.safetensors",
+        "sell-model.safetensors",
+        "no-merges.safetensors",
+    }
+
+    # Unknown keys/states are ignored rather than excluding everything.
+    assert len(await filtered_paths({"bogus": "include"})) == len(test_data)
+    assert len(await filtered_paths({"sellModel": "maybe"})) == len(test_data)
+    assert len(await filtered_paths({})) == len(test_data)

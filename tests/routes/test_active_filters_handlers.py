@@ -262,3 +262,87 @@ async def test_relative_paths_default_response_has_no_items():
     assert payload["relative_paths"] == []
     assert "items" not in payload
     assert service.match_calls == []
+
+
+@pytest.mark.asyncio
+async def test_relative_paths_parses_license_permission_params():
+    service = DummyService()
+    handler = make_handler(service)
+
+    await handler.get_relative_paths(
+        make_request(
+            [
+                ("search", "cartoon"),
+                ("license_permission", "sellModel:include"),
+                ("license_permission", "genServices:exclude"),
+                ("license_permission", "bogus:include"),
+                ("license_permission", "merges:maybe"),
+            ]
+        )
+    )
+
+    _, _, _, kwargs = service.calls[0]
+    assert kwargs["license_permissions"] == {
+        "sellModel": "include",
+        "genServices": "exclude",
+    }
+    assert kwargs["apply_filters"] is True
+
+
+@pytest.mark.asyncio
+async def test_relative_paths_injects_stored_license_permissions():
+    ActiveFiltersStore.get_instance().set_filters(
+        "loras",
+        {
+            "activeFolder": None,
+            "recursiveSearch": True,
+            "filters": {
+                "license": {
+                    "noCredit": "include",
+                    "sellModel": "exclude",
+                    "merges": "include",
+                    "mergeRelicense": "bogus",
+                }
+            },
+        },
+    )
+    service = DummyService()
+    handler = make_handler(service)
+
+    await handler.get_relative_paths(
+        make_request({"search": "cartoon", "use_active_filters": "true"})
+    )
+
+    _, _, _, kwargs = service.calls[0]
+    assert kwargs["credit_required"] is False
+    assert kwargs["license_permissions"] == {
+        "sellModel": "exclude",
+        "merges": "include",
+    }
+
+
+@pytest.mark.asyncio
+async def test_relative_paths_explicit_license_permissions_take_precedence():
+    ActiveFiltersStore.get_instance().set_filters(
+        "loras",
+        {
+            "activeFolder": None,
+            "recursiveSearch": True,
+            "filters": {"license": {"sellModel": "exclude"}},
+        },
+    )
+    service = DummyService()
+    handler = make_handler(service)
+
+    await handler.get_relative_paths(
+        make_request(
+            [
+                ("search", "cartoon"),
+                ("use_active_filters", "true"),
+                ("license_permission", "sellModel:include"),
+            ]
+        )
+    )
+
+    _, _, _, kwargs = service.calls[0]
+    assert kwargs["license_permissions"] == {"sellModel": "include"}

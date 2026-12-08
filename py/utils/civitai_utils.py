@@ -349,6 +349,33 @@ _COMMERCIAL_FLAG_VALUES: tuple[tuple[int, str], ...] = (
     (4, "Sell"),
 )
 
+# Permission bits exposed as license filters. Keys are the vocabulary shared by
+# the filter panel (``data-license``), the persisted filter snapshot and the
+# backend: the panel sends ``license_permission=<key>:<include|exclude>`` and
+# the service tests the matching bit(s) against ``license_flags``.
+#
+# ``genServices`` deliberately covers both CivitAI-hosted generation
+# (``RentCivit``) and third-party generation services (``Rent``), matching the
+# OR used by the license icons.
+LICENSE_PERMISSION_BITS: Dict[str, int] = {
+    "noCredit": 1 << 0,
+    "allowSelling": 1 << 1,
+    "genServices": (1 << 2) | (1 << 3),
+    "sellModel": 1 << 4,
+    "merges": 1 << 5,
+    "mergeRelicense": 1 << 6,
+}
+
+# The two original permissions keep their dedicated boolean query parameters
+# (``credit_required`` / ``allow_selling_generated_content``). These are the
+# finer-grained ones toggled from the collapsible "More permissions" group.
+ADVANCED_LICENSE_PERMISSION_KEYS: tuple[str, ...] = (
+    "sellModel",
+    "genServices",
+    "merges",
+    "mergeRelicense",
+)
+
 
 def decode_license_flags(flags: Any) -> Dict[str, Any]:
     """Decode a cached license bitfield back into a CivitAI license payload.
@@ -502,6 +529,8 @@ def build_civitai_media_url(
 
 
 __all__ = [
+    "ADVANCED_LICENSE_PERMISSION_KEYS",
+    "LICENSE_PERMISSION_BITS",
     "build_civitai_image_page_url",
     "build_civitai_media_url",
     "build_license_flags",

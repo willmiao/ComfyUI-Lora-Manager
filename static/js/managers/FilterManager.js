@@ -3,7 +3,7 @@ import { showToast, updatePanelPositions } from '../utils/uiHelpers.js';
 import { getModelApiClient } from '../api/modelApiFactory.js';
 import { getApiEndpoints } from '../api/apiConfig.js';
 import { removeStorageItem, setStorageItem, getStorageItem } from '../utils/storageHelpers.js';
-import { MODEL_TYPE_DISPLAY_NAMES } from '../utils/constants.js';
+import { MODEL_TYPE_DISPLAY_NAMES, ADVANCED_LICENSE_FILTER_KEYS } from '../utils/constants.js';
 import { translate } from '../utils/i18nHelpers.js';
 import { formatCount, formatCountTitle } from '../utils/formatters.js';
 import { FilterPresetManager, EMPTY_WILDCARD_MARKER } from './FilterPresetManager.js';
@@ -11,6 +11,11 @@ import { FilterPresetManager, EMPTY_WILDCARD_MARKER } from './FilterPresetManage
 // LoRA availability statuses available on the recipes page. No statuses
 // selected (the default) means no filtering.
 const LORA_AVAILABILITY_STATUSES = ['ready', 'missing', 'deleted'];
+
+// Expanded/collapsed state of the collapsible "More permissions" group,
+// remembered across pages and reloads. The group holds the fine-grained
+// CivitAI permissions whose keys are shared with the API client.
+const LICENSE_ADVANCED_STORAGE_KEY = 'license_advanced_expanded';
 
 /**
  * Render a filter chip's label and its optional count.
@@ -395,6 +400,8 @@ export class FilterManager {
     }
 
     initializeLicenseFilters() {
+        this.initializeLicenseAdvancedGroup();
+
         const licenseTags = document.querySelectorAll('.license-tag');
         licenseTags.forEach(tag => {
             tag.addEventListener('click', async () => {
@@ -439,6 +446,7 @@ export class FilterManager {
                 }
 
                 this.updateActiveFiltersCount();
+                this.updateLicenseAdvancedState();
 
                 // Auto-apply filter when tag is clicked
                 await this.applyFilters(false);
@@ -447,6 +455,78 @@ export class FilterManager {
 
         // Update selections based on stored filters
         this.updateLicenseSelections();
+    }
+
+    /**
+     * Wire up the collapsible "More permissions" license group.
+     *
+     * The group holds the permissions that matter to a minority of users
+     * (selling models, generation services, merge terms), so it starts
+     * collapsed and only the user's last expand/collapse choice is persisted.
+     */
+    initializeLicenseAdvancedGroup() {
+        this.licenseMoreToggle = document.getElementById('licenseMoreToggle');
+        this.licenseAdvancedContainer = document.getElementById('licenseAdvancedTags');
+        this.licenseMoreCount = document.getElementById('licenseMoreCount');
+        if (!this.licenseMoreToggle || !this.licenseAdvancedContainer) {
+            return;
+        }
+
+        this.applyLicenseAdvancedExpandedState(
+            Boolean(getStorageItem(LICENSE_ADVANCED_STORAGE_KEY, false))
+        );
+
+        this.licenseMoreToggle.addEventListener('click', (event) => {
+            // Keep the click from bubbling to the panel's outside-click handler.
+            event.preventDefault();
+            event.stopPropagation();
+            this.applyLicenseAdvancedExpandedState(!this.licenseAdvancedExpanded);
+            setStorageItem(LICENSE_ADVANCED_STORAGE_KEY, this.licenseAdvancedExpanded);
+        });
+    }
+
+    applyLicenseAdvancedExpandedState(expanded) {
+        this.licenseAdvancedExpanded = Boolean(expanded);
+        if (this.licenseAdvancedContainer) {
+            this.licenseAdvancedContainer.hidden = !this.licenseAdvancedExpanded;
+        }
+        if (this.licenseMoreToggle) {
+            this.licenseMoreToggle.setAttribute(
+                'aria-expanded',
+                this.licenseAdvancedExpanded ? 'true' : 'false'
+            );
+            this.licenseMoreToggle.classList.toggle('expanded', this.licenseAdvancedExpanded);
+        }
+    }
+
+    /**
+     * Refresh the collapsed group's active count and, when asked, expand it.
+     *
+     * The count badge is what keeps a collapsed-but-active filter visible: the
+     * group may hide, but it must never filter the list invisibly.
+     *
+     * @param {{autoExpand?: boolean}} [options]
+     */
+    updateLicenseAdvancedState({ autoExpand = false } = {}) {
+        if (!this.licenseMoreToggle) {
+            return;
+        }
+
+        const activeCount = ADVANCED_LICENSE_FILTER_KEYS.reduce((count, key) => (
+            this.filters.license && this.filters.license[key] ? count + 1 : count
+        ), 0);
+
+        if (this.licenseMoreCount) {
+            this.licenseMoreCount.textContent = String(activeCount);
+            this.licenseMoreCount.hidden = activeCount === 0;
+        }
+        this.licenseMoreToggle.classList.toggle('has-active', activeCount > 0);
+
+        if (activeCount > 0 && autoExpand && !this.licenseAdvancedExpanded) {
+            // Restored filters or an applied preset can carry advanced
+            // permissions; show them instead of filtering behind a closed group.
+            this.applyLicenseAdvancedExpandedState(true);
+        }
     }
 
     updateLicenseSelections() {
@@ -471,6 +551,8 @@ export class FilterManager {
                     break;
             }
         });
+
+        this.updateLicenseAdvancedState({ autoExpand: true });
     }
 
     initializeLoraAvailabilityFilters() {

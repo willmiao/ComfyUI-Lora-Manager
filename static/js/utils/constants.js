@@ -95,6 +95,11 @@ export const BASE_MODELS_UPDATED_EVENT = 'lora-manager:base-models-updated';
 // Preview-drop handlers use it to ignore drags that did not come from the OS file system.
 export const MODEL_CARD_DRAG_MIME_TYPE = 'application/x-lora-manager-model-card';
 
+// Fine-grained CivitAI permissions shown in the collapsible "More permissions"
+// filter group. Keys match the filter tags' `data-license` values and the
+// backend's LICENSE_PERMISSION_BITS vocabulary.
+export const ADVANCED_LICENSE_FILTER_KEYS = ['sellModel', 'genServices', 'merges', 'mergeRelicense'];
+
 // Model sub-type display names (new canonical field: sub_type)
 export const MODEL_SUBTYPE_DISPLAY_NAMES = {
     // LoRA sub-types

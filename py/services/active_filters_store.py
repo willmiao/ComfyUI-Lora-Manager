@@ -16,6 +16,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, Optional
 
+from ..utils.civitai_utils import ADVANCED_LICENSE_PERMISSION_KEYS
+
 logger = logging.getLogger(__name__)
 
 # Keys copied from the manager page's persisted filter snapshot.
@@ -130,6 +132,14 @@ def active_filters_to_query_kwargs(payload: Optional[Dict[str, Any]]) -> Dict[st
                 kwargs["allow_selling_generated_content"] = True
             elif allow_selling == "exclude":
                 kwargs["allow_selling_generated_content"] = False
+
+            advanced = {
+                key: license_filter[key]
+                for key in ADVANCED_LICENSE_PERMISSION_KEYS
+                if license_filter.get(key) in ("include", "exclude")
+            }
+            if advanced:
+                kwargs["license_permissions"] = advanced
 
     kwargs["recursive"] = recursive
     return kwargs

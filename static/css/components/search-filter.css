@@ -236,6 +236,71 @@
     gap: 6px;
 }
 
+/* Collapsible "More permissions" group. The group starts collapsed because
+   these permissions matter to a minority of users, but a badge keeps active
+   filters visible even while the group is closed. */
+.filter-more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 2px 4px;
+    border: none;
+    background: none;
+    color: var(--text-color);
+    opacity: 0.75;
+    font-size: 13px;
+    cursor: pointer;
+    transition: var(--transition-base);
+}
+
+.filter-more-toggle:hover,
+.filter-more-toggle:focus-visible {
+    opacity: 1;
+    color: var(--lora-accent);
+}
+
+.filter-more-toggle:focus-visible {
+    outline: 2px solid var(--lora-accent);
+    outline-offset: 2px;
+    border-radius: var(--border-radius-sm);
+}
+
+.filter-more-toggle.has-active {
+    opacity: 1;
+    color: var(--lora-accent);
+}
+
+.filter-more-toggle i {
+    font-size: 10px;
+    transition: transform 0.2s ease;
+}
+
+.filter-more-toggle.expanded i {
+    transform: rotate(180deg);
+}
+
+.filter-more-count {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background-color: var(--lora-accent);
+    color: var(--text-on-accent);
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+}
+
+/* Author rules beat the UA `[hidden]` rule, so the flex layouts must opt out. */
+.filter-more-count[hidden],
+.filter-tags-advanced[hidden] {
+    display: none;
+}
+
+.filter-tags-advanced {
+    margin-top: 8px;
+}
+
 .filter-tag {
     padding: 4px 10px;
     border-radius: var(--border-radius-sm);

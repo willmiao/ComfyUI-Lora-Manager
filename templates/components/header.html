@@ -392,6 +392,25 @@
         {{ t('header.filter.allowSellingGeneratedContent') }}
       </div>
     </div>
+    <button type="button" class="filter-more-toggle" id="licenseMoreToggle" aria-expanded="false" aria-controls="licenseAdvancedTags">
+      <span class="filter-more-label">{{ t('header.filter.morePermissions') }}</span>
+      <span class="filter-more-count" id="licenseMoreCount" hidden></span>
+      <i class="fas fa-chevron-down" aria-hidden="true"></i>
+    </button>
+    <div class="filter-tags filter-tags-advanced" id="licenseAdvancedTags" hidden>
+      <div class="filter-tag license-tag" data-license="sellModel" title="{{ t('header.filter.sellModelTooltip') }}">
+        {{ t('header.filter.sellModel') }}
+      </div>
+      <div class="filter-tag license-tag" data-license="genServices" title="{{ t('header.filter.generationServicesTooltip') }}">
+        {{ t('header.filter.generationServices') }}
+      </div>
+      <div class="filter-tag license-tag" data-license="merges" title="{{ t('header.filter.createMergesTooltip') }}">
+        {{ t('header.filter.createMerges') }}
+      </div>
+      <div class="filter-tag license-tag" data-license="mergeRelicense" title="{{ t('header.filter.mergeRelicenseTooltip') }}">
+        {{ t('header.filter.mergeRelicense') }}
+      </div>
+    </div>
   </div>
   {% endif %}
   <div class="filter-actions">

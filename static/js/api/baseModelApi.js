@@ -17,6 +17,7 @@ import { sidebarManager } from '../components/SidebarManager.js';
 // not use BaseModelApiClient (e.g. recipes) can reuse them without pulling
 // this module's import cycle (modelApiFactory -> loraApi -> baseModelApi).
 import { createScanEtaTracker, formatScanRemainingTime } from '../utils/scanEtaUtils.js';
+import { ADVANCED_LICENSE_FILTER_KEYS } from '../utils/constants.js';
 export { createScanEtaTracker, formatScanRemainingTime };
 
 /**
@@ -1908,6 +1909,15 @@ export class BaseModelApiClient {
                         params.append('allow_selling_generated_content', 'false');
                     }
                 }
+
+                // Fine-grained permissions from the collapsible group; the
+                // backend reads repeated `<key>:<include|exclude>` values.
+                ADVANCED_LICENSE_FILTER_KEYS.forEach((key) => {
+                    const state = licenseFilters[key];
+                    if (state === 'include' || state === 'exclude') {
+                        params.append('license_permission', `${key}:${state}`);
+                    }
+                });
             }
 
             if (pageState.filters.modelTypes && pageState.filters.modelTypes.length > 0) {

@@ -126,3 +126,34 @@ def test_mapping_license_exclude_variants():
 
     assert kwargs["credit_required"] is True
     assert kwargs["allow_selling_generated_content"] is True
+
+
+def test_mapping_advanced_license_permissions():
+    kwargs = active_filters_to_query_kwargs(
+        {
+            "filters": {
+                "license": {
+                    "noCredit": "include",
+                    "sellModel": "include",
+                    "genServices": "exclude",
+                    "merges": "include",
+                    "mergeRelicense": "bogus",
+                },
+            },
+        }
+    )
+
+    assert kwargs["credit_required"] is False
+    assert kwargs["license_permissions"] == {
+        "sellModel": "include",
+        "genServices": "exclude",
+        "merges": "include",
+    }
+
+
+def test_mapping_advanced_license_permissions_absent():
+    kwargs = active_filters_to_query_kwargs(
+        {"filters": {"license": {"sellModel": "none"}}}
+    )
+
+    assert "license_permissions" not in kwargs
