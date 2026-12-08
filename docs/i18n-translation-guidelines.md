@@ -423,6 +423,19 @@ Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
 > 9 locales in the same pass (renderings in §2, "Duplicates manager"). No
 > `[TODO: Translate]` placeholder remains.
 
+> **Status (2026-12, license permission filters):** the filter panel's License section gained
+> a collapsible "More Permissions" group for four fine-grained CivitAI permissions, adding 9
+> keys (`header.filter.morePermissions`, `.sellModel`, `.sellModelTooltip`,
+> `.generationServices`, `.generationServicesTooltip`, `.createMerges`,
+> `.createMergesTooltip`, `.mergeRelicense`, `.mergeRelicenseTooltip`). Renderings reuse each
+> locale's existing `modals.model.license.*` vocabulary: Verkauf / vente / venta / продажа /
+> 販売 / 판매 / 出售 / מכירה for selling, Generierungsdienste / services de génération /
+> servicios de generación / сервисы генерации / 生成サービス / 생성 서비스 / 生成服务 /
+> שירותי יצירה for generation services, Zusammenführungen / fusions / fusiones /
+> объединения / マージ / 병합 / 合并 / מיזוגים for merges, and Berechtigungen / autorisations /
+> permisos / права / 権限 / 권한 / 权限 · 授權 / הרשאות for permissions. All 9 locales are
+> translated, so no `[TODO: Translate]` placeholder remains.
+
 ---
 
 ## 1. Hard rules (do not violate)
