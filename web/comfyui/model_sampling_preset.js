@@ -25,6 +25,11 @@ const INSTALLED_FIELDS = new Set(["sampler", "scheduler"]);
 const PRESETS_URL = "/api/lm/checkpoints/sampling-presets";
 const OVERRIDES_URL = "/api/lm/checkpoints/sampling-presets/overrides";
 const OVERRIDE_SAVE_DELAY_MS = 600;
+const STATUS_WIDGET_NAME = "lm_sampling_status";
+const STATUS_MARGIN = 15;
+const STATUS_LINE_HEIGHT = 15;
+const STATUS_MAX_LINES = 3;
+const STATUS_FONT = "12px sans-serif";
 const STATUS_FLASH_MS = 2400;
 
 function showMessage(severity, detail) {
@@ -137,7 +142,133 @@ function renderStatus(node) {
   const text = lines.filter(Boolean).join(" · ");
   if (widget.value === text) return;
   widget.value = text;
+  updateStatusRowHeight(node, text);
+  widget.triggerDraw?.();
   node.setDirtyCanvas?.(true, true);
+}
+
+/** Resolve a theme token to a canvas colour without hard-coding one. */
+let resolvedThemeColor = { value: "", at: 0 };
+
+function themeColor(variable) {
+  const now = Date.now();
+  if (resolvedThemeColor.value && now - resolvedThemeColor.at < 5000) {
+    return resolvedThemeColor.value;
+  }
+  let value = "";
+  try {
+    const probe = document.createElement("span");
+    probe.style.display = "none";
+    probe.style.color = `var(${variable})`;
+    document.body.appendChild(probe);
+    value = getComputedStyle(probe).color || "";
+    probe.remove();
+  } catch {
+    value = "";
+  }
+  resolvedThemeColor = { value, at: now };
+  return value;
+}
+
+let statusMeasureContext = null;
+
+function statusTextWidth(text) {
+  if (statusMeasureContext === null) {
+    try {
+      statusMeasureContext = document.createElement("canvas").getContext("2d");
+    } catch {
+      statusMeasureContext = false;
+    }
+    if (statusMeasureContext) statusMeasureContext.font = STATUS_FONT;
+  }
+  if (!statusMeasureContext) return text.length * 6.2;
+  return statusMeasureContext.measureText(text).width;
+}
+
+function endEllipsis(text, maxWidth) {
+  if (statusTextWidth(text) <= maxWidth) return text;
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (statusTextWidth(`${text.slice(0, mid)}…`) <= maxWidth) low = mid;
+    else high = mid - 1;
+  }
+  return `${text.slice(0, low)}…`;
+}
+
+/** Wrap the status to the widget content width, capped at STATUS_MAX_LINES. */
+function statusLines(text, width) {
+  const maxWidth = Math.max(0, width - STATUS_MARGIN * 2);
+  if (!text || maxWidth <= 0) return [];
+  const lines = [];
+  let current = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (statusTextWidth(candidate) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current) {
+      lines.push(current);
+      current = "";
+    }
+    if (statusTextWidth(word) > maxWidth) {
+      lines.push(endEllipsis(word, maxWidth));
+    } else {
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  if (lines.length > STATUS_MAX_LINES) {
+    const tail = lines.slice(STATUS_MAX_LINES - 1).join(" ");
+    lines.length = STATUS_MAX_LINES - 1;
+    lines.push(endEllipsis(tail, maxWidth));
+  }
+  return lines;
+}
+
+function statusRowHeight(text, width) {
+  const lines = statusLines(text, width);
+  return lines.length ? lines.length * STATUS_LINE_HEIGHT + 4 : 0;
+}
+
+function updateStatusRowHeight(node, text) {
+  const width = node.__lmSamplingStatusWidget?.width || node.size?.[0] || 300;
+  const next = statusRowHeight(text, width);
+  const previous = node.__lmStatusRowHeight || 0;
+  if (next === previous) return;
+  node.__lmStatusRowHeight = next;
+  if (!node.size) return;
+  const delta = next - previous;
+  const natural = node.computeSize?.()[1] ?? 0;
+  const target = Math.max(node.size[1] + delta, natural);
+  if (Math.abs(target - node.size[1]) > 0.5) {
+    node.setSize?.([node.size[0], target]);
+    node.graph?.setDirtyCanvas?.(false, true);
+  }
+}
+
+/** Draw the status line inside its widget row (canvas and Vue node renderers). */
+function drawStatusText(ctx, text, width, y) {
+  const lines = statusLines(text, width);
+  if (!lines.length) return;
+  ctx.save();
+  ctx.font = STATUS_FONT;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle =
+    themeColor("--lm-fg-muted") ||
+    globalThis.LiteGraph?.WIDGET_SECONDARY_TEXT_COLOR ||
+    ctx.fillStyle;
+  lines.forEach((line, index) => {
+    ctx.fillText(
+      line,
+      STATUS_MARGIN,
+      y + 2 + STATUS_LINE_HEIGHT * (index + 0.5),
+    );
+  });
+  ctx.restore();
 }
 
 function setStatusLines(node, lines) {
@@ -237,7 +368,9 @@ export async function applySelectedPreset(node) {
         const picked = useInstalledValue(widget, raw);
         values[field] = picked.value;
         if (picked.substituted) {
-          status.push(substitutionMessage(field, picked.substituted, picked.value));
+          status.push(
+            `⚠ ${substitutionMessage(field, picked.substituted, picked.value)}`,
+          );
         }
       }
       setWidgetValues(node, values, { partial: true });
@@ -603,11 +736,20 @@ function setupSamplingNode(node) {
   node.__lmSamplingSaveButton = saveButton;
   updateActionButton(node);
 
-  const statusWidget = node.addWidget("text", "", "", () => {}, {
-    serialize: false,
-  });
+  const statusWidget = node.addWidget(
+    "text",
+    STATUS_WIDGET_NAME,
+    "",
+    () => {},
+    { serialize: false },
+  );
   statusWidget.serialize = false;
-  statusWidget.disabled = true;
+  statusWidget.onClick = () => {};
+  statusWidget.draw = function (ctx, _node, width, y) {
+    drawStatusText(ctx, this.value, width, y);
+  };
+  statusWidget.computeSize = (width) => [width, node.__lmStatusRowHeight || 0];
+  node.__lmStatusRowHeight = 0;
   node.__lmSamplingStatusWidget = statusWidget;
 
   const onRemoved = node.onRemoved;

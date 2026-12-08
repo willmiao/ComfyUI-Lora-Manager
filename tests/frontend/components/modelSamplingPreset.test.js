@@ -287,6 +287,7 @@ describe('model sampling preset frontend', () => {
     const status = sampling.__lmSamplingStatusWidget.value;
     expect(status).toContain('multistep/res_3m');
     expect(status).toContain('not installed');
+    expect(status.startsWith('⚠')).toBe(true);
     sampling.onRemoved();
   });
 
