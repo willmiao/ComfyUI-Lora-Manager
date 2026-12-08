@@ -109,7 +109,7 @@ LoRA models do not have a `model_type` field in metadata.json. The type is infer
 | Field | Type | Required | Auto-Updated | Description |
 |-------|------|----------|--------------|-------------|
 | `model_type` | string | ❌ No (default: `"checkpoint"`) | ❌ No | Model type: `"checkpoint"`, `"diffusion_model"` |
-| `sampling_presets` | object | ❌ No (default: `{}`) | ❌ No | User sampling presets. `custom` contains `steps`, `cfg`, `sampler`, and `scheduler`; recommended presets are inferred from example images and are not persisted. |
+| `sampling_presets` | object | ❌ No (default: `{}`) | ❌ No | User sampling presets. `custom` contains `steps`, `cfg`, `sampler`, and `scheduler`; `overrides` stores per-field changes to the recommended preset, which is otherwise inferred from example images and not persisted. |
 
 **`sampling_presets` structure:**
 
@@ -120,6 +120,9 @@ LoRA models do not have a `model_type` field in metadata.json. The type is infer
     "cfg": 4.5,
     "sampler": "dpmpp_2m",
     "scheduler": "karras"
+  },
+  "overrides": {
+    "steps": 12
   }
 }
 ```
@@ -376,6 +379,7 @@ These fields can be edited by users at any time through the Lora Manager UI or b
 - `civitai.customImages` — Custom example images
 - `usage_tips` — Usage recommendations (LoRA only)
 - `sampling_presets.custom` — Custom sampling parameters (Checkpoint and diffusion models)
+- `sampling_presets.overrides` — Per-field changes layered on top of the inferred recommended preset
 
 ---
 

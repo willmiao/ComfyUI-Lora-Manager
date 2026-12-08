@@ -135,3 +135,22 @@ def test_dynamic_preset_declares_execution_invalidation():
 
 def test_sampler_and_scheduler_outputs_accept_widget_inputs():
     assert ModelSamplingPresetLM.RETURN_TYPES == ("INT", "FLOAT", "*", "*")
+
+
+def test_uninstalled_widget_values_fall_back_to_the_first_installed(dynamic_model, monkeypatch):
+    monkeypatch.setattr(SamplingPresetService, "get_presets_for_file", incomplete_presets)
+    events = []
+    monkeypatch.setattr(
+        ModelSamplingPresetLM,
+        "_send_update",
+        staticmethod(lambda node_id, **payload: events.append((node_id, payload))),
+    )
+
+    result = ModelSamplingPresetLM().get_sampling_params(
+        object(), "recommended", 20, 7.0, "bogus_widget_sampler", "bogus_scheduler", id="7"
+    )
+
+    assert result == (8, 7.0, "euler", "normal")
+    warnings = events[0][1]["warnings"]
+    assert any("Sampler" in warning and "not installed" in warning for warning in warnings)
+    assert any("Scheduler" in warning and "not installed" in warning for warning in warnings)

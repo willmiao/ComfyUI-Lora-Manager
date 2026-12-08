@@ -26,8 +26,8 @@ vi.mock(UTILS_MODULE, () => ({
   getWidgetByName: vi.fn((node, name) => node.widgets?.find((widget) => widget.name === name) || null),
 }));
 
-function widget(name, value) {
-  return { name, value, callback: null };
+function widget(name, value, options = {}) {
+  return { name, value, callback: null, options };
 }
 
 function makeGraph() {
@@ -45,8 +45,8 @@ function makeGraph() {
       widget('preset', 'recommended'),
       widget('steps', 20),
       widget('cfg', 7),
-      widget('sampler_name', 'euler'),
-      widget('scheduler', 'normal'),
+      widget('sampler_name', 'euler', { values: ['euler', 'er_sde', 'dpmpp_2m'] }),
+      widget('scheduler', 'normal', { values: ['normal', 'beta'] }),
     ],
     addWidget: vi.fn(() => ({ serialize: true })),
     setDirtyCanvas: vi.fn(),
@@ -136,6 +136,7 @@ describe('model sampling preset frontend', () => {
     function NodeType() {}
     extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
     NodeType.prototype.onNodeCreated.call(sampling);
+    sampling.widgets.find((item) => item.name === 'preset').value = 'custom';
     const saveCallback = sampling.addWidget.mock.calls[0][3];
     let resolveRequest;
     api.fetchApi.mockReturnValue(new Promise((resolve) => { resolveRequest = resolve; }));
@@ -159,6 +160,7 @@ describe('model sampling preset frontend', () => {
     function NodeType() {}
     extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
     NodeType.prototype.onNodeCreated.call(sampling);
+    sampling.widgets.find((item) => item.name === 'preset').value = 'custom';
     const saveCallback = sampling.addWidget.mock.calls[0][3];
     api.fetchApi.mockResolvedValue({
       ok: false,
@@ -198,21 +200,124 @@ describe('model sampling preset frontend', () => {
     sampling.onRemoved();
   });
 
-  it('switches to Manual when the user edits a preset-filled value', () => {
+  it('stores a recommended edit as an override instead of switching preset mode', async () => {
+    vi.useFakeTimers();
     const { sampling } = makeGraph();
     function NodeType() {}
     extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
     NodeType.prototype.onNodeCreated.call(sampling);
+    api.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        recommended: { overrides: { steps: 25 } },
+        custom: null,
+      }),
+    });
 
     const steps = sampling.widgets.find((item) => item.name === 'steps');
     steps.callback(25);
+    const cfg = sampling.widgets.find((item) => item.name === 'cfg');
+    cfg.callback(2.5);
+    expect(sampling.widgets.find((item) => item.name === 'preset').value).toBe('recommended');
 
-    expect(sampling.widgets.find((item) => item.name === 'preset').value).toBe('manual');
-    expect(sampling.addWidget).toHaveBeenCalledWith(
-      'button',
-      'Save as Custom Preset',
-      null,
-      expect.any(Function),
+    await vi.advanceTimersByTimeAsync(600);
+
+    const [url, options] = api.fetchApi.mock.calls[0];
+    expect(url).toBe('/api/lm/checkpoints/sampling-presets/overrides');
+    expect(options.method).toBe('PUT');
+    expect(JSON.parse(options.body)).toEqual({
+      name: 'folder/model.safetensors',
+      overrides: { steps: 25, cfg: 2.5 },
+    });
+    expect(sampling.__lmSamplingOverrides).toEqual({ steps: 25, cfg: 2.5 });
+    expect(sampling.__lmSamplingSaveButton.label).toBe('✓ Updated');
+    expect(sampling.__lmSamplingSaveButton.disabled).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(sampling.__lmSamplingSaveButton.label).toBe('Restore recommended');
+    expect(sampling.__lmSamplingSaveButton.disabled).toBe(false);
+    sampling.onRemoved();
+    vi.useRealTimers();
+  });
+
+  it('keeps the widget values and reports a model without a recommendation', async () => {
+    const { sampling } = makeGraph();
+    function NodeType() {}
+    extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
+    NodeType.prototype.onNodeCreated.call(sampling);
+    api.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        recommended: { values: {}, overrides: {} },
+        custom: null,
+      }),
+    });
+
+    await applySelectedPreset(sampling);
+
+    expect(sampling.widgets.find((item) => item.name === 'steps').value).toBe(20);
+    expect(sampling.__lmSamplingStatusWidget.value).toContain(
+      'No recommended sampling preset',
     );
+    sampling.onRemoved();
+  });
+
+  it('never writes an uninstalled sampler into the widget', async () => {
+    const { sampling } = makeGraph();
+    function NodeType() {}
+    extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
+    NodeType.prototype.onNodeCreated.call(sampling);
+    api.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        recommended: {
+          values: { steps: 8, sampler: 'multistep/res_3m', scheduler: 'res_3m' },
+        },
+        custom: null,
+      }),
+    });
+
+    await applySelectedPreset(sampling);
+
+    expect(sampling.widgets.find((item) => item.name === 'sampler_name').value).toBe('euler');
+    expect(sampling.widgets.find((item) => item.name === 'scheduler').value).toBe('normal');
+    const status = sampling.__lmSamplingStatusWidget.value;
+    expect(status).toContain('multistep/res_3m');
+    expect(status).toContain('not installed');
+    sampling.onRemoved();
+  });
+
+  it('offers Restore recommended while overrides exist', async () => {
+    const { sampling } = makeGraph();
+    function NodeType() {}
+    extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
+    NodeType.prototype.onNodeCreated.call(sampling);
+    api.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        recommended: {
+          values: { steps: 25, cfg: 1, sampler: 'euler', scheduler: 'normal' },
+          overrides: { steps: 25 },
+        },
+        custom: null,
+      }),
+    });
+
+    await applySelectedPreset(sampling);
+    const button = sampling.__lmSamplingSaveButton;
+    expect(button.label).toBe('Restore recommended');
+    expect(button.disabled).toBe(false);
+
+    const saveCallback = sampling.addWidget.mock.calls[0][3];
+    saveCallback();
+    await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledTimes(2));
+    const [url, options] = api.fetchApi.mock.calls[1];
+    expect(url).toBe('/api/lm/checkpoints/sampling-presets/overrides');
+    expect(JSON.parse(options.body)).toMatchObject({ reset: true });
+    sampling.onRemoved();
   });
 });

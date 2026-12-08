@@ -11,6 +11,7 @@ const DEFAULT_CUSTOM = {
     scheduler: 'normal',
 };
 const FIELDS = ['steps', 'cfg', 'sampler', 'scheduler'];
+const NUMERIC_FIELDS = new Set(['steps', 'cfg']);
 const SAMPLER_OPTIONS = [
     'euler', 'euler_cfg_pp', 'euler_ancestral', 'euler_ancestral_cfg_pp',
     'heun', 'heunpp2', 'exp_heun_2_x0', 'exp_heun_2_x0_sde', 'dpm_2',
@@ -27,9 +28,50 @@ const SCHEDULER_OPTIONS = [
     'simple', 'sgm_uniform', 'karras', 'exponential', 'ddim_uniform', 'beta',
     'normal', 'linear_quadratic', 'kl_optimal',
 ];
+const OPTIONS_ENDPOINT = '/api/lm/checkpoints/sampling-preset-options';
+const OVERRIDES_ENDPOINT = '/api/lm/checkpoints/sampling-presets/overrides';
+
+/** Installed sampler/scheduler names; falls back to ComfyUI's stock lists. */
+let installedOptionsPromise = null;
+
+function loadInstalledOptions() {
+    if (!installedOptionsPromise) {
+        installedOptionsPromise = (async () => {
+            try {
+                const response = await fetch(OPTIONS_ENDPOINT);
+                const data = await response.json();
+                if (response.ok && data?.success !== false) {
+                    const samplers = Array.isArray(data.samplers) ? data.samplers : [];
+                    const schedulers = Array.isArray(data.schedulers) ? data.schedulers : [];
+                    if (samplers.length || schedulers.length) {
+                        return {
+                            samplers: samplers.length ? samplers : SAMPLER_OPTIONS,
+                            schedulers: schedulers.length ? schedulers : SCHEDULER_OPTIONS,
+                        };
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load installed sampling options:', error);
+            }
+            return { samplers: SAMPLER_OPTIONS, schedulers: SCHEDULER_OPTIONS };
+        })();
+    }
+    return installedOptionsPromise;
+}
 
 function t(key, fallback, params = {}) {
     return translate(`modals.model.samplingPresets.${key}`, params, fallback);
+}
+
+function hasOverride(overrides, field) {
+    return Object.prototype.hasOwnProperty.call(overrides || {}, field);
+}
+
+function sameValue(field, left, right) {
+    if (NUMERIC_FIELDS.has(field)) {
+        return Number(left) === Number(right) && left !== '' && right !== '';
+    }
+    return String(left ?? '') === String(right ?? '');
 }
 
 function fieldMarkup(field) {
@@ -42,15 +84,22 @@ function fieldMarkup(field) {
     const numeric = field === 'steps' || field === 'cfg';
     const options = field === 'sampler' ? SAMPLER_OPTIONS : SCHEDULER_OPTIONS;
     const control = numeric
-        ? `<input type="number" data-sampling-field="${field}" class="is-hidden"
+        ? `<input type="number" data-sampling-field="${field}"
             ${field === 'steps' ? 'min="1" step="1"' : 'min="0" step="0.1"'}>`
-        : `<select data-sampling-field="${field}" class="is-hidden" aria-label="${escapeAttribute(labels[field])}">
+        : `<select data-sampling-field="${field}" aria-label="${escapeAttribute(labels[field])}">
             ${options.map((value) => `<option value="${value}">${value}</option>`).join('')}
         </select>`;
     return `
         <div class="sampling-preset-field">
-            <span class="sampling-preset-field-label">${labels[field]}</span>
-            <span class="sampling-preset-value" data-sampling-value="${field}">—</span>
+            <span class="sampling-preset-field-head">
+                <span class="sampling-preset-field-label">${labels[field]}</span>
+                <button type="button" class="sampling-presets-icon-btn sampling-preset-restore is-hidden"
+                    data-restore-field="${field}"
+                    title="${escapeAttribute(t('restoreField', 'Restore inferred value'))}"
+                    aria-label="${escapeAttribute(t('restoreField', 'Restore inferred value'))}">
+                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                </button>
+            </span>
             ${control}
         </div>`;
 }
@@ -76,6 +125,29 @@ function setFieldValue(control, value, dropdown = null) {
     }
 }
 
+function replaceSelectOptions(select, values) {
+    if (!select || select.tagName !== 'SELECT' || !values?.length) return;
+    const current = select.value;
+    const keepNonStandard = [...select.options]
+        .filter((option) => option.dataset.nonStandard)
+        .map((option) => option.value);
+    select.innerHTML = '';
+    for (const value of new Set([...values, ...keepNonStandard])) {
+        const option = select.ownerDocument.createElement('option');
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+    }
+    if (current && ![...select.options].some((option) => option.value === current)) {
+        const option = select.ownerDocument.createElement('option');
+        option.value = current;
+        option.textContent = current;
+        option.dataset.nonStandard = 'true';
+        select.appendChild(option);
+    }
+    select.value = current;
+}
+
 export function renderSamplingPresetSection() {
     return `
         <div class="info-item full-width sampling-presets-section">
@@ -86,6 +158,10 @@ export function renderSamplingPresetSection() {
                         <button type="button" data-preset-mode="recommended" aria-pressed="true">${t('recommended', 'Recommended')}</button>
                         <button type="button" data-preset-mode="custom" aria-pressed="false">${t('custom', 'Custom')}</button>
                     </div>
+                    <button type="button" class="sampling-presets-icon-btn is-hidden" data-sampling-restore
+                        title="${t('restoreAll', 'Restore inferred values')}" aria-label="${t('restoreAll', 'Restore inferred values')}">
+                        <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    </button>
                     <button type="button" class="sampling-presets-icon-btn" data-sampling-send
                         title="${t('send', 'Send Preset to Workflow')}" aria-label="${t('send', 'Send Preset to Workflow')}">
                         <i class="fas fa-paper-plane" aria-hidden="true"></i>
@@ -109,11 +185,12 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
     const saveButton = root.querySelector('[data-sampling-save]');
     const saveIcon = root.querySelector('[data-sampling-save-icon]');
     const sendButton = root.querySelector('[data-sampling-send]');
+    const restoreAllButton = root.querySelector('[data-sampling-restore]');
     const inputs = Object.fromEntries(
         FIELDS.map((field) => [field, root.querySelector(`[data-sampling-field="${field}"]`)]),
     );
-    const valueDisplays = Object.fromEntries(
-        FIELDS.map((field) => [field, root.querySelector(`[data-sampling-value="${field}"]`)]),
+    const restoreButtons = Object.fromEntries(
+        FIELDS.map((field) => [field, root.querySelector(`[data-restore-field="${field}"]`)]),
     );
     const dropdowns = Object.fromEntries(
         FIELDS
@@ -124,12 +201,15 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
     let selectedMode = 'recommended';
     let recommended = {
         values: {},
+        inferred: {},
+        overrides: {},
         status: 'no_metadata',
         example_count: 0,
         examples_with_metadata: 0,
     };
     let custom = model.sampling_presets?.custom || null;
     let customDraft = null;
+    let recommendedDraft = null;
     let dirty = false;
     let loading = false;
     let saving = false;
@@ -146,26 +226,58 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
         return customDraft;
     };
 
+    const recommendedValues = () => ({
+        ...(recommended.values || {}),
+        ...(recommendedDraft || {}),
+    });
+
     const selectedValues = () => (
-        selectedMode === 'recommended' ? recommended.values || {} : customValues()
+        selectedMode === 'recommended' ? recommendedValues() : customValues()
     );
+
+    const overrideCount = () => Object.keys(recommended.overrides || {}).length;
+
+    const pendingOverrideChanges = () => {
+        const values = recommendedValues();
+        const inferred = recommended.inferred || {};
+        const overrides = recommended.overrides || {};
+        const changes = {};
+        for (const field of FIELDS) {
+            const value = values[field];
+            if (value === undefined || value === null || value === '') {
+                if (hasOverride(overrides, field)) changes[field] = null;
+                continue;
+            }
+            if (sameValue(field, value, inferred[field])) {
+                if (hasOverride(overrides, field)) changes[field] = null;
+                continue;
+            }
+            if (!hasOverride(overrides, field) || !sameValue(field, value, overrides[field])) {
+                changes[field] = value;
+            }
+        }
+        return changes;
+    };
 
     const recommendedStatusText = () => {
         if (loadFailed) return t('loadFailed', 'Failed to load sampling presets');
         const count = recommended.examples_with_metadata || 0;
+        let text;
         if (recommended.status === 'available') {
-            return t('inferred', 'Inferred from sampling metadata in {count} example images', { count });
+            text = t('inferred', 'Inferred from sampling metadata in {count} example images', { count });
+        } else if (recommended.status === 'partial') {
+            text = t('inferredPartial', 'Partially inferred from {count} example images; some fields are unavailable', { count });
+        } else if (recommended.status === 'no_examples') {
+            text = t('noExamples', 'No example images are available for this model');
+        } else if (recommended.status === 'no_sampling_metadata') {
+            text = t('noSamplingMetadata', 'Example images do not contain sampling parameters');
+        } else {
+            text = t('noMetadata', 'No model metadata is available to infer a recommended preset');
         }
-        if (recommended.status === 'partial') {
-            return t('inferredPartial', 'Partially inferred from {count} example images; some fields are unavailable', { count });
+        if (overrideCount()) {
+            text = `${text} · ${t('editedFields', 'Edited fields: {count}', { count: overrideCount() })}`;
         }
-        if (recommended.status === 'no_examples') {
-            return t('noExamples', 'No example images are available for this model');
-        }
-        if (recommended.status === 'no_sampling_metadata') {
-            return t('noSamplingMetadata', 'Example images do not contain sampling parameters');
-        }
-        return t('noMetadata', 'No model metadata is available to infer a recommended preset');
+        return text;
     };
 
     const resetSaveFeedback = () => {
@@ -185,29 +297,56 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
         }, feedback === 'success' ? 1800 : 2500);
     };
 
+    const syncModelPresets = () => {
+        model.sampling_presets = {
+            ...(model.sampling_presets || {}),
+            overrides: recommended.overrides || {},
+        };
+        state.virtualScroller?.updateSingleItem?.(model.file_path, {
+            sampling_presets: model.sampling_presets,
+        });
+    };
+
     const render = () => {
         const isRecommended = selectedMode === 'recommended';
         const busy = loading || saving;
         const values = selectedValues();
+        const overrides = recommended.overrides || {};
+        const inferred = recommended.inferred || {};
+
         for (const button of modeButtons) {
             const active = button.dataset.presetMode === selectedMode;
             button.classList.toggle('is-active', active);
             button.setAttribute('aria-pressed', String(active));
         }
+
         for (const field of FIELDS) {
-            const value = values[field] ?? '—';
-            valueDisplays[field].textContent = value;
-            valueDisplays[field].title = String(value);
-            valueDisplays[field].classList.toggle('is-hidden', !isRecommended);
-            setFieldValue(inputs[field], values[field], dropdowns[field]);
+            // Leave the focused control alone so typing a decimal is not rewritten.
+            if (document.activeElement !== inputs[field]) {
+                setFieldValue(inputs[field], values[field], dropdowns[field]);
+            }
+            inputs[field].classList.remove('is-hidden');
+            dropdowns[field]?.element.classList.remove('is-hidden');
             if (dropdowns[field]) {
                 dropdowns[field].setDisabled(busy);
             } else {
                 inputs[field].disabled = busy;
             }
-            inputs[field].classList.toggle('is-hidden', isRecommended);
-            dropdowns[field]?.element.classList.toggle('is-hidden', isRecommended);
+
+            const overridden = isRecommended && hasOverride(overrides, field);
+            const restore = restoreButtons[field];
+            restore.classList.toggle('is-hidden', !overridden);
+            restore.disabled = busy;
+            if (overridden) {
+                const previous = inferred[field];
+                const label = previous === undefined || previous === null || previous === ''
+                    ? t('restoreField', 'Restore inferred value')
+                    : t('restoreFieldValue', 'Restore inferred value: {value}', { value: previous });
+                restore.title = label;
+                restore.setAttribute('aria-label', label);
+            }
         }
+
         source.textContent = isRecommended
             ? recommendedStatusText()
             : custom
@@ -216,21 +355,29 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
         source.dataset.status = isRecommended ? recommended.status : 'custom';
         source.title = source.textContent;
 
-        saveButton.disabled = busy || (!isRecommended && !dirty && Boolean(custom));
+        restoreAllButton.classList.toggle('is-hidden', !isRecommended || !overrideCount());
+        restoreAllButton.disabled = busy;
+
+        const recommendedDirty = isRecommended && Object.keys(pendingOverrideChanges()).length > 0;
+        saveButton.disabled = busy || (isRecommended ? !recommendedDirty : (!dirty && Boolean(custom)));
         let actionLabel;
         let actionIcon;
         if (saving) {
             actionLabel = t('saving', 'Saving...');
             actionIcon = 'fa-spinner fa-spin';
         } else if (saveFeedback === 'success') {
-            actionLabel = t('saved', 'Custom preset saved');
+            actionLabel = isRecommended
+                ? t('savedRecommended', 'Recommended settings saved')
+                : t('saved', 'Custom preset saved');
             actionIcon = 'fa-check';
         } else if (saveFeedback === 'error') {
-            actionLabel = t('saveFailed', 'Failed to save custom preset');
+            actionLabel = isRecommended
+                ? t('saveRecommendedFailed', 'Failed to save recommended settings')
+                : t('saveFailed', 'Failed to save custom preset');
             actionIcon = 'fa-triangle-exclamation';
         } else if (isRecommended) {
-            actionLabel = custom ? t('editCustom', 'Edit Custom') : t('create', 'Create Custom');
-            actionIcon = 'fa-pencil-alt';
+            actionLabel = t('saveRecommended', 'Save recommended settings');
+            actionIcon = 'fa-save';
         } else {
             actionLabel = custom ? t('update', 'Update') : t('saveCustom', 'Save');
             actionIcon = 'fa-save';
@@ -264,8 +411,11 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
             }
             if (!root.isConnected) return;
             recommended = data.recommended || recommended;
+            recommended.inferred = recommended.inferred || { ...recommended.values };
+            recommended.overrides = recommended.overrides || {};
             custom = data.custom || null;
             customDraft = null;
+            recommendedDraft = null;
             dirty = false;
         } catch (error) {
             console.error('Failed to load sampling presets:', error);
@@ -277,40 +427,18 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
         }
     };
 
-    for (const button of modeButtons) {
-        button.addEventListener('click', () => {
-            selectedMode = button.dataset.presetMode;
-            dirty = false;
-            customDraft = null;
-            resetSaveFeedback();
-            render();
-        });
-    }
-
-    for (const field of FIELDS) {
-        const eventName = field === 'steps' || field === 'cfg' ? 'input' : 'change';
-        inputs[field].addEventListener(eventName, () => {
-            const values = { ...customValues() };
-            values[field] = field === 'steps' || field === 'cfg'
-                ? Number(inputs[field].value)
-                : inputs[field].value;
-            customDraft = values;
-            dirty = true;
-            resetSaveFeedback();
-            saveButton.disabled = false;
-        });
-    }
-
-    saveButton.addEventListener('click', async () => {
-        if (selectedMode === 'recommended') {
-            selectedMode = 'custom';
-            customDraft = { ...DEFAULT_CUSTOM, ...(recommended.values || {}), ...(custom || {}) };
-            dirty = !custom;
-            resetSaveFeedback();
-            render();
-            return;
+    const applyInstalledOptions = async () => {
+        const options = await loadInstalledOptions();
+        for (const field of FIELDS) {
+            const select = inputs[field];
+            if (select?.tagName !== 'SELECT') continue;
+            replaceSelectOptions(select, field === 'sampler' ? options.samplers : options.schedulers);
+            dropdowns[field]?.refresh?.();
         }
+        if (!destroyed && root.isConnected) render();
+    };
 
+    const saveCustom = async () => {
         const preset = { ...customValues() };
         resetSaveFeedback();
         saving = true;
@@ -344,6 +472,97 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
             saving = false;
             if (!destroyed && root.isConnected) render();
         }
+    };
+
+    const saveOverrides = async (changes, { reset = false } = {}) => {
+        if (saving) return;
+        if (!reset && (!changes || Object.keys(changes).length === 0)) return;
+        resetSaveFeedback();
+        saving = true;
+        render();
+        try {
+            const response = await fetch(OVERRIDES_ENDPOINT, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    file_path: model.file_path,
+                    ...(reset ? { reset: true } : { overrides: changes }),
+                }),
+            });
+            const data = await response.json();
+            if (!response.ok || data.success === false) {
+                throw new Error(data.error || t('saveRecommendedFailed', 'Failed to save recommended settings'));
+            }
+            recommended = data.recommended || recommended;
+            recommended.inferred = recommended.inferred || {};
+            recommended.overrides = recommended.overrides || {};
+            recommendedDraft = null;
+            dirty = false;
+            syncModelPresets();
+            showSaveFeedback('success');
+        } catch (error) {
+            console.error('Failed to save recommended sampling settings:', error);
+            showSaveFeedback('error');
+            showToast(
+                'modals.model.samplingPresets.saveRecommendedFailed',
+                {},
+                'error',
+                'Failed to save recommended settings',
+            );
+        } finally {
+            saving = false;
+            if (!destroyed && root.isConnected) render();
+        }
+    };
+
+    for (const button of modeButtons) {
+        button.addEventListener('click', () => {
+            selectedMode = button.dataset.presetMode;
+            dirty = false;
+            customDraft = null;
+            recommendedDraft = null;
+            resetSaveFeedback();
+            render();
+        });
+    }
+
+    for (const field of FIELDS) {
+        const eventName = NUMERIC_FIELDS.has(field) ? 'input' : 'change';
+        inputs[field].addEventListener(eventName, () => {
+            const value = NUMERIC_FIELDS.has(field)
+                ? Number(inputs[field].value)
+                : inputs[field].value;
+            if (selectedMode === 'recommended') {
+                recommendedDraft = { ...(recommendedDraft || {}), [field]: value };
+            } else {
+                const values = { ...customValues() };
+                values[field] = value;
+                customDraft = values;
+            }
+            dirty = true;
+            resetSaveFeedback();
+            render();
+        });
+    }
+
+    for (const field of FIELDS) {
+        restoreButtons[field].addEventListener('click', () => {
+            if (saving) return;
+            void saveOverrides({ [field]: null });
+        });
+    }
+
+    restoreAllButton.addEventListener('click', () => {
+        if (saving) return;
+        void saveOverrides(null, { reset: true });
+    });
+
+    saveButton.addEventListener('click', () => {
+        if (selectedMode === 'recommended') {
+            void saveOverrides(pendingOverrideChanges());
+            return;
+        }
+        void saveCustom();
     });
 
     sendButton.addEventListener('click', async () => {
@@ -351,6 +570,7 @@ export function setupSamplingPresetSection(model, { modalId = 'modelModal' } = {
     });
 
     render();
+    void applyInstalledOptions();
     void load();
     return {
         load,

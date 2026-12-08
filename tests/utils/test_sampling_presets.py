@@ -6,8 +6,11 @@ from py.utils.models import CheckpointMetadata, LoraMetadata
 from py.utils.sampling_presets import (
     infer_recommended_preset,
     map_sampler_name,
+    merge_preset_values,
     read_custom_preset,
+    read_overrides,
     validate_custom_preset,
+    validate_overrides,
 )
 
 
@@ -136,3 +139,40 @@ def test_checkpoint_fields_do_not_reuse_lora_known_field_cache():
     metadata = CheckpointMetadata.from_dict(payload)
 
     assert metadata.to_dict()["sampling_presets"] == payload["sampling_presets"]
+
+
+def test_overrides_accept_partial_fields_and_canonicalize_names():
+    assert validate_overrides({
+        "steps": "8",
+        "sampler": "DPM++ 2M",
+        "scheduler": "SGM Uniform",
+    }) == {"steps": 8, "sampler": "dpmpp_2m", "scheduler": "sgm_uniform"}
+
+
+def test_overrides_treat_none_as_removal_and_ignore_it():
+    assert validate_overrides({"steps": None}) == {}
+    assert validate_overrides({}) == {}
+
+
+@pytest.mark.parametrize("value", [{"unknown": 1}, {"steps": 0}, {"cfg": -1}, {"sampler": ""}])
+def test_overrides_reject_invalid_payloads(value):
+    with pytest.raises(ValueError):
+        validate_overrides(value)
+
+
+def test_overrides_must_be_an_object():
+    with pytest.raises(ValueError):
+        validate_overrides([("steps", 8)])
+
+
+def test_read_overrides_tolerates_missing_or_invalid_sidecar_data():
+    assert read_overrides({}) == {}
+    assert read_overrides({"sampling_presets": {"overrides": {"steps": -1}}}) == {}
+    assert read_overrides({"sampling_presets": {"overrides": {"cfg": 4.5}}}) == {"cfg": 4.5}
+
+
+def test_merge_preset_values_lets_overrides_win_per_field():
+    assert merge_preset_values(
+        {"steps": 20, "cfg": 4.5, "sampler": "euler"},
+        {"steps": 30, "scheduler": "beta"},
+    ) == {"steps": 30, "cfg": 4.5, "sampler": "euler", "scheduler": "beta"}

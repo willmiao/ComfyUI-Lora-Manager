@@ -156,3 +156,71 @@ async def test_cache_projection_only_includes_nonempty_presets(model):
     metadata["sampling_presets"] = {"custom": custom}
     entry = scanner._build_cache_entry(metadata)
     assert entry["sampling_presets"]["custom"] == custom
+
+
+async def test_overrides_merge_over_the_inferred_recommendation(service, model):
+    presets, _ = service
+    result = await presets.save_overrides(
+        {"steps": 30, "sampler": "DPM++ 2M"},
+        name="folder/model.safetensors",
+    )
+
+    assert result["recommended"]["inferred"] == {
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "euler_ancestral",
+        "scheduler": "normal",
+    }
+    assert result["recommended"]["overrides"] == {"steps": 30, "sampler": "dpmpp_2m"}
+    assert result["recommended"]["values"] == {
+        "steps": 30,
+        "cfg": 1.0,
+        "sampler": "dpmpp_2m",
+        "scheduler": "normal",
+    }
+    sidecar = json.loads(model.with_suffix(".metadata.json").read_text())
+    assert sidecar["sampling_presets"]["overrides"] == {
+        "steps": 30,
+        "sampler": "dpmpp_2m",
+    }
+
+
+async def test_overrides_keep_the_custom_preset(service, model):
+    presets, _ = service
+    custom = {"steps": 30, "cfg": 4.5, "sampler": "dpmpp_2m", "scheduler": "karras"}
+    await presets.save_custom_preset(custom, name="folder/model.safetensors")
+    result = await presets.save_overrides(
+        {"steps": 12}, name="folder/model.safetensors"
+    )
+
+    assert result["custom"] == custom
+    assert result["recommended"]["values"]["steps"] == 12
+    sidecar = json.loads(model.with_suffix(".metadata.json").read_text())
+    assert sidecar["sampling_presets"]["custom"] == custom
+    assert sidecar["sampling_presets"]["overrides"] == {"steps": 12}
+
+
+async def test_none_removes_an_override_and_reset_clears_all(service, model):
+    presets, _ = service
+    await presets.save_overrides(
+        {"steps": 30, "scheduler": "beta"}, name="folder/model.safetensors"
+    )
+    result = await presets.save_overrides(
+        {"steps": None}, name="folder/model.safetensors"
+    )
+    assert result["recommended"]["overrides"] == {"scheduler": "beta"}
+    assert result["recommended"]["values"]["steps"] == 8
+
+    result = await presets.save_overrides(reset=True, name="folder/model.safetensors")
+    assert result["recommended"]["overrides"] == {}
+    assert result["recommended"]["values"] == result["recommended"]["inferred"]
+
+
+async def test_overrides_are_validated_before_writing(service, model):
+    presets, scanner = service
+    with pytest.raises(ValueError):
+        await presets.save_overrides({"steps": 0}, name="folder/model.safetensors")
+    with pytest.raises(ValueError):
+        await presets.save_overrides({"bogus": 1}, name="folder/model.safetensors")
+    assert not scanner.updates
+    assert "sampling_presets" not in json.loads(model.with_suffix(".metadata.json").read_text())

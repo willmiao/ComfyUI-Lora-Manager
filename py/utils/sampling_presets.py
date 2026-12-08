@@ -178,6 +178,73 @@ def validate_custom_preset(value: Any) -> dict[str, Any]:
     }
 
 
+def validate_overrides(value: Any) -> dict[str, Any]:
+    """Validate a partial override map; None removes a field.
+
+    Overrides sit on top of the inferred recommended preset, so every field is
+    optional. Unknown fields are rejected, values follow the same rules as a
+    custom preset, and a sampler/scheduler suffix is not folded into the
+    scheduler (the two fields are edited independently).
+    """
+
+    if not isinstance(value, Mapping):
+        raise ValueError("overrides must be an object")
+    unknown = set(value) - set(SAMPLING_FIELDS)
+    if unknown:
+        raise ValueError(f"Unknown preset fields: {', '.join(sorted(unknown))}")
+
+    normalized: dict[str, Any] = {}
+    for field in SAMPLING_FIELDS:
+        raw = value.get(field)
+        if raw is None:
+            continue
+        if field == "steps":
+            steps = _steps_value(raw)
+            if steps is None:
+                raise ValueError("steps must be a positive integer")
+            normalized[field] = steps
+        elif field == "cfg":
+            cfg = _cfg_value(raw)
+            if cfg is None:
+                raise ValueError("cfg must be a finite number greater than or equal to 0")
+            normalized[field] = cfg
+        elif field == "sampler":
+            if not isinstance(raw, str) or not raw.strip():
+                raise ValueError("sampler must be a non-empty string")
+            sampler, _ = map_sampler_name(raw)
+            if not sampler:
+                raise ValueError("sampler must be a non-empty string")
+            normalized[field] = sampler
+        else:
+            scheduler = _scheduler_value(raw)
+            if scheduler is None:
+                raise ValueError("scheduler must be a non-empty string")
+            normalized[field] = scheduler
+    return normalized
+
+
+def read_overrides(metadata: Mapping[str, Any]) -> dict[str, Any]:
+    """Read valid recommended-preset overrides without making old sidecars fatal."""
+
+    container = metadata.get("sampling_presets")
+    if not isinstance(container, Mapping):
+        return {}
+    try:
+        return validate_overrides(container.get("overrides") or {})
+    except (TypeError, ValueError):
+        return {}
+
+
+def merge_preset_values(
+    inferred: Mapping[str, Any], overrides: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Apply user overrides on top of the inferred recommended values."""
+
+    merged = dict(inferred)
+    merged.update({key: value for key, value in overrides.items() if value is not None})
+    return merged
+
+
 def read_custom_preset(metadata: Mapping[str, Any]) -> Optional[dict[str, Any]]:
     """Read a valid custom preset without making old sidecars fatal."""
 
@@ -188,3 +255,20 @@ def read_custom_preset(metadata: Mapping[str, Any]) -> Optional[dict[str, Any]]:
         return validate_custom_preset(container.get("custom"))
     except (TypeError, ValueError):
         return None
+
+
+def installed_sampling_options() -> tuple[list[str], list[str]]:
+    """Sampler/scheduler names installed in this ComfyUI process.
+
+    Empty lists outside ComfyUI (standalone server), where the web UI falls
+    back to its built-in option lists.
+    """
+
+    try:
+        import comfy.samplers  # pyright: ignore[reportMissingImports]
+    except Exception:
+        return [], []
+    return (
+        list(getattr(comfy.samplers.KSampler, "SAMPLERS", ())),
+        list(getattr(comfy.samplers.KSampler, "SCHEDULERS", ())),
+    )

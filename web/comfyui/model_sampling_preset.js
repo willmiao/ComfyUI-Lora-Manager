@@ -20,6 +20,12 @@ const VALUE_WIDGETS = {
   sampler: "sampler_name",
   scheduler: "scheduler",
 };
+/** Preset fields whose value must exist in this install before it is applied. */
+const INSTALLED_FIELDS = new Set(["sampler", "scheduler"]);
+const PRESETS_URL = "/api/lm/checkpoints/sampling-presets";
+const OVERRIDES_URL = "/api/lm/checkpoints/sampling-presets/overrides";
+const OVERRIDE_SAVE_DELAY_MS = 600;
+const STATUS_FLASH_MS = 2400;
 
 function showMessage(severity, detail) {
   app.extensionManager?.toast?.add({
@@ -62,6 +68,23 @@ export function resolveSourceModelName(node) {
   return sourceModelName(linkedSource(node, modelInput));
 }
 
+/** Model identity used by the preset endpoints. */
+function modelIdentity(node) {
+  const modelName = resolveSourceModelName(node);
+  if (modelName) return { name: modelName };
+  const lastExecution = node.__lmLastSamplingExecution;
+  return lastExecution?.file_path ? { file_path: lastExecution.file_path } : null;
+}
+
+/** Whether two identities point at the same model. */
+function sameIdentity(left, right) {
+  if (!left || !right) return false;
+  return Boolean(
+    (left.name && left.name === right.name) ||
+      (left.file_path && left.file_path === right.file_path),
+  );
+}
+
 function currentValues(node) {
   return Object.fromEntries(
     Object.entries(VALUE_WIDGETS).map(([field, widgetName]) => [
@@ -69,6 +92,27 @@ function currentValues(node) {
       getWidgetByName(node, widgetName)?.value,
     ]),
   );
+}
+
+function widgetOptions(widget) {
+  const values = widget?.options?.values;
+  return Array.isArray(values) ? values : [];
+}
+
+/**
+ * Keep a combo widget on a value this install knows.
+ *
+ * The preset's sampler/scheduler may name a pack that is not installed. Writing
+ * it into the widget would make ComfyUI reject the whole prompt, so prefer the
+ * value already in the widget and fall back to the first installed entry.
+ */
+function useInstalledValue(widget, candidate) {
+  const options = widgetOptions(widget);
+  if (!candidate || !options.length || options.includes(candidate)) {
+    return { value: candidate, substituted: "" };
+  }
+  const replacement = options.includes(widget.value) ? widget.value : options[0];
+  return { value: replacement, substituted: candidate };
 }
 
 function setWidgetValues(node, values, { partial = false } = {}) {
@@ -85,9 +129,56 @@ function setWidgetValues(node, values, { partial = false } = {}) {
   node.setDirtyCanvas?.(true, true);
 }
 
+function renderStatus(node) {
+  const widget = node.__lmSamplingStatusWidget;
+  if (!widget) return;
+  const lines = [...(node.__lmSamplingStatusLines || [])];
+  if (node.__lmSamplingTransientStatus) lines.push(node.__lmSamplingTransientStatus);
+  const text = lines.filter(Boolean).join(" · ");
+  if (widget.value === text) return;
+  widget.value = text;
+  node.setDirtyCanvas?.(true, true);
+}
+
+function setStatusLines(node, lines) {
+  node.__lmSamplingStatusLines = (lines || []).filter(Boolean);
+  renderStatus(node);
+}
+
+function flashStatus(node, text, delay = STATUS_FLASH_MS) {
+  clearTimeout(node.__lmSamplingStatusTimer);
+  node.__lmSamplingTransientStatus = text;
+  renderStatus(node);
+  node.__lmSamplingStatusTimer = setTimeout(() => {
+    if (node.__lmSamplingTransientStatus !== text) return;
+    node.__lmSamplingTransientStatus = "";
+    renderStatus(node);
+  }, delay);
+}
+
+function substitutionMessage(field, value, replacement) {
+  if (field === "sampler") {
+    return t(
+      "samplingPreset.samplerSubstituted",
+      "Sampler {value} is not installed, using {replacement}",
+      { value, replacement },
+    );
+  }
+  return t(
+    "samplingPreset.schedulerSubstituted",
+    "Scheduler {value} is not installed, using {replacement}",
+    { value, replacement },
+  );
+}
+
 export async function applySelectedPreset(node) {
-  const preset = getWidgetByName(node, "preset")?.value;
-  if (preset === "manual") return;
+  const presetWidget = getWidgetByName(node, "preset");
+  const preset = presetWidget?.value;
+  updateActionButton(node);
+  if (!preset || preset === "manual") {
+    setStatusLines(node, []);
+    return;
+  }
 
   const modelName = resolveSourceModelName(node);
   if (!modelName) return;
@@ -96,7 +187,7 @@ export async function applySelectedPreset(node) {
   node.__lmSamplingPresetRequest = requestId;
   try {
     const response = await api.fetchApi(
-      `/api/lm/checkpoints/sampling-presets?name=${encodeURIComponent(modelName)}`,
+      `${PRESETS_URL}?name=${encodeURIComponent(modelName)}`,
     );
     const data = await response.json();
     if (!response.ok || data.success === false) {
@@ -107,10 +198,51 @@ export async function applySelectedPreset(node) {
     }
     if (node.__lmSamplingPresetRequest !== requestId) return;
 
-    const values = preset === "custom"
-      ? data.custom
-      : data.recommended?.values;
-    if (values) setWidgetValues(node, values, { partial: true });
+    node.__lmSamplingOverrides = data.recommended?.overrides || {};
+    updateActionButton(node);
+
+    const presetValues = preset === "custom" ? data.custom : data.recommended?.values;
+    const status = [];
+    if (preset === "custom" && !data.custom) {
+      status.push(
+        t(
+          "samplingPreset.noCustomPreset",
+          "No custom preset for this model; values kept",
+        ),
+      );
+    }
+    if (
+      preset === "recommended" &&
+      Object.keys(presetValues || {}).length === 0
+    ) {
+      status.push(
+        t(
+          "samplingPreset.noRecommendedPreset",
+          "No recommended sampling preset for this model; values kept",
+        ),
+      );
+    }
+
+    if (presetValues) {
+      const values = {};
+      for (const [field, widgetName] of Object.entries(VALUE_WIDGETS)) {
+        const raw = presetValues[field];
+        if (raw == null) continue;
+        const widget = getWidgetByName(node, widgetName);
+        if (!widget) continue;
+        if (!INSTALLED_FIELDS.has(field)) {
+          values[field] = raw;
+          continue;
+        }
+        const picked = useInstalledValue(widget, raw);
+        values[field] = picked.value;
+        if (picked.substituted) {
+          status.push(substitutionMessage(field, picked.substituted, picked.value));
+        }
+      }
+      setWidgetValues(node, values, { partial: true });
+    }
+    setStatusLines(node, status);
   } catch (error) {
     console.error("LoRA Manager: failed to apply sampling preset", error);
     showMessage("error", error.message);
@@ -126,6 +258,9 @@ function refreshConnectedPresetNodes() {
 const saveButtonLabel = () =>
   t("samplingPreset.saveButton", "Save as Custom Preset");
 
+const restoreButtonLabel = () =>
+  t("samplingPreset.restoreButton", "Restore recommended");
+
 function setSaveButtonState(node, label, disabled) {
   const button = node.__lmSamplingSaveButton;
   if (!button) return;
@@ -135,18 +270,56 @@ function setSaveButtonState(node, label, disabled) {
   node.setDirtyCanvas?.(true, true);
 }
 
+/** The action button follows the selected preset: restore or save a custom preset. */
+function updateActionButton(node) {
+  if (node.__lmSamplingRestoring) return;
+  const preset = getWidgetByName(node, "preset")?.value;
+  if (preset === "recommended") {
+    const hasOverrides = Object.keys(node.__lmSamplingOverrides || {}).length > 0;
+    setSaveButtonState(node, restoreButtonLabel(), !hasOverrides);
+    return;
+  }
+  setSaveButtonState(node, saveButtonLabel(), false);
+}
+
+/** Drop queued override writes when the mode or the selection changes. */
+function cancelPendingOverrides(node) {
+  clearTimeout(node.__lmSamplingOverrideTimer);
+  node.__lmSamplingOverrideTimer = null;
+  node.__lmSamplingPendingOverrides = {};
+  node.__lmSamplingOverrideGeneration = (node.__lmSamplingOverrideGeneration || 0) + 1;
+}
+
 function resetSaveButton(node) {
+  cancelPendingOverrides(node);
   clearTimeout(node.__lmSamplingSaveResetTimer);
   node.__lmSamplingSaveResetTimer = null;
   node.__lmSamplingSaveOperation = (node.__lmSamplingSaveOperation || 0) + 1;
-  setSaveButtonState(node, saveButtonLabel(), false);
+  updateActionButton(node);
+}
+
+/** Brief confirmation on the action button; it reverts to the mode's action. */
+function flashActionButton(node, label, delay = 1800) {
+  if (getWidgetByName(node, "preset")?.value !== "recommended") {
+    updateActionButton(node);
+    return;
+  }
+  const operation = (node.__lmSamplingSaveOperation || 0) + 1;
+  node.__lmSamplingSaveOperation = operation;
+  clearTimeout(node.__lmSamplingSaveResetTimer);
+  setSaveButtonState(node, label, true);
+  node.__lmSamplingSaveResetTimer = setTimeout(() => {
+    if (node.__lmSamplingSaveOperation === operation) {
+      updateActionButton(node);
+    }
+  }, delay);
 }
 
 function finishSaveButton(node, operation, label, delay) {
   setSaveButtonState(node, label, true);
   node.__lmSamplingSaveResetTimer = setTimeout(() => {
     if (node.__lmSamplingSaveOperation === operation) {
-      setSaveButtonState(node, saveButtonLabel(), false);
+      updateActionButton(node);
     }
   }, delay);
 }
@@ -155,9 +328,8 @@ async function saveCustomPreset(node) {
   if (node.__lmSamplingSaveInProgress) return;
   resetSaveButton(node);
   const operation = node.__lmSamplingSaveOperation;
-  const modelName = resolveSourceModelName(node);
-  const lastExecution = node.__lmLastSamplingExecution;
-  if (!modelName && !lastExecution?.file_path) {
+  const identity = modelIdentity(node);
+  if (!identity) {
     showMessage(
       "warn",
       t(
@@ -177,14 +349,14 @@ async function saveCustomPreset(node) {
   node.__lmSamplingSaveInProgress = true;
   setSaveButtonState(node, t("samplingPreset.saving", "Saving…"), true);
   try {
-    const identity = modelName
-      ? { name: modelName }
-      : { file_path: lastExecution.file_path };
-    const response = await api.fetchApi("/api/lm/checkpoints/sampling-presets/custom", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...identity, preset: currentValues(node) }),
-    });
+    const response = await api.fetchApi(
+      "/api/lm/checkpoints/sampling-presets/custom",
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...identity, preset: currentValues(node) }),
+      },
+    );
     const data = await response.json();
     if (!response.ok || data.success === false) {
       throw new Error(
@@ -194,6 +366,12 @@ async function saveCustomPreset(node) {
             "Failed to save custom sampling preset",
           ),
       );
+    }
+    const presetWidget = getWidgetByName(node, "preset");
+    if (presetWidget && presetWidget.value !== "custom") {
+      node.__lmApplyingSamplingPreset = true;
+      presetWidget.value = "custom";
+      node.__lmApplyingSamplingPreset = false;
     }
     if (node.__lmSamplingSaveOperation === operation) {
       finishSaveButton(
@@ -219,6 +397,155 @@ async function saveCustomPreset(node) {
   }
 }
 
+async function restoreRecommended(node) {
+  if (node.__lmSamplingRestoring) return;
+  if (!Object.keys(node.__lmSamplingOverrides || {}).length) return;
+  const identity = modelIdentity(node);
+  if (!identity) {
+    showMessage(
+      "warn",
+      t(
+        "samplingPreset.connectModelFirst",
+        "Connect a model or run the node once before saving",
+      ),
+    );
+    return;
+  }
+
+  node.__lmSamplingRestoring = true;
+  cancelPendingOverrides(node);
+  clearTimeout(node.__lmSamplingSaveResetTimer);
+  node.__lmSamplingSaveResetTimer = null;
+  node.__lmSamplingSaveOperation = (node.__lmSamplingSaveOperation || 0) + 1;
+  setSaveButtonState(node, t("samplingPreset.restoring", "Restoring…"), true);
+  try {
+    const response = await api.fetchApi(OVERRIDES_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...identity, reset: true }),
+    });
+    const data = await response.json();
+    if (!response.ok || data.success === false) {
+      throw new Error(
+        data.error ||
+          t(
+            "samplingPreset.restoreFailed",
+            "Failed to restore recommended settings",
+          ),
+      );
+    }
+    node.__lmSamplingOverrides = {};
+    await applySelectedPreset(node);
+    flashStatus(
+      node,
+      t("samplingPreset.restored", "Restored the inferred recommended values"),
+    );
+  } catch (error) {
+    console.error("LoRA Manager: failed to restore recommended preset", error);
+    showMessage("error", error.message);
+  } finally {
+    node.__lmSamplingRestoring = false;
+    updateActionButton(node);
+  }
+}
+
+async function saveOverride(node, changes, identity, generation) {
+  try {
+    const response = await api.fetchApi(OVERRIDES_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...identity, overrides: changes }),
+    });
+    const data = await response.json();
+    if (!response.ok || data.success === false) {
+      throw new Error(
+        data.error ||
+          t(
+            "samplingPreset.overrideFailed",
+            "Failed to save recommended settings",
+          ),
+      );
+    }
+    if (node.__lmSamplingOverrideGeneration !== generation) return;
+    // The model may have changed while the request was in flight.
+    if (!sameIdentity(modelIdentity(node), identity)) return;
+    node.__lmSamplingOverrides = {
+      ...(node.__lmSamplingOverrides || {}),
+      ...changes,
+      ...(data.recommended?.overrides || {}),
+    };
+    flashActionButton(node, t("samplingPreset.updated", "✓ Updated"));
+    flashStatus(
+      node,
+      t("samplingPreset.overrideSaved", "Recommended settings updated"),
+    );
+  } catch (error) {
+    if (node.__lmSamplingOverrideGeneration !== generation) return;
+    console.error("LoRA Manager: failed to save recommended override", error);
+    showMessage("error", error.message);
+    // The edit could not be stored; fall back to what the preset still says.
+    await applySelectedPreset(node);
+    flashActionButton(node, t("samplingPreset.updateFailed", "Update Failed"), 2500);
+  }
+}
+
+/** Editing a recommended value stores a per-model override, not a mode switch. */
+function scheduleOverrideSave(node, field, value) {
+  const identity = modelIdentity(node);
+  if (!identity) {
+    showMessage(
+      "warn",
+      t(
+        "samplingPreset.connectModelFirst",
+        "Connect a model or run the node once before saving",
+      ),
+    );
+    void applySelectedPreset(node);
+    return;
+  }
+
+  node.__lmSamplingPendingOverrides = {
+    ...(node.__lmSamplingPendingOverrides || {}),
+    [field]: value,
+  };
+  clearTimeout(node.__lmSamplingOverrideTimer);
+  const generation = (node.__lmSamplingOverrideGeneration || 0) + 1;
+  node.__lmSamplingOverrideGeneration = generation;
+  node.__lmSamplingOverrideTimer = setTimeout(() => {
+    node.__lmSamplingOverrideTimer = null;
+    const changes = node.__lmSamplingPendingOverrides || {};
+    node.__lmSamplingPendingOverrides = {};
+    if (Object.keys(changes).length) {
+      void saveOverride(node, changes, identity, generation);
+    }
+  }, OVERRIDE_SAVE_DELAY_MS);
+}
+
+async function handleSaveAction(node) {
+  const preset = getWidgetByName(node, "preset")?.value;
+  if (preset === "recommended") {
+    await restoreRecommended(node);
+    return;
+  }
+  await saveCustomPreset(node);
+}
+
+function handleValueChange(node, field, value) {
+  const presetWidget = getWidgetByName(node, "preset");
+  const preset = presetWidget?.value;
+  if (preset === "recommended") {
+    scheduleOverrideSave(node, field, value);
+    return;
+  }
+  if (preset !== "manual") {
+    // Editing a custom preset value is a draft until it is saved.
+    node.__lmApplyingSamplingPreset = true;
+    presetWidget.value = "manual";
+    node.__lmApplyingSamplingPreset = false;
+    resetSaveButton(node);
+  }
+}
+
 function setupSamplingNode(node) {
   const presetWidget = getWidgetByName(node, "preset");
   if (!presetWidget) return;
@@ -233,20 +560,14 @@ function setupSamplingNode(node) {
     return result;
   };
 
-  for (const widgetName of Object.values(VALUE_WIDGETS)) {
+  for (const [field, widgetName] of Object.entries(VALUE_WIDGETS)) {
     const widget = getWidgetByName(node, widgetName);
     if (!widget) continue;
     const originalCallback = widget.callback;
     widget.callback = function (value, ...args) {
       const result = originalCallback?.call(this, value, ...args);
-      if (
-        !node.__lmApplyingSamplingPreset &&
-        getWidgetByName(node, "preset")?.value !== "manual"
-      ) {
-        node.__lmApplyingSamplingPreset = true;
-        presetWidget.value = "manual";
-        node.__lmApplyingSamplingPreset = false;
-        resetSaveButton(node);
+      if (!node.__lmApplyingSamplingPreset) {
+        handleValueChange(node, field, value);
       }
       return result;
     };
@@ -256,7 +577,7 @@ function setupSamplingNode(node) {
     "button",
     saveButtonLabel(),
     null,
-    () => void saveCustomPreset(node),
+    () => void handleSaveAction(node),
   );
   saveButton.serialize = false;
   const stopPropagation = (event) => event?.stopPropagation();
@@ -275,16 +596,25 @@ function setupSamplingNode(node) {
       if (saveButton.disabled) return;
       saveButton.clicked = true;
       canvas?.setDirty(true);
-      void saveCustomPreset(node);
+      void handleSaveAction(node);
     };
     return true;
   };
   node.__lmSamplingSaveButton = saveButton;
-  setSaveButtonState(node, saveButtonLabel(), false);
+  updateActionButton(node);
+
+  const statusWidget = node.addWidget("text", "", "", () => {}, {
+    serialize: false,
+  });
+  statusWidget.serialize = false;
+  statusWidget.disabled = true;
+  node.__lmSamplingStatusWidget = statusWidget;
 
   const onRemoved = node.onRemoved;
   node.onRemoved = function () {
     clearTimeout(node.__lmSamplingSaveResetTimer);
+    clearTimeout(node.__lmSamplingStatusTimer);
+    clearTimeout(node.__lmSamplingOverrideTimer);
     node.__lmSamplingSaveOperation = (node.__lmSamplingSaveOperation || 0) + 1;
     return onRemoved?.apply(this, arguments);
   };
@@ -307,7 +637,11 @@ app.registerExtension({
         model_name: detail.model_name || "",
       };
       setWidgetValues(match.node, detail.values || {}, { partial: true });
-      for (const warning of detail.warnings || []) console.warn(`LoRA Manager: ${warning}`);
+      const warnings = (detail.warnings || []).slice(-2);
+      for (const warning of warnings) {
+        console.warn(`LoRA Manager: ${warning}`);
+      }
+      if (warnings.length) setStatusLines(match.node, warnings);
     });
   },
 

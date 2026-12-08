@@ -13,6 +13,7 @@ from ..services.sampling_preset_service import (
 )
 from ..services.service_registry import ServiceRegistry
 from ..config import config
+from ..utils.sampling_presets import installed_sampling_options
 from ..utils.utils import _format_model_name_for_comfyui
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,8 @@ class CheckpointRoutes(BaseModelRoutes):
         registrar.add_prefixed_route('GET', '/api/lm/{prefix}/loader-pool', prefix, self.get_loader_pool)
         registrar.add_prefixed_route('GET', '/api/lm/{prefix}/sampling-presets', prefix, self.get_sampling_presets)
         registrar.add_prefixed_route('PUT', '/api/lm/{prefix}/sampling-presets/custom', prefix, self.save_custom_sampling_preset)
+        registrar.add_prefixed_route('PUT', '/api/lm/{prefix}/sampling-presets/overrides', prefix, self.save_sampling_preset_overrides)
+        registrar.add_prefixed_route('GET', '/api/lm/{prefix}/sampling-preset-options', prefix, self.get_sampling_preset_options)
 
     def _sampling_preset_service(self) -> SamplingPresetService:
         service = getattr(self, "sampling_presets", None)
@@ -106,6 +109,37 @@ class CheckpointRoutes(BaseModelRoutes):
             if not isinstance(exc, (ValueError, LookupError)):
                 logger.error("Error saving custom sampling preset: %s", exc, exc_info=True)
             return self._sampling_preset_error(exc)
+
+    async def save_sampling_preset_overrides(self, request: web.Request) -> web.Response:
+        try:
+            data = await request.json()
+            result = await self._sampling_preset_service().save_overrides(
+                data.get("overrides"),
+                file_path=data.get("file_path"),
+                name=data.get("name"),
+                reset=bool(data.get("reset")),
+            )
+            return web.json_response({"success": True, **result})
+        except Exception as exc:
+            if not isinstance(exc, (ValueError, LookupError)):
+                logger.error("Error saving sampling preset overrides: %s", exc, exc_info=True)
+            return self._sampling_preset_error(exc)
+
+    async def get_sampling_preset_options(self, request: web.Request) -> web.Response:
+        """Sampler/scheduler names installed in this ComfyUI process.
+
+        Empty lists outside ComfyUI; the web UI then uses its built-in list.
+        """
+        try:
+            samplers, schedulers = installed_sampling_options()
+        except Exception as exc:
+            logger.error("Error reading installed sampling options: %s", exc, exc_info=True)
+            samplers, schedulers = [], []
+        return web.json_response({
+            "success": True,
+            "samplers": samplers,
+            "schedulers": schedulers,
+        })
 
     async def get_loader_pool(self, request: web.Request) -> web.Response:
         """Return ComfyUI-formatted model names with their base_model.
