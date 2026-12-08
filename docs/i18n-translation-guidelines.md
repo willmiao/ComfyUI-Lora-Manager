@@ -403,6 +403,19 @@ Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
 > fallbacks moved with them; the nine locales already used `...` for the search placeholder).
 > No `[TODO: Translate]` placeholder remains.
 
+> **Status (2026-12, sampling preset overrides):** the recommended preset became editable per
+> field and the ComfyUI node learned to report substitutions, adding 7 web keys
+> (`saveRecommended` / `savedRecommended` / `saveRecommendedFailed` / `restoreField` /
+> `restoreFieldValue` / `restoreAll` / `editedFields`) and 12 node keys under
+> `loraManager.samplingPreset` (`noCustomPreset` / `noRecommendedPreset` / `overrideFailed` /
+> `overrideSaved` / `restoreButton` / `restoreFailed` / `restored` / `restoring` /
+> `samplerSubstituted` / `schedulerSubstituted` / `updateFailed` / `updated`). All are
+> translated in the same pass: 9 locales for the web UI, 8 for the ComfyUI catalog (no `he`
+> there). `restoreFieldValue` keeps `{value}` as the inferred value and `editedFields` keeps
+> `{count}`; the node's substituted-value strings keep `{value}` (recommended name) and
+> `{replacement}` (installed name), and those two names are never translated. No
+> `[TODO: Translate]` placeholder remains.
+
 > **Status (2026-12, verify-all duplicate hashes):** the duplicates banner gained a
 > **Verify All Hashes** action that runs the existing per-group verification over every
 > unverified group, so 8 keys were added — `duplicates.verifyAll` / `.verifyAllTooltip` /
@@ -1445,12 +1458,16 @@ in each locale (zh-CN 步数/采样器/调度器, zh-TW 步數/取樣器/排程�
 
 - The two mode buttons sit in one segmented control, so **Recommended** / **Custom** are the
   adjectives that fit the header, not the "Recommended preset" sentence.
-- The save button is icon-only; `create` / `editCustom` are its tooltips and carry the full noun
-  (zh-CN 创建 / 编辑自定义预设, fr Créer / Modifier le préréglage personnalisé, …).
-  `saveCustom` is byte-identical to `common.actions.save`, while `update` uses each locale's
-  imperative update verb (Mettre à jour, Aktualisieren, Actualizar, Обновить, עדכן) instead of
-  the `modelCard.badges.update` badge noun, because the button overwrites an existing custom
+- The action button is mode-aware: in recommended mode `saveRecommended` /
+  `savedRecommended` / `saveRecommendedFailed` cover editing the recommended preset in place,
+  and `restoreField` / `restoreAll` revert to the inferred value, with `restoreFieldValue`
+  carrying that value in the tooltip (`{value}`). In custom mode `saveCustom` is
+  byte-identical to `common.actions.save`, while `update` uses each locale's imperative
+  update verb (Mettre à jour, Aktualisieren, Actualizar, Обновить, עדכן) instead of the
+  `modelCard.badges.update` badge noun, because the button overwrites an existing custom
   preset.
+- `editedFields` (`{count}`) is a status-line fragment, not a sentence; it is appended after
+  the inference status with ` · ` in every locale.
 - `sendStandalone` is byte-identical to `toast.general.cannotInteractStandalone` in every
   locale (same sentence, same action).
 - `inferred` / `inferredPartial` carry `{count}` = the number of example images that had
