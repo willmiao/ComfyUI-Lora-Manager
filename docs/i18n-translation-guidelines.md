@@ -4,10 +4,10 @@ This document is the canonical set of conventions for translating LoRA Manager U
 It applies to **human translators and AI agents** alike. Read it before editing anything in
 `locales/`.
 
-Source of truth: `locales/en.json` (10 locales, 2661 leaf keys; all locales share the exact
+Source of truth: `locales/en.json` (11 locales, 2676 leaf keys; all locales share the exact
 same key structure).
 
-Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
+Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL), `ar` (RTL).
 
 > **Status (2026-08 sweep):** a full audit was executed and the terminology, placeholder,
 > stale-text, and untranslated-block fixes described in §2–§6 were applied across all locales

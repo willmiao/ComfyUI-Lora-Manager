@@ -90,10 +90,10 @@ npm run test:coverage       # Generate coverage report
 python scripts/sync_translation_keys.py
 ```
 
-Locale files are in `locales/` (en, zh-CN, zh-TW, ja, ko, fr, de, es, ru, he).
+Locale files are in `locales/` (en, zh-CN, zh-TW, ja, ko, fr, de, es, ru, he, ar).
 
 `locales/*.json` keep a hand-maintained layout and **the two groups differ**: `en.json` (the
-reference) uses **2-space indent**, the nine translated locales use **4-space indent** (what
+reference) uses **2-space indent**, the ten translated locales use **4-space indent** (what
 `sync_translation_keys.py` writes). Both keep `ensure_ascii=False` and exactly one trailing newline.
 Edit values **in place** (line/anchored text edit) and add keys with the sync script. Never
 `json.load` + `json.dumps` a locale file just to change a string: the serializer rewrites the whole
