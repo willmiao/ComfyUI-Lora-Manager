@@ -321,30 +321,11 @@ function unavailableMessage(field, value, replacement) {
   );
 }
 
-/** Warn once per distinct set of missing values, not on every re-apply. */
-function showMissingToast(node, missing) {
-  const signature = missing.map((item) => `${item.field}:${item.value}`).join("|");
-  if (!signature) {
-    node.__lmSamplingMissingSignature = "";
-    return;
-  }
-  if (node.__lmSamplingMissingSignature === signature) return;
-  node.__lmSamplingMissingSignature = signature;
-  showMessage(
-    "warn",
-    t(
-      "samplingPreset.missingDetail",
-      "Some preset values are not installed. Install the custom node that provides them, or choose an installed value and save a custom preset.",
-    ),
-  );
-}
-
 export async function applySelectedPreset(node) {
   const presetWidget = getWidgetByName(node, "preset");
   const preset = presetWidget?.value;
   updateActionButton(node);
   if (!preset || preset === "manual") {
-    node.__lmSamplingMissingSignature = "";
     setStatusLines(node, []);
     return;
   }
@@ -421,7 +402,6 @@ export async function applySelectedPreset(node) {
     for (const item of missing) {
       status.push(`⚠ ${unavailableMessage(item.field, item.value, item.kept)}`);
     }
-    showMissingToast(node, missing);
     setStatusLines(node, status);
   } catch (error) {
     console.error("LoRA Manager: failed to apply sampling preset", error);

@@ -308,7 +308,6 @@
       "connectModelFirst": "Verbinden Sie ein Modell oder führen Sie den Knoten einmal aus, bevor Sie speichern",
       "errorTitle": "Fehler",
       "loadFailed": "Sampling-Voreinstellung konnte nicht geladen werden",
-      "missingDetail": "Einige Voreinstellungswerte sind nicht installiert. Installieren Sie den benutzerdefinierten Knoten, der sie bereitstellt, oder wählen Sie einen installierten Wert und speichern Sie eine benutzerdefinierte Voreinstellung.",
       "noCustomPreset": "Keine benutzerdefinierte Voreinstellung für dieses Modell; Werte beibehalten",
       "noRecommendedPreset": "Keine empfohlene Sampling-Voreinstellung für dieses Modell; Werte beibehalten",
       "overrideFailed": "Fehler beim Speichern der empfohlenen Einstellungen",

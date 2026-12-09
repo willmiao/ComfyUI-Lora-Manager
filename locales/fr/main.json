@@ -308,7 +308,6 @@
       "connectModelFirst": "Connectez un modèle ou exécutez le nœud une fois avant d'enregistrer",
       "errorTitle": "Erreur",
       "loadFailed": "Impossible de charger le préréglage d'échantillonnage",
-      "missingDetail": "Certaines valeurs du préréglage ne sont pas installées. Installez le nœud personnalisé qui les fournit, ou choisissez une valeur installée et enregistrez un préréglage personnalisé.",
       "noCustomPreset": "Aucun préréglage personnalisé pour ce modèle ; valeurs conservées",
       "noRecommendedPreset": "Aucun préréglage d'échantillonnage recommandé pour ce modèle ; valeurs conservées",
       "overrideFailed": "Échec de l'enregistrement des réglages recommandés",

@@ -308,7 +308,6 @@
       "connectModelFirst": "Connect a model or run the node once before saving",
       "errorTitle": "Error",
       "loadFailed": "Failed to load sampling preset",
-      "missingDetail": "Some preset values are not installed. Install the custom node that provides them, or choose an installed value and save a custom preset.",
       "noCustomPreset": "No custom preset for this model; values kept",
       "noRecommendedPreset": "No recommended sampling preset for this model; values kept",
       "overrideFailed": "Failed to save recommended settings",

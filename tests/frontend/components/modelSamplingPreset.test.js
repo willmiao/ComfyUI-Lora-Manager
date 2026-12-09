@@ -288,8 +288,6 @@ describe('model sampling preset frontend', () => {
     expect(status).toContain('multistep/res_3m');
     expect(status).toContain('not installed');
     expect(status.startsWith('⚠')).toBe(true);
-    expect(app.extensionManager.toast.add).toHaveBeenCalledTimes(1);
-    expect(app.extensionManager.toast.add.mock.calls[0][0].severity).toBe('warn');
     sampling.onRemoved();
   });
 
@@ -317,7 +315,6 @@ describe('model sampling preset frontend', () => {
     expect(sampling.widgets.find((item) => item.name === 'sampler_name').value).toBe('res_3m');
     const status = sampling.__lmSamplingStatusWidget.value;
     expect(status).toContain('→ res_3m');
-    expect(app.extensionManager.toast.add).not.toHaveBeenCalled();
     sampling.onRemoved();
   });
 
@@ -341,7 +338,6 @@ describe('model sampling preset frontend', () => {
     expect(sampling.widgets.find((item) => item.name === 'sampler_name').value).toBe('bogus');
     const status = sampling.__lmSamplingStatusWidget.value;
     expect(status).toContain('kept bogus');
-    expect(app.extensionManager.toast.add).toHaveBeenCalledTimes(1);
     sampling.onRemoved();
   });
 

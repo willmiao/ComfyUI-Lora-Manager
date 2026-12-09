@@ -308,7 +308,6 @@
       "connectModelFirst": "儲存前請先連接模型或執行一次此節點",
       "errorTitle": "錯誤",
       "loadFailed": "載入取樣預設失敗",
-      "missingDetail": "部分預設值未安裝。請安裝提供這些值的自訂節點，或選擇一個已安裝的值並儲存為自訂預設。",
       "noCustomPreset": "此模型沒有自訂預設，沿用目前的值",
       "noRecommendedPreset": "此模型沒有建議的取樣預設，沿用目前的值",
       "overrideFailed": "儲存建議設定失敗",

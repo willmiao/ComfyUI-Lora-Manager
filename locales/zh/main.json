@@ -308,7 +308,6 @@
       "connectModelFirst": "保存前请先连接模型或运行一次该节点",
       "errorTitle": "错误",
       "loadFailed": "加载采样预设失败",
-      "missingDetail": "部分预设值未安装。请安装提供这些值的自定义节点，或选择一个已安装的值并保存为自定义预设。",
       "noCustomPreset": "此模型没有自定义预设，沿用当前值",
       "noRecommendedPreset": "此模型没有推荐的采样预设，沿用当前值",
       "overrideFailed": "保存推荐设置失败",
