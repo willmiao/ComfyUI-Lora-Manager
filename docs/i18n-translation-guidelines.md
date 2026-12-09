@@ -9,6 +9,22 @@ same key structure).
 
 Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
 
+**Community-maintained locales: `he`.** This project does not translate Hebrew; its existing
+translations are accepted as they are. New or reworded English strings stay
+`[TODO: Translate] <English>` in `he.json` (the sync script maintains them), and the marker is
+stripped at load time — in the web UI (`static/js/i18n/todoPlaceholders.js`), in the server-rendered
+templates (`py/services/server_i18n.py`) and in the ComfyUI widget layer (`web/comfyui/i18n.js`) —
+so untranslated strings render in English instead of showing the placeholder. The list also lives
+in `COMMUNITY_MAINTAINED_LOCALES` in `scripts/sync_translation_keys.py`; a locale must be added in
+both places (and to the sync targets). Do not add Hebrew renderings to the §2 term tables, and
+never translate `he` as part of a translation pass.
+
+A community-maintained locale may keep a translation that no longer matches a reworded English
+source: there is no review pass to catch it, and the accepted trade-off is an occasional
+out-of-date label rather than blocking on a language the maintainers cannot read. The status
+entries further down say "all locales" for the in-house set of the time they were written; they
+predate this policy.
+
 > **Status (2026-08 sweep):** a full audit was executed and the terminology, placeholder,
 > stale-text, and untranslated-block fixes described in §2–§6 were applied across all locales
 > (commits `3c3ac49f` … `fd1227d3`). The tables below are now the **normative target state**,
@@ -1597,16 +1613,19 @@ locales (the sibling `creditRequired` has always been translated).
 
 ### Adding a new UI string
 1. Add the key to `locales/en.json` only.
-2. Run `python scripts/sync_translation_keys.py` — it inserts the key into the other 9
-   locales (as a `[TODO: Translate]` placeholder) preserving formatting.
+2. Run `python scripts/sync_translation_keys.py` — it inserts the key into every other
+   locale file (as a `[TODO: Translate]` placeholder) preserving formatting. It also refreshes
+   the embedded English of a placeholder whose source was reworded.
 3. **During feature development, stop here.** While the UI copy is still in flux, leave the
-   `[TODO: Translate]` placeholders as-is — translating churning strings into 9 locales is
+   `[TODO: Translate]` placeholders as-is — translating churning strings into every locale is
    wasted work. Placeholders are a normal intermediate state, not a bug.
 4. Once the wording is final and the feature owner explicitly asks for translations,
-   translate **all** pending `[TODO: Translate]` keys in every locale (not just the latest
-   feature's), applying §1–§3 (placeholders verbatim, Recipe rule, term maps, register).
+   translate **all** pending `[TODO: Translate]` keys in every **maintained** locale (not just
+   the latest feature's), applying §1–§3 (placeholders verbatim, Recipe rule, term maps,
+   register). Skip the community-maintained locales listed at the top of this document — their
+   placeholders are permanent and render as English.
    Find pending keys with: `grep -c "TODO: Translate" locales/*.json`
-5. If the new string contains new terminology, extend §2 tables.
+5. If the new string contains new terminology, extend §2 tables (maintained locales only).
 
 ### Fixing a translation bug
 1. Locate the key (dotted path) in the relevant locale file.
@@ -1615,11 +1634,11 @@ locales (the sibling `creditRequired` has always been translated).
 3. Fix trivially; for normalization sweeps (e.g. "recette" → "Recipe"), do it file-wide for
    the offending keys only — do not touch unrelated lines.
 4. If the bug is in `en.json` itself (R9), fix the source first, then re-sync and update all
-   locales.
+   maintained locales.
 
 ### Verification
 ```bash
-pytest tests/i18n/test_i18n.py     # key parity + JSON validity + JS key references
+pytest tests/i18n                     # key parity, layout, sync refresh, placeholder fallback
 python scripts/sync_translation_keys.py --dry-run   # shows which keys would change; add --verbose for per-key detail
 npm test                           # frontend tests incl. i18n helpers
 ```

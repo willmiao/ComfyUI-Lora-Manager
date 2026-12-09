@@ -62,9 +62,9 @@ labels.textContent = t("quickPanel.count", "{count} LoRAs", { count });
   renders when the key is absent, so a missed translation degrades to English,
   never to a raw key. `{name}` placeholders are filled from `params`.
 * Untranslated entries carry the pipeline's `[TODO: Translate] <English>`
-  marker and are rendered as-is, exactly like the LoRA Manager web UI while a
-  language is still being translated. Run the sync script (below) instead of
-  hand-writing those markers.
+  marker in the catalog, but the marker is stripped when the messages are
+  flattened: the UI renders the embedded English source, never the placeholder.
+  Run the sync script (below) instead of hand-writing those markers.
 * Keys live under the `loraManager` namespace in `locales/<lang>/main.json`
   (dot paths). The namespace prevents collisions with ComfyUI core strings and
   with other custom nodes — `/api/i18n` merges every pack into one object.
@@ -127,8 +127,8 @@ source; it only handles added and removed keys.
    to create `locales/<code>/` with all four files and TODO placeholders.
 2. Translate values, including the host-read sections in `main.json`
    (`settingsCategories`, `contextMenu`). Untranslated values stay as
-   `[TODO: Translate] <English>` and are visible in the UI until translated —
-   the same development convention as the LoRA Manager web UI.
+   `[TODO: Translate] <English>` in the catalog and render as their English
+   source in the UI — the same convention as the LoRA Manager web UI.
 3. Re-run the sync script after English gains new keys. Do not add keys that do
    not exist in `locales/en/`; the tests reject them.
 4. Before a release, run the sync script and then

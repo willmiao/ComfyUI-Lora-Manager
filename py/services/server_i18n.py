@@ -5,6 +5,29 @@ from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
 
+TODO_PREFIX = "[TODO: Translate] "
+
+
+def strip_todo_placeholders(value: Any) -> Any:
+    """Replace ``[TODO: Translate] <English>`` placeholders with the English text.
+
+    Templates are rendered on the server, so a placeholder that survives to
+    this point would be painted into the first HTML response; the client-side
+    loader cannot fix it. Stripping the marker here keeps untranslated strings
+    readable in English, including for community-maintained locales whose
+    placeholders are permanent (docs/i18n-translation-guidelines.md).
+    """
+    if isinstance(value, str):
+        if value.startswith(TODO_PREFIX):
+            return value[len(TODO_PREFIX):]
+        return value
+    if isinstance(value, dict):
+        return {key: strip_todo_placeholders(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [strip_todo_placeholders(item) for item in value]
+    return value
+
+
 class ServerI18nManager:
     """Server-side internationalization manager for template rendering"""
     
@@ -39,7 +62,7 @@ class ServerI18nManager:
         
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
-                translations = json.load(f)
+                translations = strip_todo_placeholders(json.load(f))
                 
             self.translations[locale_code] = translations
             logger.debug(f"Loaded translations for {locale_code} from {filename}")

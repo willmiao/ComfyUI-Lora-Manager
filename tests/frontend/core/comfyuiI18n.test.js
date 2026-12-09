@@ -64,12 +64,12 @@ describe('comfyui i18n', () => {
     expect(t('nested.key', 'Nested')).toBe('嵌套文案');
   });
 
-  it('renders [TODO: Translate] placeholders as-is, like the web UI', async () => {
+  it('strips the placeholder marker and renders the embedded English', async () => {
     mockFetch(CATALOG);
     document.documentElement.lang = 'zh';
     await initI18n();
 
-    expect(t('todo', 'Fallback')).toBe('[TODO: Translate] not translated yet');
+    expect(t('todo', 'Fallback')).toBe('not translated yet');
     expect(t('absent', 'Fallback')).toBe('Fallback');
     expect(t('absent', 'Fallback {n}', { n: 2 })).toBe('Fallback 2');
   });

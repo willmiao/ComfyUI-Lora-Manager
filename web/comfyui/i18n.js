@@ -14,8 +14,10 @@
  * to a raw key.
  *
  * Untranslated entries carry the translation pipeline's
- * `[TODO: Translate] <English>` marker and are rendered as-is, matching the
- * LoRA Manager web UI while a language is still being translated.
+ * `[TODO: Translate] <English>` marker. The marker is stripped when the
+ * catalog is flattened, so the UI paints the embedded English source — the
+ * same fallback the LoRA Manager web UI applies — and a placeholder never
+ * reaches a user.
  *
  *     import { t } from "./i18n.js";
  *     button.textContent = t("quickActions.open", "Open LoRA Manager");
@@ -30,6 +32,9 @@ import { api } from "../../scripts/api.js";
 
 /** Namespace inside the shared `/api/i18n` catalog. */
 const NAMESPACE = "loraManager";
+
+/** Marker the pipeline puts in front of an untranslated English source. */
+const TODO_PREFIX = "[TODO: Translate] ";
 
 /** Region/script spellings that map onto the locale ComfyUI ships. */
 const LOCALE_ALIASES = {
@@ -124,7 +129,9 @@ function flattenMessages(messages, prefix = "", out = Object.create(null)) {
     if (value && typeof value === "object" && !Array.isArray(value)) {
       flattenMessages(value, path, out);
     } else if (typeof value === "string") {
-      out[path] = value;
+      out[path] = value.startsWith(TODO_PREFIX)
+        ? value.slice(TODO_PREFIX.length)
+        : value;
     }
   }
   return out;
