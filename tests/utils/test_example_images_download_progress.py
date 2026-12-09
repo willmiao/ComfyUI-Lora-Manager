@@ -95,6 +95,25 @@ async def test_stop_while_paused_folds_the_pause(monkeypatch):
     assert manager._progress["status"] == "stopping"
 
 
+async def test_running_progress_broadcasts_are_throttled(monkeypatch):
+    ws_manager = _RecordingWebSocket()
+    manager = DownloadManager(ws_manager=ws_manager)
+    clock = {"now": 100.0}
+    monkeypatch.setattr(download_module.time, "monotonic", lambda: clock["now"])
+
+    await manager._broadcast_running_progress()
+    await manager._broadcast_running_progress()
+    assert len(ws_manager.payloads) == 1
+
+    clock["now"] += download_module.PROGRESS_BROADCAST_INTERVAL_SECONDS
+    await manager._broadcast_running_progress()
+    assert len(ws_manager.payloads) == 2
+
+    await manager._broadcast_progress(status="completed")
+    assert ws_manager.payloads[-1]["status"] == "completed"
+    assert len(ws_manager.payloads) == 3
+
+
 def test_failure_summary_counts_reasons():
     progress = _DownloadProgress()
     progress.mark_failed("a", "unavailable")

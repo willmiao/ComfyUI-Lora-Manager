@@ -48,12 +48,25 @@ def get_library_root(library_name: Optional[str] = None) -> str:
     return get_example_images_root()
 
 
+# ``get_model_folder`` is called once per model, and each call used to issue a
+# ``makedirs(root, exist_ok=True)`` (a failing ``mkdir`` plus an ``isdir``), i.e.
+# two filesystem round trips per model for a directory that already exists.
+# A root that was ensured within the last second is not re-checked; a deleted
+# root is still recreated on the next call after the window.
+_ROOT_ENSURE_INTERVAL_SECONDS = 1.0
+_root_ensured_at: dict[str, float] = {}
+
+
 def ensure_library_root_exists(library_name: Optional[str] = None) -> str:
     """Ensure the example images root exists and return it."""
 
     root = get_library_root()
     if root:
-        os.makedirs(root, exist_ok=True)
+        now = time.monotonic()
+        last = _root_ensured_at.get(root)
+        if last is None or now - last >= _ROOT_ENSURE_INTERVAL_SECONDS:
+            os.makedirs(root, exist_ok=True)
+            _root_ensured_at[root] = now
     return root
 
 

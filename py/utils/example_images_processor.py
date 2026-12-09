@@ -6,6 +6,7 @@ import posixpath
 import re
 import random
 import string
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -57,6 +58,49 @@ _TRANSIENT_ERROR_MARKERS = (
 def _write_media_file(path: str, content: bytes) -> None:
     with open(path, "wb") as handle:
         handle.write(content)
+
+
+class LocalExampleIndex:
+    """Per-run cache of ``<model>.example.*`` files, keyed by model directory.
+
+    Local example discovery used to ``os.listdir`` the model's own directory
+    once per model and lower-case every entry. In a folder holding F models
+    (each with a preview and a sidecar next to it) that is O(F) work per model
+    and O(F^2) per folder: 1,500 models in one folder meant ~4.5 million string
+    operations for that folder alone. The index lists each directory once per
+    run and keeps only the entries that can ever match (names containing
+    ``.example.``), so a per-model lookup touches a handful of entries.
+
+    The listing is a snapshot for the lifetime of the index; create one per
+    download run, never keep it across runs.
+    """
+
+    def __init__(self) -> None:
+        self._dirs: dict[str, list[tuple[str, str]]] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _scan(directory: str) -> list[tuple[str, str]]:
+        found: list[tuple[str, str]] = []
+        try:
+            for name in os.listdir(directory):
+                lowered = name.lower()
+                if ".example." in lowered:
+                    found.append((lowered, name))
+        except OSError:
+            pass
+        return found
+
+    def matches(self, directory: str, prefix: str) -> list[str]:
+        """Return entries of *directory* whose lower-cased name starts with *prefix*."""
+
+        entries = self._dirs.get(directory)
+        if entries is None:
+            scanned = self._scan(directory)
+            with self._lock:
+                entries = self._dirs.setdefault(directory, scanned)
+        prefix = prefix.lower()
+        return [name for lowered, name in entries if lowered.startswith(prefix)]
 
 
 def is_genur_media_url(url: str) -> bool:
@@ -428,7 +472,13 @@ class ExampleImagesProcessor:
         return '404' in message or 'file not found' in message
 
     @staticmethod
-    def _example_image_file_exists(model_dir: str, index: int, media_type_hint: str | None = None) -> bool:
+    def _example_image_file_exists(
+        model_dir: str,
+        index: int,
+        media_type_hint: str | None = None,
+        existing_names: "frozenset[str] | set[str] | None" = None,
+        existing_names_lower: "frozenset[str] | set[str] | None" = None,
+    ) -> bool:
         """Return True when the file that would be written for a media index already exists.
 
         The final filename (``image_{index}{extension}``) depends on the downloaded
@@ -437,11 +487,27 @@ class ExampleImagesProcessor:
         approximates that with the candidate extensions for the media type (videos
         only when the metadata hints at a video) so the network request is avoided
         for files that already exist on disk.
+
+        ``existing_names`` replaces the per-extension probes with one directory
+        listing. A case-variant match is confirmed through ``os.path.exists`` so
+        case-sensitive volumes keep their original behavior.
         """
         if media_type_hint == "video":
             extensions = SUPPORTED_MEDIA_EXTENSIONS['videos']
         else:
             extensions = SUPPORTED_MEDIA_EXTENSIONS['images']
+        if existing_names is not None:
+            for ext in extensions:
+                filename = f"image_{index}{ext}"
+                if filename in existing_names:
+                    return True
+                if (
+                    existing_names_lower is not None
+                    and filename.lower() in existing_names_lower
+                    and os.path.exists(os.path.join(model_dir, filename))
+                ):
+                    return True
+            return False
         return any(
             os.path.exists(os.path.join(model_dir, f"image_{index}{ext}"))
             for ext in extensions
@@ -512,6 +578,16 @@ class ExampleImagesProcessor:
         outcome = ImageDownloadOutcome()
         candidates: list[tuple[int, dict[str, Any], str, bool]] = []
 
+        # One listing answers every per-image existence probe below. Case-only
+        # matches are confirmed with the filesystem instead of assuming that an
+        # operating system always uses one case-sensitivity mode.
+        try:
+            listed = os.listdir(model_dir)
+        except OSError:
+            listed = []
+        existing_names = set(listed)
+        existing_names_lower = {name.lower() for name in listed}
+
         for index, image in enumerate(model_images):
             original_url = image.get("url")
             if not original_url:
@@ -520,7 +596,11 @@ class ExampleImagesProcessor:
             # A file already on disk is authoritative; a stale failure flag
             # must not force a redundant request.
             if ExampleImagesProcessor._example_image_file_exists(
-                model_dir, index, image.get("type")
+                model_dir,
+                index,
+                image.get("type"),
+                existing_names,
+                existing_names_lower,
             ):
                 logger.debug("File already exists, skipping download for %s", original_url)
                 if (
@@ -723,8 +803,19 @@ class ExampleImagesProcessor:
         return outcome
 
     @staticmethod
-    async def process_local_examples(model_file_path, model_file_name, model_name, model_dir, optimize):
-        """Process local example images without blocking the caller's event loop."""
+    async def process_local_examples(
+        model_file_path,
+        model_file_name,
+        model_name,
+        model_dir,
+        optimize,
+        local_index: "LocalExampleIndex | None" = None,
+    ):
+        """Process local example images without blocking the caller's event loop.
+
+        Pass a run-wide ``LocalExampleIndex`` so each model directory is listed
+        once per run instead of once per model.
+        """
         return await asyncio.to_thread(
             ExampleImagesProcessor._process_local_examples_sync,
             model_file_path,
@@ -732,36 +823,39 @@ class ExampleImagesProcessor:
             model_name,
             model_dir,
             optimize,
+            local_index,
         )
 
     @staticmethod
-    def _process_local_examples_sync(model_file_path, model_file_name, model_name, model_dir, optimize):
+    def _process_local_examples_sync(
+        model_file_path, model_file_name, model_name, model_dir, optimize, local_index=None
+    ):
         """Process local example images.
         
         Returns:
             bool: True if local images were processed successfully, False otherwise
         """
         try:
-            if not model_file_path or not os.path.exists(os.path.dirname(model_file_path)):
+            if not model_file_path:
                 return False
-                
+
             model_dir_path = os.path.dirname(model_file_path)
             local_images = []
-            
+
             # Look for files with pattern: filename.example.*.ext
+            # (a missing directory simply lists as empty, so no separate
+            # existence probe is needed)
             if model_file_name:
                 example_prefix = f"{model_file_name}.example."
-                
-                if os.path.exists(model_dir_path):
-                    for file in os.listdir(model_dir_path):
-                        file_lower = file.lower()
-                        if file_lower.startswith(example_prefix.lower()):
-                            file_ext = os.path.splitext(file_lower)[1]
-                            is_supported = (file_ext in SUPPORTED_MEDIA_EXTENSIONS['images'] or 
-                                           file_ext in SUPPORTED_MEDIA_EXTENSIONS['videos'])
-                            
-                            if is_supported:
-                                local_images.append(os.path.join(model_dir_path, file))
+                index = local_index if local_index is not None else LocalExampleIndex()
+
+                for file in index.matches(model_dir_path, example_prefix):
+                    file_ext = os.path.splitext(file.lower())[1]
+                    is_supported = (file_ext in SUPPORTED_MEDIA_EXTENSIONS['images'] or
+                                   file_ext in SUPPORTED_MEDIA_EXTENSIONS['videos'])
+
+                    if is_supported:
+                        local_images.append(os.path.join(model_dir_path, file))
             
             # Process local images if found
             if local_images:

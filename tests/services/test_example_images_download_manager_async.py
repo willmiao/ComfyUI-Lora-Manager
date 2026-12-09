@@ -747,7 +747,11 @@ async def test_not_found_example_images_are_cleaned(
         staticmethod(fake_save_metadata),
     )
     monkeypatch.setattr(download_module, "get_downloader", fake_get_downloader)
-    monkeypatch.setattr(download_module, "_model_directory_has_files", lambda _path: False)
+    monkeypatch.setattr(
+        download_module,
+        "_scan_example_folder",
+        lambda _path: (True, False, False),
+    )
 
     result = await manager.start_download({"model_types": ["lora"], "delay": 0, "optimize": False})
     assert result["success"] is True
@@ -1174,14 +1178,14 @@ async def test_model_folder_io_runs_off_event_loop(
     }
     event_loop_thread = threading.get_ident()
     io_threads = []
-    original_has_files = download_module._model_directory_has_files
+    original_scan_folder = download_module._scan_example_folder
 
-    def recording_has_files(path: str) -> bool:
+    def recording_scan_folder(path: str) -> tuple[bool, bool, bool]:
         io_threads.append(threading.get_ident())
-        return original_has_files(path)
+        return original_scan_folder(path)
 
     monkeypatch.setattr(
-        download_module, "_model_directory_has_files", recording_has_files
+        download_module, "_scan_example_folder", recording_scan_folder
     )
 
     await _run_single_model_download(

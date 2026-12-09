@@ -119,6 +119,67 @@ def test_example_image_file_exists_video_hint_only_checks_video_extensions(tmp_p
     assert proc._example_image_file_exists(str(tmp_path), 2, "video") is True
 
 
+def test_case_variant_file_existence_checks_actual_filesystem(monkeypatch, tmp_path) -> None:
+    proc = processor_module.ExampleImagesProcessor
+    existing_names = {"image_0.JPG"}
+    existing_names_lower = {"image_0.jpg"}
+
+    monkeypatch.setattr(processor_module.os.path, "exists", lambda _path: False)
+    assert proc._example_image_file_exists(
+        str(tmp_path), 0, existing_names=existing_names,
+        existing_names_lower=existing_names_lower,
+    ) is False
+
+    monkeypatch.setattr(processor_module.os.path, "exists", lambda _path: True)
+    assert proc._example_image_file_exists(
+        str(tmp_path), 0, existing_names=existing_names,
+        existing_names_lower=existing_names_lower,
+    ) is True
+
+
+def test_collect_download_candidates_lists_directory_once(monkeypatch, tmp_path) -> None:
+    images = [
+        {"url": f"https://image.civitai.com/{index}", "type": "image"}
+        for index in range(8)
+    ]
+    original_listdir = processor_module.os.listdir
+    listdir_calls = []
+
+    def recording_listdir(path):
+        listdir_calls.append(path)
+        return original_listdir(path)
+
+    def unexpected_exists(_path):
+        raise AssertionError("Missing images should not trigger per-extension probes")
+
+    monkeypatch.setattr(processor_module.os, "listdir", recording_listdir)
+    monkeypatch.setattr(processor_module.os.path, "exists", unexpected_exists)
+
+    _, candidates = processor_module.ExampleImagesProcessor._collect_download_candidates(
+        images, str(tmp_path), False, "model"
+    )
+
+    assert len(candidates) == len(images)
+    assert listdir_calls == [str(tmp_path)]
+
+
+def test_local_example_index_lists_each_directory_once(monkeypatch, tmp_path) -> None:
+    Path(tmp_path, "model.example.0.JPG").write_bytes(b"image")
+    original_listdir = processor_module.os.listdir
+    listdir_calls = []
+
+    def recording_listdir(path):
+        listdir_calls.append(path)
+        return original_listdir(path)
+
+    monkeypatch.setattr(processor_module.os, "listdir", recording_listdir)
+    index = processor_module.LocalExampleIndex()
+
+    assert index.matches(str(tmp_path), "model.example.") == ["model.example.0.JPG"]
+    assert index.matches(str(tmp_path), "model.example.") == ["model.example.0.JPG"]
+    assert listdir_calls == [str(tmp_path)]
+
+
 async def test_download_model_images_with_tracking_skips_existing_files(tmp_path) -> None:
     proc = processor_module.ExampleImagesProcessor
     images = [
