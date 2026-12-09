@@ -105,19 +105,30 @@ function widgetOptions(widget) {
 }
 
 /**
- * Keep a combo widget on a value this install knows.
+ * Resolve a preset value against the combo options of this install.
  *
- * The preset's sampler/scheduler may name a pack that is not installed. Writing
- * it into the widget would make ComfyUI reject the whole prompt, so prefer the
- * value already in the widget and fall back to the first installed entry.
+ * A value that names an installed sampler/scheduler is used as-is. A missing
+ * value whose last path segment is installed is a category alias: RES4LYF
+ * exposes `multistep/res_3m` in its own node while its native registration is
+ * `res_3m`, and `process_sampler_name` treats the prefix as display grouping.
+ * The alias is only used when the exact name is absent, and the caller reports
+ * it so the applied value never changes silently.
  */
-function useInstalledValue(widget, candidate) {
+function resolveInstalledValue(widget, candidate, { allowAlias = false } = {}) {
   const options = widgetOptions(widget);
   if (!candidate || !options.length || options.includes(candidate)) {
-    return { value: candidate, substituted: "" };
+    return { value: candidate, alias: "", missing: "" };
   }
-  const replacement = options.includes(widget.value) ? widget.value : options[0];
-  return { value: replacement, substituted: candidate };
+  if (allowAlias) {
+    const alias =
+      typeof candidate === "string" && candidate.includes("/")
+        ? candidate.split("/").pop()
+        : "";
+    if (alias && options.includes(alias)) {
+      return { value: alias, alias: candidate, missing: "" };
+    }
+  }
+  return { value: null, alias: "", missing: candidate };
 }
 
 function setWidgetValues(node, values, { partial = false } = {}) {
@@ -287,18 +298,44 @@ function flashStatus(node, text, delay = STATUS_FLASH_MS) {
   }, delay);
 }
 
-function substitutionMessage(field, value, replacement) {
+function aliasMessage(value, replacement) {
+  return t(
+    "samplingPreset.samplerAliased",
+    "Sampler {value} → {replacement} (category alias)",
+    { value, replacement },
+  );
+}
+
+function unavailableMessage(field, value, replacement) {
   if (field === "sampler") {
     return t(
-      "samplingPreset.samplerSubstituted",
-      "Sampler {value} is not installed, using {replacement}",
+      "samplingPreset.samplerUnavailable",
+      "Sampler {value} is not installed; kept {replacement}",
       { value, replacement },
     );
   }
   return t(
-    "samplingPreset.schedulerSubstituted",
-    "Scheduler {value} is not installed, using {replacement}",
+    "samplingPreset.schedulerUnavailable",
+    "Scheduler {value} is not installed; kept {replacement}",
     { value, replacement },
+  );
+}
+
+/** Warn once per distinct set of missing values, not on every re-apply. */
+function showMissingToast(node, missing) {
+  const signature = missing.map((item) => `${item.field}:${item.value}`).join("|");
+  if (!signature) {
+    node.__lmSamplingMissingSignature = "";
+    return;
+  }
+  if (node.__lmSamplingMissingSignature === signature) return;
+  node.__lmSamplingMissingSignature = signature;
+  showMessage(
+    "warn",
+    t(
+      "samplingPreset.missingDetail",
+      "Some preset values are not installed. Install the custom node that provides them, or choose an installed value and save a custom preset.",
+    ),
   );
 }
 
@@ -307,6 +344,7 @@ export async function applySelectedPreset(node) {
   const preset = presetWidget?.value;
   updateActionButton(node);
   if (!preset || preset === "manual") {
+    node.__lmSamplingMissingSignature = "";
     setStatusLines(node, []);
     return;
   }
@@ -354,8 +392,9 @@ export async function applySelectedPreset(node) {
       );
     }
 
+    const values = {};
+    const missing = [];
     if (presetValues) {
-      const values = {};
       for (const [field, widgetName] of Object.entries(VALUE_WIDGETS)) {
         const raw = presetValues[field];
         if (raw == null) continue;
@@ -365,16 +404,24 @@ export async function applySelectedPreset(node) {
           values[field] = raw;
           continue;
         }
-        const picked = useInstalledValue(widget, raw);
+        const picked = resolveInstalledValue(widget, raw, {
+          allowAlias: field === "sampler",
+        });
+        if (picked.missing) {
+          missing.push({ field, value: picked.missing, kept: widget.value });
+          continue;
+        }
         values[field] = picked.value;
-        if (picked.substituted) {
-          status.push(
-            `⚠ ${substitutionMessage(field, picked.substituted, picked.value)}`,
-          );
+        if (picked.alias) {
+          status.push(`↪ ${aliasMessage(picked.alias, picked.value)}`);
         }
       }
       setWidgetValues(node, values, { partial: true });
     }
+    for (const item of missing) {
+      status.push(`⚠ ${unavailableMessage(item.field, item.value, item.kept)}`);
+    }
+    showMissingToast(node, missing);
     setStatusLines(node, status);
   } catch (error) {
     console.error("LoRA Manager: failed to apply sampling preset", error);
