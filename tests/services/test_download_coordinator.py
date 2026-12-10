@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Tuple
 from unittest.mock import AsyncMock
 
+import pytest
+
 from py.services.download_coordinator import DownloadCoordinator
 
 
@@ -11,6 +13,7 @@ from py.services.download_coordinator import DownloadCoordinator
 class StubWebSocketManager:
     progress: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     broadcasts: List[Tuple[str, Dict[str, Any]]] = field(default_factory=list)
+    cleaned: List[str] = field(default_factory=list)
 
     def generate_download_id(self) -> str:
         return "generated"
@@ -20,6 +23,55 @@ class StubWebSocketManager:
 
     async def broadcast_download_progress(self, download_id: str, payload: Dict[str, Any]) -> None:
         self.broadcasts.append((download_id, payload))
+
+    def cleanup_download_progress(self, download_id: str) -> None:
+        self.cleaned.append(download_id)
+
+
+async def test_schedule_download_initializes_progress_before_starting():
+    ws_manager = StubWebSocketManager()
+    download_manager = AsyncMock()
+    download_manager.download_from_civitai = AsyncMock(return_value={"success": True})
+
+    async def factory():
+        return download_manager
+
+    coordinator = DownloadCoordinator(ws_manager=ws_manager, download_manager_factory=factory)
+
+    result = await coordinator.schedule_download({"download_id": "dl", "model_id": 1})
+
+    assert result == {"success": True, "download_id": "dl"}
+    assert ws_manager.broadcasts == [
+        (
+            "dl",
+            {
+                "status": "progress",
+                "progress": 0,
+                "download_id": "dl",
+                "bytes_downloaded": 0,
+                "total_bytes": None,
+                "bytes_per_second": 0.0,
+            },
+        )
+    ]
+
+
+async def test_schedule_download_cleans_initial_progress_on_start_failure():
+    ws_manager = StubWebSocketManager()
+    download_manager = AsyncMock()
+    download_manager.download_from_civitai = AsyncMock(
+        side_effect=ValueError("Invalid relative path")
+    )
+
+    async def factory():
+        return download_manager
+
+    coordinator = DownloadCoordinator(ws_manager=ws_manager, download_manager_factory=factory)
+
+    with pytest.raises(ValueError, match="Invalid relative path"):
+        await coordinator.schedule_download({"download_id": "dl", "model_id": 1})
+
+    assert ws_manager.cleaned == ["dl"]
 
 
 async def test_pause_download_broadcasts_cached_state():

@@ -223,13 +223,13 @@ def test_download_coordinator_emits_progress() -> None:
 
     assert result["success"] is True
     assert manager_stub.calls
-    assert ws_stub.progress_events
+    assert ws_stub.progress_events[0]["progress"] == 0
     expected_progress = round(manager_stub.snapshot.percent_complete)
-    first_event = ws_stub.progress_events[0]
-    assert first_event["progress"] == expected_progress
-    assert first_event["bytes_downloaded"] == manager_stub.snapshot.bytes_downloaded
-    assert first_event["total_bytes"] == manager_stub.snapshot.total_bytes
-    assert first_event["bytes_per_second"] == manager_stub.snapshot.bytes_per_second
+    progress_event = ws_stub.progress_events[1]
+    assert progress_event["progress"] == expected_progress
+    assert progress_event["bytes_downloaded"] == manager_stub.snapshot.bytes_downloaded
+    assert progress_event["total_bytes"] == manager_stub.snapshot.total_bytes
+    assert progress_event["bytes_per_second"] == manager_stub.snapshot.bytes_per_second
 
     cancel_result = asyncio.run(coordinator.cancel_download(result["download_id"]))
     assert cancel_result["success"] is True

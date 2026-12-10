@@ -141,6 +141,46 @@ async def test_fallback_continues_to_next_provider_on_rate_limit(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_fallback_get_model_version_reraises_rate_limit_after_local_fallback():
+    primary = TrackingProvider()
+    primary.get_model_version = AsyncMock(
+        side_effect=RateLimitError("limited", retry_after=1.0)
+    )
+    secondary = TrackingProvider()
+    secondary.get_model_version = AsyncMock(return_value=None)
+    sqlite = TrackingProvider()
+    sqlite.get_model_version = AsyncMock(return_value=None)
+    fallback = FallbackMetadataProvider(
+        [("primary", primary), ("secondary", secondary), ("sqlite", sqlite)],
+        rate_limit_retry_limit=1,
+    )
+
+    with pytest.raises(RateLimitError) as exc_info:
+        await fallback.get_model_version(model_id=1)
+
+    assert exc_info.value.retry_after == 1.0
+    assert exc_info.value.provider == "primary"
+    secondary.get_model_version.assert_not_awaited()
+    sqlite.get_model_version.assert_awaited_once_with(1, None)
+
+
+@pytest.mark.asyncio
+async def test_fallback_get_model_version_uses_local_result_during_rate_limit():
+    primary = TrackingProvider()
+    primary.get_model_version = AsyncMock(side_effect=RateLimitError("limited"))
+    sqlite = TrackingProvider()
+    sqlite.get_model_version = AsyncMock(return_value={"id": "cached"})
+    fallback = FallbackMetadataProvider(
+        [("primary", primary), ("sqlite", sqlite)],
+        rate_limit_retry_limit=1,
+    )
+
+    result = await fallback.get_model_version(model_id=1)
+
+    assert result == {"id": "cached"}
+
+
+@pytest.mark.asyncio
 async def test_rate_limit_retrying_provider_retries(monkeypatch):
     sleep_mock = AsyncMock()
     monkeypatch.setattr(provider_module.asyncio, "sleep", sleep_mock)

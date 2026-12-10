@@ -651,9 +651,9 @@ class FallbackMetadataProvider(ModelMetadataProvider):
         return None
 
     async def get_model_version(self, model_id: Optional[int] = None, version_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
-        rate_limited = False
+        rate_limit_error: Optional[RateLimitError] = None
         for provider, label in self._iter_providers():
-            if rate_limited and label not in _LOCAL_PROVIDER_LABELS:
+            if rate_limit_error is not None and label not in _LOCAL_PROVIDER_LABELS:
                 continue
             try:
                 result = await self._call_with_rate_limit(
@@ -665,7 +665,7 @@ class FallbackMetadataProvider(ModelMetadataProvider):
                 if result:
                     return result
             except RateLimitError as exc:
-                rate_limited = True
+                rate_limit_error = exc
                 logger.warning(
                     "Provider %s is rate-limited (retry_after=%.0fs); not failing over to other network providers",
                     label,
@@ -675,6 +675,8 @@ class FallbackMetadataProvider(ModelMetadataProvider):
             except Exception as e:
                 logger.debug("Provider %s failed for get_model_version: %s", label, e)
                 continue
+        if rate_limit_error is not None:
+            raise rate_limit_error
         return None
 
     async def get_model_version_info(self, version_id: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
