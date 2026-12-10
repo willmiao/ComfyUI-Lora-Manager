@@ -851,6 +851,7 @@ class RecipeModal {
 
         const sourcePath = this.currentRecipe?.source_path || '';
         const isValidUrl = sourcePath.startsWith('http://') || sourcePath.startsWith('https://');
+
         if (isValidUrl) {
             const btn = document.createElement('button');
             btn.className = 'recipe-source-url-btn';

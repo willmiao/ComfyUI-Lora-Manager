@@ -11,7 +11,7 @@ from py.services.sampling_preset_service import SamplingPresetService
 def samplers(monkeypatch):
     module = types.ModuleType("comfy.samplers")
     module.KSampler = types.SimpleNamespace(
-        SAMPLERS=["euler", "euler_ancestral", "dpmpp_2m"],
+        SAMPLERS=["euler", "euler_ancestral", "dpmpp_2m", "res_3m"],
         SCHEDULERS=["normal", "karras", "beta"],
     )
     monkeypatch.setitem(sys.modules, "comfy.samplers", module)
@@ -154,3 +154,28 @@ def test_uninstalled_widget_values_fall_back_to_the_first_installed(dynamic_mode
     warnings = events[0][1]["warnings"]
     assert any("Sampler" in warning and "not installed" in warning for warning in warnings)
     assert any("Scheduler" in warning and "not installed" in warning for warning in warnings)
+
+
+async def alias_presets(file_path, **kwargs):
+    return {
+        "recommended": {"values": {"sampler": "multistep/res_3m"}},
+        "custom": None,
+    }
+
+
+def test_category_alias_is_resolved_before_the_widget_fallback(dynamic_model, monkeypatch):
+    monkeypatch.setattr(SamplingPresetService, "get_presets_for_file", alias_presets)
+    events = []
+    monkeypatch.setattr(
+        ModelSamplingPresetLM,
+        "_send_update",
+        staticmethod(lambda node_id, **payload: events.append((node_id, payload))),
+    )
+
+    result = ModelSamplingPresetLM().get_sampling_params(
+        object(), "recommended", 20, 7.0, "euler", "normal", id="7"
+    )
+
+    assert result == (20, 7.0, "res_3m", "normal")
+    warnings = events[0][1]["warnings"]
+    assert any("category alias" in warning for warning in warnings)

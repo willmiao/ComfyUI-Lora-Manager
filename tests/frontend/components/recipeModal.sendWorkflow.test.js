@@ -134,16 +134,21 @@ describe('RecipeModal send workflow to ComfyUI', () => {
 
     it('inserts the Open Source URL button for http(s) source paths', async () => {
       const recipeModal = await createRecipeModal();
-      recipeModal.currentRecipe = { source_path: 'https://civitai.com/models/123' };
+      recipeModal.currentRecipe = {
+        has_workflow: true,
+        source_path: 'https://civitai.com/models/123',
+      };
 
       recipeModal.syncHeaderActions();
 
-      const urlButton = document.querySelector('#recipeHeaderActions .recipe-source-url-btn');
+      const urlButton = document.querySelector('#recipeHeaderActions .recipe-source-url-btn[title="https://civitai.com/models/123"]');
       expect(urlButton).not.toBeNull();
       expect(urlButton.id).not.toBe('sendWorkflowBtn');
-      expect(urlButton.title).toBe('https://civitai.com/models/123');
 
-      recipeModal.currentRecipe = { source_path: '/local/path/recipe.webp' };
+      recipeModal.currentRecipe = {
+        has_workflow: false,
+        source_path: '/local/path/recipe.webp',
+      };
       recipeModal.syncHeaderActions();
 
       expect(document.querySelector('#recipeHeaderActions .recipe-source-url-btn')).toBeNull();

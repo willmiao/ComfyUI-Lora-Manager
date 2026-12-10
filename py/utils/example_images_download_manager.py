@@ -21,7 +21,11 @@ from ..utils.example_images_paths import (
     mark_example_folder_complete,
 )
 from ..utils.metadata_manager import MetadataManager
-from .example_images_processor import ExampleImagesProcessor, MediaDownloadLimiter
+from .example_images_processor import (
+    ExampleImagesProcessor,
+    LocalExampleIndex,
+    MediaDownloadLimiter,
+)
 from .example_images_metadata import (
     MetadataUpdater,
     update_cache_from_metadata,
@@ -175,6 +179,12 @@ METADATA_REFRESH_TIMEOUT_SECONDS = 90.0
 # The run always writes once more when it finishes.
 PROGRESS_SAVE_INTERVAL_SECONDS = 10.0
 
+# Minimum seconds between "running" progress broadcasts. Every model used to
+# send two WebSocket messages (start and finish), so a library-wide pass over a
+# mostly-complete library sent ~160k messages the browser had to parse and
+# render. Status changes (paused/stopped/completed/error) are never throttled.
+PROGRESS_BROADCAST_INTERVAL_SECONDS = 0.25
+
 
 def _model_directory_has_files(path: str) -> bool:
     """Return True when the directory contains media (not just a marker)."""
@@ -194,19 +204,70 @@ def _model_directory_has_files(path: str) -> bool:
     return False
 
 
+def _scan_example_folder(model_dir: str) -> tuple[bool, bool, bool]:
+    """Return ``(dir_exists, has_files, has_marker)`` from ONE directory listing.
+
+    This replaces ``isdir`` + ``scandir`` + ``isfile`` (three round trips per
+    model) with a single ``scandir``. ``has_files`` ignores the marker itself,
+    exactly like :func:`_model_directory_has_files`.
+    """
+
+    if not model_dir:
+        return (False, False, False)
+    has_files = False
+    has_marker = False
+    try:
+        with os.scandir(model_dir) as entries:
+            for entry in entries:
+                if entry.name == COMPLETION_MARKER_FILENAME:
+                    try:
+                        has_marker = entry.is_file()
+                    except OSError:
+                        has_marker = False
+                else:
+                    has_files = True
+    except OSError:
+        return (False, False, False)
+    return (True, has_files, has_marker)
+
+
 def _get_example_folder_state(
     model_hash: str, library_name: str
 ) -> tuple[str, bool, bool]:
     model_dir = ExampleImagePathResolver.get_model_folder(model_hash, library_name)
-    return (
-        model_dir,
-        _model_directory_has_files(model_dir),
-        has_completion_marker(model_dir),
-    )
+    _, has_files, has_marker = _scan_example_folder(model_dir)
+    return (model_dir, has_files, has_marker)
 
 
-def _prepare_example_folder(model_dir: str) -> None:
-    os.makedirs(model_dir, exist_ok=True)
+def _get_example_folder_state_ex(
+    model_hash: str, library_name: str
+) -> tuple[str, bool, bool, bool]:
+    """Like :func:`_get_example_folder_state` plus whether the folder exists."""
+
+    model_dir = ExampleImagePathResolver.get_model_folder(model_hash, library_name)
+    dir_exists, has_files, has_marker = _scan_example_folder(model_dir)
+    return (model_dir, dir_exists, has_files, has_marker)
+
+
+def _prepare_example_folder(
+    model_dir: str,
+    *,
+    dir_exists: bool | None = None,
+    has_files: bool | None = None,
+    has_marker: bool | None = None,
+) -> None:
+    """Create the folder and drop any stale completion marker.
+
+    When the caller already listed the folder, pass what it learned so the
+    redundant ``makedirs`` and marker removals are skipped. A folder that was
+    seen empty cannot hold a marker (or a leftover ``.tmp`` marker, which would
+    have counted as a file), so there is nothing to clear.
+    """
+
+    if not dir_exists:
+        os.makedirs(model_dir, exist_ok=True)
+    if dir_exists and has_files is False and has_marker is False:
+        return
     clear_example_completion_marker(model_dir)
 
 
@@ -220,9 +281,20 @@ def _build_example_folder_index(output_dir: str) -> dict[str, bool]:
     ``os.scandir`` calls, which is required for libraries with 100k+ models.
     """
 
-    index: dict[str, bool] = {}
+    return {
+        name: has_files and has_marker
+        for name, (has_files, has_marker) in _build_example_folder_states(
+            output_dir
+        ).items()
+    }
+
+
+def _build_example_folder_states(output_dir: str) -> dict[str, tuple[bool, bool]]:
+    """Build ``{hash: (has_files, has_marker)}`` with one listing per hash folder."""
+
+    states: dict[str, tuple[bool, bool]] = {}
     if not output_dir or not os.path.isdir(output_dir):
-        return index
+        return states
 
     try:
         with os.scandir(output_dir) as entries:
@@ -230,22 +302,12 @@ def _build_example_folder_index(output_dir: str) -> dict[str, bool]:
                 name = entry.name
                 if not entry.is_dir() or not is_hash_folder(name):
                     continue
-                try:
-                    with os.scandir(entry.path) as subentries:
-                        has_media = any(
-                            subentry.name != COMPLETION_MARKER_FILENAME
-                            for subentry in subentries
-                        )
-                    has_marker = os.path.isfile(
-                        os.path.join(entry.path, COMPLETION_MARKER_FILENAME)
-                    )
-                    index[name.lower()] = has_media and has_marker
-                except OSError:
-                    index[name.lower()] = False
+                _, has_files, has_marker = _scan_example_folder(entry.path)
+                states[name.lower()] = (has_files, has_marker)
     except OSError:
         pass
 
-    return index
+    return states
 
 
 def _find_pending_example_models(
@@ -264,10 +326,22 @@ def _find_pending_example_models(
     ]
 
     pending_hashes: Set[str] = set()
-    # For small candidate counts the existing per-folder check is fine and
+    bulk_states: dict[str, tuple[bool, bool]] | None = None
+    # For small probe counts the existing per-folder check is fine and
     # handles legacy-folder migration. For large libraries, scan the library
     # root once and do set lookups.
-    if len(candidate_hashes) <= _BULK_LOOKUP_THRESHOLD or not output_dir:
+    #
+    # The decision counts every folder the passes below would probe, not only
+    # the unprocessed candidates: in the steady state almost every model is in
+    # ``processed_models``, so the candidate list is empty while the "processed
+    # model without a verified folder" pass still probed each of them
+    # individually (three filesystem calls per model, ~80k models).
+    probe_count = len(candidate_hashes) + sum(
+        1
+        for model_hash, _ in all_models_with_hash
+        if model_hash in failed_models or model_hash in processed_models
+    )
+    if probe_count <= _BULK_LOOKUP_THRESHOLD or not output_dir:
         for model_hash in candidate_hashes:
             model_dir = ExampleImagePathResolver.get_model_folder(
                 model_hash, library_name
@@ -277,23 +351,34 @@ def _find_pending_example_models(
             ):
                 pending_hashes.add(model_hash)
     else:
-        folder_index = _build_example_folder_index(output_dir)
+        bulk_states = _build_example_folder_states(output_dir)
         for model_hash in candidate_hashes:
-            if not folder_index.get(model_hash, False):
+            has_files, has_marker = bulk_states.get(model_hash, (False, False))
+            if not (has_files and has_marker):
                 pending_hashes.add(model_hash)
 
     if output_dir:
+        def folder_state(model_hash: str) -> tuple[bool, bool]:
+            # Large libraries: answer from the single bulk listing instead of
+            # three more filesystem calls per model (the processed pass below
+            # covers every model of a finished library).
+            if bulk_states is not None:
+                return bulk_states.get(model_hash, (False, False))
+            model_dir = ExampleImagePathResolver.get_model_folder(
+                model_hash, library_name
+            )
+            return (
+                _model_directory_has_files(model_dir),
+                has_completion_marker(model_dir),
+            )
+
         # A failed model can still be repairable: an interrupted run may have
         # left files without a marker.
         for model_hash, _ in all_models_with_hash:
             if model_hash not in failed_models or model_hash in pending_hashes:
                 continue
-            model_dir = ExampleImagePathResolver.get_model_folder(
-                model_hash, library_name
-            )
-            if _model_directory_has_files(model_dir) and not has_completion_marker(
-                model_dir
-            ):
+            has_files, has_marker = folder_state(model_hash)
+            if has_files and not has_marker:
                 pending_hashes.add(model_hash)
 
         # A processed model without a verified folder is pending too: this is
@@ -302,13 +387,8 @@ def _find_pending_example_models(
         for model_hash, _ in all_models_with_hash:
             if model_hash not in processed_models or model_hash in pending_hashes:
                 continue
-            model_dir = ExampleImagePathResolver.get_model_folder(
-                model_hash, library_name
-            )
-            if not (
-                _model_directory_has_files(model_dir)
-                and has_completion_marker(model_dir)
-            ):
+            has_files, has_marker = folder_state(model_hash)
+            if not (has_files and has_marker):
                 pending_hashes.add(model_hash)
 
     return pending_hashes
@@ -397,6 +477,16 @@ class DownloadManager:
         # it the historical full re-check is kept.
         self._progress_loaded = False
         self._last_progress_save = 0.0
+        self._last_running_broadcast = 0.0
+
+    async def _broadcast_running_progress(self) -> None:
+        """Broadcast a per-model "running" update, at most every 0.25 s."""
+
+        now = time.monotonic()
+        if now - self._last_running_broadcast < PROGRESS_BROADCAST_INTERVAL_SECONDS:
+            return
+        self._last_running_broadcast = now
+        await self._broadcast_progress(status="running")
 
     def _resolve_output_dir(self, library_name: str | None = None) -> str:
         base_path = get_settings_manager().get("example_images_path")
@@ -953,6 +1043,7 @@ class DownloadManager:
             # every model boundary. ``example_images_model_concurrency=1``
             # keeps the historical serial behavior.
             model_concurrency = self._create_model_concurrency(optimize)
+            local_index = LocalExampleIndex()
 
             async def process_one(index: int, item) -> bool:
                 scanner_type, model, scanner = item
@@ -978,6 +1069,7 @@ class DownloadManager:
                     force,
                     explicit_targets,
                     limiter=limiter,
+                    local_index=local_index,
                 )
 
                 self._progress["completed"] += 1
@@ -996,10 +1088,10 @@ class DownloadManager:
                     current_status = self._progress["status"]
                     should_stop = self._stop_requested and current_status == "stopping"
 
-                broadcast_status = (
-                    "running" if current_status == "running" else current_status
-                )
-                await self._broadcast_progress(status=broadcast_status)
+                if current_status == "running":
+                    await self._broadcast_running_progress()
+                else:
+                    await self._broadcast_progress(status=current_status)
 
                 if should_stop:
                     return False
@@ -1149,6 +1241,7 @@ class DownloadManager:
         force: bool = False,
         explicit_targets: bool = False,
         limiter: MediaDownloadLimiter | None = None,
+        local_index: LocalExampleIndex | None = None,
     ):
         """Process a single model download."""
 
@@ -1169,10 +1262,15 @@ class DownloadManager:
         try:
             # Update current model info
             self._progress["current_model"] = f"{model_name} ({model_hash[:8]})"
-            await self._broadcast_progress(status="running")
+            await self._broadcast_running_progress()
 
-            model_dir, existing_files, has_marker = await asyncio.to_thread(
-                _get_example_folder_state, model_hash, library_name
+            (
+                model_dir,
+                dir_exists,
+                existing_files,
+                has_marker,
+            ) = await asyncio.to_thread(
+                _get_example_folder_state_ex, model_hash, library_name
             )
 
             # Skip a known failed model unless its folder has files but no
@@ -1236,12 +1334,24 @@ class DownloadManager:
 
             # Create model directory and drop any stale marker: if this pass
             # fails or is interrupted, the next run must verify the folder.
-            await asyncio.to_thread(_prepare_example_folder, model_dir)
+            await asyncio.to_thread(
+                lambda: _prepare_example_folder(
+                    model_dir,
+                    dir_exists=dir_exists,
+                    has_files=existing_files,
+                    has_marker=has_marker,
+                )
+            )
 
             # First check for local example images - local processing doesn't need delay
             local_images_processed = (
                 await ExampleImagesProcessor.process_local_examples(
-                    model_file_path, model_file_name, model_name, model_dir, optimize
+                    model_file_path,
+                    model_file_name,
+                    model_name,
+                    model_dir,
+                    optimize,
+                    local_index,
                 )
             )
 

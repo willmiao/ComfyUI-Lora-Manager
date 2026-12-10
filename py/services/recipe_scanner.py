@@ -2185,13 +2185,7 @@ class RecipeScanner:
 
     @staticmethod
     def _detect_has_workflow(image_path: Optional[str]) -> bool:
-        """Detect whether the recipe image embeds a ComfyUI workflow.
-
-        Reuses ``ExifUtils._load_structured_metadata`` so the metadata parsing
-        stays in one place. Any failure (missing/corrupt image, unsupported
-        format, unexpected exception) maps to ``False`` and never propagates —
-        recipe loading must remain resilient.
-        """
+        """Detect whether recipe media embeds a ComfyUI workflow."""
         if not image_path or not os.path.exists(image_path):
             return False
         try:
@@ -2256,9 +2250,17 @@ class RecipeScanner:
                 except Exception as e:
                     logger.warning(f"Failed to persist repair for {recipe_path}: {e}")
 
-            # Detect embedded ComfyUI workflow and persist when it changed
-            if "has_workflow" not in recipe_data:
-                has_workflow = self._detect_has_workflow(recipe_data.get("file_path"))
+            # Detect stored or embedded ComfyUI workflow and persist changes
+            if "has_workflow" not in recipe_data or (
+                not recipe_data.get("has_workflow")
+                and str(recipe_data.get("file_path", "")).lower().endswith(
+                    (".mp4", ".webm")
+                )
+            ):
+                has_workflow = (
+                    recipe_data.get("workflow") is not None
+                    or self._detect_has_workflow(recipe_data.get("file_path"))
+                )
                 if has_workflow != recipe_data.get("has_workflow"):
                     recipe_data["has_workflow"] = has_workflow
                     try:
@@ -2962,9 +2964,17 @@ class RecipeScanner:
             if path_updated:
                 self._write_recipe_file(recipe_path, recipe_data)
 
-            # Detect embedded ComfyUI workflow and persist when it changed
-            if "has_workflow" not in recipe_data:
-                has_workflow = self._detect_has_workflow(recipe_data.get("file_path"))
+            # Detect stored or embedded ComfyUI workflow and persist changes
+            if "has_workflow" not in recipe_data or (
+                not recipe_data.get("has_workflow")
+                and str(recipe_data.get("file_path", "")).lower().endswith(
+                    (".mp4", ".webm")
+                )
+            ):
+                has_workflow = (
+                    recipe_data.get("workflow") is not None
+                    or self._detect_has_workflow(recipe_data.get("file_path"))
+                )
                 if has_workflow != recipe_data.get("has_workflow"):
                     recipe_data["has_workflow"] = has_workflow
                     self._write_recipe_file(recipe_path, recipe_data)
@@ -3930,12 +3940,24 @@ class RecipeScanner:
         # Format the recipe with all needed information
         formatted_recipe = {**merged_recipe}
 
-        # Fallback for recipes saved before has_workflow existed: detect once
-        # on demand so the modal button works without a rescan.
-        if "has_workflow" not in formatted_recipe:
-            formatted_recipe["has_workflow"] = self._detect_has_workflow(
-                formatted_recipe.get("file_path")
+        # Re-check missing/negative video flags because older versions could
+        # not read MP4/WebM metadata and persisted false negatives.
+        if "has_workflow" not in formatted_recipe or (
+            not formatted_recipe.get("has_workflow")
+            and str(formatted_recipe.get("file_path", "")).lower().endswith(
+                (".mp4", ".webm")
             )
+        ):
+            detected = (
+                formatted_recipe.get("workflow") is not None
+                or self._detect_has_workflow(formatted_recipe.get("file_path"))
+            )
+            if detected != formatted_recipe.get("has_workflow"):
+                formatted_recipe["has_workflow"] = detected
+                if detected:
+                    await self.update_recipe_metadata(
+                        recipe_id, {"has_workflow": True}
+                    )
 
         # Format file path to URL
         if "file_path" in formatted_recipe:

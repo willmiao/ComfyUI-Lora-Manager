@@ -9,8 +9,14 @@ Features:
 - Preserves exact line-by-line formatting
 - Maintains proper indentation and structure
 - Adds missing keys with placeholder translations
+- Refreshes a placeholder whose English source was reworded
 - Handles nested objects correctly
 - Ensures all locale files have identical structure
+
+Untranslated values keep the ``[TODO: Translate] <English>`` marker in the
+locale file; the UI strips it at load time and shows the English text. Locales
+in ``COMMUNITY_MAINTAINED_LOCALES`` are never translated by this project, so
+their placeholders are a permanent state rather than a development one.
 
 Usage:
     python scripts/sync_translation_keys.py [--dry-run] [--verbose]
@@ -26,6 +32,13 @@ from collections import OrderedDict
 
 # Add the parent directory to the path so we can import modules if needed
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+
+TODO_PREFIX = "[TODO: Translate] "
+
+# Locales the project does not translate itself (docs/i18n-translation-
+# guidelines.md, "Community-maintained locales"). New keys are still synced as
+# placeholders, but translation passes skip them.
+COMMUNITY_MAINTAINED_LOCALES = ("he", "ar")
 
 class TranslationKeySynchronizer:
     """Synchronizes translation keys across locale files while maintaining formatting."""
@@ -91,8 +104,9 @@ class TranslationKeySynchronizer:
                             # Recursively merge nested objects
                             result[key] = merge_recursive(ref_value, target_obj[key])
                         else:
-                            # Use existing translation
-                            result[key] = target_obj[key]
+                            # Keep a real translation; refresh a placeholder
+                            # whose English source was reworded.
+                            result[key] = self._resolve_leaf(ref_value, target_obj[key])
                     else:
                         # Key missing in target or type mismatch
                         if isinstance(ref_value, (dict, OrderedDict)):
@@ -100,7 +114,7 @@ class TranslationKeySynchronizer:
                             result[key] = merge_recursive(ref_value, {})
                         else:
                             # Create placeholder translation
-                            result[key] = f"[TODO: Translate] {ref_value}"
+                            result[key] = f"{TODO_PREFIX}{ref_value}"
                 return result
             else:
                 # For non-dict values, use reference (this shouldn't happen at root level)
@@ -108,6 +122,20 @@ class TranslationKeySynchronizer:
         
         return merge_recursive(reference_data, target_data)
     
+    @staticmethod
+    def _resolve_leaf(reference_value: Any, target_value: Any) -> Any:
+        """Keep an existing translation, or refresh the embedded English.
+
+        A placeholder stores the English source after ``TODO_PREFIX``. When
+        ``en.json`` is reworded while a language is still untranslated, that
+        embedded copy goes stale; rewriting it keeps the fallback text the UI
+        shows current. A translated value is never rewritten here — only the
+        translation pass may replace it.
+        """
+        if isinstance(target_value, str) and target_value.startswith(TODO_PREFIX):
+            return f"{TODO_PREFIX}{reference_value}"
+        return target_value
+
     def format_json_like_reference(self, data: Dict[str, Any], reference_lines: List[str]) -> List[str]:
         """
         Format the merged JSON data to match the reference file's formatting exactly.
@@ -132,7 +160,8 @@ class TranslationKeySynchronizer:
                                   reference_lines: List[str], dry_run: bool = False) -> bool:
         """
         Synchronize a locale file using JSON structure merging.
-        Handles both addition of missing keys and removal of obsolete keys.
+        Handles addition of missing keys, removal of obsolete keys, and
+        refreshing placeholders whose English source was reworded.
         """
         locale_file = os.path.join(self.locales_dir, f'{locale}.json')
         
@@ -151,31 +180,47 @@ class TranslationKeySynchronizer:
         target_keys = self.get_all_leaf_keys(target_data)
         missing_keys = set(ref_keys.keys()) - set(target_keys.keys())
         obsolete_keys = set(target_keys.keys()) - set(ref_keys.keys())
-        
-        if not missing_keys and not obsolete_keys:
+        refreshed_keys = sorted(
+            key
+            for key, value in target_keys.items()
+            if key in ref_keys
+            and isinstance(value, str)
+            and value.startswith(TODO_PREFIX)
+            and value != f"{TODO_PREFIX}{ref_keys[key]}"
+        )
+
+        # Merge before the up-to-date check: a placeholder whose English source
+        # was reworded must be rewritten even when the key set is identical.
+        merged_data = self.merge_json_structures(reference_data, target_data)
+
+        if not missing_keys and not obsolete_keys and merged_data == target_data:
             self.log(f"Locale {locale} is already up to date")
             return False
-        
+
         # Report changes
         if missing_keys:
             self.log(f"Found {len(missing_keys)} missing keys in {locale}:")
             for key in sorted(missing_keys):
                 self.log(f"  + {key}")
-        
+
         if obsolete_keys:
             self.log(f"Found {len(obsolete_keys)} obsolete keys in {locale}:")
             for key in sorted(obsolete_keys):
                 self.log(f"  - {key}")
-        
+
+        if refreshed_keys:
+            self.log(f"Found {len(refreshed_keys)} placeholders with a changed English source in {locale}:")
+            for key in refreshed_keys:
+                self.log(f"  ~ {key}")
+
+        total_changes = len(missing_keys) + len(obsolete_keys) + len(refreshed_keys)
+
         if dry_run:
-            total_changes = len(missing_keys) + len(obsolete_keys)
-            self.log(f"DRY RUN: Would update {locale} with {len(missing_keys)} additions and {len(obsolete_keys)} deletions ({total_changes} total changes)")
+            self.log(f"DRY RUN: Would update {locale} with {len(missing_keys)} additions, {len(obsolete_keys)} deletions and {len(refreshed_keys)} refreshed placeholders ({total_changes} total changes)")
             return True
-        
+
         # Merge the structures (this will both add missing keys and remove obsolete ones)
         try:
-            merged_data = self.merge_json_structures(reference_data, target_data)
-            
             # Format to match reference style
             new_lines = self.format_json_like_reference(merged_data, reference_lines)
             
@@ -187,8 +232,7 @@ class TranslationKeySynchronizer:
             with open(locale_file, 'w', encoding='utf-8') as f:
                 f.writelines(new_lines)
             
-            total_changes = len(missing_keys) + len(obsolete_keys)
-            self.log(f"Successfully updated {locale} with {len(missing_keys)} additions and {len(obsolete_keys)} deletions ({total_changes} total changes)")
+            self.log(f"Successfully updated {locale} with {len(missing_keys)} additions, {len(obsolete_keys)} deletions and {len(refreshed_keys)} refreshed placeholders ({total_changes} total changes)")
             return True
             
         except json.JSONDecodeError as e:
@@ -224,6 +268,11 @@ class TranslationKeySynchronizer:
         
         # Synchronize each target locale
         for locale in self.target_locales:
+            if locale in COMMUNITY_MAINTAINED_LOCALES:
+                self.log(
+                    f"Locale {locale} is community-maintained; "
+                    "existing translations are kept and not reviewed here"
+                )
             try:
                 if self.synchronize_locale_simple(locale, reference_data, reference_lines, dry_run):
                     changes_made = True

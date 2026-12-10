@@ -91,9 +91,13 @@ python scripts/sync_translation_keys.py
 ```
 
 Locale files are in `locales/` (en, zh-CN, zh-TW, ja, ko, fr, de, es, ru, he, ar).
+`he` and `ar` are **community-maintained**: this project does not translate them. Their existing
+translations are kept; new or reworded English strings stay `[TODO: Translate] <English>` and the
+UI strips the marker at runtime, so they render in English. Never add Hebrew or Arabic
+translations unless the locale maintainers send them.
 
 `locales/*.json` keep a hand-maintained layout and **the two groups differ**: `en.json` (the
-reference) uses **2-space indent**, the ten translated locales use **4-space indent** (what
+reference) uses **2-space indent**, every other locale file uses **4-space indent** (what
 `sync_translation_keys.py` writes). Both keep `ensure_ascii=False` and exactly one trailing newline.
 Edit values **in place** (line/anchored text edit) and add keys with the sync script. Never
 `json.load` + `json.dumps` a locale file just to change a string: the serializer rewrites the whole
@@ -103,13 +107,16 @@ After writing to any existing structured file, check `git diff --stat`: the chan
 match the change you meant to make.
 
 After adding keys to `en.json` and syncing, **stop**: the `[TODO: Translate]` placeholders in
-the other locales are the expected end state during feature development. Do NOT translate
+the maintained locales are the expected end state during feature development. Do NOT translate
 proactively — translate only when the feature owner explicitly asks (see
-`docs/i18n-translation-guidelines.md` §7).
+`docs/i18n-translation-guidelines.md` §7). Community-maintained locales (`he`, `ar`) are never
+translated: their placeholders are the permanent state, not a staging one.
 
-Changing an **existing** English string is a translation event too: the other locales' value for
-that key is now stale, so put it back in the queue (`[TODO: Translate] <new English>`) instead of
-leaving a translation that describes the old behaviour.
+Changing an **existing** English string is a translation event too: put the value back in the
+queue (`[TODO: Translate] <new English>`) instead of leaving a translation that describes the
+old behaviour. The sync script refreshes the embedded English of a placeholder automatically;
+a translated value is only re-reviewed by a translation pass, so a community-maintained locale
+may keep an out-of-date translation — that is accepted.
 
 **Before translating anything, read `docs/i18n-translation-guidelines.md`** — it defines the
 term conventions (e.g. "Recipe" stays untranslated in French, 配方 in Chinese; model-type and

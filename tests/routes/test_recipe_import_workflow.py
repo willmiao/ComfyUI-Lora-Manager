@@ -1,9 +1,9 @@
 """Workflow preservation for remote recipe imports.
 
-CivitAI serves a re-encoded, metadata-free ``optimized`` rendition as the
-recipe preview, so an embedded ComfyUI workflow only exists in the
-``original=true`` image. These tests pin the recovery and transport of that
-workflow through the remote import paths.
+CivitAI serves a re-encoded, usually metadata-free ``optimized`` rendition as
+the recipe preview. Workflow recovery uses embedded media, meta.comfy, and the
+``original=true`` rendition as fallbacks. These tests pin that recovery and its
+transport through the remote import paths.
 """
 
 from __future__ import annotations
@@ -32,10 +32,20 @@ class CapturingPersistence:
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.delete_calls: list[str] = []
+        self.update_calls: list[dict[str, Any]] = []
 
     async def save_recipe(self, **kwargs: Any) -> PersistenceResult:
         self.calls.append(kwargs)
         return PersistenceResult({"success": True, "recipe_id": "recipe-1"})
+
+    async def delete_recipe(self, *, recipe_scanner, recipe_id: str) -> PersistenceResult:
+        self.delete_calls.append(recipe_id)
+        return PersistenceResult({"success": True})
+
+    async def update_recipe(self, **kwargs: Any) -> PersistenceResult:
+        self.update_calls.append(kwargs)
+        return PersistenceResult({"success": True})
 
 
 class StubScanner:
@@ -373,3 +383,121 @@ async def test_url_import_transports_workflow_to_save(monkeypatch):
 
     assert response.status == 200
     assert persistence.calls[0]["metadata"]["workflow"] == workflow
+
+
+@pytest.mark.asyncio
+async def test_remote_video_import_uses_api_comfy_without_original_download(monkeypatch):
+    workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
+    prompt = {"14": {"class_type": "SaveVideo", "inputs": {}}}
+    persistence = CapturingPersistence()
+    handler = _make_handler(persistence)
+
+    class Parser:
+        async def parse_metadata(self, raw, **kwargs):
+            return {"loras": [], "gen_params": {"prompt": "p"}}
+
+    handler._analysis_service._recipe_parser_factory = SimpleNamespace(
+        create_parser=lambda metadata: Parser()
+    )
+
+    async def fake_download_remote_media(image_url):
+        return (
+            b"optimized-video",
+            ".mp4",
+            {
+                "id": 147938858,
+                "meta": {
+                    "additionalResources": [],
+                    "comfy": json.dumps({"workflow": workflow, "prompt": prompt}),
+                },
+            },
+            None,
+            "https://image.civitai.com/x/original=true/video.mp4",
+        )
+
+    async def fail_fetch(_url):  # pragma: no cover - must not be called
+        raise AssertionError("original video should not be downloaded")
+
+    handler._download_remote_media = fake_download_remote_media  # type: ignore[method-assign]
+    handler._fetch_original_media = fail_fetch  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        ExifUtils, "extract_image_metadata", staticmethod(lambda path: None)
+    )
+
+    response = await handler._do_import_remote_recipe(
+        image_url="https://civitai.red/images/147938858",
+        name="Video Recipe",
+        lora_entries=[],
+        checkpoint_entry=None,
+        gen_params_request={},
+        tags=[],
+        base_model="MiniMax H3",
+        source_path="https://civitai.red/images/147938858",
+    )
+
+    assert response.status == 200
+    assert persistence.calls[0]["metadata"]["workflow"] == workflow
+
+
+@pytest.mark.asyncio
+async def test_reimport_video_recovers_api_workflow_and_preserves_user_edits(monkeypatch):
+    workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
+    prompt = {"14": {"class_type": "SaveVideo", "inputs": {}}}
+    old_recipe = {
+        "id": "old-video",
+        "title": "My edited title",
+        "tags": ["keep-me"],
+        "favorite": True,
+        "file_path": "/tmp/optimized.mp4",
+        "source_path": "https://civitai.red/images/147938858",
+    }
+
+    class ReimportScanner(StubScanner):
+        async def get_recipe_by_id(self, recipe_id):
+            return old_recipe
+
+    persistence = CapturingPersistence()
+    handler = _make_handler(persistence)
+    handler._recipe_scanner_getter = lambda: ReimportScanner()
+
+    class Parser:
+        async def parse_metadata(self, raw, **kwargs):
+            return {"loras": [], "gen_params": {"prompt": "p"}}
+
+    handler._analysis_service._recipe_parser_factory = SimpleNamespace(
+        create_parser=lambda metadata: Parser()
+    )
+
+    async def fake_download_remote_media(image_url):
+        return (
+            b"optimized-video",
+            ".mp4",
+            {
+                "id": 147938858,
+                "meta": {"comfy": json.dumps({"workflow": workflow, "prompt": prompt})},
+            },
+            None,
+            "https://image.civitai.com/x/original=true/video.mp4",
+        )
+
+    async def fail_fetch(_url):  # pragma: no cover - must not be called
+        raise AssertionError("original video should not be downloaded")
+
+    handler._download_remote_media = fake_download_remote_media  # type: ignore[method-assign]
+    handler._fetch_original_media = fail_fetch  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        ExifUtils, "extract_image_metadata", staticmethod(lambda path: None)
+    )
+    request = SimpleNamespace(
+        match_info={"recipe_id": "old-video"},
+        rel_url=SimpleNamespace(query={}),
+    )
+
+    response = await handler.reimport_recipe(request)
+
+    assert response.status == 200
+    assert persistence.calls[0]["metadata"]["workflow"] == workflow
+    assert persistence.delete_calls == ["old-video"]
+    assert persistence.update_calls[0]["updates"]["title"] == "My edited title"
+    assert persistence.update_calls[0]["updates"]["tags"] == ["keep-me"]
+    assert persistence.update_calls[0]["updates"]["favorite"] is True

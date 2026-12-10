@@ -33,6 +33,7 @@ class CivitaiApiMetadataParser(RecipeMetadataParser):
                 "resources",
                 "civitaiResources",
                 "additionalResources",
+                "comfy",
                 "hashes",
                 "prompt",
                 "negativePrompt",

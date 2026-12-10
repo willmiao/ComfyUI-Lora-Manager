@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import os
 import tempfile
 from dataclasses import dataclass
@@ -12,7 +13,12 @@ from typing import Any, Callable, Optional
 from ...config import config
 from ...utils.exif_utils import ExifUtils
 from ...utils.utils import calculate_recipe_fingerprint
-from ...utils.civitai_utils import extract_civitai_image_id, rewrite_preview_url
+from ...utils.civitai_utils import (
+    extract_civitai_comfy_metadata,
+    extract_civitai_image_id,
+    rewrite_preview_url,
+)
+from ...utils.video_metadata import get_video_comfy_metadata
 from ...recipes.enrichment import RecipeEnricher
 from .errors import (
     RecipeDownloadError,
@@ -69,12 +75,19 @@ class RecipeAnalysisService:
 
         temp_path = self._write_temp_file(image_bytes)
         try:
+            is_video = get_video_comfy_metadata(temp_path) is not None
+            extension = ".mp4"
+            if image_bytes.startswith(b"\x1a\x45\xdf\xa3"):
+                extension = ".webm"
+
             metadata = self._exif_utils.extract_image_metadata(temp_path)
             if not metadata:
                 return AnalysisResult(
                     {
                         "error": "No metadata found in this image",
                         "loras": [],
+                        "is_video": is_video,
+                        "extension": extension if is_video else ".jpg",
                         "diagnostics": {
                             "channel": "upload",
                             "exif_present": False,
@@ -87,12 +100,17 @@ class RecipeAnalysisService:
                 recipe_scanner=recipe_scanner,
                 image_path=None,
                 include_image_base64=False,
+                is_video=is_video,
+                extension=extension if is_video else ".jpg",
             )
             result.payload["diagnostics"] = {
                 "channel": "upload",
                 "exif_present": True,
                 "exif_parser": result.payload.get("parser"),
             }
+            workflow = self._read_embedded_workflow(temp_path)
+            if workflow:
+                result.payload["workflow"] = workflow
             return result
         finally:
             self._safe_cleanup(temp_path)
@@ -117,10 +135,10 @@ class RecipeAnalysisService:
         image_info: Optional[dict[str, Any]] = None
         is_video = False
         extension = ".jpg"  # Default
-        # Workflow recovered from the image. CivitAI's optimized renditions are
-        # re-encoded and carry no metadata, so for those the workflow only
-        # exists in the original rendition, fetched below for EXIF extraction.
-        recovered_workflow: Optional[str] = None
+        # Workflow recovered from embedded media or CivitAI's meta.comfy copy.
+        recovered_workflow: Any = None
+        comfy_prompt: Any = None
+        comfy_metadata: dict[str, Any] = {}
         # Diagnostics collected during analysis; surfaced in the payload so
         # callers can persist an import_info block explaining empty LoRA lists.
         diagnostics: dict[str, Any] = {"channel": "url"}
@@ -159,6 +177,11 @@ class RecipeAnalysisService:
 
                 temp_path = self._create_temp_path(suffix=extension)
                 await self._download_image(image_url, temp_path)
+
+                comfy_metadata = extract_civitai_comfy_metadata(image_info)
+                recovered_workflow = comfy_metadata.get("workflow")
+                comfy_prompt = comfy_metadata.get("prompt")
+                diagnostics["comfy_present"] = bool(comfy_metadata)
 
                 metadata = image_info.get("meta") if "meta" in image_info else None
                 if (
@@ -237,35 +260,39 @@ class RecipeAnalysisService:
             # Previously this was gated on ``metadata is None``, but that
             # skipped EXIF entirely when API metadata (modelVersionIds,
             # browsingLevel) is present, losing all generation parameters.
-            exif_metadata = None
-            if not is_video:
-                exif_metadata = await asyncio.to_thread(
-                    self._exif_utils.extract_image_metadata, temp_path
-                )
-                recovered_workflow = await asyncio.to_thread(
-                    self._read_embedded_workflow, temp_path
-                )
+            exif_metadata = await asyncio.to_thread(
+                self._exif_utils.extract_image_metadata, temp_path
+            )
+            recovered_workflow = (
+                await asyncio.to_thread(self._read_embedded_workflow, temp_path)
+                or recovered_workflow
+            )
+            if not exif_metadata and comfy_prompt is not None:
+                exif_metadata = json.dumps(comfy_prompt)
 
-            # Fallback: try the original (non-optimized) image for EXIF data
-            if not exif_metadata and civitai_image_id and image_info:
+            # CivitAI's optimized rendition usually drops container metadata.
+            # Use the original only when neither it nor meta.comfy supplied the
+            # generation metadata or workflow.
+            needs_original = not exif_metadata or (
+                not recovered_workflow and (is_video or bool(comfy_metadata))
+            )
+            if needs_original and civitai_image_id and image_info:
                 original_url = image_info.get("url")
                 if original_url:
                     self._logger.debug(
-                        "Optimized image lacks embedded metadata, "
-                        "falling back to original image: %s",
+                        "Optimized media and API metadata are incomplete, "
+                        "falling back to original media: %s",
                         original_url,
                     )
-                    orig_temp_path = self._create_temp_path(suffix=".png")
+                    original_url_path = original_url.split("?")[0].split("#")[0]
+                    original_extension = os.path.splitext(original_url_path)[1] or extension
+                    orig_temp_path = self._create_temp_path(suffix=original_extension)
                     try:
                         await self._download_image(original_url, orig_temp_path)
                         exif_metadata = await asyncio.to_thread(
                             self._exif_utils.extract_image_metadata,
                             orig_temp_path,
-                        )
-                        # The original is also the only place a ComfyUI
-                        # workflow survives; carry it so the save step can
-                        # embed it even though the stored preview stays the
-                        # small, metadata-free optimized rendition.
+                        ) or exif_metadata
                         recovered_workflow = (
                             await asyncio.to_thread(
                                 self._read_embedded_workflow, orig_temp_path
@@ -400,6 +427,9 @@ class RecipeAnalysisService:
         if not os.path.isfile(normalized_path):
             raise RecipeNotFoundError("File not found")
 
+        is_video = get_video_comfy_metadata(normalized_path) is not None
+        extension = os.path.splitext(normalized_path)[1].lower() or ".jpg"
+
         metadata = await asyncio.to_thread(
             self._exif_utils.extract_image_metadata, normalized_path
         )
@@ -409,6 +439,8 @@ class RecipeAnalysisService:
                 "channel": "local",
                 "exif_present": False,
             }
+            result.payload["is_video"] = is_video
+            result.payload["extension"] = extension
             return result
 
         if ignore_recipe_metadata:
@@ -432,12 +464,17 @@ class RecipeAnalysisService:
             recipe_scanner=recipe_scanner,
             image_path=normalized_path,
             include_image_base64=True,
+            is_video=is_video,
+            extension=extension,
         )
         result.payload["diagnostics"] = {
             "channel": "local",
             "exif_present": True,
             "exif_parser": result.payload.get("parser"),
         }
+        workflow = self._read_embedded_workflow(normalized_path)
+        if workflow:
+            result.payload["workflow"] = workflow
         return result
 
     async def analyze_widget_metadata(self, *, recipe_scanner) -> AnalysisResult:
@@ -482,6 +519,8 @@ class RecipeAnalysisService:
             "prompt",
             "negative_prompt",
             "resources",
+            "additionalResources",
+            "comfy",
             "hashes",
             "params",
             "generationData",

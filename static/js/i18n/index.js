@@ -1,4 +1,5 @@
 import { state } from '../state/index.js';
+import { stripTodoPlaceholders } from './todoPlaceholders.js';
 
 /**
  * Internationalization (i18n) system for LoRA Manager
@@ -58,7 +59,7 @@ class I18nManager {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
             
-            const translations = await response.json();
+            const translations = stripTodoPlaceholders(await response.json());
             this.locales[normalizedLocale] = translations;
             this.loadedLocales.add(normalizedLocale);
             

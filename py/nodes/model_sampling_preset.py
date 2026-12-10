@@ -112,11 +112,26 @@ class ModelSamplingPresetLM:
     def _installed_value(
         value: Any, fallback: Any, options: Any, label: str
     ) -> tuple[Any, str]:
-        """Pick a value that exists in this install, preferring the widget one."""
+        """Pick a value that exists in this install, preferring the widget one.
+
+        A missing name whose last path segment is installed is a category alias
+        (RES4LYF exposes ``multistep/res_3m`` while its native registration is
+        ``res_3m``), so resolve it before falling back to the widget value.
+        """
 
         installed = list(options or ())
         if value in installed:
             return value, ""
+        alias = (
+            value.rsplit("/", 1)[-1]
+            if isinstance(value, str) and "/" in value
+            else ""
+        )
+        if alias and alias in installed:
+            return (
+                alias,
+                f"{label} '{value}' is not installed; using '{alias}' (category alias)",
+            )
         if fallback in installed:
             return fallback, f"{label} '{value}' is not installed; using '{fallback}'"
         replacement = installed[0] if installed else fallback

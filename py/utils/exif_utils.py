@@ -190,6 +190,14 @@ class ExifUtils:
         if is_path:
             path = os.fspath(image_path)
             ext = os.path.splitext(path)[1].lower()
+            if ext not in ('.avif', '.jxl'):
+                from .video_metadata import get_video_comfy_metadata
+
+                video_metadata = get_video_comfy_metadata(path)
+                if video_metadata is not None:
+                    metadata.update(video_metadata)
+                    return metadata
+
             if ext in ('.avif', '.jxl'):
                 brotli_meta = ExifUtils._extract_isobmff_brotli(path)
                 if brotli_meta:
@@ -330,11 +338,6 @@ class ExifUtils:
             Optional[str]: Extracted metadata or None if not found
         """
         try:
-            if image_path:
-                ext = os.path.splitext(image_path)[1].lower()
-                if ext in ['.mp4', '.webm']:
-                    return None
-
             metadata = ExifUtils._load_structured_metadata(image_path)
             return (
                 metadata.get("parameters")

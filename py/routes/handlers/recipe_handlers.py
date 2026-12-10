@@ -29,6 +29,7 @@ from ...services.metadata_service import get_default_metadata_provider
 from ...services.recipe_scanner import UNKNOWN_BASE_MODEL_FILTER
 from ...utils.civitai_utils import (
     build_civitai_image_page_url,
+    extract_civitai_comfy_metadata,
     extract_civitai_image_id,
     extract_civitai_image_id_from_cdn_url,
     rewrite_preview_url,
@@ -1262,6 +1263,7 @@ class RecipeManagementHandler:
             )
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
+
     async def import_remote_recipe(self, request: web.Request) -> web.Response:
         try:
             await self._ensure_dependencies_ready()
@@ -1397,6 +1399,10 @@ class RecipeManagementHandler:
         local_cache = await recipe_scanner.build_local_hash_cache()
         from ...recipes.parsers.civitai_image import CivitaiApiMetadataParser
 
+        comfy_metadata = extract_civitai_comfy_metadata(civitai_meta_raw)
+        comfy_prompt = comfy_metadata.get("prompt")
+        original_workflow = comfy_metadata.get("workflow")
+
         # Extract embedded EXIF metadata (offloaded to thread pool in this call)
         embedded_gen_params = {}
         parsed_embedded = None
@@ -1411,6 +1417,14 @@ class RecipeManagementHandler:
                 raw_embedded = await asyncio.to_thread(
                     ExifUtils.extract_image_metadata, temp_img_path
                 )
+                original_workflow = (
+                    await asyncio.to_thread(
+                        self._read_embedded_workflow, temp_img_path
+                    )
+                    or original_workflow
+                )
+                if not raw_embedded and comfy_prompt is not None:
+                    raw_embedded = json.dumps(comfy_prompt)
                 if raw_embedded:
                     parser = (
                         self._analysis_service._recipe_parser_factory.create_parser(
@@ -1440,21 +1454,18 @@ class RecipeManagementHandler:
                 "Failed to extract embedded metadata during import: %s", exc
             )
 
-        # CivitAI's optimized rendition is re-encoded and metadata-free, so an
-        # embedded ComfyUI workflow only exists in the original. The API's
-        # meta.comfy is not a reliable signal (it can be absent even when the
-        # original embeds a workflow), so mirror the URL import path: fetch the
-        # original whenever the optimized rendition yielded no parsed metadata.
-        # meta.comfy remains an extra trigger for previews that do parse.
-        original_workflow = None
-        if _original_image_url and (
+        # meta.comfy is the cheapest workflow source. Fetch the original only
+        # when the optimized rendition and API left metadata incomplete.
+        if _original_image_url and not original_workflow and (
             not parsed_embedded
             or self._meta_indicates_comfy_workflow(civitai_meta_raw)
+            or extension in (".mp4", ".webm")
         ):
-            _raw_original, original_workflow = await self._fetch_original_media(
+            _raw_original, fetched_workflow = await self._fetch_original_media(
                 _original_image_url
             )
-        if original_workflow:
+            original_workflow = fetched_workflow or original_workflow
+        if original_workflow is not None:
             metadata["workflow"] = original_workflow
 
         # Parse CivitAI API meta to discover all resources from modelVersionIds
@@ -2279,10 +2290,10 @@ class RecipeManagementHandler:
     ) -> tuple[Optional[str], Optional[str]]:
         """Download the original rendition and read its embedded media.
 
-        CivitAI's optimized renditions are re-encoded and carry no metadata, so
-        the original is the only source for embedded generation metadata and
-        for the UI-format ComfyUI workflow (the raw extractor's fallback chain
-        ends at ``workflow`` only when no prompt is present).
+        CivitAI's optimized renditions are re-encoded and usually carry no
+        metadata. The original is the last fallback after the optimized media
+        and meta.comfy (the raw extractor's fallback chain ends at ``workflow``
+        only when no prompt is present).
 
         Returns ``(raw_metadata, workflow)``; either element is ``None`` when
         unavailable. Failures never raise — imports keep working with the
@@ -2291,7 +2302,9 @@ class RecipeManagementHandler:
         if not original_image_url:
             return None, None
 
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp_file:
+        url_path = original_image_url.split("?")[0].split("#")[0]
+        extension = os.path.splitext(url_path)[1] or ".png"
+        with tempfile.NamedTemporaryFile(suffix=extension, delete=False) as temp_file:
             temp_path = temp_file.name
         try:
             downloader = await self._downloader_factory()
@@ -2485,6 +2498,10 @@ class RecipeManagementHandler:
         local_cache = await recipe_scanner.build_local_hash_cache()
         from ...recipes.parsers.civitai_image import CivitaiApiMetadataParser
 
+        comfy_metadata = extract_civitai_comfy_metadata(civitai_meta_raw)
+        comfy_prompt = comfy_metadata.get("prompt")
+        original_workflow = comfy_metadata.get("workflow")
+
         # Extract embedded EXIF metadata
         embedded_gen_params = {}
         parsed_embedded = None
@@ -2500,6 +2517,14 @@ class RecipeManagementHandler:
                     ExifUtils.extract_image_metadata, temp_img_path
                 )
                 diagnostics["exif_present"] = bool(raw_embedded)
+                original_workflow = (
+                    await asyncio.to_thread(
+                        self._read_embedded_workflow, temp_img_path
+                    )
+                    or original_workflow
+                )
+                if not raw_embedded and comfy_prompt is not None:
+                    raw_embedded = json.dumps(comfy_prompt)
                 if raw_embedded:
                     parser = (
                         self._analysis_service._recipe_parser_factory.create_parser(
@@ -2528,17 +2553,21 @@ class RecipeManagementHandler:
                 "Failed to extract embedded metadata: %s", exc
             )
 
-        original_workflow: Optional[str] = None
-        if not parsed_embedded and original_image_url:
+        if original_image_url and not original_workflow and (
+            not parsed_embedded
+            or self._meta_indicates_comfy_workflow(civitai_meta_raw)
+            or extension in (".mp4", ".webm")
+        ):
             self._logger.debug(
-                "Optimized image has no embedded metadata, "
+                "Optimized media and API metadata are incomplete, "
                 "falling back to original: %s",
                 original_image_url,
             )
             try:
-                raw_orig, original_workflow = await self._fetch_original_media(
+                raw_orig, fetched_workflow = await self._fetch_original_media(
                     original_image_url
                 )
+                original_workflow = fetched_workflow or original_workflow
                 diagnostics["exif_present"] = bool(raw_orig) or bool(
                     diagnostics.get("exif_present")
                 )
@@ -2609,7 +2638,7 @@ class RecipeManagementHandler:
             "gen_params": embedded_gen_params or {},
             "source_path": image_url,
         }
-        if original_workflow:
+        if original_workflow is not None:
             metadata["workflow"] = original_workflow
 
         # Extract preview_nsfw_level from the CivitAI API response
@@ -2747,6 +2776,8 @@ class RecipeManagementHandler:
         }
         if checkpoint:
             metadata["checkpoint"] = checkpoint
+        if analysis_payload.get("workflow") is not None:
+            metadata["workflow"] = analysis_payload["workflow"]
 
         from ...services.recipes.import_info import (
             CHANNEL_REIMPORT_LOCAL,
@@ -3262,7 +3293,7 @@ class RecipeSharingHandler:
 
 
 class RecipeWorkflowHandler:
-    """Extract an embedded workflow from a recipe image and broadcast it."""
+    """Load a stored or embedded recipe workflow and broadcast it."""
 
     def __init__(
         self,
@@ -3294,14 +3325,16 @@ class RecipeWorkflowHandler:
                     {"error": "Standalone Mode Active"}, status=400
                 )
 
-            image_path = recipe.get("file_path")
-            if not image_path:
-                return web.json_response({"error": "no_workflow"}, status=404)
+            workflow_raw = recipe.get("workflow")
+            if workflow_raw is None:
+                image_path = recipe.get("file_path")
+                if not image_path:
+                    return web.json_response({"error": "no_workflow"}, status=404)
 
-            metadata = await asyncio.to_thread(
-                ExifUtils._load_structured_metadata, image_path
-            )
-            workflow_raw = metadata.get("workflow")
+                metadata = await asyncio.to_thread(
+                    ExifUtils._load_structured_metadata, image_path
+                )
+                workflow_raw = metadata.get("workflow")
             if not workflow_raw:
                 return web.json_response(
                     {
@@ -3311,8 +3344,8 @@ class RecipeWorkflowHandler:
                     status=404,
                 )
 
-            # _load_structured_metadata always yields workflow as a JSON string;
-            # the frontend extension expects a parsed object for loadGraphData.
+            # Embedded metadata is a JSON string, while recipe JSON already
+            # stores the decoded document. The frontend expects an object.
             try:
                 workflow = (
                     json.loads(workflow_raw)

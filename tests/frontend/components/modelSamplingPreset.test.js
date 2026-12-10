@@ -291,6 +291,56 @@ describe('model sampling preset frontend', () => {
     sampling.onRemoved();
   });
 
+  it('resolves a category alias when the unprefixed sampler is installed', async () => {
+    const { sampling } = makeGraph();
+    sampling.widgets
+      .find((item) => item.name === 'sampler_name')
+      .options.values.push('res_3m');
+    function NodeType() {}
+    extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
+    NodeType.prototype.onNodeCreated.call(sampling);
+    api.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        recommended: {
+          values: { steps: 8, sampler: 'multistep/res_3m', scheduler: 'normal' },
+        },
+        custom: null,
+      }),
+    });
+
+    await applySelectedPreset(sampling);
+
+    expect(sampling.widgets.find((item) => item.name === 'sampler_name').value).toBe('res_3m');
+    const status = sampling.__lmSamplingStatusWidget.value;
+    expect(status).toContain('→ res_3m');
+    sampling.onRemoved();
+  });
+
+  it('keeps an uninstalled current value instead of guessing the first option', async () => {
+    const { sampling } = makeGraph();
+    sampling.widgets.find((item) => item.name === 'sampler_name').value = 'bogus';
+    function NodeType() {}
+    extension.beforeRegisterNodeDef(NodeType, { name: sampling.comfyClass });
+    NodeType.prototype.onNodeCreated.call(sampling);
+    api.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        recommended: { values: { sampler: 'multistep/res_3m' } },
+        custom: null,
+      }),
+    });
+
+    await applySelectedPreset(sampling);
+
+    expect(sampling.widgets.find((item) => item.name === 'sampler_name').value).toBe('bogus');
+    const status = sampling.__lmSamplingStatusWidget.value;
+    expect(status).toContain('kept bogus');
+    sampling.onRemoved();
+  });
+
   it('offers Restore recommended while overrides exist', async () => {
     const { sampling } = makeGraph();
     function NodeType() {}
