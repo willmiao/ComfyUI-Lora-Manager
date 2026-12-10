@@ -343,6 +343,7 @@ class StandaloneLoraManager(LoraManager):
         from py.routes.example_images_routes import ExampleImagesRoutes
         from py.routes.preview_routes import PreviewRoutes
         from py.routes.stats_routes import StatsRoutes
+        from py.routes.workflow_routes import WorkflowRoutes
         from py.services.websocket_manager import ws_manager
 
         register_default_model_types()
@@ -354,6 +355,7 @@ class StandaloneLoraManager(LoraManager):
 
         # Initialize routes
         stats_routes.setup_routes(app)
+        WorkflowRoutes().setup_routes(app)
         RecipeRoutes.setup_routes(app)
         UpdateRoutes.setup_routes(app)
         MiscRoutes.setup_routes(app)

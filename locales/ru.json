@@ -206,6 +206,7 @@
     "header": {
         "appTitle": "LoRA Manager",
         "navigation": {
+            "workflow": "Workflow",
             "loras": "LoRAs",
             "recipes": "Рецепты",
             "checkpoints": "Checkpoints",
@@ -1718,6 +1719,25 @@
             "identicalHashes": "Идентичные хеши означают идентичные файлы моделей, даже если у них разные названия или превью.",
             "keepOne": "Оставьте только одну версию (предпочтительно с лучшими метаданными/превью) и безопасно удалите остальные."
         }
+    },
+    "workflowPanel": {
+        "title": "Подключено в workflow",
+        "noNodes": "Ноды LoRA от Lora Manager не найдены. Откройте workflow в ComfyUI.",
+        "emptyNode": "В этой ноде нет LoRA",
+        "remove": "Убрать из ноды",
+        "toggle": "Включить или выключить",
+        "strength": "Сила",
+        "nodeDisabled": "Нода выключена или в обходе",
+        "failed": "Не удалось изменить workflow",
+        "targetNode": "В какую ноду добавить",
+        "search": "Найти LoRA и добавить",
+        "noResults": "Ничего не найдено",
+        "add": "Добавить в ноду",
+        "notFound": "LoRA не найдена в библиотеке",
+        "baseModel": "Базовая модель",
+        "baseAsNode": "Как в ноде",
+        "baseAll": "Все базовые модели",
+        "copyWord": "Копировать триггерное слово"
     },
     "uiHelpers": {
         "clipboard": {

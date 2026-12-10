@@ -206,6 +206,7 @@
     "header": {
         "appTitle": "LoRA Manager",
         "navigation": {
+            "workflow": "Workflow",
             "loras": "LoRAs",
             "recipes": "Recetas",
             "checkpoints": "Checkpoints",
@@ -1718,6 +1719,25 @@
             "identicalHashes": "Hashes idénticos significan archivos de modelo idénticos, incluso si tienen nombres o vistas previas diferentes.",
             "keepOne": "Mantén solo una versión (preferiblemente con mejores metadatos/vistas previas) y elimina de forma segura las otras."
         }
+    },
+    "workflowPanel": {
+        "title": "[TODO: Translate] Loaded in workflow",
+        "noNodes": "[TODO: Translate] No Lora Manager LoRA nodes found. Open your workflow in ComfyUI.",
+        "emptyNode": "[TODO: Translate] No LoRAs in this node",
+        "remove": "[TODO: Translate] Remove from node",
+        "toggle": "[TODO: Translate] Enable or disable",
+        "strength": "[TODO: Translate] Strength",
+        "nodeDisabled": "[TODO: Translate] Node is muted or bypassed",
+        "failed": "[TODO: Translate] Failed to change the workflow",
+        "targetNode": "[TODO: Translate] Node to add to",
+        "search": "[TODO: Translate] Search a LoRA to add",
+        "noResults": "[TODO: Translate] Nothing found",
+        "add": "[TODO: Translate] Add to node",
+        "notFound": "[TODO: Translate] LoRA not found in the library",
+        "baseModel": "[TODO: Translate] Base model",
+        "baseAsNode": "[TODO: Translate] Same as in node",
+        "baseAll": "[TODO: Translate] All base models",
+        "copyWord": "[TODO: Translate] Copy trigger word"
     },
     "uiHelpers": {
         "clipboard": {

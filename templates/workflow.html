@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('workflowPanel.title') }} - {{ t('header.appTitle') }}{% endblock %}
+{% block page_id %}workflow{% endblock %}
+
+{% block content %}
+    <div id="workflowLoras" class="workflow-loras">
+        <h2>{{ t('workflowPanel.title') }}</h2>
+    </div>
+{% endblock %}
+
+{% block main_script %}
+<script type="module" src="/loras_static/js/workflow.js?v={{ version }}"></script>
+{% endblock %}

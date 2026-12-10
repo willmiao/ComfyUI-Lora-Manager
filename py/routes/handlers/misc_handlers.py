@@ -3394,13 +3394,17 @@ class NodeRegistryHandler:
 
             current_sids = set(self._prompt_server.instance.sockets.keys())
 
+            # ``refresh=1`` skips the cache: widget values (the LoRA lists) change
+            # without any graph event that would re-register the node.
+            force = request.query.get("refresh") == "1"
+
             # Fast path: if the frontend has already pushed node data (via
             # afterConfigureGraph / graphChanged hooks), return it immediately
             # without triggering a WebSocket round-trip.
             registry_info = await self._node_registry.get_merged_registry(
                 active_sids=current_sids
             )
-            if registry_info["tab_count"] > 0:
+            if not force and registry_info["tab_count"] > 0:
                 logger.debug(
                     "[LM:Registry] fast path: %s nodes across %s tabs %s",
                     registry_info["node_count"],
@@ -3419,7 +3423,7 @@ class NodeRegistryHandler:
                 registry_info = await self._node_registry.get_merged_registry(
                     active_sids=current_sids
                 )
-                if registry_info["tab_count"] > 0:
+                if not force and registry_info["tab_count"] > 0:
                     logger.debug(
                         "[LM:Registry] fast path after lock wait: %s nodes across %s tabs",
                         registry_info["node_count"],
@@ -3430,7 +3434,7 @@ class NodeRegistryHandler:
                 # Cooldown: if the slow path ran recently (< 2 s) and
                 # returned empty, skip another WS round-trip.
                 elapsed = time.monotonic() - self._last_slow_path_ts
-                if elapsed < 2.0:
+                if not force and elapsed < 2.0:
                     logger.debug(
                         "[LM:Registry] slow path cooldown (%.1fs since last refresh), returning empty",
                         elapsed,

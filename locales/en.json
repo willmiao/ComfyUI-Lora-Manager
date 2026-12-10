@@ -206,6 +206,7 @@
   "header": {
     "appTitle": "LoRA Manager",
     "navigation": {
+      "workflow": "Workflow",
       "loras": "LoRAs",
       "recipes": "Recipes",
       "checkpoints": "Checkpoints",
@@ -1719,7 +1720,26 @@
       "keepOne": "Keep only one version (preferably with better metadata/previews) and safely delete the others."
     }
   },
-  "uiHelpers": {
+    "workflowPanel": {
+        "title": "Loaded in workflow",
+        "noNodes": "No Lora Manager LoRA nodes found. Open your workflow in ComfyUI.",
+        "emptyNode": "No LoRAs in this node",
+        "remove": "Remove from node",
+        "toggle": "Enable or disable",
+        "strength": "Strength",
+        "nodeDisabled": "Node is muted or bypassed",
+        "failed": "Failed to change the workflow",
+        "targetNode": "Node to add to",
+        "search": "Search a LoRA to add",
+        "noResults": "Nothing found",
+        "add": "Add to node",
+        "notFound": "LoRA not found in the library",
+        "baseModel": "Base model",
+        "baseAsNode": "Same as in node",
+        "baseAll": "All base models",
+        "copyWord": "Copy trigger word"
+    },
+    "uiHelpers": {
     "clipboard": {
       "copied": "Copied to clipboard",
       "copyFailed": "Copy failed"

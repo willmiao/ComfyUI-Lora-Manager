@@ -42,6 +42,7 @@
 @import 'components/media-viewer.css';
 @import 'components/metadata-refresh-result.css';
 @import 'components/download-batch-summary.css';
+@import 'components/workflow-loras.css';
 
 .initialization-notice {
     display: flex;

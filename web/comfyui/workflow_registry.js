@@ -203,6 +203,44 @@ function isPromptWidgetConnected(node) {
     return slotIndex >= 0 && node.inputs[slotIndex]?.link != null;
 }
 
+function getNodeLoras(node) {
+    const widget = node.widgets?.find((w) => w?.name === "loras");
+    return (widget?.value ?? []).map(({ name, strength, active }) => ({
+        name,
+        strength: Number(strength),
+        active: active !== false,
+    }));
+}
+
+/**
+ * Apply a single change from the LoRA Manager page to the current widget value,
+ * so edits made in ComfyUI since the page last polled are not overwritten.
+ */
+function editNodeLora(node, { name, remove, active, strength }) {
+    const widget = node.widgets?.find((w) => w?.name === "loras");
+    if (!widget) {
+        console.warn("LoRA Manager: node has no loras widget", node.id);
+        return;
+    }
+
+    const loras = widget.value.flatMap((lora) => {
+        if (lora.name !== name) return [lora];
+        if (remove) return [];
+        const next = { ...lora };
+        if (active !== undefined) next.active = active;
+        if (strength !== undefined) {
+            next.strength = strength;
+            // A collapsed entry keeps CLIP strength equal to model strength
+            if (!lora.expanded) next.clipStrength = strength;
+        }
+        return [next];
+    });
+
+    widget.value = loras;
+    widget.callback?.(widget.value);
+    app.graph.setDirtyCanvas(true, true);
+}
+
 app.registerExtension({
     name: "LoraManager.WorkflowRegistry",
 
@@ -373,6 +411,7 @@ app.registerExtension({
                         has_text_widget: hasTextWidget && !textWidgetConnected,
                         text_widget_connected: textWidgetConnected,
                         widget_names: widgetNames,
+                        loras: supportsLora ? getNodeLoras(node) : undefined,
                     },
                 });
             }
@@ -440,6 +479,11 @@ app.registerExtension({
 
         if (!Array.isArray(node.widgets)) {
             console.warn("LoRA Manager: node does not expose widgets", node);
+            return;
+        }
+
+        if (action === "edit_lora") {
+            editNodeLora(node, value);
             return;
         }
 

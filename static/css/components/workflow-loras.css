@@ -1,0 +1,239 @@
+.workflow-loras {
+    padding-top: var(--space-2);
+    color: var(--text-color);
+}
+
+.workflow-loras-adder {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+.workflow-loras-target,
+.workflow-loras-search {
+    padding: 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-base);
+    color: var(--text-color);
+}
+
+.workflow-loras-search {
+    flex: 1;
+    min-width: 240px;
+}
+
+.workflow-loras-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    /* Keep rows at card height instead of squeezing them into max-height */
+    grid-auto-rows: max-content;
+    gap: var(--space-1);
+    width: 100%;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.workflow-loras-results:empty {
+    display: none;
+}
+
+.workflow-loras-card {
+    position: relative;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-base);
+    overflow: hidden;
+}
+
+.workflow-loras-card:hover {
+    border-color: var(--lora-accent);
+}
+
+.workflow-loras-open {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text-color);
+    text-align: left;
+    cursor: pointer;
+}
+
+.workflow-loras-preview {
+    display: block;
+    width: 100%;
+    aspect-ratio: 896 / 1152;
+    overflow: hidden;
+}
+
+.workflow-loras-preview img,
+.workflow-loras-preview video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* The model modal has no picture of the model itself; fit the whole preview */
+.workflow-loras-modal-preview {
+    aspect-ratio: auto;
+    flex-shrink: 0;
+    height: 420px;
+    margin-bottom: var(--space-2);
+}
+
+.workflow-loras-modal-preview img,
+.workflow-loras-modal-preview video {
+    object-fit: contain;
+}
+
+.workflow-loras-preview .blurred {
+    filter: blur(24px);
+}
+
+.workflow-loras-card-name,
+.workflow-loras-card-base {
+    padding: 4px 8px 0;
+    overflow-wrap: anywhere;
+}
+
+.workflow-loras-card-base {
+    padding-bottom: 6px;
+    font-size: 0.8em;
+    opacity: 0.7;
+}
+
+.workflow-loras-add {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--lora-accent);
+    border: none;
+    color: white;
+    cursor: pointer;
+}
+
+.workflow-loras-add:disabled {
+    background: var(--card-bg);
+    color: var(--text-color);
+    cursor: default;
+}
+
+.workflow-loras-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    align-items: start;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.workflow-loras-node {
+    padding: var(--space-2);
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-base);
+}
+
+.workflow-loras-node h4 {
+    margin: 0 0 var(--space-1);
+}
+
+.workflow-loras-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 4px 0;
+}
+
+.workflow-loras-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
+.workflow-loras-word {
+    max-width: 100%;
+    padding: 2px 8px;
+    overflow: hidden;
+    background: none;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-base);
+    color: var(--lora-accent);
+    font-size: 0.85em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.workflow-loras-word:hover {
+    border-color: var(--lora-accent);
+}
+
+.workflow-loras-node.inactive,
+.workflow-loras-row.inactive .workflow-loras-name {
+    opacity: 0.5;
+}
+
+.workflow-loras-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text-color);
+    text-align: left;
+    cursor: pointer;
+}
+
+.workflow-loras-name > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Keeps its size while the preview is being looked up */
+.workflow-loras-thumb {
+    flex-shrink: 0;
+    width: 40px;
+    height: 52px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--border-color);
+}
+
+.workflow-loras-thumb .workflow-loras-preview {
+    height: 100%;
+}
+
+.workflow-loras-thumb .blurred {
+    filter: blur(6px);
+}
+
+.workflow-loras-name:hover {
+    color: var(--lora-accent);
+}
+
+.workflow-loras-strength {
+    width: 70px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-base);
+    color: var(--text-color);
+}
+
+.workflow-loras-remove {
+    background: none;
+    border: none;
+    color: var(--text-color);
+    cursor: pointer;
+}
