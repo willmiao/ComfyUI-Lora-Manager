@@ -1234,7 +1234,7 @@
         },
         "workflow": {
             "sendWorkflow": "发送工作流到 ComfyUI",
-            "fetchWorkflow": "[TODO: Translate] Fetch Workflow from Source",
+            "fetchWorkflow": "从来源获取工作流",
             "sent": "工作流已发送到 ComfyUI",
             "sendFailed": "发送工作流到 ComfyUI 失败",
             "noWorkflow": "此配方中未找到内嵌工作流",
@@ -3160,8 +3160,8 @@
             "noLoraRootConfigured": "未配置 LoRA 根目录。请在设置中设置默认的 LoRA 根目录。",
             "workflowSent": "工作流已发送到 ComfyUI",
             "workflowSendFailed": "发送工作流到 ComfyUI 失败: {error}",
-            "workflowRecovered": "[TODO: Translate] Workflow recovered from source",
-            "workflowRecoverFailed": "[TODO: Translate] Failed to recover workflow: {error}",
+            "workflowRecovered": "已从来源恢复工作流",
+            "workflowRecoverFailed": "恢复工作流失败：{error}",
             "workflowNoWorkflow": "此配方中未找到内嵌工作流"
         },
         "models": {
