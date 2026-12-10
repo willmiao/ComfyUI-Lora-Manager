@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 from typing import Any, Dict, Iterable, Mapping, Sequence
@@ -19,6 +20,45 @@ _LICENSE_DEFAULTS: Dict[str, Any] = {
 }
 _COMMERCIAL_ALLOWED_VALUES = {"sell", "rent", "rentcivit", "image"}
 _COMMERCIAL_SHIFT = 1
+
+
+def extract_civitai_comfy_metadata(metadata: Any) -> dict[str, Any]:
+    """Extract decoded ComfyUI ``prompt``/``workflow`` documents from API meta."""
+
+    if not isinstance(metadata, dict):
+        return {}
+    candidates = [metadata]
+    for candidate in candidates:
+        nested = candidate.get("meta")
+        if (
+            isinstance(nested, dict)
+            and nested is not candidate
+            and len(candidates) < 4
+        ):
+            candidates.append(nested)
+
+        raw_comfy = candidate.get("comfy")
+        if isinstance(raw_comfy, str):
+            try:
+                raw_comfy = json.loads(raw_comfy)
+            except (TypeError, ValueError):
+                continue
+        if not isinstance(raw_comfy, dict):
+            continue
+
+        decoded: dict[str, Any] = {}
+        for key in ("prompt", "workflow"):
+            value = raw_comfy.get(key)
+            if isinstance(value, str):
+                try:
+                    value = json.loads(value)
+                except (TypeError, ValueError):
+                    continue
+            if isinstance(value, (dict, list)):
+                decoded[key] = value
+        if decoded:
+            return decoded
+    return {}
 
 
 def is_supported_civitai_page_host(hostname: str | None) -> bool:

@@ -77,9 +77,9 @@ class RecipePersistenceService:
                 already-optimized preview image.
 
         ``metadata`` may carry a ``workflow`` entry (JSON string, dict or
-        list) recovered from the source's original rendition; it is embedded
-        into the stored image so the recipe reports ``has_workflow`` and can
-        send the workflow back to ComfyUI.
+        list) recovered from the source's original rendition. Images embed it
+        in the preview; videos keep the optimized preview unchanged and store
+        the decoded document in the recipe JSON.
         """
 
         missing_fields = []
@@ -143,6 +143,7 @@ class RecipePersistenceService:
         gen_params = self._sanitize_gen_params_for_storage(metadata)
 
         fingerprint = calculate_recipe_fingerprint(loras_data)
+        workflow_document = self._workflow_document(workflow) if is_video else None
         recipe_data: Dict[str, Any] = {
             "id": recipe_id,
             "file_path": normalized_image_path,
@@ -153,8 +154,13 @@ class RecipePersistenceService:
             "loras": loras_data,
             "gen_params": gen_params,
             "fingerprint": fingerprint,
-            "has_workflow": self._detect_has_workflow(normalized_image_path),
+            "has_workflow": (
+                workflow_document is not None
+                or self._detect_has_workflow(normalized_image_path)
+            ),
         }
+        if workflow_document is not None:
+            recipe_data["workflow"] = workflow_document
         if checkpoint_entry:
             recipe_data["checkpoint"] = checkpoint_entry
 
@@ -223,6 +229,16 @@ class RecipePersistenceService:
                 "matching_recipes": matching_recipes,
             }
         )
+
+    def _workflow_document(self, workflow: Any) -> Any:
+        workflow_json = self._exif_utils.normalise_workflow(workflow)
+        if not workflow_json:
+            return None
+        try:
+            document = json.loads(workflow_json)
+        except (TypeError, ValueError):
+            return None
+        return document if isinstance(document, (dict, list)) else None
 
     @staticmethod
     def _sanitize_gen_params_for_storage(metadata: dict[str, Any]) -> dict[str, Any]:

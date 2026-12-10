@@ -1234,6 +1234,7 @@
         },
         "workflow": {
             "sendWorkflow": "ワークフローをComfyUIへ送信",
+            "fetchWorkflow": "[TODO: Translate] Fetch Workflow from Source",
             "sent": "ワークフローをComfyUIへ送信しました",
             "sendFailed": "ワークフローをComfyUIへ送信できませんでした",
             "noWorkflow": "このレシピに埋め込まれたワークフローが見つかりません",
@@ -3159,6 +3160,8 @@
             "noLoraRootConfigured": "LoRA ルートディレクトリが設定されていません。設定でデフォルトの LoRA ルートを設定してください。",
             "workflowSent": "ワークフローをComfyUIへ送信しました",
             "workflowSendFailed": "ワークフローをComfyUIへ送信できませんでした: {error}",
+            "workflowRecovered": "[TODO: Translate] Workflow recovered from source",
+            "workflowRecoverFailed": "[TODO: Translate] Failed to recover workflow: {error}",
             "workflowNoWorkflow": "このレシピに埋め込まれたワークフローが見つかりません"
         },
         "models": {

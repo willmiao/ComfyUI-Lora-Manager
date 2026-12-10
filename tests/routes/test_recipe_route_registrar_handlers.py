@@ -126,6 +126,22 @@ async def test_send_recipe_workflow_broadcasts_embedded_workflow(monkeypatch: py
     assert scanner.lookup_calls == ["r1"]
 
 
+async def test_send_recipe_workflow_uses_recipe_json_document():
+    workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
+    scanner = StubRecipeScanner(
+        recipe={"file_path": "/models/recipes/optimized.mp4", "workflow": workflow}
+    )
+    send_calls: list[tuple[str, Any]] = []
+    handler = _make_handler(scanner, _make_prompt_server(send_calls))
+
+    response = await handler.send_recipe_workflow(
+        FakeRequest(match_info={"recipe_id": "video-1"})  # pyright: ignore[reportArgumentType]
+    )
+
+    assert response.status == 200
+    assert send_calls[0][1]["workflow"] == workflow
+
+
 async def test_send_recipe_workflow_defaults_empty_title(monkeypatch: pytest.MonkeyPatch):
     recipe = {"file_path": "/models/recipes/sample.png"}
     scanner = StubRecipeScanner(recipe=recipe)
@@ -291,3 +307,5 @@ def test_route_mapping_includes_send_recipe_workflow():
 
     assert "send_recipe_workflow" in mapping
     assert mapping["send_recipe_workflow"] == workflow.send_recipe_workflow
+    assert "fetch_recipe_workflow" in mapping
+    assert mapping["fetch_recipe_workflow"] == handler_set.management.fetch_recipe_workflow

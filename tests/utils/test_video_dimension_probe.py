@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import struct
 
-from py.utils.video_metadata import get_video_dimensions
+from py.utils.exif_utils import ExifUtils
+from py.utils.video_metadata import get_video_comfy_metadata, get_video_dimensions
 
 
 def _box(box_type: bytes, payload: bytes) -> bytes:
@@ -176,3 +178,140 @@ def test_unsupported_extension_without_video_signature_returns_none(tmp_path):
     video.write_bytes(b"RIFF\x00\x00\x00\x00AVI LIST\x00\x00\x00\x00")
 
     assert get_video_dimensions(str(video)) is None
+
+
+def _mp4_comfy_user_data(workflow: dict, prompt: dict) -> bytes:
+    names = ("workflow", "prompt", "encoder")
+    values = (
+        json.dumps(workflow).encode(),
+        json.dumps(prompt).encode(),
+        b"Lavf62.12.102",
+    )
+    keys_payload = struct.pack(">II", 0, len(names))
+    for name in names:
+        encoded = name.encode()
+        keys_payload += struct.pack(">I4s", len(encoded) + 8, b"mdta") + encoded
+
+    items = b""
+    for index, value in enumerate(values, start=1):
+        data = _box(b"data", struct.pack(">II", 1, 0) + value)
+        items += _box(struct.pack(">I", index), data)
+
+    meta = _full_box(
+        b"meta",
+        _full_box(b"hdlr", b"\x00" * 4 + b"mdta" + b"\x00" * 12)
+        + _box(b"keys", keys_payload)
+        + _box(b"ilst", items),
+    )
+    return _box(b"udta", meta)
+
+
+def _mp4_with_comfy_metadata(
+    workflow: dict,
+    prompt: dict,
+    *,
+    moov_after_mdat: bool = False,
+    large_mdat: bool = False,
+    top_level_udta: bool = False,
+) -> bytes:
+    ftyp = _box(b"ftyp", b"isom" + b"\x00" * 4 + b"isomiso2")
+    user_data = _mp4_comfy_user_data(workflow, prompt)
+    udta = b"" if top_level_udta else user_data
+    moov = _box(b"moov", udta)
+    mdat_payload = b"\x00" * 1024
+    if large_mdat:
+        mdat = struct.pack(">I4sQ", 1, b"mdat", len(mdat_payload) + 16) + mdat_payload
+    else:
+        mdat = _box(b"mdat", mdat_payload)
+    if top_level_udta:
+        return ftyp + mdat + user_data + moov
+    return ftyp + (mdat + moov if moov_after_mdat else moov + mdat)
+
+
+def test_mp4_comfy_metadata_and_exif_integration(tmp_path):
+    workflow = {"nodes": [{"id": 1}], "links": []}
+    prompt = {"1": {"class_type": "KSampler", "inputs": {}}}
+    video = tmp_path / "mislabeled.png"
+    video.write_bytes(_mp4_with_comfy_metadata(workflow, prompt))
+
+    assert get_video_comfy_metadata(str(video)) == {
+        "workflow": json.dumps(workflow),
+        "prompt": json.dumps(prompt),
+    }
+    structured = ExifUtils._load_structured_metadata(str(video))
+    assert structured["workflow"] == json.dumps(workflow)
+    assert structured["prompt"] == json.dumps(prompt)
+    assert ExifUtils.extract_image_metadata(str(video)) == json.dumps(prompt)
+
+
+def test_mp4_comfy_metadata_reads_moov_after_64_bit_mdat(tmp_path):
+    video = tmp_path / "large.mp4"
+    video.write_bytes(
+        _mp4_with_comfy_metadata(
+            {"nodes": []},
+            {"1": {"class_type": "SaveVideo"}},
+            moov_after_mdat=True,
+            large_mdat=True,
+        )
+    )
+
+    metadata = get_video_comfy_metadata(str(video))
+    assert metadata is not None
+    assert json.loads(metadata["workflow"]) == {"nodes": []}
+    assert json.loads(metadata["prompt"])["1"]["class_type"] == "SaveVideo"
+
+
+def test_mp4_comfy_metadata_reads_top_level_user_data(tmp_path):
+    video = tmp_path / "top-level.mp4"
+    video.write_bytes(
+        _mp4_with_comfy_metadata(
+            {"nodes": [{"id": 2}]},
+            {"2": {"class_type": "SaveVideo"}},
+            top_level_udta=True,
+        )
+    )
+
+    metadata = get_video_comfy_metadata(str(video))
+    assert metadata is not None
+    assert json.loads(metadata["workflow"])["nodes"] == [{"id": 2}]
+
+
+def test_webm_comfy_metadata(tmp_path):
+    workflow = json.dumps({"nodes": [{"id": 3}]}).encode()
+    prompt = json.dumps({"3": {"class_type": "SaveWEBM"}}).encode()
+    tags = _ebml_element(
+        b"\x12\x54\xc3\x67",
+        _ebml_element(
+            b"\x73\x73",
+            _ebml_element(
+                b"\x67\xc8",
+                _ebml_element(b"\x45\xa3", b"workflow")
+                + _ebml_element(b"\x44\x87", workflow),
+            )
+            + _ebml_element(
+                b"\x67\xc8",
+                _ebml_element(b"\x45\xa3", b"prompt")
+                + _ebml_element(b"\x44\x87", prompt),
+            ),
+        ),
+    )
+    cluster = _ebml_element(b"\x1f\x43\xb6\x75", b"not metadata")
+    segment = _ebml_element(b"\x18\x53\x80\x67", cluster + tags)
+    ebml_header = _ebml_element(b"\x1a\x45\xdf\xa3", b"\x42\x82" + b"\x04webm")
+    video = tmp_path / "workflow.webm"
+    video.write_bytes(ebml_header + segment)
+
+    metadata = get_video_comfy_metadata(str(video))
+    assert metadata is not None
+    assert json.loads(metadata["workflow"])["nodes"] == [{"id": 3}]
+    assert json.loads(metadata["prompt"])["3"]["class_type"] == "SaveWEBM"
+
+
+def test_comfy_metadata_distinguishes_plain_video_and_non_video(tmp_path):
+    plain = tmp_path / "plain.mp4"
+    plain.write_bytes(build_mp4(640, 480))
+    assert get_video_comfy_metadata(str(plain)) == {}
+
+    other = tmp_path / "image.png"
+    other.write_bytes(b"not a video")
+    assert get_video_comfy_metadata(str(other)) is None

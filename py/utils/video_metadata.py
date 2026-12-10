@@ -1,10 +1,11 @@
-"""Read intrinsic dimensions from video containers without external tooling.
+"""Read video container metadata without external tooling.
 
 PIL cannot open ``.mp4``/``.webm`` files, so example videos imported through
 the "Add examples" flow used to fall back to a hardcoded ``720x1280`` (portrait)
 entry, which forced the showcase viewer to letterbox landscape videos.
 
-This module reads the dimensions out of the container headers themselves:
+This module reads dimensions and ComfyUI ``prompt``/``workflow`` tags out of
+the container structures themselves:
 
 * ISO base media files (``.mp4``/``.mov``/``.m4v``) — ``moov/trak/tkhd``,
   falling back to the sample description of the video track.
@@ -43,6 +44,8 @@ _MAX_EBML_DEPTH = 12
 # Header structs (``tkhd``, sample entries) are tiny; guard against a bogus
 # size claiming the whole file.
 _MAX_HEADER_PAYLOAD = 1024 * 1024
+_MAX_COMFY_METADATA_VALUE_BYTES = 64 * 1024 * 1024
+_MAX_COMFY_METADATA_KEYS = 1024
 
 _WIDTH_HEIGHT_UNSET = (0, 0)
 
@@ -621,3 +624,236 @@ def _read_riff_webp_dimensions(
         stream.seek(payload_start + chunk_size + (chunk_size & 1))
 
     return None
+
+
+# --------------------------------------------------------------------------- #
+# ComfyUI prompt / workflow metadata
+# --------------------------------------------------------------------------- #
+
+
+def get_video_comfy_metadata(path: str) -> Optional[dict[str, str]]:
+    """Return ComfyUI ``prompt``/``workflow`` tags from a video container.
+
+    ``None`` means the file is not an ISO/EBML video container. An empty dict
+    means it is a video but carries no recognized tags. Only container headers
+    and metadata values are read; media payloads are always seeked past.
+    """
+
+    try:
+        file_size = os.path.getsize(path)
+        with open(path, "rb") as stream:
+            magic = stream.read(12)
+            if _looks_like_iso_media(magic):
+                return _read_iso_comfy_metadata(stream, file_size)
+            if magic[:4] == _EBML_MAGIC:
+                return _read_ebml_comfy_metadata(stream, file_size)
+    except (OSError, OverflowError, struct.error, UnicodeError, ValueError):
+        logger.debug("Failed to read ComfyUI video metadata for %s", path, exc_info=True)
+    return None
+
+
+def _read_iso_comfy_metadata(
+    stream: BinaryIO, file_size: int
+) -> dict[str, str]:
+    metadata: dict[str, str] = {}
+    moov: Optional[Tuple[int, int]] = None
+
+    stream.seek(0)
+    for box_type, payload_start, box_end in _iter_boxes(stream, file_size):
+        if box_type == b"udta":
+            metadata.update(_read_iso_user_data(stream, payload_start, box_end))
+            if metadata:
+                return metadata
+        elif box_type == b"moov" and moov is None:
+            moov = (payload_start, box_end)
+
+    if moov is not None:
+        stream.seek(moov[0])
+        for box_type, payload_start, box_end in _iter_boxes(stream, moov[1], depth=1):
+            if box_type == b"udta":
+                metadata.update(_read_iso_user_data(stream, payload_start, box_end))
+                if metadata:
+                    break
+    return metadata
+
+
+def _read_iso_user_data(
+    stream: BinaryIO, start: int, end: int
+) -> dict[str, str]:
+    stream.seek(start)
+    for box_type, payload_start, box_end in _iter_boxes(stream, end, depth=1):
+        if box_type != b"meta" or payload_start + 4 > box_end:
+            continue
+        keys: dict[int, str] = {}
+        ilst: Optional[Tuple[int, int]] = None
+        stream.seek(payload_start + 4)
+        for inner_type, inner_start, inner_end in _iter_boxes(
+            stream, box_end, depth=2
+        ):
+            if inner_type == b"keys":
+                keys = _read_iso_metadata_keys(stream, inner_start, inner_end)
+            elif inner_type == b"ilst":
+                ilst = (inner_start, inner_end)
+        if keys and ilst is not None:
+            return _read_iso_metadata_items(stream, ilst[0], ilst[1], keys)
+    return {}
+
+
+def _read_iso_metadata_keys(
+    stream: BinaryIO, start: int, end: int
+) -> dict[int, str]:
+    if end - start < 8 or end - start > _MAX_COMFY_METADATA_VALUE_BYTES:
+        return {}
+    stream.seek(start)
+    header = stream.read(8)
+    if len(header) < 8:
+        return {}
+    entry_count = struct.unpack(">I", header[4:8])[0]
+    if entry_count > _MAX_COMFY_METADATA_KEYS:
+        return {}
+
+    keys: dict[int, str] = {}
+    position = start + 8
+    for index in range(1, entry_count + 1):
+        if position + 8 > end:
+            break
+        stream.seek(position)
+        entry_header = stream.read(8)
+        entry_size = struct.unpack(">I", entry_header[:4])[0]
+        if entry_size < 8 or position + entry_size > end:
+            break
+        namespace = entry_header[4:8]
+        raw_name = stream.read(entry_size - 8)
+        if namespace == b"mdta":
+            name = raw_name.decode("utf-8").strip().lower()
+            if name in {"prompt", "workflow"}:
+                keys[index] = name
+        position += entry_size
+    return keys
+
+
+def _read_iso_metadata_items(
+    stream: BinaryIO, start: int, end: int, keys: dict[int, str]
+) -> dict[str, str]:
+    metadata: dict[str, str] = {}
+    stream.seek(start)
+    for item_type, item_start, item_end in _iter_boxes(stream, end, depth=3):
+        key_name = keys.get(int.from_bytes(item_type, "big"))
+        if key_name is None:
+            continue
+        stream.seek(item_start)
+        for data_type, data_start, data_end in _iter_boxes(
+            stream, item_end, depth=4
+        ):
+            if data_type != b"data" or data_start + 8 > data_end:
+                continue
+            value_size = data_end - data_start - 8
+            if value_size > _MAX_COMFY_METADATA_VALUE_BYTES:
+                continue
+            stream.seek(data_start + 8)
+            raw_value = stream.read(value_size)
+            value = raw_value.decode("utf-8").rstrip("\x00")
+            if value:
+                metadata[key_name] = value
+            break
+        stream.seek(item_end)
+    return metadata
+
+
+_ID_TAGS = 0x1254C367
+_ID_TAG = 0x7373
+_ID_SIMPLE_TAG = 0x67C8
+_ID_TAG_NAME = 0x45A3
+_ID_TAG_STRING = 0x4487
+_EBML_COMFY_CONTAINER_IDS = frozenset({_ID_SEGMENT, _ID_TAGS, _ID_TAG})
+
+
+def _read_ebml_comfy_metadata(
+    stream: BinaryIO, file_size: int
+) -> dict[str, str]:
+    stream.seek(0)
+    if stream.read(4) != _EBML_MAGIC:
+        return {}
+    metadata: dict[str, str] = {}
+    _walk_ebml_comfy_metadata(stream, 0, file_size, depth=0, metadata=metadata)
+    return metadata
+
+
+def _walk_ebml_comfy_metadata(
+    stream: BinaryIO,
+    start: int,
+    end: int,
+    *,
+    depth: int,
+    metadata: dict[str, str],
+) -> None:
+    if depth > _MAX_EBML_DEPTH:
+        return
+    stream.seek(start)
+
+    while stream.tell() < end:
+        element_start = stream.tell()
+        element_id = _read_ebml_vint(stream, keep_marker=True)
+        if element_id is None:
+            return
+        size_field = _read_ebml_vint(stream, keep_marker=False)
+        if size_field is None:
+            return
+        payload_size, size_length = size_field
+        payload_start = element_start + element_id[1] + size_length
+        unknown_size = payload_size == (1 << (7 * size_length)) - 1
+        payload_end = end if unknown_size else payload_start + payload_size
+        if payload_start > end or payload_end > end:
+            return
+
+        element_id_value = element_id[0]
+        if element_id_value == _ID_SIMPLE_TAG:
+            _read_ebml_simple_tag(stream, payload_start, payload_end, metadata)
+        elif element_id_value in _EBML_COMFY_CONTAINER_IDS:
+            _walk_ebml_comfy_metadata(
+                stream,
+                payload_start,
+                payload_end,
+                depth=depth + 1,
+                metadata=metadata,
+            )
+
+        if unknown_size:
+            return
+        stream.seek(payload_end)
+
+
+def _read_ebml_simple_tag(
+    stream: BinaryIO, start: int, end: int, metadata: dict[str, str]
+) -> None:
+    name: Optional[str] = None
+    value: Optional[str] = None
+    stream.seek(start)
+
+    while stream.tell() < end:
+        element_start = stream.tell()
+        element_id = _read_ebml_vint(stream, keep_marker=True)
+        if element_id is None:
+            return
+        size_field = _read_ebml_vint(stream, keep_marker=False)
+        if size_field is None:
+            return
+        payload_size, size_length = size_field
+        payload_start = element_start + element_id[1] + size_length
+        payload_end = payload_start + payload_size
+        if payload_end > end:
+            return
+
+        if element_id[0] in {_ID_TAG_NAME, _ID_TAG_STRING}:
+            if payload_size > _MAX_COMFY_METADATA_VALUE_BYTES:
+                return
+            stream.seek(payload_start)
+            text = stream.read(payload_size).decode("utf-8").rstrip("\x00")
+            if element_id[0] == _ID_TAG_NAME:
+                name = text.strip().lower()
+            else:
+                value = text
+        stream.seek(payload_end)
+
+    if name in {"prompt", "workflow"} and value:
+        metadata[name] = value
