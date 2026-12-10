@@ -1234,7 +1234,6 @@
         },
         "workflow": {
             "sendWorkflow": "שלח workflow ל-ComfyUI",
-            "fetchWorkflow": "[TODO: Translate] Fetch Workflow from Source",
             "sent": "ה-workflow נשלח ל-ComfyUI",
             "sendFailed": "שליחת ה-workflow ל-ComfyUI נכשלה",
             "noWorkflow": "לא נמצא workflow מוטבע במתכון זה",
@@ -3160,8 +3159,6 @@
             "noLoraRootConfigured": "תיקיית השורש של LoRA לא מוגדרת. אנא הגדר תיקיית שורש LoRA ברירת מחדל בהגדרות.",
             "workflowSent": "ה-workflow נשלח ל-ComfyUI",
             "workflowSendFailed": "שליחת ה-workflow ל-ComfyUI נכשלה: {error}",
-            "workflowRecovered": "[TODO: Translate] Workflow recovered from source",
-            "workflowRecoverFailed": "[TODO: Translate] Failed to recover workflow: {error}",
             "workflowNoWorkflow": "לא נמצא workflow מוטבע במתכון זה"
         },
         "models": {

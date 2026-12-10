@@ -1234,7 +1234,6 @@
         },
         "workflow": {
             "sendWorkflow": "Workflow an ComfyUI senden",
-            "fetchWorkflow": "Workflow aus der Quelle abrufen",
             "sent": "Workflow an ComfyUI gesendet",
             "sendFailed": "Fehler beim Senden des Workflows an ComfyUI",
             "noWorkflow": "Kein eingebetteter Workflow in diesem Rezept gefunden",
@@ -3160,8 +3159,6 @@
             "noLoraRootConfigured": "Kein LoRA-Stammverzeichnis konfiguriert. Bitte legen Sie ein Standard-LoRA-Stammverzeichnis in den Einstellungen fest.",
             "workflowSent": "Workflow an ComfyUI gesendet",
             "workflowSendFailed": "Fehler beim Senden des Workflows an ComfyUI: {error}",
-            "workflowRecovered": "Workflow aus der Quelle wiederhergestellt",
-            "workflowRecoverFailed": "Workflow konnte nicht wiederhergestellt werden: {error}",
             "workflowNoWorkflow": "Kein eingebetteter Workflow in diesem Rezept gefunden"
         },
         "models": {

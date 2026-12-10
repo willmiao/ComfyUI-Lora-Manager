@@ -17,7 +17,6 @@ const stateStub = {
 };
 
 const sendRecipeWorkflowMock = vi.fn();
-const fetchRecipeWorkflowMock = vi.fn();
 const fetchRecipeDetailsMock = vi.fn();
 const updateRecipeMetadataMock = vi.fn(() => Promise.resolve({ success: true }));
 
@@ -51,7 +50,6 @@ vi.mock('../../../static/js/api/recipeApi.js', () => ({
   fetchRecipeDetails: fetchRecipeDetailsMock,
   updateRecipeMetadata: updateRecipeMetadataMock,
   sendRecipeWorkflow: sendRecipeWorkflowMock,
-  fetchRecipeWorkflow: fetchRecipeWorkflowMock,
 }));
 
 vi.mock('../../../static/js/api/apiConfig.js', () => ({
@@ -154,40 +152,6 @@ describe('RecipeModal send workflow to ComfyUI', () => {
       recipeModal.syncHeaderActions();
 
       expect(document.querySelector('#recipeHeaderActions .recipe-source-url-btn')).toBeNull();
-    });
-
-    it('recovers a missing workflow and replaces the fetch button with send', async () => {
-      const recipeModal = await createRecipeModal();
-      recipeModal.recipeId = 'recipe-1';
-      recipeModal.currentRecipe = {
-        has_workflow: false,
-        file_path: '/recipes/recipe-1.mp4',
-        source_path: 'https://civitai.red/images/147938858',
-      };
-      fetchRecipeWorkflowMock.mockResolvedValue({ success: true, has_workflow: true });
-
-      recipeModal.syncHeaderActions();
-      const fetchButton = document.getElementById('fetchWorkflowBtn');
-      expect(fetchButton).not.toBeNull();
-      expect(document.getElementById('sendWorkflowBtn')).toBeNull();
-
-      fetchButton.dispatchEvent(new Event('click', { bubbles: true }));
-      await flushAsyncTasks();
-
-      expect(fetchRecipeWorkflowMock).toHaveBeenCalledWith('recipe-1');
-      expect(recipeModal.currentRecipe.has_workflow).toBe(true);
-      expect(document.getElementById('fetchWorkflowBtn')).toBeNull();
-      expect(document.getElementById('sendWorkflowBtn')).not.toBeNull();
-      expect(stateStub.virtualScroller.updateSingleItem).toHaveBeenCalledWith(
-        '/recipes/recipe-1.mp4',
-        { has_workflow: true }
-      );
-      expect(showToastMock).toHaveBeenCalledWith(
-        'toast.recipes.workflowRecovered',
-        {},
-        'success',
-        'Workflow recovered from source'
-      );
     });
   });
 

@@ -307,5 +307,3 @@ def test_route_mapping_includes_send_recipe_workflow():
 
     assert "send_recipe_workflow" in mapping
     assert mapping["send_recipe_workflow"] == workflow.send_recipe_workflow
-    assert "fetch_recipe_workflow" in mapping
-    assert mapping["fetch_recipe_workflow"] == handler_set.management.fetch_recipe_workflow

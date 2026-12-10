@@ -39,7 +39,7 @@ vi.mock('../../../static/js/utils/infiniteScroll.js', () => ({
   recreateVirtualScroll: vi.fn(),
 }));
 
-import { fetchRecipeWorkflow, sendRecipeWorkflow } from '../../../static/js/api/recipeApi.js';
+import { sendRecipeWorkflow } from '../../../static/js/api/recipeApi.js';
 
 describe('sendRecipeWorkflow', () => {
   beforeEach(() => {
@@ -98,24 +98,6 @@ describe('sendRecipeWorkflow', () => {
     await expect(sendRecipeWorkflow('')).rejects.toThrow('Unable to determine recipe ID');
     await expect(sendRecipeWorkflow(null)).rejects.toThrow('Unable to determine recipe ID');
     expect(global.fetch).not.toHaveBeenCalled();
-  });
-
-  it('posts to fetch-workflow when recovering a missing workflow', async () => {
-    global.fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true, has_workflow: true }),
-    });
-
-    const result = await fetchRecipeWorkflow('recipe-1');
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/lm/recipe/recipe-1/fetch-workflow',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
-    expect(result).toEqual({ success: true, has_workflow: true });
   });
 
   it('encodes the recipe ID in the request URL', async () => {

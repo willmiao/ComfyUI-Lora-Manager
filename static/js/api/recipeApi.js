@@ -53,25 +53,6 @@ export async function fetchRecipeDetails(recipeId) {
     return response.json();
 }
 
-export async function fetchRecipeWorkflow(recipeId) {
-    if (!recipeId) {
-        throw new Error('Unable to determine recipe ID');
-    }
-
-    const response = await fetch(
-        `${RECIPE_ENDPOINTS.detail}/${encodeURIComponent(recipeId)}/fetch-workflow`,
-        {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-        }
-    );
-    const result = await response.json();
-    if (!response.ok) {
-        return { success: false, error: result.error || response.statusText };
-    }
-    return result;
-}
-
 export async function sendRecipeWorkflow(recipeId) {
     if (!recipeId) {
         throw new Error('Unable to determine recipe ID');

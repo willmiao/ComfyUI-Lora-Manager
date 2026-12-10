@@ -1234,7 +1234,6 @@
         },
         "workflow": {
             "sendWorkflow": "Отправить workflow в ComfyUI",
-            "fetchWorkflow": "Получить workflow из источника",
             "sent": "Workflow отправлен в ComfyUI",
             "sendFailed": "Не удалось отправить workflow в ComfyUI",
             "noWorkflow": "В этом рецепте не найден встроенный workflow",
@@ -3160,8 +3159,6 @@
             "noLoraRootConfigured": "Корневой каталог LoRA не настроен. Пожалуйста, установите корневой каталог LoRA по умолчанию в настройках.",
             "workflowSent": "Workflow отправлен в ComfyUI",
             "workflowSendFailed": "Не удалось отправить workflow в ComfyUI: {error}",
-            "workflowRecovered": "Workflow восстановлен из источника",
-            "workflowRecoverFailed": "Не удалось восстановить workflow: {error}",
             "workflowNoWorkflow": "В этом рецепте не найден встроенный workflow"
         },
         "models": {

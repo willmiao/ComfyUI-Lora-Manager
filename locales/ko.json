@@ -1234,7 +1234,6 @@
         },
         "workflow": {
             "sendWorkflow": "워크플로를 ComfyUI로 보내기",
-            "fetchWorkflow": "소스에서 워크플로 가져오기",
             "sent": "워크플로를 ComfyUI로 보냈습니다",
             "sendFailed": "워크플로를 ComfyUI로 보내지 못했습니다",
             "noWorkflow": "이 레시피에서 임베드된 워크플로를 찾을 수 없습니다",
@@ -3160,8 +3159,6 @@
             "noLoraRootConfigured": "LoRA 루트 디렉토리가 구성되지 않았습니다. 설정에서 기본 LoRA 루트를 설정하세요.",
             "workflowSent": "워크플로를 ComfyUI로 보냈습니다",
             "workflowSendFailed": "워크플로를 ComfyUI로 보내지 못했습니다: {error}",
-            "workflowRecovered": "소스에서 워크플로를 복구했습니다",
-            "workflowRecoverFailed": "워크플로 복구에 실패했습니다：{error}",
             "workflowNoWorkflow": "이 레시피에서 임베드된 워크플로를 찾을 수 없습니다"
         },
         "models": {

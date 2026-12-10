@@ -1234,7 +1234,6 @@
     },
     "workflow": {
       "sendWorkflow": "Send Workflow to ComfyUI",
-      "fetchWorkflow": "Fetch Workflow from Source",
       "sent": "Workflow sent to ComfyUI",
       "sendFailed": "Failed to send workflow to ComfyUI",
       "noWorkflow": "No embedded workflow found in this recipe",
@@ -3160,8 +3159,6 @@
       "noLoraRootConfigured": "No LoRA root directory configured. Please set a default LoRA root in settings.",
       "workflowSent": "Workflow sent to ComfyUI",
       "workflowSendFailed": "Failed to send workflow to ComfyUI: {error}",
-      "workflowRecovered": "Workflow recovered from source",
-      "workflowRecoverFailed": "Failed to recover workflow: {error}",
       "workflowNoWorkflow": "No embedded workflow found in this recipe"
     },
     "models": {

@@ -166,7 +166,6 @@ class RecipeHandlerSet:
             "import_from_url": self.management.import_from_url,
             "create_from_example": self.management.create_from_example,
             "reimport_recipe": self.management.reimport_recipe,
-            "fetch_recipe_workflow": self.management.fetch_recipe_workflow,
             "send_recipe_workflow": self.workflow.send_recipe_workflow,
         }
 
@@ -1264,72 +1263,6 @@ class RecipeManagementHandler:
             )
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
-    async def fetch_recipe_workflow(self, request: web.Request) -> web.Response:
-        """Recover a missing workflow without rebuilding the recipe."""
-        try:
-            await self._ensure_dependencies_ready()
-            recipe_scanner = self._recipe_scanner_getter()
-            if recipe_scanner is None:
-                raise RuntimeError("Recipe scanner unavailable")
-
-            recipe_id = request.match_info["recipe_id"]
-            recipe = await recipe_scanner.get_recipe_by_id(recipe_id)
-            if not recipe:
-                raise RecipeNotFoundError("Recipe not found")
-
-            workflow = recipe.get("workflow")
-            image_path = recipe.get("file_path")
-            if workflow is None and image_path and os.path.isfile(image_path):
-                workflow = await asyncio.to_thread(
-                    self._read_embedded_workflow, image_path
-                )
-
-            source_path = recipe.get("source_path") or ""
-            image_id = extract_civitai_image_id(source_path)
-            original_url = None
-            if workflow is None and image_id:
-                civitai_client = self._civitai_client_getter()
-                if civitai_client is None:
-                    raise RecipeValidationError("Civitai client unavailable")
-                image_info = await civitai_client.get_image_info(
-                    image_id, source_url=source_path
-                )
-                if not image_info:
-                    raise RecipeDownloadError(
-                        "Failed to fetch image information from Civitai"
-                    )
-                comfy_metadata = extract_civitai_comfy_metadata(image_info)
-                workflow = comfy_metadata.get("workflow")
-                original_url = image_info.get("url")
-            elif workflow is None and source_path.startswith(("http://", "https://")):
-                original_url = source_path
-
-            if workflow is None and original_url:
-                _raw_metadata, workflow = await self._fetch_original_media(original_url)
-
-            document = self._persistence_service._workflow_document(workflow)
-            if document is None:
-                return web.json_response(
-                    {"success": False, "error": "no_workflow"}, status=404
-                )
-
-            updated = await recipe_scanner.update_recipe_metadata(
-                recipe_id, {"workflow": document, "has_workflow": True}
-            )
-            if not updated:
-                raise RuntimeError("Failed to persist recovered workflow")
-            return web.json_response(
-                {"success": True, "recipe_id": recipe_id, "has_workflow": True}
-            )
-        except RecipeNotFoundError as exc:
-            return web.json_response({"success": False, "error": str(exc)}, status=404)
-        except RecipeValidationError as exc:
-            return web.json_response({"success": False, "error": str(exc)}, status=400)
-        except RecipeDownloadError as exc:
-            return web.json_response({"success": False, "error": str(exc)}, status=400)
-        except Exception as exc:
-            self._logger.error("Error recovering recipe workflow: %s", exc, exc_info=True)
-            return web.json_response({"success": False, "error": str(exc)}, status=500)
 
     async def import_remote_recipe(self, request: web.Request) -> web.Response:
         try:

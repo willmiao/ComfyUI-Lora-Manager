@@ -6,7 +6,7 @@ import { buildCivitaiUrl } from '../utils/civitaiUtils.js';
 import { translate } from '../utils/i18nHelpers.js';
 import { state } from '../state/index.js';
 import { setSessionItem, removeSessionItem, getStorageItem, setStorageItem } from '../utils/storageHelpers.js';
-import { fetchRecipeDetails, updateRecipeMetadata, sendRecipeWorkflow, fetchRecipeWorkflow, extractRecipeId } from '../api/recipeApi.js';
+import { fetchRecipeDetails, updateRecipeMetadata, sendRecipeWorkflow, extractRecipeId } from '../api/recipeApi.js';
 import { downloadManager } from '../managers/DownloadManager.js';
 import { withBasePath } from '../utils/basePath.js';
 import { MODEL_TYPES } from '../api/apiConfig.js';
@@ -851,17 +851,6 @@ class RecipeModal {
 
         const sourcePath = this.currentRecipe?.source_path || '';
         const isValidUrl = sourcePath.startsWith('http://') || sourcePath.startsWith('https://');
-        if (this.currentRecipe?.has_workflow !== true && isValidUrl) {
-            const fetchBtn = document.createElement('button');
-            fetchBtn.className = 'recipe-source-url-btn';
-            fetchBtn.id = 'fetchWorkflowBtn';
-            fetchBtn.title = translate('recipes.workflow.fetchWorkflow', {}, 'Fetch Workflow from Source');
-            fetchBtn.innerHTML = `<i class="fas fa-cloud-arrow-down"></i> ${fetchBtn.title}`;
-            fetchBtn.addEventListener('click', () => {
-                this.fetchWorkflowFromSource();
-            });
-            actionsContainer.insertBefore(fetchBtn, deleteBtn);
-        }
 
         if (isValidUrl) {
             const btn = document.createElement('button');
@@ -898,40 +887,6 @@ class RecipeModal {
         } catch (error) {
             console.error('Failed to send workflow to ComfyUI:', error);
             showToast('toast.recipes.workflowSendFailed', { error: error.message }, 'error', `Failed to send workflow to ComfyUI: ${error.message}`);
-        }
-    }
-
-    async fetchWorkflowFromSource() {
-        if (!this.recipeId) {
-            return;
-        }
-
-        const button = document.getElementById('fetchWorkflowBtn');
-        if (button) button.disabled = true;
-        try {
-            const result = await fetchRecipeWorkflow(this.recipeId);
-            if (result?.success) {
-                this.currentRecipe.has_workflow = true;
-                const listFilePath = this.listFilePath || this.currentRecipe.file_path;
-                if (listFilePath && state.virtualScroller) {
-                    state.virtualScroller.updateSingleItem(listFilePath, { has_workflow: true });
-                }
-                this.syncHeaderActions();
-                showToast('toast.recipes.workflowRecovered', {}, 'success', 'Workflow recovered from source');
-                return;
-            }
-
-            const error = result?.error || '';
-            if (error === 'no_workflow') {
-                showToast('toast.recipes.workflowNoWorkflow', {}, 'warning', 'No embedded workflow found in this recipe');
-            } else {
-                showToast('toast.recipes.workflowRecoverFailed', { error }, 'error', `Failed to recover workflow: ${error}`);
-            }
-        } catch (error) {
-            console.error('Failed to recover workflow:', error);
-            showToast('toast.recipes.workflowRecoverFailed', { error: error.message }, 'error', `Failed to recover workflow: ${error.message}`);
-        } finally {
-            if (button?.isConnected) button.disabled = false;
         }
     }
 

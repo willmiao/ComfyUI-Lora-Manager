@@ -116,9 +116,6 @@ ROUTE_DEFINITIONS: tuple[RouteDefinition, ...] = (
         "GET", "/api/lm/recipe/{recipe_id}/reimport", "reimport_recipe"
     ),
     RouteDefinition(
-        "POST", "/api/lm/recipe/{recipe_id}/fetch-workflow", "fetch_recipe_workflow"
-    ),
-    RouteDefinition(
         "POST", "/api/lm/recipe/{recipe_id}/send-workflow", "send_recipe_workflow"
     ),
 )

@@ -32,27 +32,27 @@ class CapturingPersistence:
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.delete_calls: list[str] = []
+        self.update_calls: list[dict[str, Any]] = []
 
     async def save_recipe(self, **kwargs: Any) -> PersistenceResult:
         self.calls.append(kwargs)
         return PersistenceResult({"success": True, "recipe_id": "recipe-1"})
 
-    def _workflow_document(self, workflow: Any) -> Any:
-        if isinstance(workflow, str):
-            try:
-                workflow = json.loads(workflow)
-            except ValueError:
-                return None
-        return workflow if isinstance(workflow, (dict, list)) else None
+    async def delete_recipe(self, *, recipe_scanner, recipe_id: str) -> PersistenceResult:
+        self.delete_calls.append(recipe_id)
+        return PersistenceResult({"success": True})
+
+    async def update_recipe(self, **kwargs: Any) -> PersistenceResult:
+        self.update_calls.append(kwargs)
+        return PersistenceResult({"success": True})
 
 
 class StubScanner:
     """Scanner double exposing only what the remote import paths touch."""
 
-    def __init__(self, recipe: dict[str, Any] | None = None) -> None:
+    def __init__(self) -> None:
         self.recipes_dir = "/tmp/recipes"
-        self.recipe = recipe
-        self.updates: list[tuple[str, dict[str, Any]]] = []
 
     async def build_local_hash_cache(self) -> dict[str, Any]:
         return {}
@@ -60,20 +60,11 @@ class StubScanner:
     async def get_local_lora(self, name, base_model=None):
         return None
 
-    async def get_recipe_by_id(self, recipe_id):
-        return self.recipe
-
-    async def update_recipe_metadata(self, recipe_id, metadata):
-        self.updates.append((recipe_id, metadata))
-        return True
-
 
 def _make_handler(
     persistence: CapturingPersistence,
     *,
     downloader_factory=None,
-    scanner: StubScanner | None = None,
-    civitai_client: Any = None,
 ) -> RecipeManagementHandler:
     async def default_downloader_factory():
         class Downloader:
@@ -89,12 +80,12 @@ def _make_handler(
 
     return RecipeManagementHandler(
         ensure_dependencies_ready=_noop_ensure,
-        recipe_scanner_getter=lambda: scanner or StubScanner(),
+        recipe_scanner_getter=lambda: StubScanner(),
         logger=logging.getLogger(__name__),
         persistence_service=persistence,  # pyright: ignore[reportArgumentType]
         analysis_service=analysis_service,  # pyright: ignore[reportArgumentType]
         downloader_factory=downloader_factory or default_downloader_factory,
-        civitai_client_getter=lambda: civitai_client,
+        civitai_client_getter=lambda: None,
     )
 
 
@@ -394,83 +385,6 @@ async def test_url_import_transports_workflow_to_save(monkeypatch):
     assert persistence.calls[0]["metadata"]["workflow"] == workflow
 
 
-class _Request:
-    def __init__(self, recipe_id: str) -> None:
-        self.match_info = {"recipe_id": recipe_id}
-
-
-@pytest.mark.asyncio
-async def test_fetch_recipe_workflow_prefers_api_comfy_without_original_download():
-    workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
-    scanner = StubScanner(
-        {
-            "id": "video-1",
-            "file_path": "/tmp/optimized.mp4",
-            "source_path": "https://civitai.red/images/147938858",
-        }
-    )
-
-    class Client:
-        async def get_image_info(self, image_id, source_url=None):
-            return {
-                "url": "https://image.civitai.com/x/original=true/video.mp4",
-                "meta": {
-                    "id": 147938858,
-                    "meta": {"comfy": json.dumps({"workflow": workflow})},
-                },
-            }
-
-    handler = _make_handler(
-        CapturingPersistence(), scanner=scanner, civitai_client=Client()
-    )
-
-    async def fail_fetch(_url):  # pragma: no cover - must not be called
-        raise AssertionError("original video should not be downloaded")
-
-    handler._fetch_original_media = fail_fetch  # type: ignore[method-assign]
-    response = await handler.fetch_recipe_workflow(_Request("video-1"))
-
-    assert response.status == 200
-    assert scanner.updates == [
-        ("video-1", {"workflow": workflow, "has_workflow": True})
-    ]
-
-
-@pytest.mark.asyncio
-async def test_fetch_recipe_workflow_falls_back_to_original_video():
-    workflow = {"nodes": [{"id": 1}], "links": []}
-    scanner = StubScanner(
-        {
-            "id": "video-2",
-            "file_path": "/tmp/optimized.mp4",
-            "source_path": "https://civitai.red/images/123",
-        }
-    )
-
-    class Client:
-        async def get_image_info(self, image_id, source_url=None):
-            return {
-                "url": "https://image.civitai.com/x/original=true/video.mp4",
-                "meta": None,
-            }
-
-    handler = _make_handler(
-        CapturingPersistence(), scanner=scanner, civitai_client=Client()
-    )
-    fetched = []
-
-    async def fake_fetch(url):
-        fetched.append(url)
-        return None, workflow
-
-    handler._fetch_original_media = fake_fetch  # type: ignore[method-assign]
-    response = await handler.fetch_recipe_workflow(_Request("video-2"))
-
-    assert response.status == 200
-    assert fetched == ["https://image.civitai.com/x/original=true/video.mp4"]
-    assert scanner.updates[0][1]["workflow"] == workflow
-
-
 @pytest.mark.asyncio
 async def test_remote_video_import_uses_api_comfy_without_original_download(monkeypatch):
     workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
@@ -523,3 +437,67 @@ async def test_remote_video_import_uses_api_comfy_without_original_download(monk
 
     assert response.status == 200
     assert persistence.calls[0]["metadata"]["workflow"] == workflow
+
+
+@pytest.mark.asyncio
+async def test_reimport_video_recovers_api_workflow_and_preserves_user_edits(monkeypatch):
+    workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
+    prompt = {"14": {"class_type": "SaveVideo", "inputs": {}}}
+    old_recipe = {
+        "id": "old-video",
+        "title": "My edited title",
+        "tags": ["keep-me"],
+        "favorite": True,
+        "file_path": "/tmp/optimized.mp4",
+        "source_path": "https://civitai.red/images/147938858",
+    }
+
+    class ReimportScanner(StubScanner):
+        async def get_recipe_by_id(self, recipe_id):
+            return old_recipe
+
+    persistence = CapturingPersistence()
+    handler = _make_handler(persistence)
+    handler._recipe_scanner_getter = lambda: ReimportScanner()
+
+    class Parser:
+        async def parse_metadata(self, raw, **kwargs):
+            return {"loras": [], "gen_params": {"prompt": "p"}}
+
+    handler._analysis_service._recipe_parser_factory = SimpleNamespace(
+        create_parser=lambda metadata: Parser()
+    )
+
+    async def fake_download_remote_media(image_url):
+        return (
+            b"optimized-video",
+            ".mp4",
+            {
+                "id": 147938858,
+                "meta": {"comfy": json.dumps({"workflow": workflow, "prompt": prompt})},
+            },
+            None,
+            "https://image.civitai.com/x/original=true/video.mp4",
+        )
+
+    async def fail_fetch(_url):  # pragma: no cover - must not be called
+        raise AssertionError("original video should not be downloaded")
+
+    handler._download_remote_media = fake_download_remote_media  # type: ignore[method-assign]
+    handler._fetch_original_media = fail_fetch  # type: ignore[method-assign]
+    monkeypatch.setattr(
+        ExifUtils, "extract_image_metadata", staticmethod(lambda path: None)
+    )
+    request = SimpleNamespace(
+        match_info={"recipe_id": "old-video"},
+        rel_url=SimpleNamespace(query={}),
+    )
+
+    response = await handler.reimport_recipe(request)
+
+    assert response.status == 200
+    assert persistence.calls[0]["metadata"]["workflow"] == workflow
+    assert persistence.delete_calls == ["old-video"]
+    assert persistence.update_calls[0]["updates"]["title"] == "My edited title"
+    assert persistence.update_calls[0]["updates"]["tags"] == ["keep-me"]
+    assert persistence.update_calls[0]["updates"]["favorite"] is True
