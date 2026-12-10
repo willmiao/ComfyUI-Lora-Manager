@@ -83,7 +83,7 @@ After adding user-facing strings to `locales/en.json`, synchronize translation k
 python scripts/sync_translation_keys.py
 ```
 
-Keep the maintained JSON layout. New untranslated values in other locales are expected to remain `[TODO: Translate]` placeholders until the feature owner requests translations. Community-maintained locales (currently `he`, see `docs/i18n-translation-guidelines.md`) never get a translation pass: their placeholders are stripped at load time and render as the embedded English.
+Keep the maintained JSON layout. New untranslated values in other locales are expected to remain `[TODO: Translate]` placeholders until the feature owner requests translations. Community-maintained locales (currently `he` and `ar`, see `docs/i18n-translation-guidelines.md`) never get a translation pass: their placeholders are stripped at load time and render as the embedded English.
 
 ## Windows-only bug reports
 

@@ -32,6 +32,7 @@ EXPECTED_LOCALES = (
     "es",
     "ko",
     "he",
+    "ar",
 )
 
 REQUIRED_SECTIONS = {"common", "header", "loras", "recipes", "modals"}

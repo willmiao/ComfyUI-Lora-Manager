@@ -90,11 +90,11 @@ npm run test:coverage       # Generate coverage report
 python scripts/sync_translation_keys.py
 ```
 
-Locale files are in `locales/` (en, zh-CN, zh-TW, ja, ko, fr, de, es, ru, he).
-`he` is **community-maintained**: this project does not translate it. Its existing translations
-are kept; new or reworded English strings stay `[TODO: Translate] <English>` and the UI strips
-the marker at runtime, so they render in English. Never add Hebrew translations unless its
-maintainer sends them.
+Locale files are in `locales/` (en, zh-CN, zh-TW, ja, ko, fr, de, es, ru, he, ar).
+`he` and `ar` are **community-maintained**: this project does not translate them. Their existing
+translations are kept; new or reworded English strings stay `[TODO: Translate] <English>` and the
+UI strips the marker at runtime, so they render in English. Never add Hebrew or Arabic
+translations unless the locale maintainers send them.
 
 `locales/*.json` keep a hand-maintained layout and **the two groups differ**: `en.json` (the
 reference) uses **2-space indent**, every other locale file uses **4-space indent** (what
@@ -109,7 +109,7 @@ match the change you meant to make.
 After adding keys to `en.json` and syncing, **stop**: the `[TODO: Translate]` placeholders in
 the maintained locales are the expected end state during feature development. Do NOT translate
 proactively — translate only when the feature owner explicitly asks (see
-`docs/i18n-translation-guidelines.md` §7). Community-maintained locales (`he`) are never
+`docs/i18n-translation-guidelines.md` §7). Community-maintained locales (`he`, `ar`) are never
 translated: their placeholders are the permanent state, not a staging one.
 
 Changing an **existing** English string is a translation event too: put the value back in the

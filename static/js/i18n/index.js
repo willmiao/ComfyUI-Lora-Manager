@@ -27,7 +27,8 @@ class I18nManager {
             'ko': { name: 'Korean', nativeName: '한국어' },
             'fr': { name: 'French', nativeName: 'Français' },
             'es': { name: 'Spanish', nativeName: 'Español' },
-            'he': { name: 'Hebrew', nativeName: 'עברית' }
+            'he': { name: 'Hebrew', nativeName: 'עברית' },
+            'ar': { name: 'Arabic', nativeName: 'العربية' }
         };
         
         this.currentLocale = this.getLanguageFromSettings();

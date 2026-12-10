@@ -37,9 +37,8 @@ TODO_PREFIX = "[TODO: Translate] "
 
 # Locales the project does not translate itself (docs/i18n-translation-
 # guidelines.md, "Community-maintained locales"). New keys are still synced as
-# placeholders, but translation passes skip them. Add "ar" here when the
-# Arabic locale lands.
-COMMUNITY_MAINTAINED_LOCALES = ("he",)
+# placeholders, but translation passes skip them.
+COMMUNITY_MAINTAINED_LOCALES = ("he", "ar")
 
 class TranslationKeySynchronizer:
     """Synchronizes translation keys across locale files while maintaining formatting."""
@@ -48,7 +47,7 @@ class TranslationKeySynchronizer:
         self.locales_dir = locales_dir
         self.verbose = verbose
         self.reference_locale = 'en'
-        self.target_locales = ['zh-CN', 'zh-TW', 'ja', 'ru', 'de', 'fr', 'es', 'ko', 'he']
+        self.target_locales = ['zh-CN', 'zh-TW', 'ja', 'ru', 'de', 'fr', 'es', 'ko', 'he', 'ar']
         
     def log(self, message: str, level: str = 'INFO'):
         """Log a message if verbose mode is enabled."""

@@ -4,20 +4,20 @@ This document is the canonical set of conventions for translating LoRA Manager U
 It applies to **human translators and AI agents** alike. Read it before editing anything in
 `locales/`.
 
-Source of truth: `locales/en.json` (10 locales, 2661 leaf keys; all locales share the exact
+Source of truth: `locales/en.json` (11 locales, 2676 leaf keys; all locales share the exact
 same key structure).
 
-Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
+Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL), `ar` (RTL).
 
-**Community-maintained locales: `he`.** This project does not translate Hebrew; its existing
-translations are accepted as they are. New or reworded English strings stay
-`[TODO: Translate] <English>` in `he.json` (the sync script maintains them), and the marker is
+**Community-maintained locales: `he` and `ar`.** This project does not translate them; their
+existing translations are accepted as they are. New or reworded English strings stay
+`[TODO: Translate] <English>` in those files (the sync script maintains them), and the marker is
 stripped at load time — in the web UI (`static/js/i18n/todoPlaceholders.js`), in the server-rendered
 templates (`py/services/server_i18n.py`) and in the ComfyUI widget layer (`web/comfyui/i18n.js`) —
 so untranslated strings render in English instead of showing the placeholder. The list also lives
 in `COMMUNITY_MAINTAINED_LOCALES` in `scripts/sync_translation_keys.py`; a locale must be added in
-both places (and to the sync targets). Do not add Hebrew renderings to the §2 term tables, and
-never translate `he` as part of a translation pass.
+both places (and to the sync targets). Do not add Hebrew or Arabic renderings to the §2 term
+tables, and never translate `he`/`ar` as part of a translation pass.
 
 A community-maintained locale may keep a translation that no longer matches a reworded English
 source: there is no review pass to catch it, and the accepted trade-off is an occasional

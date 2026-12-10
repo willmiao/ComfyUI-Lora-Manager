@@ -1,0 +1,3532 @@
+{
+    "common": {
+        "cancel": "إلغاء",
+        "confirm": "تأكيد",
+        "reorder": {
+            "dragHandle": "اسحب لإعادة الترتيب"
+        },
+        "actions": {
+            "save": "حفظ",
+            "cancel": "إلغاء",
+            "confirm": "تأكيد",
+            "delete": "حذف",
+            "move": "نقل",
+            "refresh": "تحديث",
+            "back": "رجوع",
+            "next": "التالي",
+            "backToTop": "العودة إلى الأعلى",
+            "settings": "الإعدادات",
+            "help": "مساعدة",
+            "add": "إضافة",
+            "close": "إغلاق",
+            "menu": "القائمة",
+            "remove": "إزالة",
+            "change": "تغيير"
+        },
+        "status": {
+            "loading": "جارٍ التحميل...",
+            "cancelling": "جارٍ الإلغاء...",
+            "unknown": "غير معروف",
+            "date": "التاريخ",
+            "version": "الإصدار",
+            "enabled": "مفعّل",
+            "disabled": "معطّل"
+        },
+        "language": {
+            "select": "اللغة",
+            "select_help": "اختر لغة الواجهة التي تفضّلها",
+            "english": "English",
+            "chinese_simplified": "中文（简体）",
+            "chinese_traditional": "中文（繁体）",
+            "russian": "Русский",
+            "german": "Deutsch",
+            "japanese": "日本語",
+            "korean": "한국어",
+            "french": "Français",
+            "spanish": "Español",
+            "Hebrew": "עברית",
+            "arabic": "العربية"
+        },
+        "fileSize": {
+            "zero": "0 بايت",
+            "bytes": "بايت",
+            "kb": "KB",
+            "mb": "MB",
+            "gb": "GB",
+            "tb": "TB"
+        },
+        "scanProgress": {
+            "refreshing": "جارٍ تحديث {type}...",
+            "fullRebuilding": "جارٍ إعادة البناء الكاملة لـ {type}...",
+            "actionRefresh": "تحديث",
+            "actionFullRebuild": "إعادة بناء كاملة",
+            "actionRefreshLower": "التحديث",
+            "actionRebuildLower": "إعادة البناء",
+            "stages": {
+                "scan_folders": "جارٍ فحص المجلدات...",
+                "count_models": "عدد الملفات التي تم العثور عليها: {total}",
+                "process_models": "جارٍ معالجة النماذج",
+                "reconcile_scan": "جارٍ التحقق من التغييرات...",
+                "process_new": "جارٍ معالجة النماذج الجديدة",
+                "finalizing": "جارٍ الإنهاء..."
+            },
+            "eta": {
+                "lessThanMinute": "أقل من دقيقة متبقية",
+                "minutes": "~{minutes} دقيقة متبقية",
+                "hours": "~{hours} ساعة، {minutes} دقيقة متبقية"
+            },
+            "walkFiles": "عدد الملفات: {count}"
+        }
+    },
+    "onboarding": {
+        "languageSelection": {
+            "title": "مرحبًا بك في LoRA Manager",
+            "continue": "متابعة",
+            "changeFailed": "فشل تغيير اللغة: {message}"
+        },
+        "tutorial": {
+            "skipTutorial": "تخطّي الجولة التعريفية",
+            "back": "رجوع",
+            "next": "التالي",
+            "finish": "إنهاء"
+        },
+        "steps": {
+            "fetch": {
+                "title": "جلب بيانات النماذج الوصفية",
+                "content": "انقر على الزر <strong>جلب</strong> لتنزيل البيانات الوصفية للنماذج وصور المعاينة من CivitAI."
+            },
+            "download": {
+                "title": "تنزيل نماذج جديدة",
+                "content": "استخدم الزر <strong>تنزيل</strong> لتنزيل النماذج مباشرة من عناوين URL الخاصة بـ CivitAI."
+            },
+            "bulk": {
+                "title": "الإجراءات الجماعية",
+                "content": "ادخل إلى وضع التحديد المتعدد بالنقر على هذا الزر أو بالضغط على <span class=\"onboarding-shortcut\">B</span> لتحديد عدة نماذج وتنفيذ إجراءات جماعية عليها.<br>• <span class=\"onboarding-shortcut\">Ctrl/Cmd+A</span> لتحديد جميع النماذج المرئية، و<span class=\"onboarding-shortcut\">Shift+Click</span> لتحديد نطاق.<br>• <span class=\"onboarding-shortcut\">Esc</span> أو النقر على منطقة فارغة للخروج من وضع التحديد المتعدد."
+            },
+            "searchOptions": {
+                "title": "خيارات البحث",
+                "content": "انقر على هذا الزر لتحديد الحقول التي يُبحث فيها: اسم الملف، أو اسم النموذج، أو الوسوم، أو اسم المنشئ. خصّص نطاق البحث."
+            },
+            "filter": {
+                "title": "تصفية النماذج",
+                "content": "استخدم المرشّحات لتضييق نطاق النماذج حسب نوع النموذج الأساسي (SD1.5 أو SDXL أو Flux) أو حسب وسوم محددة."
+            },
+            "breadcrumb": {
+                "title": "مسار التنقل",
+                "content": "يعرض مسار التنقل المسار الحالي ويتيح الانتقال السريع بين المجلدات. انقر على اسم أي مجلد للانتقال إليه مباشرة."
+            },
+            "modelCards": {
+                "title": "بطاقات النماذج",
+                "content": "<strong>انقر مرة واحدة</strong> على بطاقة النموذج لعرض المعلومات التفصيلية وتعديل البيانات الوصفية. ابحث عن أيقونة القلم عند تمرير المؤشر فوق الحقول القابلة للتعديل."
+            },
+            "contextMenu": {
+                "title": "قائمة السياق",
+                "content": "<strong>انقر بالزر الأيمن</strong> على أي بطاقة نموذج لفتح قائمة السياق التي تتضمن إجراءات البطاقة، مثل النقل والحذف وتعديل البيانات الوصفية."
+            },
+            "marqueeSelect": {
+                "title": "اسحب للتحديد",
+                "content": "اضغط مع الاستمرار على <strong>زر الفأرة الأيسر</strong> في منطقة فارغة من الشبكة، ثم اسحب لرسم مستطيل يحدد عدة بطاقات دفعة واحدة."
+            },
+            "dragToSidebar": {
+                "title": "التنظيم بالسحب",
+                "content": "اسحب بطاقة النموذج وأفلتها فوق مجلد في الشريط الجانبي لنقل الملف إليه. يعمل ذلك أيضًا مع عدة بطاقات محددة في وضع التحديد المتعدد."
+            },
+            "contextMenus": {
+                "title": "قوائم سياق إضافية",
+                "content": "في وضع التحديد المتعدد، <strong>انقر بالزر الأيمن على بطاقة محددة</strong> للوصول إلى الإجراءات الجماعية. <strong>انقر بالزر الأيمن على منطقة فارغة</strong> في الصفحة للوصول إلى الإجراءات العامة، مثل التحقق من التحديثات وإدارة النماذج المستبعدة."
+            }
+        }
+    },
+    "modelCard": {
+        "actions": {
+            "addToFavorites": "إضافة إلى المفضلة",
+            "removeFromFavorites": "إزالة من المفضلة",
+            "viewOnCivitai": "عرض على CivitAI",
+            "notAvailableFromCivitai": "غير متاح على CivitAI",
+            "viewOnHuggingFace": "عرض على Hugging Face",
+            "viewOnSource": "عرض على {source}",
+            "sendToWorkflow": "إرسال إلى ComfyUI (نقرة: إلحاق، Shift + نقرة: استبدال)",
+            "copyLoRASyntax": "نسخ صيغة LoRA",
+            "checkpointNameCopied": "تم نسخ اسم Checkpoint",
+            "toggleBlur": "تبديل التمويه",
+            "show": "إظهار",
+            "openExampleImages": "فتح مجلد صور الأمثلة",
+            "replacePreview": "استبدال المعاينة",
+            "copyCheckpointName": "نسخ اسم Checkpoint",
+            "copyEmbeddingName": "نسخ اسم Embedding",
+            "embeddingNameCopied": "تم نسخ صيغة Embedding",
+            "modelNameCopied": "تم نسخ اسم النموذج",
+            "sendCheckpointToWorkflow": "إرسال إلى ComfyUI",
+            "sendEmbeddingToWorkflow": "إرسال إلى ComfyUI",
+            "openInComfyUI": "فتح في ComfyUI",
+            "copyWorkflowToClipboard": "نسخ Workflow إلى الحافظة"
+        },
+        "nsfw": {
+            "matureContent": "محتوى للبالغين",
+            "xxxRated": "محتوى مصنّف XXX",
+            "xRated": "محتوى مصنّف X",
+            "rRated": "محتوى مصنّف R"
+        },
+        "favorites": {
+            "added": "تمت الإضافة إلى المفضلة",
+            "removed": "تمت الإزالة من المفضلة",
+            "updateFailed": "فشل تحديث حالة المفضلة"
+        },
+        "sendToWorkflow": {
+            "checkpointNotImplemented": "إرسال Checkpoint إلى Workflow - الميزة لم تُنفَّذ بعد",
+            "missingPath": "تعذّر تحديد مسار النموذج لهذه البطاقة"
+        },
+        "exampleImages": {
+            "checkError": "خطأ أثناء التحقق من صور الأمثلة",
+            "missingHash": "معلومات قيمة التجزئة (Hash) للنموذج مفقودة.",
+            "noRemoteImagesAvailable": "لا تتوفر صور أمثلة عن بُعد لهذا النموذج على CivitAI"
+        },
+        "badges": {
+            "update": "تحديث",
+            "updateAvailable": "تحديث متاح",
+            "skipRefresh": "تم تخطّي تحديث البيانات الوصفية"
+        },
+        "usage": {
+            "timesUsed": "عدد مرات الاستخدام"
+        },
+        "footer": {
+            "versionCount": "عدد الإصدارات: {count}",
+            "viewAllVersions": "عرض جميع الإصدارات المحلية",
+            "quantManual": "مُعيَّن يدويًا — لن تغيّره عمليات إعادة الربط وإعادة الفحص",
+            "quantResetAuto": "إعادة التعيين إلى تلقائي"
+        }
+    },
+    "globalContextMenu": {
+        "downloadExampleImages": {
+            "label": "تنزيل صور الأمثلة",
+            "missingPath": "عيّن مسار تنزيل قبل تنزيل صور الأمثلة.",
+            "unavailable": "تنزيل صور الأمثلة غير متاح بعد. حاول مرة أخرى بعد اكتمال عرض الصفحة."
+        },
+        "checkModelUpdates": {
+            "label": "التحقق من التحديثات",
+            "loading": "جارٍ التحقق من تحديثات {type}...",
+            "success": "عدد التحديثات المتاحة لـ {type}: {count}",
+            "none": "جميع {type} محدّثة",
+            "error": "فشل التحقق من تحديثات {type}: {message}",
+            "gateEvents": {
+                "becameFree": "إصدارات لا تملكها أصبحت مجانية: {count}",
+                "newGate": "إصدارات أصبحت مدفوعة الآن: {count}"
+            }
+        },
+        "cleanupExampleImages": {
+            "label": "تنظيف مجلدات صور الأمثلة",
+            "success": "تم نقل المجلدات ({count}) إلى مجلد المحذوفات",
+            "none": "لا توجد مجلدات صور أمثلة تحتاج إلى تنظيف",
+            "partial": "اكتمل التنظيف مع تخطّي بعض المجلدات ({failures})",
+            "error": "فشل تنظيف مجلدات صور الأمثلة: {message}"
+        },
+        "fetchMissingLicenses": {
+            "label": "تحديث بيانات الترخيص الوصفية",
+            "loading": "جارٍ تحديث بيانات الترخيص الوصفية لـ {typePlural}...",
+            "success": "تم تحديث بيانات الترخيص الوصفية لـ {count} من {typePlural}",
+            "none": "جميع {typePlural} تملك بيانات الترخيص الوصفية بالفعل",
+            "error": "فشل تحديث بيانات الترخيص الوصفية لـ {typePlural}: {message}"
+        },
+        "rematchRecipes": {
+            "label": "إعادة ربط الوصفات بالنماذج المحلية",
+            "loading": "جارٍ إعادة ربط الوصفات بالنماذج المحلية...",
+            "success": "تمت مطابقة الإدخالات ({entries}) عبر الوصفات ({recipes})",
+            "cancelled": "أُلغيت إعادة الربط. تم تحديث الوصفات ({recipes}) والإدخالات ({entries}).",
+            "error": "فشلت إعادة ربط الوصفات: {message}"
+        },
+        "manageExcludedModels": {
+            "label": "إدارة النماذج المستبعدة"
+        },
+        "groupByModel": {
+            "label": "التجميع حسب النموذج"
+        }
+    },
+    "header": {
+        "appTitle": "LoRA Manager",
+        "navigation": {
+            "loras": "LoRAs",
+            "recipes": "الوصفات",
+            "checkpoints": "Checkpoints",
+            "embeddings": "Embeddings",
+            "other": "أخرى",
+            "workflows": "Workflows",
+            "wildcards": "Wildcards",
+            "statistics": "الإحصاءات"
+        },
+        "search": {
+            "placeholder": "بحث",
+            "options": "خيارات البحث",
+            "searchIn": "البحث في:",
+            "notAvailable": "البحث غير متاح في صفحة الإحصاءات",
+            "filters": {
+                "filename": "اسم الملف",
+                "modelname": "اسم النموذج",
+                "tags": "الوسوم",
+                "creator": "المنشئ",
+                "title": "عنوان الوصفة",
+                "loraName": "اسم ملف LoRA",
+                "loraModel": "اسم نموذج LoRA",
+                "prompt": "الموجّه",
+                "triggerWords": "كلمات التفعيل"
+            }
+        },
+        "filter": {
+            "title": "تصفية النماذج",
+            "countTitle": "{name} — النماذج: {count}",
+            "presets": "الإعدادات المسبقة",
+            "savePreset": "احفظ المرشحات النشطة الحالية كإعداد مسبق جديد.",
+            "savePresetDisabledActive": "لا يمكن الحفظ: يوجد إعداد مسبق نشط بالفعل. عدّل المرشحات لحفظ إعداد مسبق جديد.",
+            "savePresetDisabledNoFilters": "حدّد المرشحات أولاً لحفظها كإعداد مسبق",
+            "savePresetPrompt": "أدخل اسم الإعداد المسبق:",
+            "presetClickTooltip": "انقر لتطبيق الإعداد المسبق \"{name}\"",
+            "presetDeleteTooltip": "حذف الإعداد المسبق",
+            "presetDeleteConfirm": "حذف الإعداد المسبق \"{name}\"؟",
+            "presetDeleteConfirmClick": "انقر مرة أخرى للتأكيد",
+            "presetOverwriteConfirm": "الإعداد المسبق \"{name}\" موجود بالفعل. هل تريد الكتابة فوقه؟",
+            "presetNamePlaceholder": "اسم الإعداد المسبق...",
+            "baseModel": "النموذج الأساسي",
+            "baseModelSearchPlaceholder": "بحث في النماذج الأساسية...",
+            "modelTags": "الوسوم",
+            "modelTypes": "أنواع النماذج",
+            "license": "الترخيص",
+            "noCreditRequired": "لا يتطلب ذكر المصدر",
+            "allowSellingGeneratedContent": "السماح بالبيع",
+            "allowSellingGeneratedContentTooltip": "السماح ببيع الصور المُنشأة",
+            "noCreditRequiredTooltip": "استخدم النموذج دون ذكر المنشئ",
+            "morePermissions": "أذونات إضافية",
+            "sellModel": "بيع النموذج",
+            "sellModelTooltip": "السماح ببيع النموذج نفسه أو نسخه المدمجة",
+            "generationServices": "خدمات التوليد",
+            "generationServicesTooltip": "السماح بعرض النموذج عبر CivitAI أو خدمات توليد أخرى",
+            "createMerges": "إنشاء عمليات الدمج",
+            "createMergesTooltip": "السماح بمشاركة النماذج الناتجة عن دمج هذا النموذج مع غيره",
+            "mergeRelicense": "أذونات دمج مختلفة",
+            "mergeRelicenseTooltip": "السماح للنماذج المدمجة باستخدام أذونات مختلفة عن هذا النموذج",
+            "noTags": "لا توجد وسوم",
+            "tagSearchPlaceholder": "بحث في الوسوم...",
+            "noTagMatches": "لا توجد وسوم تطابق البحث الحالي.",
+            "autoTags": "الوسوم التلقائية",
+            "noBaseModelMatches": "لا توجد نماذج أساسية تطابق البحث الحالي.",
+            "clearAll": "مسح جميع المرشحات",
+            "any": "أي",
+            "all": "الكل",
+            "tagLogicAny": "مطابقة أي وسم (OR)",
+            "tagLogicAll": "مطابقة جميع الوسوم (AND)",
+            "loraAvailability": "توفر LoRA",
+            "availabilityReady": "جاهز للاستخدام",
+            "availabilityMissing": "به عناصر مفقودة",
+            "availabilityDeleted": "به عناصر محذوفة",
+            "workflow": "Workflow",
+            "hasWorkflow": "يحتوي على Workflow"
+        },
+        "theme": {
+            "toggle": "تبديل السمة",
+            "switchToLight": "التبديل إلى السمة الفاتحة",
+            "switchToDark": "التبديل إلى السمة الداكنة",
+            "switchToAuto": "التبديل إلى السمة التلقائية",
+            "presets": "إعدادات السمات المسبقة",
+            "default": "افتراضي",
+            "nord": "Nord",
+            "midnight": "Midnight",
+            "monokai": "Monokai",
+            "dracula": "Dracula",
+            "solarized": "Solarized",
+            "mode": "الوضع",
+            "light": "فاتح",
+            "dark": "داكن",
+            "auto": "تلقائي"
+        },
+        "actions": {
+            "checkUpdates": "التحقق من التحديثات",
+            "notifications": "الإشعارات",
+            "support": "الدعم"
+        }
+    },
+    "settings": {
+        "civitaiApiKey": "مفتاح CivitAI API",
+        "civitaiApiKeyPlaceholder": "أدخل مفتاح CivitAI API",
+        "civitaiApiKeyHelp": "يُستخدم للمصادقة عند تنزيل النماذج من CivitAI",
+        "civitaiApiKeyConfigured": "مُعدّ",
+        "civitaiApiKeyNotConfigured": "غير مُعدّ",
+        "civitaiApiKeySet": "إعداد",
+        "huggingfaceApiKey": "رمز وصول Hugging Face",
+        "huggingfaceApiKeyPlaceholder": "أدخل رمز وصول Hugging Face",
+        "huggingfaceApiKeyHelp": "مطلوب للتنزيل من مستودعات Hugging Face المقيّدة أو الخاصة. أنشئ رمزًا للقراءة فقط من الرابط huggingface.co/settings/tokens ثم اقبل شروط المستودع من صفحته أولًا.",
+        "huggingfaceApiKeyConfigured": "مُعدّ",
+        "huggingfaceApiKeyNotConfigured": "غير مُعدّ",
+        "huggingfaceApiKeySet": "إعداد",
+        "civitaiHost": {
+            "label": "موقع CivitAI",
+            "help": "اختر موقع CivitAI الذي يُفتح عند استخدام روابط «عرض على CivitAI».",
+            "options": {
+                "com": "civitai.com (SFW)",
+                "red": "civitai.red (بدون قيود)"
+            }
+        },
+        "downloadBackend": {
+            "label": "محرّك التنزيل",
+            "help": "اختر طريقة تنزيل ملفات النماذج. يستخدم Python أداة التنزيل المدمجة، ويستخدم aria2 عملية التنزيل الخارجية الموصى بها.",
+            "options": {
+                "python": "Python (مدمج)",
+                "aria2": "aria2 (موصى به)"
+            }
+        },
+        "aria2cPath": {
+            "label": "مسار aria2c",
+            "help": "مسار اختياري لملف aria2c التنفيذي. اتركه فارغًا لاستخدام aria2c من PATH في نظامك.",
+            "placeholder": "اتركه فارغًا لاستخدام aria2c من PATH"
+        },
+        "aria2HelpLink": "تعرّف على كيفية إعداد محرّك التنزيل aria2",
+        "unknownBaseModelRouting": {
+            "label": "توجيه النموذج الأساسي غير المعروف",
+            "help": "يحدد مكان حفظ تنزيلات Checkpoint عندما يبلّغ CivitAI عن نموذج أساسي ليس Checkpoint معروفًا (SD 1.x/2.x/3.x, SDXL, Pony, Illustrious, NoobAI) ولا نموذج Diffusion Model معروفًا. تظهر بنى Diffusion جديدة باستمرار، لذا فتوجيهها إلى نماذج Diffusion Model يكون صحيحًا عادةً.",
+            "options": {
+                "diffusionModel": "نماذج Diffusion Model",
+                "checkpoint": "ملفات Checkpoint"
+            }
+        },
+        "civitaiHostBanner": {
+            "title": "تفضيل موقع CivitAI متاح",
+            "content": "يستخدم CivitAI الآن civitai.com للمحتوى الآمن (SFW)، و civitai.red للمحتوى غير المقيّد. يمكنك تغيير الموقع الذي يُفتح افتراضيًا من الإعدادات.",
+            "openSettings": "فتح الإعدادات"
+        },
+        "openSettingsFileLocation": {
+            "label": "فتح مجلد الإعدادات",
+            "tooltip": "فتح المجلد الذي يحتوي على settings.json",
+            "success": "تم فتح مجلد settings.json",
+            "failed": "تعذّر فتح مجلد settings.json",
+            "copied": "تم نسخ مسار الإعدادات إلى الحافظة: {{path}}",
+            "clipboardFallback": "مسار الإعدادات: {{path}}"
+        },
+        "comfyuiNodes": {
+            "title": "إعدادات عقد ComfyUI",
+            "description": "إعدادات العقد متاحة في إعدادات ComfyUI.",
+            "openButton": "فتح إعدادات ComfyUI",
+            "modelNameDisplayLink": "تُضبط تسميات العقد بشكل منفصل في إعدادات عقد ComfyUI",
+            "openSucceeded": "تم فتح إعدادات ComfyUI.",
+            "openFailed": "تعذّر فتح إعدادات ComfyUI. افتح ComfyUI أولًا."
+        },
+        "sections": {
+            "contentFiltering": "تصفية المحتوى",
+            "downloads": "التنزيلات",
+            "videoSettings": "إعدادات الفيديو",
+            "cardPreview": "معاينة البطاقة",
+            "layoutSettings": "إعدادات التخطيط",
+            "licenseIcons": "أيقونات الترخيص",
+            "misc": "متفرقات",
+            "backup": "النسخ الاحتياطية",
+            "folderSettings": "المجلدات الافتراضية",
+            "recipeSettings": "الوصفات",
+            "extraFolderPaths": "مسارات المجلدات الإضافية",
+            "downloadPathTemplates": "قوالب مسار التنزيل",
+            "priorityTags": "الوسوم ذات الأولوية",
+            "versionScope": "نطاق الإصدارات",
+            "priceTracking": "أسعار تنزيلات Buzz",
+            "exampleImages": "صور الأمثلة",
+            "autoOrganize": "التنظيم التلقائي",
+            "metadata": "البيانات الوصفية",
+            "sidecarStorage": "تخزين الملفات المرافقة",
+            "proxySettings": "إعدادات الوكيل",
+            "sendToWorkflow": "الإرسال إلى Workflow"
+        },
+        "nav": {
+            "general": "عام",
+            "interface": "الواجهة",
+            "comfyuiNodes": "عقد ComfyUI",
+            "library": "المكتبة",
+            "organization": "التنظيم",
+            "about": "حول",
+            "modelPaths": "مسارات النماذج"
+        },
+        "about": {
+            "environmentTitle": "البيئة",
+            "environmentDescription": "إصدارات يستخدمها LoRA Manager و ComfyUI.",
+            "copy": "نسخ",
+            "appVersion": "LoRA Manager",
+            "comfyuiVersion": "ComfyUI",
+            "frontendVersion": "واجهة ComfyUI الأمامية",
+            "pythonVersion": "Python",
+            "os": "نظام التشغيل",
+            "browser": "المتصفح",
+            "hint": "أدرج هذه المعلومات عند الإبلاغ عن مشكلة.",
+            "unavailable": "غير متاح",
+            "copySuccess": "تم نسخ معلومات البيئة",
+            "copyFailed": "تعذّر نسخ معلومات البيئة",
+            "linksTitle": "الدعم والروابط",
+            "links": {
+                "reportIssue": "الإبلاغ عن مشكلة",
+                "wiki": "ويكي التوثيق",
+                "github": "مستودع GitHub",
+                "discord": "الانضمام إلى Discord"
+            }
+        },
+        "search": {
+            "placeholder": "ابحث في الإعدادات...",
+            "clear": "مسح البحث",
+            "noResults": "لا توجد إعدادات تطابق «{query}»"
+        },
+        "storage": {
+            "locationLabel": "الوضع المحمول",
+            "locationHelp": "فعّل الخيار لحفظ settings.json داخل المستودع، وألغِ تفعيله لتخزينه في مجلد إعدادات المستخدم."
+        },
+        "contentFiltering": {
+            "blurNsfwContent": "تمويه محتوى NSFW",
+            "blurNsfwContentHelp": "تمويه صور معاينة المحتوى الناضج (NSFW)",
+            "showOnlySfw": "إظهار نتائج SFW فقط",
+            "showOnlySfwHelp": "تصفية كل محتوى NSFW عند التصفح والبحث",
+            "matureBlurThreshold": "حد تمويه المحتوى الناضج",
+            "matureBlurThresholdHelp": "حدّد مستوى التصنيف الذي يبدأ عنده تصفية التمويه عند تفعيل تمويه NSFW.",
+            "matureBlurThresholdOptions": {
+                "pg13": "PG13 فما فوق",
+                "r": "R فما فوق (افتراضي)",
+                "x": "X فما فوق",
+                "xxx": "XXX فقط"
+            }
+        },
+        "videoSettings": {
+            "autoplayOnHover": "تشغيل مقاطع الفيديو تلقائيًا عند التمرير",
+            "autoplayOnHoverHelp": "تشغيل معاينات الفيديو فقط عند تمرير المؤشر فوقها"
+        },
+        "cardPreview": {
+            "cycleOnHover": "التبديل بين صور الأمثلة عند التمرير فوق البطاقة",
+            "cycleOnHoverHelp": "عند تمرير المؤشر فوق صورة معاينة البطاقة، يتم التبديل بين صور أمثلتها. التمرير فوق رأس البطاقة أو تذييلها لا يبدأ التبديل، فتبقى أزرار الإجراءات والتلميحات قابلة للاستخدام. صورة المعاينة المحددة نفسها لا تتغير. معاينات الفيديو غير متأثرة.",
+            "cycleInterval": "مدة التبديل",
+            "cycleIntervalHelp": "المدة الفاصلة بين تبديل صور الأمثلة عند تمرير المؤشر فوق البطاقة."
+        },
+        "autoOrganizeExclusions": {
+            "label": "استبعادات التنظيم التلقائي",
+            "placeholder": "مثال: curated/*, */backups/*; *_temp.safetensors",
+            "help": "تخطَّ نقل الملفات التي تطابق أنماط Wildcard هذه. افصل بين الأنماط المتعددة بفاصلة أو فاصلة منقوطة.",
+            "validation": {
+                "noPatterns": "أدخل نمطًا واحدًا على الأقل مفصولًا بفاصلة أو فاصلة منقوطة.",
+                "saveFailed": "تعذّر حفظ الاستبعادات: {message}"
+            }
+        },
+        "metadataRefreshSkipPaths": {
+            "label": "مسارات يتم تخطيها عند تحديث البيانات الوصفية",
+            "placeholder": "مثال: temp, archived/old, test_models",
+            "help": "تخطَّ النماذج الموجودة في مسارات المجلدات هذه أثناء التحديث الجماعي للبيانات الوصفية («جلب جميع البيانات الوصفية»). أدخل مسارات المجلدات نسبةً إلى المجلد الجذر للنماذج، مفصولةً بفواصل.",
+            "validation": {
+                "noPaths": "أدخل مسارًا واحدًا على الأقل مفصولًا بفاصلة.",
+                "saveFailed": "تعذّر حفظ مسارات التخطي: {message}"
+            }
+        },
+        "sendToWorkflowExclusions": {
+            "nodeClasses": {
+                "label": "أنواع العقد المستبعدة",
+                "placeholder": "مثال: CheckpointLoaderSimple, MyCustomNode",
+                "help": "أسماء فئات عقد ComfyUI التي لا تظهر أبدًا كأهداف للإرسال إلى Workflow. افصل بين الإدخالات المتعددة بفاصلة أو فاصلة منقوطة. العقد المحددة صراحةً في ComfyUI (انقر بالزر الأيمن → Mark as) مستثناة من ذلك."
+            },
+            "titlePatterns": {
+                "label": "أنماط عناوين العقد المستبعدة",
+                "placeholder": "مثال: negative, preview",
+                "help": "تُخفى العقد التي يحتوي عنوانها على أي من هذه المقاطع النصية (دون التمييز بين الأحرف الكبيرة والصغيرة) من أهداف الإرسال إلى Workflow. افصل بين الإدخالات المتعددة بفاصلة أو فاصلة منقوطة. العقد المحددة صراحةً في ComfyUI (انقر بالزر الأيمن → Mark as) مستثناة من ذلك."
+            }
+        },
+        "backup": {
+            "autoEnabled": "النسخ الاحتياطية التلقائية",
+            "autoEnabledHelp": "إنشاء لقطة محلية مرة واحدة يوميًا، والاحتفاظ بأحدث اللقطات وفقًا لسياسة الاحتفاظ.",
+            "retention": "عدد اللقطات المحتفظ بها",
+            "retentionHelp": "عدد اللقطات التلقائية التي تُحفظ قبل حذف الأقدم منها.",
+            "management": "إدارة النسخ الاحتياطية",
+            "managementHelp": "صدِّر حالة المستخدم الحالية، أو استعدها من أرشيف نسخة احتياطية.",
+            "scopeHelp": "يتم نسخ الإعدادات وسجل التنزيلات وحالة تحديث النماذج احتياطيًا. لا تشمل ملفات النماذج ولا الذاكرات المؤقتة القابلة لإعادة البناء.",
+            "locationSummary": "موقع النسخ الاحتياطية الحالي",
+            "openFolderButton": "فتح مجلد النسخ الاحتياطية",
+            "openFolderSuccess": "تم فتح مجلد النسخ الاحتياطية",
+            "openFolderFailed": "تعذّر فتح مجلد النسخ الاحتياطية",
+            "locationCopied": "تم نسخ مسار النسخ الاحتياطية إلى الحافظة: {{path}}",
+            "locationClipboardFallback": "مسار النسخ الاحتياطية: {{path}}",
+            "exportButton": "تصدير النسخة الاحتياطية",
+            "exportSuccess": "تم تصدير النسخة الاحتياطية بنجاح.",
+            "exportFailed": "تعذّر تصدير النسخة الاحتياطية: {message}",
+            "importButton": "استيراد النسخة الاحتياطية",
+            "importConfirm": "هل تريد استيراد هذه النسخة الاحتياطية واستبدال حالة المستخدم المحلية؟",
+            "importSuccess": "تم استيراد النسخة الاحتياطية بنجاح.",
+            "importFailed": "تعذّر استيراد النسخة الاحتياطية: {message}",
+            "latestSnapshot": "أحدث لقطة",
+            "latestAutoSnapshot": "أحدث لقطة تلقائية",
+            "snapshotCount": "عدد اللقطات المحفوظة",
+            "noneAvailable": "لا توجد لقطات بعد"
+        },
+        "downloadSkipBaseModels": {
+            "label": "تخطي التنزيلات للنماذج الأساسية",
+            "help": "عند التفعيل، يتم تخطي الإصدارات التي تستخدم النماذج الأساسية المحددة.",
+            "searchPlaceholder": "تصفية النماذج الأساسية...",
+            "empty": "لا توجد نماذج أساسية تطابق البحث الحالي.",
+            "summary": {
+                "none": "لا يوجد تحديد",
+                "count": "{count} محدد"
+            },
+            "actions": {
+                "edit": "تعديل",
+                "collapse": "طيّ",
+                "clear": "مسح"
+            },
+            "validation": {
+                "saveFailed": "تعذّر حفظ النماذج الأساسية المستبعدة: {message}"
+            }
+        },
+        "downloadRootRules": {
+            "title": "قواعد المجلد الجذر للتنزيل",
+            "help": "وجّه التنزيلات إلى مجلد جذر مختلف بناءً على النموذج الأساسي للنموذج أو وسومه.",
+            "description": "تُفحص القواعد بالترتيب، والتطابق الأول هو المعتمد. التنزيلات غير المطابقة تُحفظ في المجلد الجذر الافتراضي.",
+            "defaultHint": "الافتراضي: {root} (التنزيلات غير المطابقة تُحفظ هنا)",
+            "defaultSuffix": "افتراضي",
+            "addBaseModelRule": "قاعدة نموذج أساسي",
+            "addTagRule": "قاعدة وسم",
+            "removeRule": "إزالة القاعدة",
+            "moveUp": "نقل لأعلى",
+            "moveDown": "نقل لأسفل",
+            "noRoots": "لم يتم ضبط أي مجلد جذر لهذا النوع من النماذج.",
+            "matchTypes": {
+                "baseModel": "نموذج أساسي",
+                "tag": "وسم"
+            },
+            "matchTypeChips": {
+                "baseModel": "BM",
+                "tag": "وسم"
+            },
+            "tagPlaceholder": "character, style, realistic",
+            "summary": {
+                "selectBaseModels": "اختر النماذج الأساسية...",
+                "enterTags": "أدخل الوسوم...",
+                "more": "+{count} أخرى"
+            },
+            "types": {
+                "loras": "LoRA",
+                "checkpoints": "Checkpoint",
+                "unet": "Diffusion Model",
+                "embeddings": "Embedding"
+            },
+            "validation": {
+                "saveFailed": "تعذّر حفظ قواعد المجلد الجذر للتنزيل: {message}"
+            }
+        },
+        "skipPreviouslyDownloadedModelVersions": {
+            "label": "تخطي إصدارات النماذج التي تم تنزيلها مسبقًا",
+            "help": "عند التفعيل، يتم تخطي الإصدارات التي تم تنزيلها من قبل."
+        },
+        "layoutSettings": {
+            "groupByModel": "تجميع حسب النموذج",
+            "groupByModelHelp": "عند التفعيل، يُعرض أحدث إصدار من كل نموذج CivitAI في بطاقة واحدة فقط، وتُخفى الإصدارات الأقدم.",
+            "stickyControls": "إبقاء شريط الإجراءات ظاهرًا",
+            "stickyControlsHelp": "عند التفعيل، يبقى شريط الإجراءات (التحديث، التنزيل، وغيرهما) مثبتًا في أعلى الصفحة أثناء التمرير، مع مسار التنقل.",
+            "displayDensity": "كثافة العرض",
+            "displayDensityOptions": {
+                "default": "افتراضي",
+                "medium": "متوسط",
+                "compact": "مضغوط"
+            },
+            "displayDensityHelp": "اختر عدد البطاقات المعروضة في كل صف:",
+            "displayDensityDetails": {
+                "default": "5 (1080p)، 6 (2K)، 8 (4K)",
+                "medium": "6 (1080p)، 7 (2K)، 9 (4K)",
+                "compact": "7 (1080p)، 8 (2K)، 10 (4K)"
+            },
+            "displayDensityWarning": "تحذير: قد تسبب الكثافات الأعلى مشكلات في الأداء على الأنظمة محدودة الموارد.",
+            "recipesLayout": "تخطيط الوصفات",
+            "recipesLayoutHelp": "اختر طريقة ترتيب بطاقات الوصفات: شبكة موحدة، أو تخطيط Masonry (على نمط Pinterest) يحافظ على نسبة أبعاد كل صورة.",
+            "recipesLayoutOptions": {
+                "grid": "شبكة",
+                "masonry": "Masonry"
+            },
+            "showFolderSidebar": "إظهار الشريط الجانبي للمجلدات",
+            "showFolderSidebarHelp": "تبديل ظهور الشريط الجانبي للتنقل بين المجلدات في صفحات النماذج. عند التعطيل، يبقى الشريط ومنطقة التمرير المرتبطة به مخفيَّين.",
+            "cardInfoDisplay": "عرض معلومات البطاقة",
+            "cardInfoDisplayOptions": {
+                "always": "ظاهر دائمًا",
+                "hover": "إظهار عند التمرير"
+            },
+            "cardInfoDisplayHelp": "اختر متى تُعرض معلومات النموذج وأزرار الإجراءات.",
+            "showcaseLayout": "تخطيط المعرض",
+            "showcaseLayoutHelp": "اختر طريقة عرض صور الأمثلة في نافذة النموذج: معرض يعرض صورة واحدة في كل مرة، أو القائمة العمودية الكلاسيكية.",
+            "showcaseLayoutOptions": {
+                "gallery": "معرض",
+                "vertical": "قائمة عمودية"
+            },
+            "showVersionOnCard": "إظهار الإصدار على البطاقة",
+            "showVersionOnCardHelp": "إظهار اسم الإصدار على بطاقات النماذج أو إخفاؤه",
+            "showQuantizationOnCard": "إظهار التكميم على البطاقة",
+            "showQuantizationOnCardHelp": "عرض مستوى التكميم (مثل Q4_K_M أو FP8) بجانب اسم الإصدار على بطاقات النماذج",
+            "modelCardFooterAction": "إجراء زر بطاقة النموذج",
+            "modelCardFooterActionOptions": {
+                "exampleImages": "فتح صور الأمثلة",
+                "replacePreview": "استبدال المعاينة"
+            },
+            "modelCardFooterActionHelp": "اختر الإجراء الذي ينفذه الزر في الزاوية السفلية اليمنى من البطاقة",
+            "modelNameDisplay": "عرض اسم النموذج",
+            "modelNameDisplayOptions": {
+                "modelName": "اسم النموذج",
+                "fileName": "اسم الملف"
+            },
+            "modelNameDisplayHelp": "اختر ما يُعرض في تذييل بطاقة النموذج",
+            "cardBlurAmount": "تمويه طبقة البطاقة",
+            "cardBlurAmountHelp": "اضبط شدة التمويه لطبقتي الرأس والتذييل على بطاقات النماذج والوصفات (0 = بدون تمويه، 20 = أقصى تمويه)."
+        },
+        "folderSettings": {
+            "defaultLoraRoot": "جذر LoRA",
+            "defaultLoraRootHelp": "تحديد مجلد LoRA الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultCheckpointRoot": "جذر Checkpoint",
+            "defaultCheckpointRootHelp": "تحديد مجلد Checkpoint الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultUnetRoot": "جذر Diffusion Model",
+            "defaultUnetRootHelp": "تحديد مجلد Diffusion Model (UNET) الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultEmbeddingRoot": "جذر Embedding",
+            "defaultEmbeddingRootHelp": "تحديد مجلد Embedding الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultVaeRoot": "جذر VAE",
+            "defaultVaeRootHelp": "تحديد مجلد VAE الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultUpscalerRoot": "جذر Upscaler",
+            "defaultUpscalerRootHelp": "تحديد مجلد Upscaler الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultTextEncoderRoot": "جذر Text Encoder",
+            "defaultTextEncoderRootHelp": "تحديد مجلد Text Encoder الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultClipVisionRoot": "جذر CLIP Vision",
+            "defaultClipVisionRootHelp": "تحديد مجلد CLIP Vision الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "defaultControlnetRoot": "جذر ControlNet",
+            "defaultControlnetRootHelp": "تحديد مجلد ControlNet الجذر الافتراضي للتنزيلات والاستيراد والنقل",
+            "enableOtherModels": "إدارة النماذج الأخرى",
+            "enableOtherModelsHelp": "عند الإيقاف، لا يتم فحص مجلدات النماذج الأخرى (VAE, Upscaler, Text Encoder, CLIP Vision, ControlNet)، وتبقى صفحة النماذج الأخرى معطّلة، ولا يمكن تنزيل هذه الأنواع من النماذج.",
+            "enableWorkflows": "إدارة Workflow",
+            "enableWorkflowsHelp": "عند الإيقاف، لا يتم فحص مجلد مكتبة Workflow وتبقى صفحة Workflows معطّلة ولا يمكن ربط موارد Workflow من CivitAI أو تنزيلها.",
+            "enableWildcards": "إدارة موارد Wildcard",
+            "enableWildcardsHelp": "عند الإيقاف، لا يتم فحص مجلد مكتبة Wildcard وتبقى صفحة Wildcards معطّلة. تستمر Wildcards اليدوية الموجودة والموارد المفعّلة في العمل.",
+            "wildcardFolder": "مجلد مكتبة Wildcard",
+            "wildcardFolderHelp": "المجلد الوحيد الذي يتم فحصه بحثًا عن موارد Wildcard من Civitai والموارد المحلية. يُدار بواسطة LoRA Manager فقط في وضعي الإضافة والتشغيل المستقل.",
+            "wildcardFolderPlaceholder": "/path/to/wildcards-library",
+            "workflowFolder": "مجلد مكتبة Workflow",
+            "workflowFolderHelp": "المجلد الوحيد الذي يتم فحصه بحثًا عن ملفات Workflow بصيغة JSON في ComfyUI. يُدار بواسطة LoRA Manager فقط (ولا يُشارك مع ComfyUI)، وتُطبَّق التغييرات فورًا.",
+            "workflowFolderPlaceholder": "/path/to/workflows",
+            "otherSubTypes": "الأنواع المُدارة",
+            "otherSubTypesHelp": "اختر فئات النماذج الأخرى التي يتم فحصها وعرضها في صفحة النماذج الأخرى.",
+            "subTypeVae": "VAE",
+            "subTypeUpscaler": "Upscaler",
+            "subTypeTextEncoder": "Text Encoder",
+            "subTypeClipVision": "CLIP Vision",
+            "subTypeControlnet": "ControlNet",
+            "recipesPath": "مسار تخزين الوصفات",
+            "recipesPathHelp": "مجلد مخصص اختياري لحفظ الوصفات. اتركه فارغًا لاستخدام مجلد الوصفات الموجود ضمن أول مجلد جذر لـ LoRA.",
+            "recipesPathPlaceholder": "/path/to/recipes",
+            "recipesPathMigrating": "جارٍ نقل تخزين الوصفات...",
+            "noDefault": "بدون افتراضي"
+        },
+        "extraFolderPaths": {
+            "title": "مسارات المجلدات الإضافية",
+            "description": "مسارات نماذج إضافية خاصة بـ LoRA Manager فقط. حمّل النماذج من مواقع خارج المجلدات القياسية في ComfyUI. وهذا مثالي للمكتبات الكبيرة التي قد تُبطئ ComfyUI بخلاف ذلك.",
+            "restartRequired": "يتطلب إعادة التشغيل لتطبيق التغيير",
+            "modelTypes": {
+                "lora": "مسارات LoRA",
+                "checkpoint": "مسارات Checkpoint",
+                "unet": "مسارات Diffusion Model",
+                "embedding": "مسارات Embedding"
+            },
+            "pathPlaceholder": "/path/to/extra/models",
+            "saveSuccess": "تم تحديث مسارات المجلدات الإضافية. يلزم إعادة التشغيل لتطبيق التغييرات.",
+            "saveError": "تعذّر تحديث مسارات المجلدات الإضافية: {message}",
+            "validation": {
+                "duplicatePath": "هذا المسار مُعدّ بالفعل",
+                "checkpointUnetOverlap": "لا يمكن استخدام المسار نفسه لـ Checkpoint ولـ Diffusion Model: {paths}",
+                "checkpointUnetOverlapInline": "هذا المسار مستخدم أيضًا لنوع نموذج آخر. استخدم مجلدات منفصلة لملفات Checkpoint و Diffusion Model."
+            }
+        },
+        "modelPaths": {
+            "title": "مسارات مكتبة النماذج",
+            "description": "المجلدات الجذر التي يفحصها LoRA Manager بحثًا عن نماذجك. هذه هي مواقع النماذج الأساسية المقروءة من settings.json في الوضع المستقل.",
+            "restartRequired": "يتطلب إعادة التشغيل لتطبيق التغيير",
+            "coreTypes": "أنواع النماذج الأساسية",
+            "otherTypes": "أنواع النماذج الأخرى",
+            "otherTypesDisabledHint": "لم يتم تفعيل أي نوع من أنواع النماذج الأخرى. فعّل الأنواع التي تحتاجها أعلاه لضبط مجلداتها.",
+            "saveSuccessRestart": "تم تحديث مسارات مكتبة النماذج. يلزم إعادة التشغيل لتطبيق التغييرات.",
+            "pendingRestartNotice": "تم حفظ تغييرات المسارات. أعد تشغيل LoRA Manager لتفعيلها.",
+            "pendingRestartBannerTitle": "يلزم إعادة التشغيل لتطبيق تغييرات المسارات",
+            "pendingRestartBannerMessage": "تم تحديث مسارات مكتبة النماذج. أعد تشغيل خادم LoRA Manager لفحص المجلدات الجديدة.",
+            "folderKeys": {
+                "loras": "مسارات LoRA",
+                "checkpoints": "مسارات Checkpoint",
+                "unet": "مسارات Diffusion Model",
+                "embeddings": "مسارات Embedding",
+                "vae": "مسارات VAE",
+                "upscale_models": "مسارات Upscaler",
+                "text_encoders": "مسارات Text Encoder",
+                "clip": "مسارات CLIP (قديمة)",
+                "clip_vision": "مسارات CLIP Vision",
+                "controlnet": "مسارات ControlNet"
+            }
+        },
+        "directoryPicker": {
+            "title": "استعراض المجلدات",
+            "selectFolder": "تحديد هذا المجلد",
+            "goUp": "المجلد الأعلى",
+            "pathPlaceholder": "أدخل المسار...",
+            "go": "انتقال",
+            "emptyFolder": "لا توجد مجلدات فرعية",
+            "loadError": "تعذّر فتح المجلد",
+            "newFolder": "مجلد جديد",
+            "newFolderPlaceholder": "اسم المجلد",
+            "create": "إنشاء",
+            "cancel": "إلغاء",
+            "createError": "تعذّر إنشاء المجلد",
+            "nameRequired": "أدخل اسم المجلد",
+            "nameInvalid": "يحتوي اسم المجلد على أحرف غير صالحة",
+            "alreadyExists": "يوجد مجلد بهذا الاسم بالفعل",
+            "permissionDenied": "تم رفض الإذن"
+        },
+        "pathValidation": {
+            "valid": "المسار صالح",
+            "pathNotFound": "المسار غير موجود",
+            "notADirectory": "ليس مجلدًا",
+            "notReadable": "المسار غير قابل للقراءة",
+            "notWritable": "المسار غير قابل للكتابة"
+        },
+        "priorityTags": {
+            "title": "الوسوم ذات الأولوية",
+            "description": "خصّص ترتيب أولوية الوسوم لكل نوع نموذج (مثال: character, concept, style(toon|toon_style))",
+            "unsortedFallback": {
+                "label": "إرسال النماذج التي لا تطابق أي وسم ذي أولوية إلى مجلد واحد",
+                "help": "تُحفظ النماذج التي لا تطابق أي وسم ذي أولوية في مجلد واحد بدلًا من مجلد يُبنى من {first_tag}. النماذج بدون وسوم لا تتأثر. الخيار معطّل افتراضيًا، والمجلدات الحالية تبقى كما هي حتى يُعاد تنظيم النموذج.",
+                "folderLabel": "اسم المجلد",
+                "folderHelp": "يُستخدم بدلًا من {first_tag} عندما لا يطابق أي وسم ذي أولوية. مع القالب الافتراضي {base_model}/{first_tag} تكون النتيجة {base_model}/<folder name>. اتركه فارغًا للإبقاء على السلوك الحالي.",
+                "folderPlaceholder": "unsorted"
+            },
+            "placeholder": "character, concept, style(toon|toon_style)",
+            "helpLinkLabel": "فتح مساعدة الوسوم ذات الأولوية",
+            "modelTypes": {
+                "lora": "LoRA",
+                "checkpoint": "Checkpoint",
+                "embedding": "Embedding"
+            },
+            "saveSuccess": "تم تحديث الوسوم ذات الأولوية.",
+            "saveError": "تعذّر تحديث الوسوم ذات الأولوية.",
+            "loadingSuggestions": "جارٍ تحميل الاقتراحات...",
+            "validation": {
+                "missingClosingParen": "الإدخال {index} لا يحتوي على قوس إغلاق.",
+                "missingCanonical": "يجب أن يتضمن الإدخال {index} اسم الوسم المعتمد.",
+                "duplicateCanonical": "يظهر الوسم المعتمد «{tag}» أكثر من مرة.",
+                "unknown": "إعدادات الوسوم ذات الأولوية غير صالحة."
+            }
+        },
+        "downloadPathTemplates": {
+            "title": "قوالب مسار التنزيل",
+            "help": "اضبط بنى المجلدات لأنواع النماذج المختلفة عند التنزيل من CivitAI.",
+            "availablePlaceholders": "العناصر النائبة المتاحة:",
+            "templateOptions": {
+                "flatStructure": "بنية مسطحة",
+                "byBaseModel": "حسب النموذج الأساسي",
+                "byAuthor": "حسب المنشئ",
+                "byFirstTag": "حسب أول وسم",
+                "baseModelFirstTag": "النموذج الأساسي + أول وسم",
+                "baseModelAuthor": "النموذج الأساسي + المنشئ",
+                "authorFirstTag": "المنشئ + أول وسم",
+                "baseModelAuthorFirstTag": "النموذج الأساسي + المنشئ + أول وسم",
+                "customTemplate": "قالب مخصص"
+            },
+            "customTemplatePlaceholder": "أدخل قالبًا مخصصًا (مثال: {base_model}/{author}/{first_tag})",
+            "workflowHint": "ينطبق على تنزيلات Workflow وعلى التنظيم التلقائي في صفحة Workflows.",
+            "modelTypes": {
+                "lora": "LoRA",
+                "checkpoint": "Checkpoint",
+                "embedding": "Embedding",
+                "workflow": "Workflow"
+            },
+            "baseModelPathMappings": "تعيينات مسارات النماذج الأساسية",
+            "baseModelPathMappingsHelp": "خصّص أسماء المجلدات لنماذج أساسية محددة (مثال: «Flux.1 D» → «flux»)",
+            "addMapping": "إضافة تعيين",
+            "selectBaseModel": "اختر النموذج الأساسي",
+            "customPathPlaceholder": "مسار مخصص (مثال: flux)",
+            "removeMapping": "إزالة التعيين",
+            "validation": {
+                "validFlat": "صالح (بنية مسطحة)",
+                "invalidChars": "تم اكتشاف أحرف غير صالحة",
+                "doubleSlashes": "لا يُسمح بالشرطتين المائلتين المتتاليتين",
+                "leadingTrailingSlash": "لا يمكن أن يبدأ المسار أو ينتهي بشرطة مائلة",
+                "invalidPlaceholder": "عنصر نائب غير صالح: {placeholder}",
+                "validTemplate": "قالب صالح"
+            }
+        },
+        "filenameTemplates": {
+            "title": "قوالب أسماء الملفات",
+            "help": "اضبط أسماء ملفات النماذج التي تم تنزيلها لكل نوع نموذج. اتركه فارغًا للاحتفاظ بأسماء الملفات الأصلية عند التنزيل؛ وتطبيق قالب فارغ يستعيد أسماء الملفات الأصلية المسجلة للنماذج التي أُعيدت تسميتها سابقًا. يُحفظ اسم الملف الأصلي دائمًا في البيانات الوصفية للنموذج.",
+            "availablePlaceholders": "العناصر النائبة المتاحة:",
+            "templatePlaceholder": "أدخل قالب اسم الملف (مثال: {base_model}-{model_name}-{version_name})",
+            "applyButton": "تطبيق على المكتبة الآن",
+            "applyHelp": "يُعيد تسمية جميع ملفات نوع النموذج هذا الموجودة وفقًا للقالب. مع قالب فارغ، يستعيد أسماء الملفات الأصلية المسجلة بدلًا من ذلك. تحذير: تغيير الاسم يغيّر المسار النسبي الذي تراه محمّلات ComfyUI. قد تحتاج Workflows الحالية التي تشير إلى الاسم القديم للملف إلى تحديث. يُحفظ اسم الملف الأصلي في البيانات الوصفية لكل نموذج.",
+            "confirmApply": "هل تريد إعادة تسمية جميع ملفات نوع النموذج هذا الموجودة وفقًا لقالب اسم الملف؟ سيغيّر ذلك المسار النسبي الذي تراه محمّلات ComfyUI. يُحفظ اسم الملف الأصلي في البيانات الوصفية لكل نموذج.",
+            "confirmRevert": "هل تريد استعادة أسماء الملفات الأصلية المسجلة لجميع الملفات التي أُعيدت تسميتها سابقًا من هذا النوع؟ سيغيّر ذلك المسار النسبي الذي تراه محمّلات ComfyUI. ستُتخطى الملفات التي لا يوجد لها اسم أصلي مسجل.",
+            "validation": {
+                "restoreOriginal": "صالح (القالب الفارغ يستعيد أسماء الملفات الأصلية)",
+                "invalidChars": "تم اكتشاف أحرف غير صالحة (لا يمكن أن يحتوي اسم الملف على / \\ < > : \" | ? *)",
+                "invalidPlaceholder": "عنصر نائب غير صالح: {placeholder}",
+                "validTemplate": "قالب صالح"
+            }
+        },
+        "exampleImages": {
+            "downloadLocation": "موقع التنزيل",
+            "downloadLocationPlaceholder": "أدخل مسار المجلد لصور الأمثلة",
+            "downloadLocationHelp": "أدخل مسار المجلد الذي ستُحفظ فيه صور الأمثلة من CivitAI",
+            "autoDownload": "تنزيل صور الأمثلة تلقائيًا",
+            "autoDownloadHelp": "تنزيل صور الأمثلة تلقائيًا للنماذج التي لا تملكها (يتطلب ضبط موقع التنزيل)",
+            "openMode": "إجراء فتح صور الأمثلة",
+            "openModeHelp": "اختر ما إذا كان الإجراء يفتح على الخادم، أو ينسخ مسارًا محليًا مربوطًا، أو يشغّل URI مخصصًا.",
+            "openModeOptions": {
+                "system": "فتح على الخادم",
+                "clipboard": "نسخ المسار المحلي",
+                "uriTemplate": "فتح URI مخصص"
+            },
+            "localRoot": "الجذر المحلي لصور الأمثلة",
+            "localRootHelp": "جذر محلي أو مُركَّب اختياري يعكس مجلد صور الأمثلة على الخادم. إذا تُرك فارغًا، يُعاد استخدام مسار الخادم.",
+            "localRootPlaceholder": "مثال: /Volumes/ComfyUI/example_images",
+            "uriTemplate": "قالب URI للفتح",
+            "uriTemplateHelp": "استخدم رابطًا مخصصًا مثل رابط الملف (file URI) أو رابط Shortcuts.",
+            "uriTemplatePlaceholder": "مثال: shortcuts://run-shortcut?name=Open%20Finder&input=text&text={{encoded_local_path}}",
+            "uriTemplatePlaceholders": "العناصر النائبة المتاحة: {{local_path}}, {{encoded_local_path}}, {{relative_path}}, {{encoded_relative_path}}, {{file_uri}}, {{encoded_file_uri}}",
+            "openModeWikiLink": "اعرف المزيد عن أوضاع الفتح عن بُعد",
+            "optimizeImages": "تحسين الصور المُنزّلة",
+            "optimizeImagesHelp": "تحسين صور الأمثلة لتقليل حجم الملف وتحسين سرعة العرض (مع الحفاظ على البيانات الوصفية)",
+            "download": "تنزيل",
+            "restartRequired": "يتطلب إعادة التشغيل"
+        },
+        "versionGrouping": {
+            "label": "تجميع الإصدارات",
+            "help": "حدّد طريقة تجميع الإصدارات للعرض: حسب النموذج الأساسي، أو كلها معًا. كما يتحكم هذا الخيار في منطق شارة التحديث وتصفية قائمة إصدارات VLM.",
+            "options": {
+                "sameBase": "تجميع حسب النموذج الأساسي (same_base)",
+                "any": "عرض جميع الإصدارات (any)"
+            }
+        },
+        "hideEarlyAccessUpdates": {
+            "label": "إخفاء تحديثات الوصول المبكر",
+            "help": "عند التفعيل، لن تظهر شارة \"تحديث متاح\" للنماذج التي تحتوي على تحديثات الوصول المبكر فقط."
+        },
+        "hidePaidUpdates": {
+            "label": "إخفاء التحديثات المدفوعة",
+            "help": "عند التفعيل، لن تظهر شارة \"تحديث متاح\" للنماذج التي تحتوي على تحديثات مدفوعة فقط."
+        },
+        "priceTracking": {
+            "help": "لا ينشر CivitAI أسعار التنزيل في واجهته البرمجية العامة، لذا تُقرأ من صفحة النموذج، بطلب إضافي واحد لكل نموذج مدفوع، ويُحدَّث وفق الفاصل الزمني أدناه. تُعرض الأسعار على الإصدارات التي لا تملكها بعد.",
+            "enabled": "إظهار أسعار التنزيل للإصدارات المدفوعة",
+            "enabledHelp": "يقرأ سعر التنزيل من صفحة النموذج، ليعرض الإصدارات المدفوعة وإصدارات الوصول المبكر تكلفتها، ومتى ينتهي الوصول المبكر",
+            "refreshHours": "فاصل تحديث الأسعار (بالساعات)",
+            "refreshHoursHelp": "المدة التي يبقى فيها السعر المخزّن حديثًا قبل إعادة قراءته"
+        },
+        "licenseIcons": {
+            "useNewStyle": "استخدام أيقونات الترخيص المحدّثة",
+            "useNewStyleHelp": "عرض أذونات الترخيص بمؤشرات ملونة (النمط الجديد) أو بأيقونات القيود فقط (النمط الكلاسيكي). وهذا يطابق التصميم الحالي لـ CivitAI."
+        },
+        "misc": {
+            "includeTriggerWords": "تضمين كلمات التفعيل في صيغة LoRA",
+            "includeTriggerWordsHelp": "تضمين كلمات التفعيل المدرَّبة عند نسخ صيغة LoRA إلى الحافظة",
+            "loraSyntaxFormat": "صيغة LoRA",
+            "loraSyntaxFormatHelp": "صيغة LoRA. تتضمن الصيغة الكاملة مسار المجلد الفرعي (<lora:style/anime/x:1.0>) لتحديد النموذج بدقة دون أي لبس. تستخدم الصيغة القديمة اسم الملف فقط (<lora:x:1.0>) وفق اصطلاح A1111 وقد تكون غامضة مع تكرار أسماء الملفات بين المجلدات.",
+            "loraSyntaxFormatOptions": {
+                "full": "المسار الكامل (المجلد الفرعي/الاسم)",
+                "legacy": "A1111 القديمة (الاسم فقط)"
+            }
+        },
+        "metadataArchive": {
+            "enableArchiveDb": "تفعيل قاعدة أرشيف البيانات الوصفية",
+            "enableArchiveDbHelp": "استخدم قاعدة بيانات محلية للوصول إلى البيانات الوصفية للنماذج التي حُذفت من CivitAI.",
+            "status": "الحالة",
+            "statusAvailable": "متاحة",
+            "statusUnavailable": "غير متاحة",
+            "enabled": "مفعّلة",
+            "management": "إدارة قاعدة البيانات",
+            "managementHelp": "تنزيل قاعدة بيانات أرشيف البيانات الوصفية أو إزالتها",
+            "downloadButton": "تنزيل قاعدة البيانات",
+            "downloadingButton": "جارٍ التنزيل...",
+            "downloadedButton": "تم التنزيل",
+            "removeButton": "إزالة قاعدة البيانات",
+            "removingButton": "جارٍ الإزالة...",
+            "downloadSuccess": "تم تنزيل قاعدة بيانات أرشيف البيانات الوصفية بنجاح",
+            "downloadError": "تعذّر تنزيل قاعدة بيانات أرشيف البيانات الوصفية",
+            "removeSuccess": "تمت إزالة قاعدة بيانات أرشيف البيانات الوصفية بنجاح",
+            "removeError": "تعذّر إزالة قاعدة بيانات أرشيف البيانات الوصفية",
+            "removeConfirm": "هل أنت متأكد من إزالة قاعدة بيانات أرشيف البيانات الوصفية؟ سيؤدي ذلك إلى حذف ملف قاعدة البيانات المحلي، وستحتاج إلى تنزيله مرة أخرى لاستخدام هذه الميزة.",
+            "preparing": "جارٍ تحضير التنزيل...",
+            "connecting": "جارٍ الاتصال بخادم التنزيل...",
+            "completed": "مكتمل",
+            "downloadComplete": "اكتمل التنزيل بنجاح",
+            "enableCivarchiveApi": "تفعيل واجهة CivArchive البرمجية كمزوّد للبيانات الوصفية",
+            "enableCivarchiveApiHelp": "عند التفعيل، تُستخدم واجهة CivArchive البرمجية كمصدر احتياطي للبيانات الوصفية (مثلًا للنماذج المحذوفة من CivitAI). أوقف التفعيل لتجنب حدود الاستخدام في CivArchive بالكامل.",
+            "enableOpenmodeldbApi": "تفعيل OpenModelDB كمزوّد للبيانات الوصفية",
+            "enableOpenmodeldbApiHelp": "عند التفعيل، يُبحث عن البيانات الوصفية للمُكبِّرات أيضًا في فهرس OpenModelDB (openmodeldb.info) عندما لا يتوفر سجل في CivitAI. يُخزَّن الفهرس محليًا ويُحدَّث يوميًا.",
+            "providerOrder": "ترتيب المزوّدين الاحتياطيين للبيانات الوصفية",
+            "providerOrderHelp": "تُجرَّب واجهة CivitAI البرمجية دائمًا أولًا. اختر ترتيب بقية المزوّدين عند البحث عن البيانات الوصفية.",
+            "providerOrderCivitaiArchiveSqlite": "CivitAI → CivArchive → قاعدة الأرشيف",
+            "providerOrderCivitaiSqliteArchive": "CivitAI → قاعدة الأرشيف → CivArchive"
+        },
+        "sidecarStorage": {
+            "mode": "وضع تخزين الملفات المرافقة",
+            "modeHelp": "اختر مكان حفظ ملفات .metadata.json المرافقة وصور المعاينة: بجوار كل ملف نموذج، أو في مجلد مركزي واحد يعكس بنية مكتبتك. ملفات .civitai.info تبقى دائمًا بجوار ملف النموذج.",
+            "modeOptions": {
+                "alongside": "بجوار ملفات النماذج (افتراضي)",
+                "centralized": "تخزين مركزي"
+            },
+            "path": "مسار التخزين المركزي",
+            "pathHelp": "الجذر الخاص بالتخزين المركزي للملفات المرافقة. اتركه فارغًا لاستخدام الموقع الافتراضي (<settings dir>/sidecars).",
+            "pathPlaceholder": "فارغ = <settings dir>/sidecars",
+            "management": "نقل الملفات المرافقة",
+            "managementHelp": "نقل ملفات .metadata.json المرافقة الموجودة وصور المعاينة بين التخزين بجوار الملفات والتخزين المركزي، بما يطابق الوضع المحدد حاليًا. تغيير الوضع لا ينقل الملفات الموجودة تلقائيًا.",
+            "migrateButton": "نقل الملفات المرافقة الآن",
+            "migratingButton": "جارٍ النقل...",
+            "migrating": "جارٍ نقل الملفات المرافقة...",
+            "migrateFailed": "فشل نقل الملفات المرافقة: {message}",
+            "migrationDeferred": "لم يتم نقل الملفات المرافقة الموجودة. يمكنك نقلها لاحقًا من الإعدادات ← المكتبة ← تخزين الملفات المرافقة.",
+            "confirmToCentralized": "تم تغيير وضع التخزين، لكن ملفات .metadata.json المرافقة وصور المعاينة الموجودة لا تُنقل تلقائيًا. هل تريد نقلها إلى مجلد التخزين المركزي الآن؟ يمكنك أيضًا القيام بذلك لاحقًا باستخدام زر «نقل الملفات المرافقة الآن».",
+            "confirmToAlongside": "تم تغيير وضع التخزين، لكن ملفات .metadata.json المرافقة وصور المعاينة الموجودة لا تُنقل تلقائيًا. هل تريد إعادتها بجوار ملفات النماذج الآن؟ يمكنك أيضًا القيام بذلك لاحقًا باستخدام زر «نقل الملفات المرافقة الآن».",
+            "confirmToCentralizedManual": "هل تريد نقل ملفات .metadata.json المرافقة وصور المعاينة الموجودة إلى مجلد التخزين المركزي الآن؟",
+            "confirmToAlongsideManual": "هل تريد إعادة ملفات .metadata.json المرافقة وصور المعاينة الموجودة إلى بجوار ملفات النماذج الآن؟",
+            "confirmRelocateRoot": "تغيّر مجلد التخزين المركزي، لكن الملفات المرافقة وصور المعاينة الموجودة ما زالت في المجلد السابق. هل تريد نقلها إلى المجلد الجديد الآن؟",
+            "effectivePathLabel": "موقع التخزين الفعلي:",
+            "openFolderButton": "فتح المجلد",
+            "repoWarning": "موقع التخزين الفعلي موجود داخل مجلد تثبيت LoRA Manager. قد تؤدي إعادة تثبيت الإضافة أو التحديث النظيف إلى حذفه، لذا اضبط مسار تخزين صريحًا خارج مجلد التثبيت.",
+            "openLocationSuccess": "تم فتح مجلد تخزين الملفات المرافقة",
+            "openLocationCopied": "تم نسخ مسار تخزين الملفات المرافقة إلى الحافظة: {path}",
+            "openLocationClipboardFallback": "انسخ مسار تخزين الملفات المرافقة يدويًا: {path}",
+            "openLocationFailed": "تعذّر فتح مجلد تخزين الملفات المرافقة"
+        },
+        "proxySettings": {
+            "enableProxy": "تفعيل الوكيل على مستوى التطبيق",
+            "enableProxyHelp": "فعّل إعدادات الوكيل المخصصة لهذا التطبيق، لتتجاوز إعدادات الوكيل في النظام",
+            "proxyType": "نوع الوكيل",
+            "proxyTypeHelp": "اختر نوع خادم الوكيل (HTTP, HTTPS, SOCKS4, SOCKS5)",
+            "proxyHost": "مضيف الوكيل",
+            "proxyHostPlaceholder": "proxy.example.com",
+            "proxyHostHelp": "اسم المضيف أو عنوان IP لخادم الوكيل",
+            "proxyPort": "منفذ الوكيل",
+            "proxyPortPlaceholder": "8080",
+            "proxyPortHelp": "رقم المنفذ لخادم الوكيل",
+            "proxyUsername": "اسم المستخدم (اختياري)",
+            "proxyUsernamePlaceholder": "username",
+            "proxyUsernameHelp": "اسم المستخدم للمصادقة على الوكيل (إن لزم)",
+            "proxyPassword": "كلمة المرور (اختياري)",
+            "proxyPasswordPlaceholder": "password",
+            "proxyPasswordHelp": "كلمة المرور للمصادقة على الوكيل (إن لزم)"
+        },
+        "aiProvider": {
+            "title": "مزوّد الذكاء الاصطناعي",
+            "provider": "المزوّد",
+            "providerHelp": "اختر مزوّد نماذج اللغة. المزوّدون المضبوطون مسبقًا يحددون عنوان API الأساسي تلقائيًا. يتيح الخيار «مخصص» تحديد أي نقطة نهاية متوافقة مع OpenAI.",
+            "providerOptions": {
+                "openai": "OpenAI",
+                "ollama": "Ollama (محلي)",
+                "deepseek": "DeepSeek",
+                "groq": "Groq",
+                "openrouter": "OpenRouter",
+                "google": "Gemini",
+                "opencode-go": "OpenCode Go",
+                "custom": "مخصص (متوافق مع OpenAI)"
+            },
+            "apiBase": "عنوان API الأساسي",
+            "apiBaseHelp": "عنوان URL الأساسي لواجهة نموذج اللغة. اختر مزوّدًا مضبوطًا مسبقًا أو أدخل عنوانًا مخصصًا. تعرض القائمة المنسدلة المزوّدين المضبوطين مسبقًا لجميع المزوّدين المدعومين.",
+            "apiBasePlaceholder": "https://api.openai.com/v1",
+            "apiKey": "مفتاح API",
+            "apiKeyHelp": "مفتاح API الخاص بمزوّد نموذج اللغة. يُخزَّن محليًا، ولا يُرسل إلى أي خادم سوى مزوّد نموذج اللغة الذي اخترته.",
+            "apiKeyPlaceholder": "sk-...",
+            "apiKeyNotSet": "غير مضبوط",
+            "apiKeyConfigured": "مُعدّ",
+            "apiKeySet": "إعداد",
+            "model": "النموذج",
+            "modelHelp": "النموذج الذي سيُستخدم. اختره من القائمة المنسدلة (تُجلب من المزوّد) أو اكتب اسم نموذج مخصص.",
+            "modelPlaceholder": "اختر نموذجًا..."
+        }
+    },
+    "loras": {
+        "controls": {
+            "sort": {
+                "title": "فرز النماذج حسب...",
+                "name": "الاسم",
+                "nameAsc": "A - Z",
+                "nameDesc": "Z - A",
+                "date": "تاريخ الإضافة",
+                "dateDesc": "الأحدث",
+                "dateAsc": "الأقدم",
+                "published": "تاريخ النشر",
+                "publishedDesc": "الأحدث",
+                "publishedAsc": "الأقدم",
+                "size": "حجم الملف",
+                "sizeDesc": "الأكبر",
+                "sizeAsc": "الأصغر",
+                "usage": "عدد مرات الاستخدام",
+                "usageDesc": "الأكثر",
+                "usageAsc": "الأقل",
+                "versionsCount": "الإصدارات المحلية",
+                "versionsCountDesc": "الأكثر إصدارات أولاً",
+                "versionsCountAsc": "الأقل إصدارات أولاً",
+                "versionIdDesc": "أحدث إصدار أولاً",
+                "random": "عشوائي",
+                "randomAction": "ترتيب عشوائي (خلط)"
+            },
+            "modelType": {
+                "title": "التصفية حسب نوع النموذج",
+                "all": "جميع الأنواع",
+                "multiple": "الأنواع: {count}"
+            },
+            "refresh": {
+                "title": "تحديث قائمة النماذج",
+                "full": "إعادة بناء ذاكرة التخزين المؤقت",
+                "fullTooltip": "أعد قراءة تفاصيل جميع النماذج من ملفات البيانات الوصفية، واستخدم هذا الخيار إذا بدت المكتبة قديمة أو بعد التعديلات اليدوية.",
+                "scopeSection": "فحص مجلد واحد",
+                "rootOffline": "غير متصل",
+                "rootModels": "النماذج: {count}"
+            },
+            "fetch": {
+                "title": "جلب البيانات الوصفية من CivitAI",
+                "action": "جلب"
+            },
+            "download": {
+                "title": "تنزيل من رابط",
+                "action": "تنزيل"
+            },
+            "bulk": {
+                "title": "الإجراءات الجماعية",
+                "action": "جماعي"
+            },
+            "duplicates": {
+                "title": "البحث عن النسخ المكررة",
+                "action": "النسخ المكررة"
+            },
+            "favorites": {
+                "title": "عرض المفضلة فقط",
+                "action": "المفضلة"
+            },
+            "updates": {
+                "title": "عرض النماذج التي تتوفر لها تحديثات",
+                "action": "التحديثات",
+                "menuLabel": "عرض خيارات التحديث",
+                "check": "التحقق من التحديثات",
+                "checkTooltip": "قد يستغرق التحقق من التحديثات بعض الوقت."
+            }
+        },
+        "bulkOperations": {
+            "selected": "المحدد: {count}",
+            "selectedSuffix": "محدد",
+            "viewSelected": "عرض المحدد",
+            "addTags": "إضافة وسوم إلى المحدد",
+            "setBaseModel": "تعيين النموذج الأساسي للمحدد",
+            "setContentRating": "تعيين تصنيف المحتوى للمحدد",
+            "copyAll": "نسخ صيغة المحدد",
+            "refreshAll": "تحديث البيانات الوصفية للمحدد",
+            "rematchMetadata": "إعادة مطابقة المحدد مع النماذج المحلية",
+            "reimportMetadata": "إعادة الاستيراد من المصدر",
+            "checkUpdates": "التحقق من التحديثات للمحدد",
+            "moveAll": "نقل المحدد إلى مجلد",
+            "autoOrganize": "تنظيم المحدد تلقائياً",
+            "applyFilenameTemplate": "تطبيق قالب اسم الملف على المحدد",
+            "filenameTemplateScope": {
+                "selected": "التحديد",
+                "folder": "هذا المجلد"
+            },
+            "skipMetadataRefresh": "تخطي تحديث البيانات الوصفية للمحدد",
+            "resumeMetadataRefresh": "استئناف تحديث البيانات الوصفية للمحدد",
+            "setFavorite": "تعيين كمفضلة",
+            "setFavoriteCount": "تعيين كمفضلة ({favorited}/{total})",
+            "unfavorite": "إزالة من المفضلة",
+            "deleteAll": "حذف المحدد",
+            "downloadMissingLoras": "تنزيل نماذج LoRA المفقودة",
+            "downloadExamples": "تنزيل صور الأمثلة",
+            "downloadMissingExamples": "تنزيل المفقود",
+            "reprocessExamples": "إعادة معالجة الكل",
+            "clear": "مسح التحديد",
+            "skipMetadataRefreshCount": "تخطي (النماذج: {count})",
+            "resumeMetadataRefreshCount": "استئناف (النماذج: {count})",
+            "sendToWorkflow": "إرسال إلى Workflow",
+            "sections": {
+                "workflow": "Workflow",
+                "metadata": "البيانات الوصفية",
+                "attributes": "الخصائص",
+                "organize": "تنظيم",
+                "download": "تنزيل"
+            },
+            "autoOrganizeProgress": {
+                "initializing": "جارٍ تهيئة التنظيم التلقائي...",
+                "starting": "جارٍ بدء التنظيم التلقائي للنوع: {type}...",
+                "processing": "جارٍ المعالجة ({processed}/{total}) - تم نقل {success} وتخطي {skipped} وفشل {failures}",
+                "cleaning": "جارٍ تنظيف المجلدات الفارغة...",
+                "completed": "اكتمل: تم نقل {success} وتخطي {skipped} وفشل {failures}",
+                "complete": "اكتمل التنظيم التلقائي",
+                "error": "خطأ: {error}"
+            },
+            "filenameTemplateProgress": {
+                "initializing": "جارٍ تهيئة تطبيق قالب اسم الملف...",
+                "starting": "جارٍ تطبيق قالب اسم الملف على النوع: {type}...",
+                "processing": "جارٍ المعالجة ({processed}/{total}) - تمت إعادة تسمية {success} وتخطي {skipped} وفشل {failures}",
+                "completed": "اكتمل: تمت إعادة تسمية {success} وتخطي {skipped} وفشل {failures}",
+                "complete": "اكتمل تطبيق قالب اسم الملف",
+                "error": "خطأ: {error}"
+            },
+            "enrichHfAgent": "إثراء البيانات الوصفية بالذكاء الاصطناعي"
+        },
+        "contextMenu": {
+            "refreshMetadata": "تحديث بيانات CivitAI",
+            "checkUpdates": "التحقق من التحديثات",
+            "editPrecision": "تعديل الدقة",
+            "linkModel": "ربط النموذج",
+            "linkCivitai": "ربط بـ CivitAI",
+            "linkModelSource": "ربط بمصدر النموذج",
+            "copySyntax": "نسخ صيغة LoRA",
+            "copyFilename": "نسخ اسم ملف النموذج",
+            "copyRecipeSyntax": "نسخ صيغة الوصفة",
+            "sendToWorkflowAppend": "إرسال إلى Workflow (إلحاق)",
+            "sendToWorkflowReplace": "إرسال إلى Workflow (استبدال)",
+            "sendImageToWorkflow": "إرسال الصورة إلى Workflow",
+            "openExamples": "فتح مجلد الأمثلة",
+            "downloadExamples": "تنزيل صور الأمثلة",
+            "downloadMissingExamples": "تنزيل المفقود",
+            "reprocessExamples": "إعادة معالجة الكل",
+            "replacePreview": "استبدال المعاينة",
+            "setContentRating": "تعيين تصنيف المحتوى",
+            "moveToFolder": "نقل إلى مجلد",
+            "rematchMetadata": "إعادة المطابقة مع النماذج المحلية",
+            "reimportMetadata": "إعادة الاستيراد من المصدر",
+            "excludeModel": "استبعاد النموذج",
+            "restoreModel": "استعادة النموذج",
+            "deleteModel": "حذف النموذج",
+            "shareRecipe": "مشاركة الوصفة",
+            "viewAllLoras": "عرض جميع نماذج LoRA",
+            "downloadMissingLoras": "تنزيل نماذج LoRA المفقودة",
+            "deleteRecipe": "حذف الوصفة",
+            "enrichHfAgent": "إثراء البيانات الوصفية بالذكاء الاصطناعي"
+        }
+    },
+    "recipes": {
+        "title": "وصفات LoRA",
+        "filter": {
+            "title": "تصفية الوصفات",
+            "countTitle": "{name} — الوصفات: {count}"
+        },
+        "bulk": {
+            "noSelection": "لم تُحدَّد أي وصفات"
+        },
+        "move": {
+            "failed": "تعذّر نقل الوصفة: {message}"
+        },
+        "deleteModal": {
+            "message": "هل أنت متأكد من حذف هذه الوصفة؟",
+            "note": "حذف هذه الوصفة لن يؤثر في ملفات LoRA المستخدمة فيها.",
+            "deleting": "جارٍ الحذف..."
+        },
+        "actions": {
+            "sendCheckpoint": "إرسال إلى ComfyUI",
+            "sendRecipe": "إرسال إلى ComfyUI",
+            "sendRecipeModes": "إرسال الوصفة إلى Workflow (النقر: إلحاق، Shift + النقر: استبدال)",
+            "shareRecipe": "مشاركة الوصفة",
+            "copyRecipeSyntax": "نسخ صيغة الوصفة",
+            "deleteRecipeWithShortcut": "حذف الوصفة (Del)"
+        },
+        "navigation": {
+            "label": "التنقل بين الوصفات",
+            "previousWithShortcut": "الوصفة السابقة (←)",
+            "nextWithShortcut": "الوصفة التالية (→)"
+        },
+        "modal": {
+            "metadata": {
+                "id": "المعرّف",
+                "baseModel": "النموذج الأساسي",
+                "unknown": "غير معروف"
+            },
+            "actions": {
+                "openFileLocation": "فتح موقع الملف",
+                "copyId": "نسخ معرّف الوصفة"
+            },
+            "openFileLocation": {
+                "success": "تم فتح موقع الملف بنجاح",
+                "failed": "تعذّر فتح موقع الملف",
+                "copied": "تم نسخ المسار إلى الحافظة: {{path}}",
+                "clipboardFallback": "المسار: {{path}}"
+            }
+        },
+        "workflow": {
+            "sendWorkflow": "إرسال Workflow إلى ComfyUI",
+            "sent": "تم إرسال Workflow إلى ComfyUI",
+            "sendFailed": "تعذّر إرسال Workflow إلى ComfyUI",
+            "noWorkflow": "لا يوجد Workflow مضمّن في هذه الوصفة",
+            "hasWorkflow": "يحتوي على Workflow لـ ComfyUI"
+        },
+        "status": {
+            "ready": "جاهز للاستخدام",
+            "missingCount": "مفقود: {count}",
+            "deletedCount": "محذوف: {count}",
+            "downloadMissing": "تنزيل نماذج LoRA المفقودة: {count}",
+            "downloadMissingTooltip": "انقر لتنزيل نماذج LoRA المفقودة"
+        },
+        "loraStatus": {
+            "none": "لا توجد نماذج LoRA في هذه الوصفة",
+            "allAvailable": "جميع نماذج LoRA متاحة - جاهزة للاستخدام",
+            "missing": "نماذج LoRA المفقودة: {missing} من {total}",
+            "missingAndUnavailable": "نماذج LoRA المفقودة: {missing} من {total} وغير المتاحة: {unavailable} (محذوفة من المصدر أو قيمة تجزئة غير قابلة للحل)",
+            "partial": "نماذج LoRA غير المتاحة: {unavailable} من {total} (محذوفة من المصدر أو قيمة تجزئة غير قابلة للحل)، ويتم تخطيها عند استخدام الوصفة",
+            "noneUsable": "لا توجد نماذج LoRA قابلة للاستخدام - {unavailable} من {total} محذوفة من المصدر أو قيمة تجزئة غير قابلة للحل"
+        },
+        "resources": {
+            "inLibrary": "في المكتبة",
+            "notInLibrary": "غير موجود في المكتبة",
+            "deleted": "محذوف",
+            "hashInvalid": "قيمة تجزئة غير قابلة للحل",
+            "inLibraryTooltip": "هذا النموذج موجود في مكتبتك المحلية",
+            "notInLibraryTooltip": "هذا النموذج غير موجود في مكتبتك",
+            "deletedTooltip": "تم حذف LoRA هذا من المصدر ولم يعد متاحاً للتنزيل",
+            "hashInvalidTooltip": "ربما تم تحديث النموذج: تعذّر حل قيمة تجزئة LoRA هذه على CivitAI",
+            "noLorasAssociated": "لا توجد نماذج LoRA مرتبطة بهذه الوصفة",
+            "noLorasWhyToggle": "سبب عدم وجود نماذج LoRA",
+            "noLorasImportMethod": "طريقة الاستيراد",
+            "noLorasInferredNote": "السبب المحتمل (مستنتَج): تم استيراد هذه الوصفة قبل تسجيل تشخيصات الاستيراد.",
+            "noLorasChannels": {
+                "batch_import_url": "استيراد دفعي (رابط صورة)",
+                "batch_import_local": "استيراد دفعي (ملف محلي)",
+                "url": "استيراد من رابط صورة",
+                "local": "استيراد من ملف محلي",
+                "upload": "رفع صورة",
+                "widget": "محفوظ من Workflow",
+                "reimport_url": "إعادة الاستيراد (رابط صورة)",
+                "reimport_local": "إعادة الاستيراد (ملف محلي)"
+            },
+            "noLorasReasons": {
+                "no_loras_used": "البيانات الوصفية للتوليد مكتملة ولا تشير إلى أي LoRA.",
+                "api_meta_no_lora_resources": "لم تُرجع واجهة برمجة التطبيقات للمصدر أي بيانات لموارد LoRA لهذه الصورة. قد تأتي نماذج LoRA المعروضة في صفحة CivitAI من بيانات داخلية لا تكشفها واجهة البرمجة العامة.",
+                "api_meta_missing": "لم تُرجع واجهة برمجة التطبيقات للمصدر أي بيانات وصفية للتوليد لهذه الصورة.",
+                "no_embedded_metadata": "لا تحتوي الصورة على بيانات وصفية مضمّنة للتوليد، لذلك تعذّر استرجاع معلومات LoRA.",
+                "workflow_metadata_limited": "البيانات الوصفية المضمّنة في الصورة هي Workflow لـ ComfyUI. استخراج معلومات LoRA من Workflow محدود.",
+                "video_no_metadata": "ملفات الفيديو لا تحمل بيانات وصفية مضمّنة للتوليد.",
+                "metadata_unsupported": "تحتوي الصورة على بيانات وصفية بتنسيق تعذّر تحليله.",
+                "unknown": "تعذّر تحديد السبب من بيانات الوصفة المخزّنة."
+            },
+            "noLorasDetails": {
+                "apiMetaFields": "حقول البيانات الوصفية لواجهة البرمجة",
+                "modelVersionIds": "معرّفات إصدارات النموذج المُبلّغ عنها",
+                "embeddedMetadata": "البيانات الوصفية المضمّنة",
+                "present": "موجودة",
+                "absent": "لا توجد"
+            },
+            "download": "تنزيل",
+            "downloadLoraTooltip": "تنزيل هذا LoRA",
+            "sendLoraTooltip": "إرسال LoRA هذا إلى ComfyUI",
+            "copyLoraSyntaxTooltip": "نسخ صيغة LoRA هذه",
+            "preparingDownload": "جارٍ تحضير التنزيل...",
+            "reconnect": "إعادة الربط",
+            "reconnectTooltip": "إعادة الربط مع LoRA محلي",
+            "reconnectInstructions": "أدخل صيغة LoRA أو اسمها لإعادة الربط:",
+            "reconnectExample": "مثال: <lora:name:1> أو الاسم فقط",
+            "reconnectPlaceholder": "أدخل اسم LoRA أو صيغتها",
+            "reconnectSuggestionsLoading": "جارٍ البحث في المكتبة المحلية...",
+            "reconnectSuggestionsEmpty": "لا توجد نماذج LoRA مطابقة في مكتبتك المحلية",
+            "reconnectMatchSameHash": "قيمة التجزئة نفسها",
+            "reconnectMatchSameVersion": "إصدار النموذج نفسه",
+            "reconnectMatchSimilarFilename": "اسم ملف مشابه",
+            "reconnectMatchSimilarName": "اسم مشابه",
+            "undoReconnect": "تراجع",
+            "undoReconnectTooltip": "استعادة الربط الذي كان لهذا الإدخال قبل إعادة الربط",
+            "undoReconnectTooltipNamed": "استعادة الربط إلى {name} (الربط الذي كان قبل إعادة الربط)",
+            "viewOnCivitai": "عرض على CivitAI",
+            "openLoraDetails": "عرض {name} في مكتبة LoRA",
+            "openCheckpointDetails": "عرض {name} في مكتبة النماذج",
+            "checkpointDeletedTooltip": "حُذف Checkpoint هذا من المصدر ولم يعد متاحاً للتنزيل، أعد ربطه بنموذج محلي",
+            "checkpointHashInvalidTooltip": "ربما تم تحديث النموذج: تعذّر حل قيمة تجزئة Checkpoint هذا على CivitAI",
+            "reconnectCheckpoint": "إعادة الربط",
+            "reconnectCheckpointTooltip": "إعادة الربط مع Checkpoint محلي",
+            "checkpointReconnectInstructions": "أدخل اسم Checkpoint لإعادة الربط:",
+            "checkpointReconnectPlaceholder": "أدخل اسم Checkpoint",
+            "checkpointReconnectSuggestionsEmpty": "لا توجد Checkpoints مطابقة في مكتبتك المحلية"
+        },
+        "controls": {
+            "import": {
+                "action": "استيراد",
+                "title": "استيراد وصفة من صورة أو رابط",
+                "dropZoneLabel": "رفع صورة",
+                "dropZoneHint": "اسحب صورة وأفلتها هنا، أو ألصق من الحافظة، أو انقر للاستعراض",
+                "orDivider": "أو اسحب وأفلت / ألصق صورة",
+                "imageUrlOrPath": "رابط الصورة أو مسار الملف:",
+                "urlPlaceholder": "https://civitai.com/images/... or https://civitai.red/images/... or C:/path/to/image.png",
+                "fetchImage": "جلب الصورة",
+                "recipeName": "اسم الوصفة",
+                "recipeNamePlaceholder": "أدخل اسم الوصفة",
+                "tagsOptional": "الوسوم (اختياري)",
+                "addTagPlaceholder": "أضف وسماً",
+                "addTag": "إضافة",
+                "noTagsAdded": "لم تُضف أي وسوم",
+                "lorasInRecipe": "نماذج LoRA في هذه الوصفة",
+                "downloadLocationPreview": "معاينة موقع التنزيل:",
+                "useDefaultPath": "استخدام المسار الافتراضي",
+                "useDefaultPathTooltip": "عند التفعيل، يتم تنظيم الملفات تلقائياً باستخدام قوالب المسارات المُعدّة",
+                "selectLoraRoot": "حدّد المجلد الجذر لـ LoRA",
+                "targetFolderPath": "مسار المجلد الهدف:",
+                "folderPathPlaceholder": "اكتب مسار المجلد أو اختره من الشجرة أدناه...",
+                "createNewFolder": "إنشاء مجلد جديد",
+                "root": "الجذر",
+                "browseFolders": "استعراض المجلدات:",
+                "downloadAndSaveRecipe": "تنزيل وحفظ الوصفة",
+                "importRecipeOnly": "استيراد الوصفة فقط",
+                "importAndDownload": "استيراد وتنزيل",
+                "downloadMissingLoras": "تنزيل نماذج LoRA المفقودة",
+                "saveRecipe": "حفظ الوصفة",
+                "loraCountInfo": "({existing}/{total} في المكتبة)",
+                "processingInput": "جارٍ معالجة الإدخال...",
+                "analyzingMetadata": "جارٍ تحليل البيانات الوصفية للصورة...",
+                "downloadingLoras": "جارٍ تنزيل نماذج LoRA...",
+                "savingRecipe": "جارٍ حفظ الوصفة...",
+                "startingDownload": "جارٍ بدء تنزيل LoRA {current}/{total}",
+                "deletedFromCivitai": "محذوف من CivitAI",
+                "inLibrary": "في المكتبة",
+                "notInLibrary": "غير موجود في المكتبة",
+                "earlyAccessRequired": "يتطلب تنزيل LoRA هذه دفع رسوم الوصول المبكر.",
+                "earlyAccessEnds": "ينتهي الوصول المبكر في {date}.",
+                "earlyAccess": "الوصول المبكر",
+                "verifyEarlyAccess": "تحقّق من أنك اشتريت الوصول المبكر قبل التنزيل.",
+                "duplicateRecipesFound": "تم العثور على وصفات متطابقة في مكتبتك: {count}",
+                "duplicateRecipesDescription": "تحتوي هذه الوصفات على نماذج LoRA نفسها بالأوزان نفسها.",
+                "showDuplicates": "عرض النسخ المكررة",
+                "hideDuplicates": "إخفاء النسخ المكررة",
+                "loraCount": "نماذج LoRA: {count}",
+                "recipePreviewAlt": "معاينة الوصفة",
+                "loraPreviewAlt": "معاينة LoRA",
+                "errors": {
+                    "selectImageFile": "يرجى اختيار ملف صورة",
+                    "enterUrlOrPath": "يرجى إدخال رابط أو مسار ملف",
+                    "invalidUrl": "يرجى إدخال رابط صالح",
+                    "invalidInputFormat": "يرجى إدخال رابط صورة أو مسار ملف صورة محلي",
+                    "selectLoraRoot": "يرجى تحديد المجلد الجذر لـ LoRA"
+                }
+            },
+            "sort": {
+                "title": "فرز الوصفات حسب...",
+                "name": "الاسم",
+                "nameAsc": "A - Z",
+                "nameDesc": "Z - A",
+                "date": "التاريخ",
+                "dateDesc": "الأحدث",
+                "dateAsc": "الأقدم",
+                "lorasCount": "عدد نماذج LoRA",
+                "lorasCountDesc": "الأكثر",
+                "lorasCountAsc": "الأقل",
+                "opened": "المفتوحة مؤخراً",
+                "openedDesc": "المفتوحة مؤخراً"
+            },
+            "refresh": {
+                "title": "تحديث قائمة الوصفات",
+                "full": "إعادة بناء ذاكرة التخزين المؤقت",
+                "fullTooltip": "إعادة بناء ذاكرة التخزين المؤقت - فحص كامل لجميع ملفات الوصفات"
+            },
+            "filteredByLora": "مصفّاة حسب LoRA",
+            "favorites": {
+                "title": "عرض المفضلة فقط",
+                "action": "المفضلة"
+            },
+            "layout": {
+                "title": "تخطيط الوصفات",
+                "grid": "تخطيط شبكي",
+                "masonry": "تخطيط الفسيفساء: على طراز Pinterest ويحافظ على نسب أبعاد الصورة"
+            }
+        },
+        "duplicates": {
+            "finding": "جارٍ البحث عن الوصفات المكررة...",
+            "found": "مجموعات النسخ المكررة التي تم العثور عليها: {count}",
+            "noGroups": "لم يتم العثور على مجموعات نسخ مكررة وفق معيار المطابقة الحالي",
+            "includePromptLabel": "تضمين الموجّه في المطابقة",
+            "basis": {
+                "loraCombo": "المطابقة حسب: تركيبة LoRA",
+                "loraComboAndPrompt": "المطابقة حسب: تركيبة LoRA + الموجّه",
+                "hintLoraCombo": "تُجمع الوصفات التي تحتوي على نماذج LoRA نفسها بالقوى نفسها.",
+                "hintPromptIncluded": "تُجمع الوصفات فقط عندما تستخدم نماذج LoRA نفسها بالقوى نفسها ولها الموجّه نفسه."
+            }
+        },
+        "contextMenu": {
+            "copyRecipe": {
+                "missingId": "تعذّر نسخ الوصفة: معرّف الوصفة مفقود",
+                "failed": "تعذّر نسخ صيغة الوصفة"
+            },
+            "sendRecipe": {
+                "missingId": "تعذّر إرسال الوصفة: معرّف الوصفة مفقود",
+                "failed": "تعذّر إرسال الوصفة إلى Workflow"
+            },
+            "sendImage": {
+                "missingImage": "تعذّر إرسال الصورة: لا تحتوي هذه الوصفة على صورة معاينة"
+            },
+            "viewLoras": {
+                "missingId": "تعذّر عرض نماذج LoRA: معرّف الوصفة مفقود",
+                "noLorasFound": "لم يتم العثور على نماذج LoRA في هذه الوصفة",
+                "loadError": "خطأ في تحميل نماذج LoRA في الوصفة: {message}"
+            },
+            "downloadMissing": {
+                "missingId": "تعذّر تنزيل نماذج LoRA: معرّف الوصفة مفقود",
+                "noMissingLoras": "لا توجد نماذج LoRA مفقودة لتنزيلها",
+                "getInfoFailed": "تعذّر الحصول على معلومات نماذج LoRA المفقودة",
+                "prepareError": "خطأ في تحضير نماذج LoRA للتنزيل: {message}"
+            },
+            "reimport": {
+                "starting": "جارٍ إعادة استيراد الوصفة من المصدر...",
+                "success": "تمت إعادة استيراد الوصفة بنجاح",
+                "noSourceUrl": "لا يحتوي مصدر الوصفة على رابط، ولا يمكن إعادة استيرادها",
+                "failed": "تعذّرت إعادة استيراد الوصفة: {message}",
+                "missingId": "تعذّرت إعادة استيراد الوصفة: معرّف الوصفة مفقود"
+            }
+        },
+        "batchImport": {
+            "title": "استيراد وصفات دفعي",
+            "action": "استيراد دفعي",
+            "urlList": "قائمة الروابط",
+            "directory": "المجلد",
+            "urlDescription": "أدخل روابط الصور أو مسارات الملفات المحلية (واحد في كل سطر). سيتم استيراد كل عنصر كوصفة.",
+            "directoryDescription": "أدخل مسار المجلد لاستيراد جميع الصور من ذلك المجلد.",
+            "urlsLabel": "روابط الصور أو المسارات المحلية",
+            "urlsPlaceholder": "https://civitai.com/images/...\nhttps://civitai.com/images/...\nC:/path/to/image.png\n...",
+            "urlsHint": "أدخل رابطاً أو مساراً واحداً في كل سطر",
+            "directoryPath": "مسار المجلد",
+            "directoryPlaceholder": "/path/to/images/folder",
+            "browse": "استعراض",
+            "recursive": "تضمين المجلدات الفرعية",
+            "tagsOptional": "الوسوم (اختياري، تُطبّق على جميع الوصفات)",
+            "tagsPlaceholder": "أدخل الوسوم مفصولة بفواصل",
+            "tagsHint": "ستتم إضافة الوسوم إلى جميع الوصفات المستوردة",
+            "skipNoMetadata": "تخطي الصور التي لا تحتوي على بيانات وصفية",
+            "skipNoMetadataHelp": "سيتم تخطي الصور التي لا تحتوي على بيانات LoRA الوصفية تلقائياً.",
+            "start": "بدء الاستيراد",
+            "startImport": "بدء الاستيراد",
+            "importing": "جارٍ الاستيراد...",
+            "rateLimitedSlowdown": "تم بلوغ حد المعدل، جارٍ التباطؤ...",
+            "rateLimitedHint": "تم تخطي بعض العناصر بسبب حدود المعدل لمزوّد البيانات الوصفية. أعد تشغيل الاستيراد لاحقاً لإعادة المحاولة.",
+            "progress": "التقدم",
+            "total": "الإجمالي",
+            "success": "نجاح",
+            "failed": "فشل",
+            "skipped": "متخطّى",
+            "current": "الحالي",
+            "currentItem": "العنصر الحالي",
+            "preparing": "جارٍ التحضير...",
+            "cancel": "إلغاء",
+            "cancelImport": "إلغاء الاستيراد",
+            "cancelled": "تم إلغاء الاستيراد",
+            "completed": "اكتمل الاستيراد",
+            "completedWithErrors": "اكتمل مع أخطاء",
+            "completedSuccess": "تم استيراد الوصفات بنجاح: {count}",
+            "successCount": "ناجحة",
+            "failedCount": "فاشلة",
+            "skippedCount": "متخطّى",
+            "totalProcessed": "إجمالي ما تمت معالجته",
+            "viewDetails": "عرض التفاصيل",
+            "newImport": "استيراد جديد",
+            "manualPathEntry": "يرجى إدخال مسار المجلد يدوياً. مستعرض الملفات غير متاح في هذا المتصفح.",
+            "batchImportDirectorySelected": "تم تحديد المجلد: {path}",
+            "batchImportManualEntryRequired": "مستعرض الملفات غير متاح. يرجى إدخال مسار المجلد يدوياً.",
+            "backToParent": "العودة إلى المجلد الأصلي",
+            "folders": "المجلدات",
+            "folderCount": "المجلدات: {count}",
+            "imageFiles": "ملفات الصور",
+            "images": "صور",
+            "imageCount": "الصور: {count}",
+            "selectFolder": "تحديد هذا المجلد",
+            "errors": {
+                "enterUrls": "يرجى إدخال رابط أو مسار واحد على الأقل",
+                "enterDirectory": "يرجى إدخال مسار المجلد",
+                "startFailed": "تعذّر بدء الاستيراد: {message}"
+            }
+        }
+    },
+    "checkpoints": {
+        "title": "نماذج Checkpoint",
+        "modelTypes": {
+            "checkpoint": "Checkpoint",
+            "diffusion_model": "Diffusion Model"
+        },
+        "contextMenu": {
+            "moveToOtherTypeFolder": "نقل إلى مجلد {otherType}",
+            "sendToWorkflow": "إرسال إلى Workflow"
+        }
+    },
+    "embeddings": {
+        "title": "نماذج Embedding"
+    },
+    "other": {
+        "title": "نماذج أخرى",
+        "disabled": {
+            "title": "إدارة النماذج الأخرى معطّلة",
+            "description": "فعّلها لفحص النماذج الأخرى وإدارتها وتنزيلها من CivitAI: VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet.",
+            "enableButton": "تفعيل النماذج الأخرى",
+            "hint": "يمكنك تغيير أنواع النماذج المُدارة لاحقًا من الإعدادات > المكتبة.",
+            "enableFailed": "فشل تفعيل النماذج الأخرى",
+            "downloadBlocked": "إدارة النماذج الأخرى معطّلة لهذا النوع من النماذج. فعّلها من الإعدادات > المكتبة لتنزيل هذا الملف.",
+            "enableAction": "تفعيل النماذج الأخرى"
+        },
+        "noPaths": {
+            "title": "لم يتم العثور على مجلدات للنماذج الأخرى",
+            "descriptionStandalone": "إدارة النماذج الأخرى مفعّلة، لكن لم يتم العثور على أي مجلدات لها. أضف مجلدات النماذج ضمن الإعدادات > مسارات النماذج، ثم أعد تشغيل LoRA Manager.",
+            "hintStandalone": "لا يتم فحص إلا أنواع النماذج المفعّلة؛ فعّل الأنواع التي تحتاجها من المكتبة > إعدادات المجلدات.",
+            "descriptionComfyUI": "إدارة النماذج الأخرى مفعّلة، لكن لم يُعثر على أي من مجلدات النماذج المُعدّة على القرص. أضف مجلدات النماذج المطابقة إلى مسارات نماذج ComfyUI. ثم حدّث هذه الصفحة.",
+            "hintComfyUI": "تُقرأ النماذج الأخرى من مجلدات: vae, upscale_models, text_encoders, clip_vision, controlnet في ComfyUI.",
+            "openSettings": "فتح الإعدادات",
+            "openModelPaths": "ضبط مجلدات النماذج",
+            "openSettingsFolder": "فتح مجلد الإعدادات"
+        }
+    },
+    "wildcards": {
+        "title": "Wildcards",
+        "loading": "جارٍ تحميل موارد Wildcard...",
+        "filter": {
+            "title": "تصفية Wildcards"
+        },
+        "search": {
+            "resourceName": "اسم المورد",
+            "wildcardKeys": "مفاتيح Wildcard"
+        },
+        "bulk": {
+            "noSelection": "لم يتم تحديد أي Wildcard",
+            "activationSection": "التفعيل",
+            "activateAll": "تفعيل المحدد",
+            "deactivateAll": "تعطيل المحدد",
+            "updating": "جارٍ تحديث موارد Wildcard: {count}...",
+            "activated": "تم تفعيل موارد Wildcard: {count}.",
+            "deactivated": "تم تعطيل موارد Wildcard: {count}.",
+            "partial": "تم تحديث {succeeded} من الموارد؛ فشل {failed}. {message}",
+            "failed": "فشل تحديث تفعيل Wildcard: {message}"
+        },
+        "modals": {
+            "bulkDelete": {
+                "title": "حذف ملفات Wildcard",
+                "message": "هل أنت متأكد من حذف {count} من ملفات Wildcard المحددة؟",
+                "countMessage": "عناصر Wildcard سيتم حذفها نهائيًا."
+            }
+        },
+        "standaloneNotice": "يتيح الوضع المستقل إدارة المكتبة وحالة التفعيل. أما الإكمال التلقائي لـ Wildcard والتوسيع أثناء التشغيل فيتوفران في وضع إضافة ComfyUI.",
+        "disabled": {
+            "title": "إدارة موارد Wildcard معطّلة",
+            "description": "نزّل حزم Wildcard من Civitai ثم استورد الملفات المحلية، وافحص محتوياتها، واختر بدقة مفاتيح Wildcard المتاحة لـ ComfyUI.",
+            "enableButton": "تفعيل إدارة Wildcard",
+            "hint": "الملفات الموجودة بالفعل في مجلد Wildcard اليدوي ستستمر في العمل حتى عند تعطيل إدارة الموارد.",
+            "enableFailed": "فشل تفعيل إدارة Wildcard: {message}"
+        },
+        "noPaths": {
+            "title": "لم يتم ضبط مجلد مكتبة Wildcard",
+            "description": "اختر مجلدًا للموارد المنزّلة والمستوردة من Wildcard ضمن الإعدادات > المكتبة.",
+            "openSettings": "فتح الإعدادات"
+        },
+        "card": {
+            "keys": "المفاتيح: {count}"
+        },
+        "actions": {
+            "details": "التفاصيل",
+            "activate": "تفعيل",
+            "activateWithOptions": "تفعيل...",
+            "deactivate": "تعطيل"
+        },
+        "details": {
+            "keys": "مفاتيح Wildcard",
+            "filterKeys": "تصفية المفاتيح",
+            "expand": "توسيع",
+            "collapse": "طيّ",
+            "values": "القيم",
+            "valueCount": "عدد القيم: {count}",
+            "selectKey": "حدّد مفتاحًا لمعاينة قيمه.",
+            "loading": "جارٍ تحميل القيم...",
+            "noValues": "هذا المفتاح لا يحتوي على أي قيم.",
+            "loadFailed": "فشل تحميل القيم.",
+            "noMatches": "لا توجد مفاتيح Wildcard تطابق هذا المرشّح.",
+            "empty": "لا توجد مفاتيح Wildcard مُحلَّلة في هذا المورد.",
+            "renderLimit": "عدد المفاتيح المعروضة: {shown} من {total}. ضيّق نطاق المرشّح لتقليص النتائج.",
+            "copyKey": "نسخ مرجع Wildcard",
+            "copied": "تم نسخ مرجع Wildcard",
+            "unreferenceableKey": "لا يمكن الإشارة إليه: {reason}"
+        },
+        "activation": {
+            "settingsTitle": "إعدادات التفعيل",
+            "settingsDescription": "اضبط المفاتيح التي يستخدمها ComfyUI. لا يتم تعديل الملفات المصدر.",
+            "keyPrefix": "بادئة المفتاح (اختيارية)",
+            "namespacePlaceholder": "مثال: characters/fantasy",
+            "keyPrefixHelp": "تُضاف إلى كل مفتاح Wildcard عند التفعيل. اتركها فارغة للإبقاء على المفاتيح الأصلية.",
+            "keyLabel": "مفتاح Wildcard",
+            "aliasHelp": "يغيّر هذا المفتاح الذي يستخدمه ComfyUI دون تعديل الملف المنزَّل.",
+            "referencePreview": "معاينة المرجع",
+            "save": "حفظ الإعدادات",
+            "saveActivate": "حفظ وتفعيل",
+            "failed": "فشل تحديث إعدادات التفعيل."
+        },
+        "messages": {
+            "activated": "تم تفعيل المورد.",
+            "settingsSaved": "تم حفظ إعدادات التفعيل.",
+            "deactivated": "تم تعطيل المورد.",
+            "unreferenceableKeys": "لا يمكن الإشارة إلى بعض المفاتيح ({count}) باستخدام صيغة __key__."
+        }
+    },
+    "workflows": {
+        "title": "Workflows",
+        "itemLabel": "Workflow",
+        "filter": {
+            "title": "تصفية Workflows"
+        },
+        "bulk": {
+            "noSelection": "لم يتم تحديد أي Workflow"
+        },
+        "contextMenu": {
+            "sendToComfy": "فتح في ComfyUI",
+            "updateFromComfy": "تحديث من ComfyUI",
+            "copyWorkflow": "نسخ Workflow",
+            "restoreDownloaded": "استعادة النسخة المنزّلة",
+            "moveWorkflow": "نقل Workflow إلى مجلد",
+            "deleteWorkflow": "حذف Workflow"
+        },
+        "modals": {
+            "delete": {
+                "title": "حذف Workflow",
+                "message": "هل أنت متأكد من حذف هذا Workflow وجميع الملفات المرتبطة به؟",
+                "failed": "فشل حذف Workflow: {message}"
+            },
+            "move": {
+                "title": "نقل Workflow",
+                "bulkTitle": "نقل Workflows المحددة ({count})",
+                "selectRoot": "اختر المجلد الجذر لـ Workflow:",
+                "targetHint": "اختر مجلدًا جذرًا لـ Workflow",
+                "noRoots": "لم يتم العثور على مجلدات جذرية لـ Workflow",
+                "failed": "فشل نقل Workflow: {message}"
+            },
+            "bulkDelete": {
+                "title": "حذف عدة Workflows",
+                "message": "هل أنت متأكد من حذف جميع Workflows المحددة وملفاتها المرتبطة؟",
+                "countMessage": "عناصر Workflow سيتم حذفها نهائيًا."
+            }
+        },
+        "relink": {
+            "success": "تمت إعادة ربط Workflow بـ CivitAI بنجاح",
+            "civArchiveSuccess": "تمت إعادة ربط Workflow عبر CivitArchive بنجاح"
+        },
+        "sendToComfy": {
+            "success": "تم إرسال Workflow إلى ComfyUI",
+            "failed": "فشل إرسال Workflow: {message}"
+        },
+        "restoreDownloaded": {
+            "title": "استعادة النسخة المنزّلة؟",
+            "message": "سيؤدي هذا إلى تجاهل التعديلات المحلية واستعادة Workflow إلى نسخته المنزّلة.",
+            "confirmButton": "استعادة",
+            "restoring": "جارٍ استعادة Workflow...",
+            "success": "تمت استعادة Workflow إلى نسخته المنزّلة",
+            "failed": "فشل استعادة Workflow: {message}"
+        },
+        "updateFromComfy": {
+            "success": "تم تحديث Workflow من ComfyUI",
+            "noChanges": "لا توجد تغييرات في ComfyUI لحفظها",
+            "cancelled": "تم إلغاء التحديث",
+            "failed": "فشل التحديث من ComfyUI: {message}"
+        },
+        "copyWorkflow": {
+            "failed": "فشل نسخ Workflow: {message}"
+        },
+        "disabled": {
+            "title": "إدارة Workflows معطّلة",
+            "description": "فعّلها لفحص ملفات Workflow الخاصة بـ ComfyUI وإدارتها، والاحتفاظ ببيانات CivitAI الوصفية والمعاينات، وإرسالها إلى الرسم البياني الجاري في ComfyUI.",
+            "enableButton": "تفعيل Workflows",
+            "hint": "يمكنك إيقاف الميزة لاحقًا من الإعدادات > المكتبة.",
+            "enableFailed": "فشل تفعيل Workflows"
+        },
+        "noPaths": {
+            "title": "لم يتم ضبط مجلد Workflow",
+            "description": "إدارة Workflows مفعّلة، لكن لم يتم ضبط مجلد Workflow. اضبط مجلد Workflow من الإعدادات > المكتبة ثم حدّث هذه الصفحة.",
+            "hint": "مجلد مكتبة Workflow منفصل عن قائمة Workflows المدمجة في ComfyUI.",
+            "openSettings": "فتح الإعدادات"
+        }
+    },
+    "sidebar": {
+        "modelRoot": "الجذر",
+        "collapseAll": "طي جميع المجلدات",
+        "collapseAllDisabled": "غير متاح في عرض القائمة",
+        "hideOnThisPage": "إخفاء الشريط الجانبي في هذه الصفحة",
+        "showSidebar": "إظهار الشريط الجانبي",
+        "sidebarHiddenNotification": "تم إخفاء الشريط الجانبي للمجلدات في صفحة {page}",
+        "viewOptions": "خيارات العرض",
+        "treeView": "عرض شجري",
+        "listView": "عرض قائمة",
+        "recursiveOn": "تضمين المجلدات الفرعية",
+        "createFolder": "مجلد جديد",
+        "newSubfolder": "مجلد فرعي جديد",
+        "showEmptyFolders": "عرض المجلدات الفارغة",
+        "createFolderResult": {
+            "success": "تم إنشاء المجلد \"{name}\"",
+            "failed": "تعذّر إنشاء المجلد: {message}",
+            "unsupported": "إنشاء المجلدات غير مدعوم في هذه الصفحة",
+            "noRoot": "لم يتم تكوين مجلد جذر للنماذج"
+        },
+        "deleteFolder": "حذف المجلد",
+        "deleteFolderModal": {
+            "title": "حذف المجلد؟",
+            "message": "سيتم حذف المجلد وكل ما بداخله نهائياً من القرص.",
+            "folderLabel": "المجلد",
+            "emptyNote": "لا يحتوي هذا المجلد على نماذج. ستُحذف أيضاً أي ملفات أخرى موجودة فيه.",
+            "notEmptyTitle": "المجلد غير فارغ",
+            "notEmptyMessage": "ما زال هذا المجلد يحتوي على نماذج. احذفها أو انقلها أولاً، فحذف المجلد لا يحذف ملفات النماذج تلقائياً.",
+            "notEmptyMessageCount": "ما زال هذا المجلد يحتوي على ملفات نماذج: {count}. احذفها أو انقلها أولاً، فحذف المجلد لا يحذف ملفات النماذج تلقائياً.",
+            "notEmptyMessageExcluded": "ما زال هذا المجلد يحتوي على ملفات نماذج: {count} منها {excluded} مستبعدة من المكتبة. ألغِ استبعادها من \"إدارة النماذج المستبعدة\" واحذفها أولاً، فحذف المجلد لا يحذف ملفات النماذج تلقائياً.",
+            "missingTitle": "المجلد غير موجود",
+            "missingMessage": "لم يعد هذا المجلد موجوداً على القرص. يمكنك إزالته من القائمة.",
+            "removeFromList": "إزالة من القائمة",
+            "symlinkTitle": "المجلد رابط رمزي",
+            "symlinkMessage": "كل نسخة من هذا المجلد رابط رمزي؛ أزِل الرابط أو هدفه خارج LoRA Manager.",
+            "protectedTitle": "المجلد محمي",
+            "protectedMessage": "يحتوي هذا المجلد على مكتبة الوصفات، ولا يمكن حذفه من LoRA Manager.",
+            "busyTitle": "ما زال هناك حذف معلّق",
+            "checking": "جارٍ التحقق من محتويات المجلد...",
+            "confirm": "حذف المجلد",
+            "confirmMulti": "حذف المجلدات المحددة ({count})",
+            "deleting": "جارٍ الحذف...",
+            "keptNote": "النسخ غير المحددة تُبقي هذا المجلد في الشريط الجانبي."
+        },
+        "deleteFolderResult": {
+            "success": "تم حذف المجلد \"{name}\"",
+            "successWithFiles": "تم حذف المجلد \"{name}\" مع عناصر أخرى: {count}",
+            "restored": "تمت استعادة المجلد",
+            "failed": "تعذّر حذف المجلد: {message}",
+            "notEmpty": "ما زال هذا المجلد يحتوي على نماذج. حدّث الشريط الجانبي وحاول مرة أخرى.",
+            "notEmptyWithCount": "ما زال هذا المجلد يحتوي على ملفات نماذج: {count}. حدّث الشريط الجانبي وحاول مرة أخرى.",
+            "busy": "ما زال هناك حذف معلّق داخل هذا المجلد. انتظر حتى تنتهي مهلة التراجع.",
+            "unsupported": "حذف المجلدات غير مدعوم في هذه الصفحة",
+            "missing": "لم يعد هذا المجلد موجوداً على القرص. حدّث الشريط الجانبي وحاول مرة أخرى.",
+            "forgotten": "تمت إزالة المجلد \"{name}\" من القائمة",
+            "exists": "عاد المجلد إلى القرص. احذفه بدلاً من ذلك.",
+            "symlink": "هذا المجلد رابط رمزي، ولا يمكن حذفه من الشريط الجانبي.",
+            "successMulti": "تم حذف المجلد \"{name}\" من المجلدات الجذرية: {count}",
+            "partial": "تم حذف {count} من أصل {total} نسخة، وتعذّر حذف {failed}. حدّث الشريط الجانبي وأعد المحاولة."
+        },
+        "renameFolder": "إعادة تسمية المجلد",
+        "renameFolderResult": {
+            "success": "تمت إعادة تسمية المجلد إلى \"{name}\"",
+            "failed": "تعذّرت إعادة تسمية المجلد: {message}",
+            "targetExists": "يوجد مجلد بهذا الاسم هنا بالفعل",
+            "busy": "ما زال هناك حذف معلّق داخل هذا المجلد. انتظر حتى تنتهي مهلة التراجع.",
+            "unsupported": "إعادة تسمية المجلدات غير مدعومة في هذه الصفحة",
+            "missing": "لم يعد هذا المجلد موجوداً على القرص. حدّث الشريط الجانبي وحاول مرة أخرى.",
+            "symlink": "هذا المجلد رابط رمزي، ولا يمكن إعادة تسميته من الشريط الجانبي."
+        },
+        "folderRoot": {
+            "chooseTitle": "يوجد هذا المجلد في أكثر من مجلد جذر للنماذج",
+            "symlinkOption": "رابط رمزي",
+            "rootsHint": "حدّد المجلدات الجذرية للنماذج التي تريد حذف هذا المجلد منها:",
+            "checkingStatus": "جارٍ التحقق...",
+            "okStatus": "لا توجد نماذج",
+            "notEmptyStatus": "يحتوي على ملفات نماذج: {count}. احذفها أو انقلها أولاً",
+            "notEmptyExcludedStatus": "يحتوي على ملفات نماذج: {count} منها {excluded} مستبعدة من المكتبة",
+            "busyStatus": "ما زال هناك حذف معلّق",
+            "missingStatus": "لم يعد موجوداً على القرص",
+            "symlinkStatus": "رابط رمزي، لا يمكن حذفه هنا",
+            "protectedStatus": "يحتوي على مكتبة الوصفات، لا يمكن حذفه هنا",
+            "unknownStatus": "تعذّر التحقق",
+            "deletedStatus": "محذوف"
+        },
+        "folderResult": {
+            "unresolved": "تعذّر تحديد المجلد الجذر للنماذج الذي يحتوي على هذا المجلد. حدّث الشريط الجانبي وحاول مرة أخرى."
+        },
+        "dragDrop": {
+            "unableToResolveRoot": "تعذّر تحديد مسار الوجهة للنقل.",
+            "moveUnsupported": "النقل غير مدعوم لهذا العنصر.",
+            "newFolderName": "اسم المجلد الجديد",
+            "emptyFolderName": "يرجى إدخال اسم المجلد",
+            "invalidFolderName": "يحتوي اسم المجلد على أحرف غير صالحة",
+            "noDragState": "لم يتم العثور على عملية سحب معلّقة"
+        },
+        "empty": {
+            "noFolders": "لم يتم العثور على مجلدات",
+            "createHint": "انقر على زر \"مجلد جديد\" أعلاه لإنشاء المجلدات"
+        },
+        "folderUpdateCheck": {
+            "label": "التحقق من التحديثات في هذا المجلد",
+            "loading": "جارٍ التحقق من تحديثات {type} في هذا المجلد...",
+            "success": "عدد التحديثات لعناصر {type} في هذا المجلد: {count}",
+            "none": "جميع عناصر {type} في هذا المجلد محدّثة",
+            "error": "تعذّر التحقق من تحديثات {type} في هذا المجلد: {message}"
+        },
+        "scanFolder": "فحص هذا المجلد",
+        "scanFolderResult": {
+            "missing": "لم يعد هذا المجلد موجوداً على القرص. حدّث الشريط الجانبي وحاول مرة أخرى."
+        },
+        "applyFilenameTemplate": "تطبيق قالب اسم الملف على هذا المجلد",
+        "applyFilenameTemplateResult": {
+            "missing": "لم يعد هذا المجلد موجوداً على القرص. حدّث الشريط الجانبي وحاول مرة أخرى.",
+            "unsupported": "قوالب أسماء الملفات غير متاحة في هذه الصفحة."
+        }
+    },
+    "statistics": {
+        "title": "الإحصاءات",
+        "tabs": {
+            "overview": "نظرة عامة",
+            "usage": "تحليل الاستخدام",
+            "collection": "المجموعة",
+            "storage": "التخزين",
+            "insights": "الرؤى"
+        },
+        "metrics": {
+            "totalModels": "إجمالي النماذج",
+            "totalStorage": "إجمالي التخزين",
+            "totalGenerations": "إجمالي عمليات التوليد",
+            "usageRate": "معدل الاستخدام",
+            "loras": "LoRA",
+            "checkpoints": "Checkpoints",
+            "embeddings": "Embeddings",
+            "uniqueTags": "الوسوم الفريدة",
+            "unusedModels": "النماذج غير المستخدمة",
+            "avgUsesPerModel": "متوسط الاستخدام لكل نموذج"
+        },
+        "usage": {
+            "mostUsedLoras": "أكثر نماذج LoRA استخدامًا",
+            "mostUsedCheckpoints": "أكثر Checkpoints استخدامًا",
+            "mostUsedEmbeddings": "أكثر Embeddings استخدامًا"
+        },
+        "collection": {
+            "popularTags": "الوسوم الشائعة",
+            "modelTypes": "أنواع النماذج",
+            "collectionAnalysis": "تحليل المجموعة"
+        },
+        "storage": {
+            "storageUsage": "استخدام التخزين",
+            "largestModels": "أكبر النماذج",
+            "storageEfficiency": "كفاءة التخزين مقابل الاستخدام"
+        },
+        "insights": {
+            "smartInsights": "رؤى ذكية",
+            "recommendations": "التوصيات",
+            "noInsights": "لا توجد رؤى متاحة",
+            "unusedLoras": {
+                "high": {
+                    "title": "عدد كبير من نماذج LoRA غير المستخدمة",
+                    "description": "لم يُستخدم أبدًا {percent}% من نماذج LoRA لديك ({count}/{total}).",
+                    "suggestion": "فكّر في تنظيم النماذج غير المستخدمة أو أرشفتها لتوفير مساحة التخزين."
+                }
+            },
+            "unusedCheckpoints": {
+                "detected": {
+                    "title": "تم رصد Checkpoints غير مستخدمة",
+                    "description": "لم يُستخدم أبدًا {percent}% من Checkpoints لديك ({count}/{total}).",
+                    "suggestion": "راجع Checkpoints التي لم تعد تحتاجها وفكّر في حذفها."
+                }
+            },
+            "unusedEmbeddings": {
+                "high": {
+                    "title": "عدد كبير من Embeddings غير المستخدمة",
+                    "description": "لم يُستخدم أبدًا {percent}% من Embeddings لديك ({count}/{total}).",
+                    "suggestion": "فكّر في تنظيم Embeddings غير المستخدمة أو أرشفتها لتحسين مجموعتك."
+                }
+            },
+            "collection": {
+                "large": {
+                    "title": "تم رصد مجموعة كبيرة",
+                    "description": "تستخدم مجموعة النماذج لديك {size} من مساحة التخزين.",
+                    "suggestion": "فكّر في استخدام وحدات تخزين خارجية أو حلول سحابية لتنظيم أفضل."
+                }
+            },
+            "activity": {
+                "active": {
+                    "title": "مستخدم نشط",
+                    "description": "عدد عمليات التوليد التي أكملتها حتى الآن: {count}!",
+                    "suggestion": "واصل الاستكشاف والإبداع مع نماذجك."
+                }
+            }
+        },
+        "charts": {
+            "collectionOverview": "نظرة عامة على المجموعة",
+            "baseModelDistribution": "توزيع النموذج الأساسي",
+            "usageTrends": "اتجاهات الاستخدام (آخر 30 يومًا)",
+            "usageDistribution": "توزيع الاستخدام",
+            "date": "التاريخ",
+            "usageCount": "عدد مرات الاستخدام",
+            "fileSizeBytes": "حجم الملف (بايت)",
+            "models": "النماذج",
+            "loraUsage": "استخدام LoRA",
+            "checkpointUsage": "استخدام Checkpoint",
+            "embeddingUsage": "استخدام Embedding"
+        },
+        "modelTypes": {
+            "lora": "LoRA",
+            "locon": "LyCORIS",
+            "dora": "DoRA",
+            "checkpoint": "Checkpoint",
+            "diffusion_model": "Diffusion Model",
+            "embedding": "Embedding"
+        },
+        "placeholders": {
+            "loading": "جارٍ التحميل...",
+            "noModels": "لم يتم العثور على نماذج",
+            "errorLoading": "خطأ أثناء تحميل البيانات",
+            "noStorageData": "لا تتوفر بيانات تخزين",
+            "rootFolder": "الجذر",
+            "chartLibraryMissing": "المخطط يتطلب مكتبة Chart.js"
+        },
+        "tooltips": {
+            "tagCount": "{tag}: عدد النماذج {count}",
+            "chartUsage": "{name}: {size} (عدد مرات الاستخدام: {count})",
+            "chartPercentage": "{label}: {value} ({pct}%)"
+        }
+    },
+    "modals": {
+        "autoOrganizePreview": {
+            "title": "معاينة التنظيم التلقائي",
+            "scopeSelected": "النماذج المحددة",
+            "scopeAll": "جميع النماذج",
+            "scope": "النطاق: {scope} · عدد النماذج: {count}",
+            "previewNotice": "هذه معاينة فقط. لم يتم نقل أي ملفات ولم يتم تنظيف أي مجلدات.",
+            "emptyPreview": "لا توجد نماذج متاحة لهذه المعاينة.",
+            "alreadyOrganized": "جميع النماذج موجودة بالفعل في الموقع الصحيح.",
+            "loadingTitle": "جارٍ حساب المعاينة...",
+            "loadingMessage": "لا يتم تغيير أي ملفات.",
+            "previewFailed": "فشلت المعاينة",
+            "retry": "إعادة المحاولة",
+            "statWillMove": "سيتم نقلها",
+            "statSkipped": "متخطّى",
+            "statIssues": "المشكلات",
+            "issuesWarning": "عدد النماذج المتوقع فشلها: {count}. ستتم معالجة باقي النماذج.",
+            "detailsLabel": "تفاصيل المعاينة",
+            "movesTab": "عمليات النقل ({count})",
+            "skippedTab": "المتخطّاة ({count})",
+            "issuesTab": "المشكلات ({count})",
+            "searchPlaceholder": "ابحث عن نموذج أو مسار...",
+            "from": "من",
+            "to": "إلى",
+            "location": "الموقع",
+            "organizingWith": "التنظيم باستخدام:",
+            "flatStructureRule": "بنية مسطحة (المجلد الجذر للمكتبة)",
+            "emptyMoves": "لا توجد نماذج تحتاج إلى نقل.",
+            "emptySkipped": "لن يتم تخطي أي نماذج.",
+            "emptyIssues": "لا توجد مشكلات للمراجعة.",
+            "emptySearch": "لا توجد نتائج تطابق بحثك.",
+            "replanNote": "يُعاد حساب التنفيذ من أحدث حالة للمكتبة، لذا قد تختلف النتائج الفعلية عن هذه المعاينة.",
+            "copyReport": "نسخ التقرير",
+            "refresh": "تحديث المعاينة",
+            "apply": "تنظيم ({count})",
+            "noMoves": "لا توجد عمليات نقل للتطبيق",
+            "pageStatus": "{from}–{to} من {total}",
+            "reasons": {
+                "already_organized": "منظّم بالفعل",
+                "no_file_path": "لا يوجد مسار ملف",
+                "outside_roots": "خارج المجلدات الجذرية للمكتبة",
+                "missing_metadata": "البيانات الوصفية مفقودة",
+                "path_too_long": "المسار الهدف طويل جدًا",
+                "target_exists": "الهدف موجود بالفعل",
+                "planned_collision": "تعارض في عملية النقل المخطّطة",
+                "move_failed": "فشل النقل",
+                "error": "خطأ"
+            }
+        },
+        "exclude": {
+            "confirm": "استبعاد"
+        },
+        "download": {
+            "title": "تنزيل نموذج من رابط",
+            "titleWithType": "تنزيل {type} من رابط",
+            "civitaiUrl": "رابط النموذج (الروابط):",
+            "placeholder": "https://civitai.com/models/...",
+            "urlHint": "أدخل رابط CivitAI أو CivArchive أو Hugging Face أو ModelScope واحدًا في كل سطر. يدعم عدة روابط للتنزيل الدفعي.",
+            "selectHfFiles": "اختر الملف (الملفات) المراد تنزيلها من هذا المستودع:",
+            "selectAll": "تحديد الكل",
+            "fetchingRepoFiles": "جارٍ جلب ملفات المستودع...",
+            "locationPreview": "معاينة موقع التنزيل",
+            "useDefaultPath": "استخدام المسار الافتراضي",
+            "useDefaultPathTooltip": "عند التفعيل، تُنظَّم الملفات تلقائيًا باستخدام قوالب المسارات المُعدّة",
+            "selectRootDirectory": "اختر مجلدًا جذرًا",
+            "selectModelRoot": "اختر المجلد الجذر للنموذج:",
+            "selectTypeRoot": "اختر المجلد الجذر لـ {type}:",
+            "routingOverride": {
+                "label": "نوع الوجهة:",
+                "tooltip": "يُكتشف تلقائيًا من البيانات الوصفية للنموذج. غيّره إذا كان الاكتشاف خاطئًا؛ وتغييره يوقف \"استخدام المسار الافتراضي\" لهذا التنزيل."
+            },
+            "routedByRule": {
+                "baseModel": "التوجيه حسب القاعدة: النموذج الأساسي \"{value}\"",
+                "tag": "التوجيه حسب القاعدة: الوسم \"{value}\""
+            },
+            "targetFolderPath": "مسار المجلد الهدف:",
+            "browseFolders": "استعراض المجلدات:",
+            "createNewFolder": "إنشاء مجلد جديد",
+            "pathPlaceholder": "اكتب مسار المجلد أو اختره من الشجرة أدناه...",
+            "root": "الجذر",
+            "download": "تنزيل",
+            "fetchingVersions": "جارٍ جلب إصدارات النموذج...",
+            "versionPreview": "معاينة الإصدار",
+            "earlyAccess": "الوصول المبكر",
+            "earlyAccessTooltip": "يتطلب الوصول المبكر",
+            "inLibrary": "في المكتبة",
+            "downloaded": "تم التنزيل",
+            "downloadedTooltip": "سبق تنزيله، لكنه غير موجود حاليًا في مكتبتك.",
+            "alreadyInLibrary": "موجود بالفعل في المكتبة",
+            "partiallyDownloaded": "تم تنزيله جزئيًا",
+            "autoOrganizedPath": "[منظّم تلقائيًا حسب قالب المسار]",
+            "fileSelection": {
+                "title": "اختر صيغة الملف",
+                "files": "ملفات",
+                "select": "اختيار الملف",
+                "inLibrary": "في المكتبة"
+            },
+            "errors": {
+                "invalidUrl": "تنسيق رابط النموذج غير صالح",
+                "noVersions": "لا توجد إصدارات متاحة لهذا النموذج",
+                "linkedFileNotFound": "الملف {fileId} غير موجود في إصدار النموذج المطلوب.",
+                "linkedFileNotWeightFile": "الملف {fileId} ليس ملف نموذج قابلًا للتنزيل.",
+                "mixedSources": "لا يمكن الجمع بين روابط CivitAI وروابط Hugging Face / ModelScope في الدفعة نفسها.",
+                "noModelFiles": "لم يتم العثور على ملفات نموذج في هذا المستودع."
+            },
+            "status": {
+                "preparing": "جارٍ تحضير التنزيل...",
+                "downloadedPreview": "تم تنزيل صورة المعاينة",
+                "downloadingFile": "جارٍ تنزيل ملف {type}",
+                "finalizing": "جارٍ إنهاء التنزيل...",
+                "cancelling": "جارٍ إلغاء التنزيل...",
+                "cancelled": "تم إلغاء التنزيل"
+            },
+            "progress": {
+                "currentFile": "الملف الحالي:",
+                "downloading": "جارٍ التنزيل: {name}",
+                "metadata": "البيانات الوصفية: {name}",
+                "indexingFile": "جارٍ قراءة ملف النموذج...",
+                "fetchingSourceMetadata": "جارٍ جلب البيانات الوصفية من {source}...",
+                "fetchingMetadata": "جارٍ جلب البيانات الوصفية...",
+                "transferred": "المنقول: {downloaded} / {total}",
+                "transferredSimple": "المنقول: {downloaded}",
+                "transferredUnknown": "المنقول: --",
+                "speed": "السرعة: {speed}"
+            }
+        },
+        "move": {
+            "title": "نقل النماذج"
+        },
+        "contentRating": {
+            "title": "تعيين تصنيف المحتوى",
+            "current": "الحالي",
+            "multiple": "قيم متعددة",
+            "levels": {
+                "pg": "PG",
+                "pg13": "PG13",
+                "r": "R",
+                "x": "X",
+                "xxx": "XXX"
+            }
+        },
+        "deleteModel": {
+            "freesSpace": "يحرر {size}",
+            "title": "حذف النموذج",
+            "message": "هل أنت متأكد من حذف هذا النموذج وجميع الملفات المرتبطة به؟",
+            "recoverableWarning": "سيُحذف الملف نهائيًا بعد 20 ثانية ما لم تتراجع عن الإجراء."
+        },
+        "deleteRecipe": {
+            "recoverableWarning": "يمكن التراجع عن هذا الإجراء خلال 20 ثانية."
+        },
+        "excludeModel": {
+            "title": "استبعاد النموذج",
+            "message": "هل أنت متأكد من استبعاد هذا النموذج؟ لن تظهر النماذج المستبعدة في عمليات البحث أو في قوائم النماذج."
+        },
+        "deleteDuplicates": {
+            "title": "حذف النسخ المكررة المحددة",
+            "message": "هل أنت متأكد من حذف النسخ المكررة المحددة؟",
+            "countMessage": "سيتم حذف العناصر. سيُعرض خيار التراجع عند توفر إمكانية الاسترجاع.",
+            "emptyGroupsWarning": "سيتم حذف كل عنصر في مجموعات التكرار ({count}). لن تُحتفظ أي نسخة في تلك المجموعات.",
+            "emptyGroupsConfirm": "أدرك أنه لن تُحتفظ أي نسخة في هذه المجموعات."
+        },
+        "clearCache": {
+            "title": "مسح ملفات ذاكرة التخزين المؤقت",
+            "message": "هل أنت متأكد من مسح جميع ملفات ذاكرة التخزين المؤقت؟",
+            "description": "سيؤدي هذا إلى إزالة جميع بيانات النماذج المخزنة مؤقتًا. سيحتاج النظام إلى إعادة بناء الذاكرة المؤقتة عند التشغيل التالي، وقد يستغرق ذلك وقتًا حسب حجم مجموعة نماذجك.",
+            "action": "مسح ذاكرة التخزين المؤقت"
+        },
+        "bulkDelete": {
+            "title": "حذف عدة نماذج",
+            "message": "هل أنت متأكد من حذف جميع النماذج المحددة وملفاتها المرتبطة؟",
+            "countMessage": "سيتم حذف النماذج المحددة نهائيًا.",
+            "action": "حذف الكل"
+        },
+        "bulkDeleteRecipes": {
+            "title": "حذف عدة وصفات",
+            "message": "هل أنت متأكد من حذف جميع الوصفات المحددة وملفاتها المرتبطة؟",
+            "countMessage": "سيتم حذف الوصفات المحددة نهائيًا.",
+            "action": "حذف الكل"
+        },
+        "checkUpdates": {
+            "title": "التحقق من تحديثات جميع {typePlural} ؟",
+            "message": "سيتم التحقق من تحديثات كل {typePlural} في مكتبتك. قد تستغرق المجموعات الكبيرة وقتًا أطول قليلًا.",
+            "tip": "للعمل على دفعات أصغر، انتقل إلى وضع التحديد المتعدد، واختر ما تحتاجه، ثم استخدم \"التحقق من التحديثات للمحدد\".",
+            "action": "فحص الكل"
+        },
+        "filenameTemplateConfirm": {
+            "titleApply": "تطبيق قالب اسم الملف على المكتبة؟",
+            "titleRevert": "استعادة أسماء الملفات الأصلية؟",
+            "titleApplySelected": "إعادة تسمية الملفات المحددة؟",
+            "titleApplyFolder": "إعادة تسمية الملفات في هذا المجلد؟",
+            "titleRevertSelected": "استعادة أسماء الملفات الأصلية للتحديد؟",
+            "titleRevertFolder": "استعادة أسماء الملفات الأصلية في هذا المجلد؟",
+            "messageApplySelected": "الملفات المحددة: {total}. ستتم إعادة تسمية {success} منها وفق قالب اسم الملف. عدد المتخطاة: {skipped} (مطابقة بالفعل أو متخطاة)، وعدد التي لا يمكن إعادة تسميتها: {failures}. هذا يغيّر المسار النسبي الذي تراه ComfyUI. ويحتفظ كل نموذج باسم ملفه الأصلي في البيانات الوصفية.",
+            "messageApplyFolder": "الملفات في هذا المجلد (وفي مجلداته الفرعية): {total}. ستتم إعادة تسمية {success} منها وفق قالب اسم الملف. عدد المتخطاة: {skipped} (مطابقة بالفعل أو متخطاة)، وعدد التي لا يمكن إعادة تسميتها: {failures}. هذا يغيّر المسار النسبي الذي تراه ComfyUI. ويحتفظ كل نموذج باسم ملفه الأصلي في البيانات الوصفية.",
+            "messageRevertSelected": "لم يتم ضبط قالب لاسم الملف، لذا ستُستعاد الأسماء الأصلية المسجلة بدلًا من ذلك. الملفات المحددة: {total}. ستُستعاد الأسماء الأصلية لـ {success} منها. عدد المتخطاة: {skipped} (بلا اسم أصلي مسجل أو مطابقة بالفعل)، وعدد التي لا يمكن إعادة تسميتها: {failures}.",
+            "messageRevertFolder": "لم يتم ضبط قالب لاسم الملف، لذا ستُستعاد الأسماء الأصلية المسجلة بدلًا من ذلك. الملفات في هذا المجلد (وفي مجلداته الفرعية): {total}. ستُستعاد الأسماء الأصلية لـ {success} منها. عدد المتخطاة: {skipped} (بلا اسم أصلي مسجل أو مطابقة بالفعل)، وعدد التي لا يمكن إعادة تسميتها: {failures}.",
+            "renameCountButton": "إعادة تسمية الملفات ({count})",
+            "restoreCountButton": "استعادة الأسماء ({count})",
+            "revertButton": "استعادة أسماء الملفات الأصلية"
+        },
+        "sidecarMigrationConfirm": {
+            "titleToCentralized": "نقل الملفات المرافقة إلى التخزين المركزي؟",
+            "titleToAlongside": "إعادة نقل الملفات المرافقة بجانب ملفات النماذج؟",
+            "confirmButton": "نقل الآن",
+            "titleRelocateRoot": "نقل الملفات المرافقة إلى مجلد التخزين الجديد؟",
+            "destination": "الوجهة: {path}",
+            "defaultLocationHint": "يستخدم هذا الموقع الافتراضي. لاستخدام مجلد مخصص، ألغِ العملية، واضبط مسار التخزين أعلاه، ثم انقر على \"نقل الملفات المرافقة الآن\"."
+        },
+        "sidecarMigrationResult": {
+            "title": "ملخص نقل الملفات المرافقة",
+            "completedSuccessfully": "اكتمل النقل بنجاح",
+            "completedWithErrors": "اكتمل مع أخطاء: {count}",
+            "statMoved": "الملفات المنقولة",
+            "statModels": "النماذج",
+            "statSkipped": "متخطّى",
+            "statConflicts": "التعارضات المحلولة",
+            "statErrors": "الأخطاء",
+            "failedItems": "العناصر الفاشلة ({count})",
+            "columnModel": "النموذج",
+            "columnError": "الخطأ",
+            "successMessage": "الملفات المنقولة: {moved}. النماذج: {models}",
+            "location": "موقع التخزين: {path}"
+        },
+        "bulkAddTags": {
+            "title": "إضافة وسوم إلى عدة نماذج",
+            "description": "إضافة وسوم إلى",
+            "models": "نماذج",
+            "tagsToAdd": "الوسوم المراد إضافتها",
+            "placeholder": "أدخل الوسم واضغط Enter...",
+            "appendTags": "إلحاق الوسوم",
+            "replaceTags": "استبدال الوسوم",
+            "saveChanges": "حفظ التغييرات"
+        },
+        "bulkBaseModel": {
+            "title": "تعيين النموذج الأساسي لعدة نماذج",
+            "description": "تعيين النموذج الأساسي لـ",
+            "models": "نماذج",
+            "selectBaseModel": "اختر النموذج الأساسي",
+            "save": "تحديث النموذج الأساسي",
+            "cancel": "إلغاء"
+        },
+        "bulkDownloadMissingLoras": {
+            "title": "تنزيل LoRA المفقودة",
+            "message": "عدد LoRA المفقودة الفريدة: {uniqueCount}. الإجمالي عبر الوصفات المحددة: {totalCount}.",
+            "previewTitle": "LoRA المراد تنزيلها:",
+            "moreItems": "...والمزيد: {count}",
+            "note": "ستُنزَّل الملفات باستخدام قوالب المسارات الافتراضية. قد يستغرق ذلك وقتًا حسب عدد LoRA.",
+            "downloadButton": "تنزيل LoRA ({count})"
+        },
+        "rematchOptions": {
+            "title": "إعادة مطابقة الوصفات",
+            "messageGlobal": "سيتم فحص جميع الوصفات مقابل مكتبة النماذج المحلية لديك.",
+            "messageSingle": "سيتم فحص هذه الوصفة مقابل مكتبة النماذج المحلية لديك.",
+            "messageBulk": "سيتم فحص الوصفات المحددة ({count}) مقابل مكتبة النماذج المحلية لديك.",
+            "relaxedLabel": "إعادة ربط النماذج المفقودة أيضًا باستخدام اسم الملف",
+            "relaxedDescription": "يمكن أيضًا إصلاح هذه النماذج بالتنزيل، والتنزيل أدق. قد تربط المطابقات إصدارًا مختلفًا؛ وستُدرج للمراجعة ويمكن التراجع عنها.",
+            "confirmButton": "إعادة المطابقة"
+        },
+        "rematchResults": {
+            "undo": "تراجع",
+            "undone": "تم التراجع",
+            "undoFailed": "فشل التراجع عن إعادة المطابقة: {message}"
+        },
+        "rematchSummary": {
+            "title": "ملخص إعادة المطابقة",
+            "successMessage": "المدخلات المطابقة: {entries}",
+            "failed": "فشلت إعادة المطابقة",
+            "completedWithWarnings": "اكتملت إعادة المطابقة — يُنصح بالمراجعة",
+            "cancelledNote": "أُلغي التشغيل قبل الاكتمال — الأعداد جزئية.",
+            "statMatched": "المدخلات المطابقة",
+            "statReview": "تحتاج إلى مراجعة",
+            "statUnresolved": "غير محلولة",
+            "statErrors": "الأخطاء",
+            "reviewSection": "مطابقات أسماء الملفات للمراجعة ({count})",
+            "columnRecipe": "الوصفة",
+            "columnEntry": "المدخل",
+            "columnFile": "الملف المطابق",
+            "columnUndo": "تراجع",
+            "copyReport": "نسخ التقرير",
+            "close": "إغلاق",
+            "scope_global": "جميع الوصفات",
+            "scope_bulk": "الوصفات المحددة",
+            "scope_single": "وصفة واحدة"
+        },
+        "exampleAccess": {
+            "title": "صور الأمثلة المحلية",
+            "message": "لم يتم العثور على صور أمثلة محلية لهذا النموذج. خيارات العرض:",
+            "downloadOption": {
+                "title": "تنزيل من CivitAI",
+                "description": "احفظ الأمثلة البعيدة محليًا للاستخدام دون اتصال وعرض أسرع"
+            },
+            "importOption": {
+                "title": "استيراد أمثلتك",
+                "description": "أضف أمثلتك الخاصة لهذا النموذج"
+            },
+            "footerNote": "ما زالت الأمثلة البعيدة قابلة للعرض في تفاصيل النموذج حتى بدون نسخ محلية"
+        },
+        "moveModel": {
+            "targetLocationPreview": "معاينة الموقع الهدف:",
+            "selectModelRoot": "اختر المجلد الجذر للنموذج:",
+            "targetFolderPath": "مسار المجلد الهدف:",
+            "browseFolders": "استعراض المجلدات:",
+            "createNewFolder": "إنشاء مجلد جديد",
+            "pathPlaceholder": "اكتب مسار المجلد أو اختره من الشجرة أدناه...",
+            "root": "الجذر"
+        },
+        "linkModelSource": {
+            "title": "ربط بمصدر النموذج",
+            "infoText": "الصق رابط صفحة النموذج لربطه بمصدره. يتيح الربط الإثراء الذكي للبيانات الوصفية لنماذج Hugging Face و ModelScope.",
+            "urlLabel": "رابط صفحة النموذج:",
+            "urlPlaceholder": "https://huggingface.co/user/repo",
+            "helpText": "أدخل الرابط الكامل لصفحة النموذج. المواقع المدعومة:",
+            "enrichNote": "يحتاج الإثراء بالذكاء الاصطناعي إلى بطاقة نموذج قابلة للقراءة. المواقع التي لا تعرضها (حاليًا TensorArt) يمكن ربطها فقط.",
+            "urlRequired": "يرجى إدخال رابط صفحة النموذج.",
+            "invalidUrl": "الرابط غير مدعوم. المواقع المدعومة: Hugging Face, ModelScope, TensorArt.",
+            "linking": "جارٍ ربط مصدر النموذج...",
+            "confirmAction": "حفظ وربط"
+        },
+        "relinkCivitai": {
+            "title": "إعادة الربط بـ CivitAI",
+            "warning": "تحذير:",
+            "warningText": "هذه عملية قد تكون مدمّرة. ستقوم إعادة الربط بما يلي:",
+            "warningList": {
+                "overrideMetadata": "استبدال البيانات الوصفية الحالية",
+                "modifyHash": "قد يُعدّل قيمة التجزئة (hash) للنموذج",
+                "unintendedConsequences": "قد تكون لها عواقب غير مقصودة أخرى"
+            },
+            "proceedText": "تابع فقط إذا كنت متأكدًا من أن هذا ما تريده.",
+            "urlLabel": "رابط نموذج CivitAI:",
+            "urlPlaceholder": "https://civitai.com/models/12345/model-name?modelVersionId=67890 أو https://civitai.red/models/12345/model-name?modelVersionId=67890",
+            "helpText": {
+                "title": "الصق أي رابط لنموذج CivitAI أو CivArchive. التنسيقات المدعومة:",
+                "format1": "https://civitai.com/models/12345",
+                "format2": "https://civitai.com/models/12345?modelVersionId=67890",
+                "format3": "https://civitai.com/models/12345/model-name?modelVersionId=67890",
+                "note": "ملاحظة: إذا لم يُحدَّد modelVersionId فسيُستخدم أحدث إصدار.",
+                "format4": "https://civarchive.com/models/12345 (CivArchive)"
+            },
+            "confirmAction": "تأكيد إعادة الربط"
+        },
+        "model": {
+            "actions": {
+                "editModelName": "تعديل اسم النموذج",
+                "editFileName": "تعديل اسم الملف",
+                "editBaseModel": "تعديل النموذج الأساسي",
+                "editVersionName": "تعديل اسم الإصدار",
+                "editPrecision": "تعديل الدقة",
+                "viewOnCivitai": "عرض على CivitAI",
+                "viewOnCivitaiText": "عرض على CivitAI",
+                "viewOnHuggingFace": "عرض على Hugging Face",
+                "viewOnHuggingFaceText": "عرض على Hugging Face",
+                "viewCreatorProfile": "عرض ملف المنشئ",
+                "openFileLocation": "فتح موقع الملف",
+                "openSidecarLocation": "فتح موقع البيانات الوصفية",
+                "sendToWorkflow": "إرسال إلى ComfyUI",
+                "sendToWorkflowText": "إرسال إلى ComfyUI",
+                "copyHash": "نسخ التجزئة",
+                "calculateHash": "حساب التجزئة",
+                "retryHash": "إعادة المحاولة",
+                "copyCivitaiId": "نسخ معرّف Civitai",
+                "civitaiIdCopied": "تم نسخ معرّف Civitai إلى الحافظة",
+                "deleteModelWithShortcut": "حذف النموذج (Del)"
+            },
+            "openFileLocation": {
+                "success": "تم فتح موقع الملف بنجاح",
+                "failed": "فشل فتح موقع الملف",
+                "copied": "تم نسخ المسار إلى الحافظة: {{path}}",
+                "clipboardFallback": "المسار: {{path}}"
+            },
+            "openSidecarLocation": {
+                "success": "تم فتح موقع البيانات الوصفية بنجاح",
+                "failed": "فشل فتح موقع البيانات الوصفية",
+                "copied": "تم نسخ المسار إلى الحافظة: {{path}}",
+                "clipboardFallback": "المسار: {{path}}"
+            },
+            "sendToWorkflow": {
+                "noFilePath": "تعذّر الإرسال إلى ComfyUI: لا يوجد مسار ملف متاح"
+            },
+            "metadata": {
+                "version": "الإصدار",
+                "fileName": "اسم الملف",
+                "location": "الموقع",
+                "baseModel": "النموذج الأساسي",
+                "size": "الحجم",
+                "precision": "الدقة",
+                "precisionAuto": "تلقائي",
+                "precisionManualHint": "مضبوطة يدويًا — إعادة الربط وإعادة الفحص لن تغيّرها",
+                "hashes": "قيم التجزئة",
+                "hashPending": "لم تُحسب بعد",
+                "hashCalculating": "جارٍ الحساب...",
+                "hashFailed": "فشل الحساب",
+                "hashPendingHint": "لم تُحسب قيمة SHA256 هذه بعد. تُحسب قيمة التجزئة للنماذج الكبيرة عند الطلب للحفاظ على سرعة الفحص.",
+                "civitaiModelId": "معرّف النموذج",
+                "civitaiVersionId": "معرّف الإصدار",
+                "unknown": "غير معروف",
+                "usageTips": "نصائح الاستخدام",
+                "additionalNotes": "ملاحظات إضافية",
+                "notesHint": "اضغط Enter للحفظ، واضغط Shift+Enter لسطر جديد",
+                "addNotesPlaceholder": "أضف ملاحظاتك هنا...",
+                "aboutThisVersion": "حول هذا الإصدار",
+                "baseModelSearchPlaceholder": "ابحث عن النموذج الأساسي...",
+                "baseModelSuggested": "مقترح",
+                "baseModelNoMatch": "لا توجد نماذج أساسية مطابقة",
+                "creator": "المنشئ",
+                "creatorAdd": "إضافة منشئ",
+                "creatorEdit": "تعديل المنشئ",
+                "creatorSearchPlaceholder": "ابحث عن المنشئين أو اكتب اسمًا جديدًا...",
+                "creatorLibraryHeader": "المنشئون في مكتبتك",
+                "creatorMatchingHeader": "المنشئون المطابقون",
+                "creatorLibraryCount": "في المكتبة: {count}",
+                "creatorCurrent": "الحالي: {name}",
+                "creatorCreate": "إنشاء “{name}”",
+                "creatorCreateAnnounce": "اضغط Enter لإنشاء {name}.",
+                "creatorNew": "منشئ جديد",
+                "creatorNoMatch": "لا يوجد منشئ حالي يطابق “{name}”",
+                "creatorEmptyLibrary": "لا يوجد منشئون في مكتبتك بعد. اكتب اسمًا لإضافة الأول.",
+                "creatorModelCount": "النماذج: {count}",
+                "creatorModelCountOne": "النموذج: {count}",
+                "creatorMatchCount": "المطابقات: {count}",
+                "creatorMatchCountOne": "المطابقة: {count}",
+                "creatorShowing": "عرض {shown} من {total} — استمر في الكتابة",
+                "creatorRemove": "إزالة المنشئ",
+                "creatorManual": "يدوي",
+                "creatorManualHint": "أُضيف يدويًا. لن يقوم تحديث البيانات الوصفية بالكتابة فوقه.",
+                "creatorSaved": "تم تحديث المنشئ",
+                "creatorRemoved": "تمت إزالة المنشئ",
+                "creatorSaveFailed": "تعذّر تحديث المنشئ. حاول مرة أخرى.",
+                "creatorLoadFailed": "تعذّر تحميل المنشئين. ما زال بإمكانك كتابة اسم جديد.",
+                "creatorTooLong": "اسم المنشئ طويل جدًا (الحد الأقصى 64 حرفًا)",
+                "creatorLoading": "جارٍ تحميل المنشئين...",
+                "creatorKeyboardHint": "↑↓ للتنقل · ↵ للاختيار · esc للإلغاء"
+            },
+            "notes": {
+                "saved": "تم حفظ الملاحظات بنجاح",
+                "saveFailed": "فشل حفظ الملاحظات",
+                "showMore": "عرض المزيد",
+                "showLess": "عرض أقل"
+            },
+            "usageTips": {
+                "addPresetParameter": "إضافة معامل إعداد مسبق...",
+                "strengthMin": "الحد الأدنى للقوة",
+                "strengthMax": "الحد الأقصى للقوة",
+                "strengthRange": "نطاق القوة",
+                "strength": "القوة",
+                "clipStrength": "قوة CLIP",
+                "clipSkip": "Clip Skip",
+                "valuePlaceholder": "القيمة",
+                "add": "إضافة",
+                "invalidRange": "تنسيق النطاق غير صالح. استخدم x.x-y.y",
+                "invalidValue": "يرجى إدخال رقم صالح",
+                "saveFailed": "فشل حفظ معامل الإعداد المسبق",
+                "added": "تمت إضافة معامل الإعداد المسبق",
+                "updated": "تم تحديث معامل الإعداد المسبق"
+            },
+            "samplingPresets": {
+                "title": "إعداد أخذ العينات المسبق",
+                "recommended": "موصى به",
+                "custom": "مخصص",
+                "steps": "الخطوات",
+                "cfg": "CFG",
+                "sampler": "أداة أخذ العينات",
+                "scheduler": "المجدول (Scheduler)",
+                "inferred": "مُستنتَج من بيانات أخذ العينات الموجودة في صور الأمثلة. عدد الصور: {count}",
+                "inferredPartial": "مُستنتَج جزئيًا من صور الأمثلة (العدد: {count})؛ بعض الحقول غير متاحة",
+                "noExamples": "لا توجد صور أمثلة متاحة لهذا النموذج",
+                "noSamplingMetadata": "لا تحتوي صور الأمثلة على معاملات أخذ العينات",
+                "noMetadata": "لا تتوفر بيانات وصفية للنموذج لاستنتاج إعداد مسبق موصى به",
+                "customSaved": "محفوظ في البيانات الوصفية لهذا النموذج",
+                "customNew": "أنشئ إعداداتك الخاصة لهذا النموذج",
+                "saveCustom": "حفظ",
+                "saveRecommended": "حفظ الإعدادات الموصى بها",
+                "savedRecommended": "تم حفظ الإعدادات الموصى بها",
+                "saveRecommendedFailed": "فشل حفظ الإعدادات الموصى بها",
+                "restoreField": "استعادة القيمة المستنتجة",
+                "restoreAll": "استعادة القيم المستنتجة",
+                "editedFields": "الحقول المعدّلة: {count}",
+                "restoreFieldValue": "استعادة القيمة المستنتجة: {value}",
+                "update": "تحديث",
+                "saving": "جارٍ الحفظ...",
+                "send": "إرسال الإعداد المسبق إلى Workflow",
+                "sendStandalone": "لا يمكن التفاعل مع ComfyUI في الوضع المستقل",
+                "sendEmpty": "لا توجد معاملات أخذ عينات لإرسالها",
+                "saved": "تم حفظ الإعداد المخصص",
+                "saveFailed": "فشل حفظ الإعداد المخصص",
+                "loadFailed": "تعذّر تحميل إعدادات أخذ العينات المسبقة"
+            },
+            "triggerWords": {
+                "label": "كلمات التفعيل",
+                "noTriggerWordsNeeded": "لا حاجة إلى كلمة تفعيل",
+                "edit": "تعديل كلمات التفعيل",
+                "cancel": "إلغاء التعديل",
+                "save": "حفظ التغييرات",
+                "addPlaceholder": "اكتب للإضافة أو انقر على الاقتراحات أدناه",
+                "editWord": "تعديل كلمة التفعيل",
+                "editPlaceholder": "تعديل كلمة التفعيل",
+                "copyOrEditWord": "انقر للنسخ، وانقر مرتين للتعديل",
+                "deleteWord": "حذف كلمة التفعيل",
+                "suggestions": {
+                    "noSuggestions": "لا توجد اقتراحات متاحة",
+                    "noTrainedWords": "لا توجد كلمات مُدرَّبة أو رموز صنف في هذا النموذج. يمكنك إدخال كلمات التفعيل يدويًا.",
+                    "classToken": "رمز الصنف",
+                    "classTokenDescription": "أضفه إلى موجّهك للحصول على أفضل النتائج",
+                    "wordSuggestions": "اقتراحات الكلمات",
+                    "wordsFound": "عدد الكلمات الموجودة: {count}",
+                    "loading": "جارٍ تحميل الاقتراحات..."
+                }
+            },
+            "description": {
+                "noDescription": "لا يتوفر وصف للنموذج",
+                "failedToLoad": "تعذّر تحميل وصف النموذج",
+                "offline": "الوصف مخزّن مع ملف النموذج، وهو موجود على قرص غير متصل. أعد توصيل القرص لقراءته.",
+                "editTitle": "تعديل وصف النموذج",
+                "validation": {
+                    "cannotBeEmpty": "لا يمكن أن يكون الوصف فارغًا"
+                },
+                "messages": {
+                    "updated": "تم تحديث وصف النموذج",
+                    "updateFailed": "فشل تحديث وصف النموذج"
+                }
+            },
+            "tabs": {
+                "examples": "الأمثلة",
+                "description": "وصف النموذج",
+                "recipes": "الوصفات",
+                "versions": "الإصدارات"
+            },
+            "navigation": {
+                "label": "التنقل بين النماذج",
+                "previousWithShortcut": "النموذج السابق (←)",
+                "nextWithShortcut": "النموذج التالي (→)",
+                "noPrevious": "لا يوجد نموذج سابق",
+                "noNext": "لا يوجد نموذج تالٍ"
+            },
+            "license": {
+                "noImageSell": "عدم بيع المحتوى المُنشأ",
+                "noRentCivit": "عدم التوليد على CivitAI",
+                "noRent": "عدم استخدام خدمات التوليد",
+                "noSell": "عدم بيع النماذج",
+                "creditRequired": "يلزم ذكر المنشئ",
+                "noDerivatives": "عدم مشاركة الدمج",
+                "noReLicense": "يلزم نفس الأذونات",
+                "restrictionsLabel": "قيود الترخيص"
+            },
+            "notices": {
+                "offline": "القرص الذي يحتوي على هذا النموذج غير متصل. يتم عرض المعلومات المخزنة مؤقتًا؛ وتظل إجراءات الملف والتعديلات غير متاحة حتى يُعاد توصيل القرص.",
+                "partial": "تعذّرت قراءة ملف البيانات الوصفية للنموذج. يتم عرض المعلومات المخزنة مؤقتًا؛ وقد يكون الوصف والأمثلة وصورة المنشئ غير متاحة."
+            },
+            "loading": {
+                "exampleImages": "جارٍ تحميل صور الأمثلة...",
+                "description": "جارٍ تحميل وصف النموذج...",
+                "recipes": "جارٍ تحميل الوصفات...",
+                "examples": "جارٍ تحميل الأمثلة...",
+                "versions": "جارٍ تحميل الإصدارات..."
+            },
+            "showcase": {
+                "hiddenBySfw": "عدد الصور المخفية بإعداد SFW فقط: {count}",
+                "showExamples": "عرض الأمثلة",
+                "showCount": "عرض الأمثلة ({count})",
+                "hideExamples": "إخفاء الأمثلة",
+                "addExamples": "إضافة أمثلة",
+                "previousExample": "المثال السابق ([)",
+                "nextExample": "المثال التالي (])",
+                "noExamples": "لا توجد صور أمثلة متاحة",
+                "addMoreExamples": "إضافة المزيد من الأمثلة",
+                "dragDrop": "اسحب الصور أو الفيديوهات وأفلتها هنا",
+                "or": "أو",
+                "selectFiles": "اختيار الملفات",
+                "supportedFormats": "الصيغ المدعومة: jpg, png, gif, webp, avif, jxl, mp4, webm",
+                "importing": "جارٍ استيراد الملفات...",
+                "noSupportedFiles": "لم يتم اختيار ملفات مدعومة. يرجى اختيار ملفات صور أو فيديو.",
+                "allFiltered": "تمت تصفية جميع صور الأمثلة وفقًا لإعدادات المحتوى NSFW",
+                "sfwOnlyEnabled": "إعداداتك الحالية تعرض المحتوى الآمن للعمل فقط",
+                "changeInSettings": "يمكنك تغيير ذلك من الإعدادات",
+                "nsfwMature": "محتوى للبالغين",
+                "nsfwR": "محتوى بتصنيف R",
+                "nsfwX": "محتوى بتصنيف X",
+                "nsfwXxx": "محتوى بتصنيف XXX",
+                "layoutGallery": "عرض المعرض",
+                "layoutList": "عرض القائمة",
+                "sendImage": "إرسال الصورة إلى Workflow"
+            },
+            "versions": {
+                "heading": "إصدارات النموذج",
+                "copy": "تتبّع كل إصدار من هذا النموذج وأدِره في مكان واحد.",
+                "media": {
+                    "placeholder": "لا توجد معاينة"
+                },
+                "labels": {
+                    "unnamed": "إصدار بلا عنوان",
+                    "noDetails": "لا توجد تفاصيل إضافية",
+                    "earlyAccess": "EA"
+                },
+                "eaTime": {
+                    "endingSoon": "ينتهي قريبًا",
+                    "hours": "خلال {count}h",
+                    "days": "خلال {count}d"
+                },
+                "badges": {
+                    "current": "الإصدار المفتوح",
+                    "currentTooltip": "هذا هو الإصدار الذي فتحت منه هذه النافذة",
+                    "inLibrary": "في المكتبة",
+                    "inLibraryTooltip": "هذا الإصدار موجود في مكتبتك المحلية",
+                    "downloaded": "تم التنزيل",
+                    "downloadedTooltip": "تم تنزيل هذا الإصدار من قبل، لكنه غير موجود حاليًا في مكتبتك",
+                    "newer": "إصدار أحدث",
+                    "newerTooltip": "هذا الإصدار أحدث من آخر إصدار محلي لديك",
+                    "earlyAccess": "الوصول المبكر",
+                    "earlyAccessTooltip": "يتطلب هذا الإصدار حاليًا الوصول المبكر في CivitAI",
+                    "paid": "مدفوع",
+                    "paidTooltip": "يتطلب هذا الإصدار الدفع للتنزيل",
+                    "priceSaleTooltip": "في عرض خاص، والسعر المعتاد {list} Buzz",
+                    "priceBlueBuzzTooltip": "يمكن أيضًا الدفع بعملة Blue Buzz",
+                    "freeNow": "مجاني الآن",
+                    "freeNowTooltip": "لم يعد هذا الإصدار يتطلب الدفع",
+                    "ignored": "متجاهَل",
+                    "ignoredTooltip": "تم تعطيل إشعارات التحديث لهذا الإصدار",
+                    "onSiteOnly": "داخل الموقع فقط",
+                    "onSiteOnlyTooltip": "هذا الإصدار متاح فقط للتوليد داخل موقع CivitAI",
+                    "earlyAccessTooltipUntil": "الوصول المبكر حتى {date}. يصبح مجانيًا للتنزيل بعد ذلك."
+                },
+                "actions": {
+                    "download": "تنزيل",
+                    "downloadTooltip": "تنزيل هذا الإصدار",
+                    "downloadChooseFilesTooltip": "اختر الملفات المراد تنزيلها",
+                    "downloadEarlyAccessTooltip": "تنزيل هذا الإصدار للوصول المبكر من CivitAI",
+                    "downloadPaidTooltip": "تنزيل هذا الإصدار المدفوع من CivitAI",
+                    "downloadNotAllowedTooltip": "هذا الإصدار متاح فقط للتوليد داخل موقع CivitAI",
+                    "delete": "حذف",
+                    "deleteTooltip": "حذف هذا الإصدار المحلي",
+                    "ignore": "تجاهل",
+                    "unignore": "إلغاء التجاهل",
+                    "ignoreTooltip": "تجاهل إشعارات التحديث لهذا الإصدار",
+                    "unignoreTooltip": "استئناف إشعارات التحديث لهذا الإصدار",
+                    "viewVersionOnCivitai": "عرض الإصدار على CivitAI",
+                    "earlyAccessTooltip": "يتطلب شراء الوصول المبكر",
+                    "resumeModelUpdates": "استئناف التحديثات لهذا النموذج",
+                    "ignoreModelUpdates": "تجاهل التحديثات لهذا النموذج",
+                    "viewLocalVersions": "عرض جميع الإصدارات المحلية",
+                    "viewLocalTooltip": "عرض جميع الإصدارات المحلية لهذا النموذج في الصفحة الرئيسية"
+                },
+                "filters": {
+                    "label": "مرشّح النموذج الأساسي",
+                    "state": {
+                        "showAll": "جميع الإصدارات",
+                        "showSameBase": "النموذج الأساسي نفسه"
+                    },
+                    "tooltip": {
+                        "showAllVersions": "التبديل إلى عرض جميع الإصدارات",
+                        "showSameBaseVersions": "التبديل إلى عرض الإصدارات المطابقة للنموذج الأساسي الحالي فقط"
+                    },
+                    "empty": "لا توجد إصدارات تطابق مرشّح النموذج الأساسي الحالي."
+                },
+                "empty": "لا يوجد سجل إصدارات لهذا النموذج حتى الآن.",
+                "error": "تعذّر تحميل الإصدارات.",
+                "missingModelId": "لا يحتوي هذا النموذج على معرّف نموذج CivitAI.",
+                "sourceGroupInfo": "هذه مجموعة نماذج من {source}. افتح المكتبة لعرض جميع الإصدارات في الشبكة.",
+                "confirm": {
+                    "delete": "هل تريد حذف هذا الإصدار من مكتبتك؟"
+                },
+                "toast": {
+                    "modelIgnored": "تم تجاهل التحديثات لهذا النموذج",
+                    "modelResumed": "تم استئناف تتبّع التحديثات",
+                    "versionIgnored": "تم تجاهل التحديثات لهذا الإصدار",
+                    "versionUnignored": "تم إلغاء تجاهل الإصدار",
+                    "versionDeleted": "تم حذف الإصدار"
+                }
+            }
+        },
+        "metadataFetchSummary": {
+            "title": "ملخص جلب البيانات الوصفية",
+            "statSuccess": "نجاح",
+            "statFailed": "فشل",
+            "statSkipped": "متخطّى",
+            "statOffline": "القرص غير متصل",
+            "statTotal": "إجمالي ما تم فحصه",
+            "statDuration": "المدة",
+            "successMessage": "تم تحديث جميع عناصر {type} بنجاح ({count})!",
+            "failedItems": "العناصر الفاشلة ({count})",
+            "close": "إغلاق",
+            "copyReport": "نسخ التقرير",
+            "downloadCsv": "تنزيل CSV",
+            "columnModelName": "اسم النموذج",
+            "columnError": "الخطأ",
+            "rateLimitedNotice": "تم إيقاف الجلب: تم بلوغ حد الطلبات لمزوّد البيانات الوصفية. أعد تشغيل \"الجلب من Civitai\" لاحقًا لإعادة محاولة النماذج المتبقية."
+        },
+        "downloadBatchSummary": {
+            "title": "ملخص التنزيل الدفعي",
+            "statSuccess": "نجاح",
+            "statFailed": "فشل",
+            "statTotal": "الإجمالي",
+            "successMessage": "العدد: {count}. تم تنزيل جميع النماذج بنجاح",
+            "completedWithErrors": "اكتمل مع أخطاء",
+            "failed": "فشل التنزيل",
+            "failedItems": "العناصر الفاشلة ({count})",
+            "columnName": "اسم النموذج",
+            "columnError": "الخطأ",
+            "close": "إغلاق",
+            "copyReport": "نسخ التقرير",
+            "retryFailed": "إعادة محاولة العناصر الفاشلة ({count})"
+        }
+    },
+    "modelTags": {
+        "messages": {
+            "updated": "تم تحديث الوسوم بنجاح",
+            "updateFailed": "تعذّر تحديث الوسوم"
+        },
+        "validation": {
+            "maxLength": "يجب ألّا يتجاوز الوسم 30 حرفًا",
+            "maxCount": "الحد الأقصى المسموح به 30 وسمًا",
+            "duplicate": "هذا الوسم موجود بالفعل"
+        }
+    },
+    "initialization": {
+        "title": "جارٍ التهيئة",
+        "message": "جارٍ تجهيز مساحة العمل...",
+        "status": "جارٍ التهيئة...",
+        "estimatingTime": "جارٍ تقدير الوقت...",
+        "loras": {
+            "title": "جارٍ تهيئة LoRA Manager",
+            "message": "جارٍ فحص وبناء ذاكرة التخزين المؤقت لنماذج LoRA. قد يستغرق ذلك بضع دقائق..."
+        },
+        "checkpoints": {
+            "title": "جارٍ تهيئة مدير Checkpoint",
+            "message": "جارٍ فحص وبناء ذاكرة التخزين المؤقت لـ Checkpoints. قد يستغرق ذلك بضع دقائق..."
+        },
+        "embeddings": {
+            "title": "جارٍ تهيئة مدير Embedding",
+            "message": "جارٍ فحص وبناء ذاكرة التخزين المؤقت لـ Embeddings. قد يستغرق ذلك بضع دقائق..."
+        },
+        "other": {
+            "title": "جارٍ تهيئة مدير النماذج الأخرى",
+            "message": "جارٍ فحص وبناء ذاكرة التخزين المؤقت للنماذج. قد يستغرق ذلك بضع دقائق..."
+        },
+        "workflows": {
+            "title": "جارٍ تهيئة مدير Workflow",
+            "message": "جارٍ فحص وبناء ذاكرة التخزين المؤقت لـ Workflows. قد يستغرق ذلك بضع دقائق..."
+        },
+        "recipes": {
+            "title": "جارٍ تهيئة مدير الوصفات",
+            "message": "جارٍ تحميل الوصفات ومعالجتها. قد يستغرق ذلك بضع دقائق..."
+        },
+        "statistics": {
+            "title": "جارٍ تهيئة الإحصاءات",
+            "message": "جارٍ معالجة بيانات النماذج للإحصاءات. قد يستغرق ذلك بضع دقائق..."
+        },
+        "tips": {
+            "title": "نصائح وحيل",
+            "civitai": {
+                "title": "تكامل CivitAI",
+                "description": "اربط حساب CivitAI الخاص بك: انتقل إلى صورة الملف الشخصي > الإعدادات > مفاتيح API > إضافة مفتاح API ثم الصقه في إعدادات LoRA Manager.",
+                "alt": "إعداد CivitAI API"
+            },
+            "download": {
+                "title": "تنزيل سهل",
+                "description": "استخدم عناوين URL الخاصة بـ CivitAI لتنزيل النماذج الجديدة وتثبيتها بسرعة.",
+                "alt": "تنزيل من CivitAI"
+            },
+            "recipes": {
+                "title": "حفظ الوصفات",
+                "description": "أنشئ وصفات لحفظ تركيبات النماذج المفضلة لديك لاستخدامها لاحقًا.",
+                "alt": "الوصفات"
+            },
+            "filter": {
+                "title": "تصفية سريعة",
+                "description": "صفِّ النماذج حسب الوسوم أو نوع النموذج الأساسي باستخدام زر التصفية في الترويسة.",
+                "alt": "تصفية النماذج"
+            },
+            "search": {
+                "title": "بحث سريع",
+                "description": "اضغط Ctrl+F (أو Cmd+F على Mac) للبحث بسرعة ضمن العرض الحالي.",
+                "alt": "بحث سريع"
+            }
+        },
+        "error": {
+            "title": "فشلت التهيئة",
+            "message": "حدث خطأ أثناء فحص مكتبة النماذج.",
+            "retry": "إعادة المحاولة"
+        }
+    },
+    "firstRun": {
+        "title": "مرحبًا بك في LoRA Manager",
+        "description": "قبل أن تبدأ، يحتاج LoRA Manager إلى فحص مكتبات النماذج لديك وإنشاء ملفات البيانات الوصفية المرافقة لها. هذه الخطوة تتم مرة واحدة فقط، والمدة تعتمد على حجم المكتبة وسرعة القرص.",
+        "libraries": {
+            "loras": "LoRA",
+            "checkpoints": "Checkpoints",
+            "embeddings": "Embeddings",
+            "other": "نماذج أخرى"
+        },
+        "language": {
+            "label": "اللغة"
+        },
+        "libraryStats": "النماذج: {count} · الحجم: {size}",
+        "rootMissing": "المجلد غير موجود",
+        "estimate": "عدد النماذج التقريبي: {count} ({size})، والوقت المقدَّر للفحص نحو {minutes} دقيقة، ويعتمد على حجم المكتبة وسرعة القرص.",
+        "noRoots": {
+            "plugin": "لم يتم العثور على مجلدات نماذج يمكن الوصول إليها. افتح الإعدادات لضبط مجلدات النماذج، ثم حدّث هذه الصفحة.",
+            "standalone": "لم يتم العثور على مجلدات نماذج يمكن الوصول إليها. عدّل folder_paths في settings.json ثم أعد تشغيل الخادم."
+        },
+        "sidecar": {
+            "title": "تخزين البيانات الوصفية",
+            "alongside": {
+                "label": "بجانب ملفات النماذج (موصى به)",
+                "description": "تُحفظ ملفات .json الخاصة بالبيانات الوصفية بجانب كل ملف نموذج، لذا تنتقل معه أينما انتقل."
+            },
+            "centralized": {
+                "label": "مجلد مركزي",
+                "description": "تُحفظ البيانات الوصفية في مجلد منفصل، مما يُبقي مجلدات النماذج نظيفة.",
+                "pathPlaceholder": "مجلد تخزين البيانات الوصفية المركزي"
+            }
+        },
+        "actions": {
+            "start": "بدء الفحص",
+            "defer": "لاحقًا"
+        },
+        "errors": {
+            "loadFailed": "فشل تحميل معلومات المكتبة.",
+            "pathRequired": "يُرجى إدخال مجلد تخزين للبيانات الوصفية المركزية.",
+            "startFailed": "فشل بدء الفحص."
+        }
+    },
+    "duplicates": {
+        "found": "عدد مجموعات النسخ المكررة: {count}",
+        "deleting": "جارٍ حذف العناصر المحددة: {count}...",
+        "keepLatest": "الاحتفاظ بأحدث الإصدارات",
+        "keepThis": "الاحتفاظ بهذا",
+        "keepThisTooltip": "احتفظ بهذا العنصر وحدّد النسخ المكررة الأخرى في مجموعته للحذف. لن يُحذف أي عنصر حتى تؤكد ذلك.",
+        "noGroups": "لم تعد هناك مجموعات نسخ مكررة",
+        "showNotification": "إظهار إشعار النسخ المكررة",
+        "deleteSelected": "حذف المحدد",
+        "exitMode": "الخروج من الوضع",
+        "exitDuplicates": "الخروج من النسخ المكررة",
+        "verifyAll": "التحقق من جميع قيم التجزئة",
+        "verifyAllTooltip": "أعد حساب قيمة SHA256 لكل ملف في كل مجموعة نسخ مكررة. يقرأ هذا المحتوى الكامل للملفات وقد يستغرق وقتًا.",
+        "verifyingAll": "جارٍ التحقق من قيم التجزئة... {done}/{total} مجموعة",
+        "help": {
+            "identicalHashes": "تعني قيم التجزئة المتطابقة أن ملفات النماذج متطابقة، حتى لو اختلفت أسماؤها أو معاينتها.",
+            "keepOne": "احتفظ بنسخة واحدة فقط (يُفضَّل ما يحتوي على بيانات وصفية أو معاينات أفضل) واحذف الباقي بأمان."
+        }
+    },
+    "uiHelpers": {
+        "clipboard": {
+            "copied": "تم النسخ إلى الحافظة",
+            "copyFailed": "فشل النسخ"
+        },
+        "lora": {
+            "syntaxCopied": "تم نسخ صيغة LoRA إلى الحافظة",
+            "syntaxCopiedNoTriggerWords": "تم نسخ صيغة LoRA إلى الحافظة (لم يتم العثور على كلمات تفعيل)",
+            "syntaxCopiedWithTriggerWords": "تم نسخ صيغة LoRA مع كلمات التفعيل إلى الحافظة",
+            "syntaxCopiedWithTriggerWordGroups": "تم نسخ صيغة LoRA مع مجموعات كلمات التفعيل إلى الحافظة"
+        },
+        "workflow": {
+            "noSupportedNodes": "لم يتم العثور على عقد هدف مدعومة في Workflow",
+            "communicationFailed": "فشل الاتصال بـ ComfyUI",
+            "loraAdded": "تمت إضافة LoRA إلى Workflow",
+            "loraReplaced": "تم استبدال LoRA في Workflow",
+            "loraFailedToSend": "فشل إرسال LoRA إلى Workflow",
+            "recipeAdded": "تمت إضافة الوصفة إلى Workflow",
+            "recipeReplaced": "تم استبدال الوصفة في Workflow",
+            "recipeFailedToSend": "فشل إرسال الوصفة إلى Workflow",
+            "noMatchingNodes": "لا توجد عقد متوافقة في Workflow الحالي",
+            "noPromptTargets": "لا توجد أهداف موجِّه متوافقة في Workflow.\nانقر بالزر الأيمن على عقدة في ComfyUI > Mark as > Send Prompt Target",
+            "noTargetNodeSelected": "لم يتم تحديد عقدة هدف",
+            "modelUpdated": "تم تحديث النموذج في Workflow",
+            "modelFailed": "فشل تحديث عقدة النموذج",
+            "embeddingAdded": "تمت إضافة Embedding إلى Workflow",
+            "embeddingFailed": "فشلت إضافة Embedding",
+            "promptSent": "تم إرسال الموجّه إلى Workflow",
+            "promptFailed": "فشل إرسال الموجّه",
+            "imageSourceMissing": "لم يتم توفير مصدر للصورة",
+            "noImageTargets": "لا توجد أهداف صور متوافقة في Workflow.\nانقر بالزر الأيمن على عقدة Load Image في ComfyUI > Mark as > Send Image Target",
+            "imageSent": "تم إرسال الصورة إلى Workflow",
+            "imageSendFailed": "فشل إرسال الصورة إلى Workflow: {message}",
+            "imageSending": "جارٍ إرسال الصورة إلى Workflow...",
+            "imageDownloading": "جارٍ تنزيل الصورة وإرسالها إلى Workflow...",
+            "nodeTypeExcluded": "تم استبعاد نوع العقدة «{type}» من أهداف الإرسال"
+        },
+        "nodeSelector": {
+            "recipe": "الوصفة",
+            "lora": "LoRA",
+            "embedding": "Embedding",
+            "prompt": "الموجّه",
+            "image": "الصورة",
+            "replace": "استبدال",
+            "append": "إلحاق",
+            "send": "إرسال",
+            "selectTargetNode": "اختر العقدة الهدف",
+            "sendToAll": "إرسال إلى الكل",
+            "excludeNodeType": "عدم اقتراح هذا النوع من العقد أبدًا"
+        },
+        "exampleImages": {
+            "opened": "تم فتح مجلد صور الأمثلة",
+            "openingFolder": "جارٍ فتح مجلد صور الأمثلة",
+            "failedToOpen": "فشل فتح مجلد صور الأمثلة",
+            "copiedPath": "تم نسخ المسار إلى الحافظة: {{path}}",
+            "clipboardFallback": "المسار: {{path}}",
+            "copiedUri": "تم نسخ الرابط إلى الحافظة: {{uri}}",
+            "uriClipboardFallback": "الرابط: {{uri}}",
+            "setupRequired": "تخزين صور الأمثلة",
+            "setupDescription": "لإضافة صور أمثلة مخصّصة، يلزمك أولًا تعيين مسار تنزيل.",
+            "setupUsage": "يُستخدم هذا المسار للصور المنزّلة والصور المخصّصة للأمثلة معًا.",
+            "openSettings": "فتح الإعدادات"
+        }
+    },
+    "help": {
+        "title": "المساعدة والدروس التعليمية",
+        "tabs": {
+            "gettingStarted": "البدء",
+            "updates": "التحديثات",
+            "documentation": "التوثيق",
+            "shortcuts": "الاختصارات"
+        },
+        "gettingStarted": {
+            "title": "البدء باستخدام LoRA Manager",
+            "stepsTitle": "الخطوات الأولى",
+            "steps": {
+                "configure": "اضبط مجلدات النماذج لديك، وأضف مفتاح API الخاص بـ CivitAI إذا كنت تنوي تنزيل النماذج.",
+                "find": "ابحث عن نموذج بتصفح المجلدات أو بالبحث في الأسماء والوسوم وكلمات التفعيل.",
+                "send": "استخدم «إرسال إلى ComfyUI» أو انسخ صيغة LoRA إلى عقدة متوافقة في LoRA Manager.",
+                "refresh": "استخدم «تحديث» بعد تغيير الملفات خارج LoRA Manager. ولا تعِد بناء ذاكرة التخزين المؤقت إلا عند وجود تناقضات فيها."
+            },
+            "readGuide": "فتح دليل البدء",
+            "replayTutorial": "إعادة تشغيل الجولة التعريفية"
+        },
+        "shortcuts": {
+            "title": "اختصارات لوحة المفاتيح والفأرة",
+            "groups": {
+                "general": "عام",
+                "actions": "الإجراءات",
+                "selection": "التحديد والوضع الجماعي",
+                "navigation": "التنقل",
+                "modelModal": "نافذة النموذج / الوصفة",
+                "mediaViewer": "عارض الوسائط / المعرض"
+            },
+            "keys": {
+                "click": "نقرة",
+                "drag": "سحب",
+                "rightClick": "نقرة بالزر الأيمن",
+                "letter": "حرف",
+                "swipe": "تمرير"
+            },
+            "entries": {
+                "focusSearch": "التركيز على البحث",
+                "closeModal": "إغلاق النافذة / اللوحة",
+                "openShortcuts": "فتح لوحة الاختصارات هذه",
+                "refresh": "تحديث قائمة النماذج",
+                "downloadModel": "تنزيل نموذج (في صفحات النماذج فقط)",
+                "toggleBulkMode": "تبديل وضع التحديد المتعدد",
+                "selectAll": "تحديد جميع النماذج المرئية",
+                "rangeSelect": "تحديد نطاق",
+                "marqueeSelect": "تحديد البطاقات بالسحب (في منطقة فارغة من الشبكة)",
+                "exitBulkMode": "الخروج من وضع التحديد المتعدد",
+                "bulkActions": "على بطاقة محددة: قائمة الإجراءات الجماعية",
+                "globalActions": "على منطقة فارغة من الصفحة: قائمة الإجراءات العامة (التحقق من التحديثات، إدارة النماذج المستبعدة)",
+                "scrollPages": "تمرير الصفحات",
+                "jumpAlphabet": "شريط الانتقال الأبجدي",
+                "prevNext": "النموذج السابق / التالي",
+                "deleteEntry": "حذف",
+                "cycleMedia": "تبديل الوسائط ([ / ] في معرض الأمثلة)",
+                "swipeTouch": "تبديل الوسائط على الأجهزة التي تعمل باللمس",
+                "closeViewer": "إغلاق العارض"
+            }
+        },
+        "updateVlogs": {
+            "title": "أحدث التحديثات",
+            "watchOnYouTube": "مشاهدة على YouTube",
+            "playlistTitle": "قائمة تشغيل تحديثات LoRA Manager",
+            "playlistDescription": "شاهد جميع فيديوهات التحديثات التي تعرض أحدث الميزات والتحسينات.",
+            "releaseNotes": "اقرأ ملاحظات الإصدار على GitHub"
+        },
+        "documentation": {
+            "title": "التوثيق",
+            "startSupport": "البدء والدعم",
+            "workingWithAssets": "العمل مع الأصول",
+            "integrationConfiguration": "التكامل والإعدادات",
+            "gettingStarted": "البدء",
+            "faq": "الأسئلة الشائعة",
+            "troubleshooting": "استكشاف الأخطاء وإصلاحها",
+            "modelLibrary": "مكتبة النماذج",
+            "downloadsOrganization": "تنزيل النماذج وتنظيمها",
+            "recipes": "الوصفات",
+            "workflowLibrary": "مكتبة Workflow",
+            "comfyuiIntegration": "تكامل ComfyUI",
+            "configuration": "الإعدادات",
+            "loraSyntax": "صيغة LoRA وأسماء الملفات المكررة",
+            "browserExtension": "LM Civitai Extension",
+            "browseAll": "تصفح جميع التوثيقات"
+        },
+        "newContentBadge": "جديد"
+    },
+    "update": {
+        "title": "التحقق من التحديثات",
+        "notificationsTitle": "الإشعارات",
+        "tabs": {
+            "updates": "التحديثات",
+            "messages": "الرسائل"
+        },
+        "updateAvailable": "يتوفر تحديث",
+        "noChangelogAvailable": "لا يتوفر سجل تغييرات مفصّل. راجع GitHub لمزيد من المعلومات.",
+        "currentVersion": "الإصدار الحالي",
+        "newVersion": "الإصدار الجديد",
+        "commit": "Commit",
+        "viewOnGitHub": "عرض على GitHub",
+        "updateNow": "التحديث الآن",
+        "preparingUpdate": "جارٍ تجهيز التحديث...",
+        "changelog": "سجل التغييرات",
+        "checkingUpdates": "جارٍ التحقق من التحديثات...",
+        "checkingMessage": "يُرجى الانتظار أثناء التحقق من أحدث إصدار.",
+        "showNotifications": "إظهار إشعارات التحديث",
+        "latestBadge": "الأحدث",
+        "latestMain": "أحدث main",
+        "channel": "قناة التحديث",
+        "channels": {
+            "release": "الإصدار المستقر",
+            "nightly": "الإصدار الليلي"
+        },
+        "updateProgress": {
+            "preparing": "جارٍ تجهيز التحديث...",
+            "installing": "جارٍ تثبيت التحديث...",
+            "completed": "اكتمل التحديث بنجاح!",
+            "failed": "فشل التحديث: {error}"
+        },
+        "status": {
+            "updating": "جارٍ التحديث...",
+            "updated": "تم التحديث!",
+            "updateFailed": "فشل التحديث"
+        },
+        "completion": {
+            "successMessage": "تم التحديث بنجاح إلى {version}!",
+            "restartMessage": "يُرجى إعادة تشغيل ComfyUI أو LoRA Manager لتطبيق التحديث.",
+            "reloadMessage": "تأكد من تحديث صفحة المتصفح لكل من LoRA Manager و ComfyUI."
+        },
+        "nightly": {
+            "warning": "تحذير: قد تحتوي الإصدارات الليلية على ميزات تجريبية، وقد تكون غير مستقرة.",
+            "enable": "تفعيل التحديثات الليلية"
+        },
+        "channelSwitch": {
+            "nightlyTitle": "التبديل إلى القناة الليلية",
+            "nightlyMessage": "سيؤدي التبديل إلى الإصدار الليلي إلى تهيئة مستودع Git وتتبع أحدث التزامات الفرع main. ستكون التحديثات أكثر تكرارًا لكنها قد تكون غير مستقرة. يمكنك العودة إلى الإصدار المستقر في أي وقت.",
+            "releaseTitle": "التبديل إلى قناة الإصدار المستقر",
+            "releaseMessage": "سيؤدي التبديل إلى الإصدار المستقر إلى الانتقال إلى أحدث وسم إصدار مستقر. يمكنك العودة إلى الإصدار الليلي في أي وقت.",
+            "switching": "جارٍ التبديل إلى قناة {channel}...",
+            "completed": "تم التبديل بنجاح إلى قناة {channel}",
+            "failed": "فشل التبديل بين القنوات"
+        },
+        "banners": {
+            "recent": "الرسائل الأخيرة",
+            "empty": "لا توجد رسائل حديثة حتى الآن.",
+            "shown": "عُرضت {time}",
+            "dismissed": "أُخفيت {time}",
+            "active": "نشطة"
+        }
+    },
+    "support": {
+        "title": "ادعم المشروع",
+        "message": "إذا وجدت LoRA Manager مفيدًا، فسأكون ممتنًا جدًا لدعمك! 🙌",
+        "feedback": {
+            "title": "تقديم ملاحظات",
+            "description": "ملاحظاتك تساعد في تشكيل التحديثات القادمة! شاركنا آراءك:"
+        },
+        "links": {
+            "submitGithubIssue": "الإبلاغ عن مشكلة على GitHub",
+            "joinDiscord": "الانضمام إلى Discord",
+            "youtubeChannel": "قناة YouTube",
+            "civitaiProfile": "ملف CivitAI الشخصي",
+            "supportKofi": "ادعم عبر Ko-fi",
+            "supportPatreon": "ادعم عبر Patreon"
+        },
+        "sections": {
+            "followUpdates": "تابع للحصول على التحديثات",
+            "buyMeCoffee": "اشترِ لي قهوة",
+            "coffeeDescription": "إذا أردت دعم عملي مباشرةً:",
+            "becomePatron": "كن من الداعمين على Patreon",
+            "patronDescription": "ادعم التطوير المستمر بمساهمات شهرية:",
+            "wechatSupport": "الدعم عبر WeChat",
+            "wechatDescription": "للمستخدمين في الصين، يمكنك الدعم عبر WeChat:",
+            "showWechatQR": "إظهار رمز QR الخاص بـ WeChat",
+            "hideWechatQR": "إخفاء رمز QR الخاص بـ WeChat"
+        },
+        "footer": "شكرًا لاستخدامك LoRA Manager! ❤️",
+        "supporters": {
+            "title": "شكرًا لداعمينا",
+            "subtitle": "شكرًا للداعمين الذين جعلوا هذا المشروع ممكنًا، وعددهم: {count}",
+            "specialThanks": "شكر خاص",
+            "allSupporters": "جميع الداعمين",
+            "totalCount": "عدد الداعمين الإجمالي: {count}"
+        }
+    },
+    "toast": {
+        "general": {
+            "cannotInteractStandalone": "لا يمكن التفاعل مع ComfyUI في الوضع المستقل",
+            "failedWorkflowInfo": "تعذّر الحصول على معلومات Workflow",
+            "pageInitFailed": "تعذّر تهيئة صفحة {pageType}. حدّث الصفحة من فضلك.",
+            "statisticsLoadFailed": "تعذّر تحميل بيانات الإحصاءات"
+        },
+        "loras": {
+            "copyOnlyForLoras": "صيغة النسخ متاحة لنماذج LoRA فقط",
+            "noLorasSelected": "لم يتم تحديد أي نماذج LoRA",
+            "missingDataForLoras": "عدد نماذج LoRA التي تفتقد البيانات: {count}",
+            "noValidLorasToCopy": "لا توجد نماذج LoRA صالحة للنسخ",
+            "sendOnlyForLoras": "الإرسال إلى Workflow متاح لنماذج LoRA فقط",
+            "noValidLorasToSend": "لا توجد نماذج LoRA صالحة للإرسال",
+            "downloadSuccessful": "تم تنزيل نماذج LoRA بنجاح",
+            "allDownloadSuccessful": "تم تنزيل جميع نماذج LoRA ({count}) بنجاح",
+            "downloadPartialSuccess": "تم تنزيل نماذج LoRA: {completed} من {total}",
+            "downloadPartialWithAccess": "تم تنزيل نماذج LoRA: {completed} من {total}. تعذّر تنزيل {accessFailures} منها بسبب قيود الوصول. تحقّق من مفتاح API في الإعدادات أو من حالة الوصول المبكر.",
+            "pleaseSelectVersion": "اختر إصدارًا",
+            "pleaseSelectFile": "اختر ملفًا واحدًا على الأقل",
+            "versionExists": "هذا الإصدار موجود بالفعل في مكتبتك",
+            "downloadCompleted": "اكتمل التنزيل بنجاح",
+            "downloadSkippedByBaseModel": "تم تخطّي التنزيل لأن النموذج الأساسي {baseModel} مستبعد",
+            "autoOrganizeSuccess": "اكتمل التنظيم التلقائي بنجاح: {count} {type}",
+            "autoOrganizePartialSuccess": "اكتمل التنظيم التلقائي. تم نقل {success} من إجمالي {total} وعدد الإخفاقات: {failures}",
+            "autoOrganizeProgressUnavailable": "اكتمل التنظيم التلقائي. تم نقل {success} من إجمالي {total} وعدد الإخفاقات: {failures}. التقدّم المباشر غير متاح",
+            "autoOrganizeFailed": "فشل التنظيم التلقائي: {error}",
+            "filenameTemplateSuccess": "تم تطبيق قالب اسم الملف بنجاح: {count} {type}",
+            "filenameTemplateScopedSuccess": "تمت إعادة تسمية الملفات: {count}",
+            "filenameTemplateNothingToRename": "لا يوجد ما يُعاد تسميته: جميع الملفات ضمن النطاق مطابقة بالفعل، أو ليس لها اسم أصلي مسجّل",
+            "filenameTemplatePartialSuccess": "تم تطبيق قالب اسم الملف. أُعيدت تسمية {success} من إجمالي {total} وعدد الإخفاقات: {failures}",
+            "filenameTemplateFailed": "تعذّر تطبيق قالب اسم الملف: {error}",
+            "noModelsSelected": "لم يتم تحديد أي نماذج"
+        },
+        "recipes": {
+            "fetchFailed": "تعذّر جلب الوصفات: {message}",
+            "reloadFailed": "تعذّر تحديث عناصر {modelType}: {message}",
+            "loadFailed": "تعذّر تحميل عناصر {modelType}: {message}",
+            "refreshComplete": "اكتمل التحديث",
+            "refreshFailed": "تعذّر تحديث الوصفات: {message}",
+            "syncComplete": "اكتملت المزامنة",
+            "syncFailed": "تعذّرت مزامنة الوصفات: {message}",
+            "updateFailed": "تعذّر تحديث الوصفة: {error}",
+            "updateError": "حدث خطأ أثناء تحديث الوصفة: {message}",
+            "nameSaved": "تم حفظ الوصفة \"{name}\" بنجاح",
+            "nameUpdated": "تم تحديث اسم الوصفة بنجاح",
+            "tagsUpdated": "تم تحديث وسوم الوصفة بنجاح",
+            "sourceUrlUpdated": "تم تحديث رابط المصدر بنجاح",
+            "promptUpdated": "تم تحديث الموجّه بنجاح",
+            "negativePromptUpdated": "تم تحديث الموجّه السلبي بنجاح",
+            "promptEditorHint": "اضغط Enter للحفظ، و Shift+Enter لسطر جديد",
+            "noRecipeId": "معرّف الوصفة غير متاح",
+            "sendToWorkflowFailed": "تعذّر إرسال الوصفة إلى Workflow: {message}",
+            "copyFailed": "حدث خطأ أثناء نسخ صيغة الوصفة: {message}",
+            "copyLoraFailed": "حدث خطأ أثناء نسخ صيغة LoRA: {message}",
+            "sendLoraFailed": "حدث خطأ أثناء إرسال LoRA إلى Workflow: {message}",
+            "createError": "حدث خطأ أثناء إنشاء الوصفة: {message}",
+            "createFailed": "تعذّر إنشاء الوصفة: {error}",
+            "createMissingData": "البيانات المطلوبة لإنشاء الوصفة مفقودة",
+            "created": "تم إنشاء الوصفة بنجاح",
+            "noMissingLoras": "لا توجد نماذج LoRA مفقودة للتنزيل",
+            "unresolvableMarkedForReconnect": "تم وضع علامة على {count} إدخال(ات) غير قابلة للحل — يمكن الآن إعادة ربطها بنموذج LoRA محلي.",
+            "noPreviousRecipe": "لا توجد وصفة سابقة",
+            "noNextRecipe": "لا توجد وصفة تالية",
+            "missingLorasInfoFailed": "تعذّر الحصول على معلومات نماذج LoRA المفقودة",
+            "preparingForDownloadFailed": "حدث خطأ أثناء تجهيز نماذج LoRA للتنزيل",
+            "enterLoraName": "أدخل اسم LoRA أو صيغته",
+            "reconnectedSuccessfully": "تمت إعادة ربط LoRA بنجاح",
+            "reconnectBaseModelMismatch": "تمت إعادة الربط، لكن النماذج الأساسية مختلفة (الوصفة: {recipe} / LoRA: {lora}) — وهي متوافقة من حيث البنية",
+            "reconnectFailed": "حدث خطأ أثناء إعادة ربط LoRA: {message}",
+            "loraRestored": "تمت استعادة ربط LoRA السابق",
+            "loraRestoreFailed": "حدث خطأ أثناء استعادة LoRA: {message}",
+            "noPromptToSend": "لا يوجد موجّه للإرسال",
+            "cannotSend": "تعذّر إرسال الوصفة: معرّف الوصفة مفقود",
+            "sendFailed": "تعذّر إرسال الوصفة إلى Workflow",
+            "sendError": "حدث خطأ أثناء إرسال الوصفة إلى Workflow",
+            "missingCheckpointPath": "مسار Checkpoint غير متاح",
+            "missingCheckpointInfo": "معلومات Checkpoint مفقودة",
+            "downloadCheckpointFailed": "تعذّر تنزيل Checkpoint: {message}",
+            "enterCheckpointName": "أدخل اسم Checkpoint",
+            "checkpointReconnectedSuccessfully": "تمت إعادة ربط Checkpoint بنجاح",
+            "reconnectCheckpointBaseModelMismatch": "تمت إعادة الربط، لكن النماذج الأساسية مختلفة (الوصفة: {recipe} / Checkpoint: {checkpoint}) — وهي متوافقة من حيث البنية",
+            "checkpointReconnectFailed": "حدث خطأ أثناء إعادة ربط Checkpoint: {message}",
+            "checkpointRestored": "تمت استعادة ربط Checkpoint السابق",
+            "checkpointRestoreFailed": "حدث خطأ أثناء استعادة Checkpoint: {message}",
+            "checkpointDownloadUnavailable": "لا يمكن تنزيل هذا Checkpoint بدون معرّفات CivitAI - جرّب إعادة ربطه بملف Checkpoint محلي",
+            "missingLoraDownloadInfo": "معلومات التنزيل مفقودة لنموذج LoRA هذا",
+            "hashNotFoundOnCivitai": "تعذّر العثور على قيمة التجزئة لنموذج LoRA هذا على CivitAI — ربما حُدّث النموذج، أو أن قيمة التجزئة غير صالحة",
+            "downloadLoraFailed": "تعذّر تنزيل LoRA: {message}",
+            "cannotDelete": "تعذّر حذف الوصفة: معرّف الوصفة مفقود",
+            "deleteConfirmationError": "حدث خطأ أثناء عرض تأكيد الحذف",
+            "deletedSuccessfully": "تم حذف الوصفة بنجاح",
+            "deleteFailed": "حدث خطأ أثناء حذف الوصفة: {message}",
+            "cannotShare": "تعذّر مشاركة الوصفة: معرّف الوصفة مفقود",
+            "preparingForSharing": "جارٍ تجهيز الوصفة للمشاركة...",
+            "downloadStarted": "بدأ تنزيل الوصفة",
+            "shareError": "حدث خطأ أثناء مشاركة الوصفة: {message}",
+            "sharePreparationError": "حدث خطأ أثناء تجهيز الوصفة للمشاركة",
+            "selectImageFirst": "اختر صورة أولًا",
+            "enterRecipeName": "أدخل اسم الوصفة",
+            "processingError": "خطأ في المعالجة: {message}",
+            "folderBrowserError": "حدث خطأ أثناء فتح مستعرض المجلدات: {message}",
+            "recipeSaveFailed": "تعذّر حفظ الوصفة: {error}",
+            "recipeSaved": "تم حفظ الوصفة بنجاح",
+            "importFailed": "فشل الاستيراد: {message}",
+            "folderTreeFailed": "تعذّر تحميل شجرة المجلدات",
+            "folderTreeError": "حدث خطأ أثناء تحميل شجرة المجلدات",
+            "batchImportFailed": "تعذّر بدء الاستيراد الجماعي: {message}",
+            "batchImportCancelling": "جارٍ إلغاء الاستيراد الجماعي...",
+            "batchImportCancelFailed": "تعذّر إلغاء الاستيراد الجماعي: {message}",
+            "batchImportNoUrls": "أدخل رابطًا أو مسار ملف واحدًا على الأقل",
+            "batchImportNoDirectory": "أدخل مسار المجلد",
+            "batchImportRateLimited": "بلغ مزوّد البيانات الوصفية حد الطلبات — يجري إبطاء الطلبات وقد يتم تخطّي بعض العناصر. يمكنك إعادة تشغيل الاستيراد لاحقًا.",
+            "batchImportBrowseFailed": "تعذّر تصفح المجلد: {message}",
+            "batchImportDirectorySelected": "تم اختيار المجلد: {path}",
+            "noRecipesSelected": "لم يتم تحديد أي وصفات",
+            "rematchSkipped": "لا حاجة لإعادة المطابقة لأي من الوصفات المحددة ({total})",
+            "rematchFailed": "تعذّرت إعادة مطابقة الوصفات المحددة: {message}",
+            "reimporting": "جارٍ إعادة استيراد الوصفة من المصدر...",
+            "reimportingViaExtension": "جارٍ إعادة استيراد الوصفة {current}/{total} عبر امتداد المتصفح...",
+            "reimportSuccess": "تمت إعادة استيراد الوصفة بنجاح",
+            "reimportBulkComplete": "اكتملت إعادة الاستيراد: تمت {completed} وتعذّرت {failed} من أصل {total}",
+            "reimportBulkFailed": "تعذّرت إعادة استيراد بعض الوصفات",
+            "noMissingLorasInSelection": "لم يتم العثور على نماذج LoRA مفقودة في الوصفات المحددة",
+            "noLoraRootConfigured": "لم يتم ضبط مجلد الجذر لنماذج LoRA. اضبط مجلد الجذر الافتراضي لنماذج LoRA في الإعدادات.",
+            "workflowSent": "تم إرسال Workflow إلى ComfyUI",
+            "workflowSendFailed": "تعذّر إرسال Workflow إلى ComfyUI: {error}",
+            "workflowNoWorkflow": "لا يوجد Workflow مضمّن في هذه الوصفة"
+        },
+        "models": {
+            "noModelsSelected": "لم يتم تحديد أي نماذج",
+            "deletedSuccessfully": "تم حذف عناصر {type} بنجاح: {count}",
+            "deleteFailed": "خطأ: {error}",
+            "deleteFailedGeneral": "تعذّر حذف النماذج",
+            "selectedAdditional": "تم تحديد عناصر {type} إضافية: {count}",
+            "marqueeSelectionComplete": "تم تحديد عناصر {type} بالسحب: {count}",
+            "refreshMetadataFailed": "تعذّر تحديث البيانات الوصفية",
+            "nameCannotBeEmpty": "لا يمكن أن يكون اسم النموذج فارغًا",
+            "nameUpdatedSuccessfully": "تم تحديث اسم النموذج بنجاح",
+            "nameUpdateFailed": "تعذّر تحديث اسم النموذج",
+            "baseModelUpdated": "تم تحديث النموذج الأساسي بنجاح",
+            "baseModelUpdateFailed": "تعذّر تحديث النموذج الأساسي",
+            "precisionUpdated": "تم تحديث الدقة بنجاح",
+            "precisionUpdateFailed": "تعذّر تحديث الدقة",
+            "baseModelNotSelected": "اختر نموذجًا أساسيًا",
+            "bulkBaseModelUpdating": "جارٍ تحديث النموذج الأساسي للنماذج ({count})...",
+            "bulkBaseModelUpdateSuccess": "تم تحديث النموذج الأساسي للنماذج ({count}) بنجاح",
+            "bulkBaseModelUpdatePartial": "تم تحديث النماذج ({success})، وتعذّر تحديث النماذج ({failed})",
+            "bulkBaseModelUpdateFailed": "تعذّر تحديث النموذج الأساسي للنماذج المحددة",
+            "skipMetadataRefreshUpdating": "جارٍ تحديث خيار تخطّي تحديث البيانات الوصفية للنماذج ({count})...",
+            "skipMetadataRefreshSet": "تم تخطّي تحديث البيانات الوصفية للنماذج ({count})",
+            "skipMetadataRefreshCleared": "تم استئناف تحديث البيانات الوصفية للنماذج ({count})",
+            "skipMetadataRefreshPartial": "تم تحديث النماذج ({success})، وعدد الإخفاقات: {failed}",
+            "skipMetadataRefreshFailed": "تعذّر تحديث خيار تخطّي تحديث البيانات الوصفية للنماذج المحددة",
+            "bulkContentRatingUpdating": "جارٍ تحديث تصنيف المحتوى للنماذج ({count})...",
+            "bulkContentRatingSet": "تم تعيين تصنيف المحتوى إلى {level} للنماذج ({count})",
+            "bulkContentRatingPartial": "تم تعيين تصنيف المحتوى إلى {level} للنماذج ({success})، وعدد الإخفاقات: {failed}",
+            "bulkContentRatingFailed": "تعذّر تحديث تصنيف المحتوى للنماذج المحددة",
+            "bulkFavoriteUpdating": "جارٍ إضافة النماذج ({count}) إلى المفضلة...",
+            "bulkUnfavoriteUpdating": "جارٍ إزالة النماذج ({count}) من المفضلة...",
+            "bulkFavoritePartialAdded": "تمت إضافة النماذج ({success}) إلى المفضلة، وعدد الإخفاقات: {failed}",
+            "bulkFavoritePartialRemoved": "تمت إزالة النماذج ({success}) من المفضلة، وعدد الإخفاقات: {failed}",
+            "bulkFavoriteFailed": "تعذّر تحديث حالة المفضلة للنماذج المحددة",
+            "bulkUpdatesChecking": "جارٍ التحقق من تحديثات عناصر {type} المحددة...",
+            "bulkUpdatesSuccess": "توجد تحديثات لعناصر {type} المحددة: {count}",
+            "bulkUpdatesNone": "لم يتم العثور على تحديثات لعناصر {type} المحددة",
+            "bulkUpdatesMissing": "عناصر {type} المحددة غير مرتبطة بتحديثات CivitAI",
+            "bulkUpdatesPartialMissing": "تم تخطّي عناصر {type} المحددة بلا روابط CivitAI: {missing}",
+            "bulkUpdatesFailed": "تعذّر التحقق من تحديثات عناصر {type} المحددة: {message}",
+            "invalidCharactersRemoved": "أُزيلت الأحرف غير الصالحة من اسم الملف",
+            "filenameCannotBeEmpty": "لا يمكن أن يكون اسم الملف فارغًا",
+            "renameFailed": "تعذّرت إعادة تسمية الملف: {message}",
+            "moveFailed": "تعذّر نقل النماذج: {message}",
+            "pleaseSelectRoot": "اختر مجلد الجذر لـ {type}",
+            "nameTooLong": "يقتصر اسم النموذج على 100 حرف",
+            "verificationAlreadyDone": "تم التحقق من هذه المجموعة بالفعل",
+            "verificationCompleteMismatch": "اكتمل التحقق. عدد الملفات ذات قيم التجزئة المختلفة: {count}",
+            "verificationCompleteSuccess": "اكتمل التحقق. تم تأكيد أن جميع الملفات نسخ مكررة.",
+            "verificationFailed": "تعذّر التحقق من قيم التجزئة: {message}",
+            "verificationAllAlreadyDone": "تم التحقق من جميع مجموعات النسخ المكررة بالفعل",
+            "verificationAllComplete": "تم التحقق من مجموعات النسخ المكررة ({groups}). تم تأكيد أن جميع الملفات نسخ مكررة.",
+            "verificationAllMismatch": "تم التحقق من مجموعات النسخ المكررة ({groups}). عدد الملفات ذات قيم التجزئة المختلفة: {count}",
+            "verificationAllFailed": "فشل التحقق من مجموعات النسخ المكررة ({count})",
+            "verificationAllCancelled": "أُوقف التحقق مبكرًا. تم التحقق من مجموعات النسخ المكررة ({count}).",
+            "noTagsToAdd": "لا توجد وسوم للإضافة",
+            "bulkTagsUpdating": "جارٍ تحديث وسوم النماذج ({count})...",
+            "tagsAddedSuccessfully": "تمت إضافة الوسوم ({tagCount}) إلى عناصر {type} ({count}) بنجاح",
+            "tagsReplacedSuccessfully": "تم استبدال وسوم عناصر {type} ({count}) بنجاح. عدد الوسوم الجديدة: {tagCount}",
+            "tagsAddFailed": "تعذّرت إضافة الوسوم إلى النماذج ({count})",
+            "tagsReplaceFailed": "تعذّر استبدال وسوم النماذج ({count})",
+            "bulkTagsAddFailed": "تعذّرت إضافة الوسوم إلى النماذج",
+            "bulkTagsReplaceFailed": "تعذّر استبدال وسوم النماذج"
+        },
+        "search": {
+            "atLeastOneOption": "يجب تحديد خيار بحث واحد على الأقل"
+        },
+        "settings": {
+            "loraRootsFailed": "تعذّر تحميل مجلدات الجذر لنماذج LoRA: {message}",
+            "checkpointRootsFailed": "تعذّر تحميل مجلدات الجذر لنماذج Checkpoint: {message}",
+            "unetRootsFailed": "تعذّر تحميل مجلدات الجذر لنماذج Diffusion Model: {message}",
+            "embeddingRootsFailed": "تعذّر تحميل مجلدات الجذر لنماذج Embedding: {message}",
+            "otherRootsFailed": "تعذّر تحميل مجلدات الجذر للنماذج الأخرى: {message}",
+            "mappingsUpdated": "تم تحديث ربط مسارات النماذج الأساسية ({count})",
+            "mappingsCleared": "تم مسح ربط مسارات النماذج الأساسية",
+            "mappingSaveFailed": "تعذّر حفظ ربط النماذج الأساسية: {message}",
+            "downloadTemplatesUpdated": "تم تحديث قوالب مسارات التنزيل",
+            "downloadTemplatesFailed": "تعذّر حفظ قوالب مسارات التنزيل: {message}",
+            "filenameTemplatesUpdated": "تم تحديث قوالب أسماء الملفات",
+            "filenameTemplatesFailed": "تعذّر حفظ قوالب أسماء الملفات: {message}",
+            "recipesPathUpdated": "تم تحديث مسار تخزين الوصفات",
+            "recipesPathSaveFailed": "تعذّر تحديث مسار تخزين الوصفات: {message}",
+            "settingsUpdated": "تم تحديث الإعدادات: {setting}",
+            "compactModeToggled": "الوضع المضغوط: {state}",
+            "settingSaveFailed": "تعذّر حفظ الإعداد: {message}",
+            "displayDensitySet": "تم ضبط كثافة العرض على {density}",
+            "languageChangeFailed": "تعذّر تغيير اللغة: {message}",
+            "cacheCleared": "تم مسح ملفات ذاكرة التخزين المؤقت بنجاح. ستُعاد بناؤها عند الإجراء التالي.",
+            "cacheClearFailed": "تعذّر مسح ذاكرة التخزين المؤقت: {error}",
+            "cacheClearError": "حدث خطأ أثناء مسح ذاكرة التخزين المؤقت: {message}"
+        },
+        "filters": {
+            "applied": "{message}",
+            "cleared": "تم مسح المرشّحات",
+            "noCustomFilterToClear": "لا يوجد مرشّح مخصص لمسحه",
+            "noActiveFilters": "لا توجد مرشّحات نشطة للحفظ"
+        },
+        "presets": {
+            "created": "تم إنشاء الإعداد المسبق \"{name}\"",
+            "deleted": "تم حذف الإعداد المسبق \"{name}\"",
+            "applied": "تم تطبيق الإعداد المسبق \"{name}\"",
+            "overwritten": "تم استبدال الإعداد المسبق \"{name}\"",
+            "restored": "تمت استعادة الإعدادات المسبقة الافتراضية"
+        },
+        "error": {
+            "presetNameEmpty": "لا يمكن أن يكون اسم الإعداد المسبق فارغًا",
+            "presetNameTooLong": "يجب ألّا يتجاوز اسم الإعداد المسبق {max} حرفًا",
+            "presetNameInvalidChars": "يحتوي اسم الإعداد المسبق على أحرف غير صالحة",
+            "presetNameExists": "يوجد إعداد مسبق بهذا الاسم بالفعل",
+            "presetNotFound": "لم يتم العثور على الإعداد المسبق",
+            "invalidPreset": "بيانات الإعداد المسبق غير صالحة",
+            "deletePresetFailed": "تعذّر حذف الإعداد المسبق",
+            "applyPresetFailed": "تعذّر تطبيق الإعداد المسبق"
+        },
+        "downloads": {
+            "imagesCompleted": "اكتمل {action} صور الأمثلة",
+            "imagesFailed": "فشل {action} صور الأمثلة",
+            "loadError": "حدث خطأ أثناء جلب التنزيلات: {message}",
+            "downloadError": "خطأ في التنزيل: {message}",
+            "downloadStopped": "تم إلغاء التنزيل"
+        },
+        "import": {
+            "folderTreeFailed": "تعذّر تحميل شجرة المجلدات",
+            "folderTreeError": "حدث خطأ أثناء تحميل شجرة المجلدات",
+            "imagesImported": "تم استيراد صور الأمثلة بنجاح",
+            "imagesPartial": "تم استيراد الصور ({success})، وعدد الإخفاقات: {failed}",
+            "importFailed": "تعذّر استيراد صور الأمثلة: {message}"
+        },
+        "triggerWords": {
+            "loadFailed": "تعذّر تحميل كلمات التفعيل",
+            "tooLong": "يجب ألّا تتجاوز كلمة التفعيل 500 كلمة",
+            "tooMany": "الحد الأقصى المسموح به 100 كلمة تفعيل",
+            "alreadyExists": "كلمة التفعيل هذه موجودة بالفعل",
+            "updateSuccess": "تم تحديث كلمات التفعيل بنجاح",
+            "updateFailed": "تعذّر تحديث كلمات التفعيل",
+            "copyFailed": "تعذّر النسخ"
+        },
+        "undo": {
+            "action": "تراجع",
+            "deleted": "تم حذف {name}",
+            "deletedBulk": "تم حذف العناصر ({count})",
+            "expired": "انتهت مهلة التراجع. تم حذف العنصر نهائيًا.",
+            "failed": "تعذّر التراجع: {error}",
+            "restored": "تمت استعادة العنصر"
+        },
+        "virtual": {
+            "loadFailed": "تعذّر تحميل العناصر",
+            "loadMoreFailed": "تعذّر تحميل عناصر إضافية",
+            "loadPositionFailed": "تعذّر تحميل العناصر في هذا الموضع"
+        },
+        "bulk": {
+            "unableToSelectAll": "تعذّر تحديد جميع العناصر"
+        },
+        "duplicates": {
+            "findFailed": "تعذّر البحث عن النسخ المكررة: {message}",
+            "noDuplicatesFound": "لم يتم العثور على أي {type} مكررة",
+            "noItemsSelected": "لم يتم تحديد أي {type} للحذف",
+            "deleteError": "خطأ: {message}",
+            "deleteSuccess": "تم حذف {type}: {count} بنجاح",
+            "deleteFailed": "تعذّر حذف {type}: {message}",
+            "deletePartialFailed": "تعذّر حذف {type} المحددة ({failed}): {message}",
+            "cacheUpdateFailed": "تم حذف الملفات، لكن تعذّر تحديث ذاكرة تخزين المكتبة المؤقتة. شغّل \"إعادة بناء ذاكرة التخزين المؤقت\" لتحديث القائمة."
+        },
+        "controls": {
+            "reloadFailed": "تعذّر تحديث {pageType}: {message}",
+            "refreshFailed": "تعذّر {action} {pageType}: {message}",
+            "fetchMetadataFailed": "تعذّر جلب البيانات الوصفية: {message}",
+            "clearFilterFailed": "تعذّر مسح المرشّح المخصص: {message}"
+        },
+        "contextMenu": {
+            "contentRatingSet": "تم تعيين تصنيف المحتوى إلى {level}",
+            "contentRatingFailed": "تعذّر تعيين تصنيف المحتوى: {message}",
+            "relinkSuccess": "تمت إعادة ربط النموذج بـ CivitAI بنجاح",
+            "relinkFailed": "خطأ: {message}",
+            "linkHfSuccess": "تم ربط النموذج بمصدره بنجاح",
+            "linkHfFailed": "خطأ: {message}",
+            "linkCivArchSuccess": "تمت إعادة ربط النموذج عبر CivitArchive بنجاح",
+            "fetchMetadataFirst": "اجلب البيانات الوصفية من CivitAI أولًا",
+            "noCivitaiInfo": "لا تتوفر معلومات CivitAI",
+            "missingHash": "قيمة تجزئة النموذج غير متاحة",
+            "enrichNeedsSource": "اربط هذا النموذج بمصدر نموذج أولًا (ربط النموذج → ربط بمصدر النموذج)",
+            "enrichUnsupportedSource": "الإثراء بالذكاء الاصطناعي غير متاح لنماذج {source}"
+        },
+        "exampleImages": {
+            "pathUpdated": "تم تحديث مسار صور الأمثلة بنجاح",
+            "pathUpdateFailed": "تعذّر تحديث مسار صور الأمثلة: {message}",
+            "downloadInProgress": "التنزيل قيد التقدم بالفعل",
+            "enterLocationFirst": "أدخل موقع التنزيل أولًا",
+            "downloadStarted": "بدأ تنزيل صور الأمثلة",
+            "downloadStartFailed": "تعذّر بدء التنزيل: {error}",
+            "downloadPaused": "تم إيقاف التنزيل مؤقتًا",
+            "pauseFailed": "تعذّر إيقاف التنزيل مؤقتًا: {error}",
+            "downloadResumed": "تم استئناف التنزيل",
+            "resumeFailed": "تعذّر استئناف التنزيل: {error}",
+            "downloadStopped": "تم إلغاء التنزيل",
+            "stopFailed": "تعذّر إلغاء التنزيل: {error}",
+            "deleted": "تم حذف صورة المثال",
+            "deleteFailed": "تعذّر حذف صورة المثال",
+            "setPreviewFailed": "تعذّر تعيين صورة المعاينة"
+        },
+        "api": {
+            "fetchFailed": "تعذّر جلب عناصر {type}: {message}",
+            "reloadFailed": "تعذّر تحديث عناصر {type}: {message}",
+            "deleteSuccess": "تم حذف {type} بنجاح",
+            "deleteFailed": "تعذّر حذف {type}: {message}",
+            "excludeSuccess": "تم استبعاد {type} بنجاح",
+            "excludeFailed": "تعذّر استبعاد {type}: {message}",
+            "restoreSuccess": "تمت استعادة {type} بنجاح",
+            "restoreFailed": "تعذّرت استعادة {type}: {message}",
+            "fileNameUpdated": "تم تحديث اسم الملف بنجاح",
+            "fileRenameFailed": "تعذّرت إعادة تسمية الملف: {error}",
+            "previewUpdated": "تم تحديث المعاينة بنجاح",
+            "previewUploadFailed": "تعذّر رفع صورة المعاينة",
+            "previewDropInvalid": "نوع الملف غير مدعوم: {name}. أفلت صورة أو فيديو MP4 بدلًا من ذلك.",
+            "refreshComplete": "اكتمل {action}",
+            "refreshFailed": "تعذّر {action} عناصر {type}",
+            "metadataRefreshed": "تم تحديث البيانات الوصفية بنجاح",
+            "metadataRefreshFailed": "تعذّر تحديث البيانات الوصفية: {message}",
+            "hashCalculated": "تم حساب قيمة تجزئة SHA256 بنجاح",
+            "hashCalculationFailed": "تعذّر حساب قيمة التجزئة: {message}",
+            "metadataUpdateComplete": "اكتمل تحديث البيانات الوصفية",
+            "operationCancelled": "ألغى المستخدم العملية",
+            "operationCancelledPartial": "تم إلغاء العملية. العناصر المعالجة: {success}.",
+            "metadataFetchRateLimited": "أُوقف جلب البيانات الوصفية بسبب تقييد المعدل — تم تحديث {success} من أصل {total} وفشل {failed} وتم تخطّي {skipped}. أعد لاحقًا تشغيل \"جلب من Civitai\" لإعادة المحاولة للباقي.",
+            "metadataFetchFailed": "تعذّر جلب البيانات الوصفية: {message}",
+            "bulkMetadataCompleteAll": "تم تحديث جميع عناصر {type} ({count}) بنجاح",
+            "bulkMetadataCompletePartial": "تم تحديث عناصر {type}: {success} من أصل {total}",
+            "bulkMetadataCompleteNone": "تعذّر تحديث البيانات الوصفية لأي عناصر {type}",
+            "bulkMetadataFailureDetails": "التحديثات الفاشلة:\n{failures}",
+            "bulkMetadataFailed": "تعذّر تحديث البيانات الوصفية: {message}",
+            "moveNotSupported": "نقل عناصر {type} غير مدعوم",
+            "alreadyInFolder": "{type} موجود بالفعل في المجلد المحدد",
+            "moveInfo": "{message}",
+            "moveSuccess": "تم نقل {type} بنجاح",
+            "bulkMoveNotSupported": "نقل عناصر {type} غير مدعوم",
+            "allAlreadyInFolder": "جميع عناصر {type} المحددة موجودة بالفعل في المجلد الهدف",
+            "bulkMovePartial": "تم نقل عناصر {type}: {successCount} وعدد الإخفاقات: {failureCount}",
+            "bulkMoveFailures": "عمليات النقل الفاشلة:\n{failures}",
+            "bulkMoveSuccess": "تم نقل عناصر {type}: {successCount} بنجاح",
+            "exampleImagesDownloadSuccess": "تم تنزيل صور الأمثلة بنجاح!",
+            "exampleImagesDownloadFailed": "تعذّر تنزيل صور الأمثلة: {message}",
+            "moveFailed": "تعذّر نقل العنصر: {message}",
+            "copiedToClipboard": "تم النسخ إلى الحافظة",
+            "downloadStarted": "بدأ التنزيل",
+            "refreshCompleteScoped": "تم فحص {scope}: تمت إضافة {added} وإزالة {removed}",
+            "refreshKeptUnreachable": "تم الإبقاء على النماذج ({count}): المسارات {paths} غير قابلة للوصول",
+            "scanRootUnreachable": "{scope} غير قابل للوصول حاليًا. لم يتم تغيير أي شيء."
+        },
+        "agent": {
+            "llmNotConfigured": "لم يتم ضبط مزوّد الذكاء الاصطناعي. فعّله من الإعدادات → مزوّد الذكاء الاصطناعي.",
+            "enrichStarted": "جارٍ إثراء البيانات الوصفية بالذكاء الاصطناعي...",
+            "enrichComplete": "اكتمل إثراء البيانات الوصفية: {{summary}}",
+            "enrichFailed": "تعذّر إثراء البيانات الوصفية: {{error}}"
+        }
+    },
+    "doctor": {
+        "kicker": "تشخيص النظام",
+        "title": "التشخيص",
+        "buttonTitle": "تشغيل التشخيص والإصلاحات الشائعة",
+        "loading": "جارٍ التحقق من البيئة...",
+        "footer": "صدّر حزمة التشخيص إذا استمرت المشكلة بعد الإصلاح.",
+        "summary": {
+            "idle": "شغّل فحصًا صحيًا للإعدادات وسلامة ذاكرة التخزين المؤقت واتساق الواجهة.",
+            "ok": "لم يتم العثور على مشكلات نشطة في البيئة الحالية.",
+            "warning": "عدد المشكلات المرصودة: {count}. يمكن إصلاح معظمها مباشرة من هذه اللوحة.",
+            "error": "عدد المشكلات التي تحتاج إلى انتباه قبل أن يصبح التطبيق سليمًا تمامًا: {count}"
+        },
+        "status": {
+            "ok": "سليم",
+            "warning": "يحتاج إلى انتباه",
+            "error": "يتطلب إجراءً"
+        },
+        "issues": {
+            "civitai_api_key": {
+                "title": "مفتاح CivitAI API"
+            },
+            "cache_health": {
+                "title": "سلامة ذاكرة التخزين المؤقت للنماذج"
+            },
+            "filename_conflicts": {
+                "title": "تعارضات أسماء الملفات المكررة"
+            },
+            "sidecar_mirror_orphans": {
+                "title": "الملفات المرافقة المركزية"
+            },
+            "ui_version": {
+                "title": "إصدار الواجهة"
+            }
+        },
+        "actions": {
+            "runAgain": "تشغيل مرة أخرى",
+            "exportBundle": "تصدير الحزمة",
+            "open-settings": "فتح الإعدادات",
+            "open-settings-syntax-format": "التبديل إلى صيغة المسار الكامل",
+            "repair-cache": "إعادة بناء ذاكرة التخزين المؤقت",
+            "resolve-filename-conflicts": "حل التعارضات",
+            "reload-page": "تحديث الواجهة"
+        },
+        "labels": {
+            "conflicts": "التعارضات",
+            "version": "الإصدار"
+        },
+        "toast": {
+            "loadFailed": "فشل تحميل بيانات التشخيص: {message}",
+            "repairSuccess": "اكتملت إعادة بناء ذاكرة التخزين المؤقت.",
+            "repairFailed": "فشلت إعادة بناء ذاكرة التخزين المؤقت: {message}",
+            "exportSuccess": "تم تصدير حزمة التشخيص.",
+            "exportFailed": "فشل تصدير حزمة التشخيص: {message}",
+            "conflictsResolved": "تم حل تعارضات أسماء الملفات: {count}.",
+            "conflictsResolveFailed": "فشل حل تعارضات أسماء الملفات: {message}"
+        }
+    },
+    "conflictConfirm": {
+        "title": "حل تعارضات أسماء الملفات",
+        "message": "إعادة التسمية بإلحاق قيمة تجزئة من 4 أحرف باسم كل ملف مكرر.",
+        "note": "تعيد هذه العملية تسمية الملفات على القرص. قد تحتاج مراجع النماذج في Workflows الحالية إلى تحديث إذا كنت تستخدم صيغة A1111.",
+        "detail": "مثال: <code>filename_v1.2</code> → <code>filename_v1.2-ab3c</code>",
+        "impact": "ستتم إعادة تسمية الملفات (<strong>{count}</strong>) في مجموعات النسخ المكررة (<strong>{groups}</strong>).",
+        "confirm": "إعادة تسمية الملفات",
+        "cancel": "إلغاء"
+    },
+    "banners": {
+        "versionMismatch": {
+            "title": "تم رصد تحديث للتطبيق",
+            "content": "يعمل متصفحك بإصدار قديم من LoRA Manager ({storedVersion}). تم تحديث الخادم إلى الإصدار {currentVersion}. يُرجى تحديث الصفحة لضمان عمل الميزات بشكل صحيح.",
+            "refreshNow": "تحديث الآن",
+            "refreshingIn": "التحديث خلال",
+            "seconds": "ثانية"
+        },
+        "communitySupport": {
+            "title": "حافظ على ازدهار LoRA Manager بدعمك ❤️",
+            "content": "LoRA Manager مشروع شغف يطوّره مطور واحد بدوام كامل. يساعد دعمك على Ko-fi في تغطية تكاليف التطوير، ويُبقي التحديثات الجديدة متواصلة، ويفتح مفتاح ترخيص لـ LM CivitAI Extension كهدية شكر. كل مساهمة تُحدث فرقًا حقيقيًا.",
+            "supportCta": "ادعم عبر Ko-fi",
+            "learnMore": "دليل LM CivitAI Extension"
+        },
+        "cacheHealth": {
+            "corrupted": {
+                "title": "تم رصد تلف في ذاكرة التخزين المؤقت"
+            },
+            "degraded": {
+                "title": "تم رصد مشكلات في ذاكرة التخزين المؤقت"
+            },
+            "content": "عدد إدخالات ذاكرة التخزين المؤقت غير الصالحة: {invalid} من أصل {total} ({rate}). قد يؤدي ذلك إلى نماذج مفقودة أو أخطاء، ويُنصح بإعادة بناء ذاكرة التخزين المؤقت.",
+            "rebuildCache": "إعادة بناء ذاكرة التخزين المؤقت",
+            "dismiss": "تجاهل",
+            "rebuilding": "جارٍ إعادة بناء ذاكرة التخزين المؤقت...",
+            "rebuildFailed": "فشلت إعادة بناء ذاكرة التخزين المؤقت: {error}",
+            "retry": "إعادة المحاولة"
+        },
+        "otherModels": {
+            "title": "إدارة النماذج الأخرى متاحة",
+            "content": "افحص النماذج الأخرى وأدِرها ونزّلها من CivitAI من صفحة مخصّصة واحدة: VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet.",
+            "enable": "تفعيل النماذج الأخرى",
+            "openSettings": "فتح الإعدادات"
+        },
+        "bulkFetchPrompt": {
+            "title": "أحيِ مكتبتك",
+            "content": "وجد الفحص الأول النماذج التالية بلا بيانات وصفية: {count}. اجلب معلوماتها من CivitAI للحصول على صور المعاينة والأوصاف وكلمات التفعيل.",
+            "fetch": "جلب البيانات الوصفية",
+            "later": "ربما لاحقًا"
+        },
+        "pager": {
+            "previous": "الرسالة السابقة",
+            "next": "الرسالة التالية",
+            "position": "الرسالة {current} من {total}"
+        }
+    }
+}
