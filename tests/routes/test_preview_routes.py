@@ -334,6 +334,23 @@ def test_is_preview_path_allowed_rejects_prefix_without_separator(tmp_path):
         f"Path in '{sibling_root}' should NOT be allowed when root is '{library_root}'"
 
 
+def test_is_preview_path_allowed_accepts_files_under_filesystem_root(tmp_path):
+    """A library at a filesystem root (``D:\\`` on Windows) must serve previews.
+
+    The root string already ends with a separator, so the containment check
+    must not append a second one.
+    """
+    preview_file = tmp_path / "model.preview.jpeg"
+    preview_file.write_bytes(b"preview")
+
+    filesystem_root = Path(tmp_path.anchor)
+    config = Config()
+    config._preview_root_paths = {filesystem_root}
+
+    assert config.is_preview_path_allowed(str(preview_file)), \
+        f"Path '{preview_file}' should be allowed when root is '{filesystem_root}'"
+
+
 async def test_preview_handler_serves_from_deep_symlink(tmp_path):
     """Test that previews under deep symlinks are served correctly."""
     library_root = tmp_path / "library"
