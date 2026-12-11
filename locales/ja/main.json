@@ -334,7 +334,9 @@
       "editGroup": "グループを編集",
       "editGroupTags": "グループタグを編集",
       "noTags": "このグループにタグはありません",
-      "noTriggerWords": "トリガーワードが検出されませんでした"
+      "noTriggerWords": "トリガーワードが検出されませんでした",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "カスタムアクセントカラー",

@@ -52,6 +52,7 @@ from ...services.llm_service import (
     get_all_provider_models,
     get_provider_model_ids,
 )
+from ...services.trigger_translation_service import TriggerTranslationService
 from ...services.cache_health_monitor import CacheHealthMonitor, CacheHealthStatus
 from ...services.use_cases.sidecar_migration_use_case import SidecarMigrationUseCase
 from ...services.websocket_progress_callback import WebSocketBroadcastCallback
@@ -5385,6 +5386,60 @@ class SidecarMigrationHandler:
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
 
+class TriggerTranslationHandler:
+    """Translate trigger words shown on the canvas."""
+
+    def __init__(
+        self,
+        translation_service_factory: Callable[[], TriggerTranslationService] = TriggerTranslationService,
+    ) -> None:
+        self._translation_service_factory = translation_service_factory
+
+    async def translate_trigger_words(self, request: web.Request) -> web.Response:
+        try:
+            payload = await request.json()
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return web.json_response(
+                {"success": False, "error": "Invalid JSON request body"},
+                status=400,
+            )
+
+        text = payload.get("text") if isinstance(payload, dict) else None
+        texts = payload.get("texts") if isinstance(payload, dict) else None
+        target_language = payload.get("target_language") if isinstance(payload, dict) else None
+        if isinstance(texts, list):
+            request_texts = [
+                item.strip() if isinstance(item, str) else ""
+                for item in texts
+            ]
+        elif isinstance(text, str):
+            request_texts = [text.strip()]
+        else:
+            request_texts = []
+        if not any(request_texts):
+            return web.json_response(
+                {"success": False, "error": "text or texts is required"},
+                status=400,
+            )
+
+        try:
+            result = await self._translation_service_factory().translate_many(
+                request_texts,
+                target_language if isinstance(target_language, str) else "",
+            )
+        except Exception as exc:
+            logger.warning("Trigger-word translation failed: %s", exc)
+            return web.json_response(
+                {"success": False, "error": str(exc)},
+                status=502,
+            )
+
+        response = {"success": True, **result}
+        if len(request_texts) == 1:
+            response["translation"] = response["translations"][0]
+        return web.json_response(response)
+
+
 class MiscHandlerSet:
     """Aggregate handlers into a lookup compatible with the registrar."""
 
@@ -5412,6 +5467,7 @@ class MiscHandlerSet:
         agent_handler: Any = None,
         download_routing: Any = None,
         sidecar_migration: Any = None,
+        trigger_translation: Any = None,
         first_run: Any = None,
     ) -> None:
         self.health = health
@@ -5435,6 +5491,7 @@ class MiscHandlerSet:
         self.agent_handler = agent_handler
         self.download_routing = download_routing
         self.sidecar_migration = sidecar_migration
+        self.trigger_translation = trigger_translation
         self.first_run = first_run
 
     def to_route_mapping(
@@ -5454,6 +5511,7 @@ class MiscHandlerSet:
             "get_priority_tags": self.settings.get_priority_tags,
             "get_llm_models": self.settings.get_llm_models,
             "get_provider_models": self.settings.get_provider_models,
+            "translate_trigger_words": self.trigger_translation.translate_trigger_words,
             "update_usage_stats": self.usage_stats.update_usage_stats,
             "get_usage_stats": self.usage_stats.get_usage_stats,
             "update_lora_code": self.lora_code.update_lora_code,

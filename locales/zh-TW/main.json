@@ -334,7 +334,9 @@
       "editGroup": "編輯群組",
       "editGroupTags": "編輯群組標籤",
       "noTags": "此群組中沒有標籤",
-      "noTriggerWords": "未偵測到觸發詞"
+      "noTriggerWords": "未偵測到觸發詞",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "自訂強調色",

@@ -1,12 +1,88 @@
 import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
 import { forwardMiddleMouseToCanvas, forwardWheelToCanvas } from "./utils.js";
 import { copyToClipboard } from "./loras_widget_utils.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
-import { t } from "./i18n.js";
+import { getLocale, t } from "./i18n.js";
 import { getUiScale } from "./ui_mode.js";
 
 const MIN_HEIGHT = 150;
 const GROUP_EDITOR_ID = "lm-trigger-group-editor";
+
+function getTranslationTarget(text) {
+  const locale = getLocale();
+  if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(text)) {
+    return "en";
+  }
+  if (locale === "zh-TW") {
+    return "zh-TW";
+  }
+  if (locale.startsWith("en")) {
+    return "zh-CN";
+  }
+  return locale;
+}
+
+function collectTranslationTargets(tags) {
+  const targets = [];
+  (tags || []).forEach((tag, index) => {
+    if (isGroupTag(tag)) {
+      tag.items.forEach((item, itemIndex) => {
+        const itemText = typeof item?.text === "string" ? item.text.trim() : "";
+        if (itemText) {
+          targets.push({ kind: "item", index, itemIndex, text: itemText });
+        }
+      });
+      return;
+    }
+    const text = typeof tag?.text === "string" ? tag.text.trim() : "";
+    if (text) {
+      targets.push({ kind: "tag", index, text });
+    }
+  });
+  return targets;
+}
+
+function applyTranslations(tags, targets, translations) {
+  const nextTags = tags.map(cloneTagData);
+  targets.forEach((target, targetIndex) => {
+    const translation = translations[targetIndex];
+    if (typeof translation !== "string" || !translation.trim()) {
+      return;
+    }
+    const value = target.kind === "item"
+      ? nextTags[target.index]?.items?.[target.itemIndex]
+      : nextTags[target.index];
+    if (value) {
+      value.translation = translation.trim();
+    }
+  });
+  return nextTags;
+}
+
+function clearTranslations(tags) {
+  return (tags || []).map((tag) => {
+    const nextTag = cloneTagData(tag);
+    delete nextTag.translation;
+    if (Array.isArray(nextTag.items)) {
+      nextTag.items = nextTag.items.map((item) => {
+        const nextItem = { ...item };
+        delete nextItem.translation;
+        return nextItem;
+      });
+    }
+    return nextTag;
+  });
+}
+
+function showTranslationError(error) {
+  app?.extensionManager?.toast?.add?.({
+    severity: "error",
+    summary: t("tagsWidget.translationFailed", "Translation failed"),
+    detail: String(error?.message || error),
+    life: 6000,
+  });
+}
 
 function isGroupTag(tagData) {
   return Array.isArray(tagData?.items);
@@ -249,6 +325,7 @@ function updateWidgetValue(widget, updater) {
 
 function createTagElement({
   text,
+  translation,
   active,
   highlighted,
   group = false,
@@ -258,18 +335,19 @@ function createTagElement({
 }) {
   const tagEl = document.createElement("div");
   tagEl.className = "comfy-tag";
+  const hasTranslation = typeof translation === "string" && translation.trim();
 
   const baseStyles = {
     padding: `${roundScaled(group ? 5 : 3, styleScale)}px ${roundScaled(group ? 8 : 10, styleScale)}px`,
     borderRadius: `${roundScaled(6, styleScale)}px`,
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    whiteSpace: hasTranslation ? "normal" : "nowrap",
     fontSize: `${roundScaled(group ? 12 : 13, styleScale)}px`,
     cursor: "pointer",
     transition: "all 0.2s ease",
     display: "inline-flex",
-    alignItems: "center",
+    flexDirection: hasTranslation ? "column" : "row",
+    alignItems: hasTranslation ? "stretch" : "center",
     gap: `${roundScaled(6, styleScale)}px`,
     margin: "1px",
     userSelect: "none",
@@ -279,10 +357,10 @@ function createTagElement({
     minHeight: `${roundScaled(group ? 26 : 22, styleScale)}px`,
     boxSizing: "border-box",
     width: "fit-content",
-    maxWidth: `${roundScaled(group ? 260 : 200, styleScale)}px`,
+    maxWidth: `${roundScaled(group ? (hasTranslation ? 360 : 260) : (hasTranslation ? 280 : 200), styleScale)}px`,
     lineHeight: `${roundScaled(16, styleScale)}px`,
     verticalAlign: "middle",
-    textAlign: "center",
+    textAlign: hasTranslation ? "left" : "center",
   };
 
   Object.assign(tagEl.style, baseStyles);
@@ -302,6 +380,19 @@ function createTagElement({
   tagEl.dataset.mixed = mixed ? "true" : "false";
   tagEl.dataset.group = group ? "true" : "false";
 
+  const sourceEl = document.createElement("span");
+  sourceEl.className = "comfy-tag-source";
+  Object.assign(sourceEl.style, {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: `${roundScaled(6, styleScale)}px`,
+    width: hasTranslation ? "100%" : "auto",
+    minWidth: "0",
+    maxWidth: "100%",
+  });
+  tagEl.__lmSourceElement = sourceEl;
+  tagEl.appendChild(sourceEl);
+
   if (text) {
     const textSpan = document.createElement("span");
     textSpan.className = "comfy-tag-text";
@@ -319,7 +410,25 @@ function createTagElement({
           ? `${roundScaled(170, styleScale)}px`
           : "inherit",
     });
-    tagEl.appendChild(textSpan);
+    sourceEl.appendChild(textSpan);
+  }
+
+  if (hasTranslation) {
+    const translationEl = document.createElement("span");
+    translationEl.className = "comfy-tag-translation";
+    translationEl.textContent = translation.trim();
+    Object.assign(translationEl.style, {
+      display: "block",
+      width: "100%",
+      paddingTop: `${roundScaled(4, styleScale)}px`,
+      borderTop: "1px dashed color-mix(in srgb, currentColor 32%, transparent)",
+      fontStyle: "normal",
+      fontSize: `${roundScaled(group ? 11 : 12, styleScale)}px`,
+      lineHeight: `${roundScaled(15, styleScale)}px`,
+      whiteSpace: "normal",
+      overflowWrap: "anywhere",
+    });
+    tagEl.appendChild(translationEl);
   }
 
   return tagEl;
@@ -480,6 +589,7 @@ function renderGroupEditor(widget, tagData, index) {
   tagData.items.forEach((item, itemIndex) => {
     const childEl = createTagElement({
       text: item.text,
+      translation: item.translation,
       active: item.active,
       highlighted: item.highlighted,
       group: false,
@@ -636,11 +746,12 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   const hostBridge = options?.hostBridge ?? null;
   const container = document.createElement("div");
   container.className = "lm-widget-root comfy-tags-container";
+  const viewport = document.createElement("div");
+  viewport.className = "lm-trigger-tags-viewport";
 
   const { allowStrengthAdjustment = true } = options;
 
   forwardMiddleMouseToCanvas(container);
-  forwardWheelToCanvas(container);
 
   // Vue render mode: ComfyUI's TransformPane uses a capture-phase wheel handler
   // (TransformPane @wheel.capture) that checks wheelCapturedByFocusedElement.
@@ -666,10 +777,21 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   installTagWheelCaptureHook();
 
   Object.assign(container.style, {
+    position: "relative",
+    display: "block",
+    padding: "0",
+    width: "100%",
+    height: "100%",
+    boxSizing: "border-box",
+    overflow: "hidden",
+    outline: "none",
+  });
+
+  Object.assign(viewport.style, {
     display: "flex",
     flexWrap: "wrap",
     gap: "6px",
-    padding: "6px",
+    padding: "6px 6px 38px",
     borderRadius: "6px",
     width: "100%",
     height: "100%",
@@ -679,6 +801,8 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     alignContent: "flex-start",
     outline: "none",
   });
+  container.appendChild(viewport);
+  forwardWheelToCanvas(viewport);
 
   // Set a fixed minimum height so the node has a reasonable starting size.
   // Adding or removing tags does NOT change the node size — the container
@@ -690,6 +814,66 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     container.classList.add("lm-vue-node");
   }
 
+  let translationsVisible = false;
+  const translationButton = document.createElement("button");
+  translationButton.type = "button";
+  translationButton.className = "lm-trigger-translate-button";
+  translationButton.textContent = "译";
+  translationButton.title = t("tagsWidget.translate", "Translate trigger words");
+  translationButton.setAttribute("aria-label", translationButton.title);
+  translationButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  translationButton.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (translationsVisible) {
+      translationsVisible = false;
+      translationButton.classList.remove("is-active");
+      widget.value = clearTranslations(widget.value);
+      return;
+    }
+
+    const targets = collectTranslationTargets(widget.value);
+    const text = targets.map((target) => target.text).join(", ");
+    if (!targets.length || translationButton.disabled) {
+      return;
+    }
+
+    translationButton.disabled = true;
+    translationButton.classList.add("is-loading");
+    translationButton.textContent = "…";
+    try {
+      const response = await api.fetchApi("/lm/translate-trigger-words", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          texts: targets.map((target) => target.text),
+          target_language: getTranslationTarget(text),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      if (!Array.isArray(data.translations) || data.translations.length !== targets.length) {
+        throw new Error("Translation response did not match the trigger words");
+      }
+      widget.value = applyTranslations(widget.value, targets, data.translations);
+      translationsVisible = true;
+      translationButton.classList.add("is-active");
+    } catch (error) {
+      showTranslationError(error);
+    } finally {
+      translationButton.disabled = false;
+      translationButton.classList.remove("is-loading");
+      translationButton.textContent = "译";
+    }
+  });
+  container.appendChild(translationButton);
+
   // A promoted host reads the value the frontend stores for the subgraph input
   // instead of the node definition's default.
   const initialTagsData = hostBridge
@@ -697,9 +881,10 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     : opts?.defaultVal || [];
 
   function renderSimpleTag(tagData, index, widget, showStrengthInfo) {
-    const { text, active, highlighted, strength } = tagData;
+    const { text, translation, active, highlighted, strength } = tagData;
     const tagEl = createTagElement({
       text,
+      translation,
       active,
       highlighted,
       group: false,
@@ -708,7 +893,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
 
     const strengthBadge = showStrengthInfo ? createStrengthBadge() : null;
     if (strengthBadge) {
-      tagEl.appendChild(strengthBadge);
+      tagEl.__lmSourceElement.appendChild(strengthBadge);
     }
     updateStrengthDisplay(tagEl, strength, text, showStrengthInfo);
 
@@ -784,12 +969,12 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       if (groupState.hasInactiveChildren) {
         countBadge.classList.add("lm-trigger-count-badge--edited");
       }
-      groupChip.appendChild(countBadge);
+      groupChip.__lmSourceElement.appendChild(countBadge);
     }
 
     if (showStrengthInfo) {
       const strengthBadge = createStrengthBadge();
-      groupChip.appendChild(strengthBadge);
+      groupChip.__lmSourceElement.appendChild(strengthBadge);
       updateStrengthDisplay(groupChip, tagData.strength, tagData.text, showStrengthInfo);
     } else {
       const activePreview = tagData.items
@@ -828,7 +1013,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       };
 
       editButton.addEventListener("click", openEditor);
-      groupChip.appendChild(editButton);
+      groupChip.__lmSourceElement.appendChild(editButton);
     }
 
     groupChip.addEventListener("contextmenu", (e) => {
@@ -871,8 +1056,8 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   }
 
   const renderTags = (tagsData, widget) => {
-    while (container.firstChild) {
-      container.removeChild(container.firstChild);
+    while (viewport.firstChild) {
+      viewport.removeChild(viewport.firstChild);
     }
 
     const existingMenu = document.querySelector('.lm-lora-context-menu');
@@ -883,13 +1068,24 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     const normalizedTags = Array.isArray(tagsData) ? tagsData : [];
     const showStrengthInfo = widget.allowStrengthAdjustment ?? allowStrengthAdjustment;
     const groupAnchors = new Map();
+    const hasTranslations = normalizedTags.some(
+      (tag) => (
+        (!isGroupTag(tag) && tag?.translation) ||
+        tag?.items?.some((item) => item?.translation)
+      )
+    );
+    if (!hasTranslations) {
+      translationsVisible = false;
+      translationButton.classList.remove("is-active");
+    }
+    translationButton.disabled = normalizedTags.length === 0;
 
     if (normalizedTags.length === 0) {
       closeGroupEditor(widget);
       const emptyMessage = document.createElement("div");
       emptyMessage.className = "lm-tags-empty";
       emptyMessage.textContent = t("tagsWidget.noTriggerWords", "No trigger words detected");
-      container.appendChild(emptyMessage);
+      viewport.appendChild(emptyMessage);
       return;
     }
 
@@ -897,7 +1093,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       const tagEl = isGroupTag(tagData)
         ? renderGroupTag(tagData, index, widget, showStrengthInfo)
         : renderSimpleTag(tagData, index, widget, showStrengthInfo);
-      container.appendChild(tagEl);
+      viewport.appendChild(tagEl);
       if (isGroupTag(tagData)) {
         groupAnchors.set(index, tagEl);
       }
@@ -942,7 +1138,16 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
 
   widget.value = initialTagsData;
   widget.callback = callback;
-  widget.serializeValue = () => widgetValue;
+  widget.serializeValue = () => clearTranslations(widgetValue).map((tag) => {
+    const { highlighted: _highlighted, ...serializableTag } = tag;
+    if (Array.isArray(tag.items)) {
+      return {
+        ...serializableTag,
+        items: tag.items.map(({ highlighted: _itemHighlighted, ...item }) => item),
+      };
+    }
+    return serializableTag;
+  });
   widget.splitTopLevelCommas = splitTopLevelCommas;
   widget.closeGroupEditor = () => closeGroupEditor(widget);
 

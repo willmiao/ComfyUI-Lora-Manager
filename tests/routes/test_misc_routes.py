@@ -27,6 +27,7 @@ from py.routes.handlers.misc_handlers import (
     ServiceRegistryAdapter,
     SettingsHandler,
     SidecarMigrationHandler,
+    TriggerTranslationHandler,
     _collect_comfyui_session_logs,
     _is_wsl,
     _wsl_to_windows_path,
@@ -3636,6 +3637,47 @@ async def test_sidecar_migration_handler_relocate_root_requires_old_root():
     assert use_case.calls == []
 
 
+@pytest.mark.asyncio
+async def test_trigger_translation_handler_returns_translation():
+    class TranslationService:
+        async def translate_many(self, texts, target_language):
+            assert texts == ["cat"]
+            assert target_language == "zh-CN"
+            return {
+                "translations": ["猫"],
+                "provider": "google",
+                "target_language": "zh-CN",
+            }
+
+    handler = TriggerTranslationHandler(lambda: TranslationService())
+    response = await handler.translate_trigger_words(
+        FakeRequest(  # pyright: ignore[reportArgumentType]
+            json_data={"text": "cat", "target_language": "zh-CN"}
+        )
+    )
+
+    assert response.status == 200
+    assert _json_payload(response) == {
+        "success": True,
+        "translation": "猫",
+        "translations": ["猫"],
+        "provider": "google",
+        "target_language": "zh-CN",
+    }
+
+
+@pytest.mark.asyncio
+async def test_trigger_translation_handler_requires_text():
+    handler = TriggerTranslationHandler(lambda: SimpleNamespace())
+
+    response = await handler.translate_trigger_words(
+        FakeRequest(json_data={})  # pyright: ignore[reportArgumentType]
+    )
+
+    assert response.status == 400
+    assert _json_payload(response)["error"] == "text or texts is required"
+
+
 # --- Global price alerts panel endpoint -------------------------------------
 
 
@@ -3667,6 +3709,7 @@ def _stub_misc_handler_set(**overrides) -> MiscHandlerSet:
         "agent_handler",
         "download_routing",
         "sidecar_migration",
+        "trigger_translation",
         "first_run",
     )
     handlers = {name: _AnyHandler() for name in names}

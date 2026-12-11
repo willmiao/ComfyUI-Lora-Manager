@@ -334,7 +334,9 @@
       "editGroup": "编辑分组",
       "editGroupTags": "编辑分组标签",
       "noTags": "此分组中没有标签",
-      "noTriggerWords": "未检测到触发词"
+      "noTriggerWords": "未检测到触发词",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "自定义强调色",

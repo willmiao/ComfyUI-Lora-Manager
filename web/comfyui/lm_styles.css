@@ -221,6 +221,49 @@
   contain: layout size;
 }
 
+.lm-trigger-translate-button {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  z-index: 2;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--lm-border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--lm-surface) 88%, transparent);
+  color: var(--lm-fg-muted);
+  box-shadow: var(--lm-shadow);
+  font: 600 12px/1 "Microsoft YaHei", "PingFang SC", sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.lm-trigger-translate-button:hover {
+  color: var(--lm-fg);
+  border-color: var(--lm-accent-soft);
+}
+
+.lm-trigger-translate-button:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 1px;
+}
+
+.lm-trigger-translate-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lm-trigger-translate-button.is-loading {
+  opacity: 0.8;
+}
+
+.lm-trigger-translate-button.is-active {
+  color: var(--lm-on-accent);
+  background: var(--lm-accent);
+  border-color: var(--lm-accent);
+}
+
 /* Empty-state copy. The font size must be explicit: in canvas mode these
    elements inherit ComfyUI's body size (16px) instead of the smaller widget
    size used by the Vue node renderer, which made the placeholder look bold

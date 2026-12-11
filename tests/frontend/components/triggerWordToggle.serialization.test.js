@@ -148,7 +148,7 @@ describe("TriggerWord Toggle serialization", () => {
     expect(node.tagWidget.value.map((tag) => tag.text)).toEqual(["A, B", "C, D"]);
   });
 
-  it("strips transient highlighted state from serialized tag values", async () => {
+  it("strips transient highlight and translation state from serialized tag values", async () => {
     const node = createNode({
       widgetsValues: [true, true, false, [], ""],
     });
@@ -156,15 +156,34 @@ describe("TriggerWord Toggle serialization", () => {
     await extensionState.current.nodeCreated(node);
 
     node.tagWidget.value = [
-      { text: "plain", active: true, highlighted: false, strength: null },
+      {
+        text: "plain",
+        active: true,
+        highlighted: false,
+        translation: "普通",
+        strength: null,
+      },
       {
         text: "group a, group b",
         active: true,
         highlighted: true,
+        translation: "分组译文",
         strength: null,
         items: [
-          { text: "group a", active: true, highlighted: true, strength: null },
-          { text: "group b", active: false, highlighted: false, strength: null },
+          {
+            text: "group a",
+            active: true,
+            highlighted: true,
+            translation: "组 A",
+            strength: null,
+          },
+          {
+            text: "group b",
+            active: false,
+            highlighted: false,
+            translation: "组 B",
+            strength: null,
+          },
         ],
       },
     ];

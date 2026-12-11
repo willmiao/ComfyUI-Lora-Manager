@@ -334,7 +334,9 @@
       "editGroup": "그룹 편집",
       "editGroupTags": "그룹 태그 편집",
       "noTags": "이 그룹에 태그가 없습니다",
-      "noTriggerWords": "트리거 단어가 감지되지 않았습니다"
+      "noTriggerWords": "트리거 단어가 감지되지 않았습니다",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "사용자 지정 강조 색상",

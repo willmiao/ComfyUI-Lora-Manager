@@ -334,7 +334,9 @@
       "editGroup": "Изменить группу",
       "editGroupTags": "Изменить теги группы",
       "noTags": "В этой группе нет тегов",
-      "noTriggerWords": "Триггерные слова не обнаружены"
+      "noTriggerWords": "Триггерные слова не обнаружены",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "Свой акцентный цвет",

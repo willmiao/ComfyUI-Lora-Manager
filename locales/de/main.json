@@ -334,7 +334,9 @@
       "editGroup": "Gruppe bearbeiten",
       "editGroupTags": "Gruppen-Tags bearbeiten",
       "noTags": "Keine Tags in dieser Gruppe",
-      "noTriggerWords": "Keine Trigger Words erkannt"
+      "noTriggerWords": "Keine Trigger Words erkannt",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "Benutzerdefinierte Akzentfarbe",

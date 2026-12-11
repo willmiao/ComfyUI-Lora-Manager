@@ -334,7 +334,9 @@
       "editGroup": "Edit Group",
       "editGroupTags": "Edit group tags",
       "noTags": "No tags in this group",
-      "noTriggerWords": "No trigger words detected"
+      "noTriggerWords": "No trigger words detected",
+      "translate": "Translate trigger words",
+      "translationFailed": "Translation failed"
     },
     "theme": {
       "customAccentAria": "Custom accent color",

@@ -334,7 +334,9 @@
       "editGroup": "Editar grupo",
       "editGroupTags": "Editar etiquetas del grupo",
       "noTags": "No hay etiquetas en este grupo",
-      "noTriggerWords": "No se detectaron palabras de activación"
+      "noTriggerWords": "No se detectaron palabras de activación",
+      "translate": "[TODO: Translate] Translate trigger words",
+      "translationFailed": "[TODO: Translate] Translation failed"
     },
     "theme": {
       "customAccentAria": "Color de acento personalizado",
