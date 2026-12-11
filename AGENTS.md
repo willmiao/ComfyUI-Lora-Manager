@@ -42,10 +42,10 @@ python standalone.py --port 8188
 pytest
 
 # Run specific test file
-pytest tests/test_recipes.py
+pytest tests/services/test_recipe_services.py
 
 # Run specific test function
-pytest tests/test_recipes.py::test_function_name
+pytest tests/services/test_recipe_services.py::test_save_recipe_video_stores_workflow_in_recipe_json
 
 # Run backend tests with coverage
 COVERAGE_FILE=coverage/backend/.coverage pytest \
