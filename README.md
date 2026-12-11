@@ -163,6 +163,7 @@ LoRA Manager has drawn inspiration from:
 - [ComfyUI-QwenImageLoraLoader](https://github.com/ussoewwin/ComfyUI-QwenImageLoraLoader) — experimental Nunchaku Qwen-Image LoRA support
 - [ComfyUI-SaveImageWithMetaData](https://github.com/nkchocoai/ComfyUI-SaveImageWithMetaData) — image metadata functionality
 - [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) — LoRA loader functionality
+- [ComfyUI-KikoTools](https://github.com/ComfyAssets/ComfyUI-KikoTools) — per-model recommended sampling settings, the idea behind Model Sampling Preset
 
 ## Community and support
 
