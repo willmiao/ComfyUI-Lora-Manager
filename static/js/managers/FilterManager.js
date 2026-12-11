@@ -934,6 +934,24 @@ export class FilterManager {
         }
     }
 
+    applyTemporaryBaseModelFilter(baseModels) {
+        this.filters = this.initializeFilters({
+            ...this.filters,
+            baseModel: [...baseModels],
+        });
+
+        const pageState = getCurrentPageState();
+        if (pageState) {
+            pageState.filters = this.cloneFilters();
+        }
+
+        this.updateTagSelections();
+        this.updateActiveFiltersCount();
+        if (this.filterButton) {
+            this.filterButton.classList.toggle('active', this.hasActiveFilters());
+        }
+    }
+
     async applyFilters(showToastNotification = true, isPresetApply = false) {
         const pageState = getCurrentPageState();
         const storageKey = `${this.currentPage}_filters`;

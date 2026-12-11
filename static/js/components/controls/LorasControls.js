@@ -68,6 +68,10 @@ export class LorasControls extends PageControls {
      * Check for custom filter parameters in session storage (e.g., from recipe page navigation)
      */
     checkCustomFilters() {
+        if (this.pageState.temporaryLaunch) {
+            return;
+        }
+
         const filterLoraHash = getSessionItem('recipe_to_lora_filterLoraHash');
         const filterLoraHashes = getSessionItem('recipe_to_lora_filterLoraHashes');
         const filterRecipeName = getSessionItem('filterRecipeName');

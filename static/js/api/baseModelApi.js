@@ -1940,6 +1940,10 @@ export class BaseModelApiClient {
     }
 
     _addModelSpecificParams(params, pageState) {
+        if (this.modelType === 'loras' && pageState.temporaryLaunch) {
+            return;
+        }
+
         // Check for View Local Versions filter (takes priority over recipe filters)
         if (this._isVlmActiveForPage()) {
             params.append('civitai_model_id', getSessionItem('vlm_model_id'));

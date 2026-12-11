@@ -133,6 +133,7 @@ export const state = {
             hasMore: true,
             sortBy: 'name',
             activeFolder: getStorageItem(`${MODEL_TYPES.LORA}_activeFolder`),
+            temporaryLaunch: null,
             activeLetterFilter: null,
             previewVersions: loraPreviewVersions,
             searchManager: null,

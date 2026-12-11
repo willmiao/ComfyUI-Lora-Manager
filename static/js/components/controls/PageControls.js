@@ -851,6 +851,10 @@ export class PageControls {
      * Check for View Local Versions filter in sessionStorage (page-type-scoped)
      */
     checkVlmFilter() {
+        if (this.pageState.temporaryLaunch) {
+            return;
+        }
+
         const vlmModelId = getSessionItem('vlm_model_id');
         const vlmPageType = getSessionItem('vlm_page_type');
         const sortSelect = document.getElementById('sortSelect');

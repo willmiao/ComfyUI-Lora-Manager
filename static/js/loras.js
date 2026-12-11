@@ -5,6 +5,7 @@ import { createPageControls } from './components/controls/index.js';
 import { confirmDelete, closeDeleteModal, confirmExclude, closeExcludeModal } from './utils/modalUtils.js';
 import { ModelDuplicatesManager } from './components/ModelDuplicatesManager.js';
 import { initActiveFiltersSync } from './utils/activeFiltersSync.js';
+import { applyTemporaryLoraLaunch } from './utils/temporaryLoraLaunch.js';
 
 export async function openLinkedLoraModel() {
     const params = new URLSearchParams(window.location.hash.slice(1));
@@ -72,6 +73,7 @@ export class LoraPageManager {
 export async function initializeLoraPage() {
     // Initialize core application
     await appCore.initialize();
+    applyTemporaryLoraLaunch();
 
     // Initialize page-specific functionality
     const loraPage = new LoraPageManager();

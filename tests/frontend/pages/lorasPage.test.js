@@ -13,6 +13,11 @@ const state = {};
 const duplicatesManagerMock = vi.fn();
 const fetchModelMetadataMock = vi.fn();
 const showModelModalMock = vi.fn();
+const applyTemporaryLoraLaunchMock = vi.fn();
+
+vi.mock('../../../static/js/utils/temporaryLoraLaunch.js', () => ({
+  applyTemporaryLoraLaunch: applyTemporaryLoraLaunchMock,
+}));
 
 vi.mock('../../../static/js/api/modelApiFactory.js', () => ({
   getModelApiClient: vi.fn(() => ({ fetchDetailsByName: fetchModelMetadataMock })),
@@ -112,6 +117,9 @@ describe('LoraPageManager', () => {
     const manager = await initializeLoraPage();
 
     expect(initializeAppMock).toHaveBeenCalledTimes(1);
+    expect(applyTemporaryLoraLaunchMock).toHaveBeenCalledTimes(1);
+    expect(applyTemporaryLoraLaunchMock.mock.invocationCallOrder[0])
+      .toBeLessThan(createPageControlsMock.mock.invocationCallOrder[0]);
     expect(manager).toBeInstanceOf(LoraPageManager);
     expect(updateCardsForBulkModeMock).toHaveBeenCalledWith(false);
     expect(window.modelDuplicatesManager).toBe(duplicatesManagerInstance);

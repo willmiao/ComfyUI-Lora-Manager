@@ -45,6 +45,7 @@ vi.mock('../../../static/js/managers/FilterPresetManager.js', () => ({
 
 import { FilterManager } from '../../../static/js/managers/FilterManager.js';
 import { i18n } from '../../../static/js/i18n/index.js';
+import { setStorageItem } from '../../../static/js/utils/storageHelpers.js';
 
 const BASE_MODELS = [
     { name: 'Illustrious', count: 19876 },
@@ -129,6 +130,23 @@ afterEach(() => {
     delete window.i18n;
     delete global.fetch;
     document.body.innerHTML = '';
+});
+
+describe('FilterManager temporary Base Model filters', () => {
+    it('updates the initial view without persisting the override', async () => {
+        const manager = await createManagerWithChips();
+        manager.filters.tags = { anime: 'include' };
+        setStorageItem.mockClear();
+
+        manager.applyTemporaryBaseModelFilter(['Pony', 'Illustrious']);
+
+        expect(manager.filters.baseModel).toEqual(['Pony', 'Illustrious']);
+        expect(manager.filters.tags).toEqual({ anime: 'include' });
+        expect(document.querySelector('[data-base-model="Pony"]').classList.contains('active')).toBe(true);
+        expect(document.querySelector('[data-base-model="Illustrious"]').classList.contains('active')).toBe(true);
+        expect(document.querySelector('[data-base-model="SD 1.5"]').classList.contains('active')).toBe(false);
+        expect(setStorageItem).not.toHaveBeenCalled();
+    });
 });
 
 describe('FilterManager chip counts', () => {
