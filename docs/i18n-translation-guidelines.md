@@ -467,6 +467,17 @@ predate this policy.
 > canonical (sorted) order. No `[TODO: Translate]` placeholder remains in the ComfyUI tree, and
 > `he`/`ar` need no entry because they have no ComfyUI catalogs.
 
+> **Status (2026-12, trigger-word gloss provider errors):** the gloss provider selector added
+> four error strings (`glossLlmNotConfigured`, `glossLlmUnavailable`,
+> `glossProviderUnavailable`, `glossRateLimited`) and the group editor added
+> `groupActiveCount`; all five shipped as `[TODO: Translate]` in the eight ComfyUI catalogs
+> and are now translated there, so the tree has no placeholder left (`he`/`ar` have no
+> ComfyUI catalogs). The error copy names the web-UI setting the user has to open, so it
+> reuses each locale's `settings.aiProvider.title` noun; `groupActiveCount` reuses each
+> locale's `loraManager.widget.activeCountOn` rendering verbatim (same `{active}/{total}`
+> fragment). Renderings in §2, "Trigger-word glosses". No `en` change, so
+> `sync_comfyui_locale_keys.py` stays satisfied.
+
 ---
 
 ## 1. Hard rules (do not violate)
@@ -1539,6 +1550,11 @@ strings live in the ComfyUI catalog (`locales/<lang>/main.json`) only; there is 
 | resolve again (popover retry button) | zh-CN 重新获取 · zh-TW 重新取得 · ja もう一度取得 · ko 다시 확인 · fr Rechercher à nouveau · de Erneut ermitteln · es Obtener de nuevo · ru Определить заново |
 | gloss target language (settings entry) | zh-CN 触发词含义的目标语言 · zh-TW 觸發詞含義的目標語言 · ja トリガーワードの意味の翻訳先言語 · ko 트리거 단어 의미 대상 언어 · fr Langue cible des significations des mots-clés · de Zielsprache für Trigger-Word-Bedeutungen · es Idioma de destino de los significados de activación · ru Целевой язык значений триггерных слов |
 | Trigger Gloss (settings group heading) | zh-CN 触发词含义 · zh-TW 觸發詞含義 · ja トリガーワードの意味 · ko 트리거 단어 의미 · fr Significations des mots-clés · de Trigger-Word-Bedeutungen · es Significados de palabras de activación · ru Значения триггерных слов |
+| AI Provider (the web-UI setting the error copy points at) | zh-CN AI 提供商 · zh-TW AI 提供者 · ja AI プロバイダー · ko AI 제공자 · fr fournisseur d'IA · de KI-Anbieter · es proveedor de IA · ru поставщик ИИ |
+| translation service (Google Translate or the AI provider) | zh-CN 翻译服务 · zh-TW 翻譯服務 · ja 翻訳サービス · ko 번역 서비스 · fr service de traduction · de Übersetzungsdienst · es servicio de traducción · ru сервис перевода |
+| rate limited (provider answered 429) | zh-CN 速率限制 · zh-TW 速率限制 · ja レート制限 · ko 속도 제한 · fr limite de débit · de Ratenlimit · es límite de solicitudes · ru лимит запросов |
+| proxy | zh-CN 代理 · zh-TW 代理 · ja プロキシ · ko 프록시 · fr proxy · de Proxy · es proxy · ru прокси |
+| group member count (`groupActiveCount`) | reuses each locale's `loraManager.widget.activeCountOn` rendering verbatim: zh-CN {active}/{total} 已启用 · zh-TW {active}/{total} 已啟用 · ja {active}/{total} 有効 · ko {active}/{total} 켜짐 · fr {active}/{total} activés · de {active}/{total} aktiv · es {active}/{total} activos · ru {active}/{total} включено |
 
 - `glossSource` is the bare label (Quelle / Origen / Source / ソース / 소스 / Источник / 来源 /
   來源) because the caller appends ASCII `: Google Translate · <target>`; **Google Translate**
@@ -1552,6 +1568,12 @@ strings live in the ComfyUI catalog (`locales/<lang>/main.json`) only; there is 
   trigger word" advice).
 - `glossUnavailableCount` is a fragment with `{count}` that is appended to the group summary and
   joined with ` / `; it is not a sentence (ja/ko put the count first, 件は意味なし / 개는 의미 없음).
+- The four provider-error strings are status sentences, not fragments: they keep the
+  imperative that tells the user what to do next (`Configurez` / `Konfigurieren Sie` /
+  `请…`), and the register follows each catalog (`Sie`, `vous`, `tú`, `请`).
+- `groupActiveCount` is the same `{active}/{total}` fragment as the LoRA row's
+  `widget.activeCountOn`, so the word for "on/enabled" must match that key exactly; only the
+  English source differs ("active" vs "on").
 - The settings entry's 14 option labels are language names rendered **in the UI language**
   (e.g. de Japanisch, zh 日语), not endonyms; only the label is translated — the stored values
   (`ui`, `zh-CN`, `ja`, …) and the list itself never change. "Follow ComfyUI language" keeps
