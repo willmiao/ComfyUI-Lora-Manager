@@ -452,6 +452,21 @@ predate this policy.
 > permisos / права / 権限 / 권한 / 权限 · 授權 / הרשאות for permissions. All 9 locales are
 > translated, so no `[TODO: Translate]` placeholder remains.
 
+> **Status (2026-12, trigger-word glosses):** the ComfyUI tag widget gained inline "meanings" —
+> short read-only translations of trigger words, fetched from Google Translate only while the
+> user shows them. This is the **ComfyUI catalog only** (`locales/<lang>/main.json`, the eight
+> locales described in `docs/comfyui-i18n.md`); the flat web-UI files are untouched. The feature
+> shipped 12 `loraManager.tagsWidget.*` keys (`glossClose`, `glossLoading`, `glossSameText`,
+> `glossShortUnavailable`, `glossSource`, `glossUnknown`, `glossUnavailable`,
+> `glossUnavailableCount`, `hideGloss`, `showGloss`, `viewGloss`, `retryGloss`) and the pass also
+> filled two holes it left in the host-read layer: the settings dialog entry
+> `loramanager_trigger_gloss_target_language` (name, tooltip, 14 language-option labels) and the
+> `settingsCategories."Trigger Gloss"` group heading had not been added to any catalog. Renderings
+> in §2, "Trigger-word glosses". `glossUnavailableCount` had been inserted after `glossUnknown`,
+> which made `locales/en/main.json` stale for `sync_comfyui_locale_keys.py`; the key is back in
+> canonical (sorted) order. No `[TODO: Translate]` placeholder remains in the ComfyUI tree, and
+> `he`/`ar` need no entry because they have no ComfyUI catalogs.
+
 ---
 
 ## 1. Hard rules (do not violate)
@@ -1506,6 +1521,41 @@ in each locale (zh-CN 步数/采样器/调度器, zh-TW 步數/取樣器/排程�
 - The status line under the header is a fragment, not a sentence (`customSaved` holds
   "this model's metadata" with the §5 metadata noun). `saving` is the button's busy label and
   keeps the ASCII `...` of `common.status.loading`.
+
+### Trigger-word glosses (ComfyUI tag widget)
+
+The ComfyUI tag widget can show a read-only "meaning" beside each trigger word: a short
+translation resolved through Google Translate for the configured target language. The value is
+displayed only — the trigger word, the workflow value and the generated prompt are never
+rewritten — and the whole toolbar is hidden when the effective target language is `en`. These
+strings live in the ComfyUI catalog (`locales/<lang>/main.json`) only; there is no web-UI copy.
+
+| Term | Rendering |
+|---|---|
+| trigger word (reused noun) | zh-CN 触发词 · zh-TW 觸發詞 · ja トリガーワード · ko 트리거 단어 · fr mot-clé · de Trigger Word · es palabra de activación · ru триггерное слово |
+| meaning (the gloss) | zh-CN 含义 · zh-TW 含義 · ja 意味 · ko 의미 · fr signification · de Bedeutung · es significado · ru значение |
+| show meanings / hide meanings (toolbar toggle) | zh-CN 显示含义 / 隐藏含义 · zh-TW 顯示含義 / 隱藏含義 · ja 意味を表示 / 意味を非表示 · ko 의미 표시 / 의미 숨기기 · fr Afficher les significations / Masquer les significations · de Bedeutungen anzeigen / Bedeutungen ausblenden · es Mostrar significados / Ocultar significados · ru Показать значения / Скрыть значения |
+| view meaning (context menu, one tag) | zh-CN 查看含义 · zh-TW 查看含義 · ja 意味を見る · ko 의미 보기 · fr Voir la signification · de Bedeutung anzeigen · es Ver significado · ru Просмотреть значение |
+| resolve again (popover retry button) | zh-CN 重新获取 · zh-TW 重新取得 · ja もう一度取得 · ko 다시 확인 · fr Rechercher à nouveau · de Erneut ermitteln · es Obtener de nuevo · ru Определить заново |
+| gloss target language (settings entry) | zh-CN 触发词含义的目标语言 · zh-TW 觸發詞含義的目標語言 · ja トリガーワードの意味の翻訳先言語 · ko 트리거 단어 의미 대상 언어 · fr Langue cible des significations des mots-clés · de Zielsprache für Trigger-Word-Bedeutungen · es Idioma de destino de los significados de activación · ru Целевой язык значений триггерных слов |
+| Trigger Gloss (settings group heading) | zh-CN 触发词含义 · zh-TW 觸發詞含義 · ja トリガーワードの意味 · ko 트리거 단어 의미 · fr Significations des mots-clés · de Trigger-Word-Bedeutungen · es Significados de palabras de activación · ru Значения триггерных слов |
+
+- `glossSource` is the bare label (Quelle / Origen / Source / ソース / 소스 / Источник / 来源 /
+  來源) because the caller appends ASCII `: Google Translate · <target>`; **Google Translate**
+  stays Latin (R3).
+- `glossLoading` (the busy label and the screen-reader status) keeps the ASCII `...` used by
+  every other loading string in this catalog, even though the English source still carries U+2026.
+- `glossSameText` ("same as the original trigger word") is shown when the provider returns the
+  source text unchanged; it must reuse each locale's trigger-word noun from the table above.
+- `glossShortUnavailable` is the inline chip fallback and must stay short; `glossUnavailable` /
+  `glossUnknown` are the popover sentences (no reliable meaning, plus the "model-specific
+  trigger word" advice).
+- `glossUnavailableCount` is a fragment with `{count}` that is appended to the group summary and
+  joined with ` / `; it is not a sentence (ja/ko put the count first, 件は意味なし / 개는 의미 없음).
+- The settings entry's 14 option labels are language names rendered **in the UI language**
+  (e.g. de Japanisch, zh 日语), not endonyms; only the label is translated — the stored values
+  (`ui`, `zh-CN`, `ja`, …) and the list itself never change. "Follow ComfyUI language" keeps
+  **ComfyUI** Latin.
 
 ---
 

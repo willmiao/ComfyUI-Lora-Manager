@@ -7,6 +7,26 @@
     "name": "Sensibilité de la molette pour les mots-clés",
     "tooltip": "Sensibilité de la molette de la souris pour ajuster la force des mots-clés (par défaut : 0.02)"
   },
+  "loramanager_trigger_gloss_target_language": {
+    "name": "Langue cible des significations des mots-clés",
+    "tooltip": "Langue utilisée pour les significations en lecture seule des mots-clés. Les mots-clés d'origine, les valeurs du workflow et les prompts générés ne sont jamais modifiés. Une traduction externe n'est demandée que lorsque vous affichez les significations.",
+    "options": {
+      "Follow ComfyUI language": "Suivre la langue de ComfyUI",
+      "Simplified Chinese": "Chinois simplifié",
+      "Traditional Chinese": "Chinois traditionnel",
+      "English": "Anglais",
+      "Japanese": "Japonais",
+      "Korean": "Coréen",
+      "French": "Français",
+      "German": "Allemand",
+      "Spanish": "Espagnol",
+      "Russian": "Russe",
+      "Portuguese": "Portugais",
+      "Italian": "Italien",
+      "Arabic": "Arabe",
+      "Hebrew": "Hébreu"
+    }
+  },
   "loramanager_auto_path_correction": {
     "name": "Correction automatique des chemins",
     "tooltip": "Met automatiquement à jour les chemins des modèles vers leur emplacement de fichier actuel."

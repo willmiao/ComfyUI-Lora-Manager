@@ -7,6 +7,26 @@
     "name": "トリガーワードのホイール感度",
     "tooltip": "トリガーワードの強度を調整するときのマウスホイール感度（デフォルト：0.02）"
   },
+  "loramanager_trigger_gloss_target_language": {
+    "name": "トリガーワードの意味の翻訳先言語",
+    "tooltip": "トリガーワードの意味の表示に使う言語です。元のトリガーワード、ワークフローの値、生成プロンプトは変更されません。外部翻訳は意味を表示したときにのみ要求されます。",
+    "options": {
+      "Follow ComfyUI language": "ComfyUI の言語に合わせる",
+      "Simplified Chinese": "簡体字中国語",
+      "Traditional Chinese": "繁体字中国語",
+      "English": "英語",
+      "Japanese": "日本語",
+      "Korean": "韓国語",
+      "French": "フランス語",
+      "German": "ドイツ語",
+      "Spanish": "スペイン語",
+      "Russian": "ロシア語",
+      "Portuguese": "ポルトガル語",
+      "Italian": "イタリア語",
+      "Arabic": "アラビア語",
+      "Hebrew": "ヘブライ語"
+    }
+  },
   "loramanager_auto_path_correction": {
     "name": "パスの自動修正",
     "tooltip": "モデルのパスを現在のファイル位置に自動で更新します。"

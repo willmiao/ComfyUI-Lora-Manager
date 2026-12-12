@@ -7,6 +7,26 @@
     "name": "Trigger Word Wheel Sensitivity",
     "tooltip": "Mouse wheel sensitivity for adjusting trigger word strength (default: 0.02)"
   },
+  "loramanager_trigger_gloss_target_language": {
+    "name": "Trigger gloss target language",
+    "tooltip": "Language used for read-only trigger-word meanings. Source trigger words, workflow values and generated prompts are never changed. External translation is requested only when you show meanings.",
+    "options": {
+      "Follow ComfyUI language": "Follow ComfyUI language",
+      "Simplified Chinese": "Simplified Chinese",
+      "Traditional Chinese": "Traditional Chinese",
+      "English": "English",
+      "Japanese": "Japanese",
+      "Korean": "Korean",
+      "French": "French",
+      "German": "German",
+      "Spanish": "Spanish",
+      "Russian": "Russian",
+      "Portuguese": "Portuguese",
+      "Italian": "Italian",
+      "Arabic": "Arabic",
+      "Hebrew": "Hebrew"
+    }
+  },
   "loramanager_auto_path_correction": {
     "name": "Auto path correction",
     "tooltip": "Automatically update model paths to their current file locations."

@@ -7,6 +7,26 @@
     "name": "Sensibilidad de la rueda de palabras de activación",
     "tooltip": "Sensibilidad de la rueda del ratón para ajustar la fuerza de las palabras de activación (predeterminado: 0.02)"
   },
+  "loramanager_trigger_gloss_target_language": {
+    "name": "Idioma de destino de los significados de activación",
+    "tooltip": "Idioma que se usa para los significados de solo lectura de las palabras de activación. Las palabras de activación originales, los valores del workflow y los prompts generados nunca se modifican. La traducción externa solo se solicita cuando muestras los significados.",
+    "options": {
+      "Follow ComfyUI language": "Seguir el idioma de ComfyUI",
+      "Simplified Chinese": "Chino simplificado",
+      "Traditional Chinese": "Chino tradicional",
+      "English": "Inglés",
+      "Japanese": "Japonés",
+      "Korean": "Coreano",
+      "French": "Francés",
+      "German": "Alemán",
+      "Spanish": "Español",
+      "Russian": "Ruso",
+      "Portuguese": "Portugués",
+      "Italian": "Italiano",
+      "Arabic": "Árabe",
+      "Hebrew": "Hebreo"
+    }
+  },
   "loramanager_auto_path_correction": {
     "name": "Corrección automática de rutas",
     "tooltip": "Actualiza automáticamente las rutas de los modelos a sus ubicaciones de archivo actuales."

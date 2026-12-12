@@ -7,6 +7,26 @@
     "name": "觸發詞滾輪靈敏度",
     "tooltip": "調整觸發詞強度時的滑鼠滾輪靈敏度（預設：0.02）"
   },
+  "loramanager_trigger_gloss_target_language": {
+    "name": "觸發詞含義的目標語言",
+    "tooltip": "用於顯示觸發詞唯讀含義的語言。原始觸發詞、工作流值和產生的提示詞不會被修改。僅在顯示含義時才會請求外部翻譯。",
+    "options": {
+      "Follow ComfyUI language": "跟隨 ComfyUI 語言",
+      "Simplified Chinese": "簡體中文",
+      "Traditional Chinese": "繁體中文",
+      "English": "英語",
+      "Japanese": "日語",
+      "Korean": "韓語",
+      "French": "法語",
+      "German": "德語",
+      "Spanish": "西班牙語",
+      "Russian": "俄語",
+      "Portuguese": "葡萄牙語",
+      "Italian": "義大利語",
+      "Arabic": "阿拉伯語",
+      "Hebrew": "希伯來語"
+    }
+  },
   "loramanager_auto_path_correction": {
     "name": "自動路徑修正",
     "tooltip": "自動將模型路徑更新為目前的檔案位置。"

@@ -7,6 +7,26 @@
     "name": "Mausrad-Empfindlichkeit für Trigger Words",
     "tooltip": "Mausrad-Empfindlichkeit beim Anpassen der Trigger-Word-Stärke (Standard: 0.02)"
   },
+  "loramanager_trigger_gloss_target_language": {
+    "name": "Zielsprache für Trigger-Word-Bedeutungen",
+    "tooltip": "Sprache für die schreibgeschützten Trigger-Word-Bedeutungen. Ausgangs-Trigger-Words, Workflow-Werte und generierte Prompts werden nie geändert. Eine externe Übersetzung wird nur angefordert, wenn Sie Bedeutungen anzeigen.",
+    "options": {
+      "Follow ComfyUI language": "ComfyUI-Sprache folgen",
+      "Simplified Chinese": "Vereinfachtes Chinesisch",
+      "Traditional Chinese": "Traditionelles Chinesisch",
+      "English": "Englisch",
+      "Japanese": "Japanisch",
+      "Korean": "Koreanisch",
+      "French": "Französisch",
+      "German": "Deutsch",
+      "Spanish": "Spanisch",
+      "Russian": "Russisch",
+      "Portuguese": "Portugiesisch",
+      "Italian": "Italienisch",
+      "Arabic": "Arabisch",
+      "Hebrew": "Hebräisch"
+    }
+  },
   "loramanager_auto_path_correction": {
     "name": "Automatische Pfadkorrektur",
     "tooltip": "Aktualisiert Modellpfade automatisch auf die aktuellen Speicherorte der Dateien."
