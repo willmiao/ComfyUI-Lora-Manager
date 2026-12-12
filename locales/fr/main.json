@@ -335,6 +335,8 @@
       "editGroupTags": "Modifier les tags du groupe",
       "glossClose": "Fermer",
       "glossLoading": "Recherche de la signification...",
+      "glossLlmNotConfigured": "[TODO: Translate] Configure an AI Provider in LoRA Manager settings.",
+      "glossLlmUnavailable": "[TODO: Translate] AI Provider is unavailable. Check its configuration or network.",
       "glossProviderUnavailable": "[TODO: Translate] Translation service is unavailable. Check your network or proxy.",
       "glossRateLimited": "[TODO: Translate] Translation service is rate limited. Try again later.",
       "glossSameText": "Identique au mot-clé d'origine",

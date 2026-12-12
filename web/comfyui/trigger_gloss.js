@@ -2,7 +2,9 @@ import { api } from "../../scripts/api.js";
 import { getLocale, onLocaleChange, t } from "./i18n.js";
 import { copyToClipboard } from "./loras_widget_utils.js";
 import {
+  getTriggerGlossProviderPreference,
   getTriggerGlossTargetLanguagePreference,
+  onTriggerGlossProviderChanged,
   onTriggerGlossTargetChanged,
 } from "./settings.js";
 
@@ -34,18 +36,28 @@ function currentTargetLanguage() {
   return normalizeTargetLanguage(preference === "ui" ? getLocale() : preference);
 }
 
-export function glossErrorMessage(reason) {
-  return reason === "rate_limited"
-    ? t("tagsWidget.glossRateLimited", "Translation service is rate limited. Try again later.")
+function currentProvider() {
+  return getTriggerGlossProviderPreference() === "ai" ? "ai" : "google";
+}
+
+export function glossErrorMessage(reason, source = "google") {
+  if (reason === "llm_not_configured") {
+    return t("tagsWidget.glossLlmNotConfigured", "Configure an AI Provider in LoRA Manager settings.");
+  }
+  if (reason === "rate_limited") {
+    return t("tagsWidget.glossRateLimited", "Translation service is rate limited. Try again later.");
+  }
+  return source === "llm"
+    ? t("tagsWidget.glossLlmUnavailable", "AI Provider is unavailable. Check its configuration or network.")
     : t("tagsWidget.glossProviderUnavailable", "Translation service is unavailable. Check your network or proxy.");
 }
 
-function cacheKey(text, target) {
-  return `${target}\0${normalizeSourceText(text).toLocaleLowerCase()}`;
+function cacheKey(text, target, provider) {
+  return `${provider}\0${target}\0${normalizeSourceText(text).toLocaleLowerCase()}`;
 }
 
-function readCache(text, target) {
-  const key = cacheKey(text, target);
+function readCache(text, target, provider) {
+  const key = cacheKey(text, target, provider);
   const entry = glossCache.get(key);
   if (!entry) return null;
   if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
@@ -57,8 +69,8 @@ function readCache(text, target) {
   return entry.result;
 }
 
-function writeCache(text, target, result) {
-  const key = cacheKey(text, target);
+function writeCache(text, target, result, provider) {
+  const key = cacheKey(text, target, provider);
   const normalized = {
     status: ["translated", "unchanged", "unavailable", "error"].includes(result?.status)
       ? result.status
@@ -79,12 +91,12 @@ function writeCache(text, target, result) {
   return normalized;
 }
 
-async function requestBatch(texts, target, retry = false) {
+async function requestBatch(texts, target, provider, retry = false) {
   const items = texts.map((text) => ({ key: normalizeSourceText(text), text: normalizeSourceText(text) }));
   const response = await api.fetchApi("/lm/trigger-gloss/resolve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ items, target_language: target, ...(retry ? { retry: true } : {}) }),
+    body: JSON.stringify({ items, target_language: target, provider, ...(retry ? { retry: true } : {}) }),
   });
   const payload = await response.json();
   if (!response.ok || !payload.success || typeof payload.results !== "object") {
@@ -97,11 +109,12 @@ async function resolveGlosses(texts, options = {}) {
   const target = options.targetLanguage
     ? normalizeTargetLanguage(options.targetLanguage)
     : currentTargetLanguage();
+  const provider = ["google", "ai"].includes(options.provider) ? options.provider : currentProvider();
   const uniqueTexts = [...new Set((texts || []).map(normalizeSourceText).filter(Boolean))];
   const results = {};
 
   for (const text of uniqueTexts) {
-    const cached = options.force ? null : readCache(text, target);
+    const cached = options.force ? null : readCache(text, target, provider);
     if (cached) {
       results[text] = cached;
       options.onResult?.(text, cached);
@@ -109,36 +122,36 @@ async function resolveGlosses(texts, options = {}) {
   }
 
   const missing = uniqueTexts.filter((text) => !results[text]);
-  const newTexts = missing.filter((text) => !inflight.has(cacheKey(text, target)));
+  const newTexts = missing.filter((text) => !inflight.has(cacheKey(text, target, provider)));
   if (newTexts.length) {
     const batch = (async () => {
       try {
-        const resolved = await requestBatch(newTexts, target, options.force);
+        const resolved = await requestBatch(newTexts, target, provider, options.force);
         for (const text of newTexts) {
-          writeCache(text, target, resolved[text] || { status: "unavailable" });
+          writeCache(text, target, resolved[text] || { status: "unavailable" }, provider);
         }
       } catch {
         for (const text of newTexts) {
-          writeCache(text, target, { status: "error", reason: "network" });
+          writeCache(text, target, { status: "error", reason: "network", source: provider === "ai" ? "llm" : "google" }, provider);
         }
       }
     })();
     for (const text of newTexts) {
-      inflight.set(cacheKey(text, target), batch);
+      inflight.set(cacheKey(text, target, provider), batch);
     }
     batch.finally(() => {
       for (const text of newTexts) {
-        const key = cacheKey(text, target);
+        const key = cacheKey(text, target, provider);
         if (inflight.get(key) === batch) inflight.delete(key);
       }
     });
   }
 
   await Promise.all(missing.map(async (text) => {
-    const key = cacheKey(text, target);
+    const key = cacheKey(text, target, provider);
     const pending = inflight.get(key);
     if (pending) await pending;
-    const result = readCache(text, target) || writeCache(text, target, { status: "unavailable" });
+    const result = readCache(text, target, provider) || writeCache(text, target, { status: "unavailable" }, provider);
     results[text] = result;
     options.onResult?.(text, result);
   }));
@@ -166,6 +179,7 @@ export function createGlossController({ onUpdate }) {
     });
     if (!disposed && visible && currentGeneration === generation) onUpdate?.();
   };
+  const unsubscribeProvider = onTriggerGlossProviderChanged(() => void refresh());
   const unsubscribeTarget = onTriggerGlossTargetChanged(() => void refresh());
   const unsubscribeLocale = onLocaleChange(() => void refresh());
 
@@ -177,7 +191,7 @@ export function createGlossController({ onUpdate }) {
       return visible;
     },
     get pending() {
-      return available() && visible && texts.some((text) => !readCache(text, currentTargetLanguage()));
+      return available() && visible && texts.some((text) => !readCache(text, currentTargetLanguage(), currentProvider()));
     },
     get target() {
       return currentTargetLanguage();
@@ -185,14 +199,14 @@ export function createGlossController({ onUpdate }) {
     get error() {
       if (!visible || !available()) return null;
       for (const text of texts) {
-        const result = readCache(text, currentTargetLanguage());
-        if (result?.status === "error") return result.reason || "network";
+        const result = readCache(text, currentTargetLanguage(), currentProvider());
+        if (result?.status === "error") return result;
       }
       return null;
     },
     resultFor(text) {
       if (!visible || !available()) return null;
-      return readCache(text, currentTargetLanguage()) || { status: "pending", text: "", source: "none" };
+      return readCache(text, currentTargetLanguage(), currentProvider()) || { status: "pending", text: "", source: "none" };
     },
     setTexts(nextTexts) {
       texts = [...new Set((nextTexts || []).map(normalizeSourceText).filter(Boolean))];
@@ -218,6 +232,7 @@ export function createGlossController({ onUpdate }) {
     dispose() {
       disposed = true;
       generation += 1;
+      unsubscribeProvider();
       unsubscribeTarget();
       unsubscribeLocale();
     },
@@ -287,7 +302,8 @@ export function openGlossDetails(anchor, sourceText) {
     meaning.className = `lm-trigger-gloss-popover__meaning is-${status}`;
     if (status === "translated") {
       meaning.textContent = result.text;
-      detail.textContent = `${t("tagsWidget.glossSource", "Source")}: Google Translate · ${currentTargetLanguage()}`;
+      const source = result.source === "llm" ? "AI Provider" : "Google Translate";
+      detail.textContent = `${t("tagsWidget.glossSource", "Source")}: ${source} · ${currentTargetLanguage()}`;
     } else if (status === "unchanged") {
       meaning.textContent = t("tagsWidget.glossSameText", "Same as the original trigger word");
       detail.textContent = currentTargetLanguage();
@@ -298,7 +314,7 @@ export function openGlossDetails(anchor, sourceText) {
         "This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
       );
     } else if (status === "error") {
-      meaning.textContent = glossErrorMessage(result.reason);
+      meaning.textContent = glossErrorMessage(result.reason, result.source);
       detail.textContent = currentTargetLanguage();
     } else {
       meaning.textContent = t("tagsWidget.glossLoading", "Resolving meaning…");

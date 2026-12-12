@@ -182,6 +182,7 @@ describe("tags widget as a promoted host", () => {
     expect(JSON.parse(fetchApiMock.mock.calls[0][1].body)).toEqual({
       items: [{ key: "cat", text: "cat" }],
       target_language: "zh-CN",
+      provider: "google",
     });
     expect(stored).toEqual([{ text: "cat", active: true }]);
     expect(write).not.toHaveBeenCalled();
@@ -362,7 +363,7 @@ describe("tags widget as a promoted host", () => {
     });
 
     result.widget.element.querySelector(".lm-trigger-gloss-toggle").click();
-    await vi.waitFor(() => expect(result.widget._gloss.error).toBe("network"));
+    await vi.waitFor(() => expect(result.widget._gloss.error?.reason).toBe("network"));
 
     const error = result.widget.element.querySelector(".lm-trigger-gloss-error");
     const retry = result.widget.element.querySelector(".lm-trigger-gloss-retry");

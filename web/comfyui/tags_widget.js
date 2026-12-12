@@ -352,7 +352,7 @@ function createTagElement({
       const description = gloss.status === "unchanged"
         ? t("tagsWidget.glossSameText", "Same as the original trigger word")
         : gloss.status === "error"
-          ? glossErrorMessage(gloss.reason)
+          ? glossErrorMessage(gloss.reason, gloss.source)
           : t("tagsWidget.glossShortUnavailable", "No meaning available");
       glossEl.title = description;
       glossEl.setAttribute("aria-label", description);
@@ -815,8 +815,10 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     const available = glossController.available;
     const visible = available && glossController.visible;
     const pending = visible && glossController.pending;
-    const errorReason = visible && !pending ? glossController.error : null;
-    const errorMessage = errorReason ? glossErrorMessage(errorReason) : "";
+    const providerError = visible && !pending ? glossController.error : null;
+    const errorMessage = providerError
+      ? glossErrorMessage(providerError.reason, providerError.source)
+      : "";
     const action = visible
       ? t("tagsWidget.hideGloss", "Hide meanings")
       : t("tagsWidget.showGloss", "Show meanings");

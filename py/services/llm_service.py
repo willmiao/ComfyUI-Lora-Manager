@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 
 import aiohttp
 
+from ..utils.proxy import create_proxy_connector, get_proxy_for_url
 from .errors import LLMNotConfiguredError, LLMRateLimitError, LLMResponseError
 
 logger = logging.getLogger(__name__)
@@ -452,6 +453,10 @@ class LLMService:
         else:
             url = f"{api_base}/chat/completions"
 
+        proxy_url = None if is_ollama else get_proxy_for_url(url)
+        request_proxy = (
+            proxy_url if proxy_url and not proxy_url.lower().startswith("socks") else None
+        )
         payload: Dict[str, Any]
         if is_ollama:
             payload = {
@@ -505,9 +510,17 @@ class LLMService:
         while attempt < max_attempts:
             attempt += 1
             try:
-                async with aiohttp.ClientSession(timeout=_LLM_TIMEOUT) as session:
+                connector = create_proxy_connector(proxy_url) if proxy_url else None
+            except ValueError as exc:
+                raise LLMResponseError(str(exc)) from exc
+            try:
+                async with aiohttp.ClientSession(
+                    connector=connector,
+                    timeout=_LLM_TIMEOUT,
+                    trust_env=False,
+                ) as session:
                     async with session.post(
-                        url, json=payload, headers=headers
+                        url, json=payload, headers=headers, proxy=request_proxy
                     ) as resp:
                         if resp.status == 429:
                             if attempt < max_attempts:

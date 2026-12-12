@@ -1,15 +1,35 @@
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import aiohttp
 import pytest
 
 import py.services.trigger_gloss_service as gloss_module
+from py.services.errors import LLMResponseError
 from py.services.trigger_gloss_service import (
     TriggerGlossService,
     _RateLimitError,
     normalize_source_text,
     normalize_target_language,
 )
+
+
+class _StubLLMService:
+    def __init__(self, payload=None, *, configured=True, error=None):
+        self.payload = payload
+        self.configured = configured
+        self.error = error
+        self.calls = []
+
+    def is_configured(self):
+        return self.configured
+
+    async def chat_completion_json(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        return self.payload
 
 
 class _StubGlossService(TriggerGlossService):
@@ -178,6 +198,65 @@ async def test_proxy_change_clears_network_cooldown(monkeypatch):
         "http://first.proxy:7890",
         "http://second.proxy:7890",
     ]
+
+
+@pytest.mark.asyncio
+async def test_ai_provider_uses_llm_and_a_separate_cache(monkeypatch):
+    llm = _StubLLMService({
+        "results": [{"key": "long hair", "status": "translated", "text": "长发"}],
+    })
+    monkeypatch.setattr(gloss_module.LLMService, "get_instance", AsyncMock(return_value=llm))
+    service = _StubGlossService({"long hair": "谷歌"})
+
+    ai = await service.resolve_many(["long hair"], "zh-CN", provider="ai")
+    google = await service.resolve_many(["long hair"], "zh-CN")
+    ai_cached = await service.resolve_many(["long hair"], "zh-CN", provider="ai")
+
+    assert ai["long hair"] == {"status": "translated", "text": "长发", "source": "llm"}
+    assert google["long hair"]["text"] == "谷歌"
+    assert ai_cached["long hair"]["text"] == "长发"
+    assert len(llm.calls) == 1
+    assert service.calls == [("long hair", "zh-CN")]
+
+
+@pytest.mark.asyncio
+async def test_unconfigured_ai_provider_does_not_fall_back_to_google(monkeypatch):
+    llm = _StubLLMService(configured=False)
+    monkeypatch.setattr(gloss_module.LLMService, "get_instance", AsyncMock(return_value=llm))
+    service = _StubGlossService({"long hair": "谷歌"})
+
+    results = await service.resolve_many(["long hair"], "zh-CN", provider="ai")
+
+    assert results["long hair"]["reason"] == "llm_not_configured"
+    assert service.calls == []
+    assert llm.calls == []
+
+
+@pytest.mark.asyncio
+async def test_ai_response_preserves_valid_items_and_flags_missing_keys(monkeypatch):
+    llm = _StubLLMService({
+        "results": [{"key": "cat", "status": "translated", "text": "猫"}],
+    })
+    monkeypatch.setattr(gloss_module.LLMService, "get_instance", AsyncMock(return_value=llm))
+    service = _StubGlossService({})
+
+    results = await service.resolve_many(["cat", "dog"], "zh-CN", provider="ai")
+
+    assert results["cat"]["text"] == "猫"
+    assert results["dog"]["reason"] == "invalid_response"
+    assert service.calls == []
+
+
+@pytest.mark.asyncio
+async def test_ai_failure_does_not_fall_back_to_google(monkeypatch):
+    llm = _StubLLMService(error=LLMResponseError("invalid response"))
+    monkeypatch.setattr(gloss_module.LLMService, "get_instance", AsyncMock(return_value=llm))
+    service = _StubGlossService({"long hair": "谷歌"})
+
+    results = await service.resolve_many(["long hair"], "zh-CN", provider="ai")
+
+    assert results["long hair"]["reason"] == "llm_unavailable"
+    assert service.calls == []
 
 
 @pytest.mark.asyncio

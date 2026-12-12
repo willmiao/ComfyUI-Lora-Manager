@@ -7,8 +7,10 @@ const {
   COPY_MODULE,
   fetchApiMock,
   preference,
+  provider,
   locale,
   targetListeners,
+  providerListeners,
   localeListeners,
 } = vi.hoisted(() => ({
   API_MODULE: new URL("../../scripts/api.js", import.meta.url).pathname,
@@ -17,8 +19,10 @@ const {
   COPY_MODULE: new URL("../../web/comfyui/loras_widget_utils.js", import.meta.url).pathname,
   fetchApiMock: vi.fn(),
   preference: { value: "zh-CN" },
+  provider: { value: "google" },
   locale: { value: "en" },
   targetListeners: new Set(),
+  providerListeners: new Set(),
   localeListeners: new Set(),
 }));
 
@@ -26,7 +30,12 @@ vi.mock(API_MODULE, () => ({
   api: { fetchApi: fetchApiMock },
 }));
 vi.mock(SETTINGS_MODULE, () => ({
+  getTriggerGlossProviderPreference: () => provider.value,
   getTriggerGlossTargetLanguagePreference: () => preference.value,
+  onTriggerGlossProviderChanged: (listener) => {
+    providerListeners.add(listener);
+    return () => providerListeners.delete(listener);
+  },
   onTriggerGlossTargetChanged: (listener) => {
     targetListeners.add(listener);
     return () => targetListeners.delete(listener);
@@ -64,8 +73,10 @@ describe("trigger gloss resolver", () => {
   beforeEach(() => {
     fetchApiMock.mockReset();
     preference.value = "zh-CN";
+    provider.value = "google";
     locale.value = "en";
     targetListeners.clear();
+    providerListeners.clear();
     localeListeners.clear();
     __resetTriggerGlossForTest();
   });
@@ -129,7 +140,7 @@ describe("trigger gloss resolver", () => {
     controller.setTexts(["cat"]);
 
     controller.toggle();
-    await vi.waitFor(() => expect(controller.error).toBe("network"));
+    await vi.waitFor(() => expect(controller.error?.reason).toBe("network"));
     expect(controller.resultFor("cat").status).toBe("error");
 
     controller.retry();
@@ -169,6 +180,32 @@ describe("trigger gloss resolver", () => {
     controller.dispose();
   });
 
+  it("switches providers without sharing cached glosses", async () => {
+    fetchApiMock
+      .mockResolvedValueOnce(response({
+        cat: { status: "translated", text: "猫", source: "google" },
+      }))
+      .mockResolvedValueOnce(response({
+        cat: { status: "translated", text: "猫咪", source: "llm" },
+      }));
+    const controller = createGlossController({ onUpdate: vi.fn() });
+    controller.setTexts(["cat"]);
+
+    controller.toggle();
+    await vi.waitFor(() => expect(controller.resultFor("cat")?.text).toBe("猫"));
+    provider.value = "ai";
+    for (const listener of providerListeners) listener();
+    await vi.waitFor(() => expect(controller.resultFor("cat")?.text).toBe("猫咪"));
+    expect(fetchApiMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchApiMock.mock.calls[1][1].body).provider).toBe("ai");
+
+    provider.value = "google";
+    for (const listener of providerListeners) listener();
+    await vi.waitFor(() => expect(controller.resultFor("cat")?.text).toBe("猫"));
+    expect(fetchApiMock).toHaveBeenCalledTimes(2);
+    controller.dispose();
+  });
+
   it("normalizes the target language sent to the backend", async () => {
     fetchApiMock.mockResolvedValue(response({
       cat: { status: "translated", text: "貓", source: "google" },
@@ -179,6 +216,7 @@ describe("trigger gloss resolver", () => {
     expect(JSON.parse(fetchApiMock.mock.calls[0][1].body)).toEqual({
       items: [{ key: "cat", text: "cat" }],
       target_language: "zh-TW",
+      provider: "google",
     });
   });
 });

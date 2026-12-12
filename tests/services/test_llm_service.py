@@ -62,11 +62,13 @@ class MockSession:
         self.last_url = None
         self.last_json = None
         self.last_headers = None
+        self.last_proxy = None
 
-    def post(self, url, json=None, headers=None):
+    def post(self, url, json=None, headers=None, proxy=None):
         self.last_url = url
         self.last_json = json
         self.last_headers = headers
+        self.last_proxy = proxy
         return self._response
 
     async def __aenter__(self):
@@ -83,7 +85,7 @@ class RecordingSession:
         self._responses = list(responses)
         self.payloads = []
 
-    def post(self, url, json=None, headers=None):
+    def post(self, url, json=None, headers=None, proxy=None):
         self.payloads.append(json)
         index = min(len(self.payloads) - 1, len(self._responses) - 1)
         return self._responses[index]
@@ -107,6 +109,11 @@ def llm_service():
         llm_model="gpt-4o-mini",
     )
     return LLMService(settings)
+
+
+@pytest.fixture(autouse=True)
+def disable_llm_proxy(monkeypatch):
+    monkeypatch.setattr(llm_module, "get_proxy_for_url", lambda _url: None)
 
 
 class TestLLMServiceConfiguration:
@@ -210,6 +217,22 @@ class TestLLMServiceChatCompletion:
         assert result["model"] == "gpt-4o-mini"
 
     @pytest.mark.asyncio
+    async def test_chat_completion_uses_resolved_proxy(self, llm_service, monkeypatch):
+        monkeypatch.setattr(
+            llm_module, "get_proxy_for_url", lambda _url: "http://proxy.local:7890"
+        )
+        monkeypatch.setattr(llm_module, "create_proxy_connector", lambda _url: None)
+        mock_session = MockSession(MockResponse(200, json_data={
+            "choices": [{"message": {"content": "Hello!"}}],
+            "usage": {},
+        }))
+
+        with mock.patch("aiohttp.ClientSession", return_value=mock_session):
+            await llm_service.chat_completion(messages=[])
+
+        assert mock_session.last_proxy == "http://proxy.local:7890"
+
+    @pytest.mark.asyncio
     async def test_chat_completion_raises_on_not_configured(self):
         settings = MockSettings(llm_enabled=False)
         service = LLMService(settings)
@@ -295,7 +318,7 @@ class TestLLMServiceChatCompletionJson:
                 self.last_url = None
                 self.last_json = None
 
-            def post(self, url, json=None, headers=None):
+            def post(self, url, json=None, headers=None, proxy=None):
                 nonlocal call_index
                 self.last_url = url
                 self.last_json = json

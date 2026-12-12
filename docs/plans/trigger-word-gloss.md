@@ -6,8 +6,10 @@ The TriggerWord Toggle widget provides an optional, read-only gloss layer for
 simple tags, groups, and the group editor. Glosses never enter `widget.value`,
 workflow serialization, promoted subgraph state, or generated prompts.
 
-The initial provider is Google Translate. Requests resolve proxies in this
-order:
+The ComfyUI setting `loramanager.trigger_gloss_provider` explicitly selects
+Google Translate or AI Provider. Providers never fall back to each other
+automatically, and frontend/backend caches are separated by provider. Google
+requests resolve proxies in this order:
 
 1. LoRA Manager's application proxy, when enabled and configured.
 2. The operating system or environment proxy reported by `getproxies()`.
@@ -37,31 +39,24 @@ Prioritize these over adding more online providers:
 The expected outcome is that common tags remain useful offline and repeated
 sessions do not depend on a remote provider.
 
-## Optional LLM provider
+## LLM provider
 
-The existing AI Provider configuration can be reused through `LLMService`:
-`is_configured()` checks the existing model/key/base-URL configuration, and
-`chat_completion_json()` already provides structured OpenAI-compatible and
-Ollama calls. No second credential store is needed.
+The AI Provider option reuses `LLMService` and its existing model/key/base-URL
+configuration, including OpenAI-compatible providers and Ollama. It sends at
+most 25 tags per request with stable item keys, validates every returned item,
+and preserves valid results when another item is missing or malformed. AI
+failures never invoke Google.
 
-The API plumbing is therefore relatively small, but the feature still needs:
+LLM results use `source: "llm"`, while unchanged and unavailable remain
+non-translated outcomes. Selecting AI without a usable configuration returns an
+explicit configuration error. Hosted LLM completion requests use the shared
+proxy helpers; local Ollama requests bypass Internet proxies.
 
-- An explicit provider choice. Do not silently fall back to an LLM when Google
-  fails, because that changes the data destination and may incur charges.
-- Batched requests with stable item keys and a strict JSON response schema.
-  Validate every returned item and preserve partial successes.
-- Prompts that retain unknown names and model-specific tokens instead of
-  inventing meanings. Mark LLM results with their actual source; mark contextual
-  explanations as inferred when appropriate.
-- Token limits, cost-aware batching, persistent caching, and tests across local
-  and hosted models with different structured-output capabilities.
-- The same proxy resolution used by Google requests. `LLMService` currently
-  creates its own direct `aiohttp` sessions, so hosted providers need this
-  compatibility work too; local Ollama does not need an Internet proxy.
-
-An LLM option is most useful for context-aware explanations after model
-metadata is available. Literal short-tag translation alone does not justify an
-automatic LLM fallback.
+Future LLM work should focus on context-aware explanations after model metadata
+is available. Mark contextual explanations as inferred when appropriate, and
+keep literal translation distinct from speculation. Persistent caching remains
+important for cost control, and structured-output behavior needs coverage across
+the local and hosted models users actually configure.
 
 ## Later semantic enhancements
 

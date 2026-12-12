@@ -3640,9 +3640,10 @@ async def test_sidecar_migration_handler_relocate_root_requires_old_root():
 @pytest.mark.asyncio
 async def test_trigger_gloss_handler_returns_results_by_item_key():
     class GlossService:
-        async def resolve_many(self, texts, target_language, *, retry=False):
+        async def resolve_many(self, texts, target_language, *, provider="google", retry=False):
             assert texts == ["long hair", "sks"]
             assert target_language == "zh-CN"
+            assert provider == "google"
             assert retry is False
             return {
                 "long hair": {"status": "translated", "text": "长发", "source": "google"},
@@ -3670,6 +3671,34 @@ async def test_trigger_gloss_handler_returns_results_by_item_key():
             "private": {"status": "unavailable", "text": "", "source": "none"},
         },
     }
+
+
+@pytest.mark.asyncio
+async def test_trigger_gloss_handler_passes_ai_provider_and_retry():
+    class GlossService:
+        async def resolve_many(self, texts, target_language, *, provider="google", retry=False):
+            assert texts == ["long hair"]
+            assert target_language == "zh-CN"
+            assert provider == "ai"
+            assert retry is True
+            return {
+                "long hair": {"status": "translated", "text": "长发", "source": "llm"},
+            }
+
+    handler = TriggerGlossHandler(GlossService())
+    response = await handler.resolve_trigger_gloss(
+        FakeRequest(  # pyright: ignore[reportArgumentType]
+            json_data={
+                "target_language": "zh-CN",
+                "provider": "ai",
+                "retry": True,
+                "items": [{"key": "long hair", "text": "long hair"}],
+            }
+        )
+    )
+
+    assert response.status == 200
+    assert _json_payload(response)["results"]["long hair"]["source"] == "llm"
 
 
 @pytest.mark.asyncio

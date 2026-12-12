@@ -15,6 +15,10 @@ import {
 const TRIGGER_WORD_WHEEL_SENSITIVITY_ID = "loramanager.trigger_word_wheel_sensitivity";
 const TRIGGER_WORD_WHEEL_SENSITIVITY_DEFAULT = 0.02;
 
+const TRIGGER_GLOSS_PROVIDER_ID = "loramanager.trigger_gloss_provider";
+const TRIGGER_GLOSS_PROVIDER_DEFAULT = "google";
+const triggerGlossProviderListeners = new Set();
+
 const TRIGGER_GLOSS_TARGET_LANGUAGE_ID = "loramanager.trigger_gloss_target_language";
 const TRIGGER_GLOSS_TARGET_LANGUAGE_DEFAULT = "ui";
 const triggerGlossTargetListeners = new Set();
@@ -183,6 +187,30 @@ const getWheelSensitivity = (() => {
         }
     };
 })();
+
+const getTriggerGlossProviderPreference = () => {
+    try {
+        return app?.extensionManager?.setting?.get?.(TRIGGER_GLOSS_PROVIDER_ID)
+            ?? TRIGGER_GLOSS_PROVIDER_DEFAULT;
+    } catch {
+        return TRIGGER_GLOSS_PROVIDER_DEFAULT;
+    }
+};
+
+const onTriggerGlossProviderChanged = (listener) => {
+    triggerGlossProviderListeners.add(listener);
+    return () => triggerGlossProviderListeners.delete(listener);
+};
+
+const notifyTriggerGlossProviderChanged = () => {
+    for (const listener of triggerGlossProviderListeners) {
+        try {
+            listener();
+        } catch (error) {
+            console.warn("LoRA Manager: trigger gloss provider listener failed", error);
+        }
+    }
+};
 
 const getTriggerGlossTargetLanguagePreference = () => {
     try {
@@ -787,6 +815,19 @@ app.registerExtension({
             category: ["LoRA Manager", "Trigger Word Toggle", "Wheel Sensitivity"],
         },
         {
+            id: TRIGGER_GLOSS_PROVIDER_ID,
+            name: "Trigger gloss provider",
+            type: "combo",
+            options: [
+                { value: "google", text: "Google Translate" },
+                { value: "ai", text: "AI Provider" },
+            ],
+            defaultValue: TRIGGER_GLOSS_PROVIDER_DEFAULT,
+            tooltip: "Provider used for read-only trigger-word meanings. AI Provider reuses the LoRA Manager AI Provider configuration. Providers never fall back to each other automatically.",
+            category: ["LoRA Manager", "Trigger Word Toggle", "Trigger Gloss"],
+            onChange: () => notifyTriggerGlossProviderChanged(),
+        },
+        {
             id: TRIGGER_GLOSS_TARGET_LANGUAGE_ID,
             name: "Trigger gloss target language",
             type: "combo",
@@ -1080,6 +1121,8 @@ export {
     PROMPT_TAG_AUTOCOMPLETE_SETTING_ID,
     LORA_ACTIVE_FILTERS_AUTOCOMPLETE_SETTING_ID,
     getWheelSensitivity,
+    getTriggerGlossProviderPreference,
+    onTriggerGlossProviderChanged,
     getTriggerGlossTargetLanguagePreference,
     onTriggerGlossTargetChanged,
     getAutoPathCorrectionPreference,
