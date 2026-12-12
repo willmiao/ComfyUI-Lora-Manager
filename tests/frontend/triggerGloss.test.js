@@ -114,6 +114,29 @@ describe("trigger gloss resolver", () => {
 
     await resolveGlosses(["sks"], { force: true });
     expect(fetchApiMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchApiMock.mock.calls[1][1].body).retry).toBe(true);
+  });
+
+  it("surfaces provider errors and retries resolution", async () => {
+    fetchApiMock
+      .mockResolvedValueOnce(response({
+        cat: { status: "error", reason: "network", text: "", source: "google" },
+      }))
+      .mockResolvedValueOnce(response({
+        cat: { status: "translated", text: "猫", source: "google" },
+      }));
+    const controller = createGlossController({ onUpdate: vi.fn() });
+    controller.setTexts(["cat"]);
+
+    controller.toggle();
+    await vi.waitFor(() => expect(controller.error).toBe("network"));
+    expect(controller.resultFor("cat").status).toBe("error");
+
+    controller.retry();
+    await vi.waitFor(() => expect(controller.resultFor("cat")?.text).toBe("猫"));
+    expect(controller.error).toBeNull();
+    expect(JSON.parse(fetchApiMock.mock.calls[1][1].body).retry).toBe(true);
+    controller.dispose();
   });
 
   it("reacts to effective target availability without requesting English glosses", async () => {

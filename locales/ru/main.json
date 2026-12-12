@@ -335,6 +335,8 @@
       "editGroupTags": "Изменить теги группы",
       "glossClose": "Закрыть",
       "glossLoading": "Определение значения...",
+      "glossProviderUnavailable": "[TODO: Translate] Translation service is unavailable. Check your network or proxy.",
+      "glossRateLimited": "[TODO: Translate] Translation service is rate limited. Try again later.",
       "glossSameText": "Совпадает с исходным триггерным словом",
       "glossShortUnavailable": "Значение не найдено",
       "glossSource": "Источник",

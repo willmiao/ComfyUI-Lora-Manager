@@ -335,6 +335,8 @@
       "editGroupTags": "Gruppen-Tags bearbeiten",
       "glossClose": "Schließen",
       "glossLoading": "Bedeutung wird ermittelt...",
+      "glossProviderUnavailable": "[TODO: Translate] Translation service is unavailable. Check your network or proxy.",
+      "glossRateLimited": "[TODO: Translate] Translation service is rate limited. Try again later.",
       "glossSameText": "Entspricht dem ursprünglichen Trigger Word",
       "glossShortUnavailable": "Keine Bedeutung verfügbar",
       "glossSource": "Quelle",

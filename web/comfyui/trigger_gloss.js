@@ -34,6 +34,12 @@ function currentTargetLanguage() {
   return normalizeTargetLanguage(preference === "ui" ? getLocale() : preference);
 }
 
+export function glossErrorMessage(reason) {
+  return reason === "rate_limited"
+    ? t("tagsWidget.glossRateLimited", "Translation service is rate limited. Try again later.")
+    : t("tagsWidget.glossProviderUnavailable", "Translation service is unavailable. Check your network or proxy.");
+}
+
 function cacheKey(text, target) {
   return `${target}\0${normalizeSourceText(text).toLocaleLowerCase()}`;
 }
@@ -54,15 +60,16 @@ function readCache(text, target) {
 function writeCache(text, target, result) {
   const key = cacheKey(text, target);
   const normalized = {
-    status: ["translated", "unchanged", "unavailable"].includes(result?.status)
+    status: ["translated", "unchanged", "unavailable", "error"].includes(result?.status)
       ? result.status
       : "unavailable",
+    reason: typeof result?.reason === "string" ? result.reason : "",
     text: typeof result?.text === "string" ? result.text : "",
     source: typeof result?.source === "string" ? result.source : "none",
   };
   const entry = {
     result: normalized,
-    expiresAt: normalized.status === "unavailable" ? Date.now() + FAILURE_CACHE_MS : null,
+    expiresAt: ["unavailable", "error"].includes(normalized.status) ? Date.now() + FAILURE_CACHE_MS : null,
   };
   glossCache.delete(key);
   glossCache.set(key, entry);
@@ -72,12 +79,12 @@ function writeCache(text, target, result) {
   return normalized;
 }
 
-async function requestBatch(texts, target) {
+async function requestBatch(texts, target, retry = false) {
   const items = texts.map((text) => ({ key: normalizeSourceText(text), text: normalizeSourceText(text) }));
   const response = await api.fetchApi("/lm/trigger-gloss/resolve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ items, target_language: target }),
+    body: JSON.stringify({ items, target_language: target, ...(retry ? { retry: true } : {}) }),
   });
   const payload = await response.json();
   if (!response.ok || !payload.success || typeof payload.results !== "object") {
@@ -106,13 +113,13 @@ async function resolveGlosses(texts, options = {}) {
   if (newTexts.length) {
     const batch = (async () => {
       try {
-        const resolved = await requestBatch(newTexts, target);
+        const resolved = await requestBatch(newTexts, target, options.force);
         for (const text of newTexts) {
           writeCache(text, target, resolved[text] || { status: "unavailable" });
         }
       } catch {
         for (const text of newTexts) {
-          writeCache(text, target, { status: "unavailable" });
+          writeCache(text, target, { status: "error", reason: "network" });
         }
       }
     })();
@@ -147,19 +154,20 @@ export function createGlossController({ onUpdate }) {
 
   const available = () => currentTargetLanguage() !== "en";
 
-  const refresh = async () => {
+  const refresh = async (force = false) => {
     const currentGeneration = ++generation;
     onUpdate?.();
     if (!visible || !texts.length || !available()) return;
     await resolveGlosses(texts, {
+      force,
       onResult: () => {
         if (!disposed && visible && currentGeneration === generation) onUpdate?.();
       },
     });
     if (!disposed && visible && currentGeneration === generation) onUpdate?.();
   };
-  const unsubscribeTarget = onTriggerGlossTargetChanged(refresh);
-  const unsubscribeLocale = onLocaleChange(refresh);
+  const unsubscribeTarget = onTriggerGlossTargetChanged(() => void refresh());
+  const unsubscribeLocale = onLocaleChange(() => void refresh());
 
   return {
     get available() {
@@ -173,6 +181,14 @@ export function createGlossController({ onUpdate }) {
     },
     get target() {
       return currentTargetLanguage();
+    },
+    get error() {
+      if (!visible || !available()) return null;
+      for (const text of texts) {
+        const result = readCache(text, currentTargetLanguage());
+        if (result?.status === "error") return result.reason || "network";
+      }
+      return null;
     },
     resultFor(text) {
       if (!visible || !available()) return null;
@@ -193,6 +209,11 @@ export function createGlossController({ onUpdate }) {
       if (!available()) return;
       visible = !visible;
       void refresh();
+    },
+    retry() {
+      if (!available()) return;
+      visible = true;
+      void refresh(true);
     },
     dispose() {
       disposed = true;
@@ -276,6 +297,9 @@ export function openGlossDetails(anchor, sourceText) {
         "tagsWidget.glossUnknown",
         "This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
       );
+    } else if (status === "error") {
+      meaning.textContent = glossErrorMessage(result.reason);
+      detail.textContent = currentTargetLanguage();
     } else {
       meaning.textContent = t("tagsWidget.glossLoading", "Resolving meaning…");
       detail.textContent = currentTargetLanguage();

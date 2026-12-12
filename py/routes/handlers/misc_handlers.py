@@ -5407,6 +5407,7 @@ class TriggerGlossHandler:
 
         raw_items = payload.get("items") if isinstance(payload, dict) else None
         raw_target = payload.get("target_language") if isinstance(payload, dict) else None
+        retry = payload.get("retry") is True if isinstance(payload, dict) else False
         if not isinstance(raw_items, list) or not raw_items or len(raw_items) > 100:
             return web.json_response(
                 {"success": False, "error": "items must contain 1 to 100 entries"},
@@ -5455,6 +5456,7 @@ class TriggerGlossHandler:
             resolved = await self._service.resolve_many(
                 [item["text"] for item in items],
                 target,
+                retry=retry,
             )
         except ValueError as exc:
             return web.json_response(

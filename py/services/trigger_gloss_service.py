@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 import unicodedata
 from collections import OrderedDict
@@ -11,6 +12,10 @@ from typing import Callable
 
 import aiohttp
 
+from ..utils.proxy import create_proxy_connector, get_proxy_for_url
+
+
+logger = logging.getLogger(__name__)
 
 _GOOGLE_TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single"
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=8)
@@ -73,8 +78,12 @@ class TriggerGlossService:
         self._cache_lock = asyncio.Lock()
         self._cooldown_lock = asyncio.Lock()
         self._cooldown_until = 0.0
+        self._cooldown_reason: str | None = None
+        self._proxy_url: str | None = None
 
-    async def resolve_many(self, texts: list[str], target_language: str) -> dict[str, dict[str, str]]:
+    async def resolve_many(
+        self, texts: list[str], target_language: str, *, retry: bool = False
+    ) -> dict[str, dict[str, str]]:
         target = normalize_target_language(target_language)
         unique_texts = list(dict.fromkeys(
             normalized
@@ -83,6 +92,9 @@ class TriggerGlossService:
         ))
         results: dict[str, dict[str, str]] = {}
         missing: list[str] = []
+
+        if retry:
+            await self._clear_retryable_cooldown()
 
         async with self._cache_lock:
             for text in unique_texts:
@@ -95,15 +107,32 @@ class TriggerGlossService:
                 results[text] = dict(cached)
 
         if missing:
+            proxy_url = get_proxy_for_url(_GOOGLE_TRANSLATE_URL)
+            await self._sync_proxy(proxy_url)
+            request_proxy = (
+                proxy_url if proxy_url and not proxy_url.lower().startswith("socks") else None
+            )
+            try:
+                connector = create_proxy_connector(proxy_url) if proxy_url else None
+            except ValueError as exc:
+                logger.warning("Trigger gloss proxy is unavailable: %s", exc)
+                await self._enter_cooldown(_NETWORK_COOLDOWN_SECONDS, "network")
+                results.update({text: self._error("network") for text in missing})
+                return results
+
             async with aiohttp.ClientSession(
+                connector=connector,
                 timeout=_REQUEST_TIMEOUT,
                 headers=_NO_BROTLI_HEADERS,
+                trust_env=False,
             ) as session:
                 semaphore = asyncio.Semaphore(_MAX_CONCURRENCY)
 
                 async def resolve(text: str) -> tuple[str, dict[str, str]]:
                     async with semaphore:
-                        return text, await self._resolve_one(session, text, target)
+                        return text, await self._resolve_one(
+                            session, text, target, request_proxy=request_proxy
+                        )
 
                 resolved = await asyncio.gather(
                     *(resolve(text) for text in missing),
@@ -135,21 +164,30 @@ class TriggerGlossService:
         session: aiohttp.ClientSession,
         text: str,
         target: str,
+        *,
+        request_proxy: str | None = None,
     ) -> dict[str, str]:
         if target == "en" and text.isascii():
             return self._unchanged()
-        if await self._in_cooldown():
-            return self._unavailable()
+        cooldown_error = await self._cooldown_error()
+        if cooldown_error is not None:
+            return cooldown_error
         try:
-            translated = await self._translate_with_google(session, text, target)
+            translated = await self._translate_with_google(
+                session, text, target, request_proxy=request_proxy
+            )
         except _RateLimitError as exc:
-            await self._enter_cooldown(exc.retry_after)
-            return self._unavailable()
-        except (aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError, json.JSONDecodeError):
-            await self._enter_cooldown(_NETWORK_COOLDOWN_SECONDS)
-            return self._unavailable()
-        except (TypeError, ValueError, KeyError, IndexError):
-            return self._unavailable()
+            await self._enter_cooldown(exc.retry_after, "rate_limited")
+            return self._error("rate_limited")
+        except asyncio.TimeoutError:
+            await self._enter_cooldown(_NETWORK_COOLDOWN_SECONDS, "timeout")
+            return self._error("timeout")
+        except aiohttp.ClientError:
+            await self._enter_cooldown(_NETWORK_COOLDOWN_SECONDS, "network")
+            return self._error("network")
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, KeyError, IndexError):
+            logger.warning("Trigger gloss provider returned an invalid response", exc_info=True)
+            return self._error("invalid_response")
 
         translated = normalize_source_text(translated)
         if not translated:
@@ -167,6 +205,8 @@ class TriggerGlossService:
         session: aiohttp.ClientSession,
         text: str,
         target: str,
+        *,
+        request_proxy: str | None = None,
     ) -> str:
         params = {
             "client": "gtx",
@@ -175,7 +215,9 @@ class TriggerGlossService:
             "dt": "t",
             "q": text,
         }
-        async with session.get(_GOOGLE_TRANSLATE_URL, params=params) as response:
+        async with session.get(
+            _GOOGLE_TRANSLATE_URL, params=params, proxy=request_proxy
+        ) as response:
             if response.status == 429:
                 retry_after = response.headers.get("Retry-After")
                 try:
@@ -204,13 +246,44 @@ class TriggerGlossService:
     def _unavailable() -> dict[str, str]:
         return {"status": "unavailable", "text": "", "source": "none"}
 
-    async def _in_cooldown(self) -> bool:
-        async with self._cooldown_lock:
-            return self._clock() < self._cooldown_until
+    @staticmethod
+    def _error(reason: str) -> dict[str, str]:
+        return {"status": "error", "reason": reason, "text": "", "source": "google"}
 
-    async def _enter_cooldown(self, seconds: float) -> None:
+    async def _cooldown_error(self) -> dict[str, str] | None:
         async with self._cooldown_lock:
+            if self._clock() < self._cooldown_until:
+                return self._error(self._cooldown_reason or "network")
+            return None
+
+    async def _clear_retryable_cooldown(self) -> None:
+        async with self._cooldown_lock:
+            if self._cooldown_reason != "rate_limited":
+                self._cooldown_until = 0.0
+                self._cooldown_reason = None
+
+    async def _sync_proxy(self, proxy_url: str | None) -> None:
+        async with self._cooldown_lock:
+            if proxy_url == self._proxy_url:
+                return
+            self._proxy_url = proxy_url
+            if self._cooldown_reason != "rate_limited":
+                self._cooldown_until = 0.0
+                self._cooldown_reason = None
+
+    async def _enter_cooldown(self, seconds: float, reason: str) -> None:
+        async with self._cooldown_lock:
+            should_log = (
+                self._clock() >= self._cooldown_until or self._cooldown_reason != reason
+            )
             self._cooldown_until = max(self._cooldown_until, self._clock() + seconds)
+            self._cooldown_reason = reason
+            if should_log:
+                logger.warning(
+                    "Trigger gloss provider unavailable (%s); cooling down for %.0f seconds",
+                    reason,
+                    seconds,
+                )
 
 
 __all__ = [

@@ -3640,9 +3640,10 @@ async def test_sidecar_migration_handler_relocate_root_requires_old_root():
 @pytest.mark.asyncio
 async def test_trigger_gloss_handler_returns_results_by_item_key():
     class GlossService:
-        async def resolve_many(self, texts, target_language):
+        async def resolve_many(self, texts, target_language, *, retry=False):
             assert texts == ["long hair", "sks"]
             assert target_language == "zh-CN"
+            assert retry is False
             return {
                 "long hair": {"status": "translated", "text": "长发", "source": "google"},
             }

@@ -4,7 +4,7 @@ import { copyToClipboard } from "./loras_widget_utils.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { t } from "./i18n.js";
 import { getUiScale } from "./ui_mode.js";
-import { createGlossController, openGlossDetails } from "./trigger_gloss.js";
+import { createGlossController, glossErrorMessage, openGlossDetails } from "./trigger_gloss.js";
 
 const MIN_HEIGHT = 150;
 const GROUP_EDITOR_ID = "lm-trigger-group-editor";
@@ -348,10 +348,12 @@ function createTagElement({
       : gloss.status === "pending"
         ? "…"
         : "—";
-    if (gloss.status === "unchanged" || gloss.status === "unavailable") {
+    if (["unchanged", "unavailable", "error"].includes(gloss.status)) {
       const description = gloss.status === "unchanged"
         ? t("tagsWidget.glossSameText", "Same as the original trigger word")
-        : t("tagsWidget.glossShortUnavailable", "No meaning available");
+        : gloss.status === "error"
+          ? glossErrorMessage(gloss.reason)
+          : t("tagsWidget.glossShortUnavailable", "No meaning available");
       glossEl.title = description;
       glossEl.setAttribute("aria-label", description);
     }
@@ -788,7 +790,24 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   glossStatus.className = "lm-sr-only";
   glossStatus.setAttribute("role", "status");
   glossStatus.setAttribute("aria-live", "polite");
-  glossToolbar.append(glossStatus, glossButton);
+  const glossError = document.createElement("span");
+  glossError.className = "lm-trigger-gloss-error";
+  glossError.hidden = true;
+  const glossRetry = document.createElement("button");
+  glossRetry.type = "button";
+  glossRetry.className = "lm-trigger-gloss-retry";
+  glossRetry.textContent = t("tagsWidget.retryGloss", "Resolve again");
+  glossRetry.hidden = true;
+  glossRetry.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  glossRetry.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    glossController?.retry();
+  });
+  glossToolbar.append(glossStatus, glossError, glossRetry, glossButton);
   container.appendChild(glossToolbar);
 
   function syncGlossControls(tagCount) {
@@ -796,6 +815,8 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     const available = glossController.available;
     const visible = available && glossController.visible;
     const pending = visible && glossController.pending;
+    const errorReason = visible && !pending ? glossController.error : null;
+    const errorMessage = errorReason ? glossErrorMessage(errorReason) : "";
     const action = visible
       ? t("tagsWidget.hideGloss", "Hide meanings")
       : t("tagsWidget.showGloss", "Show meanings");
@@ -806,7 +827,13 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     glossButton.setAttribute("aria-pressed", String(visible));
     glossButton.title = `${action} · ${glossController.target}`;
     glossButton.setAttribute("aria-label", glossButton.title);
-    glossStatus.textContent = pending ? t("tagsWidget.glossLoading", "Resolving meaning…") : "";
+    glossError.hidden = !errorMessage;
+    glossError.textContent = errorMessage;
+    glossError.title = errorMessage;
+    glossRetry.hidden = !errorMessage;
+    glossStatus.textContent = pending
+      ? t("tagsWidget.glossLoading", "Resolving meaning…")
+      : errorMessage;
     if (glossButton.dataset.pending !== String(pending)) {
       glossButton.innerHTML = pending ? GLOSS_LOADING_ICON : GLOSS_ICON;
       glossButton.dataset.pending = String(pending);
@@ -870,6 +897,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     let pending = 0;
     let unavailable = 0;
     let unchanged = 0;
+    let providerError = null;
     for (const item of tagData.items) {
       const result = widget._gloss.resultFor(item.text);
       if (result?.status === "translated" && result.text.trim()) {
@@ -880,11 +908,14 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
         unavailable += 1;
       } else if (result?.status === "unchanged") {
         unchanged += 1;
+      } else if (result?.status === "error") {
+        providerError ||= result;
       }
     }
 
     if (!translated.length) {
       if (pending) return { status: "pending", text: "" };
+      if (providerError) return providerError;
       if (unavailable) return { status: "unavailable", text: "" };
       if (unchanged) return { status: "unchanged", text: "" };
       return null;

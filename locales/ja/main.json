@@ -335,6 +335,8 @@
       "editGroupTags": "グループタグを編集",
       "glossClose": "閉じる",
       "glossLoading": "意味を取得中...",
+      "glossProviderUnavailable": "[TODO: Translate] Translation service is unavailable. Check your network or proxy.",
+      "glossRateLimited": "[TODO: Translate] Translation service is rate limited. Try again later.",
       "glossSameText": "元のトリガーワードと同じです",
       "glossShortUnavailable": "意味を取得できません",
       "glossSource": "ソース",

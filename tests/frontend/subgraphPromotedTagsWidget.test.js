@@ -325,6 +325,63 @@ describe("tags widget as a promoted host", () => {
     result.widget.onRemove();
   });
 
+  it("shows a provider-level error and retries group meanings", async () => {
+    fetchApiMock
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          results: {
+            cat: { status: "error", reason: "network", text: "", source: "google" },
+            dog: { status: "error", reason: "network", text: "", source: "google" },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          results: {
+            cat: { status: "translated", text: "猫", source: "google" },
+            dog: { status: "translated", text: "狗", source: "google" },
+          },
+        }),
+      });
+    const result = addTagsWidget(createNode(), "toggle_trigger_words", {
+      defaultVal: [{
+        text: "cat, dog",
+        active: true,
+        strength: null,
+        items: [
+          { text: "cat", active: true, strength: null },
+          { text: "dog", active: true, strength: null },
+        ],
+      }],
+    });
+
+    result.widget.element.querySelector(".lm-trigger-gloss-toggle").click();
+    await vi.waitFor(() => expect(result.widget._gloss.error).toBe("network"));
+
+    const error = result.widget.element.querySelector(".lm-trigger-gloss-error");
+    const retry = result.widget.element.querySelector(".lm-trigger-gloss-retry");
+    const groupGloss = result.widget.element.querySelector(".comfy-tag-gloss");
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toBe("Translation service is unavailable. Check your network or proxy.");
+    expect(retry.hidden).toBe(false);
+    expect(groupGloss.textContent).toBe("—");
+    expect(groupGloss.title).toBe(error.textContent);
+    expect(groupGloss.title).not.toContain("without meanings");
+
+    retry.click();
+    await vi.waitFor(() => expect(result.widget.element.querySelector(".comfy-tag-gloss")?.textContent).toBe("猫 / 狗"));
+    expect(error.hidden).toBe(true);
+    expect(retry.hidden).toBe(true);
+    expect(JSON.parse(fetchApiMock.mock.calls[1][1].body).retry).toBe(true);
+    result.widget.onRemove();
+  });
+
   it("does not attach a late result to replacement tags", async () => {
     const requests = [];
     fetchApiMock.mockImplementation((_path, options) => {

@@ -335,6 +335,8 @@
       "editGroupTags": "編輯群組標籤",
       "glossClose": "關閉",
       "glossLoading": "正在取得含義...",
+      "glossProviderUnavailable": "[TODO: Translate] Translation service is unavailable. Check your network or proxy.",
+      "glossRateLimited": "[TODO: Translate] Translation service is rate limited. Try again later.",
       "glossSameText": "與原始觸發詞相同",
       "glossShortUnavailable": "沒有可用含義",
       "glossSource": "來源",

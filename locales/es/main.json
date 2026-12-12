@@ -335,6 +335,8 @@
       "editGroupTags": "Editar etiquetas del grupo",
       "glossClose": "Cerrar",
       "glossLoading": "Obteniendo el significado...",
+      "glossProviderUnavailable": "[TODO: Translate] Translation service is unavailable. Check your network or proxy.",
+      "glossRateLimited": "[TODO: Translate] Translation service is rate limited. Try again later.",
       "glossSameText": "Igual que la palabra de activación original",
       "glossShortUnavailable": "Significado no disponible",
       "glossSource": "Origen",
