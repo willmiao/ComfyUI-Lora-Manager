@@ -534,3 +534,14 @@ def test_strip_recipe_metadata_handles_multiline_json_marker():
     )
     stripped = strip_recipe_metadata(original)
     assert stripped == "Steps: 20, Sampler: DPM++ 2M Karras, Seed: 1"
+
+
+@pytest.mark.asyncio
+async def test_recipe_format_parser_accepts_null_model_version_id(monkeypatch):
+    result = await _parse(
+        monkeypatch,
+        {"title": "T", "loras": [{"modelName": "L", "modelVersionId": None}], "gen_params": {}},
+        None,
+    )
+
+    assert result["loras"][0]["id"] == 0
