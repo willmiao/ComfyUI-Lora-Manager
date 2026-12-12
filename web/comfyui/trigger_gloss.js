@@ -145,10 +145,12 @@ export function createGlossController({ onUpdate }) {
   let generation = 0;
   let disposed = false;
 
+  const available = () => currentTargetLanguage() !== "en";
+
   const refresh = async () => {
     const currentGeneration = ++generation;
     onUpdate?.();
-    if (!visible || !texts.length) return;
+    if (!visible || !texts.length || !available()) return;
     await resolveGlosses(texts, {
       onResult: () => {
         if (!disposed && visible && currentGeneration === generation) onUpdate?.();
@@ -160,17 +162,20 @@ export function createGlossController({ onUpdate }) {
   const unsubscribeLocale = onLocaleChange(refresh);
 
   return {
+    get available() {
+      return available();
+    },
     get visible() {
       return visible;
     },
     get pending() {
-      return visible && texts.some((text) => !readCache(text, currentTargetLanguage()));
+      return available() && visible && texts.some((text) => !readCache(text, currentTargetLanguage()));
     },
     get target() {
       return currentTargetLanguage();
     },
     resultFor(text) {
-      if (!visible) return null;
+      if (!visible || !available()) return null;
       return readCache(text, currentTargetLanguage()) || { status: "pending", text: "", source: "none" };
     },
     setTexts(nextTexts) {
@@ -178,13 +183,14 @@ export function createGlossController({ onUpdate }) {
       const nextSignature = texts.join("\0");
       if (nextSignature === signature) return;
       signature = nextSignature;
-      if (visible) {
+      if (visible && available()) {
         queueMicrotask(() => {
-          if (visible && signature === nextSignature) void refresh();
+          if (visible && available() && signature === nextSignature) void refresh();
         });
       }
     },
     toggle() {
+      if (!available()) return;
       visible = !visible;
       void refresh();
     },

@@ -8,6 +8,8 @@ import { createGlossController, openGlossDetails } from "./trigger_gloss.js";
 
 const MIN_HEIGHT = 150;
 const GROUP_EDITOR_ID = "lm-trigger-group-editor";
+const GLOSS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>';
+const GLOSS_LOADING_ICON = '<svg class="lm-trigger-gloss-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity="0.25"/><path d="M21 12a9 9 0 0 1-9 9"/></svg>';
 
 function isGroupTag(tagData) {
   return Array.isArray(tagData?.items);
@@ -602,7 +604,7 @@ function showTagContextMenu(event, tagData, index, widget, anchorEl) {
   });
   menu.appendChild(copyOption);
 
-  if (!isGroupTag(tagData)) {
+  if (!isGroupTag(tagData) && widget._gloss?.available) {
     const glossOption = document.createElement('div');
     glossOption.className = 'lm-lora-menu-item';
     glossOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v12H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span>`;
@@ -718,7 +720,8 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
 
   Object.assign(container.style, {
     position: "relative",
-    display: "block",
+    display: "flex",
+    flexDirection: "column",
     padding: "0",
     width: "100%",
     height: "100%",
@@ -729,12 +732,13 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
 
   Object.assign(viewport.style, {
     display: "flex",
+    flex: "1 1 auto",
     flexWrap: "wrap",
     gap: "6px",
-    padding: "6px 6px 42px",
+    minHeight: "0",
+    padding: "6px",
     borderRadius: "6px",
     width: "100%",
-    height: "100%",
     boxSizing: "border-box",
     overflow: "auto",
     alignItems: "flex-start",
@@ -760,6 +764,8 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     : opts?.defaultVal || [];
 
   let glossController = null;
+  const glossToolbar = document.createElement("div");
+  glossToolbar.className = "lm-trigger-gloss-toolbar";
   const glossButton = document.createElement("button");
   glossButton.type = "button";
   glossButton.className = "lm-trigger-gloss-toggle";
@@ -773,22 +779,32 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     glossController?.toggle();
   });
   const glossStatus = document.createElement("span");
-  glossStatus.className = "lm-trigger-gloss-status";
-  container.append(glossStatus, glossButton);
+  glossStatus.className = "lm-sr-only";
+  glossStatus.setAttribute("role", "status");
+  glossStatus.setAttribute("aria-live", "polite");
+  glossToolbar.append(glossStatus, glossButton);
+  container.appendChild(glossToolbar);
 
   function syncGlossControls(tagCount) {
     if (!glossController) return;
-    const visible = glossController.visible;
-    glossButton.disabled = tagCount === 0;
-    glossButton.classList.toggle("is-active", visible);
-    glossButton.textContent = visible
+    const available = glossController.available;
+    const visible = available && glossController.visible;
+    const pending = visible && glossController.pending;
+    const action = visible
       ? t("tagsWidget.hideGloss", "Hide meanings")
       : t("tagsWidget.showGloss", "Show meanings");
-    glossStatus.textContent = visible
-      ? glossController.pending
-        ? t("tagsWidget.glossLoading", "Resolving meaning…")
-        : glossController.target
-      : "";
+    glossToolbar.hidden = !available || tagCount === 0;
+    glossButton.disabled = !available || tagCount === 0;
+    glossButton.classList.toggle("is-active", visible);
+    glossButton.classList.toggle("is-pending", pending);
+    glossButton.setAttribute("aria-pressed", String(visible));
+    glossButton.title = `${action} · ${glossController.target}`;
+    glossButton.setAttribute("aria-label", glossButton.title);
+    glossStatus.textContent = pending ? t("tagsWidget.glossLoading", "Resolving meaning…") : "";
+    if (glossButton.dataset.pending !== String(pending)) {
+      glossButton.innerHTML = pending ? GLOSS_LOADING_ICON : GLOSS_ICON;
+      glossButton.dataset.pending = String(pending);
+    }
   }
 
   function renderSimpleTag(tagData, index, widget, showStrengthInfo) {

@@ -221,31 +221,52 @@
   contain: layout size;
 }
 
+.lm-trigger-gloss-toolbar {
+  display: flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 32px;
+  padding: 0 6px;
+  border-top: 1px solid var(--lm-border-soft);
+}
+
+.lm-trigger-gloss-toolbar[hidden] {
+  display: none;
+}
+
 .lm-trigger-gloss-toggle {
-  position: absolute;
-  right: 7px;
-  bottom: 7px;
-  z-index: 2;
-  min-height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--lm-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 0;
   border-radius: 6px;
-  background: var(--lm-surface-raised);
+  background: transparent;
   color: var(--lm-fg-muted);
-  box-shadow: var(--lm-shadow);
-  font-size: 11px;
   cursor: pointer;
 }
 
+.lm-trigger-gloss-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
 .lm-trigger-gloss-toggle:hover {
+  background: var(--lm-surface-hover);
   color: var(--lm-fg);
-  border-color: var(--lm-accent-soft);
+}
+
+.lm-trigger-gloss-toggle:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 1px;
 }
 
 .lm-trigger-gloss-toggle.is-active {
-  background: var(--lm-accent);
-  border-color: var(--lm-accent);
-  color: var(--lm-on-accent);
+  background: var(--lm-accent-soft);
+  color: var(--lm-accent);
 }
 
 .lm-trigger-gloss-toggle:disabled {
@@ -253,18 +274,30 @@
   cursor: default;
 }
 
-.lm-trigger-gloss-status {
+.lm-trigger-gloss-spinner {
+  animation: lm-trigger-gloss-spin 1s linear infinite;
+}
+
+@keyframes lm-trigger-gloss-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-trigger-gloss-spinner {
+    animation: none;
+  }
+}
+
+.lm-sr-only {
   position: absolute;
-  left: 8px;
-  bottom: 13px;
-  z-index: 1;
-  max-width: calc(100% - 142px);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
-  color: var(--lm-fg-subtle);
-  font-size: 10px;
-  text-overflow: ellipsis;
+  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-  pointer-events: none;
+  border: 0;
 }
 
 .comfy-tag-gloss {

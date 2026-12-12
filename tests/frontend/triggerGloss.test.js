@@ -6,24 +6,38 @@ const {
   I18N_MODULE,
   COPY_MODULE,
   fetchApiMock,
+  preference,
+  locale,
+  targetListeners,
+  localeListeners,
 } = vi.hoisted(() => ({
   API_MODULE: new URL("../../scripts/api.js", import.meta.url).pathname,
   SETTINGS_MODULE: new URL("../../web/comfyui/settings.js", import.meta.url).pathname,
   I18N_MODULE: new URL("../../web/comfyui/i18n.js", import.meta.url).pathname,
   COPY_MODULE: new URL("../../web/comfyui/loras_widget_utils.js", import.meta.url).pathname,
   fetchApiMock: vi.fn(),
+  preference: { value: "zh-CN" },
+  locale: { value: "en" },
+  targetListeners: new Set(),
+  localeListeners: new Set(),
 }));
 
 vi.mock(API_MODULE, () => ({
   api: { fetchApi: fetchApiMock },
 }));
 vi.mock(SETTINGS_MODULE, () => ({
-  getTriggerGlossTargetLanguagePreference: () => "zh-CN",
-  onTriggerGlossTargetChanged: () => () => {},
+  getTriggerGlossTargetLanguagePreference: () => preference.value,
+  onTriggerGlossTargetChanged: (listener) => {
+    targetListeners.add(listener);
+    return () => targetListeners.delete(listener);
+  },
 }));
 vi.mock(I18N_MODULE, () => ({
-  getLocale: () => "en",
-  onLocaleChange: () => () => {},
+  getLocale: () => locale.value,
+  onLocaleChange: (listener) => {
+    localeListeners.add(listener);
+    return () => localeListeners.delete(listener);
+  },
   t: (_key, fallback) => fallback,
 }));
 vi.mock(COPY_MODULE, () => ({
@@ -32,6 +46,7 @@ vi.mock(COPY_MODULE, () => ({
 
 import {
   __resetTriggerGlossForTest,
+  createGlossController,
   normalizeSourceText,
   normalizeTargetLanguage,
   resolveGlosses,
@@ -48,6 +63,10 @@ function response(results) {
 describe("trigger gloss resolver", () => {
   beforeEach(() => {
     fetchApiMock.mockReset();
+    preference.value = "zh-CN";
+    locale.value = "en";
+    targetListeners.clear();
+    localeListeners.clear();
     __resetTriggerGlossForTest();
   });
 
@@ -95,6 +114,36 @@ describe("trigger gloss resolver", () => {
 
     await resolveGlosses(["sks"], { force: true });
     expect(fetchApiMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reacts to effective target availability without requesting English glosses", async () => {
+    fetchApiMock.mockResolvedValue(response({
+      cat: { status: "translated", text: "猫", source: "google" },
+    }));
+    preference.value = "ui";
+    const controller = createGlossController({ onUpdate: vi.fn() });
+    controller.setTexts(["cat"]);
+
+    controller.toggle();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(controller.available).toBe(false);
+    expect(controller.visible).toBe(false);
+    expect(controller.resultFor("cat")).toBeNull();
+    expect(fetchApiMock).not.toHaveBeenCalled();
+
+    locale.value = "zh-CN";
+    for (const listener of localeListeners) listener();
+    expect(controller.available).toBe(true);
+    controller.toggle();
+    await vi.waitFor(() => expect(controller.resultFor("cat")?.text).toBe("猫"));
+
+    preference.value = "en";
+    for (const listener of targetListeners) listener();
+    expect(controller.available).toBe(false);
+    expect(controller.pending).toBe(false);
+    expect(controller.resultFor("cat")).toBeNull();
+    expect(fetchApiMock).toHaveBeenCalledTimes(1);
+    controller.dispose();
   });
 
   it("normalizes the target language sent to the backend", async () => {

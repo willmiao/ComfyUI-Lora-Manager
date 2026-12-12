@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { APP_MODULE, API_MODULE, fetchApiMock } = vi.hoisted(() => ({
+const { APP_MODULE, API_MODULE, fetchApiMock, settingValues } = vi.hoisted(() => ({
   APP_MODULE: new URL("../../scripts/app.js", import.meta.url).pathname,
   API_MODULE: new URL("../../scripts/api.js", import.meta.url).pathname,
   fetchApiMock: vi.fn(),
+  settingValues: { glossTarget: "zh-CN", locale: "en" },
 }));
 
 vi.mock(APP_MODULE, () => ({
@@ -14,7 +15,11 @@ vi.mock(APP_MODULE, () => ({
     extensionManager: {
       toast: { add: () => {} },
       setting: {
-        get: (id) => id === "loramanager.trigger_gloss_target_language" ? "zh-CN" : undefined,
+        get: (id) => {
+          if (id === "loramanager.trigger_gloss_target_language") return settingValues.glossTarget;
+          if (id === "Comfy.Locale") return settingValues.locale;
+          return undefined;
+        },
         set: async () => {},
       },
     },
@@ -58,6 +63,8 @@ describe("tags widget as a promoted host", () => {
 
   beforeEach(() => {
     stored = [{ text: "cat", active: true }];
+    settingValues.glossTarget = "zh-CN";
+    settingValues.locale = "en";
     fetchApiMock.mockReset();
     __resetTriggerGlossForTest();
   });
@@ -100,6 +107,42 @@ describe("tags widget as a promoted host", () => {
     expect(result.widget.value).toEqual([{ text: "z", active: true }]);
   });
 
+  it("hides the gloss toolbar when there are no trigger words", () => {
+    const result = addTagsWidget(createNode(), "toggle_trigger_words", {
+      defaultVal: [],
+    });
+
+    expect(result.widget.element.querySelector(".lm-trigger-gloss-toolbar").hidden).toBe(true);
+  });
+
+  it("hides all gloss entry points when following an English ComfyUI locale", async () => {
+    settingValues.glossTarget = "ui";
+    const result = addTagsWidget(createNode(), "toggle_trigger_words", {
+      defaultVal: [{ text: "cat", active: true }],
+    });
+    const toolbar = result.widget.element.querySelector(".lm-trigger-gloss-toolbar");
+
+    expect(toolbar.hidden).toBe(true);
+    expect(result.widget._gloss.available).toBe(false);
+    result.widget._gloss.toggle();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.widget._gloss.visible).toBe(false);
+    expect(fetchApiMock).not.toHaveBeenCalled();
+
+    const tag = result.widget.element.querySelector(".comfy-tag");
+    tag.dispatchEvent(new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 20,
+      clientY: 20,
+    }));
+    const menu = document.body.querySelector(".lm-lora-context-menu");
+    expect(menu.textContent).toContain("Copy");
+    expect(menu.textContent).not.toContain("View meaning");
+    menu.remove();
+    result.widget.onRemove();
+  });
+
   it("shows glosses without writing them into the promoted value", async () => {
     const write = vi.fn((next) => {
       stored = next;
@@ -119,9 +162,19 @@ describe("tags widget as a promoted host", () => {
       },
     });
     write.mockClear();
-    const button = result.widget.element.querySelector(".lm-trigger-gloss-toggle");
+    const toolbar = result.widget.element.querySelector(".lm-trigger-gloss-toolbar");
+    const button = toolbar.querySelector(".lm-trigger-gloss-toggle");
+
+    expect(result.widget.element.lastElementChild).toBe(toolbar);
+    expect(toolbar.hidden).toBe(false);
+    expect(toolbar.querySelector(".lm-sr-only")?.getAttribute("aria-live")).toBe("polite");
+    expect(button.title).toBe("Show meanings · zh-CN");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(button.querySelector("svg")).not.toBeNull();
 
     button.click();
+    expect(button.title).toBe("Hide meanings · zh-CN");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
 
     await vi.waitFor(() => {
       expect(result.widget.element.querySelector(".comfy-tag-gloss")?.textContent).toBe("猫");
@@ -234,7 +287,10 @@ describe("tags widget as a promoted host", () => {
       defaultVal: [{ text: "cat", active: true }],
     });
 
-    result.widget.element.querySelector(".lm-trigger-gloss-toggle").click();
+    const button = result.widget.element.querySelector(".lm-trigger-gloss-toggle");
+    button.click();
+    expect(button.classList.contains("is-pending")).toBe(true);
+    expect(button.querySelector(".lm-trigger-gloss-spinner")).not.toBeNull();
     await vi.waitFor(() => expect(requests).toHaveLength(1));
     result.widget.value = [{ text: "dog", active: true }];
     await vi.waitFor(() => expect(requests).toHaveLength(2));
@@ -261,5 +317,7 @@ describe("tags widget as a promoted host", () => {
     await vi.waitFor(() => {
       expect(result.widget.element.querySelector(".comfy-tag-gloss")?.textContent).toBe("狗");
     });
+    expect(button.classList.contains("is-pending")).toBe(false);
+    expect(button.querySelector(".lm-trigger-gloss-spinner")).toBeNull();
   });
 });
