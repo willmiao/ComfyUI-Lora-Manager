@@ -15,6 +15,17 @@ function isGroupTag(tagData) {
   return Array.isArray(tagData?.items);
 }
 
+/**
+ * The members of a real group, or null when the tag is a plain trigger word.
+ * A group that holds a single word is the same thing as a plain tag, so it has
+ * to render — and offer the same actions — as one. Deciding that from the same
+ * predicate everywhere keeps the visuals and the menu from drifting apart.
+ */
+function groupMembers(tagData) {
+  const items = Array.isArray(tagData?.items) ? tagData.items : [];
+  return items.length > 1 ? items : null;
+}
+
 function cloneTagData(tagData) {
   if (!isGroupTag(tagData)) {
     return { ...tagData };
@@ -219,6 +230,28 @@ function closeGroupEditor(widget) {
   }
 }
 
+/**
+ * Floating layers that belong to the tags widget itself (the tag menu and the
+ * meaning card). They are mounted on `document.body`, so the group editor has
+ * to recognise them explicitly: its own outside-click handler would otherwise
+ * treat them as "outside" and tear the panel — and the anchor they act on —
+ * down before the click is delivered.
+ */
+const TAG_OVERLAY_ATTR = "data-lm-tag-overlay";
+
+function markTagOverlay(element) {
+  element.setAttribute(TAG_OVERLAY_ATTR, "true");
+  return element;
+}
+
+function isTagOverlayTarget(target) {
+  return Boolean(target?.closest?.(`[${TAG_OVERLAY_ATTR}]`));
+}
+
+function hasOpenTagOverlay() {
+  return Boolean(document.querySelector(`[${TAG_OVERLAY_ATTR}]`));
+}
+
 function attachGroupEditorCloseHandlers(widget) {
   const state = ensureGroupEditorState(widget);
   if (state.closeHandlersAttached) {
@@ -231,13 +264,26 @@ function attachGroupEditorCloseHandlers(widget) {
     if (panel?.contains(event.target) || anchor?.contains(event.target)) {
       return;
     }
+    // Menus and meaning cards opened from this editor are its own layers.
+    // Dismissing the editor on their mousedown would detach the anchor before
+    // the menu item's click lands, which is how the meaning card lost its
+    // position and opened at the top-left corner.
+    if (isTagOverlayTarget(event.target)) {
+      return;
+    }
     closeGroupEditor(widget);
   };
 
   state.keydownHandler = (event) => {
-    if (event.key === "Escape") {
-      closeGroupEditor(widget);
+    if (event.key !== "Escape") {
+      return;
     }
+    // Escape belongs to the topmost layer: the menu, then the meaning card,
+    // then this panel.
+    if (hasOpenTagOverlay()) {
+      return;
+    }
+    closeGroupEditor(widget);
   };
 
   document.addEventListener("mousedown", state.outsideClickHandler, true);
@@ -422,7 +468,7 @@ function startGroupEditorTracking(widget) {
 
     if (scaleChanged) {
       const currentTag = (widget.value || [])[state.openIndex];
-      if (!currentTag || !isGroupTag(currentTag)) {
+      if (!groupMembers(currentTag)) {
         closeGroupEditor(widget);
         return;
       }
@@ -589,50 +635,58 @@ function showTagContextMenu(event, tagData, index, widget, anchorEl) {
   event.preventDefault();
   event.stopPropagation();
 
-  closeGroupEditor(widget);
+  // Closing the group editor is only right when the tag being acted on lives
+  // outside it; a child tag is part of the surface the menu opens on.
+  const editorState = ensureGroupEditorState(widget);
+  if (!editorState.panelEl?.contains(anchorEl)) {
+    closeGroupEditor(widget);
+  }
 
   const existingMenu = document.querySelector('.lm-lora-context-menu');
   if (existingMenu) {
     existingMenu.remove();
   }
 
+  const members = groupMembers(tagData);
+  const point = { x: event.clientX, y: event.clientY };
+
   const menu = document.createElement('div');
   menu.className = 'lm-popover lm-lora-context-menu';
-  menu.style.left = `${event.clientX}px`;
-  menu.style.top = `${event.clientY}px`;
+  menu.style.left = `${point.x}px`;
+  menu.style.top = `${point.y}px`;
+  markTagOverlay(menu);
 
   const copyOption = document.createElement('div');
   copyOption.className = 'lm-lora-menu-item';
   copyOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></span>`;
   copyOption.appendChild(document.createTextNode(t("tagsWidget.copy", "Copy")));
   copyOption.addEventListener('click', () => {
-    menu.remove();
-    document.removeEventListener('click', closeMenu);
+    closeMenu();
     copyToClipboard(tagData.text, t("tagsWidget.copied", "Copied to clipboard"));
   });
   menu.appendChild(copyOption);
 
-  if (!isGroupTag(tagData) && widget._gloss?.available) {
+  if (!members && widget._gloss?.available) {
     const glossOption = document.createElement('div');
     glossOption.className = 'lm-lora-menu-item';
     glossOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v12H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span>`;
     glossOption.appendChild(document.createTextNode(t("tagsWidget.viewGloss", "View meaning")));
     glossOption.addEventListener('click', () => {
-      menu.remove();
-      document.removeEventListener('click', closeMenu);
-      openGlossDetails(anchorEl, tagData.text);
+      closeMenu();
+      // The pointer position is the fallback anchor: it keeps the card next to
+      // the click even if the chip is gone by the time the item runs.
+      openGlossDetails(anchorEl, tagData.text, { point });
     });
     menu.appendChild(glossOption);
   }
 
-  if (isGroupTag(tagData) && Array.isArray(tagData.items) && tagData.items.length > 1) {
+  if (members) {
     const editOption = document.createElement('div');
     editOption.className = 'lm-lora-menu-item';
     editOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></span>`;
     editOption.appendChild(document.createTextNode(t("tagsWidget.editGroup", "Edit Group")));
     editOption.addEventListener('click', () => {
-      menu.remove();
-      document.removeEventListener('click', closeMenu);
+      closeMenu();
       toggleGroupEditor(widget, index, anchorEl);
       renderGroupEditor(widget, tagData, index);
     });
@@ -641,13 +695,30 @@ function showTagContextMenu(event, tagData, index, widget, anchorEl) {
 
   document.body.appendChild(menu);
 
-  const closeMenu = (e) => {
-    if (!menu.contains(e.target)) {
-      menu.remove();
-      document.removeEventListener('click', closeMenu);
+  const closeMenu = () => {
+    menu.remove();
+    document.removeEventListener('click', onDocumentClick);
+    document.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  const onDocumentClick = (event) => {
+    if (!menu.contains(event.target)) {
+      closeMenu();
     }
   };
-  setTimeout(() => document.addEventListener('click', closeMenu), 0);
+
+  // Escape belongs to the topmost layer: close this menu first, and leave the
+  // group editor panel (and the chip it anchors to) for the next Escape.
+  const onKeyDown = (event) => {
+    if (event.key !== "Escape") {
+      return;
+    }
+    event.stopPropagation();
+    closeMenu();
+  };
+
+  setTimeout(() => document.addEventListener('click', onDocumentClick), 0);
+  document.addEventListener('keydown', onKeyDown, true);
 }
 
 // Singleton window capture-phase wheel hook: focuses the tags container when a
@@ -955,28 +1026,29 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       textEl.style.maxWidth = "140px";
     }
 
-    if (tagData.items.length > 1) {
-      const countBadge = document.createElement("span");
-      countBadge.className = "lm-trigger-count-badge";
-      countBadge.textContent = `${groupState.activeChildren}/${groupState.totalChildren}`;
-      Object.assign(countBadge.style, {
-        fontSize: "11px",
-        padding: "1px 6px",
-        borderRadius: "999px",
-        flexShrink: "0",
-        boxSizing: "border-box",
-        minWidth: "42px",
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        lineHeight: "1",
-        fontVariantNumeric: "tabular-nums",
-      });
-      if (groupState.hasInactiveChildren) {
-        countBadge.classList.add("lm-trigger-count-badge--edited");
-      }
-      groupChip.__lmMainElement.appendChild(countBadge);
+    // The count badge and the ⋯ button are what tell a group chip apart from a
+    // plain tag, so every group gets both. This renderer only runs for tags
+    // that really hold more than one word.
+    const countBadge = document.createElement("span");
+    countBadge.className = "lm-trigger-count-badge";
+    countBadge.textContent = `${groupState.activeChildren}/${groupState.totalChildren}`;
+    Object.assign(countBadge.style, {
+      fontSize: "11px",
+      padding: "1px 6px",
+      borderRadius: "999px",
+      flexShrink: "0",
+      boxSizing: "border-box",
+      minWidth: "42px",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      lineHeight: "1",
+      fontVariantNumeric: "tabular-nums",
+    });
+    if (groupState.hasInactiveChildren) {
+      countBadge.classList.add("lm-trigger-count-badge--edited");
     }
+    groupChip.__lmMainElement.appendChild(countBadge);
 
     if (showStrengthInfo) {
       const strengthBadge = createStrengthBadge();
@@ -993,37 +1065,33 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       groupChip.title = `${groupChip.title}\n${groupGloss.fullText}`;
     }
 
-    let editButton = null;
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "lm-trigger-group-edit-button";
+    editButton.textContent = "⋯";
+    Object.assign(editButton.style, {
+      border: "none",
+      background: "transparent",
+      color: "inherit",
+      cursor: "pointer",
+      fontSize: "14px",
+      lineHeight: "1",
+      padding: "0 2px",
+      marginLeft: "2px",
+      opacity: groupState.hasInactiveChildren ? "0.9" : "0.72",
+      flexShrink: "0",
+    });
+    editButton.title = t("tagsWidget.editGroupTags", "Edit group tags");
 
-    if (tagData.items.length > 1) {
-      editButton = document.createElement("button");
-      editButton.type = "button";
-      editButton.className = "lm-trigger-group-edit-button";
-      editButton.textContent = "⋯";
-      Object.assign(editButton.style, {
-        border: "none",
-        background: "transparent",
-        color: "inherit",
-        cursor: "pointer",
-        fontSize: "14px",
-        lineHeight: "1",
-        padding: "0 2px",
-        marginLeft: "2px",
-        opacity: groupState.hasInactiveChildren ? "0.9" : "0.72",
-        flexShrink: "0",
-      });
-      editButton.title = t("tagsWidget.editGroupTags", "Edit group tags");
+    const openEditor = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleGroupEditor(widget, index, groupChip);
+      renderGroupEditor(widget, tagData, index);
+    };
 
-      const openEditor = (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        toggleGroupEditor(widget, index, groupChip);
-        renderGroupEditor(widget, tagData, index);
-      };
-
-      editButton.addEventListener("click", openEditor);
-      groupChip.__lmMainElement.appendChild(editButton);
-    }
+    editButton.addEventListener("click", openEditor);
+    groupChip.__lmMainElement.appendChild(editButton);
 
     groupChip.addEventListener("contextmenu", (e) => {
       showTagContextMenu(e, tagData, index, widget, groupChip);
@@ -1031,7 +1099,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
 
     groupChip.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (editButton && e.target === editButton) {
+      if (e.target === editButton) {
         return;
       }
       updateWidgetValue(widget, (updatedTags) => {
@@ -1042,7 +1110,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
 
     if (showStrengthInfo) {
       groupChip.addEventListener("wheel", (e) => {
-        if (editButton && e.target === editButton) {
+        if (e.target === editButton) {
           return;
         }
         e.preventDefault();
@@ -1079,8 +1147,9 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     const groupAnchors = new Map();
     const glossTexts = [];
     for (const tag of normalizedTags) {
-      if (isGroupTag(tag)) {
-        for (const item of tag.items) glossTexts.push(item.text);
+      const members = groupMembers(tag);
+      if (members) {
+        for (const item of members) glossTexts.push(item.text);
       } else {
         glossTexts.push(tag.text);
       }
@@ -1098,11 +1167,12 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     }
 
     normalizedTags.forEach((tagData, index) => {
-      const tagEl = isGroupTag(tagData)
+      const members = groupMembers(tagData);
+      const tagEl = members
         ? renderGroupTag(tagData, index, widget, showStrengthInfo)
         : renderSimpleTag(tagData, index, widget, showStrengthInfo);
       viewport.appendChild(tagEl);
-      if (isGroupTag(tagData)) {
+      if (members) {
         groupAnchors.set(index, tagEl);
       }
     });
@@ -1111,7 +1181,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     if (state.openIndex !== null) {
       const activeGroup = normalizedTags[state.openIndex];
       const anchorEl = groupAnchors.get(state.openIndex);
-      if (!activeGroup || !anchorEl || !isGroupTag(activeGroup)) {
+      if (!activeGroup || !anchorEl || !groupMembers(activeGroup)) {
         closeGroupEditor(widget);
       } else {
         state.anchorEl = anchorEl;

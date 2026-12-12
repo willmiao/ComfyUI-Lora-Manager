@@ -246,7 +246,7 @@ function closeGlossPopover() {
   activePopover = null;
 }
 
-export function openGlossDetails(anchor, sourceText) {
+export function openGlossDetails(anchor, sourceText, options = {}) {
   closeGlossPopover();
   const text = normalizeSourceText(sourceText);
   if (!text) return;
@@ -255,6 +255,9 @@ export function openGlossDetails(anchor, sourceText) {
   panel.className = "lm-popover lm-trigger-gloss-popover";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", text);
+  // Lets the tags widget's group editor treat this card as one of its own
+  // layers instead of dismissing itself (and the anchor) underneath it.
+  panel.setAttribute("data-lm-tag-overlay", "true");
 
   const header = document.createElement("div");
   header.className = "lm-trigger-gloss-popover__header";
@@ -290,11 +293,34 @@ export function openGlossDetails(anchor, sourceText) {
   panel.append(header, body, actions);
   document.body.appendChild(panel);
 
-  const rect = anchor?.getBoundingClientRect?.() || { left: 16, bottom: 16 };
   const width = Math.min(360, window.innerWidth - 16);
   panel.style.width = `${width}px`;
-  panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
-  panel.style.top = `${Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 220))}px`;
+
+  // Anchor on the chip when it is still attached and has a real box. A detached
+  // element reports an all-zero rect, which used to clamp the whole card into
+  // the top-left corner of the viewport; the pointer position behind the menu
+  // is the honest fallback.
+  const anchorRect = anchor?.isConnected ? anchor.getBoundingClientRect() : null;
+  const usableRect = anchorRect && (anchorRect.width > 0 || anchorRect.height > 0)
+    ? anchorRect
+    : null;
+  const point = options.point;
+  let left;
+  let top;
+  if (usableRect) {
+    left = usableRect.left;
+    top = usableRect.bottom + 8;
+  } else if (point) {
+    left = point.x;
+    top = point.y + 8;
+  } else {
+    left = Math.max(8, (window.innerWidth - width) / 2);
+    top = Math.max(8, window.innerHeight / 4);
+  }
+
+  const height = panel.getBoundingClientRect().height || 220;
+  panel.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
+  panel.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
 
   let requestGeneration = 0;
   const render = (result) => {

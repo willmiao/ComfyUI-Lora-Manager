@@ -1095,7 +1095,10 @@ body.lm-lora-reordering * {
   border-radius: 8px;
   box-shadow: var(--lm-shadow-lg);
   padding: 8px 0;
-  z-index: 10000;
+  /* Above the group editor panel it can be opened from (z-index 10001), so
+     keeping the panel alive while the menu is open cannot hide the menu behind
+     it. */
+  z-index: 10010;
   min-width: 180px;
   border: 1px solid var(--lm-accent-soft);
   backdrop-filter: blur(6px);

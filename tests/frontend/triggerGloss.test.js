@@ -58,6 +58,7 @@ import {
   createGlossController,
   normalizeSourceText,
   normalizeTargetLanguage,
+  openGlossDetails,
   resolveGlosses,
 } from "../../web/comfyui/trigger_gloss.js";
 
@@ -218,5 +219,53 @@ describe("trigger gloss resolver", () => {
       target_language: "zh-TW",
       provider: "google",
     });
+  });
+});
+
+describe("trigger gloss popover anchoring", () => {
+  beforeEach(() => {
+    fetchApiMock.mockReset();
+    fetchApiMock.mockResolvedValue(response({
+      cat: { status: "translated", text: "猫", source: "google" },
+    }));
+    preference.value = "zh-CN";
+    locale.value = "en";
+    targetListeners.clear();
+    localeListeners.clear();
+    __resetTriggerGlossForTest();
+  });
+
+  it("falls back to the pointer when the anchor is not attached", () => {
+    // A detached element reports an all-zero rect; without a fallback the card
+    // clamped itself into the top-left corner of the viewport.
+    const anchor = document.createElement("div");
+
+    openGlossDetails(anchor, "cat", { point: { x: 200, y: 300 } });
+
+    const panel = document.querySelector(".lm-trigger-gloss-popover");
+    expect(panel).not.toBeNull();
+    expect(panel.style.left).toBe("200px");
+    expect(panel.style.top).toBe("308px");
+  });
+
+  it("hangs below a measurable anchor and ignores the pointer", () => {
+    const anchor = document.createElement("div");
+    document.body.appendChild(anchor);
+    anchor.getBoundingClientRect = () => ({
+      left: 40, top: 50, right: 120, bottom: 70, width: 80, height: 20,
+    });
+
+    openGlossDetails(anchor, "cat", { point: { x: 200, y: 300 } });
+
+    const panel = document.querySelector(".lm-trigger-gloss-popover");
+    expect(panel.style.left).toBe("40px");
+    expect(panel.style.top).toBe("78px");
+  });
+
+  it("marks the card as a tags-widget layer", () => {
+    openGlossDetails(document.createElement("div"), "cat", { point: { x: 10, y: 10 } });
+
+    const panel = document.querySelector(".lm-trigger-gloss-popover");
+    expect(panel.hasAttribute("data-lm-tag-overlay")).toBe(true);
   });
 });

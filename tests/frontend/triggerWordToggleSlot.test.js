@@ -18,7 +18,7 @@ vi.mock(APP_MODULE, () => ({
 }));
 vi.mock(API_MODULE, () => ({ api: { addEventListener: () => {} } }));
 
-import { ensureTriggerWordsWidgetSlot } from "../../web/comfyui/trigger_word_toggle.js";
+import { buildGroupTagEntries, ensureTriggerWordsWidgetSlot } from "../../web/comfyui/trigger_word_toggle.js";
 
 function createNode() {
   return {
@@ -63,5 +63,40 @@ describe("trigger word toggle widget slot", () => {
     ensureTriggerWordsWidgetSlot(node);
 
     expect(node.inputs).toHaveLength(1);
+  });
+});
+
+describe("trigger word toggle group entries", () => {
+  it("keeps a one-word group in the plain tag shape", () => {
+    expect(buildGroupTagEntries(["cat"], [], true)).toEqual([
+      { text: "cat", active: true, highlighted: false, strength: null },
+    ]);
+  });
+
+  it("keeps the group shape when the group really holds several words", () => {
+    const [entry] = buildGroupTagEntries(["cat, dog"], [], true);
+
+    expect(entry.text).toBe("cat, dog");
+    expect(entry.items.map((item) => item.text)).toEqual(["cat", "dog"]);
+  });
+
+  it("restores the saved state of a word that used to be grouped", () => {
+    const [entry] = buildGroupTagEntries(
+      ["cat"],
+      [{ text: "cat", active: false, items: [{ text: "cat", active: true }] }],
+      true,
+    );
+
+    expect(entry.active).toBe(false);
+    expect(entry.items).toBeUndefined();
+  });
+
+  it("trims a one-word group that kept a trailing separator", () => {
+    expect(buildGroupTagEntries(["cat, "], [], false)[0]).toEqual({
+      text: "cat",
+      active: false,
+      highlighted: false,
+      strength: null,
+    });
   });
 });

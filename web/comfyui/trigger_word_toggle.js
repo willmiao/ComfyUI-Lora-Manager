@@ -221,6 +221,52 @@ export function ensureTriggerWordsWidgetSlot(node) {
   });
 }
 
+/**
+ * Build the tag array for group mode.
+ *
+ * A group that holds a single trigger word is the same thing as a plain tag:
+ * there is nothing to group, and the widget can only offer it the same actions.
+ * Keeping the plain shape for it means the renderer and the context menu never
+ * have to special-case "a group with one member", which is what used to hide
+ * the meaning entry behind an invisible data difference.
+ */
+export function buildGroupTagEntries(groups, existingTags, defaultActive = true, allowStrengthAdjustment = false) {
+  const existingGroupState = buildGroupState(
+    Array.isArray(existingTags) ? existingTags : [],
+    allowStrengthAdjustment,
+  );
+
+  return groups.map((group) => {
+    const existing = consumeQueuedState(existingGroupState, group);
+    const members = splitTopLevelCommas(group);
+    const entry = {
+      text: members[0] ?? group,
+      active: existing ? existing.active : defaultActive,
+      highlighted: false,
+      strength: existing ? existing.strength : null,
+    };
+
+    if (members.length <= 1) {
+      return entry;
+    }
+
+    const itemState = existing?.itemState || {};
+    return {
+      ...entry,
+      text: group,
+      items: members.map((itemText) => {
+        const savedItem = consumeQueuedState(itemState, itemText);
+        return {
+          text: itemText,
+          active: savedItem ? savedItem.active : true,
+          highlighted: false,
+          strength: null,
+        };
+      }),
+    };
+  });
+}
+
 app.registerExtension({
   name: "LoraManager.TriggerWordToggle",
 
@@ -582,7 +628,6 @@ app.registerExtension({
     let tagArray = [];
 
     if (groupMode) {
-      const existingGroupState = buildGroupState(existingTags, allowStrengthAdjustment);
       const structuredGroups = normalizeTriggerGroups(triggerGroups);
       const groups = structuredGroups !== null
         ? structuredGroups
@@ -592,27 +637,7 @@ app.registerExtension({
               .filter(Boolean)
           : [];
 
-      tagArray = groups.map((group) => {
-        const existing = consumeQueuedState(existingGroupState, group);
-        const itemState = existing?.itemState || {};
-        const items = splitTopLevelCommas(group).map((itemText) => {
-          const savedItem = consumeQueuedState(itemState, itemText);
-          return {
-            text: itemText,
-            active: savedItem ? savedItem.active : true,
-            highlighted: false,
-            strength: null,
-          };
-        });
-
-        return {
-          text: group,
-          active: existing ? existing.active : defaultActive,
-          highlighted: false,
-          strength: existing ? existing.strength : null,
-          items,
-        };
-      });
+      tagArray = buildGroupTagEntries(groups, existingTags, defaultActive, allowStrengthAdjustment);
     } else {
       const existingTagState = buildLegacyTagState(existingTags, allowStrengthAdjustment);
       tagArray = splitTopLevelCommas(message).map((word) => {
