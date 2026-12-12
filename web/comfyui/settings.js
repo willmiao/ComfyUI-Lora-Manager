@@ -778,7 +778,10 @@ const NODE_LORA_CONTROL_ENTRIES = [
     type: "boolean",
     defaultValue: NODE_LORA_CONTROLS[key].defaultValue,
     tooltip,
-    category: ["LoRA Manager", "LoRA Widget", "Row Controls"],
+    // The last category element identifies the setting itself: the settings
+    // dialog builds a tree from these paths, so two settings sharing a full
+    // path collapse into one node (the later registration wins).
+    category: ["LoRA Manager", "LoRA Widget", "Row Controls", name],
     onChange: () => {
         notifyNodeLoraControlsChanged();
     },
@@ -824,7 +827,7 @@ app.registerExtension({
             ],
             defaultValue: TRIGGER_GLOSS_PROVIDER_DEFAULT,
             tooltip: "Provider used for read-only trigger-word meanings. AI Provider reuses the LoRA Manager AI Provider configuration. Providers never fall back to each other automatically.",
-            category: ["LoRA Manager", "Trigger Word Toggle", "Trigger Gloss"],
+            category: ["LoRA Manager", "Trigger Word Toggle", "Trigger Gloss", "Provider"],
             onChange: () => notifyTriggerGlossProviderChanged(),
         },
         {
@@ -849,7 +852,7 @@ app.registerExtension({
             ],
             defaultValue: TRIGGER_GLOSS_TARGET_LANGUAGE_DEFAULT,
             tooltip: "Language used for read-only trigger-word meanings. Source trigger words, workflow values and generated prompts are never changed. External translation is requested only when you show meanings.",
-            category: ["LoRA Manager", "Trigger Word Toggle", "Trigger Gloss"],
+            category: ["LoRA Manager", "Trigger Word Toggle", "Trigger Gloss", "Target Language"],
             onChange: () => notifyTriggerGlossTargetChanged(),
         },
         {

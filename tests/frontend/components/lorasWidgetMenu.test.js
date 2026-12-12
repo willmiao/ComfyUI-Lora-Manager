@@ -472,6 +472,11 @@ describe('addLorasWidget overflow menu', () => {
     expect(settings['loramanager.node_lora_show_reorder_handle'].defaultValue).toBe(true);
     expect(settings['loramanager.node_lora_show_remove_button'].defaultValue).toBe(false);
     expect(settings['loramanager.node_lora_show_strength_steppers'].category)
-      .toEqual(['LoRA Manager', 'LoRA Widget', 'Row Controls']);
+      .toEqual([
+        'LoRA Manager',
+        'LoRA Widget',
+        'Row Controls',
+        'Show row strength steppers',
+      ]);
   });
 });
