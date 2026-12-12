@@ -333,8 +333,20 @@
       "copy": "Copy",
       "editGroup": "Edit Group",
       "editGroupTags": "Edit group tags",
+      "glossClose": "Close",
+      "glossLoading": "Resolving meaning…",
+      "glossSameText": "Same as the original trigger word",
+      "glossShortUnavailable": "No meaning available",
+      "glossSource": "Source",
+      "glossUnavailable": "No reliable meaning available",
+      "glossUnknown": "This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
+      "glossUnavailableCount": "{count} without meanings",
+      "hideGloss": "Hide meanings",
       "noTags": "No tags in this group",
-      "noTriggerWords": "No trigger words detected"
+      "noTriggerWords": "No trigger words detected",
+      "retryGloss": "Resolve again",
+      "showGloss": "Show meanings",
+      "viewGloss": "View meaning"
     },
     "theme": {
       "customAccentAria": "Custom accent color",

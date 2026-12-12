@@ -333,8 +333,20 @@
       "copy": "Copier",
       "editGroup": "Modifier le groupe",
       "editGroupTags": "Modifier les tags du groupe",
+      "glossClose": "[TODO: Translate] Close",
+      "glossLoading": "[TODO: Translate] Resolving meaning…",
+      "glossSameText": "[TODO: Translate] Same as the original trigger word",
+      "glossShortUnavailable": "[TODO: Translate] No meaning available",
+      "glossSource": "[TODO: Translate] Source",
+      "glossUnavailable": "[TODO: Translate] No reliable meaning available",
+      "glossUnknown": "[TODO: Translate] This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
+      "glossUnavailableCount": "[TODO: Translate] {count} without meanings",
+      "hideGloss": "[TODO: Translate] Hide meanings",
       "noTags": "Aucun tag dans ce groupe",
-      "noTriggerWords": "Aucun mot-clé détecté"
+      "noTriggerWords": "Aucun mot-clé détecté",
+      "retryGloss": "[TODO: Translate] Resolve again",
+      "showGloss": "[TODO: Translate] Show meanings",
+      "viewGloss": "[TODO: Translate] View meaning"
     },
     "theme": {
       "customAccentAria": "Couleur d'accent personnalisée",

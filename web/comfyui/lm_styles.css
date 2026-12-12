@@ -221,6 +221,148 @@
   contain: layout size;
 }
 
+.lm-trigger-gloss-toggle {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  z-index: 2;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--lm-border);
+  border-radius: 6px;
+  background: var(--lm-surface-raised);
+  color: var(--lm-fg-muted);
+  box-shadow: var(--lm-shadow);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.lm-trigger-gloss-toggle:hover {
+  color: var(--lm-fg);
+  border-color: var(--lm-accent-soft);
+}
+
+.lm-trigger-gloss-toggle.is-active {
+  background: var(--lm-accent);
+  border-color: var(--lm-accent);
+  color: var(--lm-on-accent);
+}
+
+.lm-trigger-gloss-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lm-trigger-gloss-status {
+  position: absolute;
+  left: 8px;
+  bottom: 13px;
+  z-index: 1;
+  max-width: calc(100% - 142px);
+  overflow: hidden;
+  color: var(--lm-fg-subtle);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.comfy-tag-gloss {
+  display: block;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+  opacity: 0.76;
+}
+
+.comfy-tag[data-group="true"] .comfy-tag-gloss {
+  display: -webkit-box;
+  max-width: 250px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.comfy-tag-gloss.is-unavailable {
+  font-style: italic;
+  opacity: 0.62;
+}
+
+.lm-trigger-gloss-popover {
+  position: fixed;
+  z-index: 10002;
+  padding: 12px;
+  border: 1px solid var(--lm-border);
+  border-radius: 10px;
+  background: var(--lm-surface-raised);
+  color: var(--lm-fg);
+  box-shadow: var(--lm-shadow-lg);
+}
+
+.lm-trigger-gloss-popover__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.lm-trigger-gloss-popover__header strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.lm-trigger-gloss-icon-button {
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: var(--lm-fg-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lm-trigger-gloss-popover__meaning {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.lm-trigger-gloss-popover__meaning.is-unavailable {
+  color: var(--lm-fg-muted);
+}
+
+.lm-trigger-gloss-popover__detail {
+  margin-top: 7px;
+  color: var(--lm-fg-subtle);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.lm-trigger-gloss-popover__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.lm-trigger-gloss-popover__actions button {
+  padding: 5px 9px;
+  border: 1px solid var(--lm-border);
+  border-radius: 6px;
+  background: var(--lm-surface-hover);
+  color: var(--lm-fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.lm-trigger-gloss-popover__actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Empty-state copy. The font size must be explicit: in canvas mode these
    elements inherit ComfyUI's body size (16px) instead of the smaller widget
    size used by the Vue node renderer, which made the placeholder look bold

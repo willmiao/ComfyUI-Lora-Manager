@@ -37,6 +37,7 @@ from .handlers.misc_handlers import (
     SidecarMigrationHandler,
     SupportersHandler,
     TrainedWordsHandler,
+    TriggerGlossHandler,
     UsageStatsHandler,
     WildcardsHandler,
     build_service_registry_adapter,
@@ -146,6 +147,7 @@ class MiscRoutes:
         agent_handler = AgentHandler()
         download_routing = DownloadRoutingHandler()
         sidecar_migration = SidecarMigrationHandler()
+        trigger_gloss = TriggerGlossHandler()
         first_run = FirstRunHandler()
 
         return self._handler_set_factory(
@@ -170,6 +172,7 @@ class MiscRoutes:
             agent_handler=agent_handler,
             download_routing=download_routing,
             sidecar_migration=sidecar_migration,
+            trigger_gloss=trigger_gloss,
             first_run=first_run,
         )
 

@@ -27,6 +27,7 @@ from py.routes.handlers.misc_handlers import (
     ServiceRegistryAdapter,
     SettingsHandler,
     SidecarMigrationHandler,
+    TriggerGlossHandler,
     _collect_comfyui_session_logs,
     _is_wsl,
     _wsl_to_windows_path,
@@ -3636,6 +3637,77 @@ async def test_sidecar_migration_handler_relocate_root_requires_old_root():
     assert use_case.calls == []
 
 
+@pytest.mark.asyncio
+async def test_trigger_gloss_handler_returns_results_by_item_key():
+    class GlossService:
+        async def resolve_many(self, texts, target_language):
+            assert texts == ["long hair", "sks"]
+            assert target_language == "zh-CN"
+            return {
+                "long hair": {"status": "translated", "text": "长发", "source": "google"},
+            }
+
+    handler = TriggerGlossHandler(GlossService())
+    response = await handler.resolve_trigger_gloss(
+        FakeRequest(  # pyright: ignore[reportArgumentType]
+            json_data={
+                "target_language": "zh",
+                "items": [
+                    {"key": "long hair", "text": "long hair"},
+                    {"key": "private", "text": "sks"},
+                ],
+            }
+        )
+    )
+
+    assert response.status == 200
+    assert _json_payload(response) == {
+        "success": True,
+        "target_language": "zh-CN",
+        "results": {
+            "long hair": {"status": "translated", "text": "长发", "source": "google"},
+            "private": {"status": "unavailable", "text": "", "source": "none"},
+        },
+    }
+
+
+@pytest.mark.asyncio
+async def test_trigger_gloss_handler_rejects_unsupported_language():
+    handler = TriggerGlossHandler()
+
+    response = await handler.resolve_trigger_gloss(
+        FakeRequest(  # pyright: ignore[reportArgumentType]
+            json_data={
+                "target_language": "unknown",
+                "items": [{"key": "tag", "text": "long hair"}],
+            }
+        )
+    )
+
+    assert response.status == 400
+    assert "Unsupported target language" in _json_payload(response)["error"]
+
+
+@pytest.mark.asyncio
+async def test_trigger_gloss_handler_rejects_duplicate_keys():
+    handler = TriggerGlossHandler()
+
+    response = await handler.resolve_trigger_gloss(
+        FakeRequest(  # pyright: ignore[reportArgumentType]
+            json_data={
+                "target_language": "en",
+                "items": [
+                    {"key": "same", "text": "first"},
+                    {"key": "same", "text": "second"},
+                ],
+            }
+        )
+    )
+
+    assert response.status == 400
+    assert "unique" in _json_payload(response)["error"]
+
+
 # --- Global price alerts panel endpoint -------------------------------------
 
 
@@ -3667,6 +3739,7 @@ def _stub_misc_handler_set(**overrides) -> MiscHandlerSet:
         "agent_handler",
         "download_routing",
         "sidecar_migration",
+        "trigger_gloss",
         "first_run",
     )
     handlers = {name: _AnyHandler() for name in names}

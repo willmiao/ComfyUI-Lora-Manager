@@ -4,6 +4,7 @@ import { copyToClipboard } from "./loras_widget_utils.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { t } from "./i18n.js";
 import { getUiScale } from "./ui_mode.js";
+import { createGlossController, openGlossDetails } from "./trigger_gloss.js";
 
 const MIN_HEIGHT = 150;
 const GROUP_EDITOR_ID = "lm-trigger-group-editor";
@@ -251,6 +252,7 @@ function createTagElement({
   text,
   active,
   highlighted,
+  gloss = null,
   group = false,
   mixed = false,
   styleScale = 1,
@@ -258,18 +260,20 @@ function createTagElement({
 }) {
   const tagEl = document.createElement("div");
   tagEl.className = "comfy-tag";
+  const hasGloss = Boolean(gloss);
 
   const baseStyles = {
     padding: `${roundScaled(group ? 5 : 3, styleScale)}px ${roundScaled(group ? 8 : 10, styleScale)}px`,
     borderRadius: `${roundScaled(6, styleScale)}px`,
     overflow: "hidden",
     textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    whiteSpace: hasGloss ? "normal" : "nowrap",
     fontSize: `${roundScaled(group ? 12 : 13, styleScale)}px`,
     cursor: "pointer",
     transition: "all 0.2s ease",
     display: "inline-flex",
-    alignItems: "center",
+    flexDirection: hasGloss ? "column" : "row",
+    alignItems: hasGloss ? "stretch" : "center",
     gap: `${roundScaled(6, styleScale)}px`,
     margin: "1px",
     userSelect: "none",
@@ -282,7 +286,7 @@ function createTagElement({
     maxWidth: `${roundScaled(group ? 260 : 200, styleScale)}px`,
     lineHeight: `${roundScaled(16, styleScale)}px`,
     verticalAlign: "middle",
-    textAlign: "center",
+    textAlign: hasGloss ? "left" : "center",
   };
 
   Object.assign(tagEl.style, baseStyles);
@@ -302,6 +306,18 @@ function createTagElement({
   tagEl.dataset.mixed = mixed ? "true" : "false";
   tagEl.dataset.group = group ? "true" : "false";
 
+  const mainEl = document.createElement("span");
+  mainEl.className = "comfy-tag-main";
+  Object.assign(mainEl.style, {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: `${roundScaled(6, styleScale)}px`,
+    minWidth: "0",
+    maxWidth: "100%",
+  });
+  tagEl.__lmMainElement = mainEl;
+  tagEl.appendChild(mainEl);
+
   if (text) {
     const textSpan = document.createElement("span");
     textSpan.className = "comfy-tag-text";
@@ -319,7 +335,18 @@ function createTagElement({
           ? `${roundScaled(170, styleScale)}px`
           : "inherit",
     });
-    tagEl.appendChild(textSpan);
+    mainEl.appendChild(textSpan);
+  }
+
+  if (hasGloss) {
+    const glossEl = document.createElement("span");
+    glossEl.className = `comfy-tag-gloss is-${gloss.status}`;
+    glossEl.textContent = gloss.status === "translated"
+      ? gloss.text
+      : gloss.status === "unavailable"
+        ? t("tagsWidget.glossShortUnavailable", "No meaning available")
+        : "…";
+    tagEl.appendChild(glossEl);
   }
 
   return tagEl;
@@ -399,6 +426,11 @@ function startGroupEditorTracking(widget) {
   };
 
   state.trackingFrame = requestAnimationFrame(tick);
+}
+
+function glossViewFor(widget, text) {
+  const result = widget._gloss?.resultFor(text);
+  return result && result.status !== "unchanged" ? result : null;
 }
 
 function renderGroupEditor(widget, tagData, index) {
@@ -482,6 +514,7 @@ function renderGroupEditor(widget, tagData, index) {
       text: item.text,
       active: item.active,
       highlighted: item.highlighted,
+      gloss: glossViewFor(widget, item.text),
       group: false,
       mixed: false,
       styleScale: uiScale,
@@ -495,6 +528,9 @@ function renderGroupEditor(widget, tagData, index) {
         updatedTags[index].items[itemIndex].active = !updatedTags[index].items[itemIndex].active;
         return updatedTags;
       });
+    });
+    childEl.addEventListener("contextmenu", (event) => {
+      showTagContextMenu(event, item, index, widget, childEl);
     });
     itemsWrap.appendChild(childEl);
   });
@@ -566,6 +602,19 @@ function showTagContextMenu(event, tagData, index, widget, anchorEl) {
   });
   menu.appendChild(copyOption);
 
+  if (!isGroupTag(tagData)) {
+    const glossOption = document.createElement('div');
+    glossOption.className = 'lm-lora-menu-item';
+    glossOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v12H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span>`;
+    glossOption.appendChild(document.createTextNode(t("tagsWidget.viewGloss", "View meaning")));
+    glossOption.addEventListener('click', () => {
+      menu.remove();
+      document.removeEventListener('click', closeMenu);
+      openGlossDetails(anchorEl, tagData.text);
+    });
+    menu.appendChild(glossOption);
+  }
+
   if (isGroupTag(tagData) && Array.isArray(tagData.items) && tagData.items.length > 1) {
     const editOption = document.createElement('div');
     editOption.className = 'lm-lora-menu-item';
@@ -636,11 +685,13 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   const hostBridge = options?.hostBridge ?? null;
   const container = document.createElement("div");
   container.className = "lm-widget-root comfy-tags-container";
+  const viewport = document.createElement("div");
+  viewport.className = "lm-trigger-tags-viewport";
 
   const { allowStrengthAdjustment = true } = options;
 
   forwardMiddleMouseToCanvas(container);
-  forwardWheelToCanvas(container);
+  forwardWheelToCanvas(viewport);
 
   // Vue render mode: ComfyUI's TransformPane uses a capture-phase wheel handler
   // (TransformPane @wheel.capture) that checks wheelCapturedByFocusedElement.
@@ -666,10 +717,21 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   installTagWheelCaptureHook();
 
   Object.assign(container.style, {
+    position: "relative",
+    display: "block",
+    padding: "0",
+    width: "100%",
+    height: "100%",
+    boxSizing: "border-box",
+    overflow: "hidden",
+    outline: "none",
+  });
+
+  Object.assign(viewport.style, {
     display: "flex",
     flexWrap: "wrap",
     gap: "6px",
-    padding: "6px",
+    padding: "6px 6px 42px",
     borderRadius: "6px",
     width: "100%",
     height: "100%",
@@ -679,6 +741,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     alignContent: "flex-start",
     outline: "none",
   });
+  container.appendChild(viewport);
 
   // Set a fixed minimum height so the node has a reasonable starting size.
   // Adding or removing tags does NOT change the node size — the container
@@ -696,19 +759,52 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     ? hostBridge.read?.() ?? []
     : opts?.defaultVal || [];
 
+  let glossController = null;
+  const glossButton = document.createElement("button");
+  glossButton.type = "button";
+  glossButton.className = "lm-trigger-gloss-toggle";
+  glossButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  glossButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    glossController?.toggle();
+  });
+  const glossStatus = document.createElement("span");
+  glossStatus.className = "lm-trigger-gloss-status";
+  container.append(glossStatus, glossButton);
+
+  function syncGlossControls(tagCount) {
+    if (!glossController) return;
+    const visible = glossController.visible;
+    glossButton.disabled = tagCount === 0;
+    glossButton.classList.toggle("is-active", visible);
+    glossButton.textContent = visible
+      ? t("tagsWidget.hideGloss", "Hide meanings")
+      : t("tagsWidget.showGloss", "Show meanings");
+    glossStatus.textContent = visible
+      ? glossController.pending
+        ? t("tagsWidget.glossLoading", "Resolving meaning…")
+        : glossController.target
+      : "";
+  }
+
   function renderSimpleTag(tagData, index, widget, showStrengthInfo) {
     const { text, active, highlighted, strength } = tagData;
     const tagEl = createTagElement({
       text,
       active,
       highlighted,
+      gloss: glossViewFor(widget, text),
       group: false,
       mixed: false,
     });
 
     const strengthBadge = showStrengthInfo ? createStrengthBadge() : null;
     if (strengthBadge) {
-      tagEl.appendChild(strengthBadge);
+      tagEl.__lmMainElement.appendChild(strengthBadge);
     }
     updateStrengthDisplay(tagEl, strength, text, showStrengthInfo);
 
@@ -745,12 +841,48 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     return tagEl;
   }
 
+  function groupGlossViewFor(widget, tagData) {
+    if (!widget._gloss?.visible || !tagData.items.length) return null;
+
+    const translated = [];
+    let pending = 0;
+    let unavailable = 0;
+    for (const item of tagData.items) {
+      const result = widget._gloss.resultFor(item.text);
+      if (result?.status === "translated" && result.text.trim()) {
+        translated.push(result.text.trim());
+      } else if (result?.status === "pending") {
+        pending += 1;
+      } else if (result?.status === "unavailable") {
+        unavailable += 1;
+      }
+    }
+
+    if (!translated.length) {
+      if (pending) return { status: "pending", text: "" };
+      if (unavailable) return { status: "unavailable", text: "" };
+      return null;
+    }
+    if (pending) translated.push("…");
+    if (unavailable) {
+      translated.push(t(
+        "tagsWidget.glossUnavailableCount",
+        "{count} without meanings",
+        { count: unavailable },
+      ));
+    }
+    const text = translated.join(" / ");
+    return { status: "translated", text, fullText: text };
+  }
+
   function renderGroupTag(tagData, index, widget, showStrengthInfo) {
     const groupState = getGroupState(tagData);
+    const groupGloss = groupGlossViewFor(widget, tagData);
     const groupChip = createTagElement({
       text: tagData.text,
       active: tagData.active,
       highlighted: groupState.highlighted,
+      gloss: groupGloss,
       group: true,
       mixed: groupState.hasInactiveChildren,
     });
@@ -784,12 +916,12 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       if (groupState.hasInactiveChildren) {
         countBadge.classList.add("lm-trigger-count-badge--edited");
       }
-      groupChip.appendChild(countBadge);
+      groupChip.__lmMainElement.appendChild(countBadge);
     }
 
     if (showStrengthInfo) {
       const strengthBadge = createStrengthBadge();
-      groupChip.appendChild(strengthBadge);
+      groupChip.__lmMainElement.appendChild(strengthBadge);
       updateStrengthDisplay(groupChip, tagData.strength, tagData.text, showStrengthInfo);
     } else {
       const activePreview = tagData.items
@@ -797,6 +929,9 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
         .map((item) => item.text)
         .join(", ");
       groupChip.title = activePreview ? `${tagData.text}\nActive: ${activePreview}` : tagData.text;
+    }
+    if (groupGloss?.fullText) {
+      groupChip.title = `${groupChip.title}\n${groupGloss.fullText}`;
     }
 
     let editButton = null;
@@ -828,7 +963,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       };
 
       editButton.addEventListener("click", openEditor);
-      groupChip.appendChild(editButton);
+      groupChip.__lmMainElement.appendChild(editButton);
     }
 
     groupChip.addEventListener("contextmenu", (e) => {
@@ -871,8 +1006,8 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
   }
 
   const renderTags = (tagsData, widget) => {
-    while (container.firstChild) {
-      container.removeChild(container.firstChild);
+    while (viewport.firstChild) {
+      viewport.removeChild(viewport.firstChild);
     }
 
     const existingMenu = document.querySelector('.lm-lora-context-menu');
@@ -883,13 +1018,23 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     const normalizedTags = Array.isArray(tagsData) ? tagsData : [];
     const showStrengthInfo = widget.allowStrengthAdjustment ?? allowStrengthAdjustment;
     const groupAnchors = new Map();
+    const glossTexts = [];
+    for (const tag of normalizedTags) {
+      if (isGroupTag(tag)) {
+        for (const item of tag.items) glossTexts.push(item.text);
+      } else {
+        glossTexts.push(tag.text);
+      }
+    }
+    glossController?.setTexts(glossTexts);
+    syncGlossControls(normalizedTags.length);
 
     if (normalizedTags.length === 0) {
       closeGroupEditor(widget);
       const emptyMessage = document.createElement("div");
       emptyMessage.className = "lm-tags-empty";
       emptyMessage.textContent = t("tagsWidget.noTriggerWords", "No trigger words detected");
-      container.appendChild(emptyMessage);
+      viewport.appendChild(emptyMessage);
       return;
     }
 
@@ -897,7 +1042,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
       const tagEl = isGroupTag(tagData)
         ? renderGroupTag(tagData, index, widget, showStrengthInfo)
         : renderSimpleTag(tagData, index, widget, showStrengthInfo);
-      container.appendChild(tagEl);
+      viewport.appendChild(tagEl);
       if (isGroupTag(tagData)) {
         groupAnchors.set(index, tagEl);
       }
@@ -939,6 +1084,16 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     // widget.width, which squashes the canvas overlay (frontend #11574).
     hideInPanel: true,
   });
+
+  glossController = createGlossController({
+    onUpdate: () => renderTags(widgetValue, widget),
+  });
+  widget._gloss = glossController;
+  const baseOnRemove = typeof widget.onRemove === "function" ? widget.onRemove.bind(widget) : null;
+  widget.onRemove = () => {
+    glossController.dispose();
+    baseOnRemove?.();
+  };
 
   widget.value = initialTagsData;
   widget.callback = callback;

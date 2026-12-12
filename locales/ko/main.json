@@ -333,8 +333,20 @@
       "copy": "복사",
       "editGroup": "그룹 편집",
       "editGroupTags": "그룹 태그 편집",
+      "glossClose": "[TODO: Translate] Close",
+      "glossLoading": "[TODO: Translate] Resolving meaning…",
+      "glossSameText": "[TODO: Translate] Same as the original trigger word",
+      "glossShortUnavailable": "[TODO: Translate] No meaning available",
+      "glossSource": "[TODO: Translate] Source",
+      "glossUnavailable": "[TODO: Translate] No reliable meaning available",
+      "glossUnknown": "[TODO: Translate] This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
+      "glossUnavailableCount": "[TODO: Translate] {count} without meanings",
+      "hideGloss": "[TODO: Translate] Hide meanings",
       "noTags": "이 그룹에 태그가 없습니다",
-      "noTriggerWords": "트리거 단어가 감지되지 않았습니다"
+      "noTriggerWords": "트리거 단어가 감지되지 않았습니다",
+      "retryGloss": "[TODO: Translate] Resolve again",
+      "showGloss": "[TODO: Translate] Show meanings",
+      "viewGloss": "[TODO: Translate] View meaning"
     },
     "theme": {
       "customAccentAria": "사용자 지정 강조 색상",

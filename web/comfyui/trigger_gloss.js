@@ -1,0 +1,322 @@
+import { api } from "../../scripts/api.js";
+import { getLocale, onLocaleChange, t } from "./i18n.js";
+import { copyToClipboard } from "./loras_widget_utils.js";
+import {
+  getTriggerGlossTargetLanguagePreference,
+  onTriggerGlossTargetChanged,
+} from "./settings.js";
+
+const MAX_CACHE_ENTRIES = 1000;
+const FAILURE_CACHE_MS = 30000;
+const glossCache = new Map();
+const inflight = new Map();
+
+function normalizeSourceText(text) {
+  return String(text ?? "").normalize("NFKC").trim().replace(/\s+/g, " ");
+}
+
+function normalizeTargetLanguage(value) {
+  const normalized = String(value ?? "").trim().replace("_", "-");
+  const lowered = normalized.toLowerCase();
+  if (lowered.startsWith("zh")) {
+    return ["zh-tw", "zh-hk", "zh-mo", "zh-hant"].includes(lowered) || lowered.startsWith("zh-hant-")
+      ? "zh-TW"
+      : "zh-CN";
+  }
+  const base = lowered.split("-")[0];
+  return ["ar", "de", "en", "es", "fr", "he", "it", "ja", "ko", "pt", "ru"].includes(base)
+    ? base
+    : "en";
+}
+
+function currentTargetLanguage() {
+  const preference = getTriggerGlossTargetLanguagePreference();
+  return normalizeTargetLanguage(preference === "ui" ? getLocale() : preference);
+}
+
+function cacheKey(text, target) {
+  return `${target}\0${normalizeSourceText(text).toLocaleLowerCase()}`;
+}
+
+function readCache(text, target) {
+  const key = cacheKey(text, target);
+  const entry = glossCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
+    glossCache.delete(key);
+    return null;
+  }
+  glossCache.delete(key);
+  glossCache.set(key, entry);
+  return entry.result;
+}
+
+function writeCache(text, target, result) {
+  const key = cacheKey(text, target);
+  const normalized = {
+    status: ["translated", "unchanged", "unavailable"].includes(result?.status)
+      ? result.status
+      : "unavailable",
+    text: typeof result?.text === "string" ? result.text : "",
+    source: typeof result?.source === "string" ? result.source : "none",
+  };
+  const entry = {
+    result: normalized,
+    expiresAt: normalized.status === "unavailable" ? Date.now() + FAILURE_CACHE_MS : null,
+  };
+  glossCache.delete(key);
+  glossCache.set(key, entry);
+  while (glossCache.size > MAX_CACHE_ENTRIES) {
+    glossCache.delete(glossCache.keys().next().value);
+  }
+  return normalized;
+}
+
+async function requestBatch(texts, target) {
+  const items = texts.map((text) => ({ key: normalizeSourceText(text), text: normalizeSourceText(text) }));
+  const response = await api.fetchApi("/lm/trigger-gloss/resolve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items, target_language: target }),
+  });
+  const payload = await response.json();
+  if (!response.ok || !payload.success || typeof payload.results !== "object") {
+    throw new Error(payload.error || `HTTP ${response.status}`);
+  }
+  return payload.results;
+}
+
+async function resolveGlosses(texts, options = {}) {
+  const target = options.targetLanguage
+    ? normalizeTargetLanguage(options.targetLanguage)
+    : currentTargetLanguage();
+  const uniqueTexts = [...new Set((texts || []).map(normalizeSourceText).filter(Boolean))];
+  const results = {};
+
+  for (const text of uniqueTexts) {
+    const cached = options.force ? null : readCache(text, target);
+    if (cached) {
+      results[text] = cached;
+      options.onResult?.(text, cached);
+    }
+  }
+
+  const missing = uniqueTexts.filter((text) => !results[text]);
+  const newTexts = missing.filter((text) => !inflight.has(cacheKey(text, target)));
+  if (newTexts.length) {
+    const batch = (async () => {
+      try {
+        const resolved = await requestBatch(newTexts, target);
+        for (const text of newTexts) {
+          writeCache(text, target, resolved[text] || { status: "unavailable" });
+        }
+      } catch {
+        for (const text of newTexts) {
+          writeCache(text, target, { status: "unavailable" });
+        }
+      }
+    })();
+    for (const text of newTexts) {
+      inflight.set(cacheKey(text, target), batch);
+    }
+    batch.finally(() => {
+      for (const text of newTexts) {
+        const key = cacheKey(text, target);
+        if (inflight.get(key) === batch) inflight.delete(key);
+      }
+    });
+  }
+
+  await Promise.all(missing.map(async (text) => {
+    const key = cacheKey(text, target);
+    const pending = inflight.get(key);
+    if (pending) await pending;
+    const result = readCache(text, target) || writeCache(text, target, { status: "unavailable" });
+    results[text] = result;
+    options.onResult?.(text, result);
+  }));
+  return results;
+}
+
+export function createGlossController({ onUpdate }) {
+  let visible = false;
+  let texts = [];
+  let signature = "";
+  let generation = 0;
+  let disposed = false;
+
+  const refresh = async () => {
+    const currentGeneration = ++generation;
+    onUpdate?.();
+    if (!visible || !texts.length) return;
+    await resolveGlosses(texts, {
+      onResult: () => {
+        if (!disposed && visible && currentGeneration === generation) onUpdate?.();
+      },
+    });
+    if (!disposed && visible && currentGeneration === generation) onUpdate?.();
+  };
+  const unsubscribeTarget = onTriggerGlossTargetChanged(refresh);
+  const unsubscribeLocale = onLocaleChange(refresh);
+
+  return {
+    get visible() {
+      return visible;
+    },
+    get pending() {
+      return visible && texts.some((text) => !readCache(text, currentTargetLanguage()));
+    },
+    get target() {
+      return currentTargetLanguage();
+    },
+    resultFor(text) {
+      if (!visible) return null;
+      return readCache(text, currentTargetLanguage()) || { status: "pending", text: "", source: "none" };
+    },
+    setTexts(nextTexts) {
+      texts = [...new Set((nextTexts || []).map(normalizeSourceText).filter(Boolean))];
+      const nextSignature = texts.join("\0");
+      if (nextSignature === signature) return;
+      signature = nextSignature;
+      if (visible) {
+        queueMicrotask(() => {
+          if (visible && signature === nextSignature) void refresh();
+        });
+      }
+    },
+    toggle() {
+      visible = !visible;
+      void refresh();
+    },
+    dispose() {
+      disposed = true;
+      generation += 1;
+      unsubscribeTarget();
+      unsubscribeLocale();
+    },
+  };
+}
+
+let activePopover = null;
+
+function closeGlossPopover() {
+  activePopover?.();
+  activePopover = null;
+}
+
+export function openGlossDetails(anchor, sourceText) {
+  closeGlossPopover();
+  const text = normalizeSourceText(sourceText);
+  if (!text) return;
+
+  const panel = document.createElement("div");
+  panel.className = "lm-popover lm-trigger-gloss-popover";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", text);
+
+  const header = document.createElement("div");
+  header.className = "lm-trigger-gloss-popover__header";
+  const title = document.createElement("strong");
+  title.textContent = text;
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "lm-trigger-gloss-icon-button";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", t("tagsWidget.glossClose", "Close"));
+  header.append(title, closeButton);
+
+  const body = document.createElement("div");
+  body.className = "lm-trigger-gloss-popover__body";
+  const meaning = document.createElement("div");
+  meaning.className = "lm-trigger-gloss-popover__meaning";
+  const detail = document.createElement("div");
+  detail.className = "lm-trigger-gloss-popover__detail";
+  body.append(meaning, detail);
+
+  const actions = document.createElement("div");
+  actions.className = "lm-trigger-gloss-popover__actions";
+  const copyButton = document.createElement("button");
+  copyButton.type = "button";
+  copyButton.textContent = t("tagsWidget.copy", "Copy");
+  copyButton.addEventListener("click", () => {
+    copyToClipboard(text, t("tagsWidget.copied", "Copied to clipboard"));
+  });
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.textContent = t("tagsWidget.retryGloss", "Resolve again");
+  actions.append(copyButton, retryButton);
+  panel.append(header, body, actions);
+  document.body.appendChild(panel);
+
+  const rect = anchor?.getBoundingClientRect?.() || { left: 16, bottom: 16 };
+  const width = Math.min(360, window.innerWidth - 16);
+  panel.style.width = `${width}px`;
+  panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  panel.style.top = `${Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 220))}px`;
+
+  let requestGeneration = 0;
+  const render = (result) => {
+    const status = result?.status || "pending";
+    meaning.className = `lm-trigger-gloss-popover__meaning is-${status}`;
+    if (status === "translated") {
+      meaning.textContent = result.text;
+      detail.textContent = `${t("tagsWidget.glossSource", "Source")}: Google Translate · ${currentTargetLanguage()}`;
+    } else if (status === "unchanged") {
+      meaning.textContent = t("tagsWidget.glossSameText", "Same as the original trigger word");
+      detail.textContent = currentTargetLanguage();
+    } else if (status === "unavailable") {
+      meaning.textContent = t("tagsWidget.glossUnavailable", "No reliable meaning available");
+      detail.textContent = t(
+        "tagsWidget.glossUnknown",
+        "This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
+      );
+    } else {
+      meaning.textContent = t("tagsWidget.glossLoading", "Resolving meaning…");
+      detail.textContent = currentTargetLanguage();
+    }
+  };
+
+  const resolve = async (force = false) => {
+    const generation = ++requestGeneration;
+    retryButton.disabled = true;
+    render(null);
+    await resolveGlosses([text], {
+      force,
+      onResult: (_text, result) => {
+        if (panel.isConnected && generation === requestGeneration) render(result);
+      },
+    });
+    if (panel.isConnected && generation === requestGeneration) retryButton.disabled = false;
+  };
+
+  const onPointerDown = (event) => {
+    if (!panel.contains(event.target) && event.target !== anchor) close();
+  };
+  const onKeyDown = (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+    }
+  };
+  const close = () => {
+    requestGeneration += 1;
+    panel.remove();
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    document.removeEventListener("keydown", onKeyDown, true);
+    if (activePopover === close) activePopover = null;
+  };
+  activePopover = close;
+  closeButton.addEventListener("click", close);
+  retryButton.addEventListener("click", () => void resolve(true));
+  document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("keydown", onKeyDown, true);
+  void resolve();
+}
+
+export function __resetTriggerGlossForTest() {
+  glossCache.clear();
+  inflight.clear();
+  closeGlossPopover();
+}
+
+export { normalizeSourceText, normalizeTargetLanguage, resolveGlosses };

@@ -53,6 +53,11 @@ from ...services.llm_service import (
     get_provider_model_ids,
 )
 from ...services.cache_health_monitor import CacheHealthMonitor, CacheHealthStatus
+from ...services.trigger_gloss_service import (
+    TriggerGlossService,
+    normalize_source_text,
+    normalize_target_language,
+)
 from ...services.use_cases.sidecar_migration_use_case import SidecarMigrationUseCase
 from ...services.websocket_progress_callback import WebSocketBroadcastCallback
 from ...utils.models import BaseModelMetadata
@@ -5385,6 +5390,99 @@ class SidecarMigrationHandler:
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
 
+class TriggerGlossHandler:
+    """Resolve read-only descriptions for trigger-word widgets."""
+
+    def __init__(self, service: TriggerGlossService | None = None) -> None:
+        self._service = service or TriggerGlossService()
+
+    async def resolve_trigger_gloss(self, request: web.Request) -> web.Response:
+        try:
+            payload = await request.json()
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return web.json_response(
+                {"success": False, "error": "Invalid JSON request body"},
+                status=400,
+            )
+
+        raw_items = payload.get("items") if isinstance(payload, dict) else None
+        raw_target = payload.get("target_language") if isinstance(payload, dict) else None
+        if not isinstance(raw_items, list) or not raw_items or len(raw_items) > 100:
+            return web.json_response(
+                {"success": False, "error": "items must contain 1 to 100 entries"},
+                status=400,
+            )
+
+        items: list[dict[str, str]] = []
+        seen_keys: set[str] = set()
+        total_characters = 0
+        for raw_item in raw_items:
+            if not isinstance(raw_item, dict):
+                return web.json_response(
+                    {"success": False, "error": "Each item requires a key and text"},
+                    status=400,
+                )
+            key = raw_item.get("key")
+            text = raw_item.get("text")
+            if not isinstance(key, str) or not key.strip() or len(key) > 128:
+                return web.json_response(
+                    {"success": False, "error": "Item keys must be non-empty strings of at most 128 characters"},
+                    status=400,
+                )
+            if not isinstance(text, str) or not text.strip() or len(text) > 500:
+                return web.json_response(
+                    {"success": False, "error": "Item text must be non-empty and at most 500 characters"},
+                    status=400,
+                )
+            key = key.strip()
+            if key in seen_keys:
+                return web.json_response(
+                    {"success": False, "error": "Item keys must be unique"},
+                    status=400,
+                )
+            seen_keys.add(key)
+            total_characters += len(text)
+            items.append({"key": key, "text": text})
+
+        if total_characters > 12000:
+            return web.json_response(
+                {"success": False, "error": "The total item text is limited to 12000 characters"},
+                status=400,
+            )
+
+        try:
+            target = normalize_target_language(raw_target if isinstance(raw_target, str) else "")
+            resolved = await self._service.resolve_many(
+                [item["text"] for item in items],
+                target,
+            )
+        except ValueError as exc:
+            return web.json_response(
+                {"success": False, "error": str(exc)},
+                status=400,
+            )
+        except Exception:
+            logger.exception("Trigger gloss resolution failed")
+            return web.json_response(
+                {"success": False, "error": "Trigger gloss resolution failed"},
+                status=502,
+            )
+
+        results = {}
+        for item in items:
+            result = resolved.get(
+                normalize_source_text(item["text"]),
+                {"status": "unavailable", "text": "", "source": "none"},
+            )
+            results[item["key"]] = result
+
+        return web.json_response({
+            "success": True,
+            "target_language": target,
+            "results": results,
+        })
+
+
 class MiscHandlerSet:
     """Aggregate handlers into a lookup compatible with the registrar."""
 
@@ -5412,6 +5510,7 @@ class MiscHandlerSet:
         agent_handler: Any = None,
         download_routing: Any = None,
         sidecar_migration: Any = None,
+        trigger_gloss: Any = None,
         first_run: Any = None,
     ) -> None:
         self.health = health
@@ -5435,6 +5534,7 @@ class MiscHandlerSet:
         self.agent_handler = agent_handler
         self.download_routing = download_routing
         self.sidecar_migration = sidecar_migration
+        self.trigger_gloss = trigger_gloss
         self.first_run = first_run
 
     def to_route_mapping(
@@ -5454,6 +5554,7 @@ class MiscHandlerSet:
             "get_priority_tags": self.settings.get_priority_tags,
             "get_llm_models": self.settings.get_llm_models,
             "get_provider_models": self.settings.get_provider_models,
+            "resolve_trigger_gloss": self.trigger_gloss.resolve_trigger_gloss,
             "update_usage_stats": self.usage_stats.update_usage_stats,
             "get_usage_stats": self.usage_stats.get_usage_stats,
             "update_lora_code": self.lora_code.update_lora_code,
