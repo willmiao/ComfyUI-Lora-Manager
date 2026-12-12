@@ -318,9 +318,9 @@
   overflow: hidden;
 }
 
+.comfy-tag-gloss.is-unchanged,
 .comfy-tag-gloss.is-unavailable {
-  font-style: italic;
-  opacity: 0.62;
+  opacity: 0.48;
 }
 
 .lm-trigger-gloss-popover {

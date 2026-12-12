@@ -272,6 +272,59 @@ describe("tags widget as a promoted host", () => {
     ]);
   });
 
+  it("reserves gloss rows for unchanged and unavailable simple and group tags", async () => {
+    fetchApiMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        results: {
+          "ck-70scf": { status: "unchanged", text: "ck-70scf", source: "google" },
+          sks: { status: "unavailable", text: "", source: "none" },
+          cat: { status: "unchanged", text: "cat", source: "google" },
+          dog: { status: "unchanged", text: "dog", source: "google" },
+        },
+      }),
+    });
+    const result = addTagsWidget(createNode(), "toggle_trigger_words", {
+      defaultVal: [
+        { text: "ck-70scf", active: true },
+        { text: "sks", active: true },
+        {
+          text: "cat, dog",
+          active: true,
+          strength: null,
+          items: [
+            { text: "cat", active: true, strength: null },
+            { text: "dog", active: true, strength: null },
+          ],
+        },
+      ],
+    });
+    document.body.appendChild(result.widget.element);
+
+    result.widget.element.querySelector(".lm-trigger-gloss-toggle").click();
+    await vi.waitFor(() => expect(result.widget._gloss.pending).toBe(false));
+
+    const chips = [...result.widget.element.querySelectorAll(".comfy-tag")];
+    const glosses = chips.map((chip) => chip.querySelector(".comfy-tag-gloss"));
+    expect(glosses.map((gloss) => gloss?.textContent)).toEqual(["—", "—", "—"]);
+    expect(chips.every((chip) => chip.style.flexDirection === "column")).toBe(true);
+    expect(glosses[0].title).toBe("Same as the original trigger word");
+    expect(glosses[0].getAttribute("aria-label")).toBe("Same as the original trigger word");
+    expect(glosses[1].title).toBe("No meaning available");
+    expect(glosses[1].getAttribute("aria-label")).toBe("No meaning available");
+    expect(glosses[2].title).toBe("Same as the original trigger word");
+
+    chips[2].querySelector(".lm-trigger-group-edit-button").click();
+    const childGlosses = [...document.querySelectorAll(
+      "#lm-trigger-group-editor .comfy-tag-gloss"
+    )];
+    expect(childGlosses.map((gloss) => gloss.textContent)).toEqual(["—", "—"]);
+    result.widget.closeGroupEditor();
+    result.widget.onRemove();
+  });
+
   it("does not attach a late result to replacement tags", async () => {
     const requests = [];
     fetchApiMock.mockImplementation((_path, options) => {

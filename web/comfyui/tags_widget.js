@@ -345,9 +345,16 @@ function createTagElement({
     glossEl.className = `comfy-tag-gloss is-${gloss.status}`;
     glossEl.textContent = gloss.status === "translated"
       ? gloss.text
-      : gloss.status === "unavailable"
-        ? t("tagsWidget.glossShortUnavailable", "No meaning available")
-        : "…";
+      : gloss.status === "pending"
+        ? "…"
+        : "—";
+    if (gloss.status === "unchanged" || gloss.status === "unavailable") {
+      const description = gloss.status === "unchanged"
+        ? t("tagsWidget.glossSameText", "Same as the original trigger word")
+        : t("tagsWidget.glossShortUnavailable", "No meaning available");
+      glossEl.title = description;
+      glossEl.setAttribute("aria-label", description);
+    }
     tagEl.appendChild(glossEl);
   }
 
@@ -431,8 +438,7 @@ function startGroupEditorTracking(widget) {
 }
 
 function glossViewFor(widget, text) {
-  const result = widget._gloss?.resultFor(text);
-  return result && result.status !== "unchanged" ? result : null;
+  return widget._gloss?.resultFor(text) || null;
 }
 
 function renderGroupEditor(widget, tagData, index) {
@@ -863,6 +869,7 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
     const translated = [];
     let pending = 0;
     let unavailable = 0;
+    let unchanged = 0;
     for (const item of tagData.items) {
       const result = widget._gloss.resultFor(item.text);
       if (result?.status === "translated" && result.text.trim()) {
@@ -871,12 +878,15 @@ export function addTagsWidget(node, name, opts, callback, wheelSensitivity = 0.0
         pending += 1;
       } else if (result?.status === "unavailable") {
         unavailable += 1;
+      } else if (result?.status === "unchanged") {
+        unchanged += 1;
       }
     }
 
     if (!translated.length) {
       if (pending) return { status: "pending", text: "" };
       if (unavailable) return { status: "unavailable", text: "" };
+      if (unchanged) return { status: "unchanged", text: "" };
       return null;
     }
     if (pending) translated.push("…");
