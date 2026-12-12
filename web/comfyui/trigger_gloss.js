@@ -246,15 +246,24 @@ function closeGlossPopover() {
   activePopover = null;
 }
 
-export function openGlossDetails(anchor, sourceText, options = {}) {
+export function openGlossDetails(anchor, source, options = {}) {
   closeGlossPopover();
-  const text = normalizeSourceText(sourceText);
-  if (!text) return;
+  const texts = [...new Set(
+    (Array.isArray(source) ? source : [source])
+      .map(normalizeSourceText)
+      .filter(Boolean),
+  )];
+  if (!texts.length) return;
+
+  // One term renders as a single meaning block. A group renders one row per
+  // member, so the same menu entry answers "what does each word mean".
+  const isList = texts.length > 1;
+  const heading = normalizeSourceText(options.title) || texts.join(", ");
 
   const panel = document.createElement("div");
   panel.className = "lm-popover lm-trigger-gloss-popover";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", text);
+  panel.setAttribute("aria-label", heading);
   // Lets the tags widget's group editor treat this card as one of its own
   // layers instead of dismissing itself (and the anchor) underneath it.
   panel.setAttribute("data-lm-tag-overlay", "true");
@@ -262,7 +271,7 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
   const header = document.createElement("div");
   header.className = "lm-trigger-gloss-popover__header";
   const title = document.createElement("strong");
-  title.textContent = text;
+  title.textContent = heading;
   const closeButton = document.createElement("button");
   closeButton.type = "button";
   closeButton.className = "lm-trigger-gloss-icon-button";
@@ -272,11 +281,34 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
 
   const body = document.createElement("div");
   body.className = "lm-trigger-gloss-popover__body";
-  const meaning = document.createElement("div");
-  meaning.className = "lm-trigger-gloss-popover__meaning";
   const detail = document.createElement("div");
   detail.className = "lm-trigger-gloss-popover__detail";
-  body.append(meaning, detail);
+
+  let meaning = null;
+  /** @type {Map<string, HTMLElement>} */
+  const rowMeanings = new Map();
+  if (isList) {
+    const list = document.createElement("div");
+    list.className = "lm-trigger-gloss-popover__list";
+    for (const text of texts) {
+      const row = document.createElement("div");
+      row.className = "lm-trigger-gloss-popover__row";
+      const term = document.createElement("div");
+      term.className = "lm-trigger-gloss-popover__term";
+      term.textContent = text;
+      term.title = text;
+      const rowMeaning = document.createElement("div");
+      rowMeaning.className = "lm-trigger-gloss-popover__meaning is-pending";
+      row.append(term, rowMeaning);
+      list.appendChild(row);
+      rowMeanings.set(text, rowMeaning);
+    }
+    body.append(list, detail);
+  } else {
+    meaning = document.createElement("div");
+    meaning.className = "lm-trigger-gloss-popover__meaning";
+    body.append(meaning, detail);
+  }
 
   const actions = document.createElement("div");
   actions.className = "lm-trigger-gloss-popover__actions";
@@ -284,7 +316,7 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
   copyButton.type = "button";
   copyButton.textContent = t("tagsWidget.copy", "Copy");
   copyButton.addEventListener("click", () => {
-    copyToClipboard(text, t("tagsWidget.copied", "Copied to clipboard"));
+    copyToClipboard(texts.join(", "), t("tagsWidget.copied", "Copied to clipboard"));
   });
   const retryButton = document.createElement("button");
   retryButton.type = "button";
@@ -323,13 +355,16 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
   panel.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
 
   let requestGeneration = 0;
+
+  const sourceLine = (result) =>
+    `${t("tagsWidget.glossSource", "Source")}: ${glossSourceLabel(result?.source)} · ${currentTargetLanguage()}`;
+
   const render = (result) => {
     const status = result?.status || "pending";
     meaning.className = `lm-trigger-gloss-popover__meaning is-${status}`;
     if (status === "translated") {
       meaning.textContent = result.text;
-      const source = result.source === "llm" ? "AI Provider" : "Google Translate";
-      detail.textContent = `${t("tagsWidget.glossSource", "Source")}: ${source} · ${currentTargetLanguage()}`;
+      detail.textContent = sourceLine(result);
     } else if (status === "unchanged") {
       meaning.textContent = t("tagsWidget.glossSameText", "Same as the original trigger word");
       detail.textContent = currentTargetLanguage();
@@ -348,18 +383,58 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
     }
   };
 
+  const renderRow = (rowMeaning, result) => {
+    const status = result?.status || "pending";
+    rowMeaning.className = `lm-trigger-gloss-popover__meaning is-${status}`;
+    rowMeaning.removeAttribute("title");
+    rowMeaning.removeAttribute("aria-label");
+
+    if (status === "translated") {
+      rowMeaning.textContent = result.text;
+      if (!detail.textContent) detail.textContent = sourceLine(result);
+      return;
+    }
+    if (status === "unchanged") {
+      rowMeaning.textContent = t("tagsWidget.glossSameText", "Same as the original trigger word");
+      return;
+    }
+    if (status === "unavailable") {
+      rowMeaning.textContent = t("tagsWidget.glossShortUnavailable", "No meaning available");
+      rowMeaning.title = t(
+        "tagsWidget.glossUnknown",
+        "This may be a model-specific trigger word. Check the model description instead of forcing a literal translation.",
+      );
+      return;
+    }
+    if (status === "error") {
+      rowMeaning.textContent = glossErrorMessage(result.reason, result.source);
+      return;
+    }
+    rowMeaning.textContent = t("tagsWidget.glossLoading", "Resolving meaning…");
+  };
+
   const resolve = async (force = false) => {
     const generation = ++requestGeneration;
     retryButton.disabled = true;
-    render(null);
-    await resolveGlosses([text], {
+    detail.textContent = "";
+    if (isList) {
+      for (const rowMeaning of rowMeanings.values()) renderRow(rowMeaning, null);
+    } else {
+      render(null);
+    }
+    await resolveGlosses(texts, {
       force,
-      onResult: (_text, result) => {
-        if (panel.isConnected && generation === requestGeneration) render(result);
+      onResult: (text, result) => {
+        if (!panel.isConnected || generation !== requestGeneration) return;
+        if (isList) renderRow(rowMeanings.get(text), result);
+        else render(result);
       },
     });
     if (panel.isConnected && generation === requestGeneration) retryButton.disabled = false;
   };
+
+  /** @type {MutationObserver|null} */
+  let anchorObserver = null;
 
   const onPointerDown = (event) => {
     if (!panel.contains(event.target) && event.target !== anchor) close();
@@ -372,6 +447,8 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
   };
   const close = () => {
     requestGeneration += 1;
+    anchorObserver?.disconnect();
+    anchorObserver = null;
     panel.remove();
     document.removeEventListener("pointerdown", onPointerDown, true);
     document.removeEventListener("keydown", onKeyDown, true);
@@ -382,7 +459,21 @@ export function openGlossDetails(anchor, sourceText, options = {}) {
   retryButton.addEventListener("click", () => void resolve(true));
   document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("keydown", onKeyDown, true);
+
+  // A re-render (toggling a child tag, a new LoRA message) replaces the chip
+  // this card hangs off. Drop the card instead of leaving it at a stale spot.
+  if (anchor?.isConnected) {
+    anchorObserver = new MutationObserver(() => {
+      if (!anchor.isConnected) close();
+    });
+    anchorObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
   void resolve();
+}
+
+function glossSourceLabel(source) {
+  return source === "llm" ? "AI Provider" : "Google Translate";
 }
 
 export function __resetTriggerGlossForTest() {

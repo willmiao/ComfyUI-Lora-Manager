@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { APP_MODULE, API_MODULE, fetchApiMock, settingValues } = vi.hoisted(() => ({
+const { APP_MODULE, API_MODULE, COPY_MODULE, fetchApiMock, copyToClipboardMock, settingValues } = vi.hoisted(() => ({
   APP_MODULE: new URL("../../scripts/app.js", import.meta.url).pathname,
   API_MODULE: new URL("../../scripts/api.js", import.meta.url).pathname,
+  COPY_MODULE: new URL("../../web/comfyui/loras_widget_utils.js", import.meta.url).pathname,
   fetchApiMock: vi.fn(),
+  copyToClipboardMock: vi.fn(),
   settingValues: { glossTarget: "zh-CN", locale: "en" },
 }));
 
@@ -33,6 +35,9 @@ vi.mock(API_MODULE, () => ({
 }));
 vi.mock("../../web/comfyui/lm_styles_loader.js", () => ({
   ensureLmStyles: () => {},
+}));
+vi.mock(COPY_MODULE, () => ({
+  copyToClipboard: copyToClipboardMock,
 }));
 
 import { addTagsWidget } from "../../web/comfyui/tags_widget.js";
@@ -124,6 +129,7 @@ describe("tags widget context menu", () => {
     settingValues.glossTarget = "zh-CN";
     settingValues.locale = "en";
     fetchApiMock.mockReset();
+    copyToClipboardMock.mockReset();
     fetchApiMock.mockResolvedValue({
       ok: true,
       status: 200,
@@ -178,6 +184,64 @@ describe("tags widget context menu", () => {
     result.widget.closeGroupEditor();
   });
 
+  it("lists the shared actions first, then the group-only one", () => {
+    const result = mountWidget(REAL_GROUP);
+    const menu = openContextMenu(result.widget.element.querySelector(".comfy-tag"));
+
+    expect(menuLabels(menu)).toEqual(["Copy", "View meaning", "Edit Group"]);
+    expect(menu.querySelectorAll("hr")).toHaveLength(1);
+    expect(menu.getAttribute("role")).toBe("menu");
+    expect(menu.querySelector(".lm-lora-menu-item").getAttribute("role")).toBe("menuitem");
+    result.widget.closeGroupEditor();
+  });
+
+  it("copies the group members that are switched on", () => {
+    const result = mountWidget([{
+      text: "cat, dog",
+      active: true,
+      highlighted: false,
+      items: [
+        { text: "cat", active: true, highlighted: false, strength: null },
+        { text: "dog", active: false, highlighted: false, strength: null },
+      ],
+    }]);
+    const menu = openContextMenu(result.widget.element.querySelector(".comfy-tag"));
+
+    pressMenuItem(menu, "Copy");
+
+    expect(copyToClipboardMock).toHaveBeenCalledWith("cat", "Copied to clipboard");
+  });
+
+  it("answers the meaning question for the whole group", () => {
+    const result = mountWidget(REAL_GROUP);
+    const menu = openContextMenu(result.widget.element.querySelector(".comfy-tag"));
+
+    pressMenuItem(menu, "View meaning");
+
+    const card = document.querySelector(".lm-trigger-gloss-popover");
+    expect(card).not.toBeNull();
+    expect(card.querySelector("strong").textContent).toBe("cat, dog");
+    const terms = [...card.querySelectorAll(".lm-trigger-gloss-popover__term")]
+      .map((term) => term.textContent);
+    expect(terms).toEqual(["cat", "dog"]);
+  });
+
+  it("drops the meaning card when its chip is re-rendered", async () => {
+    const result = mountWidget(REAL_GROUP);
+    const menu = openContextMenu(result.widget.element.querySelector(".comfy-tag"));
+    pressMenuItem(menu, "View meaning");
+    expect(document.querySelector(".lm-trigger-gloss-popover")).not.toBeNull();
+
+    result.widget.value = REAL_GROUP.map((tag) => ({
+      ...tag,
+      items: tag.items.map((item) => ({ ...item })),
+    }));
+
+    await vi.waitFor(() => {
+      expect(document.querySelector(".lm-trigger-gloss-popover")).toBeNull();
+    });
+  });
+
   it("closes the editor when the right-click lands outside of it", () => {
     const result = mountWidget([...REAL_GROUP, {
       text: "bird, fish",
@@ -197,6 +261,17 @@ describe("tags widget context menu", () => {
 
     expect(document.querySelector(".lm-trigger-group-editor")).toBeNull();
     result.widget.closeGroupEditor();
+  });
+
+  it("shows the localized member count and an explicit close button", () => {
+    const result = mountWidget(REAL_GROUP);
+    result.widget.element.querySelector(".lm-trigger-group-edit-button").click();
+
+    const panel = document.querySelector(".lm-trigger-group-editor");
+    expect(panel.querySelector(".lm-trigger-group-editor__subtitle").textContent).toBe("2/2 active");
+
+    panel.querySelector(".lm-trigger-group-editor__close").click();
+    expect(document.querySelector(".lm-trigger-group-editor")).toBeNull();
   });
 
   it("consumes Escape one layer at a time", () => {

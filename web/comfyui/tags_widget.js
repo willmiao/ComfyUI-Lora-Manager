@@ -1,6 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { forwardMiddleMouseToCanvas, forwardWheelToCanvas } from "./utils.js";
 import { copyToClipboard } from "./loras_widget_utils.js";
+import { createMenuItem } from "./loras_widget_components.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { t } from "./i18n.js";
 import { getUiScale } from "./ui_mode.js";
@@ -526,13 +527,26 @@ function renderGroupEditor(widget, tagData, index) {
     gap: `${metrics.panelGap}px`,
   });
 
+  // A right click on the panel's own background must not leak the browser
+  // menu; the chips inside handle their own context menu.
+  panel.addEventListener("contextmenu", (event) => event.preventDefault());
+
   const header = document.createElement("div");
   header.className = "lm-trigger-group-editor__header";
   Object.assign(header.style, {
     display: "flex",
+    alignItems: "flex-start",
+    gap: `${roundScaled(6, uiScale)}px`,
+    minWidth: "0",
+  });
+
+  const heading = document.createElement("div");
+  Object.assign(heading.style, {
+    display: "flex",
     flexDirection: "column",
     gap: `${metrics.headerGap}px`,
     minWidth: "0",
+    flex: "1",
   });
 
   const title = document.createElement("div");
@@ -549,12 +563,34 @@ function renderGroupEditor(widget, tagData, index) {
   const groupState = getGroupState(tagData);
   const subtitle = document.createElement("div");
   subtitle.className = "lm-trigger-group-editor__subtitle";
-  subtitle.textContent = `${groupState.activeChildren}/${groupState.totalChildren} active`;
+  subtitle.textContent = t(
+    "tagsWidget.groupActiveCount",
+    "{active}/{total} active",
+    { active: groupState.activeChildren, total: groupState.totalChildren },
+  );
   Object.assign(subtitle.style, {
     fontSize: `${metrics.subtitleFontSize}px`,
   });
-  header.appendChild(title);
-  header.appendChild(subtitle);
+
+  // An explicit way out, next to the outside click and Escape every popover
+  // already supports.
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "lm-trigger-group-editor__close";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", t("tagsWidget.glossClose", "Close"));
+  closeButton.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  closeButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeGroupEditor(widget);
+  });
+
+  heading.append(title, subtitle);
+  header.append(heading, closeButton);
   panel.appendChild(header);
 
   const itemsWrap = document.createElement("div");
@@ -631,6 +667,110 @@ function toggleGroupEditor(widget, index, anchorEl) {
   openGroupEditor(widget, index, anchorEl);
 }
 
+const MENU_COPY_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+const MENU_GLOSS_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v12H4z"></path><path d="M8 9h8M8 13h5"></path></svg>';
+const MENU_EDIT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+const MENU_VIEWPORT_MARGIN = 8;
+
+/**
+ * One context menu for every tag surface. A menu then differs only by the items
+ * it lists — never by where it was opened from — so the order stays learnable:
+ * the actions every tag shares first, surface-specific ones after a separator.
+ */
+function openTagContextMenu({ x, y, items }) {
+  document.querySelector(".lm-lora-context-menu")?.remove();
+
+  const menu = document.createElement("div");
+  menu.className = "lm-popover lm-lora-context-menu";
+  menu.setAttribute("role", "menu");
+  menu.tabIndex = -1;
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+  // Measured before it is shown so the viewport clamp cannot flash.
+  menu.style.visibility = "hidden";
+  markTagOverlay(menu);
+
+  for (const entry of items) {
+    if (entry === "separator") {
+      menu.appendChild(document.createElement("hr"));
+      continue;
+    }
+    menu.appendChild(createMenuItem(
+      entry.label,
+      entry.icon ?? "",
+      () => {
+        close();
+        entry.onSelect?.();
+      },
+      { disabled: entry.disabled },
+    ));
+  }
+
+  document.body.appendChild(menu);
+
+  const rect = menu.getBoundingClientRect();
+  let left = x;
+  let top = y;
+  if (left + rect.width > window.innerWidth - MENU_VIEWPORT_MARGIN) {
+    left = Math.max(MENU_VIEWPORT_MARGIN, window.innerWidth - rect.width - MENU_VIEWPORT_MARGIN);
+  }
+  if (top + rect.height > window.innerHeight - MENU_VIEWPORT_MARGIN) {
+    top = Math.max(MENU_VIEWPORT_MARGIN, window.innerHeight - rect.height - MENU_VIEWPORT_MARGIN);
+  }
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.style.visibility = "";
+  menu.focus({ preventScroll: true });
+
+  const onDocumentClick = (event) => {
+    if (!menu.contains(event.target)) {
+      close();
+    }
+  };
+
+  // Escape belongs to the topmost layer: close this menu first, and leave the
+  // group editor panel (and the chip it anchors to) for the next Escape.
+  const onKeyDown = (event) => {
+    if (event.key !== "Escape") {
+      return;
+    }
+    event.stopPropagation();
+    close();
+  };
+
+  let closed = false;
+
+  function close() {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    menu.remove();
+    document.removeEventListener("click", onDocumentClick);
+    document.removeEventListener("keydown", onKeyDown, true);
+  }
+
+  setTimeout(() => {
+    if (!closed) {
+      document.addEventListener("click", onDocumentClick);
+    }
+  }, 0);
+  document.addEventListener("keydown", onKeyDown, true);
+}
+
+/**
+ * The text worth pasting: a group copies the members that are switched on (the
+ * group switch mutes the chip, it does not make its words unusable), a plain
+ * tag copies its own text.
+ */
+function effectiveTagText(tagData, members) {
+  if (!members) {
+    return tagData.text;
+  }
+  const enabled = members.filter((member) => member.active).map((member) => member.text);
+  return enabled.length ? enabled.join(", ") : tagData.text;
+}
+
 function showTagContextMenu(event, tagData, index, widget, anchorEl) {
   event.preventDefault();
   event.stopPropagation();
@@ -642,83 +782,46 @@ function showTagContextMenu(event, tagData, index, widget, anchorEl) {
     closeGroupEditor(widget);
   }
 
-  const existingMenu = document.querySelector('.lm-lora-context-menu');
-  if (existingMenu) {
-    existingMenu.remove();
-  }
-
   const members = groupMembers(tagData);
   const point = { x: event.clientX, y: event.clientY };
+  const items = [{
+    label: t("tagsWidget.copy", "Copy"),
+    icon: MENU_COPY_ICON,
+    onSelect: () => copyToClipboard(
+      effectiveTagText(tagData, members),
+      t("tagsWidget.copied", "Copied to clipboard"),
+    ),
+  }];
 
-  const menu = document.createElement('div');
-  menu.className = 'lm-popover lm-lora-context-menu';
-  menu.style.left = `${point.x}px`;
-  menu.style.top = `${point.y}px`;
-  markTagOverlay(menu);
-
-  const copyOption = document.createElement('div');
-  copyOption.className = 'lm-lora-menu-item';
-  copyOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></span>`;
-  copyOption.appendChild(document.createTextNode(t("tagsWidget.copy", "Copy")));
-  copyOption.addEventListener('click', () => {
-    closeMenu();
-    copyToClipboard(tagData.text, t("tagsWidget.copied", "Copied to clipboard"));
-  });
-  menu.appendChild(copyOption);
-
-  if (!members && widget._gloss?.available) {
-    const glossOption = document.createElement('div');
-    glossOption.className = 'lm-lora-menu-item';
-    glossOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v12H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span>`;
-    glossOption.appendChild(document.createTextNode(t("tagsWidget.viewGloss", "View meaning")));
-    glossOption.addEventListener('click', () => {
-      closeMenu();
-      // The pointer position is the fallback anchor: it keeps the card next to
-      // the click even if the chip is gone by the time the item runs.
-      openGlossDetails(anchorEl, tagData.text, { point });
+  if (widget._gloss?.available) {
+    items.push({
+      label: t("tagsWidget.viewGloss", "View meaning"),
+      icon: MENU_GLOSS_ICON,
+      onSelect: () => {
+        if (members) {
+          openGlossDetails(anchorEl, members.map((member) => member.text), {
+            point,
+            title: tagData.text,
+          });
+          return;
+        }
+        openGlossDetails(anchorEl, tagData.text, { point });
+      },
     });
-    menu.appendChild(glossOption);
   }
 
   if (members) {
-    const editOption = document.createElement('div');
-    editOption.className = 'lm-lora-menu-item';
-    editOption.innerHTML = `<span class="lm-lora-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></span>`;
-    editOption.appendChild(document.createTextNode(t("tagsWidget.editGroup", "Edit Group")));
-    editOption.addEventListener('click', () => {
-      closeMenu();
-      toggleGroupEditor(widget, index, anchorEl);
-      renderGroupEditor(widget, tagData, index);
+    items.push("separator", {
+      label: t("tagsWidget.editGroup", "Edit Group"),
+      icon: MENU_EDIT_ICON,
+      onSelect: () => {
+        toggleGroupEditor(widget, index, anchorEl);
+        renderGroupEditor(widget, tagData, index);
+      },
     });
-    menu.appendChild(editOption);
   }
 
-  document.body.appendChild(menu);
-
-  const closeMenu = () => {
-    menu.remove();
-    document.removeEventListener('click', onDocumentClick);
-    document.removeEventListener('keydown', onKeyDown, true);
-  };
-
-  const onDocumentClick = (event) => {
-    if (!menu.contains(event.target)) {
-      closeMenu();
-    }
-  };
-
-  // Escape belongs to the topmost layer: close this menu first, and leave the
-  // group editor panel (and the chip it anchors to) for the next Escape.
-  const onKeyDown = (event) => {
-    if (event.key !== "Escape") {
-      return;
-    }
-    event.stopPropagation();
-    closeMenu();
-  };
-
-  setTimeout(() => document.addEventListener('click', onDocumentClick), 0);
-  document.addEventListener('keydown', onKeyDown, true);
+  openTagContextMenu({ x: point.x, y: point.y, items });
 }
 
 // Singleton window capture-phase wheel hook: focuses the tags container when a

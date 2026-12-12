@@ -399,6 +399,33 @@
   color: var(--lm-fg-muted);
 }
 
+/* One row per group member: the same card answers "what does each word mean". */
+.lm-trigger-gloss-popover__list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.lm-trigger-gloss-popover__row {
+  min-width: 0;
+}
+
+.lm-trigger-gloss-popover__term {
+  overflow: hidden;
+  color: var(--lm-fg-muted);
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lm-trigger-gloss-popover__row .lm-trigger-gloss-popover__meaning {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .lm-trigger-gloss-popover__detail {
   margin-top: 7px;
   color: var(--lm-fg-subtle);
@@ -1133,6 +1160,17 @@ body.lm-lora-reordering * {
   margin: 6px 0;
 }
 
+/* A disabled entry keeps its slot so the list does not reflow when the action
+   becomes available, and it must not react to hover. */
+.lm-lora-context-menu .lm-lora-menu-item.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lm-lora-context-menu .lm-lora-menu-item.is-disabled:hover {
+  background: transparent;
+}
+
 /* Widget overflow menu: same popover chrome as the row menu, sized for the
    action list plus the row-control switches. Mounted on <body> (fixed) so the
    widget's own scroll container cannot clip it. */
@@ -1224,6 +1262,22 @@ body.lm-lora-reordering * {
 }
 
 .lm-trigger-group-editor__title {
+  color: var(--lm-fg);
+}
+
+.lm-trigger-group-editor__close {
+  flex: none;
+  margin: -2px -2px 0 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--lm-fg-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lm-trigger-group-editor__close:hover {
   color: var(--lm-fg);
 }
 
