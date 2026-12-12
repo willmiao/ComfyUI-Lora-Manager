@@ -3716,8 +3716,9 @@ export class SidebarManager {
     }
 
     restoreSelectedFolder() {
-        if (this.pageControls?.pageState?.temporaryLaunch?.libraryWide) {
-            this.selectedPath = '';
+        const temporaryLaunch = this.pageControls?.pageState?.temporaryLaunch;
+        if (temporaryLaunch) {
+            this.selectedPath = temporaryLaunch.libraryWide ? '' : temporaryLaunch.folder;
             this.updateTreeSelection();
             this.updateBreadcrumbs();
             this.updateSidebarHeader();

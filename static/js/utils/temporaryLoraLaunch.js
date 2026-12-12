@@ -1,20 +1,22 @@
 import { state } from '../state/index.js';
 
 export function parseTemporaryLoraLaunch(search = window.location.search) {
+    const params = new URLSearchParams(search);
     const baseModels = [...new Set(
-        new URLSearchParams(search)
-            .getAll('base_model')
+        params.getAll('base_model')
             .map(value => value.trim())
             .filter(Boolean)
     )];
+    const folder = params.has('folder') ? params.get('folder').trim() : null;
 
-    if (!baseModels.length) {
+    if (!baseModels.length && folder === null) {
         return null;
     }
 
     return {
         baseModels,
-        libraryWide: true,
+        folder,
+        libraryWide: folder === null,
     };
 }
 
@@ -29,7 +31,11 @@ export function applyTemporaryLoraLaunch({
     }
 
     pageState.temporaryLaunch = temporaryLaunch;
-    pageState.activeFolder = null;
+    pageState.activeFolder = temporaryLaunch.folder;
+
+    if (!temporaryLaunch.baseModels.length) {
+        return temporaryLaunch;
+    }
 
     if (filterManager) {
         filterManager.applyTemporaryBaseModelFilter(temporaryLaunch.baseModels);
