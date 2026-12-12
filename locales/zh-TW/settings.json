@@ -7,6 +7,14 @@
     "name": "觸發詞滾輪靈敏度",
     "tooltip": "調整觸發詞強度時的滑鼠滾輪靈敏度（預設：0.02）"
   },
+  "loramanager_trigger_gloss_provider": {
+    "name": "觸發詞含義提供者",
+    "tooltip": "用於顯示觸發詞唯讀含義的提供者。AI 提供者會沿用 LoRA Manager 的 AI 提供者設定。各提供者之間絕不會自動回退。",
+    "options": {
+      "Google Translate": "Google Translate",
+      "AI Provider": "AI 提供者"
+    }
+  },
   "loramanager_trigger_gloss_target_language": {
     "name": "觸發詞含義的目標語言",
     "tooltip": "用於顯示觸發詞唯讀含義的語言。原始觸發詞、工作流值和產生的提示詞不會被修改。僅在顯示含義時才會請求外部翻譯。",

@@ -7,6 +7,14 @@
     "name": "Mausrad-Empfindlichkeit für Trigger Words",
     "tooltip": "Mausrad-Empfindlichkeit beim Anpassen der Trigger-Word-Stärke (Standard: 0.02)"
   },
+  "loramanager_trigger_gloss_provider": {
+    "name": "Anbieter für Trigger-Word-Bedeutungen",
+    "tooltip": "Anbieter für die schreibgeschützten Trigger-Word-Bedeutungen. Der KI-Anbieter nutzt die KI-Anbieter-Konfiguration von LoRA Manager. Ein automatischer Wechsel zwischen Anbietern findet niemals statt.",
+    "options": {
+      "Google Translate": "Google Translate",
+      "AI Provider": "KI-Anbieter"
+    }
+  },
   "loramanager_trigger_gloss_target_language": {
     "name": "Zielsprache für Trigger-Word-Bedeutungen",
     "tooltip": "Sprache für die schreibgeschützten Trigger-Word-Bedeutungen. Ausgangs-Trigger-Words, Workflow-Werte und generierte Prompts werden nie geändert. Eine externe Übersetzung wird nur angefordert, wenn Sie Bedeutungen anzeigen.",

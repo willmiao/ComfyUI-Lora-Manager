@@ -7,6 +7,14 @@
     "name": "トリガーワードのホイール感度",
     "tooltip": "トリガーワードの強度を調整するときのマウスホイール感度（デフォルト：0.02）"
   },
+  "loramanager_trigger_gloss_provider": {
+    "name": "トリガーワードの意味のプロバイダー",
+    "tooltip": "トリガーワードの意味の表示に使うプロバイダーです。AI プロバイダーは LoRA Manager の AI プロバイダー設定を再利用します。プロバイダー同士が自動的に切り替わることはありません。",
+    "options": {
+      "Google Translate": "Google Translate",
+      "AI Provider": "AI プロバイダー"
+    }
+  },
   "loramanager_trigger_gloss_target_language": {
     "name": "トリガーワードの意味の翻訳先言語",
     "tooltip": "トリガーワードの意味の表示に使う言語です。元のトリガーワード、ワークフローの値、生成プロンプトは変更されません。外部翻訳は意味を表示したときにのみ要求されます。",

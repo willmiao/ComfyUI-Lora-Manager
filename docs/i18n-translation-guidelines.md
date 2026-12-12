@@ -478,6 +478,14 @@ predate this policy.
 > fragment). Renderings in §2, "Trigger-word glosses". No `en` change, so
 > `sync_comfyui_locale_keys.py` stays satisfied.
 
+> **Status (2026-12, trigger gloss provider settings entry):** the gloss provider setting
+> (`loramanager.trigger_gloss_provider`) never got a `settings.json` entry, so its name,
+> tooltip and both option labels stayed English in every ComfyUI locale. The entry now ships
+> in the eight ComfyUI settings catalogs: the name/tooltip reuse each locale's trigger-word
+> and meaning nouns, and the labels are "Google Translate" (brand, Latin per R3) and that
+> locale's AI Provider noun. Renderings in §2, "Trigger-word glosses". No `main.json` change,
+> so `sync_comfyui_locale_keys.py` stays satisfied, and `--strict` finds no placeholder.
+
 ---
 
 ## 1. Hard rules (do not violate)
@@ -1549,6 +1557,7 @@ strings live in the ComfyUI catalog (`locales/<lang>/main.json`) only; there is 
 | view meaning (context menu, one tag) | zh-CN 查看含义 · zh-TW 查看含義 · ja 意味を見る · ko 의미 보기 · fr Voir la signification · de Bedeutung anzeigen · es Ver significado · ru Просмотреть значение |
 | resolve again (popover retry button) | zh-CN 重新获取 · zh-TW 重新取得 · ja もう一度取得 · ko 다시 확인 · fr Rechercher à nouveau · de Erneut ermitteln · es Obtener de nuevo · ru Определить заново |
 | gloss target language (settings entry) | zh-CN 触发词含义的目标语言 · zh-TW 觸發詞含義的目標語言 · ja トリガーワードの意味の翻訳先言語 · ko 트리거 단어 의미 대상 언어 · fr Langue cible des significations des mots-clés · de Zielsprache für Trigger-Word-Bedeutungen · es Idioma de destino de los significados de activación · ru Целевой язык значений триггерных слов |
+| gloss provider (settings entry) | zh-CN 触发词含义提供商 · zh-TW 觸發詞含義提供者 · ja トリガーワードの意味のプロバイダー · ko 트리거 단어 의미 제공자 · fr Fournisseur des significations des mots-clés · de Anbieter für Trigger-Word-Bedeutungen · es Proveedor de los significados de palabras de activación · ru Поставщик значений триггерных слов |
 | Trigger Gloss (settings group heading) | zh-CN 触发词含义 · zh-TW 觸發詞含義 · ja トリガーワードの意味 · ko 트리거 단어 의미 · fr Significations des mots-clés · de Trigger-Word-Bedeutungen · es Significados de palabras de activación · ru Значения триггерных слов |
 | AI Provider (the web-UI setting the error copy points at) | zh-CN AI 提供商 · zh-TW AI 提供者 · ja AI プロバイダー · ko AI 제공자 · fr fournisseur d'IA · de KI-Anbieter · es proveedor de IA · ru поставщик ИИ |
 | translation service (Google Translate or the AI provider) | zh-CN 翻译服务 · zh-TW 翻譯服務 · ja 翻訳サービス · ko 번역 서비스 · fr service de traduction · de Übersetzungsdienst · es servicio de traducción · ru сервис перевода |
@@ -1578,6 +1587,9 @@ strings live in the ComfyUI catalog (`locales/<lang>/main.json`) only; there is 
   (e.g. de Japanisch, zh 日语), not endonyms; only the label is translated — the stored values
   (`ui`, `zh-CN`, `ja`, …) and the list itself never change. "Follow ComfyUI language" keeps
   **ComfyUI** Latin.
+- The provider settings entry has two option labels: **Google Translate** stays Latin (R3) and
+  "AI Provider" reuses each locale's noun from the table above; the stored values (`google`,
+  `ai`) never change.
 
 ---
 

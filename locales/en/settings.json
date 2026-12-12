@@ -7,6 +7,14 @@
     "name": "Trigger Word Wheel Sensitivity",
     "tooltip": "Mouse wheel sensitivity for adjusting trigger word strength (default: 0.02)"
   },
+  "loramanager_trigger_gloss_provider": {
+    "name": "Trigger gloss provider",
+    "tooltip": "Provider used for read-only trigger-word meanings. AI Provider reuses the LoRA Manager AI Provider configuration. Providers never fall back to each other automatically.",
+    "options": {
+      "Google Translate": "Google Translate",
+      "AI Provider": "AI Provider"
+    }
+  },
   "loramanager_trigger_gloss_target_language": {
     "name": "Trigger gloss target language",
     "tooltip": "Language used for read-only trigger-word meanings. Source trigger words, workflow values and generated prompts are never changed. External translation is requested only when you show meanings.",

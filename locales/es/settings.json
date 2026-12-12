@@ -7,6 +7,14 @@
     "name": "Sensibilidad de la rueda de palabras de activación",
     "tooltip": "Sensibilidad de la rueda del ratón para ajustar la fuerza de las palabras de activación (predeterminado: 0.02)"
   },
+  "loramanager_trigger_gloss_provider": {
+    "name": "Proveedor de los significados de palabras de activación",
+    "tooltip": "Proveedor que se usa para los significados de solo lectura de las palabras de activación. El proveedor de IA reutiliza la configuración del proveedor de IA de LoRA Manager. Los proveedores nunca se sustituyen automáticamente entre sí.",
+    "options": {
+      "Google Translate": "Google Translate",
+      "AI Provider": "Proveedor de IA"
+    }
+  },
   "loramanager_trigger_gloss_target_language": {
     "name": "Idioma de destino de los significados de activación",
     "tooltip": "Idioma que se usa para los significados de solo lectura de las palabras de activación. Las palabras de activación originales, los valores del workflow y los prompts generados nunca se modifican. La traducción externa solo se solicita cuando muestras los significados.",

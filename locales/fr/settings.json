@@ -7,6 +7,14 @@
     "name": "Sensibilité de la molette pour les mots-clés",
     "tooltip": "Sensibilité de la molette de la souris pour ajuster la force des mots-clés (par défaut : 0.02)"
   },
+  "loramanager_trigger_gloss_provider": {
+    "name": "Fournisseur des significations des mots-clés",
+    "tooltip": "Fournisseur utilisé pour les significations en lecture seule des mots-clés. Le fournisseur d'IA réutilise la configuration du fournisseur d'IA de LoRA Manager. Les fournisseurs ne basculent jamais automatiquement de l'un à l'autre.",
+    "options": {
+      "Google Translate": "Google Translate",
+      "AI Provider": "Fournisseur d'IA"
+    }
+  },
   "loramanager_trigger_gloss_target_language": {
     "name": "Langue cible des significations des mots-clés",
     "tooltip": "Langue utilisée pour les significations en lecture seule des mots-clés. Les mots-clés d'origine, les valeurs du workflow et les prompts générés ne sont jamais modifiés. Une traduction externe n'est demandée que lorsque vous affichez les significations.",
