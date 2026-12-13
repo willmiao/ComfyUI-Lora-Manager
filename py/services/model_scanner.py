@@ -3533,6 +3533,9 @@ class ModelScanner:
 
         if touched:
             changed = True
+            rebuild_path_index = getattr(cache, "rebuild_path_index", None)
+            if callable(rebuild_path_index):
+                rebuild_path_index()
             await self._rewrite_sidecar_paths(touched)
             folders = set(item.get("folder", "") for item in cache.raw_data)
             cache.folders = sorted(folders, key=lambda x: x.lower())
@@ -5200,13 +5203,16 @@ class ModelScanner:
         cache = await self.get_cached_data()
 
         # Locate the existing cache entry -----------------------------------
-        existing_idx: Optional[int] = None
-        existing_entry: Optional[Dict[str, Any]] = None
-        for i, item in enumerate(cache.raw_data):
-            if item.get("file_path") == file_path:
-                existing_entry = item
-                existing_idx = i
-                break
+        get_entry_by_path = getattr(cache, "get_entry_by_path", None)
+        if callable(get_entry_by_path):
+            existing_entry: Optional[Dict[str, Any]] = cast(
+                Optional[Dict[str, Any]], get_entry_by_path(file_path)
+            )
+        else:
+            existing_entry = next(
+                (item for item in cache.raw_data if item.get("file_path") == file_path),
+                None,
+            )
 
         # Build the desired entry from metadata ------------------------------
         folder_value = (
@@ -5250,11 +5256,13 @@ class ModelScanner:
             return False
 
         # Re-validate: the cache may have been replaced concurrently
-        # (e.g. by _apply_scan_result).  Use identity check, not equality,
-        # so we detect when the raw_data list was swapped out from under us.
-        if self._cache is None or not any(
-            item is existing_entry for item in self._cache.raw_data
-        ):
+        # (e.g. by _apply_scan_result). Use identity, not equality.
+        if self._cache is not cache:
+            return False
+        if callable(get_entry_by_path):
+            if get_entry_by_path(file_path) is not existing_entry:
+                return False
+        elif not any(item is existing_entry for item in cache.raw_data):
             return False
 
         # ---- Differences detected: apply targeted, in-place updates --------

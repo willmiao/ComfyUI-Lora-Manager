@@ -145,3 +145,24 @@ async def test_version_files_index_rebuild_from_raw_data():
     # Invalid ids normalize to empty results
     assert cache.get_files_by_version_id('not-an-int') == []
     assert cache.get_files_by_version_id(None) == []
+
+
+@pytest.mark.asyncio
+async def test_path_index_tracks_identity_and_raw_data_replacement():
+    original = {'file_path': '/models/a.safetensors', 'civitai': {}}
+    cache = ModelCache(raw_data=[original], folders=[])
+
+    assert cache.get_entry_by_path('/models/a.safetensors') is original
+
+    replacement = {'file_path': '/models/a.safetensors', 'civitai': {}}
+    cache.raw_data = [replacement]
+
+    assert cache.get_entry_by_path('/models/a.safetensors') is replacement
+    cache.remove_from_version_index(replacement)
+    cache.raw_data.pop()
+    assert cache.get_entry_by_path('/models/a.safetensors') is None
+
+    added = {'file_path': '/models/b.safetensors', 'civitai': {}}
+    cache.raw_data.append(added)
+    cache.add_to_version_index(added)
+    assert cache.get_entry_by_path('/models/b.safetensors') is added

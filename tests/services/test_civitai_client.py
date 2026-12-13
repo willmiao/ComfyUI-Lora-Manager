@@ -1043,3 +1043,54 @@ async def test_get_model_prices_does_not_park_a_host_on_404(downloader, monkeypa
 
     assert "civitai.com" not in client._page_host_blocked
     assert "civitai.red" in client._page_host_blocked
+
+
+async def test_get_enriched_versions_by_hashes_filters_and_enriches(downloader):
+    first_hash = "a" * 64
+    second_hash = "b" * 64
+    requests = []
+
+    async def fake_make_request(method, url, use_auth=True, **kwargs):
+        requests.append((method, url, kwargs))
+        if method == "POST":
+            return True, [
+                {
+                    "modelId": 123,
+                    "files": [
+                        "invalid-file-entry",
+                        {"hashes": "invalid-hashes"},
+                        {"hashes": {"SHA256": first_hash}},
+                    ],
+                    "images": [{"meta": {"comfy": {"remove": True}}}],
+                },
+                {
+                    "modelId": 123,
+                    "files": [{"hashes": {"SHA256": second_hash.upper()}}],
+                },
+            ]
+        if method == "GET" and url.endswith("/models"):
+            return True, {
+                "items": [{
+                    "id": 123,
+                    "description": "desc",
+                    "tags": ["tag"],
+                    "creator": {"username": "creator"},
+                }]
+            }
+        return False, "unexpected"
+
+    downloader.make_request = fake_make_request
+    client = await CivitaiClient.get_instance()
+
+    result = await client.get_enriched_versions_by_hashes(
+        [first_hash, second_hash, "not-a-sha", "g" * 64]
+    )
+
+    assert set(result) == {first_hash, second_hash}
+    assert result[first_hash]["model"]["description"] == "desc"
+    assert result[first_hash]["model"]["tags"] == ["tag"]
+    assert result[first_hash]["creator"] == {"username": "creator"}
+    assert "comfy" not in result[first_hash]["images"][0]["meta"]
+    assert requests[0][2]["json"] == sorted([first_hash, second_hash])
+    assert requests[1][2]["params"]["ids"] == "123"
+    assert len(requests) == 2

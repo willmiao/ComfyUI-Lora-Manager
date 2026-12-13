@@ -149,6 +149,12 @@ class ModelMetadataProvider(ABC):
         default ``NotImplementedError`` propagate.
         """
         raise NotImplementedError
+
+    async def get_enriched_versions_by_hashes(
+        self, hashes: List[str]
+    ) -> Optional[Dict[str, Dict[str, Any]]]:
+        """Return enriched versions keyed by hash when supported."""
+        raise NotImplementedError
         
     @abstractmethod
     async def get_model_version(self, model_id: Optional[int] = None, version_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
@@ -216,6 +222,11 @@ class CivitaiModelMetadataProvider(ModelMetadataProvider):
         self, hashes: List[str]
     ) -> Optional[List[Dict[str, Any]]]:
         return await self.client.get_model_versions_by_hashes(hashes)
+
+    async def get_enriched_versions_by_hashes(
+        self, hashes: List[str]
+    ) -> Optional[Dict[str, Dict[str, Any]]]:
+        return await self.client.get_enriched_versions_by_hashes(hashes)
         
     async def get_model_version(self, model_id: Optional[int] = None, version_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
         return await self.client.get_model_version(model_id, version_id)
@@ -928,6 +939,15 @@ class RateLimitRetryingProvider(ModelMetadataProvider):
         return await self._rate_limit_helper.run(
             self._label,
             self._provider.get_model_versions_by_hashes,
+            hashes,
+        )
+
+    async def get_enriched_versions_by_hashes(
+        self, hashes: List[str]
+    ) -> Optional[Dict[str, Dict[str, Any]]]:
+        return await self._rate_limit_helper.run(
+            self._label,
+            self._provider.get_enriched_versions_by_hashes,
             hashes,
         )
 

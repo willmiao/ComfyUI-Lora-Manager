@@ -89,6 +89,9 @@ class StubMetadataSync(MetadataSyncService):
         self.calls.append(kwargs)
         model_data = kwargs["model_data"]
         model_data["model_name"] = model_data.get("model_name", "model") + "-updated"
+        await kwargs["update_cache_func"](
+            kwargs["file_path"], kwargs["file_path"], model_data
+        )
         return True, None
 
 
@@ -252,7 +255,7 @@ async def test_bulk_metadata_refresh_emits_progress_and_updates_cache(
     assert metadata_sync.calls[0]["model_data"]["extra"] == "value"
     assert scanner._cache.raw_data[0]["extra"] == "value"
     assert hydration_calls == ["model1.safetensors"]
-    assert scanner._cache.resort_calls == 1
+    assert scanner.updated_models[0]["metadata"]["extra"] == "value"
 
 
 async def test_bulk_metadata_refresh_reports_errors() -> None:

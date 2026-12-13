@@ -185,6 +185,11 @@ class MetadataProviderProtocol(Protocol):
     async def get_model_by_hash(self, model_hash: str) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
         ...
 
+    async def get_enriched_versions_by_hashes(
+        self, hashes: list[str]
+    ) -> Optional[Dict[str, Dict[str, Any]]]:
+        ...
+
     async def get_model_version(
         self, model_id: Any = None, version_id: Any = None
     ) -> Optional[Dict[str, Any]]:
@@ -485,6 +490,29 @@ class MetadataSyncService:
             )
         return new_hash, None
 
+    async def prefetch_civitai_versions(
+        self, hashes: Iterable[str]
+    ) -> Dict[str, Dict[str, Any]]:
+        """Best-effort batch lookup; unresolved hashes use the normal path."""
+        unique = [value for value in dict.fromkeys(value for value in hashes if value)]
+        if not unique:
+            return {}
+        try:
+            provider = await self._get_provider("civitai_api")
+            return await provider.get_enriched_versions_by_hashes(unique) or {}
+        except RateLimitError as exc:
+            logger.warning(
+                "Batch prefetch rate-limited (retry_after=%.0fs); falling back to per-model lookups",
+                exc.retry_after or 0,
+            )
+        except NotImplementedError:
+            pass
+        except Exception as exc:
+            logger.warning(
+                "Batch prefetch failed (%s); falling back to per-model lookups", exc
+            )
+        return {}
+
     async def fetch_and_update_model(
         self,
         *,
@@ -492,6 +520,7 @@ class MetadataSyncService:
         file_path: str,
         model_data: Dict[str, Any],
         update_cache_func: Callable[[str, str, Dict[str, Any]], Awaitable[bool]],
+        prefetched_metadata: Optional[Dict[str, Any]] = None,
     ) -> tuple[bool, Optional[str]]:
         """Fetch metadata for a model and update both disk and cache state.
 
@@ -613,6 +642,16 @@ class MetadataSyncService:
             last_error: Optional[str] = None
             civitai_api_not_found = False
             any_rate_limited = False
+
+            if (
+                prefetched_metadata
+                and provider_attempts
+                and provider_attempts[0][0] is None
+            ):
+                civitai_metadata = prefetched_metadata
+                metadata_provider = provider_attempts[0][1]
+                provider_used = None
+                provider_attempts = []
 
             skip_network_providers = False
             for provider_name, provider in provider_attempts:

@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import json
 import logging
@@ -1390,3 +1391,43 @@ def test_price_alert_endpoints_are_not_registered():
         for definition in COMMON_ROUTE_DEFINITIONS
         if "price-alert" in definition.path_template
     ] == []
+
+
+@pytest.mark.asyncio
+async def test_fetch_all_civitai_rejects_concurrent_refresh():
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class RefreshUseCase:
+        async def execute_with_error_handling(self, **kwargs):
+            started.set()
+            await release.wait()
+            return {"success": True}
+
+    async def metadata_provider_factory():
+        return SimpleNamespace()
+
+    handler = ModelCivitaiHandler(
+        service=SimpleNamespace(model_type="lora"),
+        settings_service=SimpleNamespace(get=lambda *_: False),  # pyright: ignore[reportArgumentType]
+        ws_manager=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        logger=logging.getLogger(__name__),
+        metadata_provider_factory=metadata_provider_factory,
+        validate_model_type=lambda *_: True,
+        expected_model_types=lambda: "LoRA",
+        find_model_file=lambda *_: None,
+        metadata_sync=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+        metadata_refresh_use_case=RefreshUseCase(),  # pyright: ignore[reportArgumentType]
+        metadata_progress_callback=SimpleNamespace(),  # pyright: ignore[reportArgumentType]
+    )
+    request = SimpleNamespace()
+
+    first = asyncio.create_task(handler.fetch_all_civitai(request))
+    await started.wait()
+    second = await handler.fetch_all_civitai(request)
+    release.set()
+    first_response = await first
+
+    assert second.status == 409
+    assert json.loads(second.text)["error"] == "Bulk metadata refresh is already running"
+    assert first_response.status == 200

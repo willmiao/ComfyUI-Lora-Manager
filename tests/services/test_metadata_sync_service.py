@@ -1667,3 +1667,66 @@ async def test_save_metadata_updates_clear_without_fallback_marks_checked(tmp_pa
 
     assert result["quantization"] is None
     assert "quantization_source" not in result
+
+
+@pytest.mark.asyncio
+async def test_prefetch_civitai_versions_uses_civitai_provider():
+    helpers = build_service()
+    expected = {"a" * 64: {"id": 1}}
+    provider = SimpleNamespace(
+        get_enriched_versions_by_hashes=AsyncMock(return_value=expected)
+    )
+    helpers.provider_selector.return_value = provider
+
+    result = await helpers.service.prefetch_civitai_versions(["a" * 64])
+
+    assert result is expected
+    helpers.provider_selector.assert_awaited_once_with("civitai_api")
+    provider.get_enriched_versions_by_hashes.assert_awaited_once_with(["a" * 64])
+
+
+@pytest.mark.asyncio
+async def test_prefetched_metadata_skips_single_hash_lookup(tmp_path):
+    helpers = build_service()
+    model_path = tmp_path / "model.safetensors"
+    model_data = {
+        "model_name": "Local",
+        "folder": "root",
+        "file_path": str(model_path),
+    }
+    prefetched = {
+        "source": "api",
+        "model": {"name": "Remote", "description": "desc", "tags": ["tag"]},
+        "images": [],
+        "baseModel": "sdxl",
+    }
+    update_cache = AsyncMock(return_value=True)
+
+    ok, error = await helpers.service.fetch_and_update_model(
+        sha256="a" * 64,
+        file_path=str(model_path),
+        model_data=model_data,
+        update_cache_func=update_cache,
+        prefetched_metadata=prefetched,
+    )
+
+    assert ok is True
+    assert error is None
+    assert model_data["metadata_source"] == "civitai_api"
+    helpers.default_provider.get_model_by_hash.assert_not_awaited()
+    update_cache.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_prefetch_rate_limit_falls_back_to_per_model_path():
+    helpers = build_service()
+    provider = SimpleNamespace(
+        get_enriched_versions_by_hashes=AsyncMock(
+            side_effect=RateLimitError("limited", retry_after=4)
+        )
+    )
+    helpers.provider_selector.return_value = provider
+
+    result = await helpers.service.prefetch_civitai_versions(["a" * 64])
+
+    assert result == {}

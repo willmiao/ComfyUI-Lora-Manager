@@ -76,6 +76,11 @@ class ModelCache:
     all_folders: Optional[List[str]] = None
     version_index: Dict[int, Dict[str, Any]] = field(default_factory=dict)
     model_id_index: Dict[int, List[Dict[str, Any]]] = field(default_factory=dict)
+    path_index: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    _path_index_source: Optional[List[Dict[str, Any]]] = field(
+        init=False, repr=False, default=None
+    )
+    _path_index_size: int = field(init=False, repr=False, default=0)
     # Multi-valued companion to version_index: every local file entry of a
     # CivitAI model version, so versions with several downloaded files stay
     # consistent (#1058).
@@ -158,18 +163,47 @@ class ModelCache:
                 return None
         return None
 
+    def rebuild_path_index(self) -> None:
+        self.path_index = {}
+        for item in self.raw_data:
+            if isinstance(item, dict) and item.get("file_path"):
+                self.path_index.setdefault(item["file_path"], item)
+        self._path_index_source = self.raw_data
+        self._path_index_size = len(self.raw_data)
+
+    def _ensure_path_index(self) -> None:
+        if self._path_index_source is not self.raw_data or self._path_index_size != len(self.raw_data):
+            self.rebuild_path_index()
+
+    def get_entry_by_path(self, file_path: str) -> Optional[Dict[str, Any]]:
+        self._ensure_path_index()
+        return self.path_index.get(file_path)
+
+    def add_to_path_index(self, item: Dict[str, Any]) -> None:
+        self._ensure_path_index()
+        file_path = item.get("file_path")
+        if file_path:
+            self.path_index.setdefault(file_path, item)
+
+    def remove_from_path_index(self, file_path: str, item: Dict[str, Any]) -> None:
+        self._ensure_path_index()
+        if self.path_index.get(file_path) is item:
+            self.path_index.pop(file_path, None)
+
     def rebuild_version_index(self) -> None:
-        """Rebuild the version and model indexes from the current raw data."""
+        """Rebuild path, version and model indexes from the current raw data."""
 
         self.version_index = {}
         self.model_id_index = {}
         self.version_files_index = {}
+        self.rebuild_path_index()
         for item in self.raw_data:
             self.add_to_version_index(item)
 
     def add_to_version_index(self, item: Dict[str, Any]) -> None:
-        """Register a cache item in the version/model indexes if possible."""
+        """Register a cache item in the path/version/model indexes."""
 
+        self.add_to_path_index(item)
         self._normalize_item(item)
         civitai_data = item.get('civitai') if isinstance(item, dict) else None
         if not isinstance(civitai_data, dict):
@@ -209,8 +243,11 @@ class ModelCache:
             versions.append(descriptor)
 
     def remove_from_version_index(self, item: Dict[str, Any]) -> None:
-        """Remove a cache item from the version/model indexes if present."""
+        """Remove a cache item from the path/version/model indexes."""
 
+        file_path = item.get("file_path")
+        if file_path:
+            self.remove_from_path_index(file_path, item)
         self._normalize_item(item)
         civitai_data = item.get('civitai') if isinstance(item, dict) else None
         if not isinstance(civitai_data, dict):

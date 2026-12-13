@@ -2723,13 +2723,20 @@ class ModelCivitaiHandler:
         self._metadata_sync = metadata_sync
         self._metadata_refresh_use_case = metadata_refresh_use_case
         self._metadata_progress_callback = metadata_progress_callback
+        self._metadata_refresh_lock = asyncio.Lock()
 
     async def fetch_all_civitai(self, request: web.Request) -> web.Response:
-        try:
-            result = await self._metadata_refresh_use_case.execute_with_error_handling(
-                progress_callback=self._metadata_progress_callback
+        if self._metadata_refresh_lock.locked():
+            return web.json_response(
+                {"success": False, "error": "Bulk metadata refresh is already running"},
+                status=409,
             )
-            return web.json_response(result)
+        try:
+            async with self._metadata_refresh_lock:
+                result = await self._metadata_refresh_use_case.execute_with_error_handling(
+                    progress_callback=self._metadata_progress_callback
+                )
+                return web.json_response(result)
         except Exception as exc:
             self._logger.error(
                 "Error in fetch_all_civitai for %ss: %s",

@@ -983,6 +983,77 @@ class CivitaiClient:
 
         return all_versions if all_versions else None
 
+    async def get_enriched_versions_by_hashes(
+        self, hashes: List[str]
+    ) -> Dict[str, Dict[str, Any]]:
+        """Return enriched CivitAI versions keyed by lowercase SHA256."""
+        wanted = {
+            value.lower()
+            for value in hashes
+            if isinstance(value, str)
+            and len(value) == 64
+            and all(char in "0123456789abcdefABCDEF" for char in value)
+            and not is_empty_placeholder_hash(value)
+        }
+        if not wanted:
+            return {}
+
+        versions = await self.get_model_versions_by_hashes(sorted(wanted))
+        if not versions:
+            return {}
+
+        by_hash: Dict[str, Dict[str, Any]] = {}
+        for version in versions:
+            if not isinstance(version, dict):
+                continue
+            for file_info in version.get("files") or []:
+                if not isinstance(file_info, dict):
+                    continue
+                hashes_payload = file_info.get("hashes")
+                if not isinstance(hashes_payload, dict):
+                    continue
+                sha = hashes_payload.get("SHA256")
+                if isinstance(sha, str) and sha.lower() in wanted:
+                    by_hash.setdefault(sha.lower(), version)
+        if not by_hash:
+            return {}
+
+        model_id_set: set[int] = set()
+        for version in by_hash.values():
+            model_id = version.get("modelId")
+            if isinstance(model_id, int):
+                model_id_set.add(model_id)
+        model_ids = sorted(model_id_set)
+        models: Dict[int, Dict[str, Any]] = {}
+        batch_size = 50
+        for start in range(0, len(model_ids), batch_size):
+            chunk = model_ids[start : start + batch_size]
+            success, result = await self._make_request(
+                "GET",
+                f"{self.base_url}/models",
+                use_auth=True,
+                params={"ids": ",".join(str(item) for item in chunk), "nsfw": "true"},
+            )
+            if not success:
+                continue
+            items = result.get("items") if isinstance(result, dict) else None
+            for item in items or []:
+                if isinstance(item, dict) and isinstance(item.get("id"), int):
+                    models[item["id"]] = item
+
+        enriched: Dict[str, Dict[str, Any]] = {}
+        for sha, version in by_hash.items():
+            model_id = version.get("modelId")
+            if not isinstance(model_id, int):
+                continue
+            model_data = models.get(model_id)
+            if model_data is None:
+                continue
+            self._enrich_version_with_model_data(version, model_data)
+            self._remove_comfy_metadata(version)
+            enriched[sha] = version
+        return enriched
+
     async def get_user_models(
         self, username: str, cursor: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
