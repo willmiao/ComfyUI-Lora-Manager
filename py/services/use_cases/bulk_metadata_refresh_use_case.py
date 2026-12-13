@@ -52,6 +52,14 @@ def is_fetch_candidate(
         return False
     if model.get("civitai") and model["civitai"].get("id"):
         return False
+    # CivArchive records for models with non-numeric IDs carry no ``id`` but
+    # are already resolved; fetching them again would only spend rate limit.
+    if (
+        model.get("civitai")
+        and model.get("metadata_source") == "civarchive"
+        and model.get("from_civitai") is not False
+    ):
+        return False
     # Skip models linked to an external model site (Hugging Face /
     # ModelScope / TensorArt) — they are not on CivitAI / CivArchive.
     # Users can still refresh them individually via the right-click

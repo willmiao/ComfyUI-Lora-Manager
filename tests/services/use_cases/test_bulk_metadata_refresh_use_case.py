@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from py.services.use_cases.bulk_metadata_refresh_use_case import (
     BulkMetadataRefreshUseCase,
     MetadataRefreshProgressReporter,
+    is_fetch_candidate,
 )
 from py.utils import metadata_manager
 
@@ -537,3 +538,15 @@ async def test_fetch_proceeds_unfiltered_when_root_description_fails(mock_hydrat
     mock_metadata_sync.fetch_and_update_model.assert_called_once()
     assert result["success"] is True
     assert result["offline_skipped"] == 0
+
+
+@pytest.mark.parametrize(
+    "model, expected",
+    [
+        ({"civitai": {"name": "v1"}, "metadata_source": "civarchive", "from_civitai": True}, False),
+        ({"civitai": {}, "metadata_source": "civarchive", "from_civitai": True}, True),
+        ({"civitai": {"name": "v1"}, "metadata_source": "civitai_api", "from_civitai": True}, True),
+    ],
+)
+def test_resolved_civarchive_record_without_id_is_not_refetched(model, expected):
+    assert is_fetch_candidate(model, skip_paths=[], enable_metadata_archive_db=False) is expected

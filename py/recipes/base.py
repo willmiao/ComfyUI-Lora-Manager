@@ -224,8 +224,9 @@ class RecipeMetadataParser(ABC):
             if 'model' in civitai_info and 'name' in civitai_info['model']:
                 lora_entry['name'] = civitai_info['model']['name']
 
-            lora_entry['id'] = civitai_info.get('id')
-            lora_entry['modelId'] = civitai_info.get('modelId')
+            # Some CivArchive records have no numeric IDs; never store None.
+            lora_entry['id'] = civitai_info.get('id') or lora_entry.get('id', 0)
+            lora_entry['modelId'] = civitai_info.get('modelId') or lora_entry.get('modelId', 0)
             
             # Update version if available
             if 'name' in civitai_info:

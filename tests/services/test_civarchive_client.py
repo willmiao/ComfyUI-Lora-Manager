@@ -1,4 +1,5 @@
 import copy
+import json
 import logging
 from typing import Any, Dict
 from unittest.mock import AsyncMock
@@ -457,3 +458,183 @@ async def test_resolve_version_from_files_refuses_the_placeholder(downloader):
     )
     assert client.pop_foreign_source_ref(EMPTY_HASH_SHA256) is None
     assert downloader.calls == []
+
+
+# --- Files indexed under non-numeric IDs ------------------------------------
+
+PAGE_HASH = "ab" * 32
+
+
+def _text_id_api_payload(model_id="exampleauthor", version_id="example_model_v1", source="exampleplatform"):
+    return {
+        "files": [
+            {"source": "huggingface", "model_id": None, "model_version_id": None},
+            {"source": source, "model_id": model_id, "model_version_id": version_id},
+        ]
+    }
+
+
+def _hash_page(sha256=PAGE_HASH, platform="exampleplatform"):
+    model = {
+        "id": "exampleauthor",
+        "name": "Example Model",
+        "type": "LORA",
+        "description": None,
+        "tags": ["style"],
+        "is_nsfw": False,
+        "platform": platform,
+        "creator_username": "someone",
+        "creator_name": "Some One",
+        "creator_url": "https://example.invalid/someone",
+        "version": {
+            "id": "example_model_v1",
+            "name": "v1",
+            "base_model": "Flux 1 D",
+            "download_url": "https://example.invalid/download",
+            "download_count": 3,
+            "trigger": ["example trigger"],
+            "files": [
+                {"id": "other", "name": "notes.safetensors", "size_kb": 1, "sha256": "cd" * 32, "mirrors": []},
+                {
+                    "id": "wanted",
+                    "name": "example.safetensors",
+                    "size_kb": 2048,
+                    "sha256": sha256,
+                    "mirrors": [
+                        {"url": "https://example.invalid/gone", "deleted_at": "2000-01-01", "model_id": "exampleauthor"},
+                        {"url": "https://example.invalid/file", "deleted_at": None, "filename": "example.safetensors"},
+                    ],
+                },
+            ],
+            "images": [{"id": 1, "type": "image", "url": "https://example.invalid/preview.jpg"}],
+        },
+    }
+    data = {"props": {"pageProps": {"models": [model]}}}
+    return f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script></html>'
+
+
+def _serve(downloader, api_payload, page):
+    async def fake_make_request(method, url, use_auth=False, **kwargs):
+        downloader.calls.append({"url": url, "params": kwargs.get("params")})
+        if url == f"https://civarchive.com/api/sha256/{PAGE_HASH}":
+            return True, api_payload
+        if url == f"https://civarchive.com/sha256/{PAGE_HASH}":
+            if isinstance(page, Exception):
+                return False, page
+            return True, page
+        return False, "Resource not found"
+
+    downloader.make_request = fake_make_request
+
+
+def _page_calls(downloader):
+    return [call for call in downloader.calls if "/api/" not in call["url"]]
+
+
+async def test_get_model_by_hash_reads_page_for_text_ids(downloader):
+    _serve(downloader, _text_id_api_payload(), _hash_page())
+    client = await CivArchiveClient.get_instance()
+
+    result, error = await client.get_model_by_hash(PAGE_HASH.upper())
+
+    assert error is None
+    assert "id" not in result and "modelId" not in result
+    assert result["name"] == "v1"
+    assert result["baseModel"] == "Flux.1 D"
+    assert result["trainedWords"] == ["example trigger"]
+    assert result["source"] == "civarchive"
+    assert result["model"] == {
+        "name": "Example Model",
+        "type": "LORA",
+        "nsfw": False,
+        "description": None,
+        "tags": ["style"],
+    }
+    assert result["creator"]["username"] == "someone"
+    assert result["images"] == [{"url": "https://example.invalid/preview.jpg", "type": "image"}]
+    matched = result["files"][0]
+    assert matched["hashes"]["SHA256"] == PAGE_HASH.upper()
+    assert matched["sizeKB"] == 2048
+    assert matched["type"] == "Model"
+    assert matched["downloadUrl"] == "https://example.invalid/file"
+    assert all("id" not in item and "modelId" not in item for item in result["files"])
+    # Text IDs never reach the API
+    assert len(downloader.calls) == 2
+
+
+@pytest.mark.parametrize(
+    "model_id, version_id, source",
+    [
+        (None, None, "exampleplatform"),
+        ("ef" * 32, "ef" * 32, "exampleplatform"),
+        ("a" * 129, "v1", "exampleplatform"),
+        ("../x?y=1", "v1", "exampleplatform"),
+        ("999999999999", "v1", "exampleplatform"),
+        ("exampleauthor", "example_model_v1", "civision"),
+    ],
+)
+async def test_get_model_by_hash_skips_page_without_plausible_text_id(
+    downloader, model_id, version_id, source
+):
+    _serve(downloader, _text_id_api_payload(model_id, version_id, source), _hash_page())
+    client = await CivArchiveClient.get_instance()
+
+    result, error = await client.get_model_by_hash(PAGE_HASH)
+
+    assert (result, error) == (None, "No version data found")
+    assert _page_calls(downloader) == []
+
+
+async def test_get_model_by_hash_skips_page_for_numeric_ids(downloader):
+    _serve(downloader, _text_id_api_payload("12", "34"), _hash_page())
+    client = await CivArchiveClient.get_instance()
+
+    result, _ = await client.get_model_by_hash(PAGE_HASH)
+
+    assert result is None
+    assert _page_calls(downloader) == []
+
+
+async def test_get_model_by_hash_skips_page_for_short_hash(downloader):
+    async def fake_make_request(method, url, use_auth=False, **kwargs):
+        downloader.calls.append({"url": url})
+        return True, _text_id_api_payload()
+
+    downloader.make_request = fake_make_request
+    client = await CivArchiveClient.get_instance()
+
+    result, _ = await client.get_model_by_hash(PAGE_HASH[:10])
+
+    assert result is None
+    assert len(downloader.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        _hash_page(sha256="12" * 32),
+        _hash_page(platform="civision"),
+        "<html>no data</html>",
+        '<script id="__NEXT_DATA__">{not json</script>',
+        '<script id="__NEXT_DATA__">{"props": {"pageProps": {"models": "x"}}}</script>',
+        '<script id="__NEXT_DATA__">[]</script>',
+        {"unexpected": "json"},
+    ],
+)
+async def test_get_model_by_hash_ignores_unusable_page(downloader, page):
+    _serve(downloader, _text_id_api_payload(), page)
+    client = await CivArchiveClient.get_instance()
+
+    result, error = await client.get_model_by_hash(PAGE_HASH)
+
+    assert (result, error) == (None, "No version data found")
+
+
+async def test_get_model_by_hash_propagates_page_rate_limit(downloader):
+    _serve(downloader, _text_id_api_payload(), RateLimitError("slow down"))
+    client = await CivArchiveClient.get_instance()
+
+    with pytest.raises(RateLimitError) as excinfo:
+        await client.get_model_by_hash(PAGE_HASH)
+
+    assert excinfo.value.provider == "civarchive_api"

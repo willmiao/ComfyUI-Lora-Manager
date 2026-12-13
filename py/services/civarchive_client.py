@@ -5,9 +5,12 @@
 import json
 import logging
 import asyncio
+import re
 from copy import deepcopy
 from typing import Any, Optional, Dict, Tuple, List, cast
+from ..utils.civarchive_page import parse_hash_page
 from ..utils.constants import is_empty_placeholder_hash
+from .civitai_base_model_service import get_known_base_models
 from .connectivity_guard import is_expected_offline_error
 from .model_metadata_provider import CivArchiveModelMetadataProvider, ModelMetadataProviderManager
 from .downloader import get_downloader
@@ -23,6 +26,15 @@ logger = logging.getLogger(__name__)
 #: Entries with no ``source`` stay eligible — the post-resolution hash check
 #: in ``_resolve_version_from_files`` is the real correctness guard.
 _FOREIGN_ECOSYSTEM_SOURCES = frozenset({"civision"})
+
+# CivitAI / CivArchive numeric model IDs are small integers (typically at most
+# 7 digits); anything this large is a malformed value.
+_MAX_VALID_CIVITAI_ID = 100_000_000
+
+_SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
+# Non-numeric IDs used by some platforms that CivArchive indexes.
+_TEXT_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,128}")
+_HASH_SHAPED_RE = re.compile(r"[0-9a-fA-F]{32,}")
 
 class CivArchiveClient:
     _instance = None
@@ -47,7 +59,8 @@ class CivArchiveClient:
             return
         self._initialized = True
 
-        self.base_url = "https://civarchive.com/api"
+        self.site_url = "https://civarchive.com"
+        self.base_url = f"{self.site_url}/api"
         # hash (lowercased) -> SourceRef for foreign-ecosystem file entries seen
         # during hash lookups (e.g. civision entries carrying a ModelScope URL).
         # Recorded while resolving, consumed by the sync service to link the
@@ -112,18 +125,27 @@ class CivArchiveClient:
         *,
         params: Optional[Dict[str, Any]] = None,
     ) -> Tuple[bool, Dict[str, Any] | str]:
-        """Wrapper around downloader.make_request that surfaces rate limits."""
+        """Call a CivArchive API endpoint."""
 
-        downloader = await get_downloader()
         kwargs: Dict[str, Dict[str, Any]] = {}
         if params:
             safe_params = {str(key): str(value) for key, value in params.items() if value is not None}
             if safe_params:
                 kwargs["params"] = safe_params
 
+        return await self._send_request(f"{self.base_url}{path}", **kwargs)
+
+    async def _send_request(
+        self,
+        url: str,
+        **kwargs: Any,
+    ) -> Tuple[bool, Dict[str, Any] | str]:
+        """Wrapper around downloader.make_request that surfaces rate limits."""
+
+        downloader = await get_downloader()
         success, payload = await downloader.make_request(
             "GET",
-            f"{self.base_url}{path}",
+            url,
             use_auth=False,
             **kwargs,
         )
@@ -404,8 +426,9 @@ class CivArchiveClient:
             # CivitAI / CivArchive model IDs are small integers (typically ≤ 7
             # digits).  Reject suspiciously large values that indicate the API
             # returned a malformed payload (e.g. a hash reinterpreted as an ID)
-            # to avoid pointless HTTP 500 errors from CivArchive.
-            _MAX_VALID_CIVITAI_ID = 100_000_000
+            # to avoid pointless HTTP 500 errors from CivArchive.  Non-numeric
+            # IDs cannot be used with the API either; see
+            # _fetch_version_from_hash_page.
             try:
                 if int(model_id) >= _MAX_VALID_CIVITAI_ID or int(version_id) >= _MAX_VALID_CIVITAI_ID:
                     logger.debug(
@@ -431,6 +454,80 @@ class CivArchiveClient:
                     continue
                 return resolved
         return None
+
+    @classmethod
+    def _has_text_id_entry(cls, payload: Dict[str, Any]) -> bool:
+        """Whether a file entry identifies its model by a non-numeric ID"""
+        data = cls._normalize_payload(payload)
+        files = data.get("files") or payload.get("files") or []
+        if not isinstance(files, list):
+            files = [files]
+        for file_data in files:
+            if not isinstance(file_data, dict):
+                continue
+            source = file_data.get("source")
+            if isinstance(source, str) and source.strip().lower() in _FOREIGN_ECOSYSTEM_SOURCES:
+                continue
+            ids = (
+                file_data.get("model_id") or file_data.get("modelId"),
+                file_data.get("model_version_id") or file_data.get("modelVersionId"),
+            )
+            if all(cls._is_plausible_id(value) for value in ids) and any(
+                isinstance(value, str) and not value.isdigit() for value in ids
+            ):
+                return True
+        return False
+
+    @staticmethod
+    def _is_plausible_id(value: Any) -> bool:
+        text = str(value) if isinstance(value, (int, str)) else ""
+        if text.isdigit():
+            return int(text) < _MAX_VALID_CIVITAI_ID
+        return bool(_TEXT_ID_RE.fullmatch(text)) and not _HASH_SHAPED_RE.fullmatch(text)
+
+    async def _fetch_version_from_hash_page(self, model_hash: str) -> Optional[Dict[str, Any]]:
+        """Read version data from the public hash page.
+
+        Used for models with non-numeric IDs, which the API cannot resolve. The
+        result carries no ``id`` / ``modelId``.
+        """
+        if not _SHA256_RE.fullmatch(model_hash):
+            return None
+        success, html = await self._send_request(
+            f"{self.site_url}/sha256/{model_hash.lower()}",
+            custom_headers={"Accept": "text/html"},
+        )
+        if not success:
+            return None
+        page = parse_hash_page(
+            html, model_hash, excluded_platforms=_FOREIGN_ECOSYSTEM_SOURCES
+        )
+        if page is None:
+            return None
+
+        version = page["version"]
+        version["baseModel"] = self._canonical_base_model(version.get("baseModel"))
+        transformed = self._transform_version(page["model"], version)
+        if transformed is None:
+            return None
+        for file_data in transformed["files"]:
+            file_data.pop("id", None)
+        return transformed
+
+    @staticmethod
+    def _canonical_base_model(value: Any) -> str:
+        """Map a differently punctuated base model name onto the known spelling"""
+        if not isinstance(value, str):
+            return ""
+
+        def squash(name: str) -> str:
+            return re.sub(r"[^a-z0-9]", "", name.lower())
+
+        known = get_known_base_models()
+        if value in known:
+            return value
+        matches = [name for name in known if squash(name) == squash(value)]
+        return matches[0] if len(matches) == 1 else value
 
     async def get_model_by_hash(self, model_hash: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         """Find model by SHA256 hash value using CivArchive API"""
@@ -462,6 +559,11 @@ class CivArchiveClient:
             )
             if resolved:
                 return resolved, None
+
+            if self._has_text_id_entry(cast(Dict[str, Any], payload)):
+                from_page = await self._fetch_version_from_hash_page(model_hash)
+                if from_page:
+                    return from_page, None
 
             logger.debug("Error fetching version of CivArchive model by hash %s", model_hash[:10])
             return None, "No version data found"

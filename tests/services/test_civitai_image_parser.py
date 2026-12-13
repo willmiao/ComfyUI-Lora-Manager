@@ -979,3 +979,13 @@ async def test_quote_wrapped_lora_hashes_override_stale_hash(monkeypatch):
     assert lora.get("isDeleted") in (None, False)
     assert "e67ebd5e315f" in provider.hash_calls
     assert "a2a12bfa01" not in provider.hash_calls
+
+
+@pytest.mark.asyncio
+async def test_populate_lora_without_numeric_ids_stores_zero():
+    info = _make_lora_civitai_info("ab" * 32)
+    del info["id"], info["modelId"]
+
+    entry = await RecipeMetadataParser.populate_lora_from_civitai({}, info)
+
+    assert (entry["id"], entry["modelId"]) == (0, 0)
