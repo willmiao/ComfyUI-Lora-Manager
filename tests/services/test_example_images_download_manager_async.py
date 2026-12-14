@@ -202,6 +202,13 @@ async def test_progress_is_persisted_for_downloaded_models(
     # throttles by time so a large run does not rewrite the file thousands of
     # times.
     monkeypatch.setattr(download_module, "PROGRESS_SAVE_INTERVAL_SECONDS", 0.0)
+    # Serialize model processing: with the default concurrency of 2, the
+    # completed count can advance between the every-10-models decision and the
+    # save that records it, so the recorded value is 11 on a slow runner even
+    # though the boundary save did run. The concurrency path has its own test.
+    monkeypatch.setitem(
+        settings_manager.settings, "example_images_model_concurrency", 1
+    )
 
     monkeypatch.setitem(settings_manager.settings, "example_images_path", str(tmp_path))
 
