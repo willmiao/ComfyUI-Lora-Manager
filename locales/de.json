@@ -2619,7 +2619,7 @@
             "statSuccess": "Erfolgreich",
             "statFailed": "Fehlgeschlagen",
             "statSkipped": "Übersprungen",
-            "statNotProcessed": "[TODO: Translate] Not Processed",
+            "statNotProcessed": "Nicht verarbeitet",
             "statOffline": "Laufwerk offline",
             "statTotal": "Gesamt geprüft",
             "statDuration": "Dauer",
@@ -2631,7 +2631,7 @@
             "columnModelName": "Modellname",
             "columnError": "Fehler",
             "rateLimitedNotice": "Abruf abgebrochen: Das Ratenlimit des Metadaten-Anbieters wurde erreicht. Führen Sie „Metadaten von CivitAI abrufen“ später erneut aus, um die verbleibenden Modelle zu wiederholen.",
-            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
+            "providerCooldownNotice": "{count} Modelle übersprungen, weil das Ratenlimit für CivArchive gerade aktiv ist. Diese bleiben vorgemerkt und werden beim nächsten Abruf erneut versucht."
         },
         "downloadBatchSummary": {
             "title": "Zusammenfassung des Batch-Downloads",

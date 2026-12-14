@@ -2619,7 +2619,7 @@
             "statSuccess": "성공",
             "statFailed": "실패",
             "statSkipped": "건너뜀",
-            "statNotProcessed": "[TODO: Translate] Not Processed",
+            "statNotProcessed": "미처리",
             "statOffline": "드라이브 오프라인",
             "statTotal": "총 스캔",
             "statDuration": "소요 시간",
@@ -2631,7 +2631,7 @@
             "columnModelName": "모델 이름",
             "columnError": "오류",
             "rateLimitedNotice": "가져오기를 중단했습니다: 메타데이터 제공자의 속도 제한에 도달했습니다. 나머지 모델을 다시 시도하려면 나중에 'CivitAI에서 메타데이터 가져오기'를 다시 실행하세요.",
-            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
+            "providerCooldownNotice": "CivArchive가 일시적으로 속도 제한 중이라 모델 {count}개를 건너뛰었습니다. 해당 모델은 대기 상태로 남아 다음 가져오기 때 다시 시도됩니다."
         },
         "downloadBatchSummary": {
             "title": "일괄 다운로드 요약",

@@ -2619,7 +2619,7 @@
             "statSuccess": "Éxito",
             "statFailed": "Fallido",
             "statSkipped": "Omitido",
-            "statNotProcessed": "[TODO: Translate] Not Processed",
+            "statNotProcessed": "No procesado",
             "statOffline": "Unidad sin conexión",
             "statTotal": "Total escaneado",
             "statDuration": "Duración",
@@ -2631,7 +2631,7 @@
             "columnModelName": "Nombre del modelo",
             "columnError": "Error",
             "rateLimitedNotice": "Obtención cancelada: se alcanzó el límite de solicitudes del proveedor de metadatos. Vuelve a ejecutar «Obtener metadatos de CivitAI» más tarde para reintentar los modelos restantes.",
-            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
+            "providerCooldownNotice": "{count} modelos omitidos porque CivArchive ha alcanzado temporalmente su límite de solicitudes. Permanecen en espera y se reintentarán en la próxima obtención."
         },
         "downloadBatchSummary": {
             "title": "Resumen de descarga por lotes",

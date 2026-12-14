@@ -2619,7 +2619,7 @@
             "statSuccess": "成功",
             "statFailed": "失敗",
             "statSkipped": "スキップ",
-            "statNotProcessed": "[TODO: Translate] Not Processed",
+            "statNotProcessed": "未処理",
             "statOffline": "ドライブ オフライン",
             "statTotal": "スキャン合計",
             "statDuration": "所要時間",
@@ -2631,7 +2631,7 @@
             "columnModelName": "モデル名",
             "columnError": "エラー",
             "rateLimitedNotice": "取得を中止しました：メタデータ提供元のレート制限に達しました。残りのモデルを再試行するには、後で「CivitAIからメタデータを取得」を再実行してください。",
-            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
+            "providerCooldownNotice": "CivArchive が一時的にレート制限中のため、{count} 個のモデルをスキップしました。これらのモデルは待機状態のまま残り、次回取得時に再試行されます。"
         },
         "downloadBatchSummary": {
             "title": "バッチダウンロードの概要",

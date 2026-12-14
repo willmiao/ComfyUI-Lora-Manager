@@ -486,6 +486,16 @@ predate this policy.
 > locale's AI Provider noun. Renderings in §2, "Trigger-word glosses". No `main.json` change,
 > so `sync_comfyui_locale_keys.py` stays satisfied, and `--strict` finds no placeholder.
 
+> **Status (2026-12, fetch summary cooldown copy):** the bulk metadata fetch summary gained two
+> strings for the CivArchive-cooldown deferral: `modals.metadataFetchSummary.statNotProcessed`
+> ("Not Processed") and `.providerCooldownNotice` ("Skipped {count} models because CivArchive is
+> cooling down. They stay queued and will be retried on the next fetch."). Both are translated in
+> the eight maintained non-English locales (de, es, fr, ja, ko, ru, zh-CN, zh-TW); `he`/`ar` keep
+> their `[TODO: Translate]` placeholders. The notice reuses each locale's rate-limit rendering
+> (速率限制 · 速率限制 · レート制限 · 속도 제한 · limite de débit · Ratenlimit · límite de
+> solicitudes · лимит запросов) and its model count shape from `loras.controls.refresh.rootModels`;
+> the fetch noun follows `loras.controls.fetch.title`.
+
 ---
 
 ## 1. Hard rules (do not violate)

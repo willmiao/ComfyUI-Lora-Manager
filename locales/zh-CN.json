@@ -2619,7 +2619,7 @@
             "statSuccess": "成功",
             "statFailed": "失败",
             "statSkipped": "已跳过",
-            "statNotProcessed": "[TODO: Translate] Not Processed",
+            "statNotProcessed": "未处理",
             "statOffline": "驱动器离线",
             "statTotal": "总计扫描",
             "statDuration": "耗时",
@@ -2631,7 +2631,7 @@
             "columnModelName": "模型名称",
             "columnError": "错误",
             "rateLimitedNotice": "获取已中止：已达到元数据提供方的速率限制。请稍后重新执行“从 CivitAI 获取元数据”，以重试剩余的模型。",
-            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
+            "providerCooldownNotice": "因 CivArchive 暂时受到速率限制，已跳过 {count} 个模型。它们仍会保留，下次获取时会重试。"
         },
         "downloadBatchSummary": {
             "title": "批量下载摘要",
