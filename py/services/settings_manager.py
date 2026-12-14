@@ -119,6 +119,9 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "rate_limit_gate_enabled": True,
     "rate_limit_max_wait_seconds": 300,
     "rate_limit_min_interval_seconds": 0.75,
+    # CivArchive has a much smaller quota than CivitAI; pace it slower so a
+    # bulk refresh does not burn the window and arm a ~30 min cooldown.
+    "rate_limit_civarchive_min_interval_seconds": 2.0,
     "proxy_enabled": False,
     "proxy_host": "",
     "proxy_port": "",

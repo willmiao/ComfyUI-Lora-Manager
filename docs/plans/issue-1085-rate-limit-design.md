@@ -236,6 +236,7 @@ Settings (`settings.json`, schema extension in `SettingsManager`):
 | `rate_limit_gate_enabled` | `true` | master switch for the coordinator |
 | `rate_limit_max_wait_seconds` | `300` | how long `make_request` waits on a 429 gate before returning the error |
 | `rate_limit_min_interval_seconds` | `0.75` | minimum seconds between API requests per destination (pacing, R6-friendly conservative default) |
+| `rate_limit_civarchive_min_interval_seconds` | `2.0` | per-host override for CivArchive, whose quota is much smaller than CivitAI's; only misses consult it |
 
 ## 6. Changes by File
 
@@ -335,3 +336,11 @@ Settings (`settings.json`, schema extension in `SettingsManager`):
 - [x] UI hint — **yes**: WebSocket `rate_limited` flag + "rate limited —
       slowing down" hint in batch-import progress (phase 2); INFO logging
       regardless.
+- [x] CivArchive cooldown is not a batch abort (2026-12-14) — while
+      `civarchive.com` is in its `Retry-After` window the provider is skipped
+      for the rest of the run: those models are reported as *deferred*
+      (still fetch candidates, retried next run) and only a CivitAI 429 counts
+      toward the bulk refresh's consecutive-rate-limit abort. CivArchive also
+      gets its own `2.0 s` pacing interval. The refresh summary reports a
+      `not_processed` count so `Success + Failed + Skipped + Not Processed`
+      reconciles with `Total Scanned`.

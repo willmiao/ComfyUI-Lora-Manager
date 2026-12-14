@@ -556,6 +556,7 @@ async def test_prefetch_filters_hashes_and_deep_copies_shared_versions(
         "bulk_refresh_concurrency": 1,
     }.get(key, default))
     sha = "a" * 64
+    missing_sha = "d" * 64
     models = [
         {
             "file_path": f"/models/{index}.safetensors",
@@ -563,14 +564,16 @@ async def test_prefetch_filters_hashes_and_deep_copies_shared_versions(
             "model_name": f"Model {index}",
             "civitai": {},
         }
-        for index, hash_value in enumerate((sha, sha, "not-a-sha256"))
+        for index, hash_value in enumerate((sha, sha, "not-a-sha256", missing_sha))
     ]
     mock_service.scanner.get_cached_data.return_value = SimpleNamespace(
         raw_data=models, resort=AsyncMock()
     )
-    mock_metadata_sync.prefetch_civitai_versions.return_value = {
-        sha: {"model": {"name": "Remote"}, "files": []}
-    }
+    mock_metadata_sync.prefetch_civitai_versions.return_value = (
+        {sha: {"model": {"name": "Remote"}, "files": []}},
+        {sha},
+        True,
+    )
     received = []
     received_names = []
 
@@ -587,10 +590,16 @@ async def test_prefetch_filters_hashes_and_deep_copies_shared_versions(
     result = await use_case.execute()
 
     assert result["success"] is True
-    mock_metadata_sync.prefetch_civitai_versions.assert_awaited_once_with([sha, sha])
+    mock_metadata_sync.prefetch_civitai_versions.assert_awaited_once_with(
+        [sha, sha, missing_sha]
+    )
     assert received[0]["prefetched_metadata"] is not received[1]["prefetched_metadata"]
-    assert received_names == ["Remote", "Remote", None]
+    assert received_names == ["Remote", "Remote", None, None]
     assert received[2]["prefetched_metadata"] is None
+    # The batch confirmed the fourth hash is not on CivitAI: the per-model
+    # by-hash request is skipped for it.
+    assert received[3]["known_civitai_miss"] is True
+    assert received[0]["known_civitai_miss"] is False
 
 
 @pytest.mark.asyncio
@@ -809,3 +818,130 @@ async def test_cache_update_failure_is_isolated_to_current_model(
     assert result["updated"] == 1
     assert result["failure_count"] == 1
     assert mock_service.scanner.sync_cache_from_metadata.await_count == 2
+
+
+def _models(count: int) -> list[dict[str, Any]]:
+    return [
+        {
+            "file_path": f"/models/{index}.safetensors",
+            "sha256": f"{index:064x}",
+            "model_name": f"Model {index}",
+            "civitai": {},
+        }
+        for index in range(count)
+    ]
+
+
+def _single_worker_settings(use_case) -> None:
+    use_case._settings.get = MagicMock(
+        side_effect=lambda key, default=None: {
+            "bulk_refresh_batch_prefetch": False,
+            "bulk_refresh_concurrency": 1,
+        }.get(key, default)
+    )
+
+
+@pytest.mark.asyncio
+@patch.object(metadata_manager.MetadataManager, "hydrate_model_data")
+async def test_provider_cooldown_defers_models_without_failing(
+    mock_hydrate, use_case, mock_service, mock_metadata_sync
+):
+    """A CivArchive cooldown must not fail models or abort the refresh."""
+    mock_hydrate.return_value = None
+    _single_worker_settings(use_case)
+    mock_service.scanner.get_cached_data.return_value = SimpleNamespace(
+        raw_data=_models(4), resort=AsyncMock()
+    )
+    mock_metadata_sync.fetch_and_update_model.return_value = (
+        False,
+        "Provider cooling down: civarchive_api",
+    )
+
+    result = await use_case.execute()
+
+    assert result["success"] is True
+    assert result["processed"] == 4
+    assert result["failure_count"] == 0
+    assert result["deferred_count"] == 4
+    assert result["skipped_count"] == 4
+    assert result["not_processed"] == 0
+
+
+@pytest.mark.asyncio
+@patch.object(metadata_manager.MetadataManager, "hydrate_model_data")
+async def test_civarchive_rate_limit_does_not_abort(
+    mock_hydrate, use_case, mock_service, mock_metadata_sync
+):
+    """Only a CivitAI throttle aborts; a CivArchive one defers the misses."""
+    mock_hydrate.return_value = None
+    _single_worker_settings(use_case)
+    mock_service.scanner.get_cached_data.return_value = SimpleNamespace(
+        raw_data=_models(5), resort=AsyncMock()
+    )
+    mock_metadata_sync.fetch_and_update_model.return_value = (
+        False,
+        "Error fetching metadata: Rate limited by civarchive_api (file=x, sha256=y)",
+    )
+
+    result = await use_case.execute()
+
+    assert result["success"] is True
+    assert result["processed"] == 5
+    assert result["failure_count"] == 0
+    assert result["deferred_count"] == 5
+    assert result["not_processed"] == 0
+
+
+@pytest.mark.asyncio
+@patch.object(metadata_manager.MetadataManager, "hydrate_model_data")
+async def test_civitai_rate_limit_aborts_and_reports_not_processed(
+    mock_hydrate, use_case, mock_service, mock_metadata_sync
+):
+    mock_hydrate.return_value = None
+    _single_worker_settings(use_case)
+    mock_service.scanner.get_cached_data.return_value = SimpleNamespace(
+        raw_data=_models(5), resort=AsyncMock()
+    )
+    mock_metadata_sync.fetch_and_update_model.return_value = (
+        False,
+        "Error fetching metadata: Rate limited by civitai_api (file=x, sha256=y)",
+    )
+
+    result = await use_case.execute()
+
+    assert result["success"] is False
+    assert result["processed"] == 3
+    assert result["failure_count"] == 3
+    assert result["not_processed"] == 2
+    assert result["deferred_count"] == 0
+    assert "2 models skipped" in result["message"]
+
+
+@pytest.mark.asyncio
+@patch.object(metadata_manager.MetadataManager, "hydrate_model_data")
+async def test_incomplete_prefetch_does_not_claim_misses(
+    mock_hydrate, use_case, mock_service, mock_metadata_sync
+):
+    mock_hydrate.return_value = None
+    use_case._settings.get = MagicMock(
+        side_effect=lambda key, default=None: {
+            "bulk_refresh_batch_prefetch": True,
+            "bulk_refresh_concurrency": 1,
+        }.get(key, default)
+    )
+    mock_service.scanner.get_cached_data.return_value = SimpleNamespace(
+        raw_data=_models(1), resort=AsyncMock()
+    )
+    mock_metadata_sync.prefetch_civitai_versions.return_value = ({}, set(), False)
+    received: list[dict[str, Any]] = []
+
+    async def fetch(**kwargs):
+        received.append(kwargs)
+        return True, None
+
+    mock_metadata_sync.fetch_and_update_model.side_effect = fetch
+
+    result = await use_case.execute()
+
+    assert result["success"] is True
+    assert received[0]["known_civitai_miss"] is False

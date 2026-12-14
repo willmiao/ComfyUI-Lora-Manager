@@ -7,7 +7,7 @@ import json
 import logging
 import os
 from datetime import datetime
-from typing import Any, Awaitable, Callable, Dict, Iterable, Optional, Protocol
+from typing import Any, Awaitable, Callable, Dict, Iterable, Optional, Protocol, Tuple
 
 from ..services.settings_manager import SettingsManager
 from ..utils.civitai_utils import resolve_license_payload
@@ -26,10 +26,99 @@ from ..utils.sidecar_paths import get_metadata_path, get_preview_dir, get_sideca
 from .connectivity_guard import OFFLINE_FRIENDLY_MESSAGE, is_expected_offline_error
 from .errors import MetadataPersistError, RateLimitError
 from .model_metadata_provider import _LOCAL_PROVIDER_LABELS
+from .rate_limit_coordinator import RateLimitCoordinator
 from .model_sources import get_source, get_source_platform, has_external_source, hydrate_from_source
 from .model_sources.hydration import shared_source_cache
 
 logger = logging.getLogger(__name__)
+
+# Prefix of the result error used when a provider was skipped because its
+# 429 cooldown is active. Bulk callers treat these models as deferred (they
+# stay fetch candidates and are retried on the next run) instead of failed.
+PROVIDER_COOLDOWN_ERROR_PREFIX = "Provider cooling down"
+
+_RATE_LIMITED_MARKER = "Rate limited by "
+
+# Providers whose throttle is recoverable within the run (skip and retry on
+# the next run) rather than a reason to abort the whole bulk refresh.
+_NON_CIVITAI_RATE_LIMIT_LABELS = frozenset(
+    {
+        "civarchive",
+        "civarchive_api",
+        "sqlite",
+        "archive_db",
+        "openmodeldb",
+        "openmodeldb_api",
+    }
+)
+
+# Provider label -> rate-limit destination host. Only providers whose cooldown
+# should make the fetch skip them are listed: a CivitAI cooldown must still
+# abort a bulk run, so it is deliberately absent.
+_COOLDOWN_PROVIDER_DESTINATIONS: Dict[str, str] = {
+    "civarchive_api": "civarchive.com",
+}
+
+
+def is_provider_cooldown_error(message: Optional[str]) -> bool:
+    """True when *message* reports a provider skipped because it is cooling."""
+    return bool(message) and message.startswith(PROVIDER_COOLDOWN_ERROR_PREFIX)
+
+
+def rate_limited_provider_from_message(message: Optional[str]) -> Optional[str]:
+    """Extract the provider label from a "Rate limited by X" message.
+
+    Returns ``None`` when the message is not a rate-limit message, and an
+    empty string when it is rate-limited but the provider is unknown.
+    """
+    if not message or "Rate limited" not in message:
+        return None
+    index = message.find(_RATE_LIMITED_MARKER)
+    if index < 0:
+        return ""
+    tail = message[index + len(_RATE_LIMITED_MARKER) :]
+    label = tail.split(";")[0].split("(")[0].strip()
+    return label
+
+
+def is_civitai_rate_limit_error(message: Optional[str]) -> bool:
+    """True when the rate limit came from CivitAI (or is unattributed).
+
+    CivArchive throttling must not abort a bulk refresh: it only means the
+    misses have to wait for the cooldown, while CivitAI results still land.
+    An unknown provider is treated as CivitAI (abort), which is the safe
+    default for a throttle we cannot attribute.
+    """
+    label = rate_limited_provider_from_message(message)
+    if label is None:
+        return False
+    if not label:
+        return True
+    return label.lower() not in _NON_CIVITAI_RATE_LIMIT_LABELS
+
+
+class _KnownMissProvider:
+    """Provider stub for a hash the batch already proved CivitAI has no record.
+
+    Used when every other provider in the default chain is excluded (disabled
+    or cooling down): there is no request left to make, but the caller still
+    needs the "Model not found" result to run its not-found handling.
+    """
+
+    async def get_model_by_hash(self, _model_hash: str):
+        return None, "Model not found"
+
+
+async def _provider_in_cooldown(label: str) -> bool:
+    """True when *label*'s vendor is inside a registered 429 cooldown."""
+    destination = _COOLDOWN_PROVIDER_DESTINATIONS.get(label)
+    if not destination:
+        return False
+    try:
+        coordinator = await RateLimitCoordinator.get_instance()
+        return coordinator.in_cooldown(destination)
+    except Exception:  # pragma: no cover - defensive: never block a fetch
+        return False
 
 
 # Providers restricted to specific model sub_types, keyed by their
@@ -187,7 +276,7 @@ class MetadataProviderProtocol(Protocol):
 
     async def get_enriched_versions_by_hashes(
         self, hashes: list[str]
-    ) -> Optional[Dict[str, Dict[str, Any]]]:
+    ) -> Tuple[Dict[str, Dict[str, Any]], set[str], bool]:
         ...
 
     async def get_model_version(
@@ -492,26 +581,47 @@ class MetadataSyncService:
 
     async def prefetch_civitai_versions(
         self, hashes: Iterable[str]
-    ) -> Dict[str, Dict[str, Any]]:
-        """Best-effort batch lookup; unresolved hashes use the normal path."""
+    ) -> Tuple[Dict[str, Dict[str, Any]], set[str], bool]:
+        """Best-effort batch lookup; unresolved hashes use the normal path.
+
+        Returns ``(versions, resolved_hashes, complete)``. ``resolved_hashes``
+        contains every hash the batch endpoint answered (even those whose
+        model-level enrichment failed), so the caller can skip the redundant
+        per-model CivitAI lookup for confirmed misses. ``complete`` is ``False``
+        whenever the batch could not be trusted (rate limit, request failure,
+        unsupported provider), and then no hash is treated as a miss.
+        """
         unique = [value for value in dict.fromkeys(value for value in hashes if value)]
         if not unique:
-            return {}
+            return {}, set(), True
         try:
             provider = await self._get_provider("civitai_api")
-            return await provider.get_enriched_versions_by_hashes(unique) or {}
+            result = await provider.get_enriched_versions_by_hashes(unique)
         except RateLimitError as exc:
             logger.warning(
                 "Batch prefetch rate-limited (retry_after=%.0fs); falling back to per-model lookups",
                 exc.retry_after or 0,
             )
+            return {}, set(), False
         except NotImplementedError:
-            pass
+            return {}, set(), False
         except Exception as exc:
             logger.warning(
                 "Batch prefetch failed (%s); falling back to per-model lookups", exc
             )
-        return {}
+            return {}, set(), False
+
+        if isinstance(result, tuple) and len(result) == 3:
+            versions, resolved, complete = result
+            return (
+                dict(versions or {}),
+                {str(value).lower() for value in (resolved or ())},
+                bool(complete),
+            )
+        if isinstance(result, dict):
+            # Providers that only return the mapping cannot report misses.
+            return dict(result), set(), False
+        return {}, set(), False
 
     async def fetch_and_update_model(
         self,
@@ -521,12 +631,17 @@ class MetadataSyncService:
         model_data: Dict[str, Any],
         update_cache_func: Callable[[str, str, Dict[str, Any]], Awaitable[bool]],
         prefetched_metadata: Optional[Dict[str, Any]] = None,
+        known_civitai_miss: bool = False,
     ) -> tuple[bool, Optional[str]]:
         """Fetch metadata for a model and update both disk and cache state.
 
         Callers should hydrate ``model_data`` via ``MetadataManager.hydrate_model_data``
         before invoking this method so that the persisted payload retains all known
         metadata fields.
+
+        ``known_civitai_miss`` says the batch prefetch already confirmed CivitAI
+        has no record for this hash, so the per-model by-hash request can be
+        skipped (it would only spend another gated request on the same 404).
         """
 
         if not isinstance(model_data, dict):
@@ -537,6 +652,10 @@ class MetadataSyncService:
         metadata_path = get_metadata_path(file_path)
         enable_archive = self._settings.get("enable_metadata_archive_db", False)
         previous_source = model_data.get("metadata_source") or (model_data.get("civitai") or {}).get("source")
+        # Providers skipped because their vendor is in a 429 cooldown. The
+        # model is deferred (no sidecar/cache write, still a fetch candidate)
+        # instead of being marked deleted or counted as a failed lookup.
+        skipped_for_cooldown: set[str] = set()
 
         if is_empty_placeholder_hash(sha256):
             # A stored hash of zero bytes (issue #1162) is not an identity: the
@@ -574,10 +693,17 @@ class MetadataSyncService:
                         logger.debug("Unable to resolve %s provider: %s", restricted_name, exc)
 
                 if previous_source in (None, "civarchive"):
-                    try:
-                        provider_attempts.append(("civarchive_api", await self._get_provider("civarchive_api")))
-                    except Exception as exc:  # pragma: no cover - provider resolution fault
-                        logger.debug("Unable to resolve civarchive provider: %s", exc)
+                    if await _provider_in_cooldown("civarchive_api"):
+                        skipped_for_cooldown.add("civarchive_api")
+                        logger.debug(
+                            "Skipping civarchive_api for %s: provider cooling down",
+                            os.path.basename(file_path or ""),
+                        )
+                    else:
+                        try:
+                            provider_attempts.append(("civarchive_api", await self._get_provider("civarchive_api")))
+                        except Exception as exc:  # pragma: no cover - provider resolution fault
+                            logger.debug("Unable to resolve civarchive provider: %s", exc)
 
                 if enable_archive and model_data.get("db_checked") is not True:
                     try:
@@ -586,6 +712,12 @@ class MetadataSyncService:
                         logger.debug("Unable to resolve sqlite provider: %s", exc)
 
                 if not provider_attempts:
+                    if skipped_for_cooldown:
+                        logger.info(
+                            "Deferring %s: CivArchive is cooling down",
+                            os.path.basename(file_path or ""),
+                        )
+                        return False, f"{PROVIDER_COOLDOWN_ERROR_PREFIX}: civarchive_api"
                     if not enable_archive:
                         error_msg = "CivitAI model is deleted and metadata archive DB is not enabled"
                     elif model_data.get("db_checked") is True:
@@ -628,12 +760,38 @@ class MetadataSyncService:
                     # Drop sub_type-restricted providers that cannot apply to
                     # this model (e.g. OpenModelDB only indexes upscalers), so
                     # their cold-start cost is never paid pointlessly.
-                    inapplicable = _inapplicable_providers_for_sub_type(
-                        model_data.get("sub_type")
+                    exclusions = set(
+                        _inapplicable_providers_for_sub_type(
+                            model_data.get("sub_type")
+                        )
                     )
+                    if known_civitai_miss:
+                        # The batch lookup just proved CivitAI has no record,
+                        # so the per-model by-hash request would only repeat
+                        # the same 404 (and spend a gated request on it).
+                        exclusions.update({"civitai_api", "civitai"})
+                    if await _provider_in_cooldown("civarchive_api"):
+                        # CivArchive is inside its 429 window: skip it instead
+                        # of turning every miss into a failed lookup.
+                        skipped_for_cooldown.add("civarchive_api")
+                        exclusions.update({"civarchive_api", "civarchive"})
                     excluding = getattr(default_provider, "excluding", None)
-                    if inapplicable and callable(excluding):
-                        default_provider = excluding(inapplicable)
+                    if exclusions and callable(excluding):
+                        labels = getattr(
+                            default_provider, "_provider_labels", None
+                        )
+                        remaining = (
+                            [label for label in labels if label not in exclusions]
+                            if isinstance(labels, (list, tuple, set, frozenset))
+                            else None
+                        )
+                        if remaining == []:
+                            # Nothing left to ask (CivitAI already missed and
+                            # the other providers are excluded): skip the
+                            # lookup instead of falling back to the full chain.
+                            default_provider = _KnownMissProvider()
+                        else:
+                            default_provider = excluding(frozenset(exclusions))
                     provider_attempts.append((None, default_provider))
 
             civitai_metadata: Optional[Dict[str, Any]] = None
@@ -642,6 +800,7 @@ class MetadataSyncService:
             last_error: Optional[str] = None
             civitai_api_not_found = False
             any_rate_limited = False
+            rate_limited_provider: Optional[str] = None
 
             if (
                 prefetched_metadata
@@ -664,12 +823,18 @@ class MetadataSyncService:
                 try:
                     civitai_metadata_candidate, error = await provider.get_model_by_hash(sha256)
                 except RateLimitError as exc:
+                    provider_label = (
+                        exc.provider
+                        or provider_name
+                        or provider.__class__.__name__
+                    )
                     logger.warning(
                         "Provider %s is rate-limited (retry_after=%.0fs); not failing over to other network providers",
-                        provider_name or provider.__class__.__name__,
+                        provider_label,
                         exc.retry_after or 0,
                     )
                     any_rate_limited = True
+                    rate_limited_provider = rate_limited_provider or provider_label
                     skip_network_providers = True
                     continue
                 except Exception as exc:  # pragma: no cover - defensive logging
@@ -690,6 +855,13 @@ class MetadataSyncService:
                 if is_default_provider and error == "Model not found":
                     civitai_api_not_found = True
 
+                if not civitai_metadata_candidate and isinstance(error, str):
+                    provider_from_message = rate_limited_provider_from_message(error)
+                    if provider_from_message is not None:
+                        rate_limited_provider = (
+                            rate_limited_provider or provider_from_message
+                        )
+
                 last_error = error or last_error
 
             if civitai_metadata is None or metadata_provider is None:
@@ -703,6 +875,29 @@ class MetadataSyncService:
                     update_cache_func=update_cache_func,
                 ):
                     return True, None
+
+                if rate_limited_provider:
+                    civitai_rate_limited = (
+                        rate_limited_provider.lower()
+                        not in _NON_CIVITAI_RATE_LIMIT_LABELS
+                    )
+                else:
+                    civitai_rate_limited = any_rate_limited
+                deferred_for_cooldown = (
+                    not civitai_rate_limited
+                    and (
+                        "civarchive_api" in skipped_for_cooldown
+                        or rate_limited_provider in ("civarchive_api", "civarchive")
+                    )
+                )
+                if deferred_for_cooldown:
+                    # No sidecar/cache write: the model stays a fetch candidate
+                    # and is retried once CivArchive's cooldown expires.
+                    logger.info(
+                        "Deferring %s: CivArchive is cooling down",
+                        os.path.basename(file_path or ""),
+                    )
+                    return False, f"{PROVIDER_COOLDOWN_ERROR_PREFIX}: civarchive_api"
 
                 # Track if we need to save metadata
                 needs_save = False
@@ -746,7 +941,11 @@ class MetadataSyncService:
 
                 resolved_error = last_error or default_error
                 if any_rate_limited and "Rate limited" not in resolved_error:
-                    resolved_error = "Rate limited"
+                    resolved_error = (
+                        f"Rate limited by {rate_limited_provider}"
+                        if rate_limited_provider
+                        else "Rate limited"
+                    )
                 if is_expected_offline_error(resolved_error):
                     resolved_error = OFFLINE_FRIENDLY_MESSAGE
 

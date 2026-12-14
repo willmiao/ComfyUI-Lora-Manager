@@ -2619,6 +2619,7 @@
             "statSuccess": "Успешно",
             "statFailed": "Ошибка",
             "statSkipped": "Пропущено",
+            "statNotProcessed": "[TODO: Translate] Not Processed",
             "statOffline": "Диск недоступен",
             "statTotal": "Всего проверено",
             "statDuration": "Длительность",
@@ -2629,7 +2630,8 @@
             "downloadCsv": "Скачать CSV",
             "columnModelName": "Имя модели",
             "columnError": "Ошибка",
-            "rateLimitedNotice": "Получение прервано: достигнут лимит запросов у поставщика метаданных. Повторно запустите «Получить метаданные с CivitAI» позже, чтобы повторить оставшиеся модели."
+            "rateLimitedNotice": "Получение прервано: достигнут лимит запросов у поставщика метаданных. Повторно запустите «Получить метаданные с CivitAI» позже, чтобы повторить оставшиеся модели.",
+            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
         },
         "downloadBatchSummary": {
             "title": "Сводка пакетной загрузки",

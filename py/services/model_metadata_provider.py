@@ -152,8 +152,8 @@ class ModelMetadataProvider(ABC):
 
     async def get_enriched_versions_by_hashes(
         self, hashes: List[str]
-    ) -> Optional[Dict[str, Dict[str, Any]]]:
-        """Return enriched versions keyed by hash when supported."""
+    ) -> Tuple[Dict[str, Dict[str, Any]], set[str], bool]:
+        """Return ``(versions, resolved_hashes, complete)`` when supported."""
         raise NotImplementedError
         
     @abstractmethod
@@ -225,7 +225,7 @@ class CivitaiModelMetadataProvider(ModelMetadataProvider):
 
     async def get_enriched_versions_by_hashes(
         self, hashes: List[str]
-    ) -> Optional[Dict[str, Dict[str, Any]]]:
+    ) -> Tuple[Dict[str, Dict[str, Any]], set[str], bool]:
         return await self.client.get_enriched_versions_by_hashes(hashes)
         
     async def get_model_version(self, model_id: Optional[int] = None, version_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
@@ -598,6 +598,7 @@ class FallbackMetadataProvider(ModelMetadataProvider):
 
     async def get_model_by_hash(self, model_hash: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         rate_limited = False
+        rate_limited_label: Optional[str] = None
         for provider, label in self._iter_providers():
             if rate_limited and label not in _LOCAL_PROVIDER_LABELS:
                 continue
@@ -611,6 +612,7 @@ class FallbackMetadataProvider(ModelMetadataProvider):
                     return result, error
             except RateLimitError as exc:
                 rate_limited = True
+                rate_limited_label = rate_limited_label or label
                 logger.warning(
                     "Provider %s is rate-limited (retry_after=%.0fs); not failing over to other network providers",
                     label,
@@ -622,8 +624,10 @@ class FallbackMetadataProvider(ModelMetadataProvider):
                 continue
         if rate_limited:
             # Distinct from "Model not found": callers must not mistake a
-            # rate-limited lookup for a confirmed deletion.
-            return None, "Rate limited"
+            # rate-limited lookup for a confirmed deletion. The label lets the
+            # caller tell a CivitAI throttle (abort the batch) from a
+            # CivArchive cooldown (skip those models and keep going).
+            return None, f"Rate limited by {rate_limited_label or 'metadata provider'}"
         return None, "Model not found"
 
     async def get_model_versions(self, model_id: str) -> Optional[Dict[str, Any]]:
@@ -944,7 +948,7 @@ class RateLimitRetryingProvider(ModelMetadataProvider):
 
     async def get_enriched_versions_by_hashes(
         self, hashes: List[str]
-    ) -> Optional[Dict[str, Dict[str, Any]]]:
+    ) -> Tuple[Dict[str, Dict[str, Any]], set[str], bool]:
         return await self._rate_limit_helper.run(
             self._label,
             self._provider.get_enriched_versions_by_hashes,

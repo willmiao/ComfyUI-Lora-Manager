@@ -674,7 +674,7 @@ class ModelManagementHandler:
                 sha256=model_data["sha256"],
                 file_path=file_path,
                 model_data=model_data,
-                update_cache_func=self._service.scanner.update_single_model_cache,
+                update_cache_func=self._persist_fetched_metadata,
             )
             formatted = await self._service.format_response(model_data)
             if not success:
@@ -706,6 +706,26 @@ class ModelManagementHandler:
                 exc_info=True,
             )
             return web.json_response({"success": False, "error": str(exc)}, status=500)
+
+    async def _persist_fetched_metadata(
+        self,
+        original_path: str,
+        new_path: str,
+        metadata: Optional[Dict[str, Any]],
+    ) -> Any:
+        """Persist one fetched metadata row without rewriting the whole cache.
+
+        The single-model refresh used to run the full cache maintenance chain
+        (whole-table SQLite save + re-sort + download-history scan) for one
+        model, which costs seconds per model on a large library. A fetch never
+        moves the file, so the targeted single-row path is enough; scanners
+        without it (test doubles, older builds) keep the full path.
+        """
+        scanner = self._service.scanner
+        persist = getattr(scanner, "update_single_model_from_fetch", None)
+        if callable(persist):
+            return await persist(original_path, new_path, metadata)
+        return await scanner.update_single_model_cache(original_path, new_path, metadata)
 
     async def relink_civitai(self, request: web.Request) -> web.Response:
         try:

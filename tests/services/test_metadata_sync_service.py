@@ -10,6 +10,8 @@ from py.utils.constants import EMPTY_HASH_SHA256
 from py.services.metadata_sync_service import (
     MetadataSyncService,
     _merge_ordered_unique,
+    is_civitai_rate_limit_error,
+    is_provider_cooldown_error,
     normalize_creator_updates,
 )
 
@@ -1674,13 +1676,19 @@ async def test_prefetch_civitai_versions_uses_civitai_provider():
     helpers = build_service()
     expected = {"a" * 64: {"id": 1}}
     provider = SimpleNamespace(
-        get_enriched_versions_by_hashes=AsyncMock(return_value=expected)
+        get_enriched_versions_by_hashes=AsyncMock(
+            return_value=(expected, {("a" * 64)}, True)
+        )
     )
     helpers.provider_selector.return_value = provider
 
-    result = await helpers.service.prefetch_civitai_versions(["a" * 64])
+    versions, resolved, complete = await helpers.service.prefetch_civitai_versions(
+        ["a" * 64]
+    )
 
-    assert result is expected
+    assert versions == expected
+    assert resolved == {"a" * 64}
+    assert complete is True
     helpers.provider_selector.assert_awaited_once_with("civitai_api")
     provider.get_enriched_versions_by_hashes.assert_awaited_once_with(["a" * 64])
 
@@ -1727,6 +1735,166 @@ async def test_prefetch_rate_limit_falls_back_to_per_model_path():
     )
     helpers.provider_selector.return_value = provider
 
-    result = await helpers.service.prefetch_civitai_versions(["a" * 64])
+    versions, resolved, complete = await helpers.service.prefetch_civitai_versions(
+        ["a" * 64]
+    )
 
-    assert result == {}
+    assert versions == {}
+    assert resolved == set()
+    assert complete is False
+
+
+def _build_excluding_provider(result_error: str):
+    """Default-chain stub that records the labels it is asked to exclude."""
+    excluded: list[set[str]] = []
+
+    async def get_model_by_hash(_hash: str):
+        return None, result_error
+
+    provider = SimpleNamespace(get_model_by_hash=AsyncMock(side_effect=get_model_by_hash))
+
+    def excluding(labels):
+        excluded.append(set(labels))
+        return provider
+
+    provider.excluding = excluding
+    return provider, excluded
+
+
+@pytest.mark.asyncio
+async def test_civarchive_cooldown_defers_model_without_writes(
+    tmp_path, monkeypatch
+):
+    helpers = build_service()
+    provider, excluded = _build_excluding_provider("Model not found")
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+
+    async def in_cooldown(label: str) -> bool:
+        return label == "civarchive_api"
+
+    monkeypatch.setattr(
+        "py.services.metadata_sync_service._provider_in_cooldown", in_cooldown
+    )
+
+    model_path = str(tmp_path / "model.safetensors")
+    model_data = {"model_name": "Local", "file_path": model_path}
+    update_cache = AsyncMock(return_value=True)
+
+    ok, error = await helpers.service.fetch_and_update_model(
+        sha256="a" * 64,
+        file_path=model_path,
+        model_data=model_data,
+        update_cache_func=update_cache,
+    )
+
+    assert ok is False
+    assert is_provider_cooldown_error(error)
+    assert excluded and "civarchive_api" in excluded[0]
+    update_cache.assert_not_awaited()
+    helpers.metadata_manager.save_metadata.assert_not_awaited()
+    assert "civitai_deleted" not in model_data
+
+
+@pytest.mark.asyncio
+async def test_known_civitai_miss_skips_civitai_lookup(tmp_path):
+    helpers = build_service()
+    provider, excluded = _build_excluding_provider("Model not found")
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+
+    model_path = str(tmp_path / "model.safetensors")
+    model_data = {"model_name": "Local", "file_path": model_path}
+    update_cache = AsyncMock(return_value=True)
+
+    ok, error = await helpers.service.fetch_and_update_model(
+        sha256="a" * 64,
+        file_path=model_path,
+        model_data=model_data,
+        update_cache_func=update_cache,
+        known_civitai_miss=True,
+    )
+
+    assert ok is False
+    assert excluded and "civitai_api" in excluded[0]
+    # The batch miss plus a CivArchive/archive miss is a confirmed deletion.
+    assert model_data["civitai_deleted"] is True
+    update_cache.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_civitai_rate_limit_error_keeps_the_provider_label(tmp_path):
+    helpers = build_service()
+    provider, _excluded = _build_excluding_provider("Rate limited by civitai_api")
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+
+    model_path = str(tmp_path / "model.safetensors")
+    ok, error = await helpers.service.fetch_and_update_model(
+        sha256="a" * 64,
+        file_path=model_path,
+        model_data={"model_name": "Local", "file_path": model_path},
+        update_cache_func=AsyncMock(return_value=True),
+    )
+
+    assert ok is False
+    assert is_civitai_rate_limit_error(error) is True
+    assert "Rate limited by civitai_api" in error
+
+
+@pytest.mark.asyncio
+async def test_civarchive_rate_limit_defers_even_without_known_cooldown(tmp_path):
+    helpers = build_service()
+    provider, _excluded = _build_excluding_provider(
+        "Rate limited by civarchive_api"
+    )
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+
+    model_path = str(tmp_path / "model.safetensors")
+    ok, error = await helpers.service.fetch_and_update_model(
+        sha256="a" * 64,
+        file_path=model_path,
+        model_data={"model_name": "Local", "file_path": model_path},
+        update_cache_func=AsyncMock(return_value=True),
+    )
+
+    assert ok is False
+    assert is_provider_cooldown_error(error)
+    assert is_civitai_rate_limit_error(error) is False
+
+
+@pytest.mark.asyncio
+async def test_known_civitai_miss_with_only_civitai_chain_skips_all_requests(
+    tmp_path,
+):
+    """No request is left when CivitAI is the only provider and already missed."""
+    helpers = build_service()
+    provider = SimpleNamespace(
+        get_model_by_hash=AsyncMock(return_value=(None, "Model not found")),
+        _provider_labels=["civitai_api"],
+    )
+
+    def excluding(_labels):
+        raise AssertionError("excluding must not be used when nothing remains")
+
+    provider.excluding = excluding
+    helpers.default_provider_factory.return_value = provider
+    helpers.provider_selector.return_value = provider
+
+    model_path = str(tmp_path / "model.safetensors")
+    model_data = {"model_name": "Local", "file_path": model_path}
+    update_cache = AsyncMock(return_value=True)
+
+    ok, _error = await helpers.service.fetch_and_update_model(
+        sha256="a" * 64,
+        file_path=model_path,
+        model_data=model_data,
+        update_cache_func=update_cache,
+        known_civitai_miss=True,
+    )
+
+    assert ok is False
+    provider.get_model_by_hash.assert_not_awaited()
+    assert model_data["civitai_deleted"] is True
+    update_cache.assert_awaited_once()

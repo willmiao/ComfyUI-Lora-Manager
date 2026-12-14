@@ -1082,15 +1082,17 @@ async def test_get_enriched_versions_by_hashes_filters_and_enriches(downloader):
     downloader.make_request = fake_make_request
     client = await CivitaiClient.get_instance()
 
-    result = await client.get_enriched_versions_by_hashes(
+    versions, resolved, complete = await client.get_enriched_versions_by_hashes(
         [first_hash, second_hash, "not-a-sha", "g" * 64]
     )
 
-    assert set(result) == {first_hash, second_hash}
-    assert result[first_hash]["model"]["description"] == "desc"
-    assert result[first_hash]["model"]["tags"] == ["tag"]
-    assert result[first_hash]["creator"] == {"username": "creator"}
-    assert "comfy" not in result[first_hash]["images"][0]["meta"]
+    assert set(versions) == {first_hash, second_hash}
+    assert resolved == {first_hash, second_hash}
+    assert complete is True
+    assert versions[first_hash]["model"]["description"] == "desc"
+    assert versions[first_hash]["model"]["tags"] == ["tag"]
+    assert versions[first_hash]["creator"] == {"username": "creator"}
+    assert "comfy" not in versions[first_hash]["images"][0]["meta"]
     assert requests[0][2]["json"] == sorted([first_hash, second_hash])
     assert requests[1][2]["params"]["ids"] == "123"
     assert len(requests) == 2

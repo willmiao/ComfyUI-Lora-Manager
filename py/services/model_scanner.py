@@ -5147,7 +5147,26 @@ class ModelScanner:
         if metadata and cache_entry is not None:
             return cache_entry
         return True
-        
+
+    async def update_single_model_from_fetch(
+        self,
+        original_path: str,
+        new_path: str,
+        metadata: Optional[Dict[str, Any]],
+    ) -> Union[bool, Dict[str, Any]]:
+        """Persist one fetched metadata row without rewriting the whole cache.
+
+        A metadata fetch never moves the file, so the targeted single-row path
+        is enough. The regular :meth:`update_single_model_cache` would rewrite
+        every row (and re-sort) for one model, which is seconds of work per
+        model on a large library. Moves and empty metadata keep the full path.
+        """
+        if original_path == new_path and metadata is not None:
+            changed = await self.sync_cache_from_metadata(original_path, metadata)
+            await self._sync_download_history([metadata], source="scan")
+            return changed
+        return await self.update_single_model_cache(original_path, new_path, metadata)
+
     async def sync_cache_from_metadata(
         self, file_path: str, metadata_dict: Dict[str, Any]
     ) -> bool:

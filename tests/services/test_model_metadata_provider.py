@@ -122,7 +122,8 @@ async def test_fallback_continues_to_next_provider_on_rate_limit(monkeypatch):
 
     # Secondary is a network provider: it must NOT be consulted after the 429.
     assert result is None
-    assert error == "Rate limited"
+    assert "Rate limited" in error
+    assert "primary" in error
     assert primary.calls == 2          # retry_limit exhausted on primary
     assert secondary.calls == 0        # no network failover
 

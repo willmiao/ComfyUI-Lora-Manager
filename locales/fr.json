@@ -2619,6 +2619,7 @@
             "statSuccess": "Réussi",
             "statFailed": "Échoué",
             "statSkipped": "Ignoré",
+            "statNotProcessed": "[TODO: Translate] Not Processed",
             "statOffline": "Lecteur hors ligne",
             "statTotal": "Total scanné",
             "statDuration": "Durée",
@@ -2629,7 +2630,8 @@
             "downloadCsv": "Télécharger CSV",
             "columnModelName": "Nom du modèle",
             "columnError": "Erreur",
-            "rateLimitedNotice": "Récupération interrompue : la limite de débit du fournisseur de métadonnées a été atteinte. Relancez « Récupérer les métadonnées depuis CivitAI » plus tard pour réessayer les modèles restants."
+            "rateLimitedNotice": "Récupération interrompue : la limite de débit du fournisseur de métadonnées a été atteinte. Relancez « Récupérer les métadonnées depuis CivitAI » plus tard pour réessayer les modèles restants.",
+            "providerCooldownNotice": "[TODO: Translate] Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
         },
         "downloadBatchSummary": {
             "title": "Résumé du téléchargement groupé",

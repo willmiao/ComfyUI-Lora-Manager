@@ -614,6 +614,69 @@ def test_fetch_civitai_hydrates_metadata_before_sync(
     assert updated_metadata["civitai"]["customImages"][0]["id"] == "old-id"
 
 
+def test_fetch_civitai_uses_targeted_single_row_persistence(
+    mock_service,
+    mock_scanner,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+):
+    """A single refresh must not rewrite the whole cache on large libraries."""
+    model_path = tmp_path / "targeted.safetensors"
+    model_path.write_bytes(b"model")
+    mock_scanner._cache.raw_data = [
+        {
+            "file_path": str(model_path),
+            "sha256": "a" * 64,
+            "hash_status": "completed",
+            "folder": "checkpoints",
+        }
+    ]
+
+    persisted: list[tuple[str, str, dict[str, Any]]] = []
+
+    async def persist(original_path, new_path, metadata):
+        persisted.append((original_path, new_path, metadata))
+        return True
+
+    async def forbidden_full_update(*_args, **_kwargs):
+        raise AssertionError("full-cache update must not be used for a fetch")
+
+    mock_scanner.update_single_model_from_fetch = persist
+    mock_scanner.update_single_model_cache = forbidden_full_update
+
+    async def fake_hydrate(model_data):
+        return model_data
+
+    async def fake_fetch_and_update_model(
+        self, *, sha256, file_path, model_data, update_cache_func, **kwargs
+    ):
+        await update_cache_func(file_path, file_path, model_data)
+        return True, None
+
+    monkeypatch.setattr(
+        MetadataManager, "hydrate_model_data", staticmethod(fake_hydrate)
+    )
+    monkeypatch.setattr(
+        MetadataSyncService, "fetch_and_update_model", fake_fetch_and_update_model
+    )
+
+    async def scenario():
+        client = await create_test_client(mock_service)
+        try:
+            response = await client.post(
+                "/api/lm/test-models/fetch-civitai",
+                json={"file_path": str(model_path)},
+            )
+            assert response.status == 200
+        finally:
+            await client.close()
+
+    asyncio.run(scenario())
+
+    assert persisted
+    assert persisted[0][0] == str(model_path)
+
+
 def test_fetch_civitai_failure_returns_refreshed_entry(
     mock_service,
     mock_scanner,

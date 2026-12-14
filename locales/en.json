@@ -2619,6 +2619,7 @@
       "statSuccess": "Success",
       "statFailed": "Failed",
       "statSkipped": "Skipped",
+      "statNotProcessed": "Not Processed",
       "statOffline": "Drive Offline",
       "statTotal": "Total Scanned",
       "statDuration": "Duration",
@@ -2629,7 +2630,8 @@
       "downloadCsv": "Download CSV",
       "columnModelName": "Model Name",
       "columnError": "Error",
-      "rateLimitedNotice": "Fetch aborted: the metadata provider rate limit was reached. Re-run \"Fetch from Civitai\" later to retry the remaining models."
+      "rateLimitedNotice": "Fetch aborted: the metadata provider rate limit was reached. Re-run \"Fetch from Civitai\" later to retry the remaining models.",
+      "providerCooldownNotice": "Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
     },
     "downloadBatchSummary": {
       "title": "Batch Download Summary",

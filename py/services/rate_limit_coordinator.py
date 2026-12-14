@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MIN_INTERVAL_SECONDS = 0.75
 DEFAULT_MAX_WAIT_SECONDS = 300.0
+# CivArchive publishes a much tighter quota than CivitAI: pacing it at the
+# generic 0.75 s interval burns through the window and arms a ~30 min 429
+# cooldown. It only serves misses, so a slower interval costs little.
+DEFAULT_CIVARCHIVE_MIN_INTERVAL_SECONDS = 2.0
 BASE_BACKOFF_SECONDS = 30.0
 MAX_BACKOFF_SECONDS = 1800.0
 
@@ -91,6 +95,27 @@ class RateLimitCoordinator:
         except (TypeError, ValueError):
             return DEFAULT_MIN_INTERVAL_SECONDS
 
+    def min_interval_for(self, destination: Optional[str]) -> float:
+        """Return the pacing interval for *destination*.
+
+        Most hosts share ``rate_limit_min_interval_seconds``; CivArchive gets
+        its own (slower) interval because its quota is much smaller.
+        """
+        if destination and "civarchive" in self._normalize(destination):
+            try:
+                return max(
+                    0.0,
+                    float(
+                        self._setting(
+                            "rate_limit_civarchive_min_interval_seconds",
+                            DEFAULT_CIVARCHIVE_MIN_INTERVAL_SECONDS,
+                        )
+                    ),
+                )
+            except (TypeError, ValueError):
+                return DEFAULT_CIVARCHIVE_MIN_INTERVAL_SECONDS
+        return self.min_interval_seconds
+
     @property
     def max_wait_seconds(self) -> float:
         try:
@@ -145,7 +170,7 @@ class RateLimitCoordinator:
             now = time.monotonic()
             wake_at = max(
                 state.next_allowed_send,
-                state.last_send_at + self.min_interval_seconds,
+                state.last_send_at + self.min_interval_for(destination),
             )
             if wake_at > deadline:
                 raise RateLimitError(

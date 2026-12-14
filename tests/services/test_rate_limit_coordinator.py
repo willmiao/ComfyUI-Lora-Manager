@@ -65,6 +65,32 @@ async def test_pacing_enforces_min_interval(monkeypatch):
     assert elapsed >= 0.099  # 1ms of clock slack on a 0.1s interval
 
 
+async def test_civarchive_uses_its_own_slower_interval(monkeypatch):
+    coordinator = await _make_coordinator(
+        monkeypatch,
+        rate_limit_min_interval_seconds=0.05,
+        rate_limit_civarchive_min_interval_seconds=0.2,
+    )
+    await coordinator.wait_for_slot("civarchive.com")
+    start = time.monotonic()
+    await coordinator.wait_for_slot("civarchive.com")
+    elapsed = time.monotonic() - start
+    assert elapsed >= 0.19
+
+
+async def test_civitai_keeps_the_generic_interval(monkeypatch):
+    coordinator = await _make_coordinator(
+        monkeypatch,
+        rate_limit_min_interval_seconds=0.05,
+        rate_limit_civarchive_min_interval_seconds=0.5,
+    )
+    await coordinator.wait_for_slot("civitai.red")
+    start = time.monotonic()
+    await coordinator.wait_for_slot("civitai.red")
+    elapsed = time.monotonic() - start
+    assert elapsed < 0.2
+
+
 async def test_pacing_is_per_destination(monkeypatch):
     coordinator = await _make_coordinator(
         monkeypatch, rate_limit_min_interval_seconds=0.2
@@ -350,7 +376,8 @@ async def test_fallback_does_not_fail_over_to_network_provider_on_429(monkeypatc
     result, error = await fallback.get_model_by_hash("deadbeef")
 
     assert result is None
-    assert error == "Rate limited"
+    assert "Rate limited" in error
+    assert "civitai_api" in error
     civarchive.get_model_by_hash.assert_not_called()  # no network failover
     sqlite.get_model_by_hash.assert_called_once()  # local last resort kept
 
