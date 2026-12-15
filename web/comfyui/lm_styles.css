@@ -3601,12 +3601,14 @@ body.lm-lora-reordering * {
   line-height: 1.5;
 }
 
-.lm-info-card__curve-edit {
+.lm-info-card__curve-edit,
+.lm-info-card__stages-edit {
   align-self: flex-start;
   margin-top: 6px;
 }
 
-.lm-info-card__curve-summary {
+.lm-info-card__curve-summary,
+.lm-info-card__stages-summary {
   padding: 4px 9px;
   color: var(--lm-accent-text);
   font-size: 11px;
@@ -3680,9 +3682,14 @@ body.lm-lora-reordering * {
 
 .lm-lora-curve-button:focus-visible,
 .lm-info-card__curve-summary:focus-visible,
+.lm-info-card__stages-summary:focus-visible,
 .lm-curve-editor__preset:focus-visible:not(.is-pointer-focus) {
   outline: 2px solid var(--lm-accent);
   outline-offset: 1px;
+}
+
+.lm-stage-editor__warning {
+  color: var(--lm-fg-subtle);
 }
 
 

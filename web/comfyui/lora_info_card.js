@@ -24,8 +24,10 @@ import {
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
 import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
+import { LoraInfoCardStages } from "./lora_info_card_stages.js";
 import { applyNodeInfoCardTheme, nodeInfoCardThemeKey } from "./lora_info_card_theme.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
+import { rowFollowsStages } from "./lora_stages_row.js";
 import { t, onLocaleChange } from "./i18n.js";
 import { isAppMode } from "./ui_mode.js";
 
@@ -33,7 +35,7 @@ const PANEL_GAP = 10;
 const MIN_CANVAS_UI_SCALE = 0.85;
 const MAX_CANVAS_UI_SCALE = 1.35;
 const ACTIVE_TAB_KEY = "lm:info-card:active-tab";
-const VALID_TABS = new Set(["overview", "curve", "blocks", "notes", "description"]);
+const VALID_TABS = new Set(["overview", "curve", "stages", "blocks", "notes", "description"]);
 let activeInfoCard = null;
 
 function el(tag, className, text) {
@@ -117,6 +119,7 @@ export class LoraInfoCard {
     this.savingFavorite = false;
     this.blocksEditor = new LoraInfoCardBlocks(this);
     this.curveEditor = new LoraInfoCardCurve(this);
+    this.stagesEditor = new LoraInfoCardStages(this);
   }
 
   /**
@@ -136,6 +139,11 @@ export class LoraInfoCard {
       && !!this.currentEntry();
   }
 
+  supportsStages() {
+    return this.capabilityNode()?.comfyClass === "Create Hook LoRA (LoraManager)"
+      && !!this.currentEntry();
+  }
+
   open() {
     ensureLmStyles();
     this.panel = createFloatingPanel({
@@ -148,6 +156,7 @@ export class LoraInfoCard {
       minHeight: 380,
       onClose: () => {
         this.curveEditor.destroy();
+        this.stagesEditor.destroy();
         cancelAnimationFrame(this.followFrame);
         if (activeInfoCard === this) activeInfoCard = null;
       },
@@ -286,6 +295,7 @@ export class LoraInfoCard {
       ["description", t("infoCard.tabDescription", "Description")],
     ];
     if (this.supportsCurve()) availableTabs.push(["curve", t("infoCard.tabCurve", "Curve")]);
+    if (this.supportsStages()) availableTabs.push(["stages", t("infoCard.tabStages", "Stages")]);
     if (this.supportsBlockWeights()) availableTabs.push(["blocks", t("infoCard.tabBlocks", "Blocks")]);
     if (!availableTabs.some(([id]) => id === this.activeTab)) this.activeTab = "overview";
     for (const [id, label] of availableTabs) {
@@ -307,6 +317,7 @@ export class LoraInfoCard {
   setActiveTab(tab) {
     if (!VALID_TABS.has(tab)
         || (tab === "blocks" && !this.supportsBlockWeights())
+        || (tab === "stages" && !this.supportsStages())
         || (tab === "curve" && !this.supportsCurve())) return;
     this.activeTab = tab;
     try { localStorage.setItem(ACTIVE_TAB_KEY, tab); } catch { /* cosmetic only */ }
@@ -319,6 +330,7 @@ export class LoraInfoCard {
 
   renderActiveTab() {
     this.curveEditor.destroy();
+    this.stagesEditor.destroy();
     this.tabContent.replaceChildren();
     const isNotes = this.activeTab === "notes";
     // Notes owns the full tab height: the textarea grows with the card and
@@ -326,6 +338,7 @@ export class LoraInfoCard {
     this.tabContent.classList.toggle("lm-info-card__tab-content--notes", isNotes);
     if (isNotes) this.renderNotes();
     else if (this.activeTab === "curve") this.curveEditor.render(this.tabContent);
+    else if (this.activeTab === "stages") this.stagesEditor.render(this.tabContent);
     else if (this.activeTab === "blocks") this.blocksEditor.render(this.tabContent);
     else if (this.activeTab === "description") this.renderDescription();
     else this.renderOverview();
@@ -369,6 +382,7 @@ export class LoraInfoCard {
       const strengths = el("section", "lm-info-card__section");
       strengths.appendChild(el("h3", "lm-info-card__heading", t("infoCard.currentRow", "Current row")));
       const followsCurve = this.supportsCurve() && rowFollowsCurve(entry.curve);
+      const followsStages = this.supportsStages() && rowFollowsStages(entry.stages);
       if (followsCurve) {
         const summary = el("div", "lm-info-card__strength");
         summary.appendChild(el("span", "lm-info-card__strength-label", t("infoCard.modelStrength", "Model strength")));
@@ -377,6 +391,15 @@ export class LoraInfoCard {
         curveButton.title = t("infoCard.editCurveTitle", "Edit this row's model strength curve");
         curveButton.addEventListener("click", () => this.setActiveTab("curve"));
         summary.appendChild(curveButton);
+        strengths.appendChild(summary);
+      } else if (followsStages) {
+        const summary = el("div", "lm-info-card__strength");
+        summary.appendChild(el("span", "lm-info-card__strength-label", t("infoCard.modelStrength", "Model strength")));
+        const stagesButton = el("button", "lm-info-card__stages-summary", t("infoCard.stages.summary", "Stages"));
+        stagesButton.type = "button";
+        stagesButton.title = t("infoCard.stages.editTitle", "Edit this row's stage schedule");
+        stagesButton.addEventListener("click", () => this.setActiveTab("stages"));
+        summary.appendChild(stagesButton);
         strengths.appendChild(summary);
       } else {
         strengths.appendChild(this.strengthInput(t("infoCard.strength", "Strength"), "strength", entry.strength));
@@ -389,6 +412,12 @@ export class LoraInfoCard {
         editCurve.type = "button";
         editCurve.addEventListener("click", () => this.setActiveTab("curve"));
         strengths.appendChild(editCurve);
+      }
+      if (this.supportsStages() && !followsStages) {
+        const editStages = el("button", "lm-info-card__secondary lm-info-card__stages-edit", t("infoCard.stages.edit", "Stage schedule…"));
+        editStages.type = "button";
+        editStages.addEventListener("click", () => this.setActiveTab("stages"));
+        strengths.appendChild(editStages);
       }
       this.tabContent.appendChild(strengths);
     } else {

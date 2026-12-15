@@ -3,6 +3,7 @@ import { app } from "../../scripts/app.js";
 import { createMenuItem, createDropIndicator } from "./loras_widget_components.js";
 import { parseLoraValue, formatLoraValue, syncClipStrengthIfCollapsed, saveRecipeDirectly, copyToClipboard, showToast, moveLoraByDirection, getDropTargetIndex, getLoraStrengthRange, applyStrengthRangeCue } from "./loras_widget_utils.js";
 import { rowFollowsCurve, scaleCurveConfig } from "./lora_curve_row.js";
+import { rowFollowsStages, scaleStagesConfig } from "./lora_stages_row.js";
 import { t } from "./i18n.js";
 import { getCanvasScale } from "./ui_mode.js";
 
@@ -80,9 +81,13 @@ export function handleAllStrengthsDrag(initialStrengths, initialX, event, widget
     const initialModelStrength = initialStrengths[index].modelStrength;
     const initialClipStrength = initialStrengths[index].clipStrength;
     const initialCurve = initialStrengths[index].curve;
+    const initialStages = initialStrengths[index].stages;
 
     if (rowFollowsCurve(initialCurve)) {
       lorasData[index].curve = scaleCurveConfig(initialCurve, limitedFactor);
+    }
+    if (rowFollowsStages(initialStages)) {
+      lorasData[index].stages = scaleStagesConfig(initialStages, limitedFactor);
     }
 
     // Apply the adjustment factor to both strengths
@@ -152,7 +157,7 @@ export function initDrag(
     const loraData = lorasData.find(l => l.name === name);
     
     if (!loraData) return;
-    if (!isClipStrength && rowFollowsCurve(loraData.curve)) return;
+    if (!isClipStrength && (rowFollowsCurve(loraData.curve) || rowFollowsStages(loraData.stages))) return;
 
     initialX = e.clientX;
     initialStrength = isClipStrength ? loraData.clipStrength : loraData.strength;
@@ -303,6 +308,7 @@ export function initHeaderDrag(headerEl, widget, renderFunction) {
       modelStrength: Number(lora.strength),
       clipStrength: Number(lora.clipStrength),
       curve: lora.curve,
+      stages: lora.stages,
     }));
     
     isDragging = true;
@@ -905,6 +911,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
 
   const capabilityNode = widget?.__lmSourceNode ?? widget?.node;
   const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(capabilityNode?.comfyClass);
+  const supportsStages = capabilityNode?.comfyClass === "Create Hook LoRA (LoraManager)";
   const curveOption = supportsCurve ? createMenuItem(
     t("widget.editStrengthCurveMenu", "Edit strength curve…"),
     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 18C8 18 8 6 14 6s6 12 8 12"></path></svg>',
@@ -913,6 +920,16 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
       document.removeEventListener('click', closeMenu);
       const { openLoraInfoCard } = await import('./lora_info_card.js');
       openLoraInfoCard({ node: widget.node, widget, loraName, initialTab: 'curve' });
+    }
+  ) : null;
+  const stagesOption = supportsStages ? createMenuItem(
+    t("widget.editStageScheduleMenu", "Edit stage schedule…"),
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h5v-5h5V8h5"></path></svg>',
+    async () => {
+      menu.remove();
+      document.removeEventListener('click', closeMenu);
+      const { openLoraInfoCard } = await import('./lora_info_card.js');
+      openLoraInfoCard({ node: widget.node, widget, loraName, initialTab: 'stages' });
     }
   ) : null;
 
@@ -1028,6 +1045,7 @@ export function createContextMenu(x, y, loraName, widget, previewTooltip, render
   menu.appendChild(copyNotesOption);
   menu.appendChild(copyTriggerWordsOption);
   if (curveOption) menu.appendChild(curveOption);
+  if (stagesOption) menu.appendChild(stagesOption);
   menu.appendChild(separator2);
   menu.appendChild(saveOption);
   menu.appendChild(saveWithWorkflowOption);
