@@ -71,13 +71,14 @@ def has_linked_input(prompt: Any, node_id: Any, input_name: str) -> bool:
 
 
 def linked_text_requires_rerun(prompt: Any, node_id: Any, input_name: str) -> bool:
-    """Return True only for dynamic syntax in an inspectable linked text input.
+    """Return True when dynamic syntax is reachable through a linked text input.
 
     IS_CHANGED only receives constant inputs, so a linked text arrives as None.
-    An immediate upstream node with only constant inputs can be inspected for
-    dynamic syntax. Chained or otherwise unresolvable inputs stay cacheable;
-    callers can connect a changing seed to invalidate them through ComfyUI's
-    normal ancestor signatures. Dynamic syntax inside comments is ignored.
+    Walk the prompt graph from that input and inspect every statically readable
+    constant in its ancestry, including chained string builders. A chain with
+    only static text stays cacheable; callers can connect a changing seed to
+    invalidate it through ComfyUI's normal ancestor signatures. Dynamic syntax
+    inside comments is ignored.
     """
 
     if not isinstance(prompt, dict) or node_id is None:
@@ -88,21 +89,25 @@ def linked_text_requires_rerun(prompt: Any, node_id: Any, input_name: str) -> bo
     inputs = node.get("inputs")
     if not isinstance(inputs, dict):
         return False
-    value = inputs.get(input_name)
-    if not _is_prompt_link(value):
-        return contains_dynamic_syntax(strip_prompt_comments(value))
-    upstream = prompt.get(value[0])
-    if not isinstance(upstream, dict):
-        return False
-    upstream_inputs = upstream.get("inputs")
-    if not isinstance(upstream_inputs, dict):
-        return False
-    if any(_is_prompt_link(value) for value in upstream_inputs.values()):
-        return False
-    return any(
-        contains_dynamic_syntax(strip_prompt_comments(value))
-        for value in upstream_inputs.values()
-    )
+    pending = [inputs.get(input_name)]
+    visited_nodes: set[str] = set()
+    while pending:
+        value = pending.pop()
+        if _is_prompt_link(value):
+            upstream_id = value[0]
+            if upstream_id in visited_nodes:
+                continue
+            visited_nodes.add(upstream_id)
+            upstream = prompt.get(upstream_id)
+            if not isinstance(upstream, dict):
+                continue
+            upstream_inputs = upstream.get("inputs")
+            if isinstance(upstream_inputs, dict):
+                pending.extend(upstream_inputs.values())
+            continue
+        if contains_dynamic_syntax(strip_prompt_comments(value)):
+            return True
+    return False
 
 
 def get_wildcards_dir(create: bool = False) -> str:

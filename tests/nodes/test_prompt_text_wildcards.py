@@ -175,10 +175,36 @@ def test_prompt_lm_is_changed_keeps_cache_for_chained_static_text():
     assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="3") is False
 
 
-def test_prompt_lm_is_changed_defaults_to_cache_for_chained_dynamic_text():
+def test_prompt_lm_is_changed_forces_rerun_for_chained_dynamic_text():
     prompt = _chained_prompt("{red|blue|green}")
 
-    assert PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="3") is False
+    result = PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="3")
+
+    assert result != result
+
+
+def test_prompt_lm_is_changed_sees_dynamic_text_behind_concatenated_branches():
+    prompt = {
+        "1": {"class_type": "PrimitiveStringMultiline", "inputs": {"value": "{red | green | blue}"}},
+        "2": {
+            "class_type": "StringConcatenate",
+            "inputs": {"string_a": ["1", 0], "string_b": ["3", 0]},
+        },
+        "3": {
+            "class_type": "StringConcatenate",
+            "inputs": {"string_a": ["4", 0], "string_b": ["5", 0]},
+        },
+        "4": {"class_type": "TextMultiline", "inputs": {"text": ""}},
+        "5": {"class_type": "PrimitiveString", "inputs": {"value": ""}},
+        "6": {
+            "class_type": "PromptLM",
+            "inputs": {"text": ["2", 0], "clip": ["7", 0]},
+        },
+    }
+
+    result = PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt=prompt, unique_id="6")
+
+    assert result != result
 
 
 def test_prompt_lm_is_changed_keeps_cache_with_linked_seed():
@@ -208,10 +234,12 @@ def test_text_lm_is_changed_keeps_cache_for_chained_static_text():
     assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="3") is False
 
 
-def test_text_lm_is_changed_defaults_to_cache_for_chained_dynamic_text():
+def test_text_lm_is_changed_forces_rerun_for_chained_dynamic_text():
     prompt = _chained_prompt("__flower__")
 
-    assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="3") is False
+    result = TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="3")
+
+    assert result != result
 
 
 def test_text_lm_is_changed_keeps_cache_with_linked_seed():
