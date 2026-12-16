@@ -140,6 +140,14 @@ class DownloadCoordinator:
 
         return result
 
+    async def has_active_download(self, download_id: str) -> bool:
+        """Return whether any backend worker still tracks ``download_id``."""
+        download_manager = await self._download_manager_factory()
+        checker = getattr(download_manager, "has_active_download", None)
+        if checker is None:
+            return False
+        return bool(checker(download_id))
+
     async def skip_download(self, download_id: str) -> Dict[str, Any]:
         """Skip a download while preserving all partial files on disk."""
         download_manager = await self._download_manager_factory()

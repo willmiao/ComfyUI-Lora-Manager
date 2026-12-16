@@ -33,6 +33,15 @@ def _make_handler() -> ModelDownloadHandler:
     )
 
 
+def _make_handler_with_coordinator(coordinator) -> ModelDownloadHandler:
+    return ModelDownloadHandler(
+        ws_manager=None,  # pyright: ignore[reportArgumentType] - unused by queue endpoints
+        logger=logging.getLogger("test-download-queue"),
+        download_use_case=None,  # pyright: ignore[reportArgumentType] - unused by queue endpoints
+        download_coordinator=coordinator,  # pyright: ignore[reportArgumentType]
+    )
+
+
 def _queue_request(path: str, query: dict[str, str]) -> web.Request:
     query_string = "&".join(f"{key}={value}" for key, value in query.items())
     return make_mocked_request("GET", f"{path}?{query_string}")
@@ -98,6 +107,127 @@ async def test_complete_queued_download_returns_success(
     history = await queue_service.get_history()
     assert len(history["items"]) == 1
     assert history["items"][0]["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_complete_canceled_stops_active_download(
+    queue_service: DownloadQueueService,
+) -> None:
+    """Marking a running item canceled must stop its backend task."""
+    await queue_service.add_to_queue(download_id="dl-cancel-active", model_id=1)
+    coordinator = SimpleNamespace(
+        has_active_download=AsyncMock(return_value=True),
+        cancel_download=AsyncMock(return_value={"success": True}),
+    )
+    handler = _make_handler_with_coordinator(coordinator)
+
+    response = await handler.complete_download_in_queue(
+        _queue_request(
+            "/api/lm/downloads/queue/complete",
+            {"download_id": "dl-cancel-active", "status": "canceled"},
+        )
+    )
+
+    assert response.status == 200
+    payload = json.loads(response.text)
+    assert payload["success"] is True
+    coordinator.has_active_download.assert_awaited_once_with("dl-cancel-active")
+    coordinator.cancel_download.assert_awaited_once_with("dl-cancel-active")
+    assert await queue_service.get_queue() == []
+    history = await queue_service.get_history()
+    assert [item["status"] for item in history["items"]] == ["canceled"]
+
+
+@pytest.mark.asyncio
+async def test_complete_canceled_keeps_row_when_backend_cancel_fails(
+    queue_service: DownloadQueueService,
+) -> None:
+    """A cancel that fails in the backend must not claim the item was canceled."""
+    await queue_service.add_to_queue(download_id="dl-cancel-fail", model_id=1)
+    coordinator = SimpleNamespace(
+        has_active_download=AsyncMock(return_value=True),
+        cancel_download=AsyncMock(
+            return_value={"success": False, "error": "aria2 rpc unavailable"}
+        ),
+    )
+    handler = _make_handler_with_coordinator(coordinator)
+
+    response = await handler.complete_download_in_queue(
+        _queue_request(
+            "/api/lm/downloads/queue/complete",
+            {"download_id": "dl-cancel-fail", "status": "canceled"},
+        )
+    )
+
+    assert response.status == 200
+    assert json.loads(response.text) == {
+        "success": False,
+        "error": "aria2 rpc unavailable",
+    }
+    queue = await queue_service.get_queue()
+    assert [item["download_id"] for item in queue] == ["dl-cancel-fail"]
+    history = await queue_service.get_history()
+    assert history["items"] == []
+
+
+@pytest.mark.asyncio
+async def test_complete_canceled_handles_worker_already_moving_row(
+    queue_service: DownloadQueueService,
+) -> None:
+    """The worker's CancelledError handler may move the row before we do."""
+    await queue_service.add_to_queue(download_id="dl-cancel-race", model_id=1)
+
+    async def cancel_download(download_id: str) -> dict:
+        await queue_service.complete_download(download_id=download_id, status="canceled")
+        return {"success": True}
+
+    coordinator = SimpleNamespace(
+        has_active_download=AsyncMock(return_value=True),
+        cancel_download=AsyncMock(side_effect=cancel_download),
+    )
+    handler = _make_handler_with_coordinator(coordinator)
+
+    response = await handler.complete_download_in_queue(
+        _queue_request(
+            "/api/lm/downloads/queue/complete",
+            {"download_id": "dl-cancel-race", "status": "canceled"},
+        )
+    )
+
+    assert response.status == 200
+    assert json.loads(response.text) == {
+        "success": True,
+        "item": None,
+        "canceled": True,
+    }
+    history = await queue_service.get_history()
+    assert [item["status"] for item in history["items"]] == ["canceled"]
+
+
+@pytest.mark.asyncio
+async def test_complete_canceled_without_active_task_skips_cancel(
+    queue_service: DownloadQueueService,
+) -> None:
+    """Canceling a never-started queued item is still a plain queue move."""
+    await queue_service.add_to_queue(download_id="dl-cancel-queued", model_id=1)
+    coordinator = SimpleNamespace(
+        has_active_download=AsyncMock(return_value=False),
+        cancel_download=AsyncMock(),
+    )
+    handler = _make_handler_with_coordinator(coordinator)
+
+    response = await handler.complete_download_in_queue(
+        _queue_request(
+            "/api/lm/downloads/queue/complete",
+            {"download_id": "dl-cancel-queued", "status": "canceled"},
+        )
+    )
+
+    assert response.status == 200
+    assert json.loads(response.text)["success"] is True
+    coordinator.cancel_download.assert_not_awaited()
+    history = await queue_service.get_history()
+    assert [item["status"] for item in history["items"]] == ["canceled"]
 
 
 @pytest.mark.asyncio

@@ -94,6 +94,12 @@ DEFAULT_RATE_LIMIT_RETRY_AFTER_SECONDS = 60
 # marks them primary — configs/archives/workflows are auxiliary artifacts.
 NON_DOWNLOADABLE_PRIMARY_TYPES = ("Config", "Archive", "Workflow", "Training Data")
 
+# In-memory download states that still have a live worker task (or one that
+# can still be cancelled) behind them.
+ACTIVE_DOWNLOAD_STATUSES = frozenset(
+    {"queued", "waiting", "downloading", "paused", "cancelling"}
+)
+
 
 def _other_models_disabled_response() -> Dict[str, Any]:
     """Structured rejection when the Other Models feature is turned off.
@@ -3695,6 +3701,20 @@ class DownloadManager:
             progress_callback, normalized_snapshot, rounded_progress
         )
 
+    def has_active_download(self, download_id: str) -> bool:
+        """Return whether ``download_id`` still has a tracked worker task.
+
+        Mirrors the activity check in :meth:`cancel_download` so callers can
+        decide whether a cancel request has anything to stop before issuing it.
+        """
+        if download_id in self._download_tasks:
+            return True
+        download_info = self._active_downloads.get(download_id)
+        return (
+            isinstance(download_info, dict)
+            and download_info.get("status") in ACTIVE_DOWNLOAD_STATUSES
+        )
+
     async def cancel_download(self, download_id: str) -> Dict[str, Any]:
         """Cancel an active download by download_id
 
@@ -3704,18 +3724,28 @@ class DownloadManager:
         Returns:
             Dict: Status of the cancellation operation
         """
+        logger.info("Cancel requested for download %s", download_id)
         await self._restore_persisted_downloads()
 
         if download_id not in self._download_tasks and download_id not in self._active_downloads:
+            logger.info(
+                "Cancel requested for download %s but no active task is tracked",
+                download_id,
+            )
             return {"success": False, "error": "Download task not found"}
 
         download_info = self._active_downloads.get(download_id)
         task = self._download_tasks.get(download_id)
-        active_statuses = {"queued", "waiting", "downloading", "paused", "cancelling"}
+        active_statuses = ACTIVE_DOWNLOAD_STATUSES
         if task is None and (
             not isinstance(download_info, dict)
             or download_info.get("status") not in active_statuses
         ):
+            logger.info(
+                "Cancel requested for download %s but its status is not active (%s)",
+                download_id,
+                download_info.get("status") if isinstance(download_info, dict) else "unknown",
+            )
             return {"success": False, "error": "Download task not found"}
 
         should_cleanup_local_tracking = False
@@ -3733,6 +3763,11 @@ class DownloadManager:
                         not cancel_result.get("success")
                         and cancel_result.get("error") != "Download task not found"
                     ):
+                        logger.warning(
+                            "Cancel failed for download %s: aria2 cancel returned %s",
+                            download_id,
+                            cancel_result.get("error"),
+                        )
                         return cancel_result
                     should_cleanup_local_tracking = True
                 except Exception as exc:
@@ -3744,6 +3779,13 @@ class DownloadManager:
                     should_cleanup_local_tracking = True
             else:
                 should_cleanup_local_tracking = True
+
+            logger.info(
+                "Cancelling download %s (backend=%s, task=%s)",
+                download_id,
+                backend,
+                "present" if task is not None else "absent",
+            )
 
             if task is not None:
                 task.cancel()

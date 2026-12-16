@@ -74,6 +74,31 @@ async def test_schedule_download_cleans_initial_progress_on_start_failure():
     assert ws_manager.cleaned == ["dl"]
 
 
+async def test_has_active_download_delegates_to_manager():
+    class ManagerStub:
+        def has_active_download(self, download_id: str) -> bool:
+            return download_id == "dl"
+
+    async def factory():
+        return ManagerStub()
+
+    coordinator = DownloadCoordinator(
+        ws_manager=StubWebSocketManager(), download_manager_factory=factory
+    )
+
+    assert await coordinator.has_active_download("dl") is True
+    assert await coordinator.has_active_download("other") is False
+
+    async def factory_without_checker():
+        return object()
+
+    coordinator_without_checker = DownloadCoordinator(
+        ws_manager=StubWebSocketManager(),
+        download_manager_factory=factory_without_checker,
+    )
+    assert await coordinator_without_checker.has_active_download("dl") is False
+
+
 async def test_pause_download_broadcasts_cached_state():
     ws_manager = StubWebSocketManager(
         progress={

@@ -2641,6 +2641,51 @@ class ModelDownloadHandler:
             completed_at_raw = request.query.get("completed_at")
             completed_at = float(completed_at_raw) if completed_at_raw else None
 
+            cancel_requested = status.strip().lower() in {"canceled", "cancelled"}
+            cancelled_active = False
+            if cancel_requested and self._download_coordinator is not None:
+                # The companion extension records a cancel locally before the
+                # backend answers, and may mark an item canceled while this
+                # backend is still transferring it (for example when the
+                # extension shows it as queued). Stop that worker before
+                # moving the row out of the queue, or the transfer would keep
+                # running with no queue record left to cancel.
+                is_active = False
+                checker = getattr(self._download_coordinator, "has_active_download", None)
+                if checker is not None:
+                    try:
+                        is_active = bool(await checker(download_id))
+                    except Exception:
+                        self._logger.warning(
+                            "Failed to check active state for download %s while cancelling",
+                            download_id,
+                            exc_info=True,
+                        )
+                if is_active:
+                    self._logger.info(
+                        "Queue item %s marked canceled while active; stopping backend task",
+                        download_id,
+                    )
+                    cancel_result = await self._download_coordinator.cancel_download(
+                        download_id
+                    )
+                    if not cancel_result.get("success"):
+                        if cancel_result.get("error") == "Download task not found":
+                            # The worker finished between the activity check and
+                            # the cancel request; fall through to the terminal
+                            # transition as usual.
+                            is_active = False
+                        else:
+                            self._logger.warning(
+                                "Failed to stop active download %s while marking it "
+                                "canceled: %s",
+                                download_id,
+                                cancel_result.get("error") or cancel_result,
+                            )
+                            return web.json_response(cancel_result)
+                    else:
+                        cancelled_active = True
+
             service = await DownloadQueueService.get_instance()
             item = await service.complete_download(
                 download_id=download_id,
@@ -2652,6 +2697,18 @@ class ModelDownloadHandler:
                 completed_at=completed_at,
             )
             if item is None:
+                if cancelled_active:
+                    # The worker's cancellation handler already moved the row
+                    # into history as canceled.
+                    return web.json_response(
+                        {"success": True, "item": None, "canceled": True}
+                    )
+                if cancel_requested:
+                    self._logger.info(
+                        "Queue complete (canceled) for download %s: no queue row "
+                        "and no active task found",
+                        download_id,
+                    )
                 # A missing queue item (already completed, or never queued) is
                 # a normal business outcome, not a routing error. Return 200
                 # so the browser extension's apiFetch 404-fallback and the

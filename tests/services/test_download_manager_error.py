@@ -1,6 +1,7 @@
 """Error handling and execution tests for DownloadManager."""
 
 import asyncio
+import logging
 import os
 import zipfile
 from datetime import datetime
@@ -996,6 +997,37 @@ async def test_cancel_download_still_cancels_local_task_when_aria2_raises(monkey
 
     assert result["success"] is True
     assert task.cancelled() or task.done()
+
+
+@pytest.mark.asyncio
+async def test_cancel_unknown_download_logs_request(caplog):
+    manager = DownloadManager()
+
+    with caplog.at_level(logging.INFO):
+        result = await manager.cancel_download("missing-download")
+
+    assert result == {"success": False, "error": "Download task not found"}
+    assert "Cancel requested for download missing-download" in caplog.text
+    assert "no active task is tracked" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_has_active_download_tracks_task_and_status():
+    manager = DownloadManager()
+    assert manager.has_active_download("dl") is False
+
+    manager._active_downloads["dl"] = {"status": "downloading"}
+    assert manager.has_active_download("dl") is True
+
+    manager._active_downloads["dl"] = {"status": "completed"}
+    assert manager.has_active_download("dl") is False
+
+    task = asyncio.create_task(asyncio.sleep(60))
+    manager._download_tasks["dl-task"] = task
+    assert manager.has_active_download("dl-task") is True
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
 
 
 @pytest.mark.asyncio
