@@ -496,6 +496,19 @@ predate this policy.
 > solicitudes · лимит запросов) and its model count shape from `loras.controls.refresh.rootModels`;
 > the fetch noun follows `loras.controls.fetch.title`.
 
+> **Status (2026-12, checkpoint bulk move type hint):** the checkpoints page bulk move
+> gained one string, `modals.moveModel.typeChangeHint` ("Models moved into this root are
+> classified as {type}."), shown when the destination root type differs from a selected
+> model's sub_type. It is translated in the eight maintained non-English locales (de, es,
+> fr, ja, ko, ru, zh-CN, zh-TW); `he`/`ar` keep their `[TODO: Translate]` placeholders. The
+> root noun follows each locale's move modal (`selectModelRoot`), the type label is
+> interpolated via `checkpoints.modelTypes.*` (Checkpoint stays Latin per R3), and `{type}`
+> is preserved verbatim: 移动到此根目录的模型会被归类为 {type}。 · 移動到此根目錄的模型會被歸類為 {type}。 ·
+> このルートに移動されたモデルは {type} として分類されます。 · 이 루트로 이동된 모델은 {type} 유형으로 분류됩니다. ·
+> Les modèles déplacés dans cette racine sont classés comme {type}. · In dieses Stammverzeichnis
+> verschobene Modelle werden als {type} eingestuft. · Los modelos movidos a esta raíz se
+> clasifican como {type}. · Модели, перемещённые в эту корневую папку, классифицируются как {type}.
+
 ---
 
 ## 1. Hard rules (do not violate)

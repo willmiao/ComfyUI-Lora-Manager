@@ -2246,7 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "目标位置预览：",
             "selectModelRoot": "选择模型根目录：",
-            "typeChangeHint": "[TODO: Translate] Models moved into this root are classified as {type}.",
+            "typeChangeHint": "移动到此根目录的模型会被归类为 {type}。",
             "targetFolderPath": "目标文件夹路径：",
             "browseFolders": "浏览文件夹：",
             "createNewFolder": "新建文件夹",

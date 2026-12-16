@@ -2246,7 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "대상 위치 미리보기:",
             "selectModelRoot": "모델 루트 선택:",
-            "typeChangeHint": "[TODO: Translate] Models moved into this root are classified as {type}.",
+            "typeChangeHint": "이 루트로 이동된 모델은 {type} 유형으로 분류됩니다.",
             "targetFolderPath": "대상 폴더 경로:",
             "browseFolders": "폴더 탐색:",
             "createNewFolder": "새 폴더 만들기",
