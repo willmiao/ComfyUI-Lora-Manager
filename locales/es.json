@@ -2246,6 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "Vista previa de ubicación de destino:",
             "selectModelRoot": "Seleccionar raíz del modelo:",
+            "typeChangeHint": "[TODO: Translate] Models moved into this root are classified as {type}.",
             "targetFolderPath": "Ruta de carpeta de destino:",
             "browseFolders": "Explorar carpetas:",
             "createNewFolder": "Crear nueva carpeta",

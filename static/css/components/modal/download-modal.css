@@ -418,6 +418,13 @@
     border-radius: var(--border-radius-xs);
 }
 
+.move-type-change-hint {
+    margin-top: var(--space-2, 8px);
+    color: var(--lora-warning, #f59e0b);
+    font-size: 0.85em;
+    line-height: 1.4;
+}
+
 /* Inline Toggle Styles */
 .inline-toggle-container {
     display: flex;

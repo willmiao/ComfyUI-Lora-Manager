@@ -2246,6 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "תצוגה מקדימה של מיקום יעד:",
             "selectModelRoot": "בחר שורש מודל:",
+            "typeChangeHint": "[TODO: Translate] Models moved into this root are classified as {type}.",
             "targetFolderPath": "נתיב תיקיית יעד:",
             "browseFolders": "דפדף בתיקיות:",
             "createNewFolder": "צור תיקייה חדשה",

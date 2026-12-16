@@ -2246,6 +2246,7 @@
     "moveModel": {
       "targetLocationPreview": "Target Location Preview:",
       "selectModelRoot": "Select Model Root:",
+      "typeChangeHint": "Models moved into this root are classified as {type}.",
       "targetFolderPath": "Target Folder Path:",
       "browseFolders": "Browse Folders:",
       "createNewFolder": "Create new folder",

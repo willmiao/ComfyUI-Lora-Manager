@@ -9,7 +9,7 @@ import { sidebarManager } from '../components/SidebarManager.js';
 import { getStorageItem, setStorageItem } from '../utils/storageHelpers.js';
 import { translate } from '../utils/i18nHelpers.js';
 import { MODEL_TYPES } from '../api/apiConfig.js';
-import { resolveRootSelection } from '../utils/rootPaths.js';
+import { normalizeRootIdentity, resolveRootSelection } from '../utils/rootPaths.js';
 
 class MoveManager {
     constructor() {
@@ -20,6 +20,8 @@ class MoveManager {
         this.recipeApiClient = null;
         this.useDefaultPath = false;
         this.modelRoots = [];
+        this.rootTypes = new Map();
+        this.selectedSubTypes = new Set();
 
         // Bind methods
         this.updateTargetPath = this.updateTargetPath.bind(this);
@@ -79,6 +81,10 @@ class MoveManager {
         // Reset state
         this.currentFilePath = null;
         this.bulkFilePaths = null;
+        this.rootTypes = new Map();
+        this.selectedSubTypes = new Set();
+        const isBulk = filePath === 'bulk';
+        const isCheckpointPage = state.currentPageType === MODEL_TYPES.CHECKPOINT;
 
         const apiClient = this._getApiClient(modelType);
         const modelConfig = apiClient.apiConfig.config;
@@ -88,13 +94,18 @@ class MoveManager {
         const isWorkflow = state.currentPageType === MODEL_TYPES.WORKFLOW;
 
         // Handle bulk mode
-        if (filePath === 'bulk') {
+        if (isBulk) {
             const selectedPaths = Array.from(state.selectedModels);
             if (selectedPaths.length === 0) {
                 showToast(this._noSelectionKey(), {}, 'warning');
                 return;
             }
             this.bulkFilePaths = selectedPaths;
+            if (isCheckpointPage) {
+                // The checkpoints page mixes checkpoints and diffusion models,
+                // and the two live under separate root lists.
+                this.selectedSubTypes = this._getSelectedSubTypes(selectedPaths);
+            }
             const title = `Move ${selectedPaths.length} ${modelConfig.displayName}s`;
             document.getElementById('moveModalTitle').textContent = isWorkflow
                 ? translate('workflows.modals.move.bulkTitle', { count: selectedPaths.length }, title)
@@ -132,31 +143,46 @@ class MoveManager {
         try {
             // Fetch model roots
             const modelRootSelect = document.getElementById('moveModelRoot');
-            let rootsData;
-            if (modelType) {
-                rootsData = await apiClient.fetchModelRoots(modelType);
-            } else {
-                rootsData = await apiClient.fetchModelRoots();
-            }
+            const rootEntries = await this._fetchMoveRootEntries(apiClient, isBulk, modelType);
+            const roots = rootEntries.map(entry => entry.root);
 
-            if (!rootsData.roots || rootsData.roots.length === 0) {
+            if (roots.length === 0) {
                 throw new Error(isWorkflow
                     ? translate('workflows.modals.move.noRoots', {}, 'No workflow roots found')
                     : `No ${modelConfig.displayName.toLowerCase()} roots found`);
             }
 
             // Populate model root selector
-            modelRootSelect.innerHTML = rootsData.roots.map(root =>
-                `<option value="${root}">${root}</option>`
-            ).join('');
+            modelRootSelect.innerHTML = this._renderRootOptions(rootEntries);
 
             // Set default root if available
-            const settingsKey = `default_${modelConfig.singularName}_root`;
-            const defaultRoot = state.global.settings[settingsKey];
-            modelRootSelect.value = resolveRootSelection(rootsData.roots, defaultRoot);
+            const mixedSubTypes = isBulk && isCheckpointPage && this.selectedSubTypes.size > 1;
+            if (mixedSubTypes) {
+                // Mixed checkpoints and diffusion models: no single default is
+                // correct, so make the user pick the destination root.
+                const placeholder = translate(
+                    'modals.download.selectRootDirectory',
+                    {},
+                    'Select a root directory'
+                );
+                modelRootSelect.insertAdjacentHTML(
+                    'afterbegin',
+                    `<option value="" disabled>${this._escapeHtml(placeholder)}</option>`
+                );
+                modelRootSelect.value = '';
+                modelRootSelect.selectedIndex = 0;
+            } else {
+                const defaultRoot = this._getDefaultRoot(modelType, modelConfig, isBulk);
+                modelRootSelect.value = resolveRootSelection(roots, defaultRoot);
+            }
 
-            // Store roots for path calculations
-            this.modelRoots = rootsData.roots || [];
+            // Store roots for path calculations and root-type checks
+            this.rootTypes = new Map(
+                rootEntries
+                    .filter(entry => entry.kind)
+                    .map(entry => [normalizeRootIdentity(entry.root), entry.kind])
+            );
+            this.modelRoots = roots;
 
             // Initialize event listeners
             this.initializeEventListeners();
@@ -187,6 +213,144 @@ class MoveManager {
             console.error(`Error fetching ${modelConfig.displayName.toLowerCase()} roots or folders:`, error);
             showToast(this._moveFailedKey(), { message: error.message }, 'error');
         }
+    }
+
+    /**
+     * Resolve the selected bulk models' sub_types from the rendered cards or
+     * the virtual scroller's item data.
+     */
+    _getSelectedSubTypes(filePaths) {
+        const subtypes = new Set();
+        const itemsByPath = new Map();
+        for (const item of state.virtualScroller?.items || []) {
+            if (item?.file_path) {
+                itemsByPath.set(item.file_path, item);
+            }
+        }
+
+        for (const filePath of filePaths || []) {
+            let subType = null;
+            const card = this._findCardByFilePath(filePath);
+            if (card?.dataset?.sub_type) {
+                subType = card.dataset.sub_type;
+            } else {
+                subType = itemsByPath.get(filePath)?.sub_type || null;
+            }
+            if (subType) {
+                subtypes.add(String(subType).toLowerCase());
+            }
+        }
+        return subtypes;
+    }
+
+    _findCardByFilePath(filePath) {
+        if (!filePath) return null;
+        try {
+            const escaped = window.CSS && typeof window.CSS.escape === 'function'
+                ? window.CSS.escape(filePath)
+                : String(filePath).replace(/["\\]/g, '\\$&');
+            return document.querySelector(`.model-card[data-filepath="${escaped}"]`);
+        } catch (error) {
+            return null;
+        }
+    }
+
+    _escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    /**
+     * Fetch the roots the move modal offers. On the checkpoints page a bulk
+     * selection can span checkpoints and diffusion models, whose roots come
+     * from two separate lists; offer both, grouped by type.
+     */
+    async _fetchMoveRootEntries(apiClient, isBulk, modelType) {
+        const isCheckpointPage = state.currentPageType === MODEL_TYPES.CHECKPOINT;
+        let groups;
+
+        if (isBulk && isCheckpointPage) {
+            const [checkpointRoots, unetRoots] = await Promise.all([
+                apiClient.fetchModelRoots('checkpoint'),
+                apiClient.fetchModelRoots('diffusion_model'),
+            ]);
+            groups = [
+                { kind: 'checkpoint', roots: checkpointRoots.roots || [] },
+                { kind: 'diffusion_model', roots: unetRoots.roots || [] },
+            ];
+        } else {
+            const rootsData = modelType
+                ? await apiClient.fetchModelRoots(modelType)
+                : await apiClient.fetchModelRoots();
+            const kind = isCheckpointPage
+                ? (modelType === 'diffusion_model' ? 'diffusion_model' : 'checkpoint')
+                : null;
+            groups = [{ kind, roots: rootsData.roots || [] }];
+        }
+
+        const entries = [];
+        const seen = new Set();
+        for (const group of groups) {
+            for (const root of group.roots) {
+                if (typeof root !== 'string') continue;
+                const identity = normalizeRootIdentity(root);
+                if (!identity || seen.has(identity)) continue;
+                seen.add(identity);
+                entries.push({ root, kind: group.kind || null });
+            }
+        }
+        return entries;
+    }
+
+    _renderRootOptions(rootEntries) {
+        if (!rootEntries.some(entry => entry.kind)) {
+            return rootEntries.map(entry =>
+                `<option value="${this._escapeHtml(entry.root)}">${this._escapeHtml(entry.root)}</option>`
+            ).join('');
+        }
+
+        const groups = [
+            {
+                kind: 'checkpoint',
+                label: translate('checkpoints.modelTypes.checkpoint', {}, 'Checkpoint'),
+            },
+            {
+                kind: 'diffusion_model',
+                label: translate('checkpoints.modelTypes.diffusion_model', {}, 'Diffusion Model'),
+            },
+        ];
+
+        return groups.map(group => {
+            const options = rootEntries
+                .filter(entry => entry.kind === group.kind)
+                .map(entry => `<option value="${this._escapeHtml(entry.root)}">${this._escapeHtml(entry.root)}</option>`)
+                .join('');
+            if (!options) return '';
+            return `<optgroup label="${this._escapeHtml(group.label)}">${options}</optgroup>`;
+        }).join('');
+    }
+
+    _getDefaultRoot(modelType, modelConfig, isBulk) {
+        const settings = state.global.settings || {};
+        if (state.currentPageType === MODEL_TYPES.CHECKPOINT) {
+            if (isBulk) {
+                if (this.selectedSubTypes.size === 1) {
+                    const [onlyType] = this.selectedSubTypes;
+                    return onlyType === 'diffusion_model'
+                        ? settings.default_unet_root || ''
+                        : settings.default_checkpoint_root || '';
+                }
+                // Mixed subtypes are handled with a placeholder selection.
+                return null;
+            }
+            return modelType === 'diffusion_model'
+                ? settings.default_unet_root || ''
+                : settings.default_checkpoint_root || '';
+        }
+        return settings[`default_${modelConfig.singularName}_root`];
     }
 
     loadDefaultPathSetting(modelType) {
@@ -284,6 +448,43 @@ class MoveManager {
         }
 
         pathDisplay.innerHTML = `<span class="path-text">${fullPath}</span>`;
+        this._updateTypeChangeHint(modelRoot);
+    }
+
+    _updateTypeChangeHint(selectedRoot) {
+        const hint = document.getElementById('moveTypeChangeHint');
+        if (!hint) return;
+
+        const isCheckpointBulk = Boolean(this.bulkFilePaths)
+            && state.currentPageType === MODEL_TYPES.CHECKPOINT;
+        const targetKind = selectedRoot
+            ? this.rootTypes?.get(normalizeRootIdentity(selectedRoot))
+            : null;
+
+        let willConvert = false;
+        if (isCheckpointBulk && targetKind && this.selectedSubTypes.size > 0) {
+            willConvert = Array.from(this.selectedSubTypes)
+                .some(subType => subType !== targetKind);
+        }
+
+        if (!willConvert) {
+            hint.hidden = true;
+            hint.textContent = '';
+            return;
+        }
+
+        const fallbackLabel = targetKind === 'diffusion_model' ? 'Diffusion Model' : 'Checkpoint';
+        const typeLabel = translate(
+            `checkpoints.modelTypes.${targetKind}`,
+            {},
+            fallbackLabel
+        );
+        hint.textContent = translate(
+            'modals.moveModel.typeChangeHint',
+            { type: typeLabel },
+            `Models moved into this root are classified as ${fallbackLabel}.`
+        );
+        hint.hidden = false;
     }
 
     /**

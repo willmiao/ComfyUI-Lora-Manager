@@ -55,6 +55,9 @@ describe('MoveManager', () => {
         state.currentPageType = 'loras';
         state.selectedModels.clear();
         delete state.global.settings.default_lora_root;
+        delete state.global.settings.default_checkpoint_root;
+        delete state.global.settings.default_unet_root;
+        delete state.virtualScroller;
         
         // Setup DOM
         document.body.innerHTML = `
@@ -68,6 +71,7 @@ describe('MoveManager', () => {
                     <div id="moveFolderTree"></div>
                 </div>
                 <div id="moveTargetPathDisplay"><span class="path-text"></span></div>
+                <div id="moveTypeChangeHint" class="move-type-change-hint" hidden></div>
             </div>
         `;
 
@@ -274,6 +278,87 @@ describe('MoveManager', () => {
         } finally {
             delete state.virtualScroller;
         }
+    });
+
+    it('offers checkpoint and diffusion roots for checkpoint bulk moves and defaults by subtype', async () => {
+        state.currentPageType = 'checkpoints';
+        state.global.settings.default_checkpoint_root = '/models/checkpoints';
+        state.global.settings.default_unet_root = '/models/unet';
+        state.selectedModels.add('/models/unet/model-a.safetensors');
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            '<div class="model-card" data-filepath="/models/unet/model-a.safetensors" data-sub_type="diffusion_model"></div>'
+        );
+        mockApiClient.modelType = 'checkpoints';
+        mockApiClient.apiConfig.config.displayName = 'Checkpoint';
+        mockApiClient.apiConfig.config.singularName = 'checkpoint';
+        mockApiClient.fetchModelRoots = vi.fn((modelType) => Promise.resolve({
+            roots: modelType === 'diffusion_model' ? ['/models/unet'] : ['/models/checkpoints']
+        }));
+
+        await moveManager.showMoveModal('bulk');
+
+        expect(mockApiClient.fetchModelRoots).toHaveBeenCalledWith('checkpoint');
+        expect(mockApiClient.fetchModelRoots).toHaveBeenCalledWith('diffusion_model');
+        const select = document.getElementById('moveModelRoot');
+        expect(Array.from(select.options).map(option => option.value)).toEqual(
+            expect.arrayContaining(['/models/checkpoints', '/models/unet'])
+        );
+        expect(select.querySelectorAll('optgroup')).toHaveLength(2);
+        expect(select.value).toBe('/models/unet');
+    });
+
+    it('requires an explicit root for mixed checkpoint selections and warns about type changes', async () => {
+        state.currentPageType = 'checkpoints';
+        state.selectedModels.add('/models/checkpoints/model.safetensors');
+        state.selectedModels.add('/models/unet/model.safetensors');
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            '<div class="model-card" data-filepath="/models/checkpoints/model.safetensors" data-sub_type="checkpoint"></div>' +
+            '<div class="model-card" data-filepath="/models/unet/model.safetensors" data-sub_type="diffusion_model"></div>'
+        );
+        mockApiClient.apiConfig.config.displayName = 'Checkpoint';
+        mockApiClient.apiConfig.config.singularName = 'checkpoint';
+        mockApiClient.fetchModelRoots = vi.fn((modelType) => Promise.resolve({
+            roots: modelType === 'diffusion_model' ? ['/models/unet'] : ['/models/checkpoints']
+        }));
+
+        await moveManager.showMoveModal('bulk');
+
+        const select = document.getElementById('moveModelRoot');
+        expect(select.value).toBe('');
+        expect(select.options[0].disabled).toBe(true);
+
+        select.value = '/models/checkpoints';
+        moveManager.updateTargetPath();
+        const hint = document.getElementById('moveTypeChangeHint');
+        expect(hint.hidden).toBe(false);
+        expect(hint.textContent).toBe('Models moved into this root are classified as Checkpoint.');
+
+        select.value = '/models/unet';
+        moveManager.updateTargetPath();
+        expect(hint.textContent).toBe('Models moved into this root are classified as Diffusion Model.');
+    });
+
+    it('hides the type change hint when the destination root matches the subtype', async () => {
+        state.currentPageType = 'checkpoints';
+        state.selectedModels.add('/models/checkpoints/model.safetensors');
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            '<div class="model-card" data-filepath="/models/checkpoints/model.safetensors" data-sub_type="checkpoint"></div>'
+        );
+        state.global.settings.default_checkpoint_root = '/models/checkpoints';
+        mockApiClient.apiConfig.config.displayName = 'Checkpoint';
+        mockApiClient.apiConfig.config.singularName = 'checkpoint';
+        mockApiClient.fetchModelRoots = vi.fn((modelType) => Promise.resolve({
+            roots: modelType === 'diffusion_model' ? ['/models/unet'] : ['/models/checkpoints']
+        }));
+
+        await moveManager.showMoveModal('bulk');
+
+        const select = document.getElementById('moveModelRoot');
+        expect(select.value).toBe('/models/checkpoints');
+        expect(document.getElementById('moveTypeChangeHint').hidden).toBe(true);
     });
 
     it('should omit sub_type from the card update when the response has no cache entry', async () => {

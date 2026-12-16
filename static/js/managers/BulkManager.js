@@ -91,7 +91,7 @@ export class BulkManager {
                 copyAll: false,
                 refreshAll: true,
                 checkUpdates: true,
-                moveAll: false,
+                moveAll: true,
                 autoOrganize: true,
                 filenameTemplate: true,
                 deleteAll: true,

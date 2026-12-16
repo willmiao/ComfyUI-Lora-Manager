@@ -2246,6 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "معاينة الموقع الهدف:",
             "selectModelRoot": "اختر المجلد الجذر للنموذج:",
+            "typeChangeHint": "[TODO: Translate] Models moved into this root are classified as {type}.",
             "targetFolderPath": "مسار المجلد الهدف:",
             "browseFolders": "استعراض المجلدات:",
             "createNewFolder": "إنشاء مجلد جديد",

@@ -100,6 +100,11 @@ describe('BulkManager bulk content rating', () => {
     expect(bulk.actionConfig.recipes.setContentRating).toBe(true);
   });
 
+  it('enables bulk move on the checkpoints page action config', async () => {
+    const bulk = await createBulkManager();
+    expect(bulk.actionConfig.checkpoints.moveAll).toBe(true);
+  });
+
   it('persists the rating through the recipe API when on the recipes page', async () => {
     const bulk = await createBulkManager();
     stateStub.currentPageType = 'recipes';

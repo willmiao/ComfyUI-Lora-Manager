@@ -2246,6 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "Предпросмотр целевого расположения:",
             "selectModelRoot": "Выберите корень моделей:",
+            "typeChangeHint": "[TODO: Translate] Models moved into this root are classified as {type}.",
             "targetFolderPath": "Путь к целевой папке:",
             "browseFolders": "Обзор папок:",
             "createNewFolder": "Создать новую папку",
