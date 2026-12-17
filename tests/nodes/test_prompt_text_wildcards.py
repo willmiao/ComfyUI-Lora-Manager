@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import sys
+import types
+from types import SimpleNamespace
 from typing import Any, cast
 
 from py.nodes.prompt import PromptLM
@@ -207,6 +210,15 @@ def test_prompt_lm_is_changed_sees_dynamic_text_behind_concatenated_branches():
     assert result != result
 
 
+def test_prompt_lm_is_changed_reads_graph_when_hidden_prompt_is_empty(monkeypatch):
+    prompt = _linked_prompt({"text": "{red|blue|green}"})
+    monkeypatch.setattr("py.nodes.prompt.get_current_prompt_graph", lambda: prompt)
+
+    result = PromptLM.IS_CHANGED(None, clip="clip", seed=None, prompt={}, unique_id="2")
+
+    assert result != result
+
+
 def test_prompt_lm_is_changed_keeps_cache_with_linked_seed():
     prompt = _linked_prompt({"text": "{red|blue|green}"})
     prompt["2"]["inputs"]["seed"] = ["9", 0]
@@ -238,6 +250,15 @@ def test_text_lm_is_changed_forces_rerun_for_chained_dynamic_text():
     prompt = _chained_prompt("__flower__")
 
     result = TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="3")
+
+    assert result != result
+
+
+def test_text_lm_is_changed_reads_graph_when_hidden_prompt_is_empty(monkeypatch):
+    prompt = _linked_prompt({"text": "__flower__"})
+    monkeypatch.setattr("py.nodes.text.get_current_prompt_graph", lambda: prompt)
+
+    result = TextLM.IS_CHANGED(None, seed=None, prompt={}, unique_id="2")
 
     assert result != result
 
@@ -378,3 +399,31 @@ def test_text_lm_is_changed_keeps_cache_for_commented_linked_text():
     prompt = _linked_prompt({"text": "// __flower__\nstatic text"})
 
     assert TextLM.IS_CHANGED(None, seed=None, prompt=prompt, unique_id="2") is False
+
+
+def test_get_current_prompt_graph_reads_executing_prompt(monkeypatch):
+    import server
+    from py.utils.prompt_graph import get_current_prompt_graph
+
+    prompt = _linked_prompt({"text": "{red|blue|green}"})
+    executing_context = types.ModuleType("comfy_execution.utils")
+    executing_context.get_executing_context = lambda: SimpleNamespace(
+        prompt_id="prompt-1",
+        node_id="2",
+    )
+    monkeypatch.setitem(sys.modules, "comfy_execution", types.ModuleType("comfy_execution"))
+    monkeypatch.setitem(sys.modules, "comfy_execution.utils", executing_context)
+    monkeypatch.setattr(
+        server.PromptServer,
+        "instance",
+        SimpleNamespace(
+            prompt_queue=SimpleNamespace(
+                get_current_queue_volatile=lambda: (
+                    [(0, "prompt-1", prompt, {}, [], {})],
+                    [],
+                )
+            )
+        ),
+    )
+
+    assert get_current_prompt_graph() == prompt
