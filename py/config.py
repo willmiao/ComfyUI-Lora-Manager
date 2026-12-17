@@ -44,6 +44,18 @@ _CACHE_MODEL_TYPE_BY_FOLDER_KEY = {
 }
 
 
+def _is_same_or_child_path(candidate: str, root: str) -> bool:
+    """Return ``True`` if normalized ``candidate`` is ``root`` or lies below it.
+
+    A filesystem root such as ``D:\\`` or ``/`` already ends with a separator,
+    so appending another one would reject every path inside it.
+    """
+    if candidate == root:
+        return True
+    prefix = root if root.endswith(os.sep) else root + os.sep
+    return candidate.startswith(prefix)
+
+
 def _append_new_paths(current: List[str], candidates: Iterable[str]) -> List[str]:
     """Return ``current`` plus any candidate it does not already hold.
 
@@ -1976,7 +1988,7 @@ class Config:
         candidate_str = os.path.normcase(str(candidate))
         for root in self._preview_root_paths:
             root_str = os.path.normcase(str(root))
-            if candidate_str == root_str or candidate_str.startswith(root_str + os.sep):
+            if _is_same_or_child_path(candidate_str, root_str):
                 return True
 
         logger.debug(
@@ -2015,7 +2027,7 @@ class Config:
             candidate_str = os.path.normcase(os.path.abspath(str(path)))
             for root in self._preview_root_paths:
                 root_str = os.path.normcase(os.path.abspath(str(root)))
-                if candidate_str == root_str or candidate_str.startswith(root_str + os.sep):
+                if _is_same_or_child_path(candidate_str, root_str):
                     return True
             return False
 
