@@ -414,13 +414,15 @@ def test_get_current_prompt_graph_reads_executing_prompt(monkeypatch):
     monkeypatch.setitem(sys.modules, "comfy_execution", types.ModuleType("comfy_execution"))
     monkeypatch.setitem(sys.modules, "comfy_execution.utils", executing_context)
     monkeypatch.setattr(
-        server.PromptServer,
-        "instance",
+        server,
+        "PromptServer",
         SimpleNamespace(
-            prompt_queue=SimpleNamespace(
-                get_current_queue_volatile=lambda: (
-                    [(0, "prompt-1", prompt, {}, [], {})],
-                    [],
+            instance=SimpleNamespace(
+                prompt_queue=SimpleNamespace(
+                    get_current_queue_volatile=lambda: (
+                        [(0, "prompt-1", prompt, {}, [], {})],
+                        [],
+                    )
                 )
             )
         ),
