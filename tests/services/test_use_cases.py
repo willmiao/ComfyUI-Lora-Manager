@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -811,6 +812,13 @@ async def test_filename_template_use_case_filters_folder_paths_recursively() -> 
             "new_file_name": "Beta-abcdef0123",
         },
     ]
+
+
+def test_filename_template_path_in_scopes_accepts_filesystem_root():
+    root = os.path.normcase(os.path.normpath(os.path.abspath(os.sep)))
+    candidate = os.path.join(root, "models", "model.safetensors")
+
+    assert FilenameTemplateUseCase._path_in_scopes(candidate, [root])
 
 
 async def test_filename_template_use_case_rejects_folder_outside_library_roots() -> None:

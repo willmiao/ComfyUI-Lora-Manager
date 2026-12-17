@@ -2119,6 +2119,16 @@ async def test_sibling3_root_gating_skips_staging(tmp_path: Path, monkeypatch) -
     assert not (root / PENDING_DELETE_DIR_NAME).exists()
 
 
+def test_find_model_root_accepts_filesystem_root(tmp_path: Path) -> None:
+    root = Path(tmp_path.anchor)
+    scanner = ScannerForStage([root])
+    service = PendingDeleteService()
+
+    assert service._find_model_root(scanner, str(tmp_path / "model.safetensors")) == (
+        os.path.abspath(str(root))
+    )
+
+
 # QA scenario: simulated OSError on the 2nd artifact during sibling staging ->
 # rollback renames the 1st back, returns None, and leaves no orphaned sibling
 # batch dir behind.

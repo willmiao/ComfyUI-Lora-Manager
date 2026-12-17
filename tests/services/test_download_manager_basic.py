@@ -278,6 +278,49 @@ async def test_successful_download_uses_defaults(
     assert captured["download_urls"] == ["https://example.invalid/file.safetensors"]
 
 
+@pytest.mark.asyncio
+async def test_download_accepts_filesystem_root_save_dir(
+    monkeypatch, scanners, metadata_provider, tmp_path
+):
+    manager = DownloadManager()
+    root = Path(tmp_path.anchor)
+    relative_path = "MappedModel/fantasy"
+    captured = {}
+
+    async def fake_execute_download(
+        self,
+        *,
+        download_urls,
+        save_dir,
+        metadata,
+        version_info,
+        relative_path,
+        progress_callback,
+        model_type,
+        download_id,
+        transfer_backend=None,
+    ):
+        captured["save_dir"] = Path(save_dir)
+        return {"success": True}
+
+    monkeypatch.setattr(
+        DownloadManager, "_execute_download", fake_execute_download, raising=False
+    )
+    # Never create directories under the real filesystem root.
+    monkeypatch.setattr(download_manager.os, "makedirs", lambda *a, **k: None)
+
+    result = await manager.download_from_civitai(
+        model_version_id=99,
+        save_dir=str(root),
+        relative_path=relative_path,
+        progress_callback=None,
+        source=None,
+    )
+
+    assert result["success"] is True
+    assert captured["save_dir"] == root / relative_path
+
+
 def test_calculate_relative_path_ignores_keyword_dump_tag():
     """The #1119 download flow: the real tag list must not become a folder.
 

@@ -134,6 +134,22 @@ class TestOtherScannerRoots:
         assert scanner.resolve_sub_type_for_path("") is None
         assert scanner.resolve_sub_type_for_path("/unrelated/model.safetensors") is None
 
+    def test_resolve_sub_type_accepts_filesystem_root(self, monkeypatch, tmp_path):
+        root = Path(tmp_path.anchor)
+        monkeypatch.setattr(
+            config_module.config,
+            "other_root_subtypes",
+            {_normalize(root): "vae"},
+        )
+        scanner = _make_scanner()
+
+        assert (
+            scanner.resolve_sub_type_for_path(
+                f"{_normalize(tmp_path)}/model.safetensors"
+            )
+            == "vae"
+        )
+
     def test_adjust_metadata_sets_sub_type(self, other_config):
         scanner = _make_scanner()
         metadata = OtherModelMetadata(

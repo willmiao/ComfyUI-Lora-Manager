@@ -4118,3 +4118,13 @@ async def test_published_at_backfill_resumes_after_time_budget(
     assert await scanner.ensure_published_at_backfill() == 0
     assert scanner._published_at_backfill_done is True
     assert store.load_published_at_probe_paths("dummy") == set(paths)
+
+
+def test_find_root_for_file_accepts_filesystem_root(tmp_path):
+    root = str(Path(tmp_path.anchor))
+    scanner = object.__new__(ModelScanner)
+    scanner.get_model_roots = lambda: [root]  # type: ignore[method-assign]
+
+    assert (
+        scanner._find_root_for_file(str(tmp_path / "model.safetensors")) == root
+    )

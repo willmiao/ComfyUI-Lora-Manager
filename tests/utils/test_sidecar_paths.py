@@ -702,3 +702,33 @@ class TestDescribeSidecarRoot:
 
         settings.set("sidecar_storage_path", str(tmp_path / "elsewhere"))
         assert sidecar_paths.describe_sidecar_root()["inside_repo"] is False
+
+    def test_inside_repo_detection_accepts_filesystem_installation_root(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        monkeypatch.setattr(
+            sidecar_paths, "_installation_root", lambda: str(Path(tmp_path.anchor))
+        )
+        settings = get_settings_manager()
+        settings.set("sidecar_storage_path", str(tmp_path / "sidecars"))
+
+        assert sidecar_paths.describe_sidecar_root()["inside_repo"] is True
+
+
+def test_best_root_matches_filesystem_root(tmp_path: Path):
+    root = sidecar_paths._normalize_for_match(str(Path(tmp_path.anchor)))
+    child = sidecar_paths._normalize_for_match(str(tmp_path / "models"))
+
+    assert sidecar_paths._best_root_for(child, (root,)) == root
+
+
+def test_workflow_artifact_path_matches_filesystem_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from py.config import config
+
+    monkeypatch.setattr(config, "workflows_roots", [str(Path(tmp_path.anchor))])
+
+    assert sidecar_paths.is_workflow_artifact_path(
+        str(tmp_path / "workflow.json")
+    )

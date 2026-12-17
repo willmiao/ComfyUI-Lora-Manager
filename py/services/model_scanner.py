@@ -37,7 +37,11 @@ from ..utils.recipes_paths import (
     get_effective_recipes_dir,
     normalized_recipes_dir_key,
 )
-from ..utils.root_paths import normalize_root_identity, normalize_root_spelling
+from ..utils.root_paths import (
+    is_same_or_child_path,
+    normalize_root_identity,
+    normalize_root_spelling,
+)
 from .compact_civitai import compact_civitai_payload
 from .model_cache import ModelCache
 from .model_hash_index import ModelHashIndex
@@ -3209,9 +3213,7 @@ class ModelScanner:
         for root in self.get_model_roots():
             root_abs = os.path.abspath(root)
             root_key = os.path.normcase(root_abs)
-            if recipes_key != root_key and not recipes_key.startswith(
-                root_key + os.sep
-            ):
+            if not is_same_or_child_path(recipes_key, root_key):
                 continue
             rel = os.path.relpath(recipes_abs, root_abs).replace(os.sep, "/")
             if rel and rel != ".":
@@ -3869,9 +3871,8 @@ class ModelScanner:
             if not normalized_root:
                 continue
 
-            if (
-                normalized_path == normalized_root
-                or normalized_path.startswith(f"{normalized_root}/")
+            if is_same_or_child_path(
+                normalized_path, normalized_root, separator="/"
             ):
                 return root
 

@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from py.utils.root_paths import normalize_root_identity
+from py.utils.root_paths import is_same_or_child_path, normalize_root_identity
 
 
 def test_folds_windows_and_posix_separators():
@@ -67,3 +67,29 @@ def test_never_resolves_symlinks_or_abspath():
 @pytest.mark.parametrize("value", ["", "   ", None, 42])
 def test_blank_inputs_have_no_identity(value):
     assert normalize_root_identity(value) == ""
+
+
+def test_containment_includes_the_root_itself_and_its_children():
+    assert is_same_or_child_path("/models", "/models", separator="/")
+    assert is_same_or_child_path(
+        "/models/lora.safetensors", "/models", separator="/"
+    )
+    assert not is_same_or_child_path(
+        "/models_extra/lora.safetensors", "/models", separator="/"
+    )
+
+
+def test_containment_handles_filesystem_roots():
+    assert is_same_or_child_path("/models/lora.safetensors", "/", separator="/")
+    assert is_same_or_child_path(
+        "D:\\models\\lora.safetensors", "D:\\", separator="\\"
+    )
+    assert is_same_or_child_path(
+        "D:/models/lora.safetensors", "D:/", separator="/"
+    )
+
+
+def test_containment_ignores_empty_roots_and_candidates():
+    assert not is_same_or_child_path("", "/models")
+    assert not is_same_or_child_path("/models", "")
+    assert not is_same_or_child_path("", "")
