@@ -45,6 +45,7 @@ from ..utils.paid_access import (
     parse_civitai_timestamp,
 )
 from ..utils.file_utils import calculate_sha256, calculate_autov3, detect_media_extension, reconcile_media_extension
+from ..utils.root_paths import is_same_or_child_path
 from ..utils.preview_selection import resolve_mature_threshold, select_preview_media
 from ..utils.utils import calculate_filename_for_model, decode_percent_encoded_filename, fit_stem_to_path_budget, sanitize_folder_name
 from ..utils.exif_utils import ExifUtils
@@ -2413,7 +2414,7 @@ class DownloadManager:
                 # Security: validate path containment after joining
                 resolved_dir = os.path.abspath(os.path.normpath(save_dir))
                 base_dir = os.path.abspath(os.path.normpath(base_save_dir))
-                if not resolved_dir.startswith(base_dir + os.sep) and resolved_dir != base_dir:
+                if not is_same_or_child_path(resolved_dir, base_dir):
                     logger.warning(
                         "Path traversal detected: %s escapes %s",
                         resolved_dir, base_dir,

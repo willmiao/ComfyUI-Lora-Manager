@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from ..utils.models import OtherModelMetadata
+from ..utils.root_paths import is_same_or_child_path
 from ..utils.file_utils import find_preview_file, normalize_path, calculate_autov3
 from ..utils.gguf_utils import detect_quantization
 from ..utils.metadata_manager import MetadataManager
@@ -472,9 +473,8 @@ class OtherScanner(ModelScanner):
             normalized_root = self._normalize_path_value(root)
             if not normalized_root:
                 continue
-            if (
-                normalized_path == normalized_root
-                or normalized_path.startswith(f"{normalized_root}/")
+            if is_same_or_child_path(
+                normalized_path, normalized_root, separator="/"
             ) and len(normalized_root) > best_length:
                 best_length = len(normalized_root)
                 best_sub_type = sub_type

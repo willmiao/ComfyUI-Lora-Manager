@@ -1,4 +1,4 @@
-"""Path identity helpers for model roots.
+"""Path identity and containment helpers for model roots.
 
 ComfyUI hands its model folders over in whatever spelling the host uses --
 ``os.path.normpath()`` output, which is all backslashes on Windows -- while LoRA
@@ -52,3 +52,30 @@ def normalize_root_spelling(path: str) -> str:
         return ""
 
     return posixpath.normpath(candidate.replace("\\", "/"))
+
+
+def is_same_or_child_path(
+    candidate: str,
+    root: str,
+    *,
+    separator: str | None = None,
+) -> bool:
+    """Return ``True`` when ``candidate`` equals or lies below ``root``.
+
+    Both arguments must already be normalized (absolute, without redundant
+    components) in the same separator style; callers fold case with
+    ``os.path.normcase`` where the platform needs it. ``separator`` defaults to
+    ``os.sep`` and lets forward-slashed business paths use the same check.
+
+    A filesystem root such as ``D:\\`` or ``/`` already ends with a separator,
+    so appending another one would reject every path inside it.
+    """
+
+    if not candidate or not root:
+        return False
+    if candidate == root:
+        return True
+
+    sep = os.sep if separator is None else separator
+    prefix = root if root.endswith(sep) else root + sep
+    return candidate.startswith(prefix)

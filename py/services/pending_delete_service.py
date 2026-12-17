@@ -38,6 +38,7 @@ from typing import (
 )
 
 from ..utils.constants import PREVIEW_EXTENSIONS
+from ..utils.root_paths import is_same_or_child_path
 from ..utils.sidecar_paths import get_metadata_path, get_preview_path, get_sidecar_dir
 from ..utils.workflow_extraction import get_workflow_document_path
 from ..utils import settings_paths
@@ -854,7 +855,7 @@ class PendingDeleteService:
             normalized = os.path.abspath(os.path.normpath(original_file_path))
             for root in cast(Sequence[str], roots_getter()) or []:
                 root_abs = os.path.abspath(os.path.normpath(root))
-                if normalized == root_abs or normalized.startswith(root_abs + os.sep):
+                if is_same_or_child_path(normalized, root_abs):
                     return root_abs
         except Exception as exc:  # defensive - never block the delete flow
             logger.debug("get_model_roots fallback failed: %s", exc)

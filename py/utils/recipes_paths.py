@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 
+from .root_paths import is_same_or_child_path
+
 
 def get_effective_recipes_dir() -> str:
     """Resolve the directory recipe data lives in. May not exist on disk.
@@ -62,4 +64,4 @@ def path_is_or_contains_recipes_dir(path: str) -> bool:
     if not key:
         return False
     candidate = os.path.normcase(os.path.abspath(path))
-    return candidate == key or key.startswith(candidate + os.sep)
+    return is_same_or_child_path(key, candidate)

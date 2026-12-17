@@ -421,6 +421,19 @@ def test_find_matching_root_respects_path_boundaries(isolated_config_roots, tmp_
     )
 
 
+def test_find_matching_root_accepts_filesystem_root(
+    isolated_config_roots, tmp_path
+):
+    root = tmp_path.anchor
+    isolated_config_roots.other_roots = [root]
+
+    actual = model_source_handlers._find_matching_root(
+        str(tmp_path / "models" / "vae.safetensors")
+    )
+
+    assert actual == root.replace(os.sep, "/")
+
+
 def test_infer_model_type_recognises_other_roots(isolated_config_roots, tmp_path):
     from py.utils.models import OtherModelMetadata
 

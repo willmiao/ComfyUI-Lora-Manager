@@ -502,3 +502,17 @@ def test_legacy_symlink_cache_automatic_cleanup(monkeypatch: pytest.MonkeyPatch,
 
     # Config should still work correctly
     assert isinstance(cfg._path_mappings, dict)
+
+
+def test_path_mapping_matches_filesystem_root():
+    cfg = object.__new__(config_module.Config)
+    cfg._path_mappings = {"E:/": "D:/"}
+
+    assert (
+        cfg.map_path_to_link("E:/models/model.safetensors")
+        == "D:/models/model.safetensors"
+    )
+    assert (
+        cfg.map_link_to_path("D:/models/model.safetensors")
+        == "E:/models/model.safetensors"
+    )

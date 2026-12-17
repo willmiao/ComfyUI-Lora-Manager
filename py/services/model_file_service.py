@@ -10,6 +10,7 @@ from abc import ABC, abstractmethod
 from ..utils.utils import calculate_relative_path_for_model, fit_stem_to_path_budget, remove_empty_dirs
 from ..utils.constants import AUTO_ORGANIZE_BATCH_SIZE, MODEL_FILE_EXTENSIONS
 from ..utils.recipes_paths import path_is_or_contains_recipes_dir
+from ..utils.root_paths import is_same_or_child_path
 from ..utils.sidecar_paths import is_centralized, resolve_centralized_dir_for_dir
 from ..services.settings_manager import get_settings_manager
 from ..services.model_lifecycle_service import _require_path_in_library_roots
@@ -812,7 +813,7 @@ class ModelMoveService:
             candidate = os.path.abspath(os.path.join(abs_root, relative))
             # normpath already collapsed any "." / ".." segment; the
             # containment check is belt-and-braces, not traversal defence.
-            if candidate != abs_root and not candidate.startswith(abs_root + os.sep):
+            if not is_same_or_child_path(candidate, abs_root):
                 continue
             if not os.path.isdir(candidate):
                 continue

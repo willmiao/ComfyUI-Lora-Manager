@@ -156,6 +156,21 @@ def test_resolve_folder_returns_a_candidate_per_root_holding_the_folder(tmp_path
     ]
 
 
+def test_resolve_folder_finds_directory_below_filesystem_root(tmp_path: Path):
+    root = Path(tmp_path.anchor)
+    folder = tmp_path / "library" / "characters"
+    folder.mkdir(parents=True)
+
+    service = ModelMoveService(FakeScanner([root]), "lora")
+
+    result = service.resolve_folder(folder.relative_to(root).as_posix())
+
+    assert result["success"] is True
+    assert [
+        Path(candidate["folder_path"]) for candidate in result["candidates"]
+    ] == [folder]
+
+
 def test_resolve_folder_reports_no_candidate_for_a_stale_tree_node(tmp_path: Path):
     root = tmp_path / "library"
     root.mkdir()

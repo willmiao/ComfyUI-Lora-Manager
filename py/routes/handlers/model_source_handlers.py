@@ -38,6 +38,7 @@ from ...services.settings_manager import get_settings_manager
 from ...services.service_registry import ServiceRegistry
 from ...services.websocket_manager import ws_manager
 from ...utils.constants import MODEL_FILE_EXTENSIONS
+from ...utils.root_paths import is_same_or_child_path
 from ...utils.metadata_manager import MetadataManager
 from ...utils.models import (
     LoraMetadata,
@@ -263,7 +264,7 @@ def _find_matching_root(dest_dir: str) -> str | None:
     # `/models/vae` from swallowing a sibling directory like `/models/vae-old`.
     match: str | None = None
     for root in all_roots:
-        if norm == root or norm.startswith(root + "/"):
+        if is_same_or_child_path(norm, root, separator="/"):
             if match is None or len(root) > len(match):
                 match = root
     return match

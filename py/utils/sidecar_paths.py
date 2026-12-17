@@ -45,6 +45,8 @@ import time
 import uuid
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
+from .root_paths import is_same_or_child_path
+
 logger = logging.getLogger(__name__)
 
 METADATA_SUFFIX = ".metadata.json"
@@ -157,10 +159,7 @@ def _path_contains(base: str, path: str) -> bool:
         normalized = os.path.normcase(os.path.normpath(candidate))
         for root_variant in (os.path.abspath(base), os.path.realpath(base)):
             root_normalized = os.path.normcase(os.path.normpath(root_variant))
-            if (
-                normalized == root_normalized
-                or normalized.startswith(root_normalized + os.sep)
-            ):
+            if is_same_or_child_path(normalized, root_normalized):
                 return True
     return False
 
@@ -246,9 +245,7 @@ def _best_root_for(
 
     best: Optional[str] = None
     for normalized in normalized_roots:
-        if normalized_dir == normalized or normalized_dir.startswith(
-            normalized + os.sep
-        ):
+        if is_same_or_child_path(normalized_dir, normalized):
             if best is None or len(normalized) > len(best):
                 best = normalized
     return best
@@ -1106,9 +1103,7 @@ def is_workflow_artifact_path(model_path: str) -> bool:
         if not root:
             continue
         normalized_root = os.path.normcase(os.path.abspath(os.path.normpath(root)))
-        if normalized == normalized_root or normalized.startswith(
-            normalized_root + os.sep
-        ):
+        if is_same_or_child_path(normalized, normalized_root):
             return True
     return False
 

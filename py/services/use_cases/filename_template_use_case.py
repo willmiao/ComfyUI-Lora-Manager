@@ -20,6 +20,7 @@ import os
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 from ...utils.constants import AUTO_ORGANIZE_BATCH_SIZE
+from ...utils.root_paths import is_same_or_child_path
 from ...utils.sidecar_paths import get_metadata_path
 from ...utils.utils import calculate_filename_for_model, fit_stem_to_path_budget
 from ..model_file_service import AutoOrganizeResult, ProgressCallback
@@ -236,7 +237,7 @@ class FilenameTemplateUseCase:
             return False
         candidate = os.path.normcase(os.path.normpath(os.path.abspath(file_path)))
         for scope in scopes:
-            if candidate == scope or candidate.startswith(scope + os.sep):
+            if is_same_or_child_path(candidate, scope):
                 return True
         return False
 
