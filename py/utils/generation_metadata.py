@@ -30,8 +30,10 @@ SAMPLERS = {
     "lms": "lms", "dpm2": "dpm_2", "dpm2 a": "dpm_2_ancestral",
     "dpm++ 2m": "dpmpp_2m", "dpm++ 2s a": "dpmpp_2s_ancestral",
     "dpm++ sde": "dpmpp_sde", "dpm++ 2m sde": "dpmpp_2m_sde",
-    "dpm++ 3m sde": "dpmpp_3m_sde", "ddim": "ddim", "uni pc": "uni_pc",
+    "dpm++ 3m sde": "dpmpp_3m_sde", "ddim": "ddim", "uni pc": "uni_pc", "unipc": "uni_pc",
 }
+# A1111/Forge "Schedule type" labels whose ComfyUI name is not the label with underscores
+SCHEDULERS = {"ddim": "ddim_uniform"}
 
 
 def finite_number(value: Any) -> float:
@@ -452,7 +454,8 @@ def parse_parameters(text: str) -> GenerationMetadata:
             break
     result.values["sampler_name"] = SAMPLERS.get(sampler, sampler)
     if "scheduler" in result.values:
-        result.values["scheduler"] = result.values["scheduler"].lower()
+        scheduler = "_".join(result.values["scheduler"].lower().split())
+        result.values["scheduler"] = SCHEDULERS.get(scheduler, scheduler)
         if result.values["scheduler"] == "automatic":
             result.values.pop("scheduler")
     if "scheduler" not in result.values:
