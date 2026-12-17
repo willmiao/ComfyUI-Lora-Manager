@@ -139,6 +139,18 @@ def test_combined_sampler_scheduler_labels(label, sampler, scheduler):
     assert not result.issues
 
 
+@pytest.mark.parametrize("sampler_label,schedule_type,sampler,scheduler", [
+    ("UniPC", "Karras", "uni_pc", "karras"),
+    ("DPM++ 2M", "SGM Uniform", "dpmpp_2m", "sgm_uniform"),
+    ("Euler", "KL Optimal", "euler", "kl_optimal"),
+    ("Euler", "DDIM", "euler", "ddim_uniform"),
+])
+def test_a1111_schedule_type_labels(sampler_label, schedule_type, sampler, scheduler):
+    result = parse_parameters(f"cat\nSteps: 30, Sampler: {sampler_label}, Schedule type: {schedule_type}, Seed: 42, CFG scale: 5")
+    assert result.values["sampler_name"] == sampler
+    assert result.values["scheduler"] == scheduler
+    assert not result.issues
+
 def test_multiline_settings_and_single_resource_weight():
     result = parse_parameters('cat\nNegative prompt: blur\nSteps: 30, Sampler: Euler Normal, Seed: 42, CFG scale: 5, Clip skip: 0, extra text,\nmore text\n, Model: example, Hashes: {"model":"123", "LORA:style, special":"456"}, Civitai resources: [{"air":"urn:model"}, {"air":"urn:lora", "weight":0.74}]')
     assert result.values["checkpoint_name"] == "example"
