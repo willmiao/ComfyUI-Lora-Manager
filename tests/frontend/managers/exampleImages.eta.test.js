@@ -17,6 +17,10 @@ vi.mock('../../../static/js/managers/SettingsManager.js', () => ({
 const { ExampleImagesManager } = await import(
     '../../../static/js/managers/ExampleImagesManager.js'
 );
+const { state } = await import('../../../static/js/state/index.js');
+const { getExampleImageModelTypes } = await import(
+    '../../../static/js/utils/exampleImages.js'
+);
 
 describe('ExampleImagesManager ETA rendering', () => {
     beforeEach(() => {
@@ -139,5 +143,65 @@ describe('ExampleImagesManager failure summary', () => {
         expect(element.classList.contains('hidden')).toBe(true);
         expect(element.textContent).toBe('');
         expect(manager.hasReportedIssues({ failure_summary: { total: 0 } })).toBe(false);
+    });
+});
+
+describe('ExampleImagesManager model types', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        state.global.settings = {};
+        vi.stubGlobal('fetch', vi.fn(async () => ({
+            ok: true,
+            json: async () => ({ success: false }),
+        })));
+    });
+
+    it('keeps the original model types when other models are disabled', () => {
+        expect(getExampleImageModelTypes()).toEqual(['lora', 'checkpoint', 'embedding']);
+    });
+
+    it('includes other models in a manual download when enabled', async () => {
+        state.global.settings.enable_other_models = true;
+        const manager = new ExampleImagesManager();
+        fetch.mockClear();
+
+        await manager.startDownload();
+
+        const request = fetch.mock.calls[0][1];
+        expect(JSON.parse(request.body).model_types).toEqual([
+            'lora', 'checkpoint', 'embedding', 'other',
+        ]);
+    });
+
+    it('uses the same model types for the auto check and download', async () => {
+        state.global.settings = {
+            auto_download_example_images: true,
+            example_images_path: '/tmp/examples',
+            enable_other_models: true,
+        };
+        const manager = new ExampleImagesManager();
+        fetch.mockClear();
+        fetch
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    needs_download: true,
+                    pending_count: 1,
+                }),
+            })
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({ success: true }),
+            });
+
+        await manager.performAutoDownloadCheck();
+
+        expect(fetch).toHaveBeenCalledTimes(2);
+        const checkTypes = JSON.parse(fetch.mock.calls[0][1].body).model_types;
+        const downloadBody = JSON.parse(fetch.mock.calls[1][1].body);
+        expect(checkTypes).toEqual(['lora', 'checkpoint', 'embedding', 'other']);
+        expect(downloadBody.model_types).toEqual(checkTypes);
+        expect(downloadBody.auto_mode).toBe(true);
     });
 });

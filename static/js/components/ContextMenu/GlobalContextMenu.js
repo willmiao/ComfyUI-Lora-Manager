@@ -4,6 +4,7 @@ import { translate } from '../../utils/i18nHelpers.js';
 import { state } from '../../state/index.js';
 import { getCompleteApiConfig, getCurrentModelType, MODEL_TYPES } from '../../api/apiConfig.js';
 import { performModelUpdateCheck } from '../../utils/updateCheckHelpers.js';
+import { getExampleImageModelTypes } from '../../utils/exampleImages.js';
 import { rematchModalManager } from '../../managers/RematchModalManager.js';
 import { showRematchSummary } from '../RematchSummaryModal.js';
 
@@ -179,7 +180,7 @@ export class GlobalContextMenu extends BaseContextMenu {
                 body: JSON.stringify({
                     force,
                     optimize,
-                    model_types: ['lora', 'checkpoint', 'embedding']
+                    model_types: getExampleImageModelTypes()
                 })
             });
 

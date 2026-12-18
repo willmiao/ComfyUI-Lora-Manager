@@ -85,6 +85,7 @@ class ExampleImagesCleanupService:
             lora_scanner = await ServiceRegistry.get_lora_scanner()
             checkpoint_scanner = await ServiceRegistry.get_checkpoint_scanner()
             embedding_scanner = await ServiceRegistry.get_embedding_scanner()
+            other_scanner = await ServiceRegistry.get_other_scanner()
         except Exception as exc:  # pragma: no cover - defensive guard
             logger.error("Failed to acquire scanners for cleanup: %s", exc, exc_info=True)
             return {
@@ -172,6 +173,7 @@ class ExampleImagesCleanupService:
                         lora_scanner.has_hash(entry.name)
                         or checkpoint_scanner.has_hash(entry.name)
                         or embedding_scanner.has_hash(entry.name)
+                        or other_scanner.has_hash(entry.name)
                     )
 
                     if not hash_exists:

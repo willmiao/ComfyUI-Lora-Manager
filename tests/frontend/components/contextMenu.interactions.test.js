@@ -2082,6 +2082,7 @@ describe('Interaction-level regression coverage', () => {
 
     stateStub.global.settings.example_images_path = '/tmp/examples';
     stateStub.global.settings.optimize_example_images = false;
+    stateStub.global.settings.enable_other_models = true;
     window.exampleImagesManager = {
       isDownloading: false,
       isPaused: false,
@@ -2122,7 +2123,7 @@ describe('Interaction-level regression coverage', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/lm/download-example-images', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ force: true, optimize: false, model_types: ['lora', 'checkpoint', 'embedding'] })
+      body: JSON.stringify({ force: true, optimize: false, model_types: ['lora', 'checkpoint', 'embedding', 'other'] })
     });
     expect(global.fetch).toHaveBeenCalledTimes(1);
 

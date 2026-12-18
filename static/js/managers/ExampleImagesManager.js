@@ -2,6 +2,7 @@ import { showToast } from '../utils/uiHelpers.js';
 import { state } from '../state/index.js';
 import { getStorageItem, setStorageItem } from '../utils/storageHelpers.js';
 import { ThroughputEtaTracker } from '../utils/throughputEta.js';
+import { getExampleImageModelTypes } from '../utils/exampleImages.js';
 import { settingsManager } from './SettingsManager.js';
 
 // ExampleImagesManager.js
@@ -248,7 +249,7 @@ export class ExampleImagesManager {
                 },
                 body: JSON.stringify({
                     optimize: optimize,
-                    model_types: ['lora', 'checkpoint', 'embedding'] // Example types, adjust as needed
+                    model_types: getExampleImageModelTypes()
                 })
             });
 
@@ -905,7 +906,7 @@ export class ExampleImagesManager {
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    model_types: ['lora', 'checkpoint', 'embedding']
+                    model_types: getExampleImageModelTypes()
                 })
             });
 
@@ -948,7 +949,7 @@ export class ExampleImagesManager {
                 },
                 body: JSON.stringify({
                     optimize: optimize,
-                    model_types: ['lora', 'checkpoint', 'embedding'],
+                    model_types: getExampleImageModelTypes(),
                     auto_mode: true // Flag to indicate this is an automatic download
                 })
             }).then(response => {
