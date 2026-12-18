@@ -38,6 +38,7 @@ from ..utils.recipes_paths import (
     normalized_recipes_dir_key,
 )
 from ..utils.root_paths import (
+    find_containing_root,
     is_same_or_child_path,
     normalize_root_identity,
     normalize_root_spelling,
@@ -3860,23 +3861,9 @@ class ModelScanner:
         return normalized.replace('\\', '/')
 
     def _find_root_for_file(self, file_path: Optional[str]) -> Optional[str]:
-        """Return the configured root directory that contains ``file_path``."""
+        """Return the most specific configured root containing ``file_path``."""
 
-        normalized_path = self._normalize_path_value(file_path)
-        if not normalized_path:
-            return None
-
-        for root in self.get_model_roots() or []:
-            normalized_root = self._normalize_path_value(root)
-            if not normalized_root:
-                continue
-
-            if is_same_or_child_path(
-                normalized_path, normalized_root, separator="/"
-            ):
-                return root
-
-        return None
+        return find_containing_root(file_path, self.get_model_roots() or [])
 
     @staticmethod
     def _find_cached_sidecar_path(entry: Mapping[str, Any]) -> Optional[str]:

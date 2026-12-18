@@ -1989,6 +1989,7 @@
                 "outside_roots": "Fuera de las raíces de la biblioteca",
                 "missing_metadata": "Faltan metadatos",
                 "path_too_long": "Ruta de destino demasiado larga",
+                "category_root_changed": "Movimiento entre categorías",
                 "target_exists": "El destino ya existe",
                 "planned_collision": "Colisión de movimientos previstos",
                 "move_failed": "Error al mover",

@@ -1989,6 +1989,7 @@
                 "outside_roots": "ライブラリルート外",
                 "missing_metadata": "メタデータなし",
                 "path_too_long": "移動先パスが長すぎる",
+                "category_root_changed": "カテゴリ間の移動",
                 "target_exists": "移動先が既に存在",
                 "planned_collision": "移動計画の衝突",
                 "move_failed": "移動失敗",

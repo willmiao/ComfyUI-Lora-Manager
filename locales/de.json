@@ -1989,6 +1989,7 @@
                 "outside_roots": "Außerhalb der Bibliotheks-Stammverzeichnisse",
                 "missing_metadata": "Metadaten fehlen",
                 "path_too_long": "Zielpfad zu lang",
+                "category_root_changed": "Kategorieübergreifende Verschiebung",
                 "target_exists": "Ziel existiert bereits",
                 "planned_collision": "Kollision geplanter Verschiebungen",
                 "move_failed": "Verschieben fehlgeschlagen",

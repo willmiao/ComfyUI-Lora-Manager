@@ -1989,6 +1989,7 @@
                 "outside_roots": "模型庫根目錄之外",
                 "missing_metadata": "缺少中繼資料",
                 "path_too_long": "目標路徑過長",
+                "category_root_changed": "跨類別移動",
                 "target_exists": "目標已存在",
                 "planned_collision": "計畫移動衝突",
                 "move_failed": "移動失敗",

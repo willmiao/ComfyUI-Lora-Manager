@@ -416,6 +416,7 @@ export class AutoOrganizePreviewModal {
             outside_roots: 'Outside library roots',
             missing_metadata: 'Missing metadata',
             path_too_long: 'Target path too long',
+            category_root_changed: 'Cross-category move',
             target_exists: 'Target already exists',
             planned_collision: 'Planned move collision',
             move_failed: 'Move failed',

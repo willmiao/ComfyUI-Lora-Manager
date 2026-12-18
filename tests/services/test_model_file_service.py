@@ -848,15 +848,15 @@ async def test_rename_folder_refuses_the_recipes_dir(tmp_path: Path, monkeypatch
 class AutoOrganizeScanner:
     """Minimal scanner stand-in for auto-organize path-budget tests."""
 
-    def __init__(self, root: Path, models: List[dict]) -> None:
-        self._root = str(root)
+    def __init__(self, root: Path | List[Path], models: List[dict]) -> None:
+        self._roots = [str(root)] if isinstance(root, Path) else [str(path) for path in root]
         from types import SimpleNamespace
 
         self._cache = SimpleNamespace(raw_data=models)
         self.moves: List[tuple] = []
 
     def get_model_roots(self) -> List[str]:
-        return [self._root]
+        return list(self._roots)
 
     def reset_cancellation(self) -> None:
         pass
@@ -1005,6 +1005,85 @@ async def test_auto_organize_dry_run_marks_flat_structure_move_reason(tmp_path: 
     assert result.planned_moves[0]["status"] == "planned_move"
     assert result.planned_moves[0]["reason"] == "flat_structure"
     assert result.to_dict()["summary"]["path_template"] == ""
+
+
+@pytest.mark.asyncio
+async def test_auto_organize_keeps_clip_vision_in_its_category_root(tmp_path: Path):
+    from py.services.model_file_service import ModelFileService
+    from py.services.settings_manager import get_settings_manager
+
+    clip_root = tmp_path / "clip"
+    clip_vision_root = tmp_path / "clip_vision"
+    clip_vision_root.mkdir(parents=True)
+    model_path = clip_vision_root / "clip_vision_h.safetensors"
+    model_path.write_bytes(b"model")
+    models = [{"file_path": model_path.as_posix(), "model_name": "clip_vision_h"}]
+    scanner = AutoOrganizeScanner([clip_root, clip_vision_root], models)
+
+    manager = get_settings_manager()
+    templates = dict(manager.settings.get("download_path_templates") or {})
+    templates["other"] = ""
+    manager.settings["download_path_templates"] = templates
+
+    result = await ModelFileService(scanner, "other").auto_organize_models(dry_run=True)
+
+    assert result.planned_moves == []
+    assert result.skipped_count == 1
+    assert result.results[0]["reason"] == "already_organized"
+    assert result.results[0]["from"] == model_path.as_posix()
+    assert scanner.moves == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dry_run", [True, False])
+async def test_auto_organize_refuses_to_cross_a_category_root(
+    tmp_path: Path, dry_run: bool
+):
+    from py.services.model_file_service import ModelFileService
+    from py.services.settings_manager import get_settings_manager
+
+    outer_root = tmp_path / "vae"
+    inner_root = outer_root / "controlnet"
+    inner_root.mkdir(parents=True)
+    model_path = outer_root / "cn.safetensors"
+    model_path.write_bytes(b"model")
+    models = [
+        {
+            "file_path": model_path.as_posix(),
+            "model_name": "cn",
+            "base_model": "controlnet",
+        }
+    ]
+    scanner = AutoOrganizeScanner([outer_root, inner_root], models)
+
+    manager = get_settings_manager()
+    templates = dict(manager.settings.get("download_path_templates") or {})
+    templates["other"] = "{base_model}"
+    manager.settings["download_path_templates"] = templates
+
+    result = await ModelFileService(scanner, "other").auto_organize_models(
+        dry_run=dry_run
+    )
+
+    assert result.planned_moves == []
+    assert result.skipped_count == 1
+    assert result.results[0]["reason"] == "category_root_changed"
+    assert result.results[0]["status"] == "skipped"
+    assert scanner.moves == []
+    assert model_path.exists()
+
+
+def test_auto_organize_exclusions_use_the_most_specific_root(tmp_path: Path):
+    from py.services.model_file_service import ModelFileService
+
+    outer_root = tmp_path / "vae"
+    inner_root = outer_root / "controlnet"
+    file_path = inner_root / "curated" / "cn.safetensors"
+    service = object.__new__(ModelFileService)
+
+    assert service._should_exclude_model(
+        file_path.as_posix(), ["curated/*"], [str(outer_root), str(inner_root)]
+    )
 
 
 @pytest.mark.asyncio

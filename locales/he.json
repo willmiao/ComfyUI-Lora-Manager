@@ -1989,6 +1989,7 @@
                 "outside_roots": "מחוץ לשורשי הספרייה",
                 "missing_metadata": "חסרים מטא-נתונים",
                 "path_too_long": "נתיב היעד ארוך מדי",
+                "category_root_changed": "[TODO: Translate] Cross-category move",
                 "target_exists": "היעד כבר קיים",
                 "planned_collision": "התנגשות בהעברות מתוכננות",
                 "move_failed": "ההעברה נכשלה",

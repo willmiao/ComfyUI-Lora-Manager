@@ -2,7 +2,11 @@ import os
 
 import pytest
 
-from py.utils.root_paths import is_same_or_child_path, normalize_root_identity
+from py.utils.root_paths import (
+    find_containing_root,
+    is_same_or_child_path,
+    normalize_root_identity,
+)
 
 
 def test_folds_windows_and_posix_separators():
@@ -67,6 +71,23 @@ def test_never_resolves_symlinks_or_abspath():
 @pytest.mark.parametrize("value", ["", "   ", None, 42])
 def test_blank_inputs_have_no_identity(value):
     assert normalize_root_identity(value) == ""
+
+
+def test_find_containing_root_requires_a_path_boundary():
+    roots = ["/models/clip", "/models/clip_vision"]
+
+    assert find_containing_root(
+        "/models/clip_vision/model.safetensors", roots
+    ) == "/models/clip_vision"
+    assert find_containing_root("/models/clip_extra/model.safetensors", roots) is None
+
+
+def test_find_containing_root_prefers_the_most_specific_root():
+    roots = ["/models/vae", "/models/vae/controlnet"]
+
+    assert find_containing_root(
+        "/models/vae/controlnet/model.safetensors", roots
+    ) == "/models/vae/controlnet"
 
 
 def test_containment_includes_the_root_itself_and_its_children():

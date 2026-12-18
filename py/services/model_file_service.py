@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from ..utils.utils import calculate_relative_path_for_model, fit_stem_to_path_budget, remove_empty_dirs
 from ..utils.constants import AUTO_ORGANIZE_BATCH_SIZE, MODEL_FILE_EXTENSIONS
 from ..utils.recipes_paths import path_is_or_contains_recipes_dir
-from ..utils.root_paths import is_same_or_child_path
+from ..utils.root_paths import find_containing_root, is_same_or_child_path
 from ..utils.sidecar_paths import is_centralized, resolve_centralized_dir_for_dir
 from ..services.settings_manager import get_settings_manager
 from ..services.model_lifecycle_service import _require_path_in_library_roots
@@ -78,6 +78,7 @@ REASON_NO_FILE_PATH = "no_file_path"
 REASON_OUTSIDE_ROOTS = "outside_roots"
 REASON_MISSING_METADATA = "missing_metadata"
 REASON_PATH_TOO_LONG = "path_too_long"
+REASON_CATEGORY_ROOT_CHANGED = "category_root_changed"
 REASON_TARGET_EXISTS = "target_exists"
 REASON_PLANNED_COLLISION = "planned_collision"
 REASON_MOVE_FAILED = "move_failed"
@@ -489,6 +490,17 @@ class ModelFileService:
             file_name = os.path.basename(file_path)
             target_file_path = os.path.join(target_dir, file_name)
 
+            target_root = self._find_model_root(target_file_path, model_roots)
+            if target_root != current_root:
+                self._add_result(
+                    result, model_name, False,
+                    "Skipped - auto-organize cannot move models across category roots",
+                    reason=REASON_CATEGORY_ROOT_CHANGED, status="skipped",
+                    from_path=file_path, to_path=target_file_path,
+                )
+                result.skipped_count += 1
+                return
+
             # Auto-organize moves the file as-is, so an over-long target
             # cannot be fixed by trimming the name here — refuse with an
             # actionable message instead of letting the OS move fail
@@ -569,15 +581,9 @@ class ModelFileService:
             result.failure_count += 1
     
     def _find_model_root(self, file_path: str, model_roots: List[str]) -> Optional[str]:
-        """Find which model root the file belongs to"""
-        for root in model_roots:
-            # Normalize paths for comparison
-            normalized_root = os.path.normpath(root).replace(os.sep, '/')
-            normalized_file = os.path.normpath(file_path).replace(os.sep, '/')
+        """Return the most specific model root containing the file."""
 
-            if normalized_file.startswith(normalized_root):
-                return root
-        return None
+        return find_containing_root(file_path, model_roots)
 
     def _should_exclude_model(
         self,

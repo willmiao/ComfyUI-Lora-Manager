@@ -365,7 +365,7 @@ predate this policy.
 > **Status (2026-11, auto-organize preview):** the bulk auto-organize flow gained a dry-run
 > preview dialog (`modals.autoOrganizePreview.*`, 44 keys: the scope line, three stat cards,
 > the Moves / Skipped / Issues tabs with search and pagination, the organization-rule line,
-> and the nine skip-reason chips). It shipped as `[TODO: Translate]` in all 9 locales and is
+> and the ten skip-reason chips). It shipped as `[TODO: Translate]` in all 9 locales and is
 > now translated in the same pass (renderings in §2, "Auto-organize preview feature"). Two
 > source strings were fixed while translating: `loadingTitle` and `searchPlaceholder` used
 > U+2026 `…`, which violates R7, so `en.json` now uses ASCII `...` (the call-site fallbacks in
@@ -1426,8 +1426,9 @@ auto-organize from `settings.sections.autoOrganize` / `loras.bulkOperations.auto
 | `movesTab` ("Moves") | zh-CN 移动 · zh-TW 移動 · ja 移動 · ko 이동 · fr Déplacements · de Verschiebungen · es Movimientos · ru Перемещения · he העברות |
 | "planned move collision" (reason chip) | zh-CN 计划移动冲突 · zh-TW 計畫移動衝突 · ja 移動計画の衝突 · ko 이동 계획 충돌 · fr Collision de déplacements prévus · de Kollision geplanter Verschiebungen · es Colisión de movimientos previstos · ru Конфликт запланированных перемещений · he התנגשות בהעברות מתוכננות |
 | "outside library roots" (reason chip) | zh-CN 库根目录之外 · zh-TW 模型庫根目錄之外 · ja ライブラリルート外 · ko 라이브러리 루트 밖 · fr En dehors des racines de la bibliothèque · de Außerhalb der Bibliotheks-Stammverzeichnisse · es Fuera de las raíces de la biblioteca · ru Вне корней библиотеки · he מחוץ לשורשי הספרייה |
+| "cross-category move" (reason chip) | zh-CN 跨类别移动 · zh-TW 跨類別移動 · ja カテゴリ間の移動 · ko 카테고리 간 이동 · fr Déplacement entre catégories · de Kategorieübergreifende Verschiebung · es Movimiento entre categorías · ru Перемещение между категориями |
 
-- The nine `reasons.*` chips are **fragments, not sentences**: they sit next to the model name
+- The ten `reasons.*` chips are **fragments, not sentences**: they sit next to the model name
   in a small badge, so no locale adds a trailing period and each keeps the source's short
   phrasing (`already_organized` reuses the locale's own "organized" verb).
 - `pageStatus` keeps the source's en dash (`{from}–{to} of {total}`) but the locale's own "N of

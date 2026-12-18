@@ -4128,3 +4128,12 @@ def test_find_root_for_file_accepts_filesystem_root(tmp_path):
     assert (
         scanner._find_root_for_file(str(tmp_path / "model.safetensors")) == root
     )
+
+
+def test_find_root_for_file_prefers_the_most_specific_root(tmp_path):
+    outer = str(tmp_path / "checkpoints")
+    inner = str(tmp_path / "checkpoints" / "diffusion_models")
+    scanner = object.__new__(ModelScanner)
+    scanner.get_model_roots = lambda: [outer, inner]  # type: ignore[method-assign]
+
+    assert scanner._find_root_for_file(f"{inner}/model.safetensors") == inner

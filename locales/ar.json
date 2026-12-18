@@ -1989,6 +1989,7 @@
                 "outside_roots": "خارج المجلدات الجذرية للمكتبة",
                 "missing_metadata": "البيانات الوصفية مفقودة",
                 "path_too_long": "المسار الهدف طويل جدًا",
+                "category_root_changed": "[TODO: Translate] Cross-category move",
                 "target_exists": "الهدف موجود بالفعل",
                 "planned_collision": "تعارض في عملية النقل المخطّطة",
                 "move_failed": "فشل النقل",

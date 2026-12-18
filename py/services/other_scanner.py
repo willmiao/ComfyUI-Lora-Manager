@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from ..utils.models import OtherModelMetadata
-from ..utils.root_paths import is_same_or_child_path
+from ..utils.root_paths import find_containing_root
 from ..utils.file_utils import find_preview_file, normalize_path, calculate_autov3
 from ..utils.gguf_utils import detect_quantization
 from ..utils.metadata_manager import MetadataManager
@@ -458,28 +458,10 @@ class OtherScanner(ModelScanner):
         return None
 
     def resolve_sub_type_for_path(self, file_path: Optional[str]) -> Optional[str]:
-        """Resolve sub_type from the configured root that contains the file.
+        """Resolve sub_type from the most specific root containing the file."""
 
-        Uses the longest-prefix match so nested roots (e.g. a controlnet root
-        inside a vae root) resolve to the most specific category.
-        """
-        normalized_path = self._normalize_path_value(file_path)
-        if not normalized_path:
-            return None
-
-        best_length = 0
-        best_sub_type: Optional[str] = None
-        for root, sub_type in self._root_sub_type_map().items():
-            normalized_root = self._normalize_path_value(root)
-            if not normalized_root:
-                continue
-            if is_same_or_child_path(
-                normalized_path, normalized_root, separator="/"
-            ) and len(normalized_root) > best_length:
-                best_length = len(normalized_root)
-                best_sub_type = sub_type
-
-        return best_sub_type
+        root = find_containing_root(file_path, self._root_sub_type_map())
+        return self._resolve_sub_type(root)
 
     def adjust_metadata(self, metadata, file_path, root_path):
         """Adjust metadata during scanning to set sub_type."""

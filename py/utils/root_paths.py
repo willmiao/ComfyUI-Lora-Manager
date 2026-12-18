@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import posixpath
+from collections.abc import Iterable
 
 
 def normalize_root_identity(path: str) -> str:
@@ -52,6 +53,29 @@ def normalize_root_spelling(path: str) -> str:
         return ""
 
     return posixpath.normpath(candidate.replace("\\", "/"))
+
+
+def find_containing_root(path: str | None, roots: Iterable[str]) -> str | None:
+    """Return the most specific configured root containing ``path``."""
+
+    normalized_path = normalize_root_identity(path)
+    if not normalized_path:
+        return None
+
+    best_root: str | None = None
+    best_length = -1
+    for root in roots:
+        normalized_root = normalize_root_identity(root)
+        if not normalized_root:
+            continue
+        if (
+            is_same_or_child_path(normalized_path, normalized_root, separator="/")
+            and len(normalized_root) > best_length
+        ):
+            best_root = root
+            best_length = len(normalized_root)
+
+    return best_root
 
 
 def is_same_or_child_path(

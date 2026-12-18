@@ -1989,6 +1989,7 @@
                 "outside_roots": "라이브러리 루트 밖",
                 "missing_metadata": "메타데이터 없음",
                 "path_too_long": "대상 경로가 너무 김",
+                "category_root_changed": "카테고리 간 이동",
                 "target_exists": "대상이 이미 존재",
                 "planned_collision": "이동 계획 충돌",
                 "move_failed": "이동 실패",

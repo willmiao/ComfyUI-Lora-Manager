@@ -1989,6 +1989,7 @@
                 "outside_roots": "库根目录之外",
                 "missing_metadata": "缺少元数据",
                 "path_too_long": "目标路径过长",
+                "category_root_changed": "跨类别移动",
                 "target_exists": "目标已存在",
                 "planned_collision": "计划移动冲突",
                 "move_failed": "移动失败",
