@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayOnHover": "Lecture automatique vidéo au survol",
-            "autoplayOnHoverHelp": "Lire les aperçus vidéo uniquement lors du survol"
+            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
+            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
         },
         "cardPreview": {
             "cycleOnHover": "Faire défiler les images d'exemple au survol",

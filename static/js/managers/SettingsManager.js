@@ -1212,10 +1212,10 @@ export class SettingsManager {
         }
         this.setDownloadSkipBaseModelsPanelOpen(false);
 
-        // Set video autoplay on hover setting
-        const autoplayOnHoverCheckbox = document.getElementById('autoplayOnHover');
-        if (autoplayOnHoverCheckbox) {
-            autoplayOnHoverCheckbox.checked = state.global.settings.autoplay_on_hover || false;
+        // Set video thumbnail autoplay setting
+        const autoplayVideoPreviewsCheckbox = document.getElementById('autoplayVideoPreviews');
+        if (autoplayVideoPreviewsCheckbox) {
+            autoplayVideoPreviewsCheckbox.checked = state.global.settings.autoplay_video_previews || false;
         }
 
         // Set card preview cycling settings
@@ -5769,9 +5769,9 @@ export class SettingsManager {
         document.documentElement.style.setProperty('--card-blur-amount', `${cardBlurAmount}px`);
 
         // Apply autoplay setting to existing videos in card previews
-        const autoplayOnHover = state.global.settings.autoplay_on_hover;
+        const autoplayVideoPreviews = state.global.settings.autoplay_video_previews;
         document.querySelectorAll('.card-preview video').forEach(video => {
-            configureModelCardVideo(video, autoplayOnHover);
+            configureModelCardVideo(video, autoplayVideoPreviews);
         });
 
         // Apply display density class to grid

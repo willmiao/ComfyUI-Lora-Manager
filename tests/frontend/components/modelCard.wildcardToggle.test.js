@@ -39,7 +39,7 @@ vi.mock(STATE_MODULE, () => ({
         group_by_model: false,
         display_density: 'default',
         model_card_footer_action: 'example_images',
-        autoplay_on_hover: false,
+        autoplay_video_previews: false,
       },
     },
     pages: {

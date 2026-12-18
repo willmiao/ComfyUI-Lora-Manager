@@ -384,7 +384,7 @@ function resolveUpdateAvailability(record, baseModel, currentVersionId) {
 
 function getAutoplaySetting() {
     try {
-        return Boolean(state?.global?.settings?.autoplay_on_hover);
+        return Boolean(state?.global?.settings?.autoplay_video_previews);
     } catch (error) {
         return false;
     }
@@ -397,17 +397,17 @@ function renderMediaMarkup(version) {
     }
 
     if (isVideoPreviewUrl(version.previewUrl)) {
-        const autoplayOnHover = getAutoplaySetting();
+        const autoplayVideoPreviews = getAutoplaySetting();
         return `
             <div class="version-media">
                 <video
                     src="${escapeHtml(version.previewUrl)}"
-                    ${autoplayOnHover ? '' : 'controls'}
+                    ${autoplayVideoPreviews ? 'autoplay' : 'controls'}
                     muted
                     loop
                     playsinline
                     preload="metadata"
-                    data-autoplay-on-hover="${autoplayOnHover ? 'true' : 'false'}"
+                    data-autoplay-on-hover="${autoplayVideoPreviews ? 'false' : 'true'}"
                 ></video>
             </div>
         `;
@@ -734,8 +734,8 @@ function renderRow(version, options) {
 }
 
 function setupMediaHoverInteractions(container) {
-    const autoplayOnHover = getAutoplaySetting();
-    if (!autoplayOnHover) {
+    const autoplayVideoPreviews = getAutoplaySetting();
+    if (autoplayVideoPreviews) {
         return;
     }
     container.querySelectorAll('.version-media video').forEach(video => {

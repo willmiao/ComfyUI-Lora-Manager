@@ -36,7 +36,7 @@ vi.mock(UI_HELPERS_MODULE, () => ({
 const stateMock = {
   global: {
     settings: {
-      autoplay_on_hover: false,
+      autoplay_video_previews: false,
       version_grouping: 'any',
     },
   },

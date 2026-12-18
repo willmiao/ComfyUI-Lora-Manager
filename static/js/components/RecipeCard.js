@@ -86,7 +86,7 @@ class RecipeCard {
 
         const isDuplicatesMode = getCurrentPageState().duplicatesMode;
         card.draggable = !isDuplicatesMode;
-        const autoplayOnHover = state?.global?.settings?.autoplay_on_hover === true;
+        const autoplayVideoPreviews = state?.global?.settings?.autoplay_video_previews === true;
         const isFavorite = this.recipe.favorite === true;
 
         // Video preview logic
@@ -100,7 +100,7 @@ class RecipeCard {
             `data-src="${previewUrl}"`
         ];
 
-        if (!autoplayOnHover) {
+        if (autoplayVideoPreviews) {
             videoAttrs.push('data-autoplay="true"');
         }
 
@@ -182,7 +182,7 @@ class RecipeCard {
                 videoElement.preload = 'metadata';
                 videoElement.src = videoElement.dataset.src;
             } else {
-                configureModelCardVideo(videoElement, autoplayOnHover);
+                configureModelCardVideo(videoElement, autoplayVideoPreviews);
             }
         }
 

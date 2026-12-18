@@ -484,8 +484,8 @@
       }
     },
     "videoSettings": {
-      "autoplayOnHover": "Autoplay Videos on Hover",
-      "autoplayOnHoverHelp": "Only play video previews when hovering over them"
+      "autoplayVideoPreviews": "Autoplay Video Thumbnails",
+      "autoplayVideoPreviewsHelp": "Automatically play video thumbnails. When disabled, videos play only while hovering over them"
     },
     "cardPreview": {
       "cycleOnHover": "Cycle Example Images on Hover",

@@ -150,7 +150,7 @@ describe('RecipeCard duplicates mode media behavior', () => {
     const stateModule = await import(STATE_MODULE);
     const modelCardModule = await import(MODEL_CARD_MODULE);
     stateModule.getCurrentPageState.mockReturnValue({ duplicatesMode: true });
-    stateModule.state.global.settings = { autoplay_on_hover: true };
+    stateModule.state.global.settings = { autoplay_video_previews: true };
 
     const recipeCard = await createCard({ file_url: '/preview.mp4' });
     const video = recipeCard.element.querySelector('video');
@@ -169,9 +169,22 @@ describe('RecipeCard duplicates mode media behavior', () => {
     const recipeCard = await createCard({ file_url: '/preview.mp4' });
 
     expect(recipeCard.element.draggable).toBe(true);
+    expect(recipeCard.element.querySelector('video').hasAttribute('data-autoplay')).toBe(false);
     expect(modelCardModule.configureModelCardVideo).toHaveBeenCalledWith(
       recipeCard.element.querySelector('video'),
       false
     );
+  });
+
+  it('enables video autoplay when the setting is on', async () => {
+    const stateModule = await import(STATE_MODULE);
+    const modelCardModule = await import(MODEL_CARD_MODULE);
+    stateModule.state.global.settings = { autoplay_video_previews: true };
+
+    const recipeCard = await createCard({ file_url: '/preview.mp4' });
+    const video = recipeCard.element.querySelector('video');
+
+    expect(video.hasAttribute('data-autoplay')).toBe(true);
+    expect(modelCardModule.configureModelCardVideo).toHaveBeenCalledWith(video, true);
   });
 });

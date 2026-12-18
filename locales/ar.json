@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayOnHover": "تشغيل مقاطع الفيديو تلقائيًا عند التمرير",
-            "autoplayOnHoverHelp": "تشغيل معاينات الفيديو فقط عند تمرير المؤشر فوقها"
+            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
+            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
         },
         "cardPreview": {
             "cycleOnHover": "التبديل بين صور الأمثلة عند التمرير فوق البطاقة",

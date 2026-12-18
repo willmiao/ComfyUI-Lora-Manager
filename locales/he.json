@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayOnHover": "נגן וידאו אוטומטית בריחוף",
-            "autoplayOnHoverHelp": "נגן תצוגות מקדימות של וידאו רק בעת ריחוף מעליהן"
+            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
+            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
         },
         "cardPreview": {
             "cycleOnHover": "עבור בין תמונות דוגמה בריחוף",

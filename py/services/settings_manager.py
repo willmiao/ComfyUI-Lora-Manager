@@ -175,7 +175,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "auto_download_example_images": False,
     "blur_mature_content": True,
     "mature_blur_level": "R",
-    "autoplay_on_hover": False,
+    "autoplay_video_previews": False,
     "card_preview_cycle": True,
     "card_preview_cycle_interval": 2,
     "display_density": "default",
@@ -281,6 +281,7 @@ class SettingsManager:
         self._TEMPLATE_PLACEHOLDER_API_KEY = "your_civitai_api_key_here"
         self.settings = self._load_settings()
         self._migrate_setting_keys()
+        self._migrate_autoplay_video_previews()
         self._migrate_anima_lora_block_remap()
         self._ensure_default_settings()
         self._migrate_legacy_libraries()
@@ -1102,6 +1103,19 @@ class SettingsManager:
         if updated:
             logger.info("Migrated legacy setting keys to snake_case")
             self._save_settings()
+
+    def _migrate_autoplay_video_previews(self) -> None:
+        """Preserve playback behavior when replacing the hover-only switch."""
+        legacy_key = "autoplay_on_hover"
+        new_key = "autoplay_video_previews"
+        if legacy_key not in self.settings:
+            return
+
+        if new_key not in self.settings:
+            self.settings[new_key] = not self.settings[legacy_key]
+        del self.settings[legacy_key]
+        logger.info("Migrated video preview autoplay setting")
+        self._save_settings()
 
     def _migrate_anima_lora_block_remap(self) -> None:
         """Normalize the boolean remap switch to its three-state form."""

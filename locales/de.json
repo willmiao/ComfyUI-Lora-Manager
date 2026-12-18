@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayOnHover": "Videos bei Hover automatisch abspielen",
-            "autoplayOnHoverHelp": "Video-Vorschauen nur beim Darüberfahren mit der Maus abspielen"
+            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
+            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
         },
         "cardPreview": {
             "cycleOnHover": "Beispielbilder bei Hover durchblättern",

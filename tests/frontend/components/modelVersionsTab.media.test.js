@@ -32,7 +32,7 @@ vi.mock(UI_HELPERS_MODULE, () => ({
 const stateMock = {
   global: {
     settings: {
-      autoplay_on_hover: false,
+      autoplay_video_previews: false,
       version_grouping: 'any',
     },
   },
@@ -66,7 +66,7 @@ describe('ModelVersionsTab media rendering', () => {
         </div>
       </div>
     `;
-    stateMock.global.settings.autoplay_on_hover = false;
+    stateMock.global.settings.autoplay_video_previews = false;
     stateMock.global.settings.version_grouping = 'any';
     ({ getModelApiClient } = await import(API_FACTORY_MODULE));
     fetchModelUpdateVersions = vi.fn();
@@ -118,7 +118,45 @@ describe('ModelVersionsTab media rendering', () => {
     const videoElement = document.querySelector('.version-media video');
     expect(videoElement).toBeTruthy();
     expect(videoElement?.getAttribute('src')).toBe(previewUrl);
+    expect(videoElement?.hasAttribute('autoplay')).toBe(false);
+    expect(videoElement?.dataset.autoplayOnHover).toBe('true');
     expect(document.querySelector('.version-media img')).toBeFalsy();
+  });
+
+  it('autoplays video previews when the setting is enabled', async () => {
+    stateMock.global.settings.autoplay_video_previews = true;
+    fetchModelUpdateVersions.mockResolvedValue({
+      success: true,
+      record: {
+        shouldIgnore: false,
+        inLibraryVersionIds: [2],
+        versions: [
+          {
+            versionId: 2,
+            name: 'v1.0',
+            previewUrl: '/preview.mp4',
+            baseModel: 'SDXL',
+            sizeBytes: 1024,
+            isInLibrary: true,
+            shouldIgnore: false,
+          },
+        ],
+      },
+    });
+
+    const { initVersionsTab } = await import(MODEL_VERSIONS_MODULE);
+    const controller = initVersionsTab({
+      modalId: 'model-versions-modal',
+      modelType: 'loras',
+      modelId: 123,
+      currentVersionId: null,
+    });
+
+    await controller.load();
+
+    const videoElement = document.querySelector('.version-media video');
+    expect(videoElement?.hasAttribute('autoplay')).toBe(true);
+    expect(videoElement?.dataset.autoplayOnHover).toBe('false');
   });
 
   it('renders image preview when preview URL does not reference a video', async () => {

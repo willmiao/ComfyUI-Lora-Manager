@@ -99,8 +99,8 @@ describe('ModelCard video viewport visibility', () => {
         }
     }
 
-    async function loadOnScreen(video, autoplayOnHover = false) {
-        configureModelCardVideo(video, autoplayOnHover);
+    async function loadOnScreen(video, autoplayVideoPreviews = false) {
+        configureModelCardVideo(video, autoplayVideoPreviews);
         const observer = MockIntersectionObserver.instances.at(-1);
         observer.trigger([{ target: video, isIntersecting: true }]);
         await flushVideoQueue();
@@ -124,7 +124,7 @@ describe('ModelCard video viewport visibility', () => {
 
     it('resumes an always-playing preview when it scrolls back into view', async () => {
         const video = createVideo();
-        const observer = await loadOnScreen(video, false);
+        const observer = await loadOnScreen(video, true);
 
         setPlaying(video, true);
         observer.trigger([{ target: video, isIntersecting: false }]);
@@ -139,7 +139,7 @@ describe('ModelCard video viewport visibility', () => {
 
     it('does not resume a preview the user paused by hand', async () => {
         const video = createVideo();
-        const observer = await loadOnScreen(video, false);
+        const observer = await loadOnScreen(video, true);
 
         // Paused while visible: the observer must not treat that as its own pause.
         setPlaying(video, false);
@@ -154,8 +154,9 @@ describe('ModelCard video viewport visibility', () => {
 
     it('does not autoplay a hover-mode preview on re-entry', async () => {
         const video = createVideo();
-        const observer = await loadOnScreen(video, true);
+        const observer = await loadOnScreen(video, false);
         expect(video.dataset.autoplay).toBeUndefined();
+        expect(playSpy).not.toHaveBeenCalled();
 
         video.closest('.card-preview').dispatchEvent(new MouseEvent('mouseenter'));
         expect(playSpy).toHaveBeenCalled();

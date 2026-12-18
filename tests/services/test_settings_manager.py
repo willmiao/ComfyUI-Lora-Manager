@@ -308,6 +308,10 @@ def test_default_download_backend_is_python(manager):
     assert manager.get("aria2c_path") == ""
 
 
+def test_video_previews_do_not_autoplay_by_default(manager):
+    assert manager.get("autoplay_video_previews") is False
+
+
 def _create_manager_with_settings(
     tmp_path, monkeypatch, initial_settings, *, save_spy=None
 ):
@@ -334,6 +338,43 @@ def _create_manager_with_settings(
     mgr = SettingsManager()
     mgr.settings_file = str(fake_settings_path)
     return mgr
+
+
+@pytest.mark.parametrize(
+    ("legacy_key", "legacy_value", "expected"),
+    [
+        ("autoplay_on_hover", False, True),
+        ("autoplay_on_hover", True, False),
+        ("autoplayOnHover", False, True),
+        ("autoplayOnHover", True, False),
+    ],
+)
+def test_video_autoplay_migration_preserves_playback_behavior(
+    tmp_path, monkeypatch, legacy_key, legacy_value, expected
+):
+    saves = []
+    manager = _create_manager_with_settings(
+        tmp_path,
+        monkeypatch,
+        {legacy_key: legacy_value},
+        save_spy=lambda self: saves.append(self.settings.copy()),
+    )
+
+    assert manager.get("autoplay_video_previews") is expected
+    assert "autoplay_on_hover" not in manager.settings
+    assert "autoplayOnHover" not in manager.settings
+    assert saves[-1]["autoplay_video_previews"] is expected
+
+
+def test_video_autoplay_migration_prefers_new_setting(tmp_path, monkeypatch):
+    manager = _create_manager_with_settings(
+        tmp_path,
+        monkeypatch,
+        {"autoplay_on_hover": False, "autoplay_video_previews": False},
+    )
+
+    assert manager.get("autoplay_video_previews") is False
+    assert "autoplay_on_hover" not in manager.settings
 
 
 def _setup_storage_paths(tmp_path, monkeypatch):

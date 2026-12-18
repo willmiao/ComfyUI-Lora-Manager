@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS_BASE = Object.freeze({
     blur_mature_content: true,
     mature_blur_level: 'R',
     card_blur_amount: 8,
-    autoplay_on_hover: false,
+    autoplay_video_previews: false,
     card_preview_cycle: true,
     card_preview_cycle_interval: 2,
     display_density: 'default',

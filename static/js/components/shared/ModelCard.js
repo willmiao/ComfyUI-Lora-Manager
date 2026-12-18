@@ -668,8 +668,8 @@ export function createModelCard(model, modelType) {
         nsfwText = translate('modelCard.nsfw.rRated', {}, 'R-rated Content');
     }
 
-    // Check if autoplayOnHover is enabled for video previews
-    const autoplayOnHover = state.global?.settings?.autoplay_on_hover || false;
+    // Check if video thumbnail autoplay is enabled
+    const autoplayVideoPreviews = state.global?.settings?.autoplay_video_previews || false;
     // Preview URLs are versioned (`&v=<mtime>`), so the extension has to come
     // from the decoded `path` parameter rather than the end of the URL.
     const isVideo = isVideoPreviewUrl(previewUrl);
@@ -682,7 +682,7 @@ export function createModelCard(model, modelType) {
         `data-src="${versionedPreviewUrl}"`
     ];
 
-    if (!autoplayOnHover) {
+    if (autoplayVideoPreviews) {
         videoAttrs.push('data-autoplay="true"');
     }
 
@@ -878,10 +878,10 @@ export function createModelCard(model, modelType) {
         </div>
     `;
 
-    // Add video auto-play on hover functionality if needed
+    // Configure video autoplay or hover playback
     const videoElement = card.querySelector('video');
     if (videoElement) {
-        configureModelCardVideo(videoElement, autoplayOnHover);
+        configureModelCardVideo(videoElement, autoplayVideoPreviews);
     } else {
         // Static image previews cycle through example images on hover.
         attachCardPreviewCycler(card, model);
@@ -1080,8 +1080,8 @@ function pauseVideoOffscreen(videoElement) {
 /**
  * Resume a preview that scrolled back into view.
  *
- * Only cards in always-play mode (autoplay on hover disabled) resume on their
- * own; hover-driven playback waits for the pointer to come back. The hover
+ * Only cards in autoplay mode resume on their own; hover-driven playback waits
+ * for the pointer to come back. The hover
  * check covers a pointer that never left the card while the grid scrolled
  * under it, which would not produce another mouseenter.
  */
@@ -1171,7 +1171,7 @@ function loadVideoSource(videoElement) {
     return true;
 }
 
-export function configureModelCardVideo(videoElement, autoplayOnHover) {
+export function configureModelCardVideo(videoElement, autoplayVideoPreviews) {
     if (!videoElement) return;
 
     dequeueVideoElement(videoElement);
@@ -1208,7 +1208,7 @@ export function configureModelCardVideo(videoElement, autoplayOnHover) {
         }
     }
 
-    if (!autoplayOnHover) {
+    if (autoplayVideoPreviews) {
         videoElement.dataset.autoplay = 'true';
     } else {
         delete videoElement.dataset.autoplay;
@@ -1224,7 +1224,7 @@ export function configureModelCardVideo(videoElement, autoplayOnHover) {
         // Ignore pause errors (e.g., if not loaded yet)
     }
 
-    if (autoplayOnHover) {
+    if (!autoplayVideoPreviews) {
         const cardPreview = videoElement.closest('.card-preview');
         if (cardPreview) {
             const mouseEnter = () => {

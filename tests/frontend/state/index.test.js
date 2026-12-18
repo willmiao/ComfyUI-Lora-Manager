@@ -18,6 +18,7 @@ describe('state module', () => {
       language: 'en',
       blur_mature_content: true,
       mature_blur_level: 'R',
+      autoplay_video_previews: false,
       recipes_layout: 'grid'
     });
 
