@@ -1167,6 +1167,7 @@ The interval options keep the locale's unit notation ("2 s" in the Latin locales
 | Term | Rendering |
 |---|---|
 | Card Preview (section title) | zh-CN 卡片预览 · zh-TW 卡片預覽 · ja カードプレビュー · ko 카드 미리보기 · fr Aperçu des cartes · de Kartenvorschau · es Vista previa de tarjeta · ru Превью карточек · he תצוגה מקדימה של כרטיסים |
+| Video thumbnails (autoplay setting) | zh-CN 视频缩略图 · zh-TW 影片縮圖 · ja 動画プレビュー · ko 비디오 미리보기 · fr aperçus vidéo · de Video-Vorschauen · es vistas previas de video · ru превью видео |
 | Cycle Example Images on Hover | zh-CN 悬停时轮播示例图片 · zh-TW 滑鼠懸停時輪播範例圖片 · ja ホバー時に例画像を切り替え · ko 호버 시 예시 이미지 전환 · fr Faire défiler les images d'exemple au survol · de Beispielbilder bei Hover durchblättern · es Cambiar imágenes de ejemplo al pasar el ratón · ru Переключать примеры изображений при наведении · he עבור בין תמונות דוגמה בריחוף |
 | Cycle Interval | zh-CN 轮播间隔 · zh-TW 輪播間隔 · ja 切り替え間隔 · ko 전환 간격 · fr Intervalle de défilement · de Wechselintervall · es Intervalo de cambio · ru Интервал переключения · he מרווח החלפה |
 | interval options (fast / normal / relaxed) | zh-CN 快 / 正常 / 舒缓 · zh-TW 快 / 正常 / 舒緩 · ja 速い / 標準 / のんびり · ko 빠름 / 보통 / 느긋함 · fr Rapide / Normal / Posé · de Schnell / Normal / Gemächlich · es Rápido / Normal / Pausado · ru Быстрый / Обычный / Неспешный · he מהיר / רגיל / נינוח |

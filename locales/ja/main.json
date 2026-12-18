@@ -469,7 +469,7 @@
       "removeFromList": "リストから削除",
       "removeLora": "このノードから LoRA を削除",
       "removeLoraFromNode": "このノードから {name} を削除",
-      "samplingProgress": "[TODO: Translate] Sampling progress",
+      "samplingProgress": "サンプリング進行度",
       "saveRecipe": "レシピを保存",
       "saveRecipeWithWorkflow": "ワークフロー付きでレシピを保存",
       "stages": "ステージ",

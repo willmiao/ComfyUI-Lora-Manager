@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
-            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
+            "autoplayVideoPreviews": "動画プレビューを自動再生",
+            "autoplayVideoPreviewsHelp": "動画プレビューを自動再生します。無効の場合は、ホバー時にのみ動画を再生します"
         },
         "cardPreview": {
             "cycleOnHover": "ホバー時に例画像を切り替え",

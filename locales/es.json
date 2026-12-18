@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
-            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
+            "autoplayVideoPreviews": "Reproducir automáticamente las vistas previas de video",
+            "autoplayVideoPreviewsHelp": "Reproducir automáticamente las vistas previas de video. Si se desactiva, los videos solo se reproducen al pasar el ratón sobre ellos"
         },
         "cardPreview": {
             "cycleOnHover": "Cambiar imágenes de ejemplo al pasar el ratón",

@@ -469,7 +469,7 @@
       "removeFromList": "Aus der Liste entfernen",
       "removeLora": "LoRA von diesem Knoten entfernen",
       "removeLoraFromNode": "{name} von diesem Knoten entfernen",
-      "samplingProgress": "[TODO: Translate] Sampling progress",
+      "samplingProgress": "Sampling-Fortschritt",
       "saveRecipe": "Rezept speichern",
       "saveRecipeWithWorkflow": "Rezept mit Workflow speichern",
       "stages": "Stufen",

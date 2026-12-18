@@ -469,7 +469,7 @@
       "removeFromList": "从列表中移除",
       "removeLora": "从此节点移除 LoRA",
       "removeLoraFromNode": "从此节点移除 {name}",
-      "samplingProgress": "[TODO: Translate] Sampling progress",
+      "samplingProgress": "采样进度",
       "saveRecipe": "保存配方",
       "saveRecipeWithWorkflow": "保存配方并包含工作流",
       "stages": "阶段",

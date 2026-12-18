@@ -469,7 +469,7 @@
       "removeFromList": "목록에서 제거",
       "removeLora": "이 노드에서 LoRA 제거",
       "removeLoraFromNode": "이 노드에서 {name} 제거",
-      "samplingProgress": "[TODO: Translate] Sampling progress",
+      "samplingProgress": "샘플링 진행률",
       "saveRecipe": "레시피 저장",
       "saveRecipeWithWorkflow": "워크플로와 함께 레시피 저장",
       "stages": "스테이지",

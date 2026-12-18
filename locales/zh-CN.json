@@ -484,8 +484,8 @@
             }
         },
         "videoSettings": {
-            "autoplayVideoPreviews": "[TODO: Translate] Autoplay Video Thumbnails",
-            "autoplayVideoPreviewsHelp": "[TODO: Translate] Automatically play video thumbnails. When disabled, videos play only while hovering over them"
+            "autoplayVideoPreviews": "自动播放视频缩略图",
+            "autoplayVideoPreviewsHelp": "自动播放视频缩略图；关闭后，仅在鼠标悬停时播放视频"
         },
         "cardPreview": {
             "cycleOnHover": "悬停时轮播示例图片",

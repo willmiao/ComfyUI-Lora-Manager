@@ -469,7 +469,7 @@
       "removeFromList": "Удалить из списка",
       "removeLora": "Удалить LoRA с этого узла",
       "removeLoraFromNode": "Удалить {name} с этого узла",
-      "samplingProgress": "[TODO: Translate] Sampling progress",
+      "samplingProgress": "Прогресс сэмплирования",
       "saveRecipe": "Сохранить рецепт",
       "saveRecipeWithWorkflow": "Сохранить рецепт вместе с workflow",
       "stages": "Этапы",
