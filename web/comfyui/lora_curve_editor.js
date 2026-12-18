@@ -61,7 +61,7 @@ function numberOr(value, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-function createNumberField({
+export function createNumberField({
   labelText, value, min, max, step, onChange, ariaLabel, suffix, bindValueDrag,
 }) {
   const row = el("label", "lm-info-card__strength lm-curve-editor__field");

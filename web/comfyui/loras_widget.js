@@ -28,6 +28,7 @@ import { openLorasWidgetMenu, closeLorasWidgetMenu } from "./loras_widget_menu.j
 import { openLoraInfoCard, closeLoraInfoCardFor } from "./lora_info_card.js";
 import { hasActiveLbw } from "./lora_block_weight.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
+import { rowFollowsStages } from "./lora_stages_row.js";
 import { registerPromotedHost } from "./subgraph_host_promotion.js";
 import { applyLoraValuesToText, debounce } from "./lora_syntax_utils.js";
 import { t } from "./i18n.js";
@@ -633,6 +634,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
             e.target.closest('.lm-lora-expand-button') ||
             e.target.closest('.lm-lora-info-button') ||
             e.target.closest('.lm-lora-curve-button') ||
+            e.target.closest('.lm-lora-stages-button') ||
             e.target.closest('.lm-lora-remove-button') ||
             e.target.closest('.lm-lora-strength-stack')) {
           return;
@@ -705,7 +707,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
             lorasData[loraIndex].expanded = shouldExpand;
 
             // If collapsing, set clipStrength = strength
-            if (!shouldExpand && !rowFollowsCurve(lorasData[loraIndex].curve)) {
+            if (!shouldExpand && !rowFollowsCurve(lorasData[loraIndex].curve) && !rowFollowsStages(lorasData[loraIndex].stages)) {
               lorasData[loraIndex].clipStrength = lorasData[loraIndex].strength;
             }
 
@@ -919,12 +921,16 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
       leftSection.className = "lm-lora-entry-left";
 
       const followsCurve = rowFollowsCurve(loraData.curve);
+      const followsStages = rowFollowsStages(loraData.stages);
       // Capability lives on the node class that owns the editor. A promoted
       // copy sits on a subgraph node, so look at the node it came from.
       const capabilityClass = (widget.__lmSourceNode ?? node)?.comfyClass;
       const supportsCurve = ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(capabilityClass);
+      const supportsStages = capabilityClass === "Create Hook LoRA (LoraManager)";
       const curveActive = supportsCurve && followsCurve;
+      const stagesActive = supportsStages && followsStages;
       loraEl.classList.toggle("lm-lora-entry--curve", curveActive);
+      loraEl.classList.toggle("lm-lora-entry--stages", stagesActive);
       const openCurve = (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -937,6 +943,18 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
           initialTab: "curve",
         });
       };
+      const openStages = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        previewTooltip.hide();
+        openLoraInfoCard({
+          node,
+          widget,
+          loraName: name,
+          anchorElement: event.currentTarget,
+          initialTab: "stages",
+        });
+      };
       const infoButton = document.createElement("button");
       infoButton.type = "button";
       infoButton.className = "lm-lora-info-button";
@@ -947,6 +965,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
       const infoCues = [
         hasActiveLbw(loraData.lbw) ? t("widget.infoCueBlockWeights", "block weights enabled") : "",
         supportsCurve && followsCurve ? t("widget.infoCueStrengthCurve", "strength curve enabled") : "",
+        supportsStages && followsStages ? t("widget.infoCueStageSchedule", "stage schedule enabled") : "",
       ].filter(Boolean);
       infoButton.title = infoCues.length
         ? t("widget.loraInfoWithCues", "LoRA info ({cues}): {name}", { cues: infoCues.join(", "), name: displayName })
@@ -973,6 +992,18 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         curveButton.addEventListener("pointerdown", (event) => event.stopPropagation());
         curveButton.addEventListener("click", openCurve);
       }
+      let stagesButton = null;
+      if (supportsStages && rowControls.curveButton) {
+        stagesButton = document.createElement("button");
+        stagesButton.type = "button";
+        stagesButton.className = "lm-lora-curve-button lm-lora-stages-button";
+        stagesButton.classList.toggle("is-active", stagesActive);
+        stagesButton.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h5v-5h5V8h5"/></svg>`;
+        stagesButton.title = stagesActive ? t("widget.editStageScheduleEnabled", "Edit stage schedule (enabled)") : t("widget.editStageSchedule", "Edit stage schedule");
+        stagesButton.setAttribute("aria-label", t("widget.editStageScheduleNamed", "Edit stage schedule: {name}", { name: displayName }));
+        stagesButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+        stagesButton.addEventListener("click", openStages);
+      }
 
       if (dragHandleOrLockButton) {
         leftSection.appendChild(dragHandleOrLockButton); // Drag handle or lock button first
@@ -986,6 +1017,7 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
       }
       leftSection.appendChild(nameArea);
       if (curveButton) leftSection.appendChild(curveButton);
+      if (stagesButton) leftSection.appendChild(stagesButton);
       leftSection.appendChild(infoButton);
 
       const strengthStack = document.createElement("div");
@@ -999,21 +1031,27 @@ export function addLorasWidget(node, name, opts, callback, hostBridge = null) {
         modelLabel.title = t("widget.modelStrength", "Model strength: {name}", { name: displayName });
         modelStrengthRow.appendChild(modelLabel);
       }
-      if (curveActive) {
-        // The curve owns the strength, so the stepper is switched off rather
+      if (curveActive || stagesActive) {
+        // The schedule owns the strength, so the stepper is switched off rather
         // than hidden: a disabled control keeps its place and says "unavailable"
         // to assistive tech, where a hidden one just leaves a gap.
         for (const arrow of [leftArrow, rightArrow].filter(Boolean)) {
           arrow.disabled = true;
-          arrow.title = t("widget.modelStrengthFollowsCurve", "Model strength follows the curve");
+          arrow.title = stagesActive
+            ? t("widget.stagesStrengthFollows", "Model strength follows the stage schedule")
+            : t("widget.modelStrengthFollowsCurve", "Model strength follows the curve");
         }
         strengthEl.hidden = true;
-        const curveStatus = document.createElement("span");
-        curveStatus.className = "lm-lora-curve-status";
-        curveStatus.textContent = t("widget.curve", "Curve");
-        curveStatus.title = t("widget.curveStrengthHelp", "Model strength is controlled by the curve. Disable the curve to restore the saved static strength.");
-        curveStatus.setAttribute("aria-label", t("widget.curveStrengthAria", "Model strength follows a curve: {name}", { name: displayName }));
-        strengthControl.insertBefore(curveStatus, strengthEl);
+        const scheduleStatus = document.createElement("span");
+        scheduleStatus.className = "lm-lora-curve-status";
+        scheduleStatus.textContent = stagesActive ? t("widget.stages", "Stages") : t("widget.curve", "Curve");
+        scheduleStatus.title = stagesActive
+          ? t("widget.stagesStrengthHelp", "Model strength is controlled by the stage schedule. Disable the stages to restore the saved static strength.")
+          : t("widget.curveStrengthHelp", "Model strength is controlled by the curve. Disable the curve to restore the saved static strength.");
+        scheduleStatus.setAttribute("aria-label", stagesActive
+          ? t("widget.stagesStrengthAria", "Model strength follows a stage schedule: {name}", { name: displayName })
+          : t("widget.curveStrengthAria", "Model strength follows a curve: {name}", { name: displayName }));
+        strengthControl.insertBefore(scheduleStatus, strengthEl);
       }
       modelStrengthRow.appendChild(strengthControl);
       strengthStack.appendChild(modelStrengthRow);

@@ -1053,4 +1053,59 @@ describe('LoRA info card capability tabs', () => {
     expect(card.supportsCurve()).toBe(true);
     expect(card.supportsBlockWeights()).toBe(true);
   });
+
+  it('drags the selected stage strength through the hook info card', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const widget = makeWidget({
+      stages: { enabled: true, points: [[0, 0.0], [0.5, 1.0]] },
+    });
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Create Hook LoRA (LoraManager)' },
+      widget,
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    });
+    card.open();
+    await card.loadDetails();
+    card.setActiveTab('stages');
+    const strengthRow = [...card.tabContent.querySelectorAll('.lm-curve-editor__field')]
+      .find((row) => row.querySelector('.lm-curve-editor__field-label')?.textContent === 'Strength');
+
+    strengthRow.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, button: 0, clientX: 100, pointerId: 51,
+    }));
+    strengthRow.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, clientX: 150, pointerId: 51,
+    }));
+    expect(widget.value[0].stages.points[0][1]).toBe(0.05);
+    strengthRow.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, clientX: 150, pointerId: 51,
+    }));
+    expect(widget.callback).toHaveBeenCalled();
+    card.close();
+  });
+
+  it('shows a stage tab and no curve tab for the native hook node', async () => {
+    const { LoraInfoCard } = await import(INFO_CARD_MODULE);
+    const card = new LoraInfoCard({
+      node: { id: 1, comfyClass: 'Create Hook LoRA (LoraManager)' },
+      widget: makeWidget({
+        stages: { enabled: true, points: [[0, 0.0], [0.5, 1.0]] },
+      }),
+      loraName: 'astral',
+      anchorElement: makeAnchor(),
+    });
+
+    expect(card.supportsStages()).toBe(true);
+    expect(card.supportsCurve()).toBe(false);
+    card.open();
+    await card.loadDetails();
+    expect(card.tabButtons.stages).toBeDefined();
+    expect(card.tabButtons.curve).toBeUndefined();
+
+    card.setActiveTab('stages');
+    expect(card.tabContent.querySelectorAll('.lm-curve-editor__field')).toHaveLength(2);
+    expect(card.tabContent.querySelector('.lm-stage-editor__preview')).not.toBeNull();
+    card.close();
+  });
 });

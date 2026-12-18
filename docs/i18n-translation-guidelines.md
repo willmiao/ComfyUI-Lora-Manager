@@ -509,6 +509,18 @@ predate this policy.
 > verschobene Modelle werden als {type} eingestuft. · Los modelos movidos a esta raíz se
 > clasifican como {type}. · Модели, перемещённые в эту корневую папку, классифицируются как {type}.
 
+> **Status (2026-12, ComfyUI hook stage schedules):** Create Hook LoRA's native stage-schedule
+> editor added 38 keys across `stage.*` (20), `infoCard.stages.*` / `infoCard.tabStages` (9), and
+> the `widget.*Stage*` / `widget.stages*` group (9) in the ComfyUI widget catalogs. All eight
+> non-English catalogs (de, es, fr, ja, ko, ru, zh-CN, zh-TW) are translated. **Stage** is
+> 阶段 · 階段 · ステージ · 스테이지 · étape · Stufe · etapa · этап; **stage schedule** is
+> 阶段调度 · 階段排程 · ステージスケジュール · 스테이지 스케줄 · planification des étapes ·
+> Stufenplan · programación de etapas · план этапов. The warning's "the Loader" uses each
+> locale's existing LoRA node noun (LoRA 加载器 · LoRA 載入器 · LoRA ローダー · LoRA 불러오기 ·
+> Chargeur LoRA · LoRA-Loader · Cargador de LoRA · Загрузчик LoRA). No `[TODO: Translate]`
+> placeholder remains in these keys; unrelated pre-existing placeholders such as
+> `widget.samplingProgress` are unchanged.
+
 ---
 
 ## 1. Hard rules (do not violate)
