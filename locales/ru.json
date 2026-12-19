@@ -412,7 +412,7 @@
             "videoSettings": "Настройки видео",
             "cardPreview": "Превью карточек",
             "layoutSettings": "Настройки макета",
-            "sorting": "[TODO: Translate] Sorting",
+            "sorting": "Сортировка",
             "licenseIcons": "Значки лицензии",
             "misc": "Разное",
             "backup": "Резервные копии",
@@ -778,9 +778,9 @@
             "notWritable": "Путь недоступен для записи"
         },
         "tagSortOrder": {
-            "title": "[TODO: Translate] Custom Tag Order",
-            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
-            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+            "title": "Пользовательский порядок тегов",
+            "description": "Задайте порядок, используемый при сортировке по пользовательскому порядку тегов. Разделяйте теги запятыми или новыми строками. Модели без совпадающего тега отображаются в конце. Это не влияет на папки загрузки или организации.",
+            "placeholder": "excellent, good, average, needs_review, untested"
         },
         "priorityTags": {
             "title": "Приоритетные теги",
@@ -1053,9 +1053,9 @@
                 "usage": "Число использований",
                 "usageDesc": "Больше",
                 "usageAsc": "Меньше",
-                "tagOrder": "[TODO: Translate] Custom Tag Order",
-                "tagOrderAsc": "[TODO: Translate] Configured order",
-                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
+                "tagOrder": "Пользовательский порядок тегов",
+                "tagOrderAsc": "Настроенный порядок",
+                "tagOrderDesc": "Обратный настроенный порядок",
                 "versionsCount": "Локальные версии",
                 "versionsCountDesc": "Сначала больше версий",
                 "versionsCountAsc": "Сначала меньше версий",

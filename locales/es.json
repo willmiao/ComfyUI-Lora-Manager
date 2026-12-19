@@ -412,7 +412,7 @@
             "videoSettings": "Configuración de video",
             "cardPreview": "Vista previa de tarjeta",
             "layoutSettings": "Configuración de diseño",
-            "sorting": "[TODO: Translate] Sorting",
+            "sorting": "Ordenación",
             "licenseIcons": "Iconos de licencia",
             "misc": "Varios",
             "backup": "Copias de seguridad",
@@ -778,9 +778,9 @@
             "notWritable": "La ruta no es escribible"
         },
         "tagSortOrder": {
-            "title": "[TODO: Translate] Custom Tag Order",
-            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
-            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+            "title": "Orden personalizado de etiquetas",
+            "description": "Define el orden utilizado por la ordenación Orden personalizado de etiquetas. Separa las etiquetas con comas o saltos de línea. Los modelos sin una etiqueta coincidente aparecen al final. Esto no afecta a las carpetas de descarga ni de organización.",
+            "placeholder": "excellent, good, average, needs_review, untested"
         },
         "priorityTags": {
             "title": "Etiquetas prioritarias",
@@ -1053,9 +1053,9 @@
                 "usage": "Número de usos",
                 "usageDesc": "Más",
                 "usageAsc": "Menos",
-                "tagOrder": "[TODO: Translate] Custom Tag Order",
-                "tagOrderAsc": "[TODO: Translate] Configured order",
-                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
+                "tagOrder": "Orden personalizado de etiquetas",
+                "tagOrderAsc": "Orden configurado",
+                "tagOrderDesc": "Orden configurado inverso",
                 "versionsCount": "Versiones locales",
                 "versionsCountDesc": "Más versiones primero",
                 "versionsCountAsc": "Menos versiones primero",

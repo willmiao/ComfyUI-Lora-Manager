@@ -412,7 +412,7 @@
             "videoSettings": "비디오 설정",
             "cardPreview": "카드 미리보기",
             "layoutSettings": "레이아웃 설정",
-            "sorting": "[TODO: Translate] Sorting",
+            "sorting": "정렬",
             "licenseIcons": "라이선스 아이콘",
             "misc": "기타",
             "backup": "백업",
@@ -778,9 +778,9 @@
             "notWritable": "경로에 쓸 수 없습니다"
         },
         "tagSortOrder": {
-            "title": "[TODO: Translate] Custom Tag Order",
-            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
-            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+            "title": "사용자 지정 태그 순서",
+            "description": "사용자 지정 태그 순서 정렬에 사용할 순서를 설정합니다. 태그를 쉼표나 줄 바꿈으로 구분하세요. 일치하는 태그가 없는 모델은 마지막에 표시됩니다. 이 설정은 다운로드 또는 정리 폴더에 영향을 주지 않습니다.",
+            "placeholder": "excellent, good, average, needs_review, untested"
         },
         "priorityTags": {
             "title": "우선순위 태그",
@@ -1053,9 +1053,9 @@
                 "usage": "사용 횟수",
                 "usageDesc": "많은 순",
                 "usageAsc": "적은 순",
-                "tagOrder": "[TODO: Translate] Custom Tag Order",
-                "tagOrderAsc": "[TODO: Translate] Configured order",
-                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
+                "tagOrder": "사용자 지정 태그 순서",
+                "tagOrderAsc": "설정된 순서",
+                "tagOrderDesc": "설정된 역순",
                 "versionsCount": "로컬 버전 수",
                 "versionsCountDesc": "버전 수 많은 순",
                 "versionsCountAsc": "버전 수 적은 순",

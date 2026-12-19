@@ -412,7 +412,7 @@
             "videoSettings": "Paramètres vidéo",
             "cardPreview": "Aperçu des cartes",
             "layoutSettings": "Paramètres d'affichage",
-            "sorting": "[TODO: Translate] Sorting",
+            "sorting": "Tri",
             "licenseIcons": "Icônes de licence",
             "misc": "Divers",
             "backup": "Sauvegardes",
@@ -778,9 +778,9 @@
             "notWritable": "Le chemin n’est pas accessible en écriture"
         },
         "tagSortOrder": {
-            "title": "[TODO: Translate] Custom Tag Order",
-            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
-            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+            "title": "Ordre personnalisé des tags",
+            "description": "Définissez l’ordre utilisé par le tri Ordre personnalisé des tags. Séparez les tags par des virgules ou des sauts de ligne. Les modèles sans tag correspondant apparaissent en dernier. Ce paramètre n’affecte pas les dossiers de téléchargement ou d’organisation.",
+            "placeholder": "excellent, good, average, needs_review, untested"
         },
         "priorityTags": {
             "title": "Tags prioritaires",
@@ -1053,9 +1053,9 @@
                 "usage": "Nombre d'utilisations",
                 "usageDesc": "Plus",
                 "usageAsc": "Moins",
-                "tagOrder": "[TODO: Translate] Custom Tag Order",
-                "tagOrderAsc": "[TODO: Translate] Configured order",
-                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
+                "tagOrder": "Ordre personnalisé des tags",
+                "tagOrderAsc": "Ordre configuré",
+                "tagOrderDesc": "Ordre configuré inverse",
                 "versionsCount": "Versions locales",
                 "versionsCountDesc": "Plus de versions d'abord",
                 "versionsCountAsc": "Moins de versions d'abord",
