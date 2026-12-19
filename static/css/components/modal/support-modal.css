@@ -19,6 +19,7 @@
 .support-right {
     flex: 1;
     min-width: 0;
+    position: relative;
     border-left: 1px solid var(--lora-border);
     padding-left: var(--space-4);
 }
@@ -266,7 +267,10 @@
 
 /* Supporters Section Styles */
 .supporters-section {
-    height: 100%;
+    position: absolute;
+    inset: 0 0 0 var(--space-4);
+    height: auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
 }
@@ -374,6 +378,7 @@
 /* All Supporters - Elegant Text Flow */
 .all-supporters-group {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     position: relative; /* Base for masks */
@@ -410,7 +415,9 @@
     flex-wrap: wrap;
     align-items: baseline;
     line-height: 2.2;
-    max-height: 550px;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
     overflow-y: auto;
     padding: var(--space-2) 0 40px 0; /* Extra padding at bottom for final visibility */
     color: var(--text-color);
@@ -468,13 +475,20 @@
     }
     
     .support-right {
+        position: static;
         border-left: none;
         border-top: 1px solid var(--lora-border);
         padding-left: 0;
         padding-top: var(--space-3);
     }
+
+    .supporters-section {
+        position: static;
+        height: 100%;
+    }
     
     .supporters-all-list {
+        flex: none;
         max-height: 200px;
     }
     
