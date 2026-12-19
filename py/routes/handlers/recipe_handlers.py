@@ -2859,7 +2859,7 @@ class RecipeManagementHandler:
             model_name (str): Filename of the parent model
             model_type (str): Page type (``"loras"``, ``"checkpoints"``, etc.)
             local_image_path (str, optional): Local filesystem path to read
-                the image bytes for the recipe preview
+                original generation metadata and image bytes for the recipe
         """
         try:
             await self._ensure_dependencies_ready()
@@ -2884,6 +2884,34 @@ class RecipeManagementHandler:
             inner_meta = image_data.get("meta") or {}
             parsed_input = {**image_data, **inner_meta}
             parsed_input.pop("meta", None)
+            local_image_path = data.get("local_image_path")
+            if local_image_path and local_image_path.startswith("/example_images_static/"):
+                from ...utils.example_images_paths import get_model_folder
+
+                model_folder = get_model_folder(model_hash)
+                if model_folder:
+                    folder_path = os.path.abspath(model_folder)
+                    candidate = os.path.abspath(
+                        os.path.join(folder_path, os.path.basename(local_image_path))
+                    )
+                    if (
+                        os.path.commonpath([folder_path, candidate]) == folder_path
+                        and os.path.isfile(candidate)
+                    ):
+                        local_image_path = candidate
+
+            # Custom-example caching keeps only a simplified parameter subset.
+            # Reparse the local original so prompts and model resources survive.
+            parser = None
+            if local_image_path and os.path.exists(local_image_path):
+                embedded_metadata = ExifUtils.extract_image_metadata(local_image_path)
+                if embedded_metadata:
+                    embedded_parser = self._analysis_service._recipe_parser_factory.create_parser(
+                        embedded_metadata
+                    )
+                    if embedded_parser:
+                        parsed_input = embedded_metadata
+                        parser = embedded_parser
 
             # Build the shared local hash cache so the parser can skip CivitAI
             # API calls for models that exist on disk.
@@ -2924,7 +2952,7 @@ class RecipeManagementHandler:
                     except Exception:
                         pass
 
-            parser = self._analysis_service._recipe_parser_factory.create_parser(
+            parser = parser or self._analysis_service._recipe_parser_factory.create_parser(
                 parsed_input
             )
             if not parser:
@@ -3061,7 +3089,6 @@ class RecipeManagementHandler:
 
             image_bytes: bytes | None = None
             extension: str | None = None
-            local_image_path = data.get("local_image_path")
             if local_image_path and os.path.exists(local_image_path):
                 with open(local_image_path, "rb") as f:
                     image_bytes = f.read()

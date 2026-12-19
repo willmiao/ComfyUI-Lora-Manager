@@ -1777,6 +1777,133 @@ async def _post_create_from_example(
     )
 
 
+async def test_create_from_example_prefers_original_custom_image_metadata(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """The browser's static example URL resolves to the original local file."""
+    model_hash = "167dcf1f3967952106117e0d47c0a1f48758b22b7fe234cb2eb80e78c1b26c9d"
+    example_path = tmp_path / "custom_example.jpg"
+    example_path.write_bytes(b"original image")
+    raw_metadata = (
+        "positive prompt\nNegative prompt: negative text\n"
+        "Steps: 10, Sampler: euler, CFG scale: 1, Seed: 909001528, "
+        'Civitai resources: [{"type":"checkpoint","modelVersionId":3072332}]'
+    )
+    raw_calls: list[str] = []
+    cached_parser = _SpyCivitaiParser(
+        {"loras": [], "gen_params": {"prompt": "cached prompt"}}
+    )
+
+    class RawParser:
+        async def parse_metadata(self, raw, recipe_scanner=None):
+            raw_calls.append(raw)
+            return {
+                "base_model": "Krea 2 Turbo",
+                "loras": [{"file_name": "Anime in real", "hash": "original-lora"}],
+                "gen_params": {
+                    "prompt": "positive prompt",
+                    "negative_prompt": "negative text",
+                },
+                "model": {
+                    "type": "checkpoint",
+                    "id": 3072332,
+                    "name": "Krea 2 Turbo",
+                },
+            }
+
+    class Factory:
+        def create_parser(self, raw):
+            if isinstance(raw, str):
+                return RawParser()
+            return cached_parser
+
+    class MockExifUtils:
+        @staticmethod
+        def extract_image_metadata(path):
+            assert path == str(example_path)
+            return raw_metadata
+
+    monkeypatch.setattr(recipe_handlers, "ExifUtils", MockExifUtils)
+    monkeypatch.setattr(
+        "py.utils.example_images_paths.get_model_folder",
+        lambda hash_value: str(tmp_path) if hash_value == model_hash else "",
+    )
+
+    async with recipe_harness(monkeypatch, tmp_path) as harness:
+        harness.analysis._recipe_parser_factory = Factory()
+        harness.scanner.local_hash_cache = {}
+
+        response = await harness.client.post(
+            "/api/lm/recipes/create-from-example",
+            json={
+                "image_data": {
+                    "url": "",
+                    "meta": {
+                        "prompt": "cached prompt",
+                        "negative_prompt": "cached negative prompt",
+                    },
+                },
+                "model_hash": model_hash,
+                "model_name": "parent.safetensors",
+                "model_type": "loras",
+                "local_image_path": (
+                    f"/example_images_static/{model_hash}/custom_example.jpg"
+                ),
+            },
+        )
+        payload = await response.json()
+
+        assert response.status == 200, payload
+        assert raw_calls == [raw_metadata]
+        assert cached_parser.received_cache is None
+        saved = harness.persistence.save_calls[0]["metadata"]
+        assert saved["gen_params"]["negative_prompt"] == "negative text"
+        assert saved["checkpoint"]["name"] == "Krea 2 Turbo"
+        assert saved["loras"] == [
+            {"file_name": "Anime in real", "hash": "original-lora"}
+        ]
+
+
+async def test_create_from_example_falls_back_to_cache_without_embedded_metadata(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Downloaded CivitAI previews without embedded metadata keep the cached path."""
+    example_path = tmp_path / "image_0.webp"
+    example_path.write_bytes(b"optimized preview")
+    parser = _SpyCivitaiParser(
+        {"loras": [], "gen_params": {"prompt": "cached prompt"}}
+    )
+
+    class MockExifUtils:
+        @staticmethod
+        def extract_image_metadata(path):
+            assert path == str(example_path)
+            return None
+
+    monkeypatch.setattr(recipe_handlers, "ExifUtils", MockExifUtils)
+
+    async with recipe_harness(monkeypatch, tmp_path) as harness:
+        harness.analysis._recipe_parser_factory = _SpyFactory(parser)
+        harness.scanner.local_hash_cache = {}
+
+        response = await harness.client.post(
+            "/api/lm/recipes/create-from-example",
+            json={
+                "image_data": {"url": "", "meta": {"prompt": "cached prompt"}},
+                "model_hash": "f1234",
+                "model_name": "parent.safetensors",
+                "model_type": "loras",
+                "local_image_path": str(example_path),
+            },
+        )
+        payload = await response.json()
+
+        assert response.status == 200, payload
+        assert parser.received_cache is harness.scanner.local_hash_cache
+        saved = harness.persistence.save_calls[0]["metadata"]
+        assert saved["gen_params"]["prompt"] == "cached prompt"
+
+
 async def test_create_from_example_resolves_parent_item_by_sha256_key(
     monkeypatch, tmp_path: Path
 ) -> None:
