@@ -19,8 +19,13 @@ image is missing and can apply the fixes that do not require guessing:
   ``--search-root``; ``--apply`` copies it next to the JSON and points
   ``file_path`` at the copy.
 
-It never deletes anything and never touches model files. A running ComfyUI
-picks up the repaired paths after the Recipes cache is refreshed.
+Recipes whose image cannot be found anywhere are left untouched by default.
+``--remove-missing`` moves their ``.recipe.json`` files into a backup folder
+outside the recipes directory so LoRA Manager stops listing them; the backup
+folder can be deleted once you are sure.
+
+It never deletes recipe JSONs or model files. A running ComfyUI picks up the
+repaired paths after the Recipes cache is refreshed.
 
 Usage::
 
@@ -38,6 +43,11 @@ Usage::
     # Save a report to send with a support request
     python scripts/repair_recipe_images.py --json-report recipe_images.json
 
+    # After repairing what can be repaired, move recipe JSONs whose image is
+    # still missing out of the recipes folder (a backup folder is created next
+    # to it by default; pass --backup-dir to choose another location)
+    python scripts/repair_recipe_images.py --apply --remove-missing
+
 Exit code is ``0`` when nothing is left to fix and ``1`` when unresolved
 problems remain (or ``--apply`` failed for an item).
 """
@@ -53,6 +63,7 @@ import stat
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -103,6 +114,8 @@ class Finding:
     source_path: str = ""
     new_file_path: str = ""
     applied: bool = False
+    removed: bool = False
+    removed_to: str = ""
     error: str = ""
 
 
@@ -504,6 +517,68 @@ def apply_finding(finding: Finding) -> bool:
     return True
 
 
+def default_backup_dir(recipes_dir: str) -> str:
+    """Return a timestamped backup folder beside the recipes directory."""
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    return f"{os.path.normpath(recipes_dir)}_removed_missing_images_{stamp}"
+
+
+def validate_backup_dir(recipes_dir: str, backup_dir: str) -> None:
+    """Refuse a backup directory LoRA Manager would still scan."""
+
+    recipes_key = os.path.normcase(os.path.abspath(recipes_dir))
+    backup_key = os.path.normcase(os.path.abspath(backup_dir))
+    try:
+        common = os.path.commonpath([recipes_key, backup_key])
+    except ValueError:
+        # Windows: different drives have no common root, so it is outside.
+        return
+    if common == recipes_key:
+        raise ValueError(
+            "Backup directory must be outside the recipes directory: "
+            f"{backup_dir}"
+        )
+
+
+def remove_missing_recipes(
+    findings: Sequence[Finding],
+    recipes_dir: str,
+    backup_dir: str,
+) -> tuple[int, int]:
+    """Move recipe JSONs whose image is missing into *backup_dir*.
+
+    Returns ``(moved, failed)``. Relative folder placement under the recipes
+    directory is preserved so a removed recipe JSON stays easy to identify.
+    """
+
+    moved = 0
+    failed = 0
+    for finding in findings:
+        if finding.status != "missing":
+            continue
+        try:
+            relative_path = os.path.relpath(finding.json_path, recipes_dir)
+            target_path = os.path.normpath(
+                os.path.join(backup_dir, relative_path)
+            )
+            if os.path.exists(target_path):
+                raise FileExistsError(
+                    f"backup target already exists: {target_path}"
+                )
+            os.makedirs(os.path.dirname(target_path), exist_ok=True)
+            shutil.move(str(finding.json_path), target_path)
+        except Exception as exc:
+            finding.error = str(exc)
+            failed += 1
+            continue
+
+        finding.removed = True
+        finding.removed_to = os.path.abspath(target_path)
+        moved += 1
+    return moved, failed
+
+
 # ── reporting ────────────────────────────────────────────────────────────────
 
 
@@ -523,7 +598,13 @@ def print_findings(findings: Sequence[Finding]) -> None:
         if finding.status == "ok":
             continue
 
-        if finding.status == "fix_sibling":
+        if finding.removed:
+            logger.info(
+                "[REMOVED] %s\n    moved to: %s",
+                finding.json_path,
+                finding.removed_to,
+            )
+        elif finding.status == "fix_sibling":
             action = "fixed" if finding.applied else "would fix"
             logger.info(
                 "[SIBLING] %s\n    stored: %s\n    %s -> %s",
@@ -613,6 +694,8 @@ def write_json_report(
                 "candidates": [str(c) for c in finding.candidates],
                 "new_file_path": finding.new_file_path,
                 "applied": finding.applied,
+                "removed": finding.removed,
+                "removed_to": finding.removed_to,
                 "source_path": finding.source_path,
                 "error": finding.error,
             }
@@ -640,6 +723,18 @@ def prompt_user(count: int) -> bool:
     return answer in ("y", "yes")
 
 
+def prompt_remove_missing(count: int, backup_dir: str) -> bool:
+    try:
+        answer = input(
+            f"\nMove {count} recipe JSON(s) with missing images to "
+            f"{backup_dir}? [y/N] "
+        ).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return answer in ("y", "yes")
+
+
 # ── main ─────────────────────────────────────────────────────────────────────
 
 
@@ -656,6 +751,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "  python scripts/repair_recipe_images.py --apply\n"
             "  python scripts/repair_recipe_images.py --apply --yes\n"
             "  python scripts/repair_recipe_images.py --search-root \"D:\\\\Recipes\" --apply\n"
+            "  python scripts/repair_recipe_images.py --apply --remove-missing\n"
         ),
     )
     parser.add_argument(
@@ -683,7 +779,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--yes", "-y",
         action="store_true",
-        help="Skip confirmation prompt (implies --apply)",
+        help="Skip confirmation prompts (implies --apply)",
+    )
+    parser.add_argument(
+        "--remove-missing",
+        action="store_true",
+        help=(
+            "Move recipe JSON files whose preview image could not be found "
+            "anywhere to a backup folder outside the recipes directory, so "
+            "LoRA Manager stops listing them"
+        ),
+    )
+    parser.add_argument(
+        "--backup-dir",
+        metavar="DIR",
+        help=(
+            "Where --remove-missing puts the recipe JSON files. Defaults to "
+            "a timestamped folder beside the recipes directory. Must be "
+            "outside the recipes directory."
+        ),
     )
     parser.add_argument(
         "--json-report",
@@ -699,6 +813,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
+    if args.backup_dir and not args.remove_missing:
+        parser.error("--backup-dir requires --remove-missing")
 
     settings_path = resolve_settings_path()
     settings = _load_json(settings_path)
@@ -758,54 +874,104 @@ def main(argv: Sequence[str] | None = None) -> int:
     logger.info("")
     print_findings(findings)
 
-    apply = args.apply or args.yes
-    if not apply:
+    apply_repairs = args.apply or args.yes
+    if apply_repairs:
+        if not fixable:
+            logger.info("")
+            logger.info("No path mismatches or relocated images to repair.")
+        elif not args.yes and not prompt_user(len(fixable)):
+            logger.info("Aborted.")
+            return 0
+        else:
+            logger.info("")
+            logger.info("Applying fixes...")
+            fixed = 0
+            failed = 0
+            for finding in fixable:
+                if apply_finding(finding):
+                    fixed += 1
+                else:
+                    failed += 1
+            if fixed or failed:
+                logger.info("")
+                print_findings(
+                    [finding for finding in fixable if finding.applied]
+                )
+            logger.info("")
+            logger.info("Repaired %d recipe(s), %d failed.", fixed, failed)
+            if failed:
+                logger.info("")
+                print_findings(
+                    [finding for finding in fixable if not finding.applied]
+                )
+            if fixed:
+                logger.info(
+                    "Refresh the Recipes cache in LoRA Manager (or restart "
+                    "ComfyUI) to pick up the repaired paths."
+                )
+    elif fixable:
+        logger.info("")
+        logger.info(
+            "Run with --apply to repair %d recipe(s) automatically.",
+            len(fixable),
+        )
+
+    if args.remove_missing:
+        missing_findings = [
+            finding
+            for finding in findings
+            if finding.status == "missing" and not finding.removed
+        ]
+        backup_dir = (
+            _expand_path(args.backup_dir)
+            if args.backup_dir
+            else default_backup_dir(recipes_dir)
+        )
+        try:
+            validate_backup_dir(recipes_dir, backup_dir)
+        except ValueError as exc:
+            logger.error("%s", exc)
+            return 1
+
+        if not missing_findings:
+            logger.info("")
+            logger.info("No recipe JSONs with a missing preview image to remove.")
+        elif args.yes or prompt_remove_missing(
+            len(missing_findings), backup_dir
+        ):
+            moved, failed = remove_missing_recipes(
+                missing_findings, recipes_dir, backup_dir
+            )
+            logger.info("")
+            logger.info(
+                "Moved %d recipe JSON(s) to %s (%d failed).",
+                moved,
+                backup_dir,
+                failed,
+            )
+            if failed:
+                print_findings(
+                    [finding for finding in missing_findings if not finding.removed]
+                )
+            if moved:
+                logger.info(
+                    "Refresh the Recipes cache in LoRA Manager (or restart "
+                    "ComfyUI) to drop the removed recipes from the UI. "
+                    "Delete the backup folder once you are sure."
+                )
+        else:
+            logger.info("")
+            logger.info("Skipped removing recipe JSONs with missing images.")
+
+    if not apply_repairs and not args.remove_missing:
         logger.info("")
         logger.info("[Dry-run mode] No files were modified.")
-        if fixable:
-            logger.info(
-                "Run with --apply to repair %d recipe(s) automatically.",
-                len(fixable),
-            )
         if unresolved:
             logger.info(
                 "%d recipe(s) need manual action: restore the image, "
-                "re-import from source, or delete the recipe.",
+                "re-import from source, or delete the recipe. Recipes with "
+                "a missing image can be moved out with --remove-missing.",
                 len(unresolved),
-            )
-    else:
-        if not args.yes and not prompt_user(len(fixable)):
-            logger.info("Aborted.")
-            return 0
-        logger.info("")
-        logger.info("Applying fixes...")
-        fixed = 0
-        failed = 0
-        for finding in fixable:
-            if apply_finding(finding):
-                fixed += 1
-            else:
-                failed += 1
-        if fixed or failed:
-            logger.info("")
-            print_findings(
-                [finding for finding in fixable if finding.applied]
-            )
-        logger.info("")
-        logger.info("Repaired %d recipe(s), %d failed.", fixed, failed)
-        if failed:
-            logger.info("")
-            print_findings(
-                [
-                    finding
-                    for finding in fixable
-                    if not finding.applied
-                ]
-            )
-        if fixed:
-            logger.info(
-                "Refresh the Recipes cache in LoRA Manager (or restart "
-                "ComfyUI) to pick up the repaired paths."
             )
 
     if args.json_report:
@@ -820,7 +986,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     remaining = [
         finding
         for finding in findings
-        if finding.status in UNRESOLVED
+        if (finding.status in UNRESOLVED and not finding.removed)
         or (finding.status in FIXABLE and not finding.applied)
     ]
     if remaining:

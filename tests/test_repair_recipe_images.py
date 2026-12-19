@@ -127,3 +127,43 @@ def test_ambiguous_candidate_is_not_modified(tmp_path, repair_module):
     assert json.loads(json_path.read_text(encoding="utf-8"))["file_path"] == str(
         target / "ambiguous.webp"
     )
+
+
+def test_remove_missing_moves_only_missing_json_to_outside_backup(
+    tmp_path, repair_module
+):
+    recipes_dir = tmp_path / "recipes"
+    folder = recipes_dir / "Disney"
+    folder.mkdir(parents=True)
+
+    missing_json = _write_recipe(
+        folder,
+        "missing",
+        file_path=str(folder / "missing.webp"),
+    )
+    no_path_json = _write_recipe(folder, "no-path")
+
+    findings = repair_module.inspect_recipes(str(recipes_dir), [])
+    backup_dir = tmp_path / "backup"
+
+    repair_module.validate_backup_dir(str(recipes_dir), str(backup_dir))
+    with pytest.raises(ValueError):
+        repair_module.validate_backup_dir(
+            str(recipes_dir), str(recipes_dir / "backup")
+        )
+
+    moved, failed = repair_module.remove_missing_recipes(
+        findings, str(recipes_dir), str(backup_dir)
+    )
+
+    assert (moved, failed) == (1, 0)
+    assert not missing_json.exists()
+    assert (backup_dir / "Disney" / "missing.recipe.json").exists()
+    assert no_path_json.exists()
+
+    by_id = {finding.recipe_id: finding for finding in findings}
+    assert by_id["missing"].removed is True
+    assert by_id["missing"].removed_to == str(
+        backup_dir / "Disney" / "missing.recipe.json"
+    )
+    assert by_id["no-path"].removed is False
