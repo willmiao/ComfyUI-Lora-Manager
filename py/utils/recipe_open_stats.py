@@ -30,6 +30,7 @@ class RecipeOpenStats:
     _instance: "RecipeOpenStats | None" = None
     _opened: dict[str, float]
     _file_mtime: int | None
+    _file_size: int | None
     _dirty: bool
     _lock: asyncio.Lock
     _save_task: "asyncio.Task[None] | None"
@@ -47,6 +48,7 @@ class RecipeOpenStats:
             return
         self._opened = {}
         self._file_mtime = None
+        self._file_size = None
         self._dirty = False
         self._lock = asyncio.Lock()
         self._save_task = None
@@ -67,7 +69,7 @@ class RecipeOpenStats:
         if not os.path.exists(self._stats_file_path):
             return
         try:
-            mtime = os.stat(self._stats_file_path).st_mtime_ns
+            stat_result = os.stat(self._stats_file_path)
         except OSError:
             return
         try:
@@ -82,7 +84,8 @@ class RecipeOpenStats:
         except Exception as exc:  # pragma: no cover - defensive logging path
             logger.error("Error loading recipe open stats: %s", exc)
             self._opened = {}
-        self._file_mtime = mtime
+        self._file_mtime = stat_result.st_mtime_ns
+        self._file_size = stat_result.st_size
 
     def get_opened_map(self) -> dict[str, float]:
         """Return a copy of ``recipe_id -> last opened timestamp``.
@@ -92,8 +95,12 @@ class RecipeOpenStats:
         """
         try:
             if os.path.exists(self._stats_file_path):
-                mtime = os.stat(self._stats_file_path).st_mtime_ns
-                if self._file_mtime is None or mtime != self._file_mtime:
+                stat_result = os.stat(self._stats_file_path)
+                signature = (stat_result.st_mtime_ns, stat_result.st_size)
+                if self._file_mtime is None or signature != (
+                    self._file_mtime,
+                    self._file_size,
+                ):
                     self._load_stats()
         except OSError:
             pass
@@ -133,7 +140,9 @@ class RecipeOpenStats:
                     json.dump(merged, file_obj, indent=2)
                 os.replace(temp_path, self._stats_file_path)
                 self._opened = merged
-                self._file_mtime = os.stat(self._stats_file_path).st_mtime_ns
+                stat_result = os.stat(self._stats_file_path)
+                self._file_mtime = stat_result.st_mtime_ns
+                self._file_size = stat_result.st_size
                 self._dirty = False
                 return True
             except Exception as exc:  # pragma: no cover - defensive logging path
