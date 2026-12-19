@@ -3011,6 +3011,39 @@
       "active": "Active"
     }
   },
+  "extension": {
+    "title": "LM Civitai Extension",
+    "headline": "Use LoRA Manager directly on Civitai",
+    "description": "Bring your local library and download workflow to Civitai and CivArchive.",
+    "shortDescription": "See local library status and download models, recipes, and workflows from Civitai with one click.",
+    "features": {
+      "libraryStatus": "See at a glance which models and versions are already in your local library.",
+      "oneClickDownloads": "Download models, recipes, workflows, and Required Components with one click.",
+      "downloadQueue": "Manage parallel downloads and your queue without leaving Civitai."
+    },
+    "status": {
+      "optional": "Optional extension",
+      "checking": "Checking...",
+      "notDetected": "Not detected",
+      "connected": "Connected",
+      "connectedVersion": "Connected · v{version}",
+      "licenseInactive": "Installed · Supporter license inactive",
+      "updateRequired": "Extension update required"
+    },
+    "actions": {
+      "learnMore": "Learn more",
+      "installChrome": "Install for Chrome",
+      "installFirefox": "Install for Firefox",
+      "guide": "User guide",
+      "supporter": "View supporter options"
+    },
+    "trialNote": "This optional extension includes a 7-day full-feature trial. Continued use requires a valid Supporter license. LoRA Manager's core features do not require the extension.",
+    "support": {
+      "title": "Support development and unlock LM Civitai Extension",
+      "description": "Supporters receive an extension license as a thank-you. Try all features free for 7 days, with no changes to LoRA Manager's core features.",
+      "action": "Learn more & install"
+    }
+  },
   "support": {
     "title": "Support the Project",
     "message": "If you find LoRA Manager useful, I'd really appreciate your support! 🙌",
@@ -3503,6 +3536,10 @@
       "refreshNow": "Refresh Now",
       "refreshingIn": "Refreshing in",
       "seconds": "seconds"
+    },
+    "civitaiExtension": {
+      "title": "Bring LoRA Manager to Civitai",
+      "content": "See which models you already own and download models, recipes, and workflows with one click using LM Civitai Extension."
     },
     "communitySupport": {
       "title": "Keep LoRA Manager Thriving with Your Support ❤️",

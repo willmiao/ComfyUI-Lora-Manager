@@ -20,6 +20,7 @@ import { bannerService } from './BannerService.js';
 import { directoryPickerModal } from '../components/DirectoryPickerModal.js';
 import { showSidecarMigrationSummary } from '../components/SidecarMigrationSummaryModal.js';
 import { environmentPanel } from '../components/EnvironmentPanel.js';
+import { extensionPromoManager } from './ExtensionPromoManager.js';
 import { openComfyUISettings as requestComfyUISettings } from '../utils/comfySettingsNavigation.js';
 import { isSameRoot, resolveRootSelection } from '../utils/rootPaths.js';
 
@@ -656,6 +657,7 @@ export class SettingsManager {
 
                 if (sectionId === 'about') {
                     environmentPanel.ensureLoaded();
+                    extensionPromoManager.refreshStatus();
                 }
             });
         });

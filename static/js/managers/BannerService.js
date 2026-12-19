@@ -7,6 +7,7 @@ import { translate } from '../utils/i18nHelpers.js';
 import { state } from '../state/index.js';
 import { getModelApiClient } from '../api/modelApiFactory.js';
 import { enableOtherModels, openOtherModelsSettings } from '../utils/otherModels.js';
+import { extensionPromoManager } from './ExtensionPromoManager.js';
 
 const COMMUNITY_SUPPORT_BANNER_ID = 'community-support';
 const CACHE_HEALTH_BANNER_ID = 'cache-health-warning';
@@ -68,30 +69,46 @@ class BannerService {
         if (showPromos) {
             this.registerBanner('civitai-extension', {
                 id: 'civitai-extension',
-                title: 'New Tool Available: LM Civitai Extension!',
-                content: 'LM Civitai Extension is a browser extension designed to work seamlessly with LoRA Manager to significantly enhance your Civitai browsing experience! See which models you already have, download new ones with a single click, and manage your downloads efficiently.',
+                title: translate(
+                    'banners.civitaiExtension.title',
+                    {},
+                    'Bring LoRA Manager to Civitai'
+                ),
+                content: translate(
+                    'banners.civitaiExtension.content',
+                    {},
+                    'See which models you already own and download models, recipes, and workflows with one click using LM Civitai Extension.'
+                ),
                 actions: [
                     {
-                        text: 'Chrome Web Store',
+                        text: translate('extension.actions.installChrome', {}, 'Install for Chrome'),
                         icon: 'fab fa-chrome',
-                        url: 'https://chromewebstore.google.com/detail/capigligggeijgmocnaflanlbghnamgm?utm_source=item-share-cb',
+                        url: 'https://chromewebstore.google.com/detail/lm-civitai-extension/capigligggeijgmocnaflanlbghnamgm?utm_source=lora_manager&utm_medium=web_ui&utm_campaign=lm_civitai_extension&utm_content=banner',
                         type: 'secondary'
                     },
                     {
-                        text: 'Firefox Extension',
+                        text: translate('extension.actions.installFirefox', {}, 'Install for Firefox'),
                         icon: 'fab fa-firefox-browser',
                         url: 'https://github.com/willmiao/lm-civitai-extension-firefox/releases/latest/download/extension.xpi',
                         type: 'secondary'
                     },
                     {
-                        text: 'Read more...',
+                        text: translate('extension.actions.learnMore', {}, 'Learn more'),
                         icon: 'fas fa-book',
+                        action: 'open-extension-modal',
                         url: 'https://github.com/willmiao/ComfyUI-Lora-Manager/wiki/LoRA-Manager-Civitai-Extension-(Chrome-Extension)',
                         type: 'tertiary'
                     }
                 ],
                 dismissible: true,
-                priority: 1
+                priority: 1,
+                onRegister: (bannerElement) => {
+                    const learnMore = bannerElement.querySelector('[data-action="open-extension-modal"]');
+                    learnMore?.addEventListener('click', event => {
+                        event.preventDefault();
+                        extensionPromoManager.open('banner');
+                    });
+                }
             });
 
             this.prepareCommunitySupportBanner();

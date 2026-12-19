@@ -12,6 +12,7 @@ import { ExampleImagesManager } from './managers/ExampleImagesManager.js';
 import { helpManager } from './managers/HelpManager.js';
 import { doctorManager } from './managers/DoctorManager.js';
 import { bannerService } from './managers/BannerService.js';
+import { extensionPromoManager } from './managers/ExtensionPromoManager.js';
 import { initTheme, initBackToTop } from './utils/uiHelpers.js';
 import { initTooltips } from './utils/tooltip.js';
 import { applyModalBackdropBlurPolicy } from './utils/renderingCapability.js';
@@ -60,6 +61,7 @@ export class AppCore {
         // Initialize managers
         state.loadingManager = new LoadingManager();
         modalManager.initialize();
+        extensionPromoManager.initialize();
         updateService.initialize();
         await bannerService.initialize();
         window.modalManager = modalManager;

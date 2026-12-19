@@ -1,0 +1,212 @@
+.extension-modal {
+    width: min(620px, 92vw);
+    padding: var(--space-4);
+}
+
+.extension-modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding-right: var(--space-4);
+}
+
+.extension-product-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--border-radius-base);
+    background: oklch(from var(--lora-accent) l c h / 0.12);
+    color: var(--lora-accent);
+    font-size: 1.35rem;
+}
+
+.extension-modal-heading {
+    min-width: 0;
+}
+
+.extension-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.extension-title-row h2,
+.extension-modal-heading h3,
+.extension-modal-heading p {
+    margin: 0;
+}
+
+.extension-modal-heading h3 {
+    margin-top: var(--space-2);
+    color: var(--text-color);
+    font-size: 1.05rem;
+}
+
+.extension-modal-heading p {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+
+.extension-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 2px 8px;
+    border: 1px solid var(--lora-border);
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.extension-status.is-connected {
+    border-color: oklch(from var(--lora-success) l c h / 0.35);
+    background: oklch(from var(--lora-success) l c h / 0.1);
+    color: var(--lora-success);
+}
+
+.extension-feature-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.extension-feature-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--text-color);
+    line-height: 1.5;
+}
+
+.extension-feature-list i {
+    margin-top: 0.3em;
+    color: var(--lora-success);
+    font-size: 0.8rem;
+}
+
+.extension-trial-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: var(--space-2);
+    border: 1px solid var(--lora-border);
+    border-radius: var(--border-radius-sm);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.extension-trial-note i {
+    margin-top: 0.3em;
+    color: var(--lora-accent);
+}
+
+.extension-trial-note p {
+    margin: 0;
+}
+
+.extension-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.extension-modal-actions .primary-btn,
+.extension-modal-actions .secondary-btn,
+.extension-about-action {
+    justify-content: center;
+    text-decoration: none;
+}
+
+.extension-modal-actions [hidden] {
+    display: none;
+}
+
+.extension-about-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--lora-border);
+    border-radius: var(--border-radius-sm);
+    background: var(--surface-subtle);
+}
+
+.extension-about-copy {
+    min-width: 0;
+}
+
+.extension-about-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.extension-about-heading h3 {
+    margin: 0;
+    color: var(--text-color);
+    font-size: 1rem;
+}
+
+.extension-about-copy p {
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.extension-about-action {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.extension-support-card {
+    border-color: oklch(from var(--lora-accent) l c h / 0.35);
+    background: oklch(from var(--lora-accent) l c h / 0.06);
+}
+
+.extension-support-action {
+    width: fit-content;
+    margin-top: var(--space-2);
+}
+
+@media (max-width: 640px) {
+    .extension-modal {
+        padding: var(--space-3);
+    }
+
+    .extension-product-icon {
+        flex-basis: 40px;
+        width: 40px;
+        height: 40px;
+    }
+
+    .extension-about-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .extension-modal-actions {
+        flex-direction: column;
+    }
+
+    .extension-modal-actions a {
+        width: 100%;
+        box-sizing: border-box;
+    }
+}

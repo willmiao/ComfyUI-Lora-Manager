@@ -1,0 +1,76 @@
+<!-- LM Civitai Extension details Modal -->
+<div id="extensionModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="extensionModalTitle">
+    <div class="modal-content extension-modal">
+        <button class="close" onclick="modalManager.closeModal('extensionModal')" aria-label="{{ t('common.actions.close') }}">&times;</button>
+        <div class="extension-modal-header">
+            <div class="extension-product-icon" aria-hidden="true">
+                <i class="fas fa-puzzle-piece"></i>
+            </div>
+            <div class="extension-modal-heading">
+                <div class="extension-title-row">
+                    <h2 id="extensionModalTitle">{{ t('extension.title') }}</h2>
+                    <span class="extension-status" data-extension-status>{{ t('extension.status.optional') }}</span>
+                </div>
+                <h3>{{ t('extension.headline') }}</h3>
+                <p>{{ t('extension.description') }}</p>
+            </div>
+        </div>
+
+        <ul class="extension-feature-list">
+            <li>
+                <i class="fas fa-check" aria-hidden="true"></i>
+                <span>{{ t('extension.features.libraryStatus') }}</span>
+            </li>
+            <li>
+                <i class="fas fa-check" aria-hidden="true"></i>
+                <span>{{ t('extension.features.oneClickDownloads') }}</span>
+            </li>
+            <li>
+                <i class="fas fa-check" aria-hidden="true"></i>
+                <span>{{ t('extension.features.downloadQueue') }}</span>
+            </li>
+        </ul>
+
+        <div class="extension-trial-note">
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
+            <p>{{ t('extension.trialNote') }}</p>
+        </div>
+
+        <div class="extension-modal-actions">
+            <a id="extensionChromeAction"
+               class="primary-btn extension-install-action"
+               data-extension-store-link="chrome"
+               data-extension-install-action
+               href="https://chromewebstore.google.com/detail/lm-civitai-extension/capigligggeijgmocnaflanlbghnamgm?utm_source=lora_manager&amp;utm_medium=web_ui&amp;utm_campaign=lm_civitai_extension"
+               target="_blank" rel="noopener noreferrer">
+                <i class="fab fa-chrome" aria-hidden="true"></i>
+                <span>{{ t('extension.actions.installChrome') }}</span>
+            </a>
+            <a id="extensionFirefoxAction"
+               class="secondary-btn extension-install-action"
+               data-extension-store-link="firefox"
+               data-extension-install-action
+               href="https://github.com/willmiao/lm-civitai-extension-firefox/releases/latest/download/extension.xpi"
+               target="_blank" rel="noopener noreferrer">
+                <i class="fab fa-firefox-browser" aria-hidden="true"></i>
+                <span>{{ t('extension.actions.installFirefox') }}</span>
+            </a>
+            <a id="extensionGuideAction"
+               class="secondary-btn"
+               data-extension-guide-action
+               href="https://github.com/willmiao/ComfyUI-Lora-Manager/wiki/LoRA-Manager-Civitai-Extension-(Chrome-Extension)"
+               target="_blank" rel="noopener noreferrer">
+                <i class="fas fa-book" aria-hidden="true"></i>
+                <span>{{ t('extension.actions.guide') }}</span>
+            </a>
+            <a id="extensionSupporterAction"
+               class="secondary-btn"
+               data-extension-supporter-action
+               href="https://ko-fi.com/pixelpawsai"
+               target="_blank" rel="noopener noreferrer" hidden>
+                <i class="fas fa-heart" aria-hidden="true"></i>
+                <span>{{ t('extension.actions.supporter') }}</span>
+            </a>
+        </div>
+    </div>
+</div>

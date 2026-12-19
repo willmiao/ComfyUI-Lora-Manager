@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bannerService } from '../../../static/js/managers/BannerService.js';
+import { extensionPromoManager } from '../../../static/js/managers/ExtensionPromoManager.js';
 import * as storageHelpers from '../../../static/js/utils/storageHelpers.js';
 import * as i18nHelpers from '../../../static/js/utils/i18nHelpers.js';
 import { state } from '../../../static/js/state/index.js';
@@ -581,6 +582,40 @@ describe('BannerService', () => {
 
             const historyIds = bannerService.recentHistory.map(entry => entry.id);
             expect(historyIds).toEqual(expect.arrayContaining(['a', 'b']));
+        });
+    });
+
+    describe('Civitai Extension Banner', () => {
+        it('opens the shared introduction modal from Learn more', async () => {
+            storageHelpers.getStorageItem.mockImplementation((key, defaultValue) => {
+                if (key === 'onboarding_completed') return true;
+                if (key === 'dismissed_banners' || key === 'banner_history') return [];
+                return defaultValue;
+            });
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+                json: vi.fn().mockResolvedValue({
+                    success: true,
+                    settings: { dismissed_banners: [] },
+                }),
+            }));
+            vi.spyOn(bannerService, 'prepareCommunitySupportBanner').mockImplementation(() => {});
+            vi.spyOn(bannerService, 'prepareOtherModelsBanner').mockImplementation(() => {});
+            vi.spyOn(bannerService, 'prepareBulkFetchPromptBanner').mockResolvedValue();
+            const openSpy = vi.spyOn(extensionPromoManager, 'open').mockImplementation(() => {});
+
+            try {
+                await bannerService.initialize();
+                const learnMore = document.querySelector('[data-action="open-extension-modal"]');
+                const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+                learnMore.dispatchEvent(clickEvent);
+
+                expect(clickEvent.defaultPrevented).toBe(true);
+                expect(openSpy).toHaveBeenCalledWith('banner');
+                expect(bannerService.recentHistory[0].actions[2].url).toContain('LoRA-Manager-Civitai-Extension');
+            } finally {
+                vi.unstubAllGlobals();
+                vi.restoreAllMocks();
+            }
         });
     });
 

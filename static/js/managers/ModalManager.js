@@ -121,6 +121,18 @@ export class ModalManager {
             });
         }
 
+        const extensionModal = document.getElementById('extensionModal');
+        if (extensionModal) {
+            this.registerModal('extensionModal', {
+                element: extensionModal,
+                onClose: () => {
+                    this.getModal('extensionModal').element.style.display = 'none';
+                    document.body.classList.remove('modal-open');
+                },
+                closeOnOutsideClick: true
+            });
+        }
+
         // Add updateModal registration
         const updateModal = document.getElementById('updateModal');
         if (updateModal) {
