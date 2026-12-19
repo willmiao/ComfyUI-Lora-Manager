@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from py.services.model_cache import ModelCache
+from py.services.model_cache import ModelCache, sort_by_tag_order
 from py.services.model_query import ModelCacheRepository, SortParams
 
 
@@ -139,3 +139,66 @@ class TestPublishedSort:
         result = await cache.get_sorted_data("published", order)
 
         assert [item["model_name"] for item in result] == expected
+
+
+class TestTagOrderSort:
+    @staticmethod
+    def _make_items():
+        entries = [
+            ("Model 10", ["good"]),
+            ("Model 2", ["good"]),
+            ("Alpha", ["untested", "EXCELLENT"]),
+            ("Beta", ["excellent"]),
+            ("Untagged", []),
+            ("Other", ["misc", None]),
+        ]
+        return [
+            {
+                "model_name": name,
+                "file_name": name,
+                "file_path": f"/models/{name}.safetensors",
+                "tags": tags,
+            }
+            for name, tags in entries
+        ]
+
+    @pytest.mark.parametrize(
+        ("order", "expected"),
+        [
+            (
+                "asc",
+                ["Alpha", "Beta", "Model 2", "Model 10", "Other", "Untagged"],
+            ),
+            (
+                "desc",
+                ["Model 2", "Model 10", "Alpha", "Beta", "Other", "Untagged"],
+            ),
+        ],
+    )
+    def test_sorts_by_first_matching_tag_with_stable_name_ties(self, order, expected):
+        result = sort_by_tag_order(
+            self._make_items(),
+            order,
+            "excellent, good\nuntested, GOOD",
+            lambda item: item["model_name"],
+        )
+
+        assert [item["model_name"] for item in result] == expected
+
+    @pytest.mark.parametrize("order", ["asc", "desc"])
+    def test_empty_configuration_sorts_everything_by_name(self, order):
+        result = sort_by_tag_order(
+            self._make_items(),
+            order,
+            "",
+            lambda item: item["model_name"],
+        )
+
+        assert [item["model_name"] for item in result] == [
+            "Alpha",
+            "Beta",
+            "Model 2",
+            "Model 10",
+            "Other",
+            "Untagged",
+        ]

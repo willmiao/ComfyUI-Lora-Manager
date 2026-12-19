@@ -48,6 +48,10 @@
                         </optgroup>
                     {% endif %}
                     {% if page_id != 'recipes' %}
+                        <optgroup label="{{ t('loras.controls.sort.tagOrder', default='Custom Tag Order') }}">
+                            <option value="tag_order:asc">{{ t('loras.controls.sort.tagOrderAsc', default='Configured order') }}</option>
+                            <option value="tag_order:desc">{{ t('loras.controls.sort.tagOrderDesc', default='Reverse configured order') }}</option>
+                        </optgroup>
                         <optgroup class="sort-option-versions-count" label="{{ t('loras.controls.sort.versionsCount', default='Local Versions') }}">
                             <option value="versions_count:desc">{{ t('loras.controls.sort.versionsCountDesc', default='Most versions first') }}</option>
                             <option value="versions_count:asc">{{ t('loras.controls.sort.versionsCountAsc', default='Fewest versions first') }}</option>

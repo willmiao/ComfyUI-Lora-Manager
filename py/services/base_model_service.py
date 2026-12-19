@@ -23,7 +23,7 @@ from .model_query import (
 )
 from .settings_manager import get_settings_manager
 from .model_sources import source_group_key
-from .model_cache import sort_by_published_at
+from .model_cache import sort_by_published_at, sort_by_tag_order
 from ..utils.civitai_utils import (
     LICENSE_PERMISSION_BITS,
     build_civitai_model_page_url,
@@ -268,6 +268,14 @@ class BaseModelService(ABC):
                 lambda item: (item.get("model_name") or item.get("file_name") or ""),
             )
 
+        if sort_params.key == "tag_order" and civitai_model_id is None:
+            sorted_data = sort_by_tag_order(
+                sorted_data,
+                sort_params.order,
+                self.settings.get("tag_sort_order", ""),
+                lambda item: (item.get("model_name") or item.get("file_name") or ""),
+            )
+
         t1 = time.perf_counter()
         if hash_filters:
             filtered_data = await self._apply_hash_filters(sorted_data, hash_filters)
@@ -468,6 +476,13 @@ class BaseModelService(ABC):
             result = list(data)
             rng.shuffle(result)
             return result
+        elif key_name == "tag_order":
+            return sort_by_tag_order(
+                data,
+                sort_params.order,
+                self.settings.get("tag_sort_order", ""),
+                lambda item: (item.get("model_name") or item.get("file_name") or ""),
+            )
         elif key_name == "size":
             key_fn = lambda item: (
                 int(item.get("size", 0) or 0),

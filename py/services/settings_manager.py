@@ -184,6 +184,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "showcase_layout": "gallery",
     "include_trigger_words": False,
     "compact_mode": False,
+    "tag_sort_order": "",
     "priority_tags": DEFAULT_PRIORITY_TAG_CONFIG.copy(),
     # When enabled, a model with usable tags but no priority-tag match is filed
     # under a single configured name instead of a folder built from its first

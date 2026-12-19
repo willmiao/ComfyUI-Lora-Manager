@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from types import SimpleNamespace
 
 import jinja2
@@ -91,3 +92,44 @@ async def test_model_page_view_surfaces_cache_load_error():
     response = await view.handle(SimpleNamespace(path="/loras"))  # pyright: ignore[reportArgumentType]
 
     assert response.text == "True|corrupt snapshot"
+
+
+def _make_template_environment():
+    templates_dir = Path(__file__).resolve().parents[2] / "templates"
+    environment = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(templates_dir),
+        autoescape=True,
+    )
+    environment.globals["t"] = lambda key, default=None, **_kwargs: default or key
+    return environment
+
+
+def test_model_controls_include_custom_tag_order_but_recipes_do_not():
+    environment = _make_template_environment()
+    template = environment.get_template("components/controls.html")
+
+    model_controls = template.render(page_id="loras")
+    recipe_controls = template.render(page_id="recipes")
+
+    assert 'value="tag_order:asc"' in model_controls
+    assert 'value="tag_order:desc"' in model_controls
+    assert 'value="tag_order:asc"' not in recipe_controls
+    assert 'value="tag_order:desc"' not in recipe_controls
+
+
+def test_interface_settings_include_custom_tag_order_input_with_one_help_text():
+    environment = _make_template_environment()
+    rendered = environment.get_template(
+        "components/modals/settings/interface.html"
+    ).render()
+    organization = environment.get_template(
+        "components/modals/settings/organization.html"
+    ).render()
+
+    assert 'id="tagSortOrderInput"' in rendered
+    assert 'id="tagSortOrderInput"' not in organization
+    assert "saveInputSetting('tagSortOrderInput', 'tag_sort_order')" in rendered
+    assert rendered.count("settings.tagSortOrder.description") == 1
+    assert rendered.index("settings.sections.layoutSettings") < rendered.index(
+        "settings.sections.sorting"
+    ) < rendered.index("settings.sections.licenseIcons")

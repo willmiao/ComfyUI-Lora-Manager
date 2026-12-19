@@ -1360,6 +1360,9 @@ export class SettingsManager {
         // Load download filename templates
         this.loadFilenameTemplates();
 
+        // Load custom tag sort order
+        this.loadTagSortOrderSettings();
+
         // Load priority tag settings
         this.loadPriorityTagSettings();
 
@@ -1498,6 +1501,13 @@ export class SettingsManager {
             textarea.addEventListener('blur', () => this.handlePriorityTagSave(modelType));
             textarea.addEventListener('keydown', (event) => this.handlePriorityTagKeyDown(event, modelType));
         });
+    }
+
+    loadTagSortOrderSettings() {
+        const input = document.getElementById('tagSortOrderInput');
+        if (input) {
+            input.value = state.global.settings.tag_sort_order || '';
+        }
     }
 
     loadPriorityTagSettings() {

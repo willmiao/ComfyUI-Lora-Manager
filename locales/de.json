@@ -412,6 +412,7 @@
             "videoSettings": "Video-Einstellungen",
             "cardPreview": "Kartenvorschau",
             "layoutSettings": "Layout-Einstellungen",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "Lizenzsymbole",
             "misc": "Verschiedenes",
             "backup": "Backups",
@@ -776,6 +777,11 @@
             "notReadable": "Pfad ist nicht lesbar",
             "notWritable": "Pfad ist nicht beschreibbar"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "Prioritäts-Tags",
             "description": "Passen Sie die Tag-Prioritätsreihenfolge für jeden Modelltyp an (z. B. character, concept, style(toon|toon_style))",
@@ -1047,6 +1053,9 @@
                 "usage": "Anzahl Nutzung",
                 "usageDesc": "Meiste",
                 "usageAsc": "Wenigste",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "Lokale Versionen",
                 "versionsCountDesc": "Meiste Versionen zuerst",
                 "versionsCountAsc": "Wenigste Versionen zuerst",

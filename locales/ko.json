@@ -412,6 +412,7 @@
             "videoSettings": "비디오 설정",
             "cardPreview": "카드 미리보기",
             "layoutSettings": "레이아웃 설정",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "라이선스 아이콘",
             "misc": "기타",
             "backup": "백업",
@@ -776,6 +777,11 @@
             "notReadable": "경로를 읽을 수 없습니다",
             "notWritable": "경로에 쓸 수 없습니다"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "우선순위 태그",
             "description": "모델 유형별 태그 우선순위를 사용자 지정합니다(예: character, concept, style(toon|toon_style)).",
@@ -1047,6 +1053,9 @@
                 "usage": "사용 횟수",
                 "usageDesc": "많은 순",
                 "usageAsc": "적은 순",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "로컬 버전 수",
                 "versionsCountDesc": "버전 수 많은 순",
                 "versionsCountAsc": "버전 수 적은 순",

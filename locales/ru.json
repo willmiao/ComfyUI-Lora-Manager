@@ -412,6 +412,7 @@
             "videoSettings": "Настройки видео",
             "cardPreview": "Превью карточек",
             "layoutSettings": "Настройки макета",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "Значки лицензии",
             "misc": "Разное",
             "backup": "Резервные копии",
@@ -776,6 +777,11 @@
             "notReadable": "Путь недоступен для чтения",
             "notWritable": "Путь недоступен для записи"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "Приоритетные теги",
             "description": "Настройте порядок приоритетов тегов для каждого типа моделей (например, character, concept, style(toon|toon_style)).",
@@ -1047,6 +1053,9 @@
                 "usage": "Число использований",
                 "usageDesc": "Больше",
                 "usageAsc": "Меньше",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "Локальные версии",
                 "versionsCountDesc": "Сначала больше версий",
                 "versionsCountAsc": "Сначала меньше версий",

@@ -412,6 +412,7 @@
             "videoSettings": "视频设置",
             "cardPreview": "卡片预览",
             "layoutSettings": "布局设置",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "许可协议图标",
             "misc": "其他",
             "backup": "备份",
@@ -776,6 +777,11 @@
             "notReadable": "路径不可读",
             "notWritable": "路径不可写"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "优先标签",
             "description": "为每种模型类型自定义标签优先级顺序 (例如: character, concept, style(toon|toon_style))",
@@ -1047,6 +1053,9 @@
                 "usage": "使用次数",
                 "usageDesc": "最多",
                 "usageAsc": "最少",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "本地版本数",
                 "versionsCountDesc": "版本数从多到少",
                 "versionsCountAsc": "版本数从少到多",

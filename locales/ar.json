@@ -412,6 +412,7 @@
             "videoSettings": "إعدادات الفيديو",
             "cardPreview": "معاينة البطاقة",
             "layoutSettings": "إعدادات التخطيط",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "أيقونات الترخيص",
             "misc": "متفرقات",
             "backup": "النسخ الاحتياطية",
@@ -776,6 +777,11 @@
             "notReadable": "المسار غير قابل للقراءة",
             "notWritable": "المسار غير قابل للكتابة"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "الوسوم ذات الأولوية",
             "description": "خصّص ترتيب أولوية الوسوم لكل نوع نموذج (مثال: character, concept, style(toon|toon_style))",
@@ -1047,6 +1053,9 @@
                 "usage": "عدد مرات الاستخدام",
                 "usageDesc": "الأكثر",
                 "usageAsc": "الأقل",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "الإصدارات المحلية",
                 "versionsCountDesc": "الأكثر إصدارات أولاً",
                 "versionsCountAsc": "الأقل إصدارات أولاً",

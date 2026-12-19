@@ -62,6 +62,7 @@ const DEFAULT_SETTINGS_BASE = Object.freeze({
     show_quantization_on_card: true,
     include_trigger_words: false,
     compact_mode: false,
+    tag_sort_order: '',
     priority_tags: { ...DEFAULT_PRIORITY_TAG_CONFIG },
     version_grouping: 'same_base',
     hide_early_access_updates: false,

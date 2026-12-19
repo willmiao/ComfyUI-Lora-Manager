@@ -1939,3 +1939,104 @@ async def test_grouped_published_sort_uses_the_visible_representative():
     assert [item["civitai"]["modelId"] for item in response["items"]] == [2, 1]
     assert response["items"][0]["file_name"] == "b-v2"
     assert response["items"][1]["file_name"] == "a-v2"
+
+
+@pytest.mark.asyncio
+async def test_tag_order_sort_combines_with_filters_before_pagination():
+    items = [
+        {
+            "model_name": name,
+            "file_name": name,
+            "file_path": f"/models/{name}.safetensors",
+            "folder": "root",
+            "tags": tags,
+        }
+        for name, tags in [
+            ("Untagged", ["keep"]),
+            ("Good 10", ["keep", "good"]),
+            ("Excellent", ["keep", "excellent"]),
+            ("Good 2", ["keep", "good"]),
+            ("Filtered", ["excellent"]),
+        ]
+    ]
+    settings = StubSettings({"tag_sort_order": "excellent, good"})
+    service = DummyService(
+        model_type="stub",
+        scanner=object(),
+        metadata_class=BaseModelMetadata,
+        cache_repository=StubRepository(items),
+        filter_set=ModelFilterSet(settings),
+        settings_provider=settings,
+    )
+
+    first_page = await service.get_paginated_data(
+        page=1,
+        page_size=2,
+        sort_by="tag_order:asc",
+        tags={"keep": "include"},
+    )
+    second_page = await service.get_paginated_data(
+        page=2,
+        page_size=2,
+        sort_by="tag_order:asc",
+        tags={"keep": "include"},
+    )
+
+    assert [item["model_name"] for item in first_page["items"]] == [
+        "Excellent",
+        "Good 2",
+    ]
+    assert [item["model_name"] for item in second_page["items"]] == [
+        "Good 10",
+        "Untagged",
+    ]
+    assert first_page["total"] == 4
+
+
+@pytest.mark.asyncio
+async def test_grouped_tag_order_sort_uses_the_visible_representative():
+    items = [
+        {
+            "model_name": "Model A",
+            "file_name": "a-v1",
+            "file_path": "/models/a-v1.safetensors",
+            "folder": "root",
+            "tags": ["excellent"],
+            "civitai": {"modelId": 1, "id": 100},
+        },
+        {
+            "model_name": "Model A",
+            "file_name": "a-v2",
+            "file_path": "/models/a-v2.safetensors",
+            "folder": "root",
+            "tags": ["untested"],
+            "civitai": {"modelId": 1, "id": 200},
+        },
+        {
+            "model_name": "Model B",
+            "file_name": "b-v2",
+            "file_path": "/models/b-v2.safetensors",
+            "folder": "root",
+            "tags": ["good"],
+            "civitai": {"modelId": 2, "id": 200},
+        },
+    ]
+    settings = StubSettings(
+        {"tag_sort_order": "excellent, good, untested", "version_grouping": "any"}
+    )
+    service = DummyService(
+        model_type="stub",
+        scanner=object(),
+        metadata_class=BaseModelMetadata,
+        cache_repository=StubRepository(items),
+        settings_provider=settings,
+    )
+
+    response = await service.get_paginated_data(
+        page=1,
+        page_size=10,
+        sort_by="tag_order:asc",
+        group_by_model=True,
+    )
+
+    assert [item["file_name"] for item in response["items"]] == ["b-v2", "a-v2"]

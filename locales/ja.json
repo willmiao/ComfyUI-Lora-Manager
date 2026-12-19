@@ -412,6 +412,7 @@
             "videoSettings": "動画設定",
             "cardPreview": "カードプレビュー",
             "layoutSettings": "レイアウト設定",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "ライセンスアイコン",
             "misc": "その他",
             "backup": "バックアップ",
@@ -776,6 +777,11 @@
             "notReadable": "パスは読み取れません",
             "notWritable": "パスは書き込めません"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "優先タグ",
             "description": "各モデルタイプのタグ優先順位をカスタマイズします (例: character, concept, style(toon|toon_style))",
@@ -1047,6 +1053,9 @@
                 "usage": "使用回数",
                 "usageDesc": "多い",
                 "usageAsc": "少ない",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "ローカルバージョン数",
                 "versionsCountDesc": "バージョン数の多い順",
                 "versionsCountAsc": "バージョン数の少ない順",

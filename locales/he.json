@@ -412,6 +412,7 @@
             "videoSettings": "הגדרות וידאו",
             "cardPreview": "תצוגה מקדימה של כרטיסים",
             "layoutSettings": "הגדרות פריסה",
+            "sorting": "[TODO: Translate] Sorting",
             "licenseIcons": "סמלי רישיון",
             "misc": "שונות",
             "backup": "גיבויים",
@@ -776,6 +777,11 @@
             "notReadable": "הנתיב לא ניתן לקריאה",
             "notWritable": "הנתיב לא ניתן לכתיבה"
         },
+        "tagSortOrder": {
+            "title": "[TODO: Translate] Custom Tag Order",
+            "description": "[TODO: Translate] Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+            "placeholder": "[TODO: Translate] excellent, good, average, needs_review, untested"
+        },
         "priorityTags": {
             "title": "תגיות עדיפות",
             "description": "התאם את סדר העדיפות של התגיות עבור כל סוג מודל (לדוגמה: character, concept, style(toon|toon_style))",
@@ -1047,6 +1053,9 @@
                 "usage": "מספר שימושים",
                 "usageDesc": "הכי הרבה",
                 "usageAsc": "הכי פחות",
+                "tagOrder": "[TODO: Translate] Custom Tag Order",
+                "tagOrderAsc": "[TODO: Translate] Configured order",
+                "tagOrderDesc": "[TODO: Translate] Reverse configured order",
                 "versionsCount": "גרסאות מקומיות",
                 "versionsCountDesc": "הכי הרבה גרסאות ראשונות",
                 "versionsCountAsc": "הכי מעט גרסאות ראשונות",

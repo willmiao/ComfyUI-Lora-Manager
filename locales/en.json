@@ -412,6 +412,7 @@
       "videoSettings": "Video Settings",
       "cardPreview": "Card Preview",
       "layoutSettings": "Layout Settings",
+      "sorting": "Sorting",
       "licenseIcons": "License Icons",
       "misc": "Miscellaneous",
       "backup": "Backups",
@@ -776,6 +777,11 @@
       "notReadable": "Path is not readable",
       "notWritable": "Path is not writable"
     },
+    "tagSortOrder": {
+      "title": "Custom Tag Order",
+      "description": "Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+      "placeholder": "excellent, good, average, needs_review, untested"
+    },
     "priorityTags": {
       "title": "Priority Tags",
       "description": "Customize the tag priority order for each model type (e.g., character, concept, style(toon|toon_style))",
@@ -1047,6 +1053,9 @@
         "usage": "Use Count",
         "usageDesc": "Most",
         "usageAsc": "Least",
+        "tagOrder": "Custom Tag Order",
+        "tagOrderAsc": "Configured order",
+        "tagOrderDesc": "Reverse configured order",
         "versionsCount": "Local Versions",
         "versionsCountDesc": "Most versions first",
         "versionsCountAsc": "Fewest versions first",
