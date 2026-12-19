@@ -1459,7 +1459,7 @@ def test_extra_paths_validation_rejects_primary_root_first_level_symlink_target(
         manager.update_extra_folder_paths({"loras": [str(external_dir)]})
 
 
-def test_download_skip_base_models_are_normalized(manager):
+def test_download_skip_base_models_are_normalized_without_dropping_legacy_values(manager):
     manager.settings["download_skip_base_models"] = [
         "SDXL 1.0",
         "Invalid",
@@ -1470,14 +1470,23 @@ def test_download_skip_base_models_are_normalized(manager):
 
     result = manager.get_download_skip_base_models()
 
-    assert result == ["SDXL 1.0", "Pony"]
-    assert manager.settings["download_skip_base_models"] == ["SDXL 1.0", "Pony"]
+    assert result == ["SDXL 1.0", "Invalid", "Pony", "Other"]
+    assert manager.settings["download_skip_base_models"] == [
+        "SDXL 1.0",
+        "Invalid",
+        "Pony",
+        "Other",
+    ]
 
 
 def test_setting_download_skip_base_models_normalizes_string_input(manager):
     manager.set("download_skip_base_models", "SDXL 1.0, Pony; Invalid\nSDXL 1.0")
 
-    assert manager.get("download_skip_base_models") == ["SDXL 1.0", "Pony"]
+    assert manager.get("download_skip_base_models") == [
+        "SDXL 1.0",
+        "Pony",
+        "Invalid",
+    ]
 
 
 def test_unknown_base_model_routing_defaults_to_diffusion_model(manager):
@@ -1936,9 +1945,9 @@ def test_download_root_rules_tag_rules_still_validate_root(manager, caplog):
     assert "/not-configured" in caplog.text
 
 
-def test_download_skip_base_models_accept_remote_only_models(manager, monkeypatch):
-    """Base models missing from the hardcoded list (new CivitAI families) must
-    survive validation once the merged vocabulary knows them."""
+def test_download_skip_base_models_preserve_remote_and_unrecognized_models(
+    manager, monkeypatch
+):
     monkeypatch.setattr(
         settings_manager_module,
         "_get_supported_base_models",
@@ -1947,11 +1956,16 @@ def test_download_skip_base_models_accept_remote_only_models(manager, monkeypatc
 
     manager.set("download_skip_base_models", ["Qwen 3", "SDXL 1.0", "Not A Model"])
 
-    assert manager.get("download_skip_base_models") == ["Qwen 3", "SDXL 1.0"]
+    assert manager.get("download_skip_base_models") == [
+        "Qwen 3",
+        "SDXL 1.0",
+        "Not A Model",
+    ]
 
 
-def test_download_skip_base_models_fall_back_to_hardcoded_list(manager, monkeypatch):
-    """When the merged vocabulary is unavailable, the hardcoded list decides."""
+def test_download_skip_base_models_do_not_depend_on_hardcoded_list(
+    manager, monkeypatch
+):
     monkeypatch.setattr(
         settings_manager_module,
         "_get_supported_base_models",
@@ -1960,7 +1974,7 @@ def test_download_skip_base_models_fall_back_to_hardcoded_list(manager, monkeypa
 
     manager.set("download_skip_base_models", ["Qwen 3", "SDXL 1.0"])
 
-    assert manager.get("download_skip_base_models") == ["SDXL 1.0"]
+    assert manager.get("download_skip_base_models") == ["Qwen 3", "SDXL 1.0"]
 
 
 def test_download_root_rules_accept_remote_only_base_models(manager, monkeypatch):

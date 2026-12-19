@@ -1577,14 +1577,11 @@ class SettingsManager:
 
         base_models: List[str] = []
         seen = set()
-        allowed = _get_supported_base_models()
         for raw in candidates:
             if not isinstance(raw, str):
                 continue
             token = raw.strip()
-            if not token or token not in allowed:
-                continue
-            if token in seen:
+            if not token or token in seen:
                 continue
             seen.add(token)
             base_models.append(token)

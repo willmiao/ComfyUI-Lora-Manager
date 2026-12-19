@@ -130,6 +130,65 @@ describe('SettingsManager download skip base models UI', () => {
         expect(document.querySelectorAll('#downloadSkipBaseModelsContainer input')).toHaveLength(3);
     });
 
+    it('preserves and renders saved models missing from the current option catalog', () => {
+        appendDownloadSkipUi();
+        const manager = createManager();
+        const merged = manager.mergeSettingsWithDefaults({
+            download_skip_base_models: ['Flux.1 D', 'YuE2', 'Flux.1 D'],
+        });
+        state.global.settings.download_skip_base_models = merged.download_skip_base_models;
+
+        manager.renderDownloadSkipBaseModels();
+
+        expect(merged.download_skip_base_models).toEqual(['Flux.1 D', 'YuE2']);
+        const inputs = Array.from(document.querySelectorAll('#downloadSkipBaseModelsContainer input'));
+        expect(inputs).toHaveLength(4);
+        expect(inputs.find((input) => input.value === 'YuE2')?.checked).toBe(true);
+        expect(document.getElementById('downloadSkipBaseModelsSummary').textContent).toBe('Flux.1 D, YuE2');
+    });
+
+    it('renders unrecognized values as text', () => {
+        appendDownloadSkipUi();
+        const legacyValue = '<img src=x onerror="window.legacyValueExecuted = true">';
+        state.global.settings.download_skip_base_models = [legacyValue];
+        const manager = createManager();
+
+        manager.renderDownloadSkipBaseModels();
+
+        const container = document.getElementById('downloadSkipBaseModelsContainer');
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.querySelector('span').textContent).toBe(legacyValue);
+        expect(window.legacyValueExecuted).toBeUndefined();
+    });
+
+    it('preserves selections hidden by search when saving a checkbox change', async () => {
+        appendDownloadSkipUi();
+        state.global.settings.download_skip_base_models = ['Flux.1 D', 'Pony', 'YuE2'];
+        const manager = createManager();
+        manager.saveSetting = vi.fn().mockResolvedValue();
+        document.getElementById('downloadSkipBaseModelsSearch').value = 'flux';
+        manager.renderDownloadSkipBaseModels();
+
+        expect(document.querySelectorAll('#downloadSkipBaseModelsContainer input')).toHaveLength(1);
+        await manager.saveDownloadSkipBaseModels('Flux.1 D', false);
+
+        expect(manager.saveSetting).toHaveBeenCalledWith(
+            'download_skip_base_models',
+            ['Pony', 'YuE2'],
+        );
+    });
+
+    it('clears both catalog and legacy selections explicitly', async () => {
+        appendDownloadSkipUi();
+        state.global.settings.download_skip_base_models = ['Flux.1 D', 'YuE2'];
+        const manager = createManager();
+        manager.saveSetting = vi.fn().mockResolvedValue();
+
+        await manager.clearDownloadSkipBaseModels();
+
+        expect(manager.saveSetting).toHaveBeenCalledWith('download_skip_base_models', []);
+    });
+
     it('filters the list using the search input and shows an empty state', () => {
         appendDownloadSkipUi();
         state.global.settings.download_skip_base_models = ['Flux.1 D'];

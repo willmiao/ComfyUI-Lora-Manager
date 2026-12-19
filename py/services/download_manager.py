@@ -2139,9 +2139,8 @@ class DownloadManager:
                 if isinstance(model_info, dict)
                 else []
             )
-            # excluded_base_models is already validated against the merged
-            # base-model vocabulary by the settings manager, so membership in
-            # the user exclusion list is sufficient here.
+            # The settings manager preserves unrecognized values so a stale
+            # base-model catalog cannot silently remove configured exclusions.
             if isinstance(base_model_value, str) and base_model_value in excluded_base_models:
                 file_name = ""
                 files = version_info.get("files")

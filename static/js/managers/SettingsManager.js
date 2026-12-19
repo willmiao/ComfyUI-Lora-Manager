@@ -298,8 +298,7 @@ export class SettingsManager {
     }
 
     normalizeDownloadSkipBaseModels(value) {
-        const allowed = new Set(this.getAvailableDownloadSkipBaseModels());
-        return this.normalizePatternList(value).filter(model => allowed.has(model));
+        return this.normalizePatternList(value);
     }
 
     normalizeDownloadRootRules(value) {
@@ -591,7 +590,7 @@ export class SettingsManager {
         if (downloadSkipBaseModelsContainer) {
             downloadSkipBaseModelsContainer.addEventListener('change', (event) => {
                 if (event.target instanceof HTMLInputElement && event.target.name === 'downloadSkipBaseModel') {
-                    this.saveDownloadSkipBaseModels();
+                    this.saveDownloadSkipBaseModels(event.target.value, event.target.checked);
                 }
             });
         }
@@ -4552,23 +4551,29 @@ export class SettingsManager {
             state.global.settings.download_skip_base_models
         );
         const selected = new Set(selectedValues);
-        const options = this.getAvailableDownloadSkipBaseModels();
+        const options = [...new Set([
+            ...this.getAvailableDownloadSkipBaseModels(),
+            ...selectedValues,
+        ])].sort();
         const query = (searchInput?.value || '').trim().toLowerCase();
         const filteredOptions = query
             ? options.filter((baseModel) => baseModel.toLowerCase().includes(query))
             : options;
 
-        container.innerHTML = filteredOptions.map((baseModel) => `
-            <label class="base-model-skip-option">
-                <input
-                    type="checkbox"
-                    name="downloadSkipBaseModel"
-                    value="${baseModel}"
-                    ${selected.has(baseModel) ? 'checked' : ''}
-                >
-                <span>${baseModel}</span>
-            </label>
-        `).join('');
+        container.innerHTML = '';
+        filteredOptions.forEach((baseModel) => {
+            const label = document.createElement('label');
+            label.className = 'base-model-skip-option';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.name = 'downloadSkipBaseModel';
+            input.value = baseModel;
+            input.checked = selected.has(baseModel);
+            const text = document.createElement('span');
+            text.textContent = baseModel;
+            label.append(input, text);
+            container.appendChild(label);
+        });
 
         if (emptyState) {
             emptyState.hidden = filteredOptions.length > 0;
@@ -4638,16 +4643,19 @@ export class SettingsManager {
         this.setDownloadSkipBaseModelsPanelOpen(panel.hidden);
     }
 
-    async saveDownloadSkipBaseModels() {
+    async saveDownloadSkipBaseModels(baseModel, checked) {
         const container = document.getElementById('downloadSkipBaseModelsContainer');
         const errorElement = document.getElementById('downloadSkipBaseModelsError');
         if (!container) return;
 
-        const selected = Array.from(
-            container.querySelectorAll('input[name="downloadSkipBaseModel"]:checked')
-        ).map((input) => input.value);
-        const normalized = this.normalizeDownloadSkipBaseModels(selected);
         const current = this.normalizeDownloadSkipBaseModels(state.global.settings.download_skip_base_models);
+        const selected = new Set(current);
+        if (checked) {
+            selected.add(baseModel);
+        } else {
+            selected.delete(baseModel);
+        }
+        const normalized = this.normalizeDownloadSkipBaseModels([...selected]);
 
         if (normalized.join('|') === current.join('|')) {
             if (errorElement) {
