@@ -29,7 +29,7 @@ class RecipeOpenStats:
 
     _instance: "RecipeOpenStats | None" = None
     _opened: dict[str, float]
-    _file_mtime: float | None
+    _file_mtime: int | None
     _dirty: bool
     _lock: asyncio.Lock
     _save_task: "asyncio.Task[None] | None"
@@ -67,7 +67,7 @@ class RecipeOpenStats:
         if not os.path.exists(self._stats_file_path):
             return
         try:
-            mtime = os.path.getmtime(self._stats_file_path)
+            mtime = os.stat(self._stats_file_path).st_mtime_ns
         except OSError:
             return
         try:
@@ -92,7 +92,7 @@ class RecipeOpenStats:
         """
         try:
             if os.path.exists(self._stats_file_path):
-                mtime = os.path.getmtime(self._stats_file_path)
+                mtime = os.stat(self._stats_file_path).st_mtime_ns
                 if self._file_mtime is None or mtime != self._file_mtime:
                     self._load_stats()
         except OSError:
@@ -133,7 +133,7 @@ class RecipeOpenStats:
                     json.dump(merged, file_obj, indent=2)
                 os.replace(temp_path, self._stats_file_path)
                 self._opened = merged
-                self._file_mtime = os.path.getmtime(self._stats_file_path)
+                self._file_mtime = os.stat(self._stats_file_path).st_mtime_ns
                 self._dirty = False
                 return True
             except Exception as exc:  # pragma: no cover - defensive logging path
