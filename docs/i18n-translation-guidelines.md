@@ -1578,6 +1578,25 @@ in each locale (zh-CN 步数/采样器/调度器, zh-TW 步數/取樣器/排程�
   "this model's metadata" with the §5 metadata noun). `saving` is the button's busy label and
   keeps the ASCII `...` of `common.status.loading`.
 
+### Browser extension promotion
+
+The permanent About/Support entries and shared introduction dialog promote the optional
+**LM Civitai Extension**. The product name stays byte-identical in every locale, while the
+site brand in surrounding prose is **CivitAI**. Recipe and Workflow follow the established
+per-locale terms above. The trial note must retain all three facts: the 7-day full-feature
+trial, the valid Supporter license required for continued use, and LoRA Manager's core
+features not requiring the extension.
+
+| Term | Rendering |
+|---|---|
+| extension (browser companion) | zh-CN 扩展 · zh-TW 擴充功能 · ja 拡張機能 · ko 확장 기능 · fr extension · de Erweiterung · es extensión · ru расширение |
+| Supporter license | zh-CN 支持者许可证 · zh-TW 支持者授權 · ja サポーターライセンス · ko 서포터 라이선스 · fr licence Supporter · de Supporter-Lizenz · es licencia de Supporter · ru лицензия Supporter |
+| Required Components | zh-CN 必需组件 · zh-TW 必要元件 · ja 必須コンポーネント · ko 필수 구성 요소 · fr composants requis · de erforderliche Komponenten · es componentes necesarios · ru необходимые компоненты |
+| download queue | zh-CN 下载队列 · zh-TW 下載佇列 · ja ダウンロードキュー · ko 다운로드 대기열 · fr file d’attente de téléchargement · de Download-Warteschlange · es cola de descargas · ru очередь загрузок |
+
+`connectedVersion` preserves `{version}` verbatim and the ` · v` separator. Statuses such as
+French/Spanish *Connectée* and *Installée* agree with the feminine noun for extension.
+
 ### Trigger-word glosses (ComfyUI tag widget)
 
 The ComfyUI tag widget can show a read-only "meaning" beside each trigger word: a short

@@ -3013,13 +3013,13 @@
   },
   "extension": {
     "title": "LM Civitai Extension",
-    "headline": "Use LoRA Manager directly on Civitai",
-    "description": "Bring your local library and download workflow to Civitai and CivArchive.",
-    "shortDescription": "See local library status and download models, recipes, and workflows from Civitai with one click.",
+    "headline": "Use LoRA Manager directly on CivitAI",
+    "description": "Bring your local library and download workflow to CivitAI and CivArchive.",
+    "shortDescription": "See local library status and download models, recipes, and workflows from CivitAI with one click.",
     "features": {
       "libraryStatus": "See at a glance which models and versions are already in your local library.",
       "oneClickDownloads": "Download models, recipes, workflows, and Required Components with one click.",
-      "downloadQueue": "Manage parallel downloads and your queue without leaving Civitai."
+      "downloadQueue": "Manage parallel downloads and your queue without leaving CivitAI."
     },
     "status": {
       "optional": "Optional extension",
@@ -3538,7 +3538,7 @@
       "seconds": "seconds"
     },
     "civitaiExtension": {
-      "title": "Bring LoRA Manager to Civitai",
+      "title": "Bring LoRA Manager to CivitAI",
       "content": "See which models you already own and download models, recipes, and workflows with one click using LM Civitai Extension."
     },
     "communitySupport": {

@@ -3012,36 +3012,36 @@
         }
     },
     "extension": {
-        "title": "[TODO: Translate] LM Civitai Extension",
-        "headline": "[TODO: Translate] Use LoRA Manager directly on Civitai",
-        "description": "[TODO: Translate] Bring your local library and download workflow to Civitai and CivArchive.",
-        "shortDescription": "[TODO: Translate] See local library status and download models, recipes, and workflows from Civitai with one click.",
+        "title": "LM Civitai Extension",
+        "headline": "CivitAIでLoRA Managerを直接使用",
+        "description": "ローカルライブラリとダウンロードワークフローをCivitAIとCivArchiveで利用できます。",
+        "shortDescription": "ローカルライブラリの状態を確認し、モデル、レシピ、ワークフローをCivitAIからワンクリックでダウンロードできます。",
         "features": {
-            "libraryStatus": "[TODO: Translate] See at a glance which models and versions are already in your local library.",
-            "oneClickDownloads": "[TODO: Translate] Download models, recipes, workflows, and Required Components with one click.",
-            "downloadQueue": "[TODO: Translate] Manage parallel downloads and your queue without leaving Civitai."
+            "libraryStatus": "ローカルライブラリにあるモデルとバージョンを一目で確認できます。",
+            "oneClickDownloads": "モデル、レシピ、ワークフロー、必須コンポーネントをワンクリックでダウンロードできます。",
+            "downloadQueue": "CivitAIを離れずに、並列ダウンロードとダウンロードキューを管理できます。"
         },
         "status": {
-            "optional": "[TODO: Translate] Optional extension",
-            "checking": "[TODO: Translate] Checking...",
-            "notDetected": "[TODO: Translate] Not detected",
-            "connected": "[TODO: Translate] Connected",
-            "connectedVersion": "[TODO: Translate] Connected · v{version}",
-            "licenseInactive": "[TODO: Translate] Installed · Supporter license inactive",
-            "updateRequired": "[TODO: Translate] Extension update required"
+            "optional": "オプションの拡張機能",
+            "checking": "確認中...",
+            "notDetected": "検出されませんでした",
+            "connected": "接続済み",
+            "connectedVersion": "接続済み · v{version}",
+            "licenseInactive": "インストール済み · サポーターライセンスが無効です",
+            "updateRequired": "拡張機能の更新が必要です"
         },
         "actions": {
-            "learnMore": "[TODO: Translate] Learn more",
-            "installChrome": "[TODO: Translate] Install for Chrome",
-            "installFirefox": "[TODO: Translate] Install for Firefox",
-            "guide": "[TODO: Translate] User guide",
-            "supporter": "[TODO: Translate] View supporter options"
+            "learnMore": "詳細を見る",
+            "installChrome": "Chrome版をインストール",
+            "installFirefox": "Firefox版をインストール",
+            "guide": "ユーザーガイド",
+            "supporter": "サポーターオプションを見る"
         },
-        "trialNote": "[TODO: Translate] This optional extension includes a 7-day full-feature trial. Continued use requires a valid Supporter license. LoRA Manager's core features do not require the extension.",
+        "trialNote": "このオプションの拡張機能には、7日間の全機能トライアルが含まれます。継続して利用するには、有効なサポーターライセンスが必要です。LoRA Managerのコア機能に拡張機能は必要ありません。",
         "support": {
-            "title": "[TODO: Translate] Support development and unlock LM Civitai Extension",
-            "description": "[TODO: Translate] Supporters receive an extension license as a thank-you. Try all features free for 7 days, with no changes to LoRA Manager's core features.",
-            "action": "[TODO: Translate] Learn more & install"
+            "title": "開発をサポートしてLM Civitai Extensionをアンロック",
+            "description": "サポーターの方には、感謝の気持ちとして拡張機能のライセンスを提供します。すべての機能を7日間無料でお試しいただけます。LoRA Managerのコア機能は変わりません。",
+            "action": "詳細を見てインストール"
         }
     },
     "support": {
@@ -3538,8 +3538,8 @@
             "seconds": "秒"
         },
         "civitaiExtension": {
-            "title": "[TODO: Translate] Bring LoRA Manager to Civitai",
-            "content": "[TODO: Translate] See which models you already own and download models, recipes, and workflows with one click using LM Civitai Extension."
+            "title": "CivitAIでLoRA Managerを活用",
+            "content": "LM Civitai Extensionを使って、所有済みのモデルを確認し、モデル、レシピ、ワークフローをワンクリックでダウンロードできます。"
         },
         "communitySupport": {
             "title": "あなたのサポートで LoRA Manager は成長し続けます ❤️",

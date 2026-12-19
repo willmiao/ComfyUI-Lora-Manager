@@ -72,7 +72,7 @@ class BannerService {
                 title: translate(
                     'banners.civitaiExtension.title',
                     {},
-                    'Bring LoRA Manager to Civitai'
+                    'Bring LoRA Manager to CivitAI'
                 ),
                 content: translate(
                     'banners.civitaiExtension.content',
