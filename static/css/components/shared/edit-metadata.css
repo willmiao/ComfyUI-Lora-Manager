@@ -359,6 +359,29 @@ body.reorder-drag-active * {
   align-content: flex-start;
 }
 
+.metadata-suggestion-group {
+  flex: 0 0 100%;
+}
+
+.metadata-suggestion-group + .metadata-suggestion-group {
+  border-top: 1px solid var(--border-color);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
+.metadata-suggestion-group-title {
+  color: var(--text-secondary);
+  font-size: 0.75em;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.metadata-suggestion-group-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .metadata-suggestion-item {
   display: inline-flex;
   align-items: center;

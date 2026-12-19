@@ -7,6 +7,11 @@ import { getModelApiClient } from '../../api/modelApiFactory.js';
 import { translate } from '../../utils/i18nHelpers.js';
 import { getPriorityTagSuggestions } from '../../utils/priorityTagHelpers.js';
 import { state } from '../../state/index.js';
+import {
+    parseCustomTagSuggestions,
+    renderTagSuggestionGroups,
+    updateTagSuggestionStates,
+} from './TagSuggestions.js';
 import { enablePointerSort } from './pointerSort.js';
 import {
     refreshReorderState,
@@ -149,7 +154,7 @@ window.addEventListener('lm:priority-tags-updated', () => {
     resetSuggestionState();
     ensurePriorityTagSuggestions().then(() => {
         document.querySelectorAll('.metadata-edit-container .metadata-suggestions-container').forEach((container) => {
-            renderPriorityTagSuggestions(container, getCurrentEditTags());
+            renderTagSuggestions(container, getCurrentEditTags());
         });
         updateSuggestionsDropdown();
     });
@@ -162,7 +167,7 @@ let saveTagsHandler = null;
  * Set up tag editing mode
  * @param {string|null} modelType - Model type for suggestions (e.g. 'loras', 'checkpoints')
  * @param {Object} [options] - Optional configuration
- * @param {boolean} [options.showSuggestions=true] - Show priority tag suggestions dropdown
+ * @param {boolean} [options.showSuggestions=true] - Show configured tag suggestions dropdown
  * @param {Function} [options.saveHandler] - Custom save function, async (filePath, tags) => {}
  * @param {Function} [options.onSaved] - Called after successful save, (tags) => {}
  * @param {boolean} [options.normalizeTag=true] - Lowercase tag on add
@@ -457,7 +462,7 @@ function createTagEditUI(currentTags, editBtnHTML = '') {
 }
 
 /**
- * Create suggestions dropdown with preset tags
+ * Create suggestions dropdown with configured tags
  * @param {Array} existingTags - Already added tags
  * @returns {HTMLElement} - Dropdown element
  */
@@ -478,14 +483,14 @@ function createSuggestionsDropdown(existingTags = []) {
     const container = document.createElement('div');
     container.className = 'metadata-suggestions-container';
     if (priorityTagSuggestionsLoaded && !priorityTagSuggestionsPromise) {
-        renderPriorityTagSuggestions(container, existingTags);
+        renderTagSuggestions(container, existingTags);
     } else {
         container.innerHTML = `<div class="metadata-suggestions-loading">${translate('settings.priorityTags.loadingSuggestions', 'Loading suggestions…')}</div>`;
         ensurePriorityTagSuggestions().then(() => {
             if (!container.isConnected) {
                 return;
             }
-            renderPriorityTagSuggestions(container, getCurrentEditTags());
+            renderTagSuggestions(container, getCurrentEditTags());
             updateSuggestionsDropdown();
         }).catch(() => {
             if (container.isConnected) {
@@ -498,34 +503,28 @@ function createSuggestionsDropdown(existingTags = []) {
     return dropdown;
 }
 
-function renderPriorityTagSuggestions(container, existingTags = []) {
-    container.innerHTML = '';
+function renderTagSuggestions(container, existingTags = []) {
+    renderTagSuggestionGroups(
+        container,
+        {
+            customTags: parseCustomTagSuggestions(state.global?.settings?.tag_sort_order),
+            priorityTags: priorityTagSuggestions,
+        },
+        existingTags,
+        handleSuggestionClick,
+    );
+}
 
-    priorityTagSuggestions.forEach((tag) => {
-        const isAdded = existingTags.includes(tag);
+function handleSuggestionClick(tag) {
+    addNewTag(tag);
 
-        const item = document.createElement('div');
-        item.className = `metadata-suggestion-item ${isAdded ? 'already-added' : ''}`;
-        item.title = tag;
-        item.innerHTML = `
-            <span class="metadata-suggestion-text">${tag}</span>
-            ${isAdded ? '<span class="added-indicator"><i class="fas fa-check"></i></span>' : ''}
-        `;
+    const input = document.querySelector('.metadata-input');
+    if (input) {
+        input.value = tag;
+        input.focus();
+    }
 
-        if (!isAdded) {
-            item.addEventListener('click', () => {
-                addNewTag(tag);
-
-                const input = document.querySelector('.metadata-input');
-                if (input) input.value = tag;
-                if (input) input.focus();
-
-                updateSuggestionsDropdown();
-            });
-        }
-
-        container.appendChild(item);
-    });
+    updateSuggestionsDropdown();
 }
 
 /**
@@ -674,52 +673,7 @@ function updateSuggestionsDropdown() {
     const dropdown = document.querySelector('.metadata-suggestions-dropdown');
     if (!dropdown) return;
 
-    // Get all current tags
-    const existingTags = getCurrentEditTags();
-    
-    // Update status of each item in dropdown
-    dropdown.querySelectorAll('.metadata-suggestion-item').forEach(item => {
-        const tagText = item.querySelector('.metadata-suggestion-text').textContent;
-        const isAdded = existingTags.includes(tagText);
-        
-        if (isAdded) {
-            item.classList.add('already-added');
-            
-            // Add indicator if it doesn't exist
-            let indicator = item.querySelector('.added-indicator');
-            if (!indicator) {
-                indicator = document.createElement('span');
-                indicator.className = 'added-indicator';
-                indicator.innerHTML = '<i class="fas fa-check"></i>';
-                item.appendChild(indicator);
-            }
-            
-            // Remove click event
-            item.onclick = null;
-        } else {
-            // Re-enable items that are no longer in the list
-            item.classList.remove('already-added');
-            
-            // Remove indicator if it exists
-            const indicator = item.querySelector('.added-indicator');
-            if (indicator) indicator.remove();
-            
-            // Restore click event if not already set
-            if (!item.onclick) {
-                item.onclick = () => {
-                    const tag = item.querySelector('.metadata-suggestion-text').textContent;
-                    addNewTag(tag);
-                    
-                    // Also populate the input field
-                    const input = document.querySelector('.metadata-input');
-                    if (input) input.value = tag;
-                    
-                    // Focus the input
-                    if (input) input.focus();
-                };
-            }
-        }
-    });
+    updateTagSuggestionStates(dropdown, getCurrentEditTags(), handleSuggestionClick);
 }
 
 function getCurrentEditTags() {

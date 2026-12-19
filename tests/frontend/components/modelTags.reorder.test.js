@@ -34,11 +34,16 @@ vi.mock(MODEL_API_MODULE, () => ({
 }));
 
 vi.mock(PRIORITY_TAGS_MODULE, () => ({
-    getPriorityTagSuggestions: vi.fn(async () => []),
+    getPriorityTagSuggestions: vi.fn(async () => ['character']),
 }));
 
 vi.mock(STATE_MODULE, () => ({
-    state: { currentPageType: 'loras' },
+    state: {
+        currentPageType: 'loras',
+        global: {
+            settings: { tag_sort_order: 'excellent, good\nuntested' },
+        },
+    },
 }));
 
 const TAG_SECTION_HTML = (tags) => `
@@ -185,5 +190,25 @@ describe("ModelTags reordering", () => {
 
         expect(order()).toEqual(['alpha']);
         expect(section().classList.contains('has-sortable-words')).toBe(false);
+    });
+
+    it("shows custom and priority suggestions in separate groups", async () => {
+        await enterEditMode(['EXCELLENT']);
+
+        await vi.waitFor(() => {
+            expect(document.querySelectorAll('.metadata-suggestion-group')).toHaveLength(2);
+        });
+
+        const groups = Array.from(document.querySelectorAll('.metadata-suggestion-group'));
+        expect(groups.map((group) => group.dataset.suggestionGroup)).toEqual([
+            'custom',
+            'priority',
+        ]);
+        expect(groups[0].querySelector('[data-tag="Excellent"]')).toBeNull();
+        expect(groups[0].querySelector('[data-tag="excellent"]').classList.contains('already-added')).toBe(true);
+        expect(groups[1].querySelector('[data-tag="character"]')).toBeTruthy();
+
+        groups[0].querySelector('[data-tag="good"]').click();
+        expect(order()).toContain('good');
     });
 });
