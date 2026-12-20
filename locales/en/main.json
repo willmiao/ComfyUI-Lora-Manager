@@ -201,6 +201,7 @@
       "clear": "Clear marker",
       "exclude": "🚫 Exclude from Send Targets",
       "markAs": "🎯 Mark as",
+      "noImageInput": "This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
       "roles": {
         "meta_negative_prompt": "Meta hints: Negative Prompt",
         "meta_positive_prompt": "Meta hints: Positive Prompt",

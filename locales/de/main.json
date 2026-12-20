@@ -201,6 +201,7 @@
       "clear": "Markierung entfernen",
       "exclude": "🚫 Von Sendezielen ausschließen",
       "markAs": "🎯 Markieren als",
+      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
       "roles": {
         "meta_negative_prompt": "Metadaten-Hinweise: Negativer Prompt",
         "meta_positive_prompt": "Metadaten-Hinweise: Positiver Prompt",

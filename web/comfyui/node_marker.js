@@ -75,9 +75,14 @@ function setMarker(node, roleKey) {
   if (roleKey === "send_image_target" && !resolveImageInput(node)) {
     showToast({
       severity: "warn",
-      summary: SEND_ROLES.send_image_target.label,
-      detail:
+      summary: t(
+        "nodeMarker.roles.send_image_target",
+        SEND_ROLES.send_image_target.label,
+      ),
+      detail: t(
+        "nodeMarker.noImageInput",
         "This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
+      ),
       life: 5000,
     });
     return;

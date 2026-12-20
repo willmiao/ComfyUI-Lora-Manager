@@ -201,6 +201,7 @@
       "clear": "Очистить маркер",
       "exclude": "🚫 Исключить из целей отправки",
       "markAs": "🎯 Отметить как",
+      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
       "roles": {
         "meta_negative_prompt": "Мета-подсказки: негативный промпт",
         "meta_positive_prompt": "Мета-подсказки: позитивный промпт",

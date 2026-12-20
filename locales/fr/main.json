@@ -201,6 +201,7 @@
       "clear": "Effacer le marqueur",
       "exclude": "🚫 Exclure des cibles d'envoi",
       "markAs": "🎯 Marquer comme",
+      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
       "roles": {
         "meta_negative_prompt": "Indices de métadonnées : Prompt négatif",
         "meta_positive_prompt": "Indices de métadonnées : Prompt positif",
