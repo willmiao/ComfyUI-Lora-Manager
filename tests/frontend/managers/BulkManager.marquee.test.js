@@ -183,4 +183,82 @@ describe('BulkManager marquee guards', () => {
     expect(state.selectedModels.has('/models/off-screen.safetensors')).toBe(true);
     expect(state.bulkMode).toBe(true);
   });
+
+  it('uses masonry item positions for off-screen cards instead of uniform grid math', () => {
+    const bulk = createBulkManager();
+    state.bulkMode = true;
+
+    const grid = document.createElement('div');
+    grid.getBoundingClientRect = () => ({
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 600,
+      width: 400,
+      height: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    document.body.appendChild(grid);
+
+    const addRenderedCard = (filepath, left, top, right, bottom) => {
+      const card = document.createElement('div');
+      card.className = 'model-card';
+      card.dataset.filepath = filepath;
+      card.getBoundingClientRect = () => ({
+        top,
+        left,
+        right,
+        bottom,
+        width: right - left,
+        height: bottom - top,
+        x: left,
+        y: top,
+        toJSON: () => ({}),
+      });
+      document.body.appendChild(card);
+    };
+
+    // Top row cards are rendered in the DOM.
+    addRenderedCard('/recipes/a.webp', 0, 0, 200, 200);
+    addRenderedCard('/recipes/b.webp', 200, 0, 400, 200);
+
+    const items = [
+      { file_path: '/recipes/a.webp' },
+      { file_path: '/recipes/b.webp' },
+      { file_path: '/recipes/c.webp' },
+      { file_path: '/recipes/d.webp' },
+    ];
+    // Mirrors MasonryScroller: real shortest-column positions, no itemHeight.
+    state.virtualScroller = {
+      gridElement: grid,
+      items,
+      columnsCount: 2,
+      itemWidth: 200,
+      columnGap: 0,
+      rowGap: 0,
+      containerPaddingTop: 0,
+      positions: [
+        { col: 0, left: 0, top: 0, width: 200, height: 200 },
+        { col: 1, left: 200, top: 0, width: 200, height: 200 },
+        { col: 0, left: 0, top: 400, width: 200, height: 200 },
+        { col: 1, left: 200, top: 400, width: 200, height: 200 },
+      ],
+    };
+
+    // Marquee only covers the top row: the off-screen bottom row must stay out.
+    bulk.updateCardSelection(0, 0, 400, 200);
+    expect([...state.selectedModels].sort()).toEqual([
+      '/recipes/a.webp',
+      '/recipes/b.webp',
+    ]);
+
+    // A marquee that actually reaches the bottom row selects those cards.
+    bulk.updateCardSelection(0, 300, 400, 600);
+    expect([...state.selectedModels].sort()).toEqual([
+      '/recipes/c.webp',
+      '/recipes/d.webp',
+    ]);
+  });
 });

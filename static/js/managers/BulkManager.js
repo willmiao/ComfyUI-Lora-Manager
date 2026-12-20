@@ -2286,18 +2286,37 @@ export class BulkManager {
             // Grid origin in scroll-container content coordinates
             const originX = gridRect.left + scrollX;
             const originY = gridRect.top + scrollY;
+            const positions = Array.isArray(vs.positions) ? vs.positions : null;
 
             for (let i = 0; i < vs.items.length; i++) {
                 const filepath = vs.items[i]?.file_path;
                 if (!filepath || visibleFilepaths.has(filepath)) continue;
 
-                const row = Math.floor(i / vs.columnsCount);
-                const col = i % vs.columnsCount;
-
-                const cLeft = originX + col * (vs.itemWidth + vs.columnGap);
-                const cTop = originY + (vs.containerPaddingTop || 0) + row * (vs.itemHeight + (vs.rowGap || 0));
-                const cRight = cLeft + vs.itemWidth;
-                const cBottom = cTop + vs.itemHeight;
+                let cLeft;
+                let cTop;
+                let cRight;
+                let cBottom;
+                const pos = positions ? positions[i] : null;
+                if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+                    // MasonryScroller stores the actual shortest-column
+                    // placement per item; it does not expose the uniform
+                    // row/column fields VirtualScroller uses.
+                    cLeft = originX + pos.left;
+                    cTop = originY + pos.top;
+                    const width = Number.isFinite(pos.width) ? pos.width : vs.itemWidth;
+                    const height = Number.isFinite(pos.height) ? pos.height : 0;
+                    cRight = cLeft + width;
+                    cBottom = cTop + height;
+                } else {
+                    // VirtualScroller uniform row/column grid fallback.
+                    if (!Number.isFinite(vs.itemHeight) || vs.itemHeight <= 0) continue;
+                    const row = Math.floor(i / vs.columnsCount);
+                    const col = i % vs.columnsCount;
+                    cLeft = originX + col * (vs.itemWidth + vs.columnGap);
+                    cTop = originY + (vs.containerPaddingTop || 0) + row * (vs.itemHeight + (vs.rowGap || 0));
+                    cRight = cLeft + vs.itemWidth;
+                    cBottom = cTop + vs.itemHeight;
+                }
 
                 const intersects = !(cRight < docLeft || cLeft > docRight ||
                                      cBottom < docTop || cTop > docBottom);
