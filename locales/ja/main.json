@@ -201,7 +201,7 @@
       "clear": "マーカーをクリア",
       "exclude": "🚫 送信ターゲットから除外",
       "markAs": "🎯 マークする",
-      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
+      "noImageInput": "このノードには画像入力がないため、画像を受け取れません。代わりに Load Image ノードにマーカーを付けてください。",
       "roles": {
         "meta_negative_prompt": "メタヒント：ネガティブプロンプト",
         "meta_positive_prompt": "メタヒント：ポジティブプロンプト",

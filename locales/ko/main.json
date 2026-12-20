@@ -201,7 +201,7 @@
       "clear": "표시 지우기",
       "exclude": "🚫 보내기 대상에서 제외",
       "markAs": "🎯 다음으로 표시",
-      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
+      "noImageInput": "이 노드에는 이미지 입력이 없어 이미지를 받을 수 없습니다. 대신 Load Image 노드에 마커를 지정하세요.",
       "roles": {
         "meta_negative_prompt": "메타 힌트: 부정 프롬프트",
         "meta_positive_prompt": "메타 힌트: 긍정 프롬프트",

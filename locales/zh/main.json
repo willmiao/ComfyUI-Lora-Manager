@@ -201,7 +201,7 @@
       "clear": "清除标记",
       "exclude": "🚫 从发送目标中排除",
       "markAs": "🎯 标记为",
-      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
+      "noImageInput": "该节点没有图片输入，无法接收图片。请改为标记一个 Load Image 节点。",
       "roles": {
         "meta_negative_prompt": "元数据提示：负面提示词",
         "meta_positive_prompt": "元数据提示：正面提示词",

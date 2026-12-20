@@ -201,7 +201,7 @@
       "clear": "Borrar marca",
       "exclude": "🚫 Excluir de los destinos de envío",
       "markAs": "🎯 Marcar como",
-      "noImageInput": "[TODO: Translate] This node has no image input, so it cannot receive images. Mark a Load Image node instead.",
+      "noImageInput": "Este nodo no tiene entrada de imagen, por lo que no puede recibir imágenes. Marca en su lugar un nodo Load Image.",
       "roles": {
         "meta_negative_prompt": "Pistas de metadatos: prompt negativo",
         "meta_positive_prompt": "Pistas de metadatos: prompt positivo",
