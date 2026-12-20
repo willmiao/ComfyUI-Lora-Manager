@@ -286,39 +286,64 @@ class PendingDeleteHandler:
     async def _restore_recipe_cache(
         self, result: Dict[str, Any], manifest: Dict[str, Any]
     ) -> None:
-        """Re-add a restored recipe via ``RecipeScanner.add_recipe``.
+        """Re-add every restored recipe via ``RecipeScanner.add_recipe``.
 
         The recipe JSON embeds the full recipe_data (incl. id/file_path);
         ``add_recipe`` only READS the ``_json_path_map`` so the forced frontend
-        refresh self-heals any transient path-map gap.
+        refresh self-heals any transient path-map gap. A merged bulk batch
+        carries one JSON per deleted recipe, so all of them must be restored
+        - not just the first entry in ``restored``.
         """
         restored = result.get("restored") or []
-        json_path = next(
-            (p for p in restored if isinstance(p, str) and p.endswith(".json")),
-            None,
-        )
-        if not json_path or not os.path.exists(json_path):
-            # Defensive fallback to the manifest's recipe_snapshot file_path.
+        json_paths = [
+            p for p in restored if isinstance(p, str) and p.endswith(".json")
+        ]
+        if not json_paths:
+            # Defensive fallback to the manifest's recipe_snapshot file_path
+            # only when it actually points at a JSON file.
             snapshot = manifest.get("recipe_snapshot") or {}
             fallback = snapshot.get("file_path")
-            if fallback and os.path.exists(fallback):
-                json_path = fallback
+            if isinstance(fallback, str) and fallback.endswith(".json"):
+                json_paths = [fallback]
             else:
                 logger.warning(
                     "Restored recipe JSON not found in %s; skipping cache restore",
                     restored,
                 )
                 return
-        try:
-            with open(json_path, "r", encoding="utf-8") as handle:
-                recipe_data = json.load(handle)
-        except (OSError, json.JSONDecodeError) as exc:
-            logger.warning("Failed to load restored recipe JSON %s: %s", json_path, exc)
-            return
-        if not isinstance(recipe_data, dict):
-            return
+
         recipe_scanner = await self._recipe_scanner_getter()
-        await recipe_scanner.add_recipe(recipe_data)
+        json_path_map = getattr(recipe_scanner, "_json_path_map", None)
+        restored_count = 0
+        for json_path in json_paths:
+            if not os.path.exists(json_path):
+                logger.warning(
+                    "Restored recipe JSON not found: %s; skipping cache restore",
+                    json_path,
+                )
+                continue
+            try:
+                with open(json_path, "r", encoding="utf-8") as handle:
+                    recipe_data = json.load(handle)
+            except (OSError, json.JSONDecodeError) as exc:
+                logger.warning(
+                    "Failed to load restored recipe JSON %s: %s", json_path, exc
+                )
+                continue
+            if not isinstance(recipe_data, dict):
+                continue
+            recipe_id = str(recipe_data.get("id", ""))
+            if isinstance(json_path_map, dict) and recipe_id:
+                json_path_map[recipe_id] = json_path
+            await recipe_scanner.add_recipe(recipe_data)
+            restored_count += 1
+
+        if restored_count == 0:
+            logger.warning(
+                "No restored recipe JSON files could be loaded from %s; "
+                "skipping cache restore",
+                json_paths,
+            )
 
 
 __all__ = ["PendingDeleteHandler"]

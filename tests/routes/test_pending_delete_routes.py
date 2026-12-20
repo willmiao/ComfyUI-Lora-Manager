@@ -433,6 +433,57 @@ async def test_c_undo_recipe_batch_restores_files_and_calls_add_recipe(
     assert sent == []
 
 
+async def test_c2_undo_merged_recipe_batch_restores_every_recipe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    json_a = tmp_path / "recipe_a.recipe.json"
+    data_a = {"id": "ra", "name": "Recipe A", "file_path": str(tmp_path / "a.webp")}
+    json_a.write_text(json.dumps(data_a), encoding="utf-8")
+    json_b = tmp_path / "recipe_b.recipe.json"
+    data_b = {"id": "rb", "name": "Recipe B", "file_path": str(tmp_path / "b.webp")}
+    json_b.write_text(json.dumps(data_b), encoding="utf-8")
+
+    recipe_scanner = FakeRecipeScanner()
+    await _register_scanners(monkeypatch, recipe=recipe_scanner)
+
+    service = await PendingDeleteService.get_instance()
+    batch_a = await service.stage_recipe_delete(
+        recipe_json_path=str(json_a),
+        image_path=None,
+        recipe_data=dict(data_a),
+    )
+    batch_b = await service.stage_recipe_delete(
+        recipe_json_path=str(json_b),
+        image_path=None,
+        recipe_data=dict(data_b),
+    )
+    assert batch_a is not None and batch_b is not None
+    merged_batch_id = await service.merge_batches([batch_a, batch_b])
+    assert merged_batch_id == batch_a
+    json_a.unlink()
+    json_b.unlink()
+
+    from py.routes.handlers.pending_delete_handler import PendingDeleteHandler
+
+    response = await PendingDeleteHandler().undo_delete(
+        _make_undo_request(batch_id=merged_batch_id)  # pyright: ignore[reportArgumentType]
+    )
+
+    assert response.status == 200
+    payload = _json_payload(response)
+    assert payload["success"] is True
+    assert payload["kind"] == "recipe"
+    assert payload["restored"] == [str(json_a), str(json_b)]
+    assert json_a.read_text(encoding="utf-8") == json.dumps(data_a)
+    assert json_b.read_text(encoding="utf-8") == json.dumps(data_b)
+    # Every restored recipe is re-added to the scanner, not only the first.
+    assert recipe_scanner.added == [data_a, data_b]
+    assert recipe_scanner._json_path_map == {
+        "ra": str(json_a),
+        "rb": str(json_b),
+    }
+
+
 # ---------------------------------------------------------------------------
 # (d) unknown / expired / occupied batch -> 404 responses
 # ---------------------------------------------------------------------------
