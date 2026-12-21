@@ -47,6 +47,7 @@ from ..utils.settings_paths import (
 )
 from ..utils.tag_priorities import (
     PriorityTagEntry,
+    TagResolution,
     collect_canonical_tags,
     is_civitai_meta_tag,
     is_usable_path_tag,
@@ -1806,14 +1807,14 @@ class SettingsManager:
         raw_config = config.get(model_type, "")
         return parse_priority_tag_string(raw_config)
 
-    def resolve_priority_tag_for_model(
+    def resolve_tag_for_model(
         self,
         tags: Sequence[str] | Iterable[str],
         model_type: str,
         *,
         use_unsorted_fallback: bool = True,
-    ) -> str:
-        """Priority tag for a model, else the first usable tag, else "".
+    ) -> TagResolution:
+        """Resolve a model tag and retain whether an explicit priority matched.
 
         ``use_unsorted_fallback`` substitutes the configured folder name at the
         single point where the loop below would have returned a usable tag. It
@@ -1826,7 +1827,7 @@ class SettingsManager:
         entries = self.get_priority_tag_entries(model_type)
         resolved = resolve_priority_tag(tags, entries)
         if resolved:
-            return resolved
+            return TagResolution(resolved, is_priority=True)
 
         # Fall back to the first tag that is usable as a folder name. The raw
         # tag list can contain keyword dumps that would become unusable folders
@@ -1839,9 +1840,24 @@ class SettingsManager:
                 if use_unsorted_fallback and self.get("unsorted_fallback_enabled"):
                     configured = self.get("unsorted_fallback_folder") or ""
                     if isinstance(configured, str) and configured.strip():
-                        return configured.strip()
-                return tag.strip()
-        return ""
+                        return TagResolution(configured.strip(), is_priority=False)
+                return TagResolution(tag.strip(), is_priority=False)
+        return TagResolution("", is_priority=False)
+
+    def resolve_priority_tag_for_model(
+        self,
+        tags: Sequence[str] | Iterable[str],
+        model_type: str,
+        *,
+        use_unsorted_fallback: bool = True,
+    ) -> str:
+        """Priority tag for a model, else the first usable tag, else ""."""
+
+        return self.resolve_tag_for_model(
+            tags,
+            model_type,
+            use_unsorted_fallback=use_unsorted_fallback,
+        ).value
 
     def get_priority_tag_suggestions(self) -> Dict[str, List[str]]:
         suggestions: Dict[str, List[str]] = {}

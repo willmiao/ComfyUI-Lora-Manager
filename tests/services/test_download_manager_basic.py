@@ -366,6 +366,26 @@ def test_calculate_relative_path_sanitizes_tag_segment():
     assert relative_path == "MappedModel/a_b_c"
 
 
+def test_calculate_relative_path_preserves_priority_tag_hierarchy():
+    manager = DownloadManager()
+    settings = get_settings_manager()
+    settings.settings["priority_tags"] = {
+        "lora": "style/toon(cartoon|toon|comic|western_animation|disney)"
+    }
+
+    relative_path = manager._calculate_relative_path(
+        {
+            "baseModel": "BaseModel",
+            "creator": {"username": "author"},
+            "name": "v1.2",
+            "model": {"name": "Rosie", "tags": ["cartoon"]},
+        },
+        "lora",
+    )
+
+    assert relative_path == "MappedModel/style/toon"
+
+
 @pytest.mark.asyncio
 async def test_download_accepts_enhancement_lora_primary_file(
     monkeypatch, scanners, metadata_provider, tmp_path

@@ -591,6 +591,16 @@ def test_resolve_priority_tag_prefers_configured_priority(manager):
     )
 
 
+def test_resolve_tag_for_model_retains_priority_match_source(manager):
+    priority = manager.resolve_tag_for_model(["anime", "character"], "lora")
+    fallback = manager.resolve_tag_for_model(["portrait", "anime-ish"], "lora")
+
+    assert priority.value == "character"
+    assert priority.is_priority is True
+    assert fallback.value == "portrait"
+    assert fallback.is_priority is False
+
+
 def test_resolve_priority_tag_falls_back_to_first_usable_tag(manager):
     assert (
         manager.resolve_priority_tag_for_model(["portrait", "anime-ish"], "lora")

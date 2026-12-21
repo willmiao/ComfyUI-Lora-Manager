@@ -20,6 +20,14 @@ class PriorityTagEntry:
         return {alias.lower() for alias in self.aliases}
 
 
+@dataclass(frozen=True)
+class TagResolution:
+    """A resolved model tag and whether it came from an explicit priority."""
+
+    value: str
+    is_priority: bool
+
+
 def _normalize_alias(alias: str) -> str:
     return alias.strip()
 

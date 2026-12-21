@@ -47,7 +47,13 @@ from ..utils.paid_access import (
 from ..utils.file_utils import calculate_sha256, calculate_autov3, detect_media_extension, reconcile_media_extension
 from ..utils.root_paths import is_same_or_child_path
 from ..utils.preview_selection import resolve_mature_threshold, select_preview_media
-from ..utils.utils import calculate_filename_for_model, decode_percent_encoded_filename, fit_stem_to_path_budget, sanitize_folder_name
+from ..utils.utils import (
+    calculate_filename_for_model,
+    decode_percent_encoded_filename,
+    fit_stem_to_path_budget,
+    sanitize_folder_name,
+    sanitize_priority_tag_path,
+)
 from ..utils.exif_utils import ExifUtils
 from ..utils.metadata_manager import MetadataManager
 from ..utils.sidecar_paths import get_metadata_path, get_preview_dir, get_preview_path
@@ -2877,16 +2883,24 @@ class DownloadManager:
         # Get model tags
         model_tags = model_info.get("tags", [])
 
-        first_tag = settings_manager.resolve_priority_tag_for_model(
+        tag_resolution = settings_manager.resolve_tag_for_model(
             model_tags, model_type
         )
+        first_tag = tag_resolution.value
 
         if not first_tag:
             first_tag = "no tags"  # Default if no tags available
 
-        # Tags come straight from CivitAI, so sanitize the value before it
-        # becomes a path segment and cap its length (#1119).
-        first_tag = sanitize_folder_name(first_tag, max_length=MAX_PATH_TAG_LENGTH)
+        # Explicit canonicals may describe nested folders. Raw CivitAI and
+        # unsorted-fallback values remain a single sanitized segment (#1119).
+        if tag_resolution.is_priority:
+            first_tag = sanitize_priority_tag_path(
+                first_tag, max_length=MAX_PATH_TAG_LENGTH
+            )
+        else:
+            first_tag = sanitize_folder_name(
+                first_tag, max_length=MAX_PATH_TAG_LENGTH
+            )
 
         # Format the template with available data
         formatted_path = path_template

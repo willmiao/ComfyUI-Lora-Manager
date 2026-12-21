@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 from py.utils.utils import calculate_relative_path_for_model
 from py.services.settings_manager import SettingsManager
+from py.utils.tag_priorities import TagResolution
 
 
 def test_calculate_relative_path_handles_case_insensitive_tags():
@@ -12,7 +13,9 @@ def test_calculate_relative_path_handles_case_insensitive_tags():
     # Create a mock settings manager
     mock_settings = Mock(spec=SettingsManager)
     mock_settings.get.return_value = {}  # base_model_path_mappings
-    mock_settings.resolve_priority_tag_for_model.return_value = "test"
+    mock_settings.resolve_tag_for_model.return_value = TagResolution(
+        "test", is_priority=False
+    )
     mock_settings.get_download_path_template.return_value = "{base_model}/{first_tag}"
     
     # Mock the settings manager function
@@ -33,8 +36,8 @@ def test_calculate_relative_path_handles_case_insensitive_tags():
         # Call the function
         result = calculate_relative_path_for_model(model_data, model_type)
         
-        # Verify that resolve_priority_tag_for_model was called with lowercase tags
-        called_args = mock_settings.resolve_priority_tag_for_model.call_args[0]
+        # Verify that tag resolution was called with lowercase tags
+        called_args = mock_settings.resolve_tag_for_model.call_args[0]
         lowercase_tags = called_args[0]
         
         # Check that tags are converted to lowercase

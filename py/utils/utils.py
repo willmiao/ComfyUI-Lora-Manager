@@ -531,6 +531,39 @@ def sanitize_folder_name(
     return sanitized
 
 
+def sanitize_priority_tag_path(
+    name: str, max_length: Optional[int] = None
+) -> str:
+    """Sanitize an explicit priority canonical as a relative folder path.
+
+    Forward slashes in a valid canonical delimit folder segments. Invalid path
+    shapes fall back to a single sanitized folder name, so even a malformed
+    user setting cannot introduce an absolute path or traversal segment.
+    """
+
+    if not name:
+        return ""
+
+    raw_segments = name.split("/")
+    if any(
+        not segment.strip() or segment.strip() in {".", ".."}
+        for segment in raw_segments
+    ):
+        return sanitize_folder_name(name, max_length=max_length)
+
+    sanitized = "/".join(
+        sanitize_folder_name(segment) for segment in raw_segments
+    )
+
+    if max_length is not None and max_length > 0 and len(sanitized) > max_length:
+        sanitized = sanitized[:max_length].rstrip("/")
+        parent, separator, leaf = sanitized.rpartition("/")
+        leaf = sanitize_folder_name(leaf)
+        sanitized = f"{parent}/{leaf}" if separator else leaf
+
+    return sanitized or "unnamed"
+
+
 @functools.lru_cache(maxsize=256)
 def _probe_name_max_bytes(dir_path: str) -> int:
     """Best-effort NAME_MAX (in bytes) for the filesystem hosting ``dir_path``.
@@ -771,16 +804,22 @@ def calculate_relative_path_for_model(
 
     # Convert all tags to lowercase to avoid case sensitivity issues on Windows
     lowercase_tags = [tag.lower() for tag in model_tags if isinstance(tag, str)]
-    first_tag = settings_manager.resolve_priority_tag_for_model(
+    tag_resolution = settings_manager.resolve_tag_for_model(
         lowercase_tags, model_type
     )
+    first_tag = tag_resolution.value
 
     if not first_tag:
         first_tag = "no tags"  # Default if no tags available
 
-    # Tags are user-generated on CivitAI, so sanitize the value before it
-    # becomes a path segment and cap its length (#1119).
-    first_tag = sanitize_folder_name(first_tag, max_length=MAX_PATH_TAG_LENGTH)
+    # Explicit canonicals may describe nested folders. Raw CivitAI and
+    # unsorted-fallback values remain a single sanitized segment (#1119).
+    if tag_resolution.is_priority:
+        first_tag = sanitize_priority_tag_path(
+            first_tag, max_length=MAX_PATH_TAG_LENGTH
+        )
+    else:
+        first_tag = sanitize_folder_name(first_tag, max_length=MAX_PATH_TAG_LENGTH)
 
     # Format the template with available data
     model_name = sanitize_folder_name(

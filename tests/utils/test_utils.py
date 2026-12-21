@@ -205,6 +205,62 @@ def test_calculate_relative_path_sanitizes_tag_segment(isolated_settings):
     assert calculate_relative_path_for_model(model_data, "lora") == "SDXL/a_b_c"
 
 
+def test_calculate_relative_path_preserves_priority_tag_hierarchy(isolated_settings):
+    """An explicit canonical may organize matched aliases into nested folders."""
+    isolated_settings["priority_tags"] = {
+        "lora": "style/toon(cartoon|toon|comic|western_animation|disney)"
+    }
+    model_data = {"base_model": "Krea 2", "tags": ["cartoon"]}
+
+    assert (
+        calculate_relative_path_for_model(model_data, "lora")
+        == "Krea 2/style/toon"
+    )
+
+
+@pytest.mark.parametrize(
+    ("canonical", "expected"),
+    [
+        ("../outside", ".._outside"),
+        ("/absolute", "absolute"),
+        ("style//toon", "style_toon"),
+        ("style/./toon", "style_._toon"),
+        ("style\\toon", "style_toon"),
+    ],
+)
+def test_calculate_relative_path_flattens_invalid_priority_paths(
+    isolated_settings, canonical, expected
+):
+    isolated_settings["priority_tags"] = {"lora": f"{canonical}(alias)"}
+    model_data = {"base_model": "SDXL", "tags": ["alias"]}
+
+    assert (
+        calculate_relative_path_for_model(model_data, "lora")
+        == f"SDXL/{expected}"
+    )
+
+
+def test_calculate_relative_path_caps_priority_tag_path(isolated_settings):
+    canonical = "a" * 45 + "/" + "b" * 20
+    isolated_settings["priority_tags"] = {"lora": f"{canonical}(alias)"}
+    model_data = {"base_model": "SDXL", "tags": ["alias"]}
+
+    assert calculate_relative_path_for_model(model_data, "lora") == (
+        "SDXL/" + "a" * 45 + "/" + "b" * 4
+    )
+
+
+def test_calculate_relative_path_flattens_unsorted_fallback(isolated_settings):
+    isolated_settings["unsorted_fallback_enabled"] = True
+    isolated_settings["unsorted_fallback_folder"] = "incoming/review"
+    model_data = {"base_model": "SDXL", "tags": ["unclassified"]}
+
+    assert (
+        calculate_relative_path_for_model(model_data, "lora")
+        == "SDXL/incoming_review"
+    )
+
+
 def test_calculate_relative_path_caps_tag_segment(isolated_settings):
     """A long configured priority tag is truncated to the tag length budget."""
     long_tag = "y" * 80
@@ -410,6 +466,14 @@ def test_calculate_filename_drops_keyword_dump_tag(isolated_settings):
     }
 
     assert calculate_filename_for_model(model_data, "lora") == "Krea 2"
+
+
+def test_calculate_filename_flattens_priority_tag_hierarchy(isolated_settings):
+    _set_filename_templates(isolated_settings, "{first_tag}")
+    isolated_settings["priority_tags"] = {"lora": "style/toon(toon|cartoon)"}
+    model_data = {"tags": ["cartoon"]}
+
+    assert calculate_filename_for_model(model_data, "lora") == "style_toon"
 
 
 def test_calculate_filename_caps_rendered_stem(isolated_settings):
