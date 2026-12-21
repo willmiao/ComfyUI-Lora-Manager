@@ -204,6 +204,7 @@ export const state = {
             hasMore: true,
             sortBy: 'name',
             activeFolder: getStorageItem(`${MODEL_TYPES.CHECKPOINT}_activeFolder`),
+            temporaryLaunch: null,
             previewVersions: checkpointPreviewVersions,
             searchManager: null,
             searchOptions: {

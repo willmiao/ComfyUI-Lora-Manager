@@ -1,6 +1,6 @@
 import { state } from '../state/index.js';
 
-export function parseTemporaryLoraLaunch(search = window.location.search) {
+export function parseTemporaryModelLaunch(search = window.location.search) {
     const params = new URLSearchParams(search);
     const baseModels = [...new Set(
         params.getAll('base_model')
@@ -20,12 +20,12 @@ export function parseTemporaryLoraLaunch(search = window.location.search) {
     };
 }
 
-export function applyTemporaryLoraLaunch({
+export function applyTemporaryModelLaunch(pageType, {
     search = window.location.search,
-    pageState = state.pages.loras,
+    pageState = state.pages[pageType],
     filterManager = window.filterManager,
 } = {}) {
-    const temporaryLaunch = parseTemporaryLoraLaunch(search);
+    const temporaryLaunch = parseTemporaryModelLaunch(search);
     if (!temporaryLaunch) {
         return null;
     }

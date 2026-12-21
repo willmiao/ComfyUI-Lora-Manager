@@ -4,6 +4,7 @@ import { createPageControls } from './components/controls/index.js';
 import { ModelDuplicatesManager } from './components/ModelDuplicatesManager.js';
 import { MODEL_TYPES } from './api/apiConfig.js';
 import { initActiveFiltersSync } from './utils/activeFiltersSync.js';
+import { applyTemporaryModelLaunch } from './utils/temporaryModelLaunch.js';
 
 // Initialize the Checkpoints page
 export class CheckpointsPageManager {
@@ -43,6 +44,7 @@ export class CheckpointsPageManager {
 export async function initializeCheckpointsPage() {
     // Initialize core application
     await appCore.initialize();
+    applyTemporaryModelLaunch(MODEL_TYPES.CHECKPOINT);
 
     // Initialize checkpoints page
     const checkpointsPage = new CheckpointsPageManager();

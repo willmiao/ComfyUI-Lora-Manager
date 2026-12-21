@@ -1806,7 +1806,11 @@ export class BaseModelApiClient {
     /**
      * Whether the View Local Versions filter is active for this model type.
      */
-    _isVlmActiveForPage() {
+    _isVlmActiveForPage(pageState = null) {
+        if (pageState?.temporaryLaunch) {
+            return false;
+        }
+
         const vlmModelId = getSessionItem('vlm_model_id');
         const vlmPageType = getSessionItem('vlm_page_type');
         return Boolean(vlmModelId) && vlmPageType === this.modelType;
@@ -1819,7 +1823,7 @@ export class BaseModelApiClient {
         // is still a local version, so the browsing folder must not narrow it.
         // PageControls clears the selection when the filter starts; this guard
         // also covers state restored from storage.
-        const isVlmActive = this._isVlmActiveForPage();
+        const isVlmActive = this._isVlmActiveForPage(pageState);
 
         if (!isExcludedView && !isVlmActive && pageState.activeFolder !== null) {
             params.append('folder', pageState.activeFolder);
@@ -1958,12 +1962,12 @@ export class BaseModelApiClient {
     }
 
     _addModelSpecificParams(params, pageState) {
-        if (this.modelType === 'loras' && pageState.temporaryLaunch) {
+        if (pageState.temporaryLaunch) {
             return;
         }
 
         // Check for View Local Versions filter (takes priority over recipe filters)
-        if (this._isVlmActiveForPage()) {
+        if (this._isVlmActiveForPage(pageState)) {
             params.append('civitai_model_id', getSessionItem('vlm_model_id'));
             const vlmBaseModel = getSessionItem('vlm_base_model');
             if (vlmBaseModel) {

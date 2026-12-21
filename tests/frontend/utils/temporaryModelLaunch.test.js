@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  applyTemporaryLoraLaunch,
-  parseTemporaryLoraLaunch,
-} from '../../../static/js/utils/temporaryLoraLaunch.js';
+  applyTemporaryModelLaunch,
+  parseTemporaryModelLaunch,
+} from '../../../static/js/utils/temporaryModelLaunch.js';
 
 function createPageState() {
   return {
@@ -15,19 +15,19 @@ function createPageState() {
   };
 }
 
-describe('temporaryLoraLaunch', () => {
+describe('temporaryModelLaunch', () => {
   it('does nothing without launch parameters', () => {
     const pageState = createPageState();
     const filterManager = { applyTemporaryBaseModelFilter: vi.fn() };
 
-    expect(applyTemporaryLoraLaunch({ search: '', pageState, filterManager })).toBeNull();
+    expect(applyTemporaryModelLaunch('loras', { search: '', pageState, filterManager })).toBeNull();
     expect(pageState.activeFolder).toBe('Z-Image Turbo');
     expect(pageState.temporaryLaunch).toBeNull();
     expect(filterManager.applyTemporaryBaseModelFilter).not.toHaveBeenCalled();
   });
 
   it('parses encoded, repeated, trimmed and duplicate values', () => {
-    expect(parseTemporaryLoraLaunch(
+    expect(parseTemporaryModelLaunch(
       '?base_model=Flux.1%20D&base_model=%20Krea%202%20&base_model=Flux.1%20D&base_model='
     )).toEqual({
       baseModels: ['Flux.1 D', 'Krea 2'],
@@ -53,7 +53,7 @@ describe('temporaryLoraLaunch', () => {
       }),
     };
 
-    const result = applyTemporaryLoraLaunch({
+    const result = applyTemporaryModelLaunch('loras', {
       search: '?base_model=Flux.1%20D',
       pageState,
       filterManager,
@@ -80,7 +80,7 @@ describe('temporaryLoraLaunch', () => {
     const pageState = createPageState();
     const filterManager = { applyTemporaryBaseModelFilter: vi.fn() };
 
-    const result = applyTemporaryLoraLaunch({
+    const result = applyTemporaryModelLaunch('loras', {
       search: '?folder=Styles%2FCharacters%2FAnime',
       pageState,
       filterManager,
@@ -101,7 +101,7 @@ describe('temporaryLoraLaunch', () => {
     const pageState = createPageState();
     const filterManager = { applyTemporaryBaseModelFilter: vi.fn() };
 
-    const result = applyTemporaryLoraLaunch({
+    const result = applyTemporaryModelLaunch('loras', {
       search: '?base_model=Flux.1%20D&folder=Styles%2FCharacters%2FAnime',
       pageState,
       filterManager,
@@ -119,7 +119,7 @@ describe('temporaryLoraLaunch', () => {
   it('supports an explicit library root folder', () => {
     const pageState = createPageState();
 
-    const result = applyTemporaryLoraLaunch({
+    const result = applyTemporaryModelLaunch('loras', {
       search: '?folder=',
       pageState,
       filterManager: null,
@@ -130,10 +130,29 @@ describe('temporaryLoraLaunch', () => {
     expect(pageState.filters.baseModel).toEqual(['Pony']);
   });
 
+  it('supports the same launch overrides on the checkpoints page', () => {
+    const pageState = createPageState();
+    const filterManager = { applyTemporaryBaseModelFilter: vi.fn() };
+
+    const result = applyTemporaryModelLaunch('checkpoints', {
+      search: '?base_model=Flux.1%20D&folder=Flux%2FRealistic',
+      pageState,
+      filterManager,
+    });
+
+    expect(result).toEqual({
+      baseModels: ['Flux.1 D'],
+      folder: 'Flux/Realistic',
+      libraryWide: false,
+    });
+    expect(pageState.activeFolder).toBe('Flux/Realistic');
+    expect(filterManager.applyTemporaryBaseModelFilter).toHaveBeenCalledWith(['Flux.1 D']);
+  });
+
   it('updates page state directly when the filter manager is unavailable', () => {
     const pageState = createPageState();
 
-    applyTemporaryLoraLaunch({
+    applyTemporaryModelLaunch('loras', {
       search: '?base_model=Illustrious',
       pageState,
       filterManager: null,

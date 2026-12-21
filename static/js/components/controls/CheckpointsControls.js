@@ -65,6 +65,10 @@ export class CheckpointsControls extends PageControls {
      * Check for custom filters sent from other pages (e.g., recipe modal)
      */
     checkCustomFilters() {
+        if (this.pageState.temporaryLaunch) {
+            return;
+        }
+
         const filterCheckpointHash = getSessionItem('recipe_to_checkpoint_filterHash');
         const filterRecipeName = getSessionItem('filterCheckpointRecipeName');
 

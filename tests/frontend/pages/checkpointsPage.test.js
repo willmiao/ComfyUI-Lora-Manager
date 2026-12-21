@@ -17,6 +17,11 @@ const closeDeleteModalMock = vi.fn();
 const confirmExcludeMock = vi.fn();
 const closeExcludeModalMock = vi.fn();
 const duplicatesManagerMock = vi.fn();
+const applyTemporaryModelLaunchMock = vi.fn();
+
+vi.mock('../../../static/js/utils/temporaryModelLaunch.js', () => ({
+  applyTemporaryModelLaunch: applyTemporaryModelLaunchMock,
+}));
 
 vi.mock('../../../static/js/core.js', () => ({
   appCore: {
@@ -94,6 +99,9 @@ describe('CheckpointsPageManager', () => {
     const manager = await initializeCheckpointsPage();
 
     expect(initializeAppMock).toHaveBeenCalledTimes(1);
+    expect(applyTemporaryModelLaunchMock).toHaveBeenCalledWith(CHECKPOINT_TYPE);
+    expect(applyTemporaryModelLaunchMock.mock.invocationCallOrder[0])
+      .toBeLessThan(createPageControlsMock.mock.invocationCallOrder[0]);
     expect(manager).toBeInstanceOf(CheckpointsPageManager);
     expect(window.modelDuplicatesManager).toBe(duplicatesManagerInstance);
   });
