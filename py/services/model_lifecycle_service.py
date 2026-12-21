@@ -180,6 +180,8 @@ class ModelLifecycleService:
             recipe_scanner_factory or ServiceRegistry.get_recipe_scanner
         )
         self._update_service = update_service
+        self._update_sync_tasks: set[asyncio.Task[Any]] = set()
+        self._update_sync_lock = asyncio.Lock()
 
     async def delete_model(self, file_path: str) -> Dict[str, object]:
         """Delete a model file and associated artefacts."""
@@ -243,11 +245,25 @@ class ModelLifecycleService:
         if hasattr(self._scanner, "_hash_index") and self._scanner._hash_index:
             self._scanner._hash_index.remove_by_path(file_path)
 
-        await self._sync_update_for_model(model_id)
+        persist_deleted_models = getattr(self._scanner, "_persist_deleted_models", None)
+        if callable(persist_deleted_models):
+            await cast(
+                Callable[[List[str]], Awaitable[Any]], persist_deleted_models
+            )([file_path])
+        else:
+            persist_current_cache = getattr(self._scanner, "_persist_current_cache", None)
+            if callable(persist_current_cache):
+                await cast(Callable[[], Awaitable[Any]], persist_current_cache)()
 
-        persist_current_cache = getattr(self._scanner, "_persist_current_cache", None)
-        if callable(persist_current_cache):
-            await cast(Awaitable[Any], persist_current_cache())
+        tags_count = getattr(self._scanner, "_tags_count", None)
+        if isinstance(tags_count, dict) and cached_entry:
+            for tag in cached_entry.get("tags", []):
+                if tag in tags_count:
+                    tags_count[tag] = max(0, tags_count[tag] - 1)
+                    if tags_count[tag] == 0:
+                        del tags_count[tag]
+
+        self._schedule_update_sync(model_id)
 
         return {
             "success": True,
@@ -280,6 +296,13 @@ class ModelLifecycleService:
             return None
 
     async def _sync_update_for_model(self, model_id: Optional[int]) -> None:
+        """Serialize cache reads and writes so older syncs cannot win a race."""
+        if self._update_service is None or model_id is None:
+            return
+        async with self._update_sync_lock:
+            await self._sync_update_for_model_now(model_id)
+
+    async def _sync_update_for_model_now(self, model_id: Optional[int]) -> None:
         if self._update_service is None or model_id is None:
             return
 
@@ -289,7 +312,9 @@ class ModelLifecycleService:
             logger.debug(
                 "Failed to collect local versions for model %s: %s", model_id, exc
             )
-            versions = []
+            # A transient cache read failure must not be persisted as "no local
+            # versions remain". A later delete or update scan can retry safely.
+            return
 
         version_ids = set()
         for version in versions or []:
@@ -312,6 +337,39 @@ class ModelLifecycleService:
             logger.debug(
                 "Failed to sync update record for model %s: %s", model_id, exc
             )
+
+    def _schedule_update_sync(self, model_id: Optional[int]) -> None:
+        """Sync update metadata without holding up the delete response."""
+        self._schedule_update_syncs([model_id])
+
+    def _schedule_update_syncs(self, model_ids: Iterable[Optional[int]]) -> None:
+        """Run one tracked worker per delete operation, not one per model."""
+        if self._update_service is None:
+            return
+        normalized_ids = sorted({model_id for model_id in model_ids if model_id is not None})
+        if not normalized_ids:
+            return
+        task = asyncio.create_task(self._sync_updates_for_models(normalized_ids))
+        self._update_sync_tasks.add(task)
+        task.add_done_callback(self._update_sync_done)
+
+    async def _sync_updates_for_models(self, model_ids: Iterable[int]) -> None:
+        for model_id in model_ids:
+            await self._sync_update_for_model(model_id)
+
+    def _update_sync_done(self, task: asyncio.Task[Any]) -> None:
+        self._update_sync_tasks.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:  # pragma: no cover - defensive guard
+            logger.warning("Background model update sync failed: %s", exc)
+
+    async def _wait_for_update_sync_tasks(self) -> None:
+        """Finish outstanding update syncs."""
+        tasks = list(self._update_sync_tasks)
+        if tasks:
+            await asyncio.gather(*tasks)
 
     async def exclude_model(self, file_path: str) -> Dict[str, object]:
         """Mark a model as excluded and prune cache references."""
@@ -416,7 +474,31 @@ class ModelLifecycleService:
         for path in file_paths:
             _require_path_in_library_roots(path, self._scanner, label="File path")
 
-        return await self._scanner.bulk_delete_models(file_paths)
+        selected_paths = set(file_paths)
+        model_ids_by_path: Dict[str, int] = {}
+        get_cached_data = getattr(self._scanner, "get_cached_data", None)
+        if callable(get_cached_data):
+            cache = await get_cached_data()
+            if cache and hasattr(cache, "raw_data"):
+                for item in cache.raw_data:
+                    path = item.get("file_path")
+                    if path not in selected_paths:
+                        continue
+                    model_id = self._extract_model_id_from_payload(item)
+                    if model_id is not None:
+                        model_ids_by_path[path] = model_id
+
+        result = await self._scanner.bulk_delete_models(file_paths)
+        results = result.get("results", []) if isinstance(result, Mapping) else []
+        model_ids = {
+            model_ids_by_path[entry.get("file_path")]
+            for entry in results
+            if isinstance(entry, Mapping)
+            and entry.get("success")
+            and entry.get("file_path") in model_ids_by_path
+        }
+        self._schedule_update_syncs(model_ids)
+        return result
 
     @asynccontextmanager
     async def bulk_rename_session(self) -> AsyncIterator[BulkRenameContext]:

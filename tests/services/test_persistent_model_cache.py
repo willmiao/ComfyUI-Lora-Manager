@@ -396,6 +396,67 @@ def test_update_single_model_update_hash(tmp_path: Path, monkeypatch):
     assert new_hash_pairs[0][1] == file_path
 
 
+def test_delete_models_removes_only_selected_paths(tmp_path: Path, monkeypatch):
+    """Deletion touches every path-keyed table without clearing other rows."""
+    monkeypatch.setenv('LORA_MANAGER_DISABLE_PERSISTENT_CACHE', '0')
+    store = PersistentModelCache(db_path=str(tmp_path / 'cache.sqlite'))
+    deleted_path = (tmp_path / 'deleted.txt').as_posix()
+    kept_path = (tmp_path / 'kept.txt').as_posix()
+    other_type_path = (tmp_path / 'other-type.txt').as_posix()
+
+    deleted = _autov3_entry(deleted_path, 'hash-deleted', autov3='auto-deleted')
+    deleted['tags'] = ['alpha']
+    deleted['exclude'] = True
+    kept = _autov3_entry(kept_path, 'hash-kept', autov3='auto-kept')
+    kept['tags'] = ['beta']
+    other_type = _autov3_entry(other_type_path, 'hash-other', autov3='auto-other')
+
+    store.save_cache(
+        'dummy',
+        [deleted, kept],
+        {
+            'hash-deleted': [deleted_path],
+            'hash-kept': [kept_path],
+        },
+        [deleted_path],
+        {
+            'auto-deleted': [deleted_path],
+            'auto-kept': [kept_path],
+        },
+    )
+    store.save_cache(
+        'checkpoint',
+        [other_type],
+        {'hash-other': [other_type_path]},
+        [],
+        {'auto-other': [other_type_path]},
+    )
+    store.save_published_at_probes('dummy', [deleted_path, kept_path])
+    store.save_published_at_probes('checkpoint', [other_type_path])
+
+    store.delete_models('dummy', [deleted_path, deleted_path])
+
+    with sqlite3.connect(store.get_database_path()) as conn:
+        for table in (
+            'models',
+            'model_tags',
+            'hash_index',
+            'autov3_index',
+            'excluded_models',
+            'published_at_probes',
+        ):
+            assert conn.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE model_type = 'dummy' AND file_path = ?",
+                (deleted_path,),
+            ).fetchone()[0] == 0
+        assert conn.execute(
+            "SELECT file_path FROM models WHERE model_type = 'dummy'"
+        ).fetchall() == [(kept_path,)]
+        assert conn.execute(
+            "SELECT file_path FROM models WHERE model_type = 'checkpoint'"
+        ).fetchall() == [(other_type_path,)]
+
+
 # ── get_models_missing_autov3 ─────────────────────────────────────────
 
 

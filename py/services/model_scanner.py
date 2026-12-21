@@ -1926,6 +1926,28 @@ class ModelScanner:
         )
         await self._save_persistent_cache(snapshot, force=force)
         await self._sync_download_history(snapshot.raw_data, source='scan')
+
+    async def _persist_deleted_models(self, file_paths: Sequence[str]) -> None:
+        """Persist model deletions without diffing the entire library."""
+        persistent_cache = getattr(self, '_persistent_cache', None)
+        if not persistent_cache:
+            return
+
+        delete_models = getattr(persistent_cache, 'delete_models', None)
+        if not callable(delete_models):
+            # Compatibility with lightweight scanner doubles and older cache
+            # implementations that only expose full-snapshot persistence.
+            await self._persist_current_cache()
+            return
+
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(
+            None,
+            delete_models,
+            self.model_type,
+            list(file_paths),
+        )
+
     def _collect_model_files(
         self,
         is_cancelled: Optional[Callable[[], bool]] = None,
@@ -6030,7 +6052,7 @@ class ModelScanner:
             self._cache.rebuild_version_index()
             await self._cache.resort()
 
-            await self._persist_current_cache()
+            await self._persist_deleted_models(file_paths)
 
             self.bump_cache_version()
 

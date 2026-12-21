@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from collections.abc import Iterator
@@ -103,6 +104,11 @@ class ScannerForDelete:
         self._hash_index = DummyHashIndex()
         self._roots = list(roots)
         self._persist_calls = []
+        self._persist_deleted_calls = []
+        self._tags_count = {}
+        for item in raw_data:
+            for tag in item.get('tags', []):
+                self._tags_count[tag] = self._tags_count.get(tag, 0) + 1
 
     def get_model_roots(self):
         return self._roots
@@ -112,6 +118,9 @@ class ScannerForDelete:
 
     async def _persist_current_cache(self):
         self._persist_calls.append(True)
+
+    async def _persist_deleted_models(self, file_paths):
+        self._persist_deleted_calls.append(list(file_paths))
 
 
 @pytest.mark.asyncio
@@ -367,10 +376,96 @@ async def test_delete_model_updates_update_service(tmp_path: Path):
     )
 
     result = await service.delete_model(model_path.as_posix())
+    await service._wait_for_update_sync_tasks()
 
     assert result["success"] is True
     assert not model_path.exists()
     assert update_service.calls == [("lora", 42, [1002])]
+
+
+@pytest.mark.asyncio
+async def test_delete_model_does_not_wait_for_update_sync(tmp_path: Path):
+    model_path = tmp_path / "sample.safetensors"
+    model_path.write_bytes(b"content")
+    scanner = VersionAwareScanner(
+        [{"file_path": model_path.as_posix(), "civitai": {"modelId": 42, "id": 1001}}],
+        root=tmp_path,
+    )
+
+    class BlockingUpdateService:
+        def __init__(self):
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def update_in_library_versions(self, model_type, model_id, version_ids):
+            self.started.set()
+            await self.release.wait()
+
+    update_service = BlockingUpdateService()
+    service = ModelLifecycleService(
+        scanner=scanner,
+        metadata_manager=DummyMetadataManager({"civitai": {"modelId": 42}}),
+        metadata_loader=_empty_metadata_loader,
+        update_service=update_service,
+    )
+
+    deletion = asyncio.create_task(service.delete_model(model_path.as_posix()))
+    await asyncio.wait_for(update_service.started.wait(), timeout=1)
+    try:
+        assert deletion.done()
+        assert deletion.result()["success"] is True
+    finally:
+        update_service.release.set()
+    await deletion
+    await service._wait_for_update_sync_tasks()
+
+
+@pytest.mark.asyncio
+async def test_consecutive_deletes_sync_latest_versions_last(tmp_path: Path):
+    first_path = (tmp_path / "v1.safetensors").as_posix()
+    second_path = (tmp_path / "v2.safetensors").as_posix()
+    Path(first_path).write_bytes(b"one")
+    Path(second_path).write_bytes(b"two")
+    scanner = VersionAwareScanner(
+        [
+            {"file_path": first_path, "civitai": {"modelId": 42, "id": 1001}},
+            {"file_path": second_path, "civitai": {"modelId": 42, "id": 1002}},
+        ],
+        root=tmp_path,
+    )
+
+    class OrderedUpdateService:
+        def __init__(self):
+            self.calls = []
+            self.first_started = asyncio.Event()
+            self.release_first = asyncio.Event()
+
+        async def update_in_library_versions(self, model_type, model_id, version_ids):
+            self.calls.append(version_ids)
+            if len(self.calls) == 1:
+                self.first_started.set()
+                await self.release_first.wait()
+
+    update_service = OrderedUpdateService()
+    service = ModelLifecycleService(
+        scanner=scanner,
+        metadata_manager=DummyMetadataManager({"civitai": {"modelId": 42}}),
+        metadata_loader=_empty_metadata_loader,
+        update_service=update_service,
+    )
+
+    await service.delete_model(first_path)
+    await asyncio.wait_for(update_service.first_started.wait(), timeout=1)
+    try:
+        await service.delete_model(second_path)
+        # Let the second task start; the lifecycle lock keeps it from reading
+        # and writing ahead of the already-running first synchronization.
+        await asyncio.sleep(0)
+    finally:
+        update_service.release_first.set()
+    await service._wait_for_update_sync_tasks()
+
+    assert update_service.calls == [[1002], []]
 
 
 @pytest.mark.asyncio
@@ -813,6 +908,56 @@ async def test_bulk_delete_models_deletes_multiple_files(tmp_path: Path):
 
 
 @pytest.mark.asyncio
+async def test_bulk_delete_syncs_each_deleted_model_once(tmp_path: Path):
+    deleted_v1 = (tmp_path / "v1.safetensors").as_posix()
+    deleted_v2 = (tmp_path / "v2.safetensors").as_posix()
+    kept_v3 = (tmp_path / "v3.safetensors").as_posix()
+    deleted_other = (tmp_path / "other.safetensors").as_posix()
+    raw_data = [
+        {"file_path": deleted_v1, "civitai": {"modelId": 42, "id": 1001}},
+        {"file_path": deleted_v2, "civitai": {"modelId": 42, "id": 1002}},
+        {"file_path": kept_v3, "civitai": {"modelId": 42, "id": 1003}},
+        {"file_path": deleted_other, "civitai": {"modelId": 7, "id": 2001}},
+    ]
+
+    class BulkVersionScanner(VersionAwareScanner):
+        async def bulk_delete_models(self, paths):
+            deleted = set(paths)
+            self.cache.raw_data = [
+                item for item in self.cache.raw_data
+                if item["file_path"] not in deleted
+            ]
+            return {
+                "success": True,
+                "results": [
+                    {"file_path": path, "success": True}
+                    for path in paths
+                ],
+            }
+
+    scanner = BulkVersionScanner(raw_data, root=tmp_path)
+    update_service = DummyUpdateService()
+    service = ModelLifecycleService(
+        scanner=scanner,
+        metadata_manager=DummyMetadataManager({}),
+        metadata_loader=_empty_metadata_loader,
+        update_service=update_service,
+    )
+
+    result = await service.bulk_delete_models([deleted_v1, deleted_v2, deleted_other])
+    await service._wait_for_update_sync_tasks()
+
+    assert result["success"] is True
+    assert {
+        (model_type, model_id, tuple(version_ids))
+        for model_type, model_id, version_ids in update_service.calls
+    } == {
+        ("lora", 42, (1003,)),
+        ("lora", 7, ()),
+    }
+
+
+@pytest.mark.asyncio
 async def test_bulk_delete_models_empty_list_raises_error():
     """Verify bulk_delete_models raises ValueError for empty list."""
     service = ModelLifecycleService(
@@ -1053,10 +1198,12 @@ async def test_delete_model_stages_file(tmp_path: Path):
                 "file_path": str(model_path),
                 "civitai": {"modelId": 1, "id": 10},
                 "sha256": "abc123",
+                "tags": ["shared", "removed"],
             }
         ],
         roots=[str(root)],
     )
+    scanner._tags_count["shared"] = 2
     service = _make_delete_service(scanner)
 
     result = await service.delete_model(str(model_path))
@@ -1076,7 +1223,9 @@ async def test_delete_model_stages_file(tmp_path: Path):
 
     assert scanner.cache.raw_data == []
     assert scanner._hash_index.removed == [str(model_path)]
-    assert scanner._persist_calls == [True]
+    assert scanner._persist_calls == []
+    assert scanner._persist_deleted_calls == [[str(model_path)]]
+    assert scanner._tags_count == {"shared": 1}
 
 
 @pytest.mark.asyncio

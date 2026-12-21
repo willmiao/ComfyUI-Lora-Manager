@@ -1873,6 +1873,49 @@ async def test_bulk_delete_cache_update_survives_hash_index_drift(tmp_path: Path
 
 
 @pytest.mark.asyncio
+async def test_bulk_delete_uses_delta_cache_persistence(tmp_path: Path):
+    root = tmp_path / "loras"
+    root.mkdir()
+    model = root / "model.txt"
+    model.write_text("data", encoding="utf-8")
+    path = _normalize_path(model)
+    scanner = DummyScanner(root)
+    scanner._cache = ModelCache(
+        raw_data=[{
+            "file_path": path,
+            "folder": "",
+            "sha256": "hash-model",
+            "tags": ["alpha"],
+            "model_name": "model",
+            "file_name": "model",
+            "size": 1,
+            "modified": 1.0,
+        }],
+        folders=[],
+        name_display_mode="model_name",
+    )
+    scanner._hash_index.add_entry("hash-model", path)
+    scanner._tags_count = {"alpha": 1}
+
+    class DeltaCache:
+        def __init__(self):
+            self.calls = []
+
+        def delete_models(self, model_type, file_paths):
+            self.calls.append((model_type, list(file_paths)))
+
+    persistent_cache = DeltaCache()
+    scanner._persistent_cache = persistent_cache
+
+    updated = await scanner._batch_update_cache_for_deleted_models([path])
+
+    assert updated is True
+    assert persistent_cache.calls == [("dummy", [path])]
+    assert scanner._cache.raw_data == []
+    assert scanner._tags_count == {}
+
+
+@pytest.mark.asyncio
 async def test_bulk_delete_updates_cache_when_cancelled_mid_way(
     tmp_path: Path, monkeypatch
 ):

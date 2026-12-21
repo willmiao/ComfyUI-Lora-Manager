@@ -1061,16 +1061,32 @@ class ModelUpdateService:
 
         normalized_versions = self._normalize_sequence(version_ids)
         async with self._lock:
-            existing = self._get_record(model_type, model_id)
-            record = self._merge_with_local_versions(
-                existing,
+            return await asyncio.to_thread(
+                self._update_in_library_versions_sync,
+                model_type,
+                model_id,
                 normalized_versions,
-                model_type=model_type,
-                model_id=model_id,
-                version_info=version_info,
+                version_info,
             )
-            self._upsert_record(record)
-            return record
+
+    def _update_in_library_versions_sync(
+        self,
+        model_type: str,
+        model_id: int,
+        normalized_versions: Sequence[int],
+        version_info: Optional[Mapping[str, Any]],
+    ) -> ModelUpdateRecord:
+        """Synchronous SQLite read/merge/write, isolated in a worker thread."""
+        existing = self._get_record(model_type, model_id)
+        record = self._merge_with_local_versions(
+            existing,
+            normalized_versions,
+            model_type=model_type,
+            model_id=model_id,
+            version_info=version_info,
+        )
+        self._upsert_record(record)
+        return record
 
     async def set_should_ignore(
         self, model_type: str, model_id: int, should_ignore: bool

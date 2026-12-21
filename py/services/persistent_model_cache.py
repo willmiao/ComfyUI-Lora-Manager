@@ -1145,6 +1145,56 @@ class PersistentModelCache:
                 exc,
             )
 
+    def delete_models(self, model_type: str, file_paths: Sequence[str]) -> None:
+        """Delete only the supplied model paths from the persistent cache.
+
+        Model deletion already knows exactly which rows became stale. Rebuilding
+        and diffing a full-library snapshot in :meth:`save_cache` makes a single
+        deletion grow with the total library size instead of the deletion size.
+        Keep the same cross-process lock as full snapshot writes so a concurrent
+        reader/merger cannot resurrect a deleted row.
+        """
+        paths = list(dict.fromkeys(path for path in file_paths if path))
+        if not paths or not self.is_enabled():
+            return
+        if not self._schema_initialized:
+            self._initialize_schema()
+        if not self._schema_initialized:
+            return
+
+        rows = [(model_type, path) for path in paths]
+        try:
+            with self._db_lock:
+                with exclusive_lock(self._db_path):
+                    conn = self._connect()
+                    try:
+                        conn.execute("PRAGMA foreign_keys = ON")
+                        conn.execute("BEGIN")
+                        for table in (
+                            "models",
+                            "model_tags",
+                            "hash_index",
+                            "autov3_index",
+                            "excluded_models",
+                            "published_at_probes",
+                        ):
+                            conn.executemany(
+                                f"DELETE FROM {table} WHERE model_type = ? AND file_path = ?",
+                                rows,
+                            )
+                        conn.commit()
+                    except Exception:
+                        conn.execute("ROLLBACK")
+                        raise
+                    finally:
+                        conn.close()
+        except Exception as exc:
+            logger.warning(
+                "Failed to delete models from persistent cache (%s): %s",
+                model_type,
+                exc,
+            )
+
     def get_models_missing_autov3(self, model_type: str) -> List[str]:
         """Return file paths whose models lack an AutoV3 checked state.
 

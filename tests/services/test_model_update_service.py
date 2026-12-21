@@ -1,5 +1,7 @@
+import asyncio
 import logging
 import sqlite3
+import time
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -546,6 +548,24 @@ async def test_update_in_library_versions_changes_update_state(tmp_path):
 
     assert record is not None
     assert record.has_update() is False
+
+
+@pytest.mark.asyncio
+async def test_update_in_library_versions_does_not_block_event_loop(tmp_path, monkeypatch):
+    service = ModelUpdateService(str(tmp_path / "updates.sqlite"))
+
+    def slow_upsert(record):
+        time.sleep(0.1)
+
+    monkeypatch.setattr(service, "_upsert_record", slow_upsert)
+    update = asyncio.create_task(
+        service.update_in_library_versions("lora", 3, [31])
+    )
+    heartbeat = asyncio.create_task(asyncio.sleep(0.02))
+
+    await asyncio.wait_for(heartbeat, timeout=1)
+    assert not update.done()
+    await update
 
 
 @pytest.mark.asyncio
