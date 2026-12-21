@@ -213,7 +213,7 @@
                 "newGate": "버전 {count}개가 유료로 전환되었습니다"
             }
         },
-        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
+        "applyFilenameTemplate": "모든 모델에 파일명 템플릿 적용",
         "cleanupExampleImages": {
             "label": "예시 이미지 폴더 정리",
             "success": "{count}개의 폴더가 삭제 폴더로 이동되었습니다",
@@ -2151,10 +2151,10 @@
             "titleRevertFolder": "이 폴더에 있는 파일의 원본 파일명을 복원하시겠습니까?",
             "messageApplySelected": "선택한 파일 {total}개 중 {success}개의 이름을 파일명 템플릿에 따라 변경합니다. {skipped}개는 이미 일치하거나 건너뜁니다. {failures}개는 이름을 변경할 수 없습니다. ComfyUI가 인식하는 상대 경로가 바뀌며, 원본 파일명은 각 모델의 메타데이터에 보관됩니다.",
             "messageApplyFolder": "이 폴더(하위 폴더 포함)의 파일 {total}개 중 {success}개의 이름을 파일명 템플릿에 따라 변경합니다. {skipped}개는 이미 일치하거나 건너뜁니다. {failures}개는 이름을 변경할 수 없습니다. ComfyUI가 인식하는 상대 경로가 바뀌며, 원본 파일명은 각 모델의 메타데이터에 보관됩니다.",
-            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
+            "messageApplyLibrary": "라이브러리의 파일 {total}개 중 {success}개의 이름을 파일명 템플릿에 따라 변경합니다. {skipped}개는 이미 일치하거나 제외됩니다. {failures}개는 이름을 변경할 수 없습니다. ComfyUI가 인식하는 상대 경로가 바뀌며, 원본 파일명은 각 모델의 메타데이터에 보관됩니다.",
             "messageRevertSelected": "파일명 템플릿이 설정되어 있지 않아 대신 기록된 원본 파일명을 복원합니다. 선택한 파일 {total}개 중 {success}개가 원래 이름으로 돌아갑니다. {skipped}개는 기록이 없거나 이미 일치합니다. {failures}개는 이름을 변경할 수 없습니다.",
             "messageRevertFolder": "파일명 템플릿이 설정되어 있지 않아 대신 기록된 원본 파일명을 복원합니다. 이 폴더(하위 폴더 포함)의 파일 {total}개 중 {success}개가 원래 이름으로 돌아갑니다. {skipped}개는 기록이 없거나 이미 일치합니다. {failures}개는 이름을 변경할 수 없습니다.",
-            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
+            "messageRevertLibrary": "파일명 템플릿이 설정되어 있지 않아 대신 기록된 원본 파일명을 복원합니다. 라이브러리의 파일 {total}개 중 {success}개가 원래 이름으로 돌아갑니다. {skipped}개는 기록이 없거나 이미 일치합니다. {failures}개는 이름을 변경할 수 없습니다.",
             "renameCountButton": "파일 {count}개 이름 변경",
             "restoreCountButton": "파일명 {count}개 복원",
             "revertButton": "원본 파일명 복원"

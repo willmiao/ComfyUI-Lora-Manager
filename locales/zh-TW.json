@@ -213,7 +213,7 @@
                 "newGate": "{count} 個版本已變為付費"
             }
         },
-        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
+        "applyFilenameTemplate": "將檔案名稱範本套用至所有模型",
         "cleanupExampleImages": {
             "label": "清理範例圖片資料夾",
             "success": "已將 {count} 個資料夾移至已刪除資料夾",
@@ -2151,10 +2151,10 @@
             "titleRevertFolder": "要還原此資料夾中的原始檔案名稱嗎？",
             "messageApplySelected": "所選 {total} 個檔案中有 {success} 個將依檔案名稱範本重新命名。{skipped} 個已符合或會被略過；{failures} 個無法重新命名。這會變更 ComfyUI 讀取的相對路徑；原始檔案名稱會保留在每個模型的中繼資料中。",
             "messageApplyFolder": "此資料夾（含子資料夾）中共有 {total} 個檔案，其中 {success} 個將依檔案名稱範本重新命名。{skipped} 個已符合或會被略過；{failures} 個無法重新命名。這會變更 ComfyUI 讀取的相對路徑；原始檔案名稱會保留在每個模型的中繼資料中。",
-            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
+            "messageApplyLibrary": "模型庫中共有 {total} 個檔案，其中 {success} 個將依檔案名稱範本重新命名。{skipped} 個已符合或會被略過；{failures} 個無法重新命名。這會變更 ComfyUI 讀取的相對路徑；原始檔案名稱會保留在每個模型的中繼資料中。",
             "messageRevertSelected": "未設定檔案名稱範本，因此將改為還原已記錄的原始檔案名稱。所選 {total} 個檔案中有 {success} 個將還原原名；{skipped} 個沒有原始記錄或已符合；{failures} 個無法重新命名。",
             "messageRevertFolder": "未設定檔案名稱範本，因此將改為還原已記錄的原始檔案名稱。此資料夾（含子資料夾）中共有 {total} 個檔案，其中 {success} 個將還原原名；{skipped} 個沒有原始記錄或已符合；{failures} 個無法重新命名。",
-            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
+            "messageRevertLibrary": "未設定檔案名稱範本，因此將改為還原已記錄的原始檔案名稱。模型庫中共有 {total} 個檔案，其中 {success} 個將還原原名；{skipped} 個沒有原始記錄或已符合；{failures} 個無法重新命名。",
             "renameCountButton": "重新命名 {count} 個檔案",
             "restoreCountButton": "還原 {count} 個檔案名稱",
             "revertButton": "還原原始檔案名稱"

@@ -213,7 +213,7 @@
                 "newGate": "{count} バージョンが有料になりました"
             }
         },
-        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
+        "applyFilenameTemplate": "すべてのモデルにファイル名テンプレートを適用",
         "cleanupExampleImages": {
             "label": "例画像フォルダをクリーンアップ",
             "success": "{count} 個のフォルダを削除フォルダに移動しました",
@@ -2151,10 +2151,10 @@
             "titleRevertFolder": "このフォルダ内のファイルの元のファイル名を復元しますか？",
             "messageApplySelected": "選択した {total} ファイルのうち {success} ファイルをファイル名テンプレートに従ってリネームします。{skipped} ファイルは既に一致しているかスキップされます。{failures} ファイルはリネームできません。ComfyUI が参照する相対パスが変わり、元のファイル名は各モデルのメタデータに保持されます。",
             "messageApplyFolder": "このフォルダ（サブフォルダを含む）の {total} ファイルのうち {success} ファイルをファイル名テンプレートに従ってリネームします。{skipped} ファイルは既に一致しているかスキップされます。{failures} ファイルはリネームできません。ComfyUI が参照する相対パスが変わり、元のファイル名は各モデルのメタデータに保持されます。",
-            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
+            "messageApplyLibrary": "ライブラリ内の {total} ファイルのうち {success} ファイルをファイル名テンプレートに従ってリネームします。{skipped} ファイルは既に一致しているかスキップされます。{failures} ファイルはリネームできません。ComfyUI が参照する相対パスが変わり、元のファイル名は各モデルのメタデータに保持されます。",
             "messageRevertSelected": "ファイル名テンプレートが未設定のため、代わりに記録済みの元のファイル名を復元します。選択した {total} ファイルのうち {success} ファイルが元の名前に戻ります。{skipped} ファイルは記録がないか既に一致しています。{failures} ファイルはリネームできません。",
             "messageRevertFolder": "ファイル名テンプレートが未設定のため、代わりに記録済みの元のファイル名を復元します。このフォルダ（サブフォルダを含む）の {total} ファイルのうち {success} ファイルが元の名前に戻ります。{skipped} ファイルは記録がないか既に一致しています。{failures} ファイルはリネームできません。",
-            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
+            "messageRevertLibrary": "ファイル名テンプレートが未設定のため、代わりに記録済みの元のファイル名を復元します。ライブラリ内の {total} ファイルのうち {success} ファイルが元の名前に戻ります。{skipped} ファイルは記録がないか既に一致しています。{failures} ファイルはリネームできません。",
             "renameCountButton": "{count} ファイルをリネーム",
             "restoreCountButton": "{count} ファイル名を復元",
             "revertButton": "元のファイル名を復元"
