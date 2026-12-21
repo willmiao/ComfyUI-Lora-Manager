@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 
 const showToastMock = vi.fn();
+const showConfirmationModalMock = vi.fn();
 const translateMock = vi.fn((key, params, fallback) => (typeof fallback === 'string' ? fallback : key));
 const copyToClipboardMock = vi.fn();
 const getNSFWLevelNameMock = vi.fn((level) => {
@@ -41,6 +42,8 @@ const saveModelMetadataMock = vi.fn();
 const downloadExampleImagesApiMock = vi.fn();
 const replaceModelPreviewMock = vi.fn();
 const refreshSingleModelMetadataMock = vi.fn();
+const previewFilenameTemplateMock = vi.fn();
+const applyFilenameTemplateMock = vi.fn();
 const resetAndReloadMock = vi.fn();
 const getCompleteApiConfigMock = vi.fn(() => ({
   config: { displayName: 'LoRA' },
@@ -56,6 +59,8 @@ const getModelApiClientMock = vi.fn(() => ({
   downloadExampleImages: downloadExampleImagesApiMock,
   replaceModelPreview: replaceModelPreviewMock,
   refreshSingleModelMetadata: refreshSingleModelMetadataMock,
+  previewFilenameTemplate: previewFilenameTemplateMock,
+  applyFilenameTemplate: applyFilenameTemplateMock,
 }));
 
 const updateRecipeMetadataMock = vi.fn(() => Promise.resolve({ success: true }));
@@ -122,6 +127,7 @@ vi.mock('../../../static/js/state/index.js', () => ({
 vi.mock('../../../static/js/utils/modalUtils.js', () => ({
   showExcludeModal: vi.fn(),
   showDeleteModal: vi.fn(),
+  showConfirmationModal: showConfirmationModalMock,
 }));
 
 vi.mock('../../../static/js/managers/MoveManager.js', () => ({
@@ -140,6 +146,16 @@ vi.mock('../../../static/js/utils/i18nHelpers.js', () => ({
 async function flushAsyncTasks() {
   await Promise.resolve();
   await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function createGlobalFilenameTemplateMenu() {
+  document.body.innerHTML = `
+    <div id="globalContextMenu" class="context-menu">
+      <div class="context-menu-item" data-action="apply-filename-template"></div>
+    </div>
+  `;
+  const { GlobalContextMenu } = await import('../../../static/js/components/ContextMenu/GlobalContextMenu.js');
+  return new GlobalContextMenu();
 }
 
 // The real RematchModalManager runs against the mocked modalManager; the
@@ -174,6 +190,11 @@ describe('Interaction-level regression coverage', () => {
     updateRecipeMetadataMock.mockResolvedValue({ success: true });
     fetchRecipeDetailsMock.mockResolvedValue(null);
     resetAndReloadMock.mockResolvedValue(undefined);
+    previewFilenameTemplateMock.mockResolvedValue({
+      summary: { total: 5, success: 2, skipped: 3, failures: 0 },
+    });
+    applyFilenameTemplateMock.mockResolvedValue(undefined);
+    showConfirmationModalMock.mockResolvedValue(true);
     stateStub.virtualScroller.updateSingleItem.mockReset();
     getCompleteApiConfigMock.mockReturnValue({
       config: { displayName: 'LoRA' },
@@ -2059,6 +2080,77 @@ describe('Interaction-level regression coverage', () => {
     expect(modalManagerMock.closeModal).not.toHaveBeenCalled();
     expect(document.getElementById('recipeNegativePrompt').textContent).toBe('existing negative');
     expect(document.getElementById('recipeNegativePromptEditor').classList.contains('active')).toBe(false);
+  });
+
+  it('shows the global filename template entry only for model types with templates', async () => {
+    const menu = await createGlobalFilenameTemplateMenu();
+    const item = document.querySelector('[data-action="apply-filename-template"]');
+
+    for (const pageType of ['loras', 'checkpoints', 'embeddings']) {
+      getCurrentModelTypeMock.mockReturnValue(pageType);
+      menu.showMenu(100, 200);
+      expect(item.classList.contains('hidden')).toBe(false);
+    }
+
+    for (const pageType of ['recipes', 'other', 'workflows', 'wildcards']) {
+      getCurrentModelTypeMock.mockReturnValue(pageType);
+      menu.showMenu(100, 200);
+      expect(item.classList.contains('hidden')).toBe(true);
+    }
+  });
+
+  it('previews and applies the filename template to the whole library after confirmation', async () => {
+    stateStub.global.settings.download_filename_templates = { lora: '{model_name}' };
+    getCurrentModelTypeMock.mockReturnValue('loras');
+    const menu = await createGlobalFilenameTemplateMenu();
+
+    menu.showMenu(100, 200);
+    document.querySelector('[data-action="apply-filename-template"]')
+      .dispatchEvent(new Event('click', { bubbles: true }));
+    await flushAsyncTasks();
+    await flushAsyncTasks();
+
+    expect(getModelApiClientMock).toHaveBeenCalledWith('loras');
+    expect(previewFilenameTemplateMock).toHaveBeenCalledWith();
+    expect(showConfirmationModalMock).toHaveBeenCalledWith({
+      title: 'Apply filename template to library?',
+      message: '2 of 5 files in this library will be renamed according to the filename template. 3 already match; 0 cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.',
+      confirmText: 'Rename 2 Files',
+    });
+    expect(applyFilenameTemplateMock).toHaveBeenCalledWith();
+    expect(resetAndReloadMock).toHaveBeenCalledWith(true);
+  });
+
+  it('uses revert wording and does not apply when library confirmation is cancelled', async () => {
+    showConfirmationModalMock.mockResolvedValue(false);
+    getCurrentModelTypeMock.mockReturnValue('loras');
+    const menu = await createGlobalFilenameTemplateMenu();
+
+    await menu.applyFilenameTemplateToLibrary();
+
+    expect(showConfirmationModalMock).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Restore original filenames?',
+      message: 'No filename template is configured, so this restores recorded original filenames instead. 2 of 5 files in this library will get their original name back; 3 have no recorded original or already match; 0 cannot be renamed.',
+      confirmText: 'Restore 2 Filenames',
+    }));
+    expect(applyFilenameTemplateMock).not.toHaveBeenCalled();
+    expect(resetAndReloadMock).not.toHaveBeenCalled();
+  });
+
+  it('skips confirmation when the whole library already matches the template', async () => {
+    previewFilenameTemplateMock.mockResolvedValue({
+      summary: { total: 5, success: 0, skipped: 5, failures: 0 },
+    });
+    getCurrentModelTypeMock.mockReturnValue('loras');
+    const menu = await createGlobalFilenameTemplateMenu();
+
+    await menu.applyFilenameTemplateToLibrary();
+
+    expect(showToastMock).toHaveBeenCalledWith(
+      'toast.loras.filenameTemplateNothingToRename', {}, 'info'
+    );
+    expect(showConfirmationModalMock).not.toHaveBeenCalled();
+    expect(applyFilenameTemplateMock).not.toHaveBeenCalled();
   });
 
   it('processes global context menu actions for downloads and cleanup', async () => {

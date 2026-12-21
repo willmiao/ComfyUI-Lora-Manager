@@ -213,6 +213,7 @@
         "newGate": "{count} version(s) are now paid"
       }
     },
+    "applyFilenameTemplate": "Apply filename template to all",
     "cleanupExampleImages": {
       "label": "Clean up example image folders",
       "success": "Moved {count} folder(s) to the deleted folder",
@@ -2150,8 +2151,10 @@
       "titleRevertFolder": "Restore original filenames in this folder?",
       "messageApplySelected": "{success} of {total} selected files will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
       "messageApplyFolder": "{success} of {total} files in this folder (and its subfolders) will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
+      "messageApplyLibrary": "{success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
       "messageRevertSelected": "No filename template is configured, so this restores recorded original filenames instead. {success} of {total} selected files will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
       "messageRevertFolder": "No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this folder (and its subfolders) will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
+      "messageRevertLibrary": "No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
       "renameCountButton": "Rename {count} Files",
       "restoreCountButton": "Restore {count} Filenames",
       "revertButton": "Restore Original Filenames"

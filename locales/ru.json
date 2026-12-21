@@ -213,6 +213,7 @@
                 "newGate": "{count} версий стали платными"
             }
         },
+        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "Очистить папки с примерами изображений",
             "success": "Перемещено {count} папок в папку удалённых",
@@ -2150,8 +2151,10 @@
             "titleRevertFolder": "Восстановить исходные имена файлов в этой папке?",
             "messageApplySelected": "Из {total} выбранных файлов {success} будут переименованы по шаблону имён файлов. {skipped} уже соответствуют или пропускаются; {failures} переименовать нельзя. Изменится относительный путь, который видит ComfyUI; исходное имя каждого файла сохраняется в метаданных модели.",
             "messageApplyFolder": "Из {total} файлов в этой папке (включая подпапки) {success} будут переименованы по шаблону имён файлов. {skipped} уже соответствуют или пропускаются; {failures} переименовать нельзя. Изменится относительный путь, который видит ComfyUI; исходное имя каждого файла сохраняется в метаданных модели.",
+            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
             "messageRevertSelected": "Шаблон имён файлов не настроен, поэтому вместо него будут восстановлены записанные исходные имена. Из {total} выбранных файлов {success} вернут исходное имя; {skipped} не имеют записанного исходного имени или уже совпадают; {failures} переименовать нельзя.",
             "messageRevertFolder": "Шаблон имён файлов не настроен, поэтому вместо него будут восстановлены записанные исходные имена. Из {total} файлов в этой папке (включая подпапки) {success} вернут исходное имя; {skipped} не имеют записанного исходного имени или уже совпадают; {failures} переименовать нельзя.",
+            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
             "renameCountButton": "Переименовать файлы ({count})",
             "restoreCountButton": "Восстановить имена файлов ({count})",
             "revertButton": "Восстановить исходные имена файлов"

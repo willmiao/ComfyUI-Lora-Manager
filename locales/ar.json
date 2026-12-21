@@ -213,6 +213,7 @@
                 "newGate": "إصدارات أصبحت مدفوعة الآن: {count}"
             }
         },
+        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "تنظيف مجلدات صور الأمثلة",
             "success": "تم نقل المجلدات ({count}) إلى مجلد المحذوفات",
@@ -2150,8 +2151,10 @@
             "titleRevertFolder": "استعادة أسماء الملفات الأصلية في هذا المجلد؟",
             "messageApplySelected": "الملفات المحددة: {total}. ستتم إعادة تسمية {success} منها وفق قالب اسم الملف. عدد المتخطاة: {skipped} (مطابقة بالفعل أو متخطاة)، وعدد التي لا يمكن إعادة تسميتها: {failures}. هذا يغيّر المسار النسبي الذي تراه ComfyUI. ويحتفظ كل نموذج باسم ملفه الأصلي في البيانات الوصفية.",
             "messageApplyFolder": "الملفات في هذا المجلد (وفي مجلداته الفرعية): {total}. ستتم إعادة تسمية {success} منها وفق قالب اسم الملف. عدد المتخطاة: {skipped} (مطابقة بالفعل أو متخطاة)، وعدد التي لا يمكن إعادة تسميتها: {failures}. هذا يغيّر المسار النسبي الذي تراه ComfyUI. ويحتفظ كل نموذج باسم ملفه الأصلي في البيانات الوصفية.",
+            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
             "messageRevertSelected": "لم يتم ضبط قالب لاسم الملف، لذا ستُستعاد الأسماء الأصلية المسجلة بدلًا من ذلك. الملفات المحددة: {total}. ستُستعاد الأسماء الأصلية لـ {success} منها. عدد المتخطاة: {skipped} (بلا اسم أصلي مسجل أو مطابقة بالفعل)، وعدد التي لا يمكن إعادة تسميتها: {failures}.",
             "messageRevertFolder": "لم يتم ضبط قالب لاسم الملف، لذا ستُستعاد الأسماء الأصلية المسجلة بدلًا من ذلك. الملفات في هذا المجلد (وفي مجلداته الفرعية): {total}. ستُستعاد الأسماء الأصلية لـ {success} منها. عدد المتخطاة: {skipped} (بلا اسم أصلي مسجل أو مطابقة بالفعل)، وعدد التي لا يمكن إعادة تسميتها: {failures}.",
+            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
             "renameCountButton": "إعادة تسمية الملفات ({count})",
             "restoreCountButton": "استعادة الأسماء ({count})",
             "revertButton": "استعادة أسماء الملفات الأصلية"

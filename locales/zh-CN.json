@@ -213,6 +213,7 @@
                 "newGate": "{count} 个版本已变为付费"
             }
         },
+        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "清理示例图片文件夹",
             "success": "已将 {count} 个文件夹移动到已删除文件夹",
@@ -2150,8 +2151,10 @@
             "titleRevertFolder": "恢复此文件夹中的原始文件名？",
             "messageApplySelected": "{total} 个所选文件中有 {success} 个将按文件名模板重命名。{skipped} 个已符合或会被跳过；{failures} 个无法重命名。这会改变 ComfyUI 读取的相对路径；原始文件名会保留在每个模型的元数据中。",
             "messageApplyFolder": "此文件夹（含子文件夹）中的 {total} 个文件里有 {success} 个将按文件名模板重命名。{skipped} 个已符合或会被跳过；{failures} 个无法重命名。这会改变 ComfyUI 读取的相对路径；原始文件名会保留在每个模型的元数据中。",
+            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
             "messageRevertSelected": "未设置文件名模板，因此将改为恢复已记录的原始文件名。{total} 个所选文件中有 {success} 个将恢复原名；{skipped} 个没有原始记录或已符合；{failures} 个无法重命名。",
             "messageRevertFolder": "未设置文件名模板，因此将改为恢复已记录的原始文件名。此文件夹（含子文件夹）中的 {total} 个文件里有 {success} 个将恢复原名；{skipped} 个没有原始记录或已符合；{failures} 个无法重命名。",
+            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
             "renameCountButton": "重命名 {count} 个文件",
             "restoreCountButton": "恢复 {count} 个文件名",
             "revertButton": "恢复原始文件名"

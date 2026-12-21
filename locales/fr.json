@@ -213,6 +213,7 @@
                 "newGate": "{count} version(s) sont désormais payantes"
             }
         },
+        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "Supprimer les dossiers d'exemples orphelins",
             "success": "{count} dossier(s) déplacé(s) vers le dossier supprimé",
@@ -2150,8 +2151,10 @@
             "titleRevertFolder": "Restaurer les noms de fichier d’origine dans ce dossier ?",
             "messageApplySelected": "Sur les {total} fichiers sélectionnés, {success} seront renommés selon le modèle de nom de fichier. {skipped} correspondent déjà ou sont ignorés ; {failures} ne peuvent pas être renommés. Cela modifie le chemin relatif vu par ComfyUI ; chaque modèle conserve son nom de fichier d’origine dans les métadonnées.",
             "messageApplyFolder": "Sur les {total} fichiers de ce dossier (et de ses sous-dossiers), {success} seront renommés selon le modèle de nom de fichier. {skipped} correspondent déjà ou sont ignorés ; {failures} ne peuvent pas être renommés. Cela modifie le chemin relatif vu par ComfyUI ; chaque modèle conserve son nom de fichier d’origine dans les métadonnées.",
+            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
             "messageRevertSelected": "Aucun modèle de nom de fichier n’est configuré : les noms de fichier d’origine enregistrés seront donc restaurés. Sur les {total} fichiers sélectionnés, {success} retrouveront leur nom d’origine ; {skipped} n’ont pas d’original enregistré ou correspondent déjà ; {failures} ne peuvent pas être renommés.",
             "messageRevertFolder": "Aucun modèle de nom de fichier n’est configuré : les noms de fichier d’origine enregistrés seront donc restaurés. Sur les {total} fichiers de ce dossier (et de ses sous-dossiers), {success} retrouveront leur nom d’origine ; {skipped} n’ont pas d’original enregistré ou correspondent déjà ; {failures} ne peuvent pas être renommés.",
+            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
             "renameCountButton": "Renommer {count} fichiers",
             "restoreCountButton": "Restaurer {count} noms de fichier",
             "revertButton": "Restaurer les noms de fichier d'origine"

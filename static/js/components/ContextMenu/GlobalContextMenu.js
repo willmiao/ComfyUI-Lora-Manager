@@ -3,8 +3,11 @@ import { showToast } from '../../utils/uiHelpers.js';
 import { translate } from '../../utils/i18nHelpers.js';
 import { state } from '../../state/index.js';
 import { getCompleteApiConfig, getCurrentModelType, MODEL_TYPES } from '../../api/apiConfig.js';
+import { getModelApiClient, resetAndReload } from '../../api/modelApiFactory.js';
 import { performModelUpdateCheck } from '../../utils/updateCheckHelpers.js';
 import { getExampleImageModelTypes } from '../../utils/exampleImages.js';
+import { showConfirmationModal } from '../../utils/modalUtils.js';
+import { buildFilenameTemplateConfirmation, filenameTemplateSettingKey } from '../../utils/filenameTemplateScope.js';
 import { rematchModalManager } from '../../managers/RematchModalManager.js';
 import { showRematchSummary } from '../RematchSummaryModal.js';
 
@@ -25,6 +28,7 @@ export class GlobalContextMenu extends BaseContextMenu {
         // a workflow can never be excluded with no way back.
         const isWorkflowsPage = state.currentPageType === MODEL_TYPES.WORKFLOW;
         const modelUpdateItem = this.menu.querySelector('[data-action="check-model-updates"]');
+        const applyFilenameTemplateItem = this.menu.querySelector('[data-action="apply-filename-template"]');
         const licenseRefreshItem = this.menu.querySelector('[data-action="fetch-missing-licenses"]');
         // The download entries live in a submenu, so the parent carries the
         // trigger attribute instead of an action.
@@ -67,6 +71,10 @@ export class GlobalContextMenu extends BaseContextMenu {
             cleanupExamplesItem?.classList.add('hidden');
         }
 
+        applyFilenameTemplateItem?.classList.toggle(
+            'hidden', !filenameTemplateSettingKey(getCurrentModelType())
+        );
+
         this._updateSeparatorVisibility();
 
         super.showMenu(x, y, contextOrigin);
@@ -106,6 +114,11 @@ export class GlobalContextMenu extends BaseContextMenu {
             case 'check-model-updates':
                 this.checkModelUpdates(menuItem).catch((error) => {
                     console.error('Failed to check model updates:', error);
+                });
+                break;
+            case 'apply-filename-template':
+                this.applyFilenameTemplateToLibrary().catch((error) => {
+                    console.error('Failed to apply filename template:', error);
                 });
                 break;
             case 'fetch-missing-licenses':
@@ -158,6 +171,47 @@ export class GlobalContextMenu extends BaseContextMenu {
 
         sm.applyFrontendSettings();
         sm.reloadContent();
+    }
+
+    async applyFilenameTemplateToLibrary() {
+        const pageType = getCurrentModelType();
+        if (!filenameTemplateSettingKey(pageType)) {
+            return;
+        }
+
+        const apiClient = getModelApiClient(pageType);
+        if (typeof apiClient.previewFilenameTemplate !== 'function') {
+            return;
+        }
+
+        let preview;
+        try {
+            preview = await apiClient.previewFilenameTemplate();
+        } catch (error) {
+            console.error('Error previewing library filename template apply:', error);
+            showToast('toast.loras.filenameTemplateFailed', { error: error.message }, 'error');
+            return;
+        }
+
+        if (!preview?.summary?.success) {
+            showToast('toast.loras.filenameTemplateNothingToRename', {}, 'info');
+            return;
+        }
+
+        const confirmed = await showConfirmationModal(
+            buildFilenameTemplateConfirmation(preview, 'library', pageType)
+        );
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await apiClient.applyFilenameTemplate();
+            await resetAndReload(true);
+        } catch (error) {
+            // The API client already surfaced a toast with the failure reason.
+            console.error('Error applying filename template to library:', error);
+        }
     }
 
     async downloadExampleImages(menuItem, { force = true } = {}) {

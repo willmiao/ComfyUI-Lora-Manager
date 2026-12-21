@@ -213,6 +213,7 @@
                 "newGate": "{count} גרסאות דורשות כעת תשלום"
             }
         },
+        "applyFilenameTemplate": "[TODO: Translate] Apply filename template to all",
         "cleanupExampleImages": {
             "label": "נקה תיקיות תמונות דוגמה",
             "success": "הועברו {count} תיקיות לתיקיית המחוקים",
@@ -2150,8 +2151,10 @@
             "titleRevertFolder": "לשחזר את שמות הקבצים המקוריים בתיקייה זו?",
             "messageApplySelected": "מתוך {total} קבצים נבחרים, {success} יקבלו שם חדש לפי תבנית שם הקובץ. {skipped} כבר תואמים או מדולגים; {failures} לא ניתן לשנות את שמם. הנתיב היחסי ש-ComfyUI רואה ישתנה; השם המקורי של כל מודל נשמר במטא-נתונים.",
             "messageApplyFolder": "מתוך {total} קבצים בתיקייה זו (כולל תת-תיקיות), {success} יקבלו שם חדש לפי תבנית שם הקובץ. {skipped} כבר תואמים או מדולגים; {failures} לא ניתן לשנות את שמם. הנתיב היחסי ש-ComfyUI רואה ישתנה; השם המקורי של כל מודל נשמר במטא-נתונים.",
+            "messageApplyLibrary": "[TODO: Translate] {success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
             "messageRevertSelected": "לא הוגדרה תבנית שם קובץ, ולכן יוחזרו שמות הקבצים המקוריים שנרשמו. מתוך {total} קבצים נבחרים, {success} יחזרו לשם המקורי; {skipped} אינם כוללים שם מקורי רשום או שכבר תואמים; {failures} לא ניתן לשנות את שמם.",
             "messageRevertFolder": "לא הוגדרה תבנית שם קובץ, ולכן יוחזרו שמות הקבצים המקוריים שנרשמו. מתוך {total} קבצים בתיקייה זו (כולל תת-תיקיות), {success} יחזרו לשם המקורי; {skipped} אינם כוללים שם מקורי רשום או שכבר תואמים; {failures} לא ניתן לשנות את שמם.",
+            "messageRevertLibrary": "[TODO: Translate] No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
             "renameCountButton": "שינוי שם של {count} קבצים",
             "restoreCountButton": "שחזור {count} שמות קבצים",
             "revertButton": "שחזר שמות קבצים מקוריים"
