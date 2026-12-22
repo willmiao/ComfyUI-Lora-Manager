@@ -1,8 +1,13 @@
 import type {
   CivitaiVersion,
   CollectionOverviewResponse,
+  ExampleImageFile,
+  ExampleImageFilesResponse,
+  ExampleMediaMutationResponse,
+  ExamplePreviewUpdateResponse,
   FolderIndexResponse,
   FolderNode,
+  ImportExampleImagesResponse,
   InitStatusResponse,
   LoraDetailMetadata,
   LoraDetailsResponse,
@@ -18,6 +23,7 @@ import type {
 } from './types'
 import type { HttpClient } from './http'
 import { http as defaultHttp } from './http'
+import { runtime } from '../runtime/adapter'
 
 export const LORA_ENDPOINTS = {
   list: '/api/lm/loras/list',
@@ -28,6 +34,12 @@ export const LORA_ENDPOINTS = {
   details: '/api/lm/loras/details',
   metadata: '/api/lm/loras/metadata',
   civitaiVersions: '/api/lm/loras/civitai/versions',
+  setPreviewFromUrl: '/api/lm/loras/set-preview-from-url',
+  replacePreview: '/api/lm/loras/replace-preview',
+  exampleImageFiles: '/api/lm/example-image-files',
+  importExampleImages: '/api/lm/import-example-images',
+  deleteExampleImage: '/api/lm/delete-example-image',
+  exampleNsfwLevel: '/api/lm/example-images/set-nsfw-level',
 } as const
 
 export const GENERAL_ENDPOINTS = {
@@ -120,6 +132,126 @@ export async function fetchCivitaiVersions(
     throw new Error((data && typeof data === 'object' && data.error) || 'Could not load CivitAI versions')
   }
   return data
+}
+
+/* ---------------------------------------------------------------------------
+ * Showcase / example-media management
+ * ------------------------------------------------------------------------- */
+
+function assertSuccess<T extends { success?: boolean; error?: string }>(
+  data: T | null | undefined,
+  fallback: string,
+): T {
+  if (!data || data.success === false) throw new Error(data?.error || fallback)
+  return data
+}
+
+/** Local example files under `example_images_path` for one model hash. */
+export async function fetchExampleImageFiles(
+  modelHash: string,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<ExampleImageFile[]> {
+  const query = new URLSearchParams({ model_hash: modelHash })
+  const data = await client.get<ExampleImageFilesResponse>(
+    LORA_ENDPOINTS.exampleImageFiles,
+    { query, signal },
+  )
+  if (!data || data.success === false || !Array.isArray(data.files)) {
+    throw new Error(data?.error || 'Could not load example image files')
+  }
+  return data.files
+}
+
+/** Read a local example/preview asset as a Blob so it can be re-uploaded. */
+export async function fetchMediaBlob(url: string): Promise<Blob> {
+  const response = await fetch(runtime.mediaUrl(url), { credentials: 'same-origin' })
+  if (!response.ok) throw new Error(`Could not read media (${response.status})`)
+  return response.blob()
+}
+
+/** Use a remote example URL as the model's local card preview. */
+export async function setPreviewFromUrl(
+  modelPath: string,
+  imageUrl: string,
+  nsfwLevel: number,
+  client: HttpClient = defaultHttp,
+): Promise<ExamplePreviewUpdateResponse> {
+  const data = await client.post<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.setPreviewFromUrl, {
+    body: { model_path: modelPath, image_url: imageUrl, nsfw_level: nsfwLevel },
+  })
+  return assertSuccess(data, 'Could not set the preview image')
+}
+
+/** Upload local bytes (downloaded or custom example) as the model's preview. */
+export async function replacePreview(
+  modelPath: string,
+  file: Blob,
+  nsfwLevel: number,
+  filename = 'preview.jpg',
+  client: HttpClient = defaultHttp,
+): Promise<ExamplePreviewUpdateResponse> {
+  const form = new FormData()
+  form.append('preview_file', file, filename)
+  form.append('model_path', modelPath)
+  form.append('nsfw_level', String(nsfwLevel))
+  const data = await client.postForm<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.replacePreview, form)
+  return assertSuccess(data, 'Could not upload the preview image')
+}
+
+export interface SetExampleNsfwInput {
+  modelHash: string
+  nsfwLevel: number
+  source: 'civitai' | 'custom'
+  index?: number
+  id?: string
+}
+
+/** Update one example's content rating in the model sidecar. */
+export async function setExampleNsfwLevel(
+  input: SetExampleNsfwInput,
+  client: HttpClient = defaultHttp,
+): Promise<ExampleMediaMutationResponse> {
+  const body: Record<string, unknown> = {
+    model_hash: input.modelHash,
+    nsfw_level: input.nsfwLevel,
+    source: input.source,
+  }
+  if (input.source === 'custom') body.id = input.id
+  else body.index = input.index
+  const data = await client.post<ExampleMediaMutationResponse>(LORA_ENDPOINTS.exampleNsfwLevel, { body })
+  return assertSuccess(data, 'Could not update the content rating')
+}
+
+/** Delete one custom example (file + sidecar entry) by its short id. */
+export async function deleteExampleImage(
+  modelHash: string,
+  shortId: string,
+  client: HttpClient = defaultHttp,
+): Promise<ExampleMediaMutationResponse> {
+  const data = await client.post<ExampleMediaMutationResponse>(LORA_ENDPOINTS.deleteExampleImage, {
+    body: { model_hash: modelHash, short_id: shortId },
+  })
+  return assertSuccess(data, 'Could not delete the example')
+}
+
+export interface ImportExampleImagesInput {
+  modelHash?: string | null
+  modelPath?: string | null
+  files: File[]
+}
+
+/** Upload one or more local files into the model's custom examples. */
+export async function importExampleImages(
+  input: ImportExampleImagesInput,
+  client: HttpClient = defaultHttp,
+): Promise<ImportExampleImagesResponse> {
+  const form = new FormData()
+  if (input.modelHash) form.append('model_hash', input.modelHash)
+  if (input.modelPath) form.append('model_path', input.modelPath)
+  for (const file of input.files) form.append('files', file, file.name)
+  const data = await client.postForm<ImportExampleImagesResponse>(LORA_ENDPOINTS.importExampleImages, form)
+  return assertSuccess(data, 'Could not import the examples')
 }
 
 export async function fetchSettings(client: HttpClient = defaultHttp): Promise<SettingsResponse> {

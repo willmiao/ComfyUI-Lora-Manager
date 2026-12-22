@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeModelDetail } from '@/features/detail/modelDetail'
-import type { LoraDetailMetadata, LoraModel } from '@/api/types'
+import {
+  EXAMPLE_RATING_OPTIONS,
+  extractExamples,
+  normalizeModelDetail,
+  normalizedExampleRating,
+  parseExampleMetadata,
+} from '@/features/detail/modelDetail'
+import type { ExampleImageFile, LoraDetailMetadata, LoraModel } from '@/api/types'
 
 const listModel: LoraModel = {
   file_name: 'elden_style',
@@ -43,13 +49,40 @@ const rawDetails: LoraDetailMetadata = {
     updatedAt: '2026-12-19T10:00:00.000Z',
     publishedAt: '2026-12-01T10:00:00.000Z',
     images: [
-      { url: 'https://image.civitai.com/1.jpeg', nsfwLevel: 1, width: 800, height: 1200, type: 'image', hash: 'a' },
-      { url: 'https://image.civitai.com/2.mp4', nsfwLevel: 4, type: 'video', hash: 'b' },
+      {
+        url: 'https://image.civitai.com/x/1/original=true/11.jpeg',
+        nsfwLevel: 1,
+        width: 800,
+        height: 1200,
+        type: 'image',
+        hash: 'a',
+        meta: {
+          prompt: 'A golden king',
+          negative_prompt: 'blurry',
+          steps: 28,
+          sampler: 'DPM++ 2M Karras',
+          cfgScale: 4.5,
+          seed: 1849203,
+          Model: 'Flux.1 D',
+          clipSkip: 2,
+        },
+      },
+      { url: 'https://image.civitai.com/x/2/original=true/22.mp4', nsfwLevel: 4, type: 'video', hash: 'b' },
       { url: '', type: 'image' },
-      { url: 'https://image.civitai.com/3.jpeg', nsfwLevel: 8, type: 'image', hash: 'c' },
+      { url: 'https://image.civitai.com/x/3/original=true/33.jpeg', nsfwLevel: 8, type: 'image', hash: 'c' },
+    ],
+    customImages: [
+      { url: '', id: 'abc123', nsfwLevel: 2, width: 1024, height: 1024, type: 'image', meta: null },
+      { url: '', id: 'no-file', nsfwLevel: 0, type: 'image', meta: null },
     ],
   },
 }
+
+const localFiles: ExampleImageFile[] = [
+  { name: 'image_0.jpeg', path: '/example_images_static/models/abc/image_0.jpeg', extension: '.jpeg', is_video: false },
+  { name: 'image_3.jpeg', path: '/example_images_static/models/abc/image_3.jpeg', extension: '.jpeg', is_video: false },
+  { name: 'custom_abc123.png', path: '/example_images_static/models/abc/custom_abc123.png', extension: '.png', is_video: false },
+]
 
 describe('normalizeModelDetail', () => {
   it('returns null without any source', () => {
@@ -76,15 +109,66 @@ describe('normalizeModelDetail', () => {
     expect(data!.versionId).toBe(11)
     expect(data!.modelId).toBe(22)
     expect(data!.civitaiUrl).toBe('https://civitai.com/models/22?modelVersionId=11')
-    expect(data!.examples.map((image) => image.url)).toEqual([
-      'https://image.civitai.com/1.jpeg',
-      'https://image.civitai.com/3.jpeg',
-    ])
-    expect(data!.examples.map((image) => image.nsfwLevel)).toEqual([1, 8])
-    expect(data!.examples[0]!.thumbUrl).toBe('https://image.civitai.com/1.jpeg')
+    // Remote examples without local files: regular images + video, then the
+    // custom entry that has a backing local file; entries without media are skipped.
+    expect(data!.examples.map((image) => image.key)).toEqual(['civitai:0', 'civitai:1', 'civitai:3'])
+    expect(data!.examples.map((image) => image.nsfwLevel)).toEqual([1, 4, 8])
+    expect(data!.examples.map((image) => image.source)).toEqual(['civitai', 'civitai', 'civitai'])
+    expect(data!.examples[0]!.thumbUrl).toBe('https://image.civitai.com/x/1/width=450/11.jpeg')
+    expect(data!.examples[0]!.showcaseThumbUrl).toBe('https://image.civitai.com/x/1/width=240/11.jpeg')
+    expect(data!.examples[1]!.isVideo).toBe(true)
+    expect(data!.examples[2]!.civitaiIndex).toBe(3)
     expect(data!.previewNsfwLevel).toBe(2)
     expect(data!.previewIsVideo).toBe(false)
     expect(data!.modifiedAt).toBe(1797400000)
+  })
+
+  it('pairs local example files with downloaded CivitAI and custom entries', () => {
+    const data = normalizeModelDetail(listModel, rawDetails, undefined, localFiles)!
+    expect(data.examples.map((example) => example.key)).toEqual([
+      'civitai:0',
+      'civitai:1',
+      'civitai:3',
+      'custom:abc123',
+    ])
+    const first = data.examples[0]!
+    expect(first.url).toBe('/example_images_static/models/abc/image_0.jpeg')
+    expect(first.remoteUrl).toBe('https://image.civitai.com/x/1/original=true/11.jpeg')
+    expect(first.localUrl).toBe('/example_images_static/models/abc/image_0.jpeg')
+    expect(first.localFileName).toBe('image_0.jpeg')
+    expect(first.thumbUrl).toBe(first.localUrl)
+    expect(first.showcaseThumbUrl).toBe(first.localUrl)
+
+    const third = data.examples[2]!
+    expect(third.localUrl).toBe('/example_images_static/models/abc/image_3.jpeg')
+    expect(third.civitaiIndex).toBe(3)
+
+    // The custom entry has no remote URL; its local file is the display and
+    // original source. The entry without a file is dropped.
+    const custom = data.examples[3]!
+    expect(custom.source).toBe('custom')
+    expect(custom.customId).toBe('abc123')
+    expect(custom.civitaiIndex).toBeNull()
+    expect(custom.url).toBe('/example_images_static/models/abc/custom_abc123.png')
+    expect(custom.remoteUrl).toBe('')
+    expect(custom.localFileName).toBe('custom_abc123.png')
+  })
+
+  it('parses generation metadata from meta, with size fallbacks', () => {
+    const first = normalizeModelDetail(listModel, rawDetails)!.examples[0]!
+    expect(first.meta).toMatchObject({
+      prompt: 'A golden king',
+      negativePrompt: 'blurry',
+      steps: '28',
+      sampler: 'DPM++ 2M Karras',
+      cfgScale: '4.5',
+      seed: '1849203',
+      model: 'Flux.1 D',
+      clipSkip: '2',
+      size: '800×1200',
+    })
+    const video = normalizeModelDetail(listModel, rawDetails)!.examples[1]!
+    expect(video.meta).toBeNull()
   })
 
   it('sanitizes descriptions and builds a plain-text summary', () => {
@@ -137,5 +221,53 @@ describe('normalizeModelDetail', () => {
   it('detects video local previews', () => {
     const data = normalizeModelDetail({ ...listModel, preview_url: '/api/lm/previews?path=clip.mp4' }, null)!
     expect(data.previewIsVideo).toBe(true)
+  })
+})
+
+describe('example metadata and rating helpers', () => {
+  it('returns null when there is no useful generation metadata', () => {
+    expect(parseExampleMetadata(null)).toBeNull()
+    expect(parseExampleMetadata({ url: 'x', meta: null })).toBeNull()
+    expect(parseExampleMetadata({ url: 'x', meta: {} })).toBeNull()
+    expect(parseExampleMetadata({ url: 'x', meta: { width: 512, height: 512 } })).toBeNull()
+  })
+
+  it('normalizes size and handles embedded metadata keys', () => {
+    expect(
+      parseExampleMetadata({
+        url: 'x',
+        width: 100,
+        height: 200,
+        meta: { prompt: 'P', negativePrompt: 'N', cfg_scale: 7, clip_skip: 2, size: '1216x832' },
+      }),
+    ).toMatchObject({
+      prompt: 'P',
+      negativePrompt: 'N',
+      cfgScale: '7',
+      clipSkip: '2',
+      size: '1216×832',
+    })
+    expect(parseExampleMetadata({ url: 'x', meta: { Size: '1024x1024', Model: 'SDXL' } })).toMatchObject({
+      size: '1024×1024',
+      model: 'SDXL',
+    })
+  })
+
+  it('extracts examples from a raw CivitAI object', () => {
+    const examples = extractExamples(rawDetails.civitai, [])
+    expect(examples).toHaveLength(3)
+    expect(examples[0]!.key).toBe('civitai:0')
+  })
+
+  it('maps bitmask levels onto the selector options', () => {
+    expect(EXAMPLE_RATING_OPTIONS.map((option) => option.level)).toEqual([1, 2, 4, 8, 16])
+    expect(normalizedExampleRating(0)).toBe(0)
+    expect(normalizedExampleRating(1)).toBe(1)
+    expect(normalizedExampleRating(2)).toBe(2)
+    expect(normalizedExampleRating(3)).toBe(2)
+    expect(normalizedExampleRating(4)).toBe(4)
+    expect(normalizedExampleRating(12)).toBe(8)
+    expect(normalizedExampleRating(32)).toBe(16)
+    expect(normalizedExampleRating(null)).toBe(0)
   })
 })

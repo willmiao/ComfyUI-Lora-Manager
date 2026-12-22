@@ -1,6 +1,7 @@
 import type {
   CivitaiImage,
   CivitaiInfo,
+  ExampleImageFile,
   LoraDetailMetadata,
   LoraModel,
   LoraSubtype,
@@ -10,14 +11,73 @@ import { getCivitaiTarget, getDisplayName } from '@/lib/model'
 import { civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
 import { parseUsageTips } from '@/lib/syntax'
 
+export type ExampleSource = 'civitai' | 'custom'
+
+/** Normalized generation metadata for an example image (CivitAI or embedded PNG info). */
+export interface ExampleGenerationMeta {
+  prompt: string
+  negativePrompt: string
+  steps: string
+  sampler: string
+  cfgScale: string
+  seed: string
+  model: string
+  size: string
+  clipSkip: string
+  raw: Record<string, unknown>
+}
+
 export interface ModelDetailExample {
+  /** Stable identity: `civitai:<index>` or `custom:<shortId>`. */
   key: string
+  source: ExampleSource
+  /** Position in the original `civitai.images` list (rating API); null for custom. */
+  civitaiIndex: number | null
+  /** Custom example short id (`civitai.customImages[].id`). */
+  customId: string | null
+  /** Displayable media: the local file wins over the remote URL. */
   url: string
-  /** 450px CivitAI derivative for fast gallery tiles; `url` stays the full image. */
-  thumbUrl?: string
+  /** Remote original URL when known (CivitAI). */
+  remoteUrl: string
+  /** Local server URL (`/example_images_static/...`) when the file exists on disk. */
+  localUrl: string
+  /** Local file name (`image_0.jpeg` / `custom_<id>.png`). */
+  localFileName: string
+  /** 450px CivitAI derivative for grid tiles; local paths stay local. */
+  thumbUrl: string
+  /** 240px derivative for filmstrip tiles; local paths stay local. */
+  showcaseThumbUrl: string
+  isVideo: boolean
   width?: number
   height?: number
   nsfwLevel: number
+  meta: ExampleGenerationMeta | null
+}
+
+export interface ExampleRatingOption {
+  level: number
+  labelKey: string
+  fallback: string
+}
+
+/** Same levels and labels as the legacy content-rating selector. */
+export const EXAMPLE_RATING_OPTIONS: readonly ExampleRatingOption[] = [
+  { level: 1, labelKey: 'modals.contentRating.levels.pg', fallback: 'PG' },
+  { level: 2, labelKey: 'modals.contentRating.levels.pg13', fallback: 'PG13' },
+  { level: 4, labelKey: 'modals.contentRating.levels.r', fallback: 'R' },
+  { level: 8, labelKey: 'modals.contentRating.levels.x', fallback: 'X' },
+  { level: 16, labelKey: 'modals.contentRating.levels.xxx', fallback: 'XXX' },
+]
+
+/** Collapse a bitmask level onto the selector's option levels. */
+export function normalizedExampleRating(level: number | null | undefined): number {
+  const value = typeof level === 'number' && Number.isFinite(level) ? level : 0
+  if (value >= 16) return 16
+  if (value >= 8) return 8
+  if (value >= 4) return 4
+  if (value >= 2) return 2
+  if (value >= 1) return 1
+  return 0
 }
 
 /** Normalized read model for the focus view, merged from list + `/details`. */
@@ -84,22 +144,158 @@ function numericId(value: unknown): number | null {
   return Number.isFinite(numeric) ? numeric : null
 }
 
-function extractExamples(images: CivitaiImage[] | undefined): ModelDetailExample[] {
-  if (!Array.isArray(images)) return []
+function textValue(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return ''
+}
+
+function dimensionValue(value: unknown): number | undefined {
+  const numeric = Number(value)
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined
+}
+
+function formatDimensions(width?: number, height?: number): string {
+  return width && height ? `${width}×${height}` : ''
+}
+
+/** Parse CivitAI `meta` or embedded PNG-info metadata into display strings. */
+export function parseExampleMetadata(image: CivitaiImage | null | undefined): ExampleGenerationMeta | null {
+  const raw = image?.meta
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  const width = dimensionValue(record.width) ?? dimensionValue(image?.width)
+  const height = dimensionValue(record.height) ?? dimensionValue(image?.height)
+
+  let size = textValue(record.Size) || textValue(record.size)
+  if (size) {
+    size = size.replace(/x/i, '×')
+  } else {
+    size = formatDimensions(width, height)
+  }
+
+  const prompt = textValue(record.prompt)
+  const negativePrompt = textValue(
+    record.negative_prompt ?? record.negativePrompt ?? record.negative,
+  )
+  const steps = textValue(record.steps)
+  const sampler = textValue(record.sampler ?? record.sampler_name)
+  const cfgScale = textValue(record.cfg_scale ?? record.cfgScale ?? record.cfg)
+  const seed = textValue(record.seed)
+  const model = textValue(record.Model ?? record.model)
+  const clipSkip = textValue(record.clip_skip ?? record.clipSkip)
+
+  if (
+    !prompt &&
+    !negativePrompt &&
+    !steps &&
+    !sampler &&
+    !cfgScale &&
+    !seed &&
+    !model &&
+    !clipSkip
+  ) {
+    return null
+  }
+
+  return {
+    prompt,
+    negativePrompt,
+    steps,
+    sampler,
+    cfgScale,
+    seed,
+    model,
+    size,
+    clipSkip,
+    raw: record,
+  }
+}
+
+function localFileByName(files: ExampleImageFile[] | undefined, pattern: RegExp): ExampleImageFile | null {
+  if (!Array.isArray(files)) return null
+  return files.find((file) => pattern.test(file.name)) ?? null
+}
+
+function localFileForCustom(files: ExampleImageFile[] | undefined, id: string): ExampleImageFile | null {
+  if (!Array.isArray(files) || !id) return null
+  return files.find((file) => file.name.startsWith(`custom_${id}`)) ?? null
+}
+
+function isVideoMedia(image: CivitaiImage, local: ExampleImageFile | null, displayUrl: string): boolean {
+  if (local?.is_video) return true
+  if (String(image.type || '').toLowerCase() === 'video') return true
+  return isVideoPreviewUrl(displayUrl)
+}
+
+function makeExample(
+  image: CivitaiImage,
+  source: ExampleSource,
+  civitaiIndex: number | null,
+  local: ExampleImageFile | null,
+): ModelDetailExample | null {
+  const remoteUrl = typeof image.url === 'string' ? image.url : ''
+  const localUrl = local?.path || ''
+  const url = localUrl || remoteUrl
+  if (!url) return null
+  const customId = source === 'custom' && typeof image.id === 'string' && image.id ? image.id : null
+  if (source === 'custom' && !customId) return null
+
+  const baseThumb = local ? local.path : civitaiThumbnailUrl(remoteUrl, 450) || remoteUrl
+  const showcaseThumb = local ? local.path : civitaiThumbnailUrl(remoteUrl, 240) || remoteUrl
+  const isVideo = isVideoMedia(image, local, url)
+
+  return {
+    key: source === 'custom' ? `custom:${customId}` : `civitai:${civitaiIndex}`,
+    source,
+    civitaiIndex,
+    customId,
+    url,
+    remoteUrl,
+    localUrl,
+    localFileName: local?.name || '',
+    thumbUrl: baseThumb || url,
+    showcaseThumbUrl: showcaseThumb || url,
+    isVideo,
+    width: dimensionValue(image.width),
+    height: dimensionValue(image.height),
+    nsfwLevel: Number(image.nsfwLevel ?? 0) || 0,
+    meta: parseExampleMetadata(image),
+  }
+}
+
+/**
+ * Merge regular CivitAI images and custom imports into one ordered list.
+ * Local files under `example_images_path` win over remote URLs:
+ * `image_<index>.<ext>` pairs with `civitai.images[index]`, and
+ * `custom_<id>.<ext>` pairs with `civitai.customImages[].id`.
+ */
+export function extractExamples(
+  civitai: CivitaiInfo | null | undefined,
+  files: ExampleImageFile[] | undefined = [],
+): ModelDetailExample[] {
+  if (!civitai) return []
   const out: ModelDetailExample[] = []
-  images.forEach((image, index) => {
-    if (!image || typeof image.url !== 'string' || !image.url) return
-    const type = String(image.type || 'image').toLowerCase()
-    if (type === 'video') return
-    out.push({
-      key: String(image.hash || `${index}-${image.url}`),
-      url: image.url,
-      thumbUrl: civitaiThumbnailUrl(image.url, 450) || image.url,
-      width: typeof image.width === 'number' ? image.width : undefined,
-      height: typeof image.height === 'number' ? image.height : undefined,
-      nsfwLevel: typeof image.nsfwLevel === 'number' ? image.nsfwLevel : 0,
-    })
+
+  const regular = Array.isArray(civitai.images) ? civitai.images : []
+  regular.forEach((image, index) => {
+    if (!image || typeof image !== 'object') return
+    const local = localFileByName(files, new RegExp(`^image_${index}\\.`))
+    const example = makeExample(image, 'civitai', index, local)
+    if (example) out.push(example)
   })
+
+  const custom = Array.isArray(civitai.customImages) ? civitai.customImages : []
+  custom.forEach((image) => {
+    if (!image || typeof image !== 'object') return
+    const id = typeof image.id === 'string' ? image.id : ''
+    if (!id) return
+    const local = localFileForCustom(files, id)
+    const example = makeExample(image, 'custom', null, local)
+    if (example) out.push(example)
+  })
+
   return out
 }
 
@@ -122,11 +318,13 @@ function directoryOf(filePath: string): string {
  * Merge the list item (fast path) with the raw cache entry from `/details`.
  * `raw` wins for full metadata, while list-only fields (sub_type, usage_count,
  * effective favorite) fill gaps because the raw cache entry omits them.
+ * `exampleFiles` adds local example/custom files and their metadata.
  */
 export function normalizeModelDetail(
   initial: LoraModel | null | undefined,
   raw: LoraDetailMetadata | null | undefined,
   displayMode?: string | null,
+  exampleFiles?: ExampleImageFile[],
 ): ModelDetailData | null {
   if (!initial && !raw) return null
   const list = initial || ({} as Partial<LoraModel>)
@@ -199,7 +397,7 @@ export function normalizeModelDetail(
     descriptionHtml,
     modelDescriptionHtml,
     descriptionText,
-    examples: extractExamples(civitai.images),
+    examples: extractExamples(civitai, exampleFiles),
     previewUrl,
     previewIsVideo: isVideoPreviewUrl(previewUrl),
     previewNsfwLevel: Number(detail.preview_nsfw_level ?? list.preview_nsfw_level ?? 0) || 0,

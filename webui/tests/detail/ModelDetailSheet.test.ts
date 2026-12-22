@@ -19,6 +19,13 @@ import { useToastStore } from '@/stores/toasts'
 const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
   fetchCivitaiVersions: vi.fn(),
+  fetchExampleImageFiles: vi.fn(),
+  fetchMediaBlob: vi.fn(),
+  setPreviewFromUrl: vi.fn(),
+  replacePreview: vi.fn(),
+  setExampleNsfwLevel: vi.fn(),
+  deleteExampleImage: vi.fn(),
+  importExampleImages: vi.fn(),
 }))
 
 const clipboard = vi.hoisted(() => ({
@@ -108,8 +115,8 @@ function q<T extends HTMLElement = HTMLElement>(testId: string): T {
   return element
 }
 
-function qa(testId: string): HTMLElement[] {
-  return Array.from(document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`))
+function qa<T extends HTMLElement = HTMLElement>(testId: string): T[] {
+  return Array.from(document.body.querySelectorAll<T>(`[data-testid="${testId}"]`))
 }
 
 function qExists(testId: string): boolean {
@@ -137,8 +144,31 @@ function toastMessages(toast: ReturnType<typeof useToastStore>): string[] {
 
 beforeEach(() => {
   resetI18n()
+  localStorage.removeItem('lora_manager_preview_source_hints')
   api.fetchLoraDetails.mockReset()
   api.fetchCivitaiVersions.mockReset()
+  api.fetchExampleImageFiles.mockReset()
+  api.fetchExampleImageFiles.mockResolvedValue([])
+  api.fetchMediaBlob.mockReset()
+  api.fetchMediaBlob.mockResolvedValue(new Blob(['preview-bytes'], { type: 'image/png' }))
+  api.setPreviewFromUrl.mockReset()
+  api.setPreviewFromUrl.mockResolvedValue({
+    success: true,
+    preview_url: '/loras_static/images/updated.jpg',
+    preview_nsfw_level: 4,
+  })
+  api.replacePreview.mockReset()
+  api.replacePreview.mockResolvedValue({
+    success: true,
+    preview_url: '/loras_static/images/updated-local.png',
+    preview_nsfw_level: 2,
+  })
+  api.setExampleNsfwLevel.mockReset()
+  api.setExampleNsfwLevel.mockResolvedValue({ success: true })
+  api.deleteExampleImage.mockReset()
+  api.deleteExampleImage.mockResolvedValue({ success: true })
+  api.importExampleImages.mockReset()
+  api.importExampleImages.mockResolvedValue({ success: true, files: [], errors: [] })
   clipboard.copyText.mockReset()
   clipboard.copyText.mockResolvedValue(undefined)
   delete (window as unknown as { __detailXss?: boolean }).__detailXss
@@ -280,10 +310,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: makeListModel() })
     await settle()
 
-    // List data paints immediately: no skeleton, only the list tags, no examples tab yet.
+    // List data paints immediately: no skeleton, only the list tags, and the
+    // Examples tab is present with an empty count until details arrive.
     expect(qExists('detail-loading')).toBe(false)
     expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
-    expect(qExists('detail-tab-examples')).toBe(false)
+    expect(qExists('detail-tab-examples')).toBe(true)
+    expect(textOf(q('detail-tab-examples'))).toContain('0')
     expect(qa('detail-tag').map((tag) => textOf(tag))).toEqual(['style'])
     expect(textOf(q('detail-meta-size'))).toBe('18.4 MB')
 
@@ -297,12 +329,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 
-  it('shows only image examples and reports their count on the tab', async () => {
+  it('counts image and video examples on the tab', async () => {
     await mountReady()
 
     expect(textOf(q('detail-tab-examples'))).toContain('Examples')
     const count = q('detail-tab-examples').querySelector('[data-testid="detail-tab-count"]')
-    expect(textOf(count as Element)).toBe('2')
+    expect(textOf(count as Element)).toBe('3')
     expect(qExists('detail-tab-versions')).toBe(true)
     expect(qa('detail-example-image')).toHaveLength(0)
   })
@@ -317,7 +349,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(more.getAttribute('title')).toBe('tag-13, tag-14, tag-15')
   })
 
-  it('renders muted empty states and hides Examples/Versions when unsupported', async () => {
+  it('renders muted empty states and an empty Examples gallery when unsupported', async () => {
     api.fetchLoraDetails.mockResolvedValue({
       success: true,
       metadata: makeDetailMetadata({
@@ -339,7 +371,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     await settle()
 
     expect(qExists('detail-tab-overview')).toBe(true)
-    expect(qExists('detail-tab-examples')).toBe(false)
+    expect(qExists('detail-tab-examples')).toBe(true)
     expect(qExists('detail-tab-versions')).toBe(false)
     expect(api.fetchCivitaiVersions).not.toHaveBeenCalled()
     expect(qExists('detail-source-link')).toBe(false)
@@ -352,13 +384,21 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-description')).toBe(false)
     expect(qExists('detail-model-description')).toBe(false)
 
-    // No examples → no gallery, no thumbs, no count, and the gallery button is disabled.
+    // No examples → the showcase keeps the preview stage but hides the
+    // filmstrip, add tile, count caption and empty-state explanation.
     expect(qExists('detail-showcase-thumbs')).toBe(false)
+    expect(qExists('detail-showcase-add')).toBe(false)
+    expect(qExists('detail-showcase-caption')).toBe(false)
     expect(qExists('detail-examples-count')).toBe(false)
     const gallery = q<HTMLButtonElement>('detail-gallery-open')
-    expect(gallery.disabled).toBe(true)
+    expect(gallery.disabled).toBe(false)
     await click(gallery)
-    expect(qExists('detail-examples')).toBe(false)
+    expect(qExists('detail-examples')).toBe(true)
+    expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+    expect(qExists('detail-examples-empty')).toBe(true)
+    expect(qExists('detail-examples-grid')).toBe(false)
+    expect(qExists('detail-empty-settings')).toBe(true)
+    await click(q('detail-gallery-open'))
     expect(q('detail-tab-overview').getAttribute('aria-selected')).toBe('true')
 
     // Missing preview falls back to the placeholder and missing ids show a dash.
@@ -597,7 +637,7 @@ describe('ModelDetailSheet — actions and emits', () => {
 })
 
 describe('ModelDetailSheet — tabs, examples and NSFW', () => {
-  it('switches tabs, opens the gallery, renders only image examples and loads versions lazily', async () => {
+  it('switches tabs, opens the gallery, renders image and video examples and loads versions lazily', async () => {
     api.fetchCivitaiVersions.mockResolvedValue(makeVersions())
     const { wrapper } = await mountReady()
 
@@ -612,16 +652,21 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
     expect(q('detail-tab-overview').getAttribute('aria-selected')).toBe('false')
 
-    const tiles = qa('detail-example-image')
-    expect(tiles).toHaveLength(2)
-    expect(tiles.every((tile) => tile.tagName === 'A')).toBe(true)
-    expect(tiles[0].getAttribute('href')).toBe('https://image.civitai.com/1.jpeg')
-    expect(tiles[0].getAttribute('target')).toBe('_blank')
-    expect(tiles[0].getAttribute('rel')).toBe('noopener noreferrer')
-    expect(tiles[1].getAttribute('href')).toBe('https://image.civitai.com/3.jpeg')
-    const images = tiles.map((tile) => tile.querySelector('img') as HTMLImageElement)
+    const tiles = qa('detail-example-tile')
+    expect(tiles).toHaveLength(3)
+    expect(tiles.every((tile) => tile.tagName === 'BUTTON')).toBe(true)
+    expect(tiles[0].getAttribute('aria-pressed')).toBe('true')
+    expect(tiles[1].getAttribute('aria-pressed')).toBe('false')
+    expect(qa('detail-example-image')).toHaveLength(2)
+    expect(qa('detail-example-video')).toHaveLength(1)
+    const images = qa<HTMLImageElement>('detail-example-image')
     expect(images.every((image) => image.getAttribute('loading') === 'lazy')).toBe(true)
     expect(images.every((image) => image.getAttribute('src')?.startsWith('https://image.civitai.com/'))).toBe(true)
+    // The local preview reflects images[0]: that tile is the Preview role,
+    // marked with a PREVIEW badge and a check for the default selection.
+    expect(qa('detail-example-preview-badge')).toHaveLength(1)
+    expect(textOf(q('detail-example-preview-badge'))).toBe('PREVIEW')
+    expect(qa('detail-example-active')).toHaveLength(1)
     expect(q('detail-examples-grid').classList.contains('min-[1600px]:grid-cols-3')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
 
@@ -647,17 +692,53 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 
-  it('opens Examples from the showcase thumbnails and resets the tab after closing', async () => {
+  it('steps through filmstrip examples, switches the stage metadata and resets after closing', async () => {
     const { wrapper } = await mountReady()
 
-    // The fixture preview mirrors the primary CivitAI example, so only the
-    // secondary example is shown beside the hero.
-    expect(qa('detail-showcase-thumb')).toHaveLength(1)
-    await click(qa('detail-showcase-thumb')[0])
+    // Preview + the two examples that are not the preview source (video, X-rated).
+    const thumbs = qa('detail-showcase-thumb')
+    expect(thumbs).toHaveLength(3)
+    expect(thumbs[0].getAttribute('data-preview')).toBe('true')
+    expect(thumbs.map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
+      'preview',
+      'civitai:1',
+      'civitai:2',
+    ])
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(textOf(q('detail-stage-badge'))).toBe('PREVIEW')
+    expect(qExists('detail-the-look')).toBe(true)
+    expect(qExists('detail-example-meta')).toBe(false)
+    expect((q<HTMLButtonElement>('detail-stage-prev')).disabled).toBe(true)
+    expect((q<HTMLButtonElement>('detail-stage-next')).disabled).toBe(false)
+
+    // Selecting the video example shows it in the stage with its metadata panel.
+    await click(thumbs[1])
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 02 · CIVITAI')
+    expect(qExists('detail-example-meta')).toBe(true)
+    expect(qExists('detail-the-look')).toBe(false)
+    expect(qExists('detail-example-no-meta')).toBe(true)
+    expect(q('detail-hero-video').getAttribute('src')).toBe('https://image.civitai.com/2.mp4')
+    expect(textOf(q('detail-rating'))).toContain('R')
+    expect((q<HTMLButtonElement>('detail-stage-prev')).disabled).toBe(false)
+
+    // Arrow controls move between filmstrip entries.
+    await click(q('detail-stage-next'))
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
+    expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 03 · CIVITAI')
+    expect((q<HTMLButtonElement>('detail-stage-next')).disabled).toBe(true)
+    await click(q('detail-stage-prev'))
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+
+    // The footer button toggles to the Examples management grid.
+    await click(q('detail-gallery-open'))
     expect(qExists('detail-examples')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+    expect(textOf(q('detail-gallery-open'))).toBe('Back to overview')
+    expect(qa('detail-example-active')).toHaveLength(1)
+    expect(q('detail-example-active').closest('[data-example-key]')?.getAttribute('data-example-key')).toBe('civitai:1')
 
-    // Closing and reopening resets the tab back to Overview.
+    // Closing and reopening resets the tab and stage selection.
     await wrapper.setProps({ open: false })
     await settle()
     expect(qExists('detail-sheet')).toBe(false)
@@ -665,6 +746,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     await settle()
     expect(qExists('detail-overview')).toBe(true)
     expect(qExists('detail-examples')).toBe(false)
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
   })
 
   it('resets to Overview and resets media reveal when switching models while open', async () => {
@@ -753,33 +835,45 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
 
     await click(q('detail-gallery-open'))
     await settle()
-    const tiles = qa('detail-example-image')
-    expect(tiles).toHaveLength(2)
-    expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
-    expect(tiles[1].querySelector('img')?.classList.contains('is-blurred')).toBe(true)
-    expect(qa('detail-example-nsfw-overlay')).toHaveLength(1)
-    expect(textOf(q('detail-example-nsfw-overlay'))).toContain('X-rated Content')
+    const images = qa('detail-example-image')
+    const video = q('detail-example-video')
+    expect(images).toHaveLength(2)
+    expect(images[0].classList.contains('is-blurred')).toBe(false)
+    expect(images[1].classList.contains('is-blurred')).toBe(true)
+    expect(video.classList.contains('is-blurred')).toBe(true)
+    // R-rated video and X-rated image both cross the default R threshold.
+    expect(qa('detail-example-nsfw-overlay')).toHaveLength(2)
+    expect(textOf(qa('detail-example-nsfw-overlay')[1])).toContain('X-rated Content')
 
-    await click(q('detail-example-nsfw-show'))
+    await click(qa('detail-example-nsfw-show')[1])
+    expect(qa('detail-example-nsfw-overlay')).toHaveLength(1)
+    expect(qa('detail-example-image')[1].classList.contains('is-blurred')).toBe(false)
+    expect(qa('detail-example-image')[0].classList.contains('is-blurred')).toBe(false)
+    await click(qa('detail-example-nsfw-show')[0])
     expect(qa('detail-example-nsfw-overlay')).toHaveLength(0)
-    expect(tiles[1].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
-    expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+    expect(q('detail-example-video').classList.contains('is-blurred')).toBe(false)
   })
 
-  it('shows only examples that are not the local preview as side thumbnails', async () => {
+  it('gives the preview source a PREVIEW tile and removes it from the filmstrip examples', async () => {
     await mountReady()
 
-    // The preview mirrors images[0] (safe); the side thumb is the X-rated
-    // secondary example, while the gallery keeps both examples.
     const thumbs = qa('detail-showcase-thumb')
-    expect(thumbs).toHaveLength(1)
-    expect(thumbs[0]?.querySelector('img')?.getAttribute('src')).toBe('https://image.civitai.com/3.jpeg')
-    expect(textOf(q('detail-examples-count'))).toContain('2 EXAMPLES')
+    expect(thumbs).toHaveLength(3)
+    expect(thumbs.every((thumb) => thumb.querySelector('img, video'))).toBe(true)
+    expect(thumbs[0].querySelector('img')?.getAttribute('src')).toBe('/loras_static/images/elden.jpg')
+    expect(textOf(q('detail-examples-count'))).toContain('3 EXAMPLES')
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
 
     await click(q('detail-gallery-open'))
-    expect(qa('detail-example-image').map((tile) => tile.getAttribute('href'))).toEqual([
-      'https://image.civitai.com/1.jpeg',
-      'https://image.civitai.com/3.jpeg',
+    const tiles = qa('detail-example-tile')
+    expect(tiles).toHaveLength(3)
+    expect(qa('detail-example-preview-badge')).toHaveLength(1)
+    expect(
+      tiles[0].parentElement?.querySelector('[data-testid="detail-example-preview-badge"]'),
+    ).not.toBeNull()
+    expect(qa('detail-example-source-badge').map((badge) => badge.getAttribute('data-source'))).toEqual([
+      'civitai',
+      'civitai',
     ])
   })
 
@@ -790,38 +884,50 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     )
 
     const thumbs = qa('detail-showcase-thumb')
-    expect(thumbs).toHaveLength(2)
-    expect(thumbs.map((thumb) => thumb.querySelector('img')?.getAttribute('src'))).toEqual([
-      'https://image.civitai.com/1.jpeg',
-      'https://image.civitai.com/3.jpeg',
+    expect(thumbs).toHaveLength(4)
+    expect(thumbs.map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
+      'preview',
+      'civitai:0',
+      'civitai:1',
+      'civitai:2',
     ])
+    expect(thumbs[1].querySelector('img')?.getAttribute('src')).toBe('https://image.civitai.com/1.jpeg')
+    expect(qExists('detail-preview-source')).toBe(false)
   })
 
   it('blurs mature side thumbnails and reveals them without leaving Overview', async () => {
     await mountReady()
 
-    // Only the 8-rated secondary example is a side thumbnail (the preview
-    // occupies the hero slot), so it is blurred and has its own Show control.
-    expect(qa('detail-showcase-thumb')).toHaveLength(1)
-    const thumbShow = q('detail-showcase-thumb-show')
-    expect(textOf(thumbShow)).toBe('Show')
-    const thumbs = Array.from(q('detail-showcase-thumbs').querySelectorAll<HTMLImageElement>('img'))
-    expect(thumbs[0].classList.contains('is-blurred')).toBe(true)
+    // Preview is safe; the R-rated video and X-rated image filmstrip thumbs are
+    // blurred and each has its own Show control.
+    expect(qa('detail-showcase-thumb')).toHaveLength(3)
+    const thumbShows = qa('detail-showcase-thumb-show')
+    expect(thumbShows).toHaveLength(2)
+    expect(thumbShows.map((button) => textOf(button))).toEqual(['Show', 'Show'])
+    const images = Array.from(q('detail-showcase-thumbs').querySelectorAll<HTMLImageElement>('img'))
+    expect(images).toHaveLength(2)
+    expect(images[0].classList.contains('is-blurred')).toBe(false)
+    expect(images[1].classList.contains('is-blurred')).toBe(true)
 
-    await click(thumbShow)
+    await click(thumbShows[1])
     // Revealing the thumbnail does not switch tabs.
     expect(qExists('detail-overview')).toBe(true)
-    expect(qExists('detail-showcase-thumb-show')).toBe(false)
+    expect(qa('detail-showcase-thumb-show')).toHaveLength(1)
     expect(qExists('detail-showcase-thumbs')).toBe(true)
 
-    // The reveal is shared with the Examples tab, where both examples remain.
+    // The reveal is shared with the Examples tab; the R-rated video stays
+    // blurred until it is also revealed there.
     await click(q('detail-tab-examples'))
     await settle()
     const tiles = qa('detail-example-image')
     expect(tiles).toHaveLength(2)
-    expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
-    expect(tiles[1].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+    expect(tiles[0].classList.contains('is-blurred')).toBe(false)
+    expect(tiles[1].classList.contains('is-blurred')).toBe(false)
+    expect(qa('detail-example-nsfw-overlay')).toHaveLength(1)
+    expect(q('detail-example-video').classList.contains('is-blurred')).toBe(true)
+    await click(q('detail-example-nsfw-show'))
     expect(qa('detail-example-nsfw-overlay')).toHaveLength(0)
+    expect(q('detail-example-video').classList.contains('is-blurred')).toBe(false)
   })
 
   it('renders a video preview, respects autoplay and falls back to the placeholder on error', async () => {
@@ -936,7 +1042,8 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
     expect(qExists('detail-warning')).toBe(true)
     expect(textOf(q('detail-warning'))).toContain('Could not refresh details')
-    expect(qExists('detail-tab-examples')).toBe(false)
+    expect(qExists('detail-tab-examples')).toBe(true)
+    expect(textOf(q('detail-tab-examples'))).toContain('0')
 
     await click(q('detail-retry'))
     await settle()

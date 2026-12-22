@@ -1,0 +1,508 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Image as ImageIcon,
+  Shield,
+  Trash2,
+} from '@lucide/vue'
+import { t } from '@/i18n'
+import {
+  EXAMPLE_RATING_OPTIONS,
+  normalizedExampleRating,
+  type ModelDetailExample,
+} from '../modelDetail'
+
+/**
+ * Example actions menu (Studio Console).
+ *
+ * Floating menu for a single example in the detail gallery: set as preview,
+ * copy prompt, change content rating (an inline rating view), open original
+ * and delete (custom examples only). Rendered at the pointer position and
+ * clamped to the viewport; a transparent backdrop dismisses it. Keyboard
+ * handling mirrors `ModelContextMenu` (arrow/Home/End/Tab roving focus,
+ * Escape/backdrop/scroll/resize close, focus restored on close).
+ */
+
+type MenuView = 'actions' | 'rating'
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    x: number
+    y: number
+    example: ModelDetailExample | null
+    isPreviewSource?: boolean
+    canManage?: boolean
+    initialView?: 'actions' | 'rating'
+  }>(),
+  {
+    isPreviewSource: false,
+    canManage: false,
+    initialView: 'actions',
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+  'set-preview': [key: string]
+  'copy-prompt': [key: string]
+  'set-rating': [key: string, level: number]
+  'open-original': [key: string]
+  delete: [key: string]
+}>()
+
+const MENU_WIDTH = 224
+const VIEWPORT_MARGIN = 8
+const ITEM_HEIGHT = 32
+const MENU_CHROME_HEIGHT = 22
+
+const menuEl = ref<HTMLElement | null>(null)
+const view = ref<MenuView>(props.initialView)
+/** True when the rating view was reached from the actions view (shows Back). */
+const fromActions = ref(props.initialView === 'actions')
+const measuredHeight = ref(0)
+
+let returnFocus: HTMLElement | null = null
+let backdropDismissed = false
+
+const exampleKey = computed(() => props.example?.key ?? '')
+const isCustom = computed(() => props.example?.source === 'custom')
+
+/* ---------------------------------------------------------------------------
+ * Labels and state
+ * ------------------------------------------------------------------------- */
+
+const ratingOptions = computed(() =>
+  EXAMPLE_RATING_OPTIONS.map((option) => ({
+    level: option.level,
+    label: t(option.labelKey, {}, option.fallback),
+  })),
+)
+
+const currentLevel = computed(() => normalizedExampleRating(props.example?.nsfwLevel))
+
+const currentRatingLabel = computed(() => {
+  const match = ratingOptions.value.find((option) => option.level === currentLevel.value)
+  return match ? match.label : t('webui.detail.ratingUnrated', {}, 'Unrated')
+})
+
+const previewDisabled = computed(() => props.isPreviewSource || !props.example)
+const previewLabel = computed(() =>
+  props.isPreviewSource
+    ? t('webui.detail.currentPreview', {}, 'Current preview')
+    : t('webui.detail.setAsPreview', {}, 'Set as preview'),
+)
+const copyDisabled = computed(() => !props.example?.meta?.prompt)
+const ratingDisabled = computed(() => !props.canManage)
+const openOriginalDisabled = computed(() => !props.example)
+const deleteDisabled = computed(() => !props.canManage)
+
+/* ---------------------------------------------------------------------------
+ * Viewport clamping
+ * ------------------------------------------------------------------------- */
+
+const estimatedHeight = computed(() => {
+  const rows =
+    view.value === 'rating' ? ratingOptions.value.length + 1 : 4 + (isCustom.value ? 1 : 0)
+  return rows * ITEM_HEIGHT + MENU_CHROME_HEIGHT
+})
+
+/** Prefer the rendered height; jsdom reports 0 so fall back to the estimate. */
+const menuHeight = computed(() => measuredHeight.value || estimatedHeight.value)
+
+const position = computed(() => {
+  if (typeof window === 'undefined') return { left: `${props.x}px`, top: `${props.y}px` }
+  const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - MENU_WIDTH - VIEWPORT_MARGIN)
+  const maxTop = Math.max(VIEWPORT_MARGIN, window.innerHeight - menuHeight.value - VIEWPORT_MARGIN)
+  return {
+    left: `${Math.max(VIEWPORT_MARGIN, Math.min(props.x, maxLeft))}px`,
+    top: `${Math.max(VIEWPORT_MARGIN, Math.min(props.y, maxTop))}px`,
+  }
+})
+
+function measureMenu(): void {
+  measuredHeight.value = menuEl.value?.offsetHeight || 0
+}
+
+/* ---------------------------------------------------------------------------
+ * Focus and keyboard navigation
+ * ------------------------------------------------------------------------- */
+
+function enabledItems(): HTMLButtonElement[] {
+  return [
+    ...(menuEl.value?.querySelectorAll<HTMLButtonElement>(
+      '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled])',
+    ) || []),
+  ]
+}
+
+function focusInitial(): void {
+  void nextTick(() => {
+    if (!props.open) return
+    if (view.value === 'rating') {
+      const current = menuEl.value?.querySelector<HTMLButtonElement>(
+        '[role="menuitemradio"][aria-checked="true"]:not([disabled])',
+      )
+      ;(current || enabledItems()[0])?.focus()
+    } else {
+      enabledItems()[0]?.focus()
+    }
+  })
+}
+
+function moveFocus(delta: number): void {
+  const items = enabledItems()
+  if (!items.length) return
+  const current = items.indexOf(document.activeElement as HTMLButtonElement)
+  const next = current < 0 ? 0 : (current + delta + items.length) % items.length
+  items[next]?.focus()
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!props.open) return
+  if (event.key === 'Escape') {
+    // Capture on window so the parent detail dialog does not also close.
+    event.preventDefault()
+    event.stopPropagation()
+    emit('close')
+    return
+  }
+  if (
+    event.key !== 'ArrowDown' &&
+    event.key !== 'ArrowUp' &&
+    event.key !== 'Home' &&
+    event.key !== 'End' &&
+    event.key !== 'Tab'
+  ) {
+    return
+  }
+  const items = enabledItems()
+  if (!items.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.key === 'Home') {
+    items[0]?.focus()
+  } else if (event.key === 'End') {
+    items[items.length - 1]?.focus()
+  } else if (event.key === 'Tab') {
+    moveFocus(event.shiftKey ? -1 : 1)
+  } else {
+    moveFocus(event.key === 'ArrowDown' ? 1 : -1)
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Open/close lifecycle: reset the view, focus and restore focus
+ * ------------------------------------------------------------------------- */
+
+function resetView(): void {
+  view.value = props.initialView
+  fromActions.value = props.initialView === 'actions'
+  measuredHeight.value = 0
+  backdropDismissed = false
+}
+
+watch(
+  () => [props.open, exampleKey.value] as const,
+  ([open, key], previous) => {
+    const wasOpen = previous?.[0] ?? false
+    const previousKey = previous?.[1] ?? ''
+    if (open && (!wasOpen || previousKey !== key)) resetView()
+    if (open && (!wasOpen || previousKey !== key)) {
+      if (!wasOpen) {
+        returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      }
+      focusInitial()
+    } else if (!open && wasOpen) {
+      const target = returnFocus
+      returnFocus = null
+      void nextTick(() => {
+        if (!target?.isConnected) return
+        // If another control (for example the delete confirmation) already
+        // claimed focus while closing, leave it there.
+        const active = document.activeElement
+        if (active && active !== document.body && active !== document.documentElement) return
+        target.focus({ preventScroll: true })
+      })
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.initialView,
+  (value) => {
+    if (!props.open) return
+    view.value = value
+    fromActions.value = value === 'actions'
+    measuredHeight.value = 0
+    focusInitial()
+  },
+)
+
+watch(view, () => {
+  measuredHeight.value = 0
+  if (!props.open) return
+  focusInitial()
+  void nextTick(measureMenu)
+})
+
+watch([exampleKey, () => props.open], () => {
+  measuredHeight.value = 0
+  if (!props.open) return
+  void nextTick(measureMenu)
+})
+
+/* ---------------------------------------------------------------------------
+ * Backdrop, viewport and scroll dismissal
+ * ------------------------------------------------------------------------- */
+
+function onBackdropPointerDown(event: Event): void {
+  if (!props.open || event.target !== event.currentTarget) return
+  event.stopPropagation()
+  backdropDismissed = true
+  emit('close')
+}
+
+function onBackdropClick(event: MouseEvent): void {
+  if (!props.open || event.target !== event.currentTarget) return
+  // Swallow the trailing click after a pointerdown dismissal.
+  if (backdropDismissed) {
+    backdropDismissed = false
+    return
+  }
+  emit('close')
+}
+
+function onBackdropContextMenu(event: Event): void {
+  event.preventDefault()
+  if (!props.open || event.target !== event.currentTarget) return
+  emit('close')
+}
+
+function onViewportChange(): void {
+  if (props.open) emit('close')
+}
+
+function onScroll(event: Event): void {
+  if (!props.open) return
+  // Scrolling the menu's own overflow area must not dismiss it.
+  if (event.target instanceof Node && menuEl.value?.contains(event.target)) return
+  emit('close')
+}
+
+/* ---------------------------------------------------------------------------
+ * Actions
+ * ------------------------------------------------------------------------- */
+
+function onSetPreview(): void {
+  if (previewDisabled.value || !props.example) return
+  emit('set-preview', props.example.key)
+  emit('close')
+}
+
+function onCopyPrompt(): void {
+  const example = props.example
+  if (!example || !example.meta?.prompt) return
+  emit('copy-prompt', example.key)
+  emit('close')
+}
+
+function onOpenRating(): void {
+  if (!props.canManage) return
+  fromActions.value = true
+  view.value = 'rating'
+}
+
+function onBack(): void {
+  view.value = 'actions'
+}
+
+function onChooseRating(level: number): void {
+  const example = props.example
+  if (!example) return
+  emit('set-rating', example.key, level)
+  emit('close')
+}
+
+function onOpenOriginal(): void {
+  const example = props.example
+  if (!example) return
+  emit('open-original', example.key)
+  emit('close')
+}
+
+function onDelete(): void {
+  const example = props.example
+  if (!example || example.source !== 'custom' || !props.canManage) return
+  emit('delete', example.key)
+  emit('close')
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onScroll, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onScroll, true)
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <template v-if="open">
+      <div
+        class="fixed inset-0 z-[95]"
+        aria-hidden="true"
+        data-testid="example-actions-backdrop"
+        @pointerdown="onBackdropPointerDown"
+        @click="onBackdropClick"
+        @contextmenu.prevent="onBackdropContextMenu"
+      />
+
+      <div
+        ref="menuEl"
+        role="menu"
+        :aria-label="t('webui.detail.exampleActions', {}, 'Example actions')"
+        class="fixed z-[96] max-h-[calc(100vh-16px)] w-[224px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        :style="position"
+        data-testid="example-actions-menu"
+        @pointerdown.stop
+        @click.stop
+        @contextmenu.prevent.stop
+      >
+        <!-- Actions view -->
+        <template v-if="view === 'actions'">
+          <button
+            type="button"
+            role="menuitem"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :disabled="previewDisabled"
+            :aria-disabled="previewDisabled ? 'true' : undefined"
+            data-testid="example-menu-set-preview"
+            @click="onSetPreview"
+          >
+            <ImageIcon
+              :size="14"
+              :stroke-width="1.7"
+              class="flex-none text-accent"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ previewLabel }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :disabled="copyDisabled"
+            :aria-disabled="copyDisabled ? 'true' : undefined"
+            data-testid="example-menu-copy-prompt"
+            @click="onCopyPrompt"
+          >
+            <Copy :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.copyPrompt', {}, 'Copy prompt') }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :disabled="ratingDisabled"
+            :aria-disabled="ratingDisabled ? 'true' : undefined"
+            data-testid="example-menu-rating"
+            @click="onOpenRating"
+          >
+            <Shield :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">
+              {{ t('webui.detail.contentRating', {}, 'Content rating') }}
+            </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 font-mono lm-t-meta text-subtle">
+              {{ currentRatingLabel }}
+              <ChevronRight :size="11" :stroke-width="1.9" aria-hidden="true" />
+            </span>
+          </button>
+
+          <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
+
+          <button
+            type="button"
+            role="menuitem"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :disabled="openOriginalDisabled"
+            :aria-disabled="openOriginalDisabled ? 'true' : undefined"
+            data-testid="example-menu-open-original"
+            @click="onOpenOriginal"
+          >
+            <ExternalLink :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.openOriginal', {}, 'Open original') }}</span>
+          </button>
+
+          <button
+            v-if="isCustom"
+            type="button"
+            role="menuitem"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
+            :disabled="deleteDisabled"
+            :aria-disabled="deleteDisabled ? 'true' : undefined"
+            data-testid="example-menu-delete"
+            @click="onDelete"
+          >
+            <Trash2 :size="14" :stroke-width="1.7" class="flex-none" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.deleteExample', {}, 'Delete example') }}</span>
+          </button>
+        </template>
+
+        <!-- Rating view -->
+        <template v-else>
+          <div class="flex items-center gap-1 px-0.5 pb-1 pt-0.5">
+            <button
+              v-if="fromActions"
+              type="button"
+              class="grid size-6 shrink-0 place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
+              :aria-label="t('webui.detail.back', {}, 'Back')"
+              data-testid="example-menu-back"
+              @click="onBack"
+            >
+              <ArrowLeft :size="13" :stroke-width="1.8" aria-hidden="true" />
+            </button>
+            <span
+              class="min-w-0 flex-1 truncate px-1 lm-t-meta font-semibold text-ink-soft"
+              data-testid="example-actions-title"
+            >{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
+          </div>
+
+          <button
+            v-for="option in ratingOptions"
+            :key="option.level"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="currentLevel === option.level ? 'true' : 'false'"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
+            :class="currentLevel === option.level ? 'text-ink-strong' : 'text-ink-soft'"
+            :data-testid="`example-rating-option-${option.level}`"
+            @click="onChooseRating(option.level)"
+          >
+            <Check
+              v-if="currentLevel === option.level"
+              :size="13"
+              :stroke-width="2"
+              class="flex-none text-accent"
+              aria-hidden="true"
+            />
+            <span v-else class="size-[13px] flex-none" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+          </button>
+        </template>
+      </div>
+    </template>
+  </Teleport>
+</template>

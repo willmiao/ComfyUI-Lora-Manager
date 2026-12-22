@@ -44,39 +44,60 @@ what the current branch implements and what remains on the classic UI.
 | Bulk selection (click, Shift range, Ctrl/Cmd+A, Esc, bar) | Done | Bar shows working Favorite/More/Exit; tags/move/delete disabled for now |
 | URL state (`folder`, `q`, `sort`, `fav`, `updates`) | Done | Folder/sort/filters push history; search replaces to avoid per-keystroke history; legacy prefs seeded on bare entry |
 | Copy syntax / open source / card actions | Done | Copy uses legacy syntax + usage tips; source opens CivitAI/Hugging Face; edit metadata and legacy detail remain bridged to classic |
-| Model detail focus view (`?model=`) | Done | Full-sheet focus view over the dimmed library: showcase + inspector, Overview / Examples / Versions, trigger-word copy, usage tips, notes, file info, sanitized descriptions, favorite, copy syntax/path/name/SHA, source link, edit/open-classic bridge |
+| Model detail focus view (`?model=`) | Done | Full-sheet focus view over the dimmed library: stage + filmstrip + inspector, Overview / Examples / Versions, trigger-word copy, usage tips, notes, file info, sanitized descriptions, favorite, copy syntax/path/name/SHA, source link, edit/open-classic bridge |
+| Showcase (Preview role + filmstrip + examples) | Done | One stage and one filmstrip instead of hero + duplicate side thumbs: Preview is the first role and `Preview uses Example 01` when the local preview mirrors `images[0]`; examples merge CivitAI images/videos with custom imports and local files (`image_<index>`, `custom_<id>`); stage prev/next, counter, source badges, shared NSFW blur/reveal, selection synced with the Examples grid |
+| Example metadata + actions | Done | Generation metadata chips + prompt/negative copy from CivitAI `meta` or embedded PNG info; `Set as preview` (remote `set-preview-from-url` / local multipart `replace-preview`); PG/PG13/R/X/XXX content rating; custom-only delete with confirmation + inline errors; overflow menu with keyboard/focus handling |
+| Examples tab + import | Done | Always-present tab with count; All/CivitAI/Custom filters; 450px/local tiles with `PREVIEW`/`CIVITAI`/`CUSTOM` badges, selection ring/check, overflow menu; empty and filtered-empty states; import dialog (drag/drop, file picker, queue, sequential upload, retry of failed rows, blocked when `example_images_path` is unset) |
 | Detail deep links + navigation | Done | `?model=<file_path>`; legacy `#model=` is converted to `?model=` (query state + preview cookie preserved, hash stripped); prev/next follow loaded order; Esc/overlay/close restore library state; browser back works; deep-linked models outside the loaded page still load and favorite correctly |
 | Right-click card menu | Done | Open details, copy syntax, favorite, view source, copy path/file name/hash, edit metadata (classic), open classic library; full keyboard navigation, focus trap and viewport clamping; native menu is left in bulk mode |
-| CivitAI examples / versions | Done | Examples use 450px CDN derivatives in the gallery (240px for showcase thumbs; original opens in a new tab) with NSFW reveal; versions load lazily from `/civitai/versions/<modelId>` with current badge, downloads, retry/empty/error |
+| CivitAI versions | Done | Versions load lazily from `/civitai/versions/<modelId>` with current badge, downloads, retry/empty/error; examples use the local preview when present and 450px/240px CDN derivatives otherwise |
 | Refresh / rebuild cache | Done | Classic Refresh + chevron menu; invalidates list, folders, stats |
 | Status popover + Rescan + Disk totals | Done | `/stats/collection-overview`; Doctor link bridges to classic |
 | Display density (`display_density`) | Done | `default` = 2K-calibrated (275px cards at 2560), `medium` = 258px, `compact` = previous 230px; content caps 2080/1960/1760px; wired from `/api/lm/settings` |
 | Card-info density, hover preview cycling, grouped-mode card treatment | **Pending** | `group_by_model` is sent to the API; hover cycling and card-info display are not applied yet |
 | Advanced filter inspector, saved presets | **Pending** | Base model / tags / license / model types / tag logic / presets; filter state still limited to `folder`, `q`, `sort`, `fav`, `updates` |
-| Metadata editing, Send to ComfyUI, downloads, delete | **Classic UI** | Edit (card pencil, detail pencil, context menu) opens the classic info sheet in a new tab; detail is read-only apart from favorite and clipboard actions |
+| Model metadata editing, Send to ComfyUI, downloads, delete | **Classic UI** | Edit (card pencil, detail pencil, context menu) opens the classic info sheet in a new tab; detail is read-only apart from favorite, clipboard, and the showcase actions above (set preview, example rating, custom example import/delete) |
 | Bulk right-click menu, bulk tags / move / delete | **Classic UI** | Right-click uses the browser menu in bulk mode; bar renders disabled placeholders; selection is not transferred to classic |
 | Download wizard, Settings/Help/Notifications in SPA | **Legacy bridge** | Header links + Download open classic without ending the preview |
 | Recipes / Checkpoints / Embeddings / Other / Workflows / Wildcards / Statistics | **Legacy pages** | Nav links go to classic pages; search + shell hidden there |
-| New `webui.*` translations | Pending | English fallbacks work; keys synced as TODO placeholders |
+| New `webui.*` translations | Pending | 91 new `webui.detail.*` keys (133 in that namespace) + 6 `webui.menu.*`; English defaults work, other locales synced as TODO placeholders |
 | Virtualized grid (5k models) | Pending | Currently incremental DOM with lazy images; revisit before declaring perf gate met |
 
 ## Verification
 
-- `cd webui && npm run typecheck && npm test` — **211 tests across 20 files**
-  (runtime adapter, APIs + detail/version clients, folder tree, formatting,
-  description sanitizer, NSFW, syntax, media thumbnails, i18n, selection, URL
-  state + detail deep-link helpers, UI store + density, card/skeleton/bulk
-  bar, context menu, detail normalizer, detail sheet).
-- `pytest tests/middleware/test_request_security.py tests/routes/test_webui_next.py tests/routes/test_lora_manager_lifecycle.py tests/routes/test_lora_routes.py tests/standalone/test_standalone_server.py tests/i18n/test_i18n.py tests/i18n/test_sync_translation_keys.py -q` — **119 passed** (includes 11 request-security cases; unchanged by this slice).
+- `cd webui && npm run typecheck && npm test` — **290 tests across 26 files**
+  (runtime adapter, APIs + detail/version/example-media clients, folder tree,
+  formatting, description sanitizer, NSFW, syntax, media thumbnails, i18n,
+  selection, URL state + detail deep-link helpers, UI store + density,
+  card/skeleton/bulk bar, context menu, detail normalizer, detail sheet,
+  showcase integration with mocked example media, import dialog, example
+  actions menu and delete dialog).
+- `pytest tests/middleware/test_request_security.py tests/routes/test_webui_next.py tests/routes/test_lora_manager_lifecycle.py tests/routes/test_lora_routes.py tests/routes/test_example_images_routes.py tests/routes/test_example_images_route_registrar_handlers.py tests/standalone/test_standalone_server.py tests/i18n/test_i18n.py tests/i18n/test_sync_translation_keys.py -q` — **142 passed** (includes 11 request-security cases; no backend code changed by this slice).
 - Manual E2E against a sandbox standalone server (`--settings-path
-  /tmp/lm-webui-sandbox/settings`, 3 copied LoRAs) on the production build:
+  /tmp/lm-webui-sandbox/settings`, 4 copied LoRAs) on the production build:
   shell + cookie, card click → focus sheet, body scroll lock, prev/next,
   Esc/overlay/close URL cleanup, `?ui=next` cookie preserved after legacy
   hash deep links, favorite toggle + API round-trip from detail and from a
   deep-linked model **outside** the loaded folder, context-menu copy path and
-  Open details, legacy detail popup from card edit. Real-library visual pass
-  used the dev server proxied read-only to a live instance (939 LoRAs, 17
-  versions on the sampled model, 10 CivitAI examples).
+  Open details, legacy detail popup from card edit. Showcase E2E on the
+  sandbox: import two PNGs (one with embedded A1111 metadata) into a model,
+  verify custom badges/count and prompt/steps/size chips, upload a custom
+  example as preview (`replace-preview`), set R rating from the inline menu
+  (blur/reveal update + toast), delete a custom example with confirmation
+  (file + sidecar + tile removal), empty gallery (filmstrip hidden, stage kept,
+  import + Settings), and a second no-`example_images_path` sandbox where
+  import is blocked and `Open Settings` opens the legacy page in a new tab.
+  Setting a custom example as preview and reloading restored `Preview uses
+  Example 11`, put all 10 CivitAI examples back in the filmstrip and kept the
+  `PREVIEW` badge on the custom tile (browser-local source hint). Real-library visual pass
+  used the dev server proxied read-only to a live instance (939 LoRAs; 10
+  CivitAI examples on the sampled model; light/dark at 1440×900 and 390×844):
+  preview role/dedupe, filmstrip, stage arrows, metadata panel (steps/sampler/
+  CFG/seed/size/model/prompt), Examples grid/filters/overflow menu, delete
+  dialog, import dialog, focus trap (Tab/Shift+Tab stay in the sheet), Esc,
+  overlay close and URL cleanup. `set-preview-from-url` on the sandbox reached
+  the backend but its download was refused by the sandbox network's SSRF guard;
+  the UI surfaced the error, kept the selection and did not change the preview.
 - 2K calibration verified at 2560×1440 @100% against the live 939-model library:
   default cards 275×372 (cover 275×344, 7 columns, grid starts x=384), 1920
   cards 259px (6 columns), 1440 cards 218px (5 columns); density modes measured
@@ -86,15 +107,26 @@ what the current branch implements and what remains on the classic UI.
   re-checked on bright/dark covers at 2560×1440 after the change.
 - Detail focus sheet checked at 2560×1440 in dark and light themes (1400×880
   sheet, 44/56 showcase/inspector split; screenshots kept in `/tmp` during the
-  pass), at 390×844 (374×828 sheet, no horizontal overflow, reachable fixed
-  close, stacked showcase → inspector), and with a mocked NSFW level 8 (hero
-  and example blur overlays + Show reveal). Example thumbnails measured at
-  450px/240px CDN derivatives (~114 KB vs ~5.3 MB originals); all 10 gallery
-  images loaded within ~1.2 s.
-- Build budget observed after this slice: entry JS **436.2 KB raw / 134.9 KB
-  gzip**, CSS **64.4 KB raw / 14.8 KB gzip** (budget: 180 KB JS gzip, 40 KB CSS
-  gzip). Detail sheet, Reka Dialog and version/examples UI account for the
-  increase; fonts are self-hosted.
+  pass), at 390×844 (374×828 sheet, no horizontal overflow, reachable 44px
+  fixed close with header clearance, 44px stage arrows, 2-column grid, stacked
+  showcase → inspector), and with NSFW levels 8/16 (hero/example blur overlays +
+  Show reveal, rating change re-blur). Example thumbnails use 450px/240px CDN
+  derivatives or local files. The showcase dialog is a non-modal Reka root so
+  teleported child menus/dialogs can receive focus/clicks; the sheet owns its
+  overlay, scroll lock, Tab trap, Escape precedence and outside-dismiss
+  suppression.
+- Build budget observed after this slice: entry JS **506.5 KB raw / 151.7 KB
+  gzip**, CSS **73.1 KB raw / 15.9 KB gzip** (budget: 180 KB JS gzip, 40 KB CSS
+  gzip). The three showcase child components and their shared Reka/query
+  utilities account for the increase; Vite warns about the >500 KB raw chunk
+  (below the gzip budget), fonts are self-hosted. Example media routes are
+  unchanged backend endpoints; no new runtime dependency.
+- Known gaps kept for a later slice: example-image download sync / full media
+  viewer, server-side preview-source tracking (the backend stores only the
+  preview file; the SPA keeps a browser-local hint keyed by hash + preview URL,
+  so another browser or a custom preview set in legacy still falls back to the
+  `images[0]` heuristic), editing tags/notes/source/version in the SPA, Send to
+  ComfyUI, and translations for the new keys.
 
 ## Wide-screen calibration (2K at 100%)
 

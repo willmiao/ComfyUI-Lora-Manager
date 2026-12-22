@@ -4,7 +4,7 @@ import type { HttpClient } from '@/api/http'
 import type { CivitaiVersion, LoraDetailsResponse } from '@/api/types'
 
 function mockClient(get: ReturnType<typeof vi.fn>): HttpClient {
-  return { get, post: vi.fn(), put: vi.fn() } as unknown as HttpClient
+  return { get, post: vi.fn(), put: vi.fn(), postForm: vi.fn() } as unknown as HttpClient
 }
 
 describe('detail API helpers', () => {

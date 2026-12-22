@@ -1,0 +1,924 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
+import { DETAIL_PATH, makeDetailMetadata, makeListModel, makeSettings } from './sheetFixtures'
+import { resetI18n } from '../components/fixtures'
+import type {
+  AppSettings,
+  CivitaiImage,
+  ExampleImageFile,
+  LoraDetailMetadata,
+  LoraDetailsResponse,
+  LoraModel,
+} from '@/api/types'
+import { useToastStore } from '@/stores/toasts'
+
+const api = vi.hoisted(() => ({
+  fetchLoraDetails: vi.fn(),
+  fetchCivitaiVersions: vi.fn(),
+  fetchExampleImageFiles: vi.fn(),
+  fetchMediaBlob: vi.fn(),
+  setPreviewFromUrl: vi.fn(),
+  replacePreview: vi.fn(),
+  setExampleNsfwLevel: vi.fn(),
+  deleteExampleImage: vi.fn(),
+  importExampleImages: vi.fn(),
+}))
+const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }))
+const bridge = vi.hoisted(() => ({ openLegacy: vi.fn(), openLegacyDetail: vi.fn() }))
+
+vi.mock('@/api/lora', () => api)
+vi.mock('@/lib/clipboard', () => clipboard)
+vi.mock('@/runtime/bridge', () => bridge)
+
+const HASH = 'c660c4c5530123456789abcdef8024f9'
+const LOCAL_BASE = `/example_images_static/models/${HASH}`
+const PREVIEW = '/loras_static/images/elden.jpg'
+
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (reason?: unknown) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+const wrappers: VueWrapper[] = []
+const queryClients: QueryClient[] = []
+const toasts: Pinia[] = []
+
+function mountSheet(props: {
+  open?: boolean
+  filePath?: string | null
+  initialModel?: LoraModel | null
+  settings?: AppSettings
+} = {}) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity },
+      mutations: { retry: 0 },
+    },
+  })
+  queryClients.push(queryClient)
+  const wrapper = mount(ModelDetailSheet, {
+    props: {
+      open: true,
+      filePath: DETAIL_PATH,
+      initialModel: makeListModel(),
+      settings: makeSettings(),
+      ...props,
+    },
+    global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] },
+    attachTo: document.body,
+  })
+  wrappers.push(wrapper)
+  toasts.push(pinia)
+  return { wrapper, pinia, queryClient, toast: useToastStore(pinia) }
+}
+
+async function settle(): Promise<void> {
+  await flushPromises()
+  await nextTick()
+  await flushPromises()
+}
+
+async function mountReady(
+  metadata: LoraDetailMetadata = makeDetailMetadata(),
+  props: Parameters<typeof mountSheet>[0] = {},
+) {
+  api.fetchLoraDetails.mockResolvedValue({ success: true, metadata })
+  const mounted = mountSheet(props)
+  await settle()
+  return mounted
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const element = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!element) {
+    throw new Error(`Missing [data-testid="${testId}"]. Body excerpt: ${document.body.innerHTML.slice(0, 800)}`)
+  }
+  return element
+}
+
+function qa<T extends HTMLElement = HTMLElement>(testId: string): T[] {
+  return Array.from(document.body.querySelectorAll<T>(`[data-testid="${testId}"]`))
+}
+
+function qExists(testId: string): boolean {
+  return Boolean(document.body.querySelector(`[data-testid="${testId}"]`))
+}
+
+function textOf(element: Element): string {
+  return (element.textContent || '').replace(/\s+/g, ' ').trim()
+}
+
+async function click(element: Element): Promise<void> {
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await nextTick()
+  await flushPromises()
+  await nextTick()
+}
+
+function toastMessages(toast: ReturnType<typeof useToastStore>): string[] {
+  return toast.items.map((item) => item.message)
+}
+
+const LOCAL_FILES: ExampleImageFile[] = [
+  {
+    name: 'image_0.jpeg',
+    path: `${LOCAL_BASE}/image_0.jpeg`,
+    extension: '.jpeg',
+    is_video: false,
+  },
+  {
+    name: 'image_2.jpeg',
+    path: `${LOCAL_BASE}/image_2.jpeg`,
+    extension: '.jpeg',
+    is_video: false,
+  },
+  {
+    name: 'custom_abc.png',
+    path: `${LOCAL_BASE}/custom_abc.png`,
+    extension: '.png',
+    is_video: false,
+  },
+]
+
+const LOCAL_SETTINGS = makeSettings({ example_images_path: '/tmp/lm-webui-examples' })
+
+const CUSTOM_IMAGE: CivitaiImage = {
+  url: '',
+  id: 'abc',
+  nsfwLevel: 2,
+  width: 768,
+  height: 1024,
+  type: 'image',
+  meta: {
+    prompt: 'My custom still life',
+    negative_prompt: 'lowres',
+    steps: 20,
+    sampler: 'Euler',
+    cfg_scale: 7,
+    seed: 7,
+    Size: '768x1024',
+  },
+}
+
+const META_IMAGE: CivitaiImage = {
+  url: 'https://image.civitai.com/x/10/original=true/10.jpeg',
+  nsfwLevel: 1,
+  width: 896,
+  height: 1152,
+  type: 'image',
+  hash: 'meta',
+  meta: {
+    prompt: 'A golden king on a ruined throne',
+    negative_prompt: 'blurry, low detail',
+    steps: 28,
+    sampler: 'DPM++ 2M Karras',
+    cfg_scale: 4.5,
+    seed: 1849203,
+    Model: 'Flux.1 D',
+    clip_skip: 2,
+  },
+}
+
+function buildMetadata(options: {
+  images?: CivitaiImage[]
+  customImages?: CivitaiImage[]
+  preview_url?: string | null
+  preview_nsfw_level?: number
+} = {}): LoraDetailMetadata {
+  const base = makeDetailMetadata()
+  return makeDetailMetadata({
+    preview_url: options.preview_url === undefined ? PREVIEW : options.preview_url,
+    preview_nsfw_level: options.preview_nsfw_level ?? 2,
+    civitai: {
+      ...(base.civitai || {}),
+      images: options.images ?? base.civitai?.images ?? [],
+      customImages: options.customImages ?? [],
+    },
+  })
+}
+
+beforeEach(() => {
+  resetI18n()
+  localStorage.removeItem('lora_manager_preview_source_hints')
+  api.fetchLoraDetails.mockReset()
+  api.fetchCivitaiVersions.mockReset()
+  api.fetchExampleImageFiles.mockReset()
+  api.fetchExampleImageFiles.mockResolvedValue([])
+  api.fetchMediaBlob.mockReset()
+  api.fetchMediaBlob.mockResolvedValue(new Blob(['image-bytes'], { type: 'image/png' }))
+  api.setPreviewFromUrl.mockReset()
+  api.setPreviewFromUrl.mockResolvedValue({
+    success: true,
+    preview_url: '/loras_static/images/updated.jpg',
+    preview_nsfw_level: 8,
+  })
+  api.replacePreview.mockReset()
+  api.replacePreview.mockResolvedValue({
+    success: true,
+    preview_url: '/loras_static/images/updated-local.png',
+    preview_nsfw_level: 8,
+  })
+  api.setExampleNsfwLevel.mockReset()
+  api.setExampleNsfwLevel.mockResolvedValue({ success: true })
+  api.deleteExampleImage.mockReset()
+  api.deleteExampleImage.mockResolvedValue({ success: true })
+  api.importExampleImages.mockReset()
+  api.importExampleImages.mockResolvedValue({ success: true, files: [], errors: [] })
+  clipboard.copyText.mockReset()
+  clipboard.copyText.mockResolvedValue(undefined)
+  bridge.openLegacy.mockReset()
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) {
+    try {
+      wrapper.unmount()
+    } catch {
+      /* already detached */
+    }
+  }
+  for (const client of queryClients.splice(0)) client.clear()
+  for (const pinia of toasts.splice(0)) {
+    try {
+      useToastStore(pinia).clearAll()
+    } catch {
+      /* ignore */
+    }
+  }
+  document.body.innerHTML = ''
+  resetI18n()
+  vi.restoreAllMocks()
+})
+
+describe('ModelDetailSheet — example metadata and local files', () => {
+  it('keeps the preview stage but hides the filmstrip in the empty gallery, with a CivitAI exit', async () => {
+    await mountReady(buildMetadata({ images: [], customImages: [] }))
+    await click(q('detail-gallery-open'))
+
+    expect(qExists('detail-examples-empty')).toBe(true)
+    expect(qExists('detail-showcase-thumbs')).toBe(false)
+    expect(qExists('detail-showcase-add')).toBe(false)
+    expect(qExists('detail-showcase-caption')).toBe(false)
+    expect(qExists('detail-examples-count')).toBe(false)
+    const civitai = q<HTMLAnchorElement>('detail-empty-civitai')
+    expect(civitai.getAttribute('href')).toBe('https://civitai.com/models/667004?modelVersionId=746484')
+    expect(civitai.getAttribute('target')).toBe('_blank')
+    expect(qExists('detail-empty-settings')).toBe(true)
+    expect(textOf(q('detail-examples-empty'))).toContain('No examples yet')
+    expect(textOf(q('detail-examples-empty'))).toContain('The model preview still shows in the Showcase stage.')
+  })
+
+  it('shows generation metadata, copies prompts and links the original', async () => {
+    await mountReady(buildMetadata({ images: [META_IMAGE], preview_url: null }), {
+      initialModel: makeListModel({ preview_url: null }),
+    })
+
+    // No local preview: the example is available directly in the filmstrip.
+    expect(qa('detail-showcase-thumb')).toHaveLength(2)
+    expect(qExists('detail-example-meta')).toBe(false)
+    await click(qa('detail-showcase-thumb')[1])
+
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+    expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 01 · CIVITAI')
+    expect(qExists('detail-the-look')).toBe(false)
+    expect(qExists('detail-example-meta')).toBe(true)
+
+    const params = qa('detail-example-param')
+    expect(params.map((param) => param.getAttribute('data-param'))).toEqual([
+      'steps',
+      'sampler',
+      'cfg',
+      'seed',
+      'size',
+      'clipSkip',
+      'model',
+    ])
+    expect(params.map((param) => textOf(param))).toEqual([
+      'STEPS 28',
+      'SAMPLER DPM++ 2M Karras',
+      'CFG 4.5',
+      'SEED 1849203',
+      'SIZE 896×1152',
+      'CLIP SKIP 2',
+      'MODEL Flux.1 D',
+    ])
+    expect(textOf(q('detail-example-prompt'))).toContain('A golden king on a ruined throne')
+    expect(textOf(q('detail-example-negative'))).toContain('blurry, low detail')
+    expect(textOf(q('detail-rating'))).toContain('Content rating PG')
+
+    await click(q('detail-copy-prompt'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('A golden king on a ruined throne')
+    await click(q('detail-copy-negative'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('blurry, low detail')
+
+    const source = q<HTMLAnchorElement>('detail-example-source')
+    expect(source.getAttribute('href')).toBe('https://civitai.com/models/667004?modelVersionId=746484')
+    expect(source.getAttribute('target')).toBe('_blank')
+    expect(textOf(source)).toContain('Open on CivitAI')
+  })
+
+  it('pairs local files with CivitAI and custom examples, counts them and filters the grid', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+
+    expect(api.fetchExampleImageFiles).toHaveBeenCalledWith(HASH, undefined, expect.any(Object))
+    expect(textOf(q('detail-examples-count'))).toBe('4 EXAMPLES · 1 CUSTOM')
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
+    expect(qa('detail-showcase-thumb')).toHaveLength(4)
+    expect(qa('detail-showcase-thumb')[0].getAttribute('data-preview')).toBe('true')
+
+    await click(q('detail-gallery-open'))
+    expect(qa('detail-example-tile')).toHaveLength(4)
+    expect(qa('detail-example-image')).toHaveLength(3)
+    expect(qa('detail-example-video')).toHaveLength(1)
+    // Local files win over remote URLs for downloaded CivitAI entries and custom imports.
+    const localImages = qa<HTMLImageElement>('detail-example-image').map((image) => image.getAttribute('src'))
+    expect(localImages).toEqual([
+      `${LOCAL_BASE}/image_0.jpeg`,
+      `${LOCAL_BASE}/image_2.jpeg`,
+      `${LOCAL_BASE}/custom_abc.png`,
+    ])
+    expect(qa('detail-example-preview-badge')).toHaveLength(1)
+    expect(qa('detail-example-source-badge').map((badge) => badge.getAttribute('data-source'))).toEqual([
+      'civitai',
+      'civitai',
+      'custom',
+    ])
+
+    // Filter chips narrow the gallery without changing the underlying set.
+    await click(q('detail-examples-filter-custom'))
+    expect(qa('detail-example-tile')).toHaveLength(1)
+    expect(
+      qa('detail-example-tile')[0].closest('[data-example-key]')?.getAttribute('data-example-key'),
+    ).toBe('custom:abc')
+    expect(textOf(q('detail-example-source-badge'))).toBe('CUSTOM')
+    await click(q('detail-examples-filter-civitai'))
+    expect(qa('detail-example-tile')).toHaveLength(3)
+    await click(q('detail-examples-filter-all'))
+    expect(qa('detail-example-tile')).toHaveLength(4)
+  })
+
+  it('shows the custom badge, metadata and local original when a custom example is selected', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+
+    await click(q('detail-gallery-open'))
+    const customTile = qa('detail-example-tile').find(
+      (tile) => tile.closest('[data-example-key]')?.getAttribute('data-example-key') === 'custom:abc',
+    )
+    expect(customTile).toBeTruthy()
+    await click(customTile as HTMLElement)
+
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('custom:abc')
+    expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 04 · CUSTOM')
+    expect(qa('detail-example-param').map((param) => textOf(param))).toEqual([
+      'STEPS 20',
+      'SAMPLER Euler',
+      'CFG 7',
+      'SEED 7',
+      'SIZE 768×1024',
+    ])
+    expect(textOf(q('detail-example-prompt'))).toContain('My custom still life')
+    const source = q<HTMLAnchorElement>('detail-example-source')
+    expect(source.getAttribute('href')).toBe(`${LOCAL_BASE}/custom_abc.png`)
+    expect(textOf(source)).toContain('Open original')
+    expect(textOf(q('detail-rating'))).toContain('PG13')
+  })
+
+  it('shows a filter empty state when no custom examples exist yet', async () => {
+    await mountReady(buildMetadata())
+    await click(q('detail-gallery-open'))
+    await click(q('detail-examples-filter-custom'))
+
+    expect(qExists('detail-examples-filter-empty')).toBe(true)
+    expect(textOf(q('detail-examples-filter-empty'))).toContain('No custom examples yet.')
+    expect(qExists('detail-examples-grid')).toBe(false)
+    await click(q('detail-filter-clear'))
+    expect(qa('detail-example-tile')).toHaveLength(3)
+  })
+})
+
+describe('ModelDetailSheet — set as preview', () => {
+  it('uses set-preview-from-url for a remote CivitAI example and updates the preview role', async () => {
+    const remoteExample: CivitaiImage = {
+      url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
+      nsfwLevel: 8,
+      type: 'image',
+      hash: 'remote',
+    }
+    const mounted = await mountReady(buildMetadata({ images: [META_IMAGE, remoteExample] }))
+    const toast = mounted.toast
+    await click(q('detail-gallery-open'))
+    const remoteTile = qa('detail-example-tile').find(
+      (tile) => tile.closest('[data-example-key]')?.getAttribute('data-example-key') === 'civitai:1',
+    )
+    await click(remoteTile as HTMLElement)
+    await click(q('detail-set-preview'))
+
+    expect(api.setPreviewFromUrl).toHaveBeenCalledWith(
+      DETAIL_PATH,
+      'https://image.civitai.com/x/20/original=true/20.jpeg',
+      8,
+    )
+    expect(api.replacePreview).not.toHaveBeenCalled()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated.jpg')
+    expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
+      'preview',
+      'civitai:0',
+    ])
+    expect(mounted.queryClient.getQueryData<LoraDetailsResponse>(['lora', 'detail', DETAIL_PATH])?.metadata.preview_url).toBe(
+      '/loras_static/images/updated.jpg',
+    )
+    expect(toastMessages(toast)).toContain('Preview updated successfully')
+    expect(mounted.wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('uploads local example bytes with replace-preview for a downloaded/custom example', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    const { toast } = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+    await click(q('detail-gallery-open'))
+    const localTile = qa('detail-example-tile').find(
+      (tile) => tile.closest('[data-example-key]')?.getAttribute('data-example-key') === 'civitai:2',
+    )
+    await click(localTile as HTMLElement)
+    await click(q('detail-set-preview'))
+
+    expect(api.fetchMediaBlob).toHaveBeenCalledWith(`${LOCAL_BASE}/image_2.jpeg`)
+    expect(api.replacePreview).toHaveBeenCalledWith(
+      DETAIL_PATH,
+      expect.any(Blob),
+      8,
+      'image_2.jpeg',
+    )
+    expect(api.setPreviewFromUrl).not.toHaveBeenCalled()
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 03')
+    expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated-local.png')
+    expect(toastMessages(toast)).toContain('Preview updated successfully')
+  })
+
+  it('restores an explicit preview source after a remount when the preview URL still matches', async () => {
+    const remoteExample: CivitaiImage = {
+      url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
+      nsfwLevel: 8,
+      type: 'image',
+      hash: 'remote',
+    }
+    const first = await mountReady(buildMetadata({ images: [META_IMAGE, remoteExample] }))
+    await click(q('detail-gallery-open'))
+    await click(exampleTile('civitai:1'))
+    await click(q('detail-set-preview'))
+    await settle()
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+
+    // Simulate a reload: the backend now reports the uploaded preview and the
+    // example source is restored from the browser-local hint.
+    first.wrapper.unmount()
+    document.body.innerHTML = ''
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: buildMetadata({
+        images: [META_IMAGE, remoteExample],
+        preview_url: '/loras_static/images/updated.jpg',
+        preview_nsfw_level: 8,
+      }),
+    })
+    mountSheet()
+    await settle()
+
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
+      'preview',
+      'civitai:0',
+    ])
+    await click(q('detail-gallery-open'))
+    const tiles = qa('detail-example-tile')
+    expect(tiles[1].closest('[data-example-key]')?.getAttribute('data-example-key')).toBe('civitai:1')
+    expect(
+      tiles[1].parentElement?.querySelector('[data-testid="detail-example-preview-badge"]'),
+    ).not.toBeNull()
+    expect(qa('detail-example-source-badge').map((badge) => badge.getAttribute('data-source'))).toEqual([
+      'civitai',
+    ])
+  })
+
+  it('ignores a stale preview-source hint when the preview URL has changed', async () => {
+    localStorage.setItem(
+      'lora_manager_preview_source_hints',
+      JSON.stringify({
+        [HASH]: { key: 'civitai:1', previewUrl: '/loras_static/images/old-preview.jpg' },
+      }),
+    )
+    const remoteExample: CivitaiImage = {
+      url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
+      nsfwLevel: 8,
+      type: 'image',
+      hash: 'remote',
+    }
+    await mountReady(
+      buildMetadata({
+        images: [META_IMAGE, remoteExample],
+        preview_url: '/loras_static/images/other-preview.jpg',
+      }),
+    )
+    // The preview was replaced elsewhere: fall back to the images[0] heuristic.
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
+    expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
+      'preview',
+      'civitai:1',
+    ])
+  })
+
+  it('disables the control while pending and reports a failed preview update', async () => {
+    const deferred = createDeferred<{ success: boolean; preview_url?: string; preview_nsfw_level?: number }>()
+    api.setPreviewFromUrl.mockReturnValueOnce(deferred.promise)
+    const remoteExample: CivitaiImage = {
+      url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
+      nsfwLevel: 4,
+      type: 'image',
+      hash: 'remote',
+    }
+    const { toast } = await mountReady(buildMetadata({ images: [META_IMAGE, remoteExample] }))
+    await click(q('detail-gallery-open'))
+    const remoteTile = qa('detail-example-tile').find(
+      (tile) => tile.closest('[data-example-key]')?.getAttribute('data-example-key') === 'civitai:1',
+    )
+    await click(remoteTile as HTMLElement)
+    await click(q('detail-set-preview'))
+
+    const button = q<HTMLButtonElement>('detail-set-preview')
+    expect(button.disabled).toBe(true)
+    expect(textOf(button)).toContain('Setting')
+    expect(api.setPreviewFromUrl).toHaveBeenCalledTimes(1)
+
+    deferred.reject(new Error('CivitAI download failed'))
+    await settle()
+    const retryButton = q<HTMLButtonElement>('detail-set-preview')
+    expect(retryButton.disabled).toBe(false)
+    expect(textOf(retryButton)).toContain('Set as preview')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
+    expect(toastMessages(toast).some((message) => message.includes('CivitAI download failed'))).toBe(true)
+  })
+})
+
+describe('ModelDetailSheet — content rating, menus and deletion', () => {
+  it('sets a CivitAI example rating from the metadata panel and updates blur state', async () => {
+    const { toast } = await mountReady(buildMetadata())
+    // Select the R-rated video example from the filmstrip.
+    await click(qAExampleThumb('civitai:1'))
+    expect(qExists('detail-nsfw-overlay')).toBe(true)
+    expect(textOf(q('detail-rating'))).toContain('Content rating R')
+
+    await click(q('detail-rating'))
+    expect(qExists('example-actions-menu')).toBe(true)
+    expect(qExists('example-menu-back')).toBe(false)
+    const current = q('example-rating-option-4')
+    expect(current.getAttribute('aria-checked')).toBe('true')
+    expect(document.activeElement).toBe(current)
+
+    await click(q('example-rating-option-1'))
+    expect(api.setExampleNsfwLevel).toHaveBeenCalledWith({
+      modelHash: HASH,
+      nsfwLevel: 1,
+      source: 'civitai',
+      index: 1,
+    })
+    expect(qExists('example-actions-menu')).toBe(false)
+    expect(textOf(q('detail-rating'))).toContain('Content rating PG')
+    expect(qExists('detail-nsfw-overlay')).toBe(false)
+    expect(toastMessages(toast)).toContain('Content rating set to PG')
+  })
+
+  it('sets a custom example rating with its short id and links the grid overflow menu', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+    await click(q('detail-gallery-open'))
+
+    const customMore = moreButton('custom:abc')
+    await click(customMore)
+    expect(qExists('example-actions-menu')).toBe(true)
+    expect(qExists('example-menu-delete')).toBe(true)
+    expect(qExists('example-menu-set-preview')).toBe(true)
+    expect(qExists('example-menu-copy-prompt')).toBe(true)
+    expect(document.activeElement).toBe(q('example-menu-set-preview'))
+
+    // Copy prompt directly from the overflow menu.
+    await click(q('example-menu-copy-prompt'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('My custom still life')
+    expect(qExists('example-actions-menu')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+
+    // Reopen the overflow menu and pick R.
+    await click(customMore)
+    await click(q('example-menu-rating'))
+    expect(qExists('example-menu-back')).toBe(true)
+    expect(q('example-rating-option-2').getAttribute('aria-checked')).toBe('true')
+    await click(q('example-rating-option-4'))
+    expect(api.setExampleNsfwLevel).toHaveBeenCalledWith({
+      modelHash: HASH,
+      nsfwLevel: 4,
+      source: 'custom',
+      id: 'abc',
+    })
+    // The tile now carries the new R rating and is blurred in the grid.
+    expect(qExists('example-actions-menu')).toBe(false)
+    const customImage = qa('detail-example-image')[1]
+    expect(customImage.classList.contains('is-blurred')).toBe(true)
+  })
+
+  it('reports a failed rating update without changing the label', async () => {
+    api.setExampleNsfwLevel.mockRejectedValueOnce(new Error('sidecar is read-only'))
+    const { toast } = await mountReady(buildMetadata())
+    await click(qAExampleThumb('civitai:1'))
+    await click(q('detail-rating'))
+    await click(q('example-rating-option-1'))
+
+    expect(textOf(q('detail-rating'))).toContain('Content rating R')
+    expect(toastMessages(toast).some((message) => message.includes('sidecar is read-only'))).toBe(true)
+  })
+
+  it('confirms and cancels custom example deletion, then removes the example', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    const { toast } = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+    await click(q('detail-gallery-open'))
+    await click(exampleTile('custom:abc'))
+
+    // Selecting the custom example and opening its overflow menu.
+    await click(moreButton('custom:abc'))
+    await click(q('example-menu-delete'))
+    expect(qExists('example-delete-dialog')).toBe(true)
+    expect(textOf(q('example-delete-dialog'))).toContain('custom_abc.png')
+    expect(document.activeElement).toBe(q('example-delete-cancel'))
+
+    // Cancel keeps everything.
+    await click(q('example-delete-cancel'))
+    expect(qExists('example-delete-dialog')).toBe(false)
+    expect(document.activeElement).toBe(moreButton('custom:abc'))
+    expect(api.deleteExampleImage).not.toHaveBeenCalled()
+    expect(qa('detail-example-tile')).toHaveLength(4)
+
+    // Confirm deletes the custom example and resets the active showcase to preview.
+    await click(exampleTile('custom:abc'))
+    await click(moreButton('custom:abc'))
+    await click(q('example-menu-delete'))
+    // The backend would no longer return the deleted custom entry on refresh.
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: buildMetadata({ customImages: [] }),
+    })
+    api.fetchExampleImageFiles.mockResolvedValue(
+      LOCAL_FILES.filter((file) => !file.name.startsWith('custom_')),
+    )
+    await click(q('example-delete-confirm'))
+    await settle()
+    expect(api.deleteExampleImage).toHaveBeenCalledWith(HASH, 'abc')
+    expect(qExists('example-delete-dialog')).toBe(false)
+    expect(qa('detail-example-tile')).toHaveLength(3)
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(textOf(q('detail-examples-count'))).toBe('3 EXAMPLES')
+    expect(toastMessages(toast)).toContain('Example deleted')
+  })
+
+  it('keeps the local preview and shows Local preview when its custom source is deleted', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    const first = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), {
+      settings: LOCAL_SETTINGS,
+    })
+    await click(q('detail-gallery-open'))
+    await click(exampleTile('custom:abc'))
+    await click(q('detail-set-preview'))
+    await settle()
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 04')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+
+    await click(moreButton('custom:abc'))
+    await click(q('example-menu-delete'))
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: buildMetadata({ customImages: [] }),
+    })
+    api.fetchExampleImageFiles.mockResolvedValue(
+      LOCAL_FILES.filter((file) => !file.name.startsWith('custom_')),
+    )
+    await click(q('example-delete-confirm'))
+    await settle()
+
+    // The preview image itself remains; it simply no longer maps to an example,
+    // so all remaining CivitAI examples return to the filmstrip.
+    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(qa('detail-example-tile')).toHaveLength(3)
+    expect(qa('detail-showcase-thumb')).toHaveLength(4)
+    expect(qExists('detail-the-look')).toBe(true)
+
+    // A reload with the same preview URL keeps the explicit "no source" state
+    // instead of re-applying the images[0] heuristic.
+    first.wrapper.unmount()
+    document.body.innerHTML = ''
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: buildMetadata({
+        customImages: [],
+        preview_url: '/loras_static/images/updated-local.png',
+        preview_nsfw_level: 8,
+      }),
+    })
+    api.fetchExampleImageFiles.mockResolvedValue(
+      LOCAL_FILES.filter((file) => !file.name.startsWith('custom_')),
+    )
+    mountSheet({ settings: LOCAL_SETTINGS })
+    await settle()
+    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
+    expect(qa('detail-showcase-thumb')).toHaveLength(4)
+  })
+
+  it('keeps the delete dialog open with an inline error when deletion fails', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    api.deleteExampleImage.mockRejectedValueOnce(new Error('Example file is locked'))
+    await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+    await click(q('detail-gallery-open'))
+    await click(moreButton('custom:abc'))
+    await click(q('example-menu-delete'))
+    api.fetchExampleImageFiles.mockResolvedValue(
+      LOCAL_FILES.filter((file) => !file.name.startsWith('custom_')),
+    )
+    await click(q('example-delete-confirm'))
+    await settle()
+
+    expect(qExists('example-delete-dialog')).toBe(true)
+    expect(textOf(q('example-delete-error'))).toContain('Example file is locked')
+    expect(qExists('detail-sheet')).toBe(true)
+    await click(q('example-delete-cancel'))
+    expect(qExists('example-delete-dialog')).toBe(false)
+    expect(qa('detail-example-tile')).toHaveLength(4)
+  })
+})
+
+describe('ModelDetailSheet — import examples integration', () => {
+  it('blocks imports when example_images_path is not set and opens Settings', async () => {
+    await mountReady(buildMetadata({ images: [], customImages: [] }))
+    await click(q('detail-gallery-open'))
+    expect(qExists('detail-empty-import')).toBe(true)
+    expect(qExists('detail-empty-settings')).toBe(true)
+    await click(q('detail-empty-import'))
+    await settle()
+
+    expect(qExists('example-import-dialog')).toBe(true)
+    expect(qExists('example-import-blocked')).toBe(true)
+    expect(qExists('example-import-file-input')).toBe(false)
+    await click(q('example-import-settings'))
+    expect(bridge.openLegacy).toHaveBeenCalledWith('/loras', { newTab: true })
+    expect(qExists('example-import-dialog')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+  })
+
+  it('imports selected files, closes the dialog, switches to Examples and refreshes data', async () => {
+    const { toast } = await mountReady(
+      buildMetadata({ images: [], customImages: [] }),
+      { settings: makeSettings({ example_images_path: '/tmp/lm-webui-examples' }) },
+    )
+    await click(q('detail-gallery-open'))
+    expect(qExists('detail-empty-settings')).toBe(false)
+    expect(qExists('detail-empty-path-hint')).toBe(false)
+    await click(q('detail-empty-import'))
+    await settle()
+
+    expect(qExists('example-import-dialog')).toBe(true)
+    expect(textOf(q('example-import-destination'))).toContain('/tmp/lm-webui-examples')
+    const input = q<HTMLInputElement>('example-import-file-input')
+    const file = new File(['image-bytes'], 'new-example.png', { type: 'image/png' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+    expect(qa('example-import-row')).toHaveLength(1)
+
+    const detailsBefore = api.fetchLoraDetails.mock.calls.length
+    const filesBefore = api.fetchExampleImageFiles.mock.calls.length
+    await click(q('example-import-submit'))
+    await settle()
+
+    expect(api.importExampleImages).toHaveBeenCalledWith({
+      modelHash: HASH,
+      modelPath: DETAIL_PATH,
+      files: [file],
+    })
+    expect(qExists('example-import-dialog')).toBe(false)
+    expect(qExists('detail-examples')).toBe(true)
+    expect(api.fetchLoraDetails.mock.calls.length).toBeGreaterThan(detailsBefore)
+    expect(api.fetchExampleImageFiles.mock.calls.length).toBeGreaterThan(filesBefore)
+    expect(toastMessages(toast)).toContain('1 example(s) imported')
+    expect(qExists('detail-sheet')).toBe(true)
+  })
+
+  it('opens the import dialog from the filmstrip add tile', async () => {
+    await mountReady(
+      buildMetadata(),
+      { settings: makeSettings({ example_images_path: '/tmp/lm-webui-examples' }) },
+    )
+    await click(q('detail-showcase-add'))
+    expect(qExists('example-import-dialog')).toBe(true)
+    expect(qExists('example-import-blocked')).toBe(false)
+  })
+})
+
+describe('ModelDetailSheet — overlay keyboard and pointer isolation', () => {
+  it('closes the example menu on Escape and backdrop without closing the sheet', async () => {
+    const { wrapper } = await mountReady(buildMetadata())
+    await click(q('detail-gallery-open'))
+    await click(moreButton('civitai:1'))
+    expect(qExists('example-actions-menu')).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('example-actions-menu')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    await click(moreButton('civitai:1'))
+    q('example-actions-backdrop').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }))
+    await settle()
+    expect(qExists('example-actions-menu')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('closes a delete dialog on Escape without closing the sheet', async () => {
+    api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
+    const { wrapper } = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
+    await click(q('detail-gallery-open'))
+    await click(moreButton('custom:abc'))
+    await click(q('example-menu-delete'))
+    expect(qExists('example-delete-dialog')).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('example-delete-dialog')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(api.deleteExampleImage).not.toHaveBeenCalled()
+  })
+
+  it('closes the blocked import dialog on Escape without closing the sheet', async () => {
+    const { wrapper } = await mountReady(buildMetadata({ images: [] }))
+    await click(q('detail-gallery-open'))
+    await click(q('detail-empty-import'))
+    expect(qExists('example-import-dialog')).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('example-import-dialog')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('closes the sheet on Escape once no child overlay is open', async () => {
+    const { wrapper } = await mountReady(buildMetadata())
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toEqual([[]])
+  })
+})
+
+
+function moreButton(key: string): HTMLButtonElement {
+  const button = qa<HTMLButtonElement>('detail-example-more').find(
+    (candidate) => candidate.getAttribute('data-example-key') === key,
+  )
+  if (!button) throw new Error(`Missing overflow menu button for ${key}`)
+  return button
+}
+
+function exampleTile(key: string): HTMLElement {
+  const tile = qa('detail-example-tile').find(
+    (candidate) => candidate.closest('[data-example-key]')?.getAttribute('data-example-key') === key,
+  )
+  if (!tile) throw new Error(`Missing example tile for ${key}`)
+  return tile
+}
+
+function qAExampleThumb(key: string): HTMLElement {
+  const thumb = qa('detail-showcase-thumb').find(
+    (candidate) => candidate.getAttribute('data-example-key') === key,
+  )
+  if (!thumb) throw new Error(`Missing filmstrip thumb for ${key}`)
+  return thumb
+}

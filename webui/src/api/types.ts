@@ -91,6 +91,8 @@ export interface AppSettings {
   model_card_footer_action?: string
   show_only_sfw?: boolean
   standalone_mode?: boolean
+  example_images_path?: string
+  example_images_open_uri_template?: string
   [key: string]: unknown
 }
 
@@ -176,12 +178,17 @@ export interface LoraListParams {
 
 export interface CivitaiImage {
   url: string
+  /** Present on custom imports: the short id used by `custom_<id>.<ext>`. */
+  id?: string
   nsfwLevel?: number
   width?: number
   height?: number
   type?: string
   hash?: string
-  meta?: Record<string, unknown>
+  meta?: Record<string, unknown> | null
+  metadata?: unknown
+  hasMeta?: boolean
+  hasPositivePrompt?: boolean
   [key: string]: unknown
 }
 
@@ -200,6 +207,7 @@ export interface CivitaiInfo {
   description?: string
   trainedWords?: string[]
   images?: CivitaiImage[]
+  customImages?: CivitaiImage[]
   creator?: CivitaiCreator
   createdAt?: string
   updatedAt?: string
@@ -279,4 +287,39 @@ export interface CivitaiVersion {
   }
   files?: Array<Record<string, unknown>>
   [key: string]: unknown
+}
+
+export interface ExampleImageFile {
+  name: string
+  path: string
+  extension: string
+  is_video: boolean
+}
+
+export interface ExampleImageFilesResponse {
+  success: boolean
+  files: ExampleImageFile[]
+  error?: string
+}
+
+export interface ExamplePreviewUpdateResponse {
+  success: boolean
+  preview_url?: string
+  preview_nsfw_level?: number
+  error?: string
+}
+
+export interface ExampleMediaMutationResponse {
+  success: boolean
+  error?: string
+  regular_images?: CivitaiImage[]
+  custom_images?: CivitaiImage[]
+  model_hash?: string
+  model_file_path?: string
+}
+
+export interface ImportExampleImagesResponse extends ExampleMediaMutationResponse {
+  message?: string
+  files?: ExampleImageFile[]
+  errors?: string[]
 }

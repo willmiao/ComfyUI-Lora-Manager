@@ -131,7 +131,7 @@ interface StatsOverviewResponse { success: boolean; data: CollectionOverview }
 | Card grid: data, preview fallback, NSFW blur/toggle, hover/density, favorites star save, CivitAI link, infinite scroll | list + `save-metadata` | **P0** |
 | Search UX: Ctrl/Cmd+F, Esc, options persistence, at-least-one guard | search over list | **P0** |
 | Detail modal: card click + `#model=` deep link, full metadata, offline/partial banner | `/details`, `/metadata` | **P0** open; in-modal edits **P1** — open implemented in-page (§8); reads stay read-only |
-| Detail versions / examples | `/civitai/versions/<modelId>`, `/details` (`civitai.images`, `model`) | **P1** — implemented (§8) |
+| Detail versions / examples | `/civitai/versions/<modelId>`, `/details` (`civitai.images`, `civitai.customImages`, `model`), example-image files/import/delete/rating/preview routes | **P1** — implemented (§8) |
 | Refresh (`R`) incremental scan, full rebuild, progress + cancel | `GET /scan`, WS, `POST /cancel-task`; `/roots` | **P0**; per-root/folder scope **P1** |
 | Filter panel: base model, tags/auto-tags, license/permissions, model types, tag logic | list facets + `/base-models`, `/top-tags`, `/search-tags`, `/model-types` | **P1** |
 | Group by model + version-count link + grouped sort pref | list `group_by_model`, `loras_sort_grouped` | **P1** |
@@ -140,7 +140,7 @@ interface StatsOverviewResponse { success: boolean; data: CollectionOverview }
 | Download dialog (`D`) | `/api/lm/download-model`, source endpoints, WS | **P1** |
 | Excluded view (banner, restore snapshot) | `/excluded`, `exclude/unexclude` | **P1** |
 | Fetch metadata / check updates / update badge | `fetch-all-civitai`, `/updates/*` | **P1** |
-| Drag-drop move, auto-organize, filename templates, duplicates, example-image download | move/folder/template/duplicate APIs | **P2** |
+| Drag-drop move, auto-organize, filename templates, duplicates, example-image download sync | move/folder/template/duplicate APIs, download example-images API | **P2** |
 | Alphabet bar / Alt+letter / `@` / CJK filter | (`/letter-counts`, `first_letter`) | **excluded** |
 
 ## 7. Discrepancies vs design assumptions / live facts
@@ -157,7 +157,7 @@ interface StatsOverviewResponse { success: boolean; data: CollectionOverview }
 10. **Shortcut list.** Legacy: Ctrl/Cmd+F (focus/select search), R (refresh incremental), D (download dialog), B (toggle bulk), Ctrl/Cmd+A (bulk + select loaded), Esc (clear search when input focused; close modal/filter panel; cancel inline folder edits; exit bulk), Shift+click (bulk range from anchor), card click (modal / bulk toggle), right-click (card menu / bulk menu / global menu per context). R/D/B do not fire while typing or with a modal open. Alphabet bar Alt+letter/#/@/C (see §3) is intentionally excluded from the new scope.
 11. **Preview gate vs SPA.** At audit time the live process predated `webui_next.py` and still returned the legacy 242 KB page for `/loras?ui=next`; the implementation on this branch serves the SPA shell for `/loras` and leaves `/loras/recipes` legacy. Also `templates/loras.html:8` `init_check_url` points at nonexistent `/api/loras/list` (dead block) — use `/api/lm/...`.
 
-## 8. Slice 2 — detail focus view, deep links, right-click menu
+## 8. Slice 2 — detail focus view, showcase/example management, deep links, right-click menu
 
 Implemented in `webui/src/features/detail/`, `webui/src/features/library/detailLink.ts`,
 `webui/src/features/library/modelActions.ts`, `ModelContextMenu.vue` and wired in
@@ -191,28 +191,155 @@ Implemented in `webui/src/features/detail/`, `webui/src/features/library/detailL
 - No fetch for `civitai.images`: example URLs are rewritten for display only:
   `/original=true/<id>.<ext>` → `/width=450/<id>.<ext>` (gallery) or
   `/width=240/<id>.<ext>` (showcase thumbs) on `image.civitai.com`; anchor
-  `href` stays the original URL. Non-CivitAI URLs pass through unchanged.
+  `href` stays the original URL. Non-CivitAI URLs pass through unchanged. Local
+  example files and custom imports are never rewritten; they are served through
+  the existing `/example_images_static/...` route (`runtime.mediaUrl`).
+- Example media (showcase slice, no backend changes):
+  - `GET /api/lm/example-image-files?model_hash=<sha256>` → `{ success, files:
+    [{ name, path, extension, is_video }] }`. Returns 400 when
+    `example_images_path` is not configured; the SPA skips the request until
+    Settings provides a path. Files pair with metadata by name:
+    `image_<index>.<ext>` → `civitai.images[index]`; `custom_<id>.<ext>` →
+    `civitai.customImages[].id`.
+  - `POST /api/lm/import-example-images` (multipart; `model_hash` or
+    `model_path`, repeated `files`) → `{ success, files, errors,
+    regular_images, custom_images, ... }`. The SPA uploads one file per request
+    so every row has its own status and partial failures can be retried.
+  - `POST /api/lm/delete-example-image` `{ model_hash, short_id }` — custom
+    examples only; returns the updated `regular_images`/`custom_images`.
+  - `POST /api/lm/example-images/set-nsfw-level` `{ model_hash, nsfw_level,
+    source: 'civitai'|'custom', index? | id? }` — levels 1 PG, 2 PG13, 4 R,
+    8 X, 16 XXX (legacy content-rating scale; 0 = unrated).
+  - `POST /api/lm/loras/set-preview-from-url` `{ model_path, image_url,
+    nsfw_level }` → `{ success, preview_url, preview_nsfw_level }` for remote
+    CivitAI examples.
+  - `POST /api/lm/loras/replace-preview` (multipart `preview_file`,
+    `model_path`, `nsfw_level`) → same response shape, for local/downloaded/
+    custom files. The SPA fetches the local asset as a Blob through
+    `fetchMediaBlob` and uploads it; it never sends a server path as the file.
 - `description` / `modelDescription` HTML is sanitized with the legacy allowlist
   (`lib/descriptionHtml.ts`): strips script/style/iframe/object/embed/form/svg
   and related tags, `on*` attributes, non-colour inline styles, `srcset`/
   `poster`/`background`, unsafe `href`/`src` schemes and `/api/lm*` image srcs;
   forces links to `target="_blank" rel="noopener noreferrer nofollow"`.
-- No new backend endpoints or middleware. Send to ComfyUI, metadata editing,
+- No new backend endpoints or middleware were added for this slice; the routes
+  above already existed for the legacy UI. Send to ComfyUI, metadata editing,
   downloads, delete/exclude and note/tag edits remain classic-UI only.
 
-### Showcase preview vs example dedupe
+### Showcase model — Preview is a role, examples are content
 
 The local preview is normally the downloaded CivitAI primary example
 (`civitai.images[0]`); sampled live models: 9/10 had a local preview visually
-identical to `images[0]` (one custom preview differed). `ModelDetailSheet`
-therefore uses `examples[1..2]` for the showcase side thumbs when a local image
-preview exists, and `examples[0..1]` when the preview is missing or a video.
-`detail.examples` itself (gallery, examples count) always includes the primary
-example. This heuristic can hide a custom-preview model's first example from
-the side thumbs only. Known gaps that move to the showcase design pass:
-no-preview hero fallback, gallery main viewer/lightbox, image metadata panel,
-set as preview, content rating, custom example delete/import, local example
-files and download sync.
+identical to `images[0]` (one custom preview differed). The showcase therefore
+has one stage and one filmstrip, not a hero plus duplicate side thumbs:
+
+- `showcaseItems` = `[{ key: 'preview' }, ...examples except the effective
+  preview source]`. `examples` merges `civitai.images` (including videos) and
+  `civitai.customImages`, with local files taking precedence over remote URLs.
+  Keys are `civitai:<original index>` / `custom:<short id>` so keys survive
+  provider filtering and cache refreshes.
+- **Auto preview source**: when the model has a local image preview and
+  `examples[0]` is CivitAI index 0, that example occupies the Preview role and
+  is hidden from the example positions in the filmstrip. The stage shows
+  `Preview uses Example 01`; the Examples grid keeps it as the first tile with
+  a `PREVIEW` badge and it is selected by default. If the local preview is
+  missing or is a video there is no auto source.
+- **Explicit preview source**: `Set as preview` (metadata panel or overflow
+  menu) records the example key for the session, moves the Preview role to the
+  new image, returns the filmstrip to the preview, and updates the detail
+  cache from the mutation response. Deleting the preview-source example keeps
+  the preview file and shows `Local preview`; the group no longer claims an
+  example source.
+- **Preview-source hint**: the backend stores only the preview file, not which
+  example it came from. `Set as preview` therefore also writes a browser-local
+  hint (`lora_manager_preview_source_hints` → `{ [model hash]: { key,
+  previewUrl } }`, capped at 60 entries; storage failures are ignored). On
+  mount/reopen the hint is applied only after the details and local example
+  files settle and only while the current `preview_url` still matches it; stale
+  hints are ignored and the `images[0]` heuristic applies. Deleting the preview
+  source stores `key: null`, so a reload with the same preview URL keeps
+  `Local preview` and restores all examples to the filmstrip. A preview set in
+  another browser/legacy UI has no hint and falls back to the heuristic (custom
+  previews there are labelled `Preview uses Example 01`); no byte-level
+  comparison is attempted.
+- The stage shows the selected example or the preview, source badges
+  (`PREVIEW` / `EXAMPLE 02 · CIVITAI` / `… · CUSTOM`), prev/next arrows
+  (disabled at the ends) and a shared NSFW blur/reveal overlay. Selection is
+  shared with the Examples grid; clicking the preview-source tile selects the
+  Preview role, while stepping to an example keeps the Overview inspector and
+  swaps `THE LOOK` for the example metadata panel.
+- **Metadata panel** (when an example is active): optional chips for steps,
+  sampler, CFG, seed, size, clip skip and model; prompt and negative prompt with
+  copy buttons; content-rating control; `Set as preview`; overflow menu; and a
+  source link (`Open on CivitAI` for CivitAI models, `Open original` for local
+  bytes). Metadata comes from `civitai.images[].meta` or PNG/WebP info parsed
+  by the import processor into `customImages[].meta`; videos and bare images
+  show `No generation metadata found for this example.`
+- **Examples tab**: always present (count includes 0), so imports have a home.
+  Toolbar filters `All / CivitAI / Custom` with counts and `Import examples`;
+  grid tiles show the 450px derivative (or local path) or a muted video, a
+  source badge (the preview source shows `PREVIEW`), selection ring + check,
+  overflow menu (`…`), and a shared NSFW reveal overlay. An empty gallery
+  explains how to import; a missing `example_images_path` offers
+  `Open settings` and notes the setting name. Unknown/whitespace settings are
+  treated as not configured.
+- **Empty gallery**: the showcase keeps the stage (preview or placeholder) but
+  hides the filmstrip, `+` add tile, `N EXAMPLES` caption and preview-source
+  label; `Open examples`/the Examples tab shows `No examples yet`, `Import
+  examples`, `Open on CivitAI` when the model has a CivitAI target, and
+  `Open settings` + the `example_images_path` hint when the folder is unset.
+
+### Example management actions
+
+- **Set as preview** (`detail-set-preview` / menu): remote examples call
+  `set-preview-from-url`; local files (downloaded or custom) fetch bytes and
+  call `replace-preview` with the original filename. The button shows a
+  spinner/`Setting…` and blocks repeat submits; success patches the detail
+  cache (`preview_url`, `preview_nsfw_level`) and invalidates only the list
+  cache so the sheet never flashes the old image; failure keeps the selection
+  and shows `Failed to set preview: <message>`.
+- **Content rating** (`detail-rating` or menu → submenu): options are
+  `PG / PG13 / R / X / XXX` mapped to 1/2/4/8/16 (the current bitmask level is
+  collapsed to the nearest option for display). Ratings send
+  `source='civitai', index` or `source='custom', id`; the server's updated
+  arrays patch the detail cache, otherwise the local array is patched in
+  place. The example's reveal is cleared so a newly mature rating re-blurs it;
+  toasts reuse `toast.contextMenu.contentRatingSet/Failed`.
+- **Delete custom example**: only `source === 'custom'` shows `Delete example`.
+  A confirmation `alertdialog` names the file and warns it cannot be undone;
+  Cancel is focused initially, Tab cycles, Esc/backdrop cancel unless a delete
+  is in flight. Confirm calls `delete-example-image`; success removes the
+  custom entry and local-file cache entry, resets a deleted active selection
+  to Preview, updates a deleted preview source to `Local preview`, returns
+  focus to the next useful control, and refreshes detail/files/list. Failure
+  keeps the dialog open with the inline error.
+- **Import custom examples** (`ExampleImportDialog`): drag/drop or file picker
+  for JPG/JPEG/PNG/GIF/WEBP/AVIF/JXL/MP4/WEBM. Queue rows show format/size,
+  `Ready`/`Uploading…`/`Imported`/error, remove and Clear all; files upload
+  sequentially and each row reports its own result. All-success emits
+  `imported {count: n, errors: []}`, closes, refreshes detail/files/list and
+  switches to Examples. Partial failure keeps failed rows for retry and passes
+  the successful count up; total failure shows inline errors without closing.
+  With no `example_images_path` the dialog is blocked (`Open Settings` opens
+  the classic UI in a new tab), and with neither hash nor path it is
+  not-ready. `model_path` is passed as well as `model_hash`, so deferred-hash
+  models can resolve through the existing importer.
+- **Overflow menu** (`ExampleActionsMenu`, 224px, viewport-clamped): Set as
+  preview (disabled as `Current preview` for the source), Copy prompt (disabled
+  without a prompt), Content rating → submenu, Open original, and Delete
+  example for custom entries only. Keyboard: focus first enabled item,
+  Arrow/Home/End/Tab cycling, Esc/backdrop/resize/scroll close, focus returns
+  to the trigger. Every action emits then closes; the rating view can open
+  directly from `detail-rating`.
+- **Nested dialogs vs Reka**: the focus sheet uses `DialogRoot :modal="false"`
+  because teleported menus/dialogs live outside Reka's content layer; modal
+  FocusScope and outside-pointer blocking would otherwise swallow their focus
+  and clicks. The sheet owns its backdrop (`detail-overlay`), body scroll lock,
+  manual Tab trap, Escape precedence, and prevents Reka's outside/escape
+  handlers from dismissing underneath a child overlay. Child dialogs stop
+  overlay pointerdowns and handle Escape on window capture; the sheet's Escape
+  listener ignores events while a child is open. Mobile primary controls use
+  40–44px targets; the header reserves room for the fixed 44px close button.
 
 ### Right-click menu contract
 
@@ -233,9 +360,13 @@ right-click on a card never activates it. `delete` and bulk-only actions are int
 
 ### i18n
 
-Adds 42 `webui.detail.*` and 6 `webui.menu.*` keys to `locales/en.json` and
-syncs `[TODO: Translate]` placeholders to the other locales. Reused legacy keys:
+The showcase/example slice adds 91 `webui.detail.*` keys (133 total in that
+namespace, including 42 from the first detail slice) and 6 `webui.menu.*` keys
+to `locales/en.json`; `scripts/sync_translation_keys.py` syncs
+`[TODO: Translate]` placeholders to the other locales. Reused legacy keys:
 `modals.model.*` (metadata, tabs, trigger words, usage tips, versions badges,
-description empty), `modelCard.actions.*`, `modelCard.badges.update`,
-`modelCard.nsfw.*`, `uiHelpers.lora.syntaxCopied`,
-`webui.library.clipboardFailed`, `common.actions.retry`.
+description empty), `modals.contentRating.levels.*`,
+`toast.api.previewUpdated`, `toast.contextMenu.contentRatingSet/Failed`,
+`modelCard.actions.*`, `modelCard.badges.update`, `modelCard.nsfw.*`,
+`uiHelpers.lora.syntaxCopied`, `webui.library.clipboardFailed`,
+`common.actions.*`.

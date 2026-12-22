@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -15,22 +17,49 @@ import {
   ImageOff,
   LoaderCircle,
   Pencil,
+  Plus,
   RefreshCw,
+  Shield,
   Star,
   TriangleAlert,
+  Upload,
   X,
 } from '@lucide/vue'
 import {
   DialogContent,
   DialogDescription,
-  DialogOverlay,
   DialogPortal,
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
-import { fetchCivitaiVersions, fetchLoraDetails } from '@/api/lora'
-import type { AppSettings, CivitaiVersion, LoraDetailMetadata, LoraModel } from '@/api/types'
-import { normalizeModelDetail, type ModelDetailData, type ModelDetailExample } from './modelDetail'
+import {
+  deleteExampleImage,
+  fetchCivitaiVersions,
+  fetchExampleImageFiles,
+  fetchLoraDetails,
+  fetchMediaBlob,
+  replacePreview,
+  setExampleNsfwLevel,
+  setPreviewFromUrl,
+} from '@/api/lora'
+import type {
+  AppSettings,
+  CivitaiVersion,
+  ExampleImageFile,
+  LoraDetailMetadata,
+  LoraDetailsResponse,
+  LoraModel,
+} from '@/api/types'
+import {
+  EXAMPLE_RATING_OPTIONS,
+  normalizeModelDetail,
+  normalizedExampleRating,
+  type ModelDetailData,
+  type ModelDetailExample,
+} from './modelDetail'
+import ExampleActionsMenu from './components/ExampleActionsMenu.vue'
+import ExampleDeleteDialog from './components/ExampleDeleteDialog.vue'
+import ExampleImportDialog from './components/ExampleImportDialog.vue'
 import { copyText } from '@/lib/clipboard'
 import { formatCount, formatDate, formatFileSize, formatIsoDate } from '@/lib/format'
 import { FALLBACK_PREVIEW_PATH, civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
@@ -38,6 +67,8 @@ import { getSubtypeBadge } from '@/lib/model'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { runtime } from '@/runtime/adapter'
+import { openLegacy } from '@/runtime/bridge'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 
@@ -66,6 +97,8 @@ interface DetailTabItem {
 }
 
 const MAX_VISIBLE_TAGS = 12
+const PREVIEW_SOURCE_HINTS_KEY = 'preview_source_hints'
+const MAX_PREVIEW_SOURCE_HINTS = 60
 const KNOWN_USAGE_TIP_KEYS = [
   'strength',
   'strength_min',
@@ -107,6 +140,7 @@ const emit = defineEmits<{
 }>()
 
 const toast = useToastStore()
+const queryClient = useQueryClient()
 
 /* ---------------------------------------------------------------------------
  * Data layer
@@ -130,9 +164,40 @@ const detailsQuery = useQuery({
 })
 
 const rawDetails = computed<LoraDetailMetadata | null>(() => detailsQuery.data.value?.metadata ?? null)
-const detail = computed<ModelDetailData | null>(() =>
-  normalizeModelDetail(props.initialModel ?? null, rawDetails.value, props.settings?.model_name_display),
+const modelHash = computed(() =>
+  String(rawDetails.value?.sha256 || props.initialModel?.sha256 || '').trim(),
 )
+
+// Local example files live under `example_images_path` and are keyed by the
+// model hash; they pair `image_<index>.<ext>` / `custom_<id>.<ext>` entries
+// with CivitAI images and custom imports.
+const exampleFilesQuery = useQuery({
+  queryKey: computed(() => ['lora', 'example-files', modelHash.value] as const),
+  queryFn: ({ signal }) => fetchExampleImageFiles(modelHash.value, undefined, signal),
+  // Without a configured examples folder the backend has nothing to list (and
+  // answers 400), so skip the request entirely until Settings provides a path.
+  enabled: computed(
+    () =>
+      detailsEnabled.value &&
+      Boolean(modelHash.value) &&
+      Boolean(String(props.settings?.example_images_path || '').trim()),
+  ),
+  retry: false,
+  staleTime: 15_000,
+})
+
+const exampleFiles = computed<ExampleImageFile[]>(() => exampleFilesQuery.data.value ?? [])
+const detail = computed<ModelDetailData | null>(() =>
+  normalizeModelDetail(
+    props.initialModel ?? null,
+    rawDetails.value,
+    props.settings?.model_name_display,
+    exampleFiles.value,
+  ),
+)
+
+const exampleImagesPath = computed(() => String(props.settings?.example_images_path || '').trim())
+const canManageExamples = computed(() => Boolean(modelHash.value))
 
 const detailsError = computed(() => detailsQuery.isError.value)
 const detailsRetrying = computed(() => detailsQuery.isFetching.value)
@@ -200,14 +265,14 @@ const versionsErrorMessage = computed(() => {
 })
 
 const availableTabs = computed<DetailTabItem[]>(() => {
-  const tabs: DetailTabItem[] = [{ key: 'overview', label: t('webui.detail.overview', {}, 'Overview') }]
-  if (hasExamples.value) {
-    tabs.push({
+  const tabs: DetailTabItem[] = [
+    { key: 'overview', label: t('webui.detail.overview', {}, 'Overview') },
+    {
       key: 'examples',
       label: t('modals.model.tabs.examples', {}, 'Examples'),
       count: detail.value?.examples.length ?? 0,
-    })
-  }
+    },
+  ]
   if (hasVersions.value) {
     const count = versionsQuery.data.value?.length
     tabs.push({
@@ -231,8 +296,9 @@ function activateTab(key: DetailTab): void {
 }
 
 function openExamples(): void {
-  if (!hasExamples.value) return
-  activateTab('examples')
+  // The footer button toggles between the management grid and the overview;
+  // the Examples tab stays available even when empty so imports have a home.
+  activateTab(activeTab.value === 'examples' ? 'overview' : 'examples')
 }
 
 function onTabKeydown(event: KeyboardEvent, index: number): void {
@@ -291,6 +357,7 @@ function resetTransientState(): void {
   revealedExamples.value = new Set<string>()
   overlayDismissed = false
   closeMenu()
+  resetShowcaseState()
   if (inspectorEl.value) inspectorEl.value.scrollTop = 0
 }
 
@@ -495,44 +562,796 @@ function onPreviewError(): void {
   previewFailed.value = true
 }
 
+/* ---------------------------------------------------------------------------
+ * Showcase model: Preview is a role, examples are content
+ * ------------------------------------------------------------------------- */
+
+const sheetEl = ref<HTMLElement | null>(null)
+const stageEl = ref<HTMLElement | null>(null)
+const filmstripEl = ref<HTMLElement | null>(null)
+
+type ExampleFilter = 'all' | 'civitai' | 'custom'
+type ExampleMenuView = 'actions' | 'rating'
+
+const selectedKey = ref<string>('preview')
+const previewSourceKnown = ref(false)
+const previewSourceKey = ref<string | null>(null)
+const previewHintAppliedFor = ref('')
+const exampleFilter = ref<ExampleFilter>('all')
+const stageMediaFailed = ref(false)
+const previewBusyKey = ref('')
+const ratingBusyKey = ref('')
+
+const exampleMenu = reactive<{
+  open: boolean
+  key: string
+  x: number
+  y: number
+  initialView: ExampleMenuView
+}>({ open: false, key: '', x: 0, y: 0, initialView: 'actions' })
+
+const importOpen = ref(false)
+const deleteTargetKey = ref<string | null>(null)
+const deleteBusy = ref(false)
+const deleteError = ref<string | null>(null)
+
+const examples = computed(() => detail.value?.examples ?? [])
+const customExampleCount = computed(() => examples.value.filter((example) => example.source === 'custom').length)
+const filteredExamples = computed(() => {
+  if (exampleFilter.value === 'all') return examples.value
+  return examples.value.filter((example) => example.source === exampleFilter.value)
+})
+const filterCounts = computed(() => ({
+  all: examples.value.length,
+  civitai: examples.value.length - customExampleCount.value,
+  custom: customExampleCount.value,
+}))
+
 /**
  * The local preview is normally saved from CivitAI's primary example
- * (`civitai.images[0]`), so putting `examples[0]` beside the hero would show
- * the same picture twice. Skip the primary example in the side thumbs whenever
- * a local image preview exists; the gallery still lists every example.
- * A video/missing preview does not imply that relationship, so keep all.
+ * (`civitai.images[0]`), so that example takes the Preview role instead of
+ * appearing twice. Setting an example as preview makes the source explicit
+ * for the rest of the session; deleting the preview source leaves a local
+ * preview that no longer maps to any example.
  */
-const skipPrimaryExample = computed(
-  () => Boolean(detail.value?.previewUrl) && !detail.value?.previewIsVideo,
-)
-const showcaseExamples = computed(() => {
-  const examples = detail.value?.examples ?? []
-  return (skipPrimaryExample.value ? examples.slice(1) : examples).slice(0, 2)
+const autoPreviewSourceKey = computed<string | null>(() => {
+  const current = detail.value
+  if (!current || !current.previewUrl || current.previewIsVideo) return null
+  const first = current.examples[0]
+  if (first && first.source === 'civitai' && first.civitaiIndex === 0) return first.key
+  return null
 })
-const hasShowcaseThumbs = computed(() => showcaseExamples.value.length > 0)
+const effectivePreviewSourceKey = computed<string | null>(() =>
+  previewSourceKnown.value ? previewSourceKey.value : autoPreviewSourceKey.value,
+)
+const previewSourceExample = computed<ModelDetailExample | null>(() => {
+  const key = effectivePreviewSourceKey.value
+  if (!key) return null
+  return examples.value.find((example) => example.key === key) ?? null
+})
 
-/** Side thumbs render at ≤128px wide; a 240px CDN derivative loads much faster. */
-function showcaseThumbSrc(example: ModelDetailExample): string {
-  return civitaiThumbnailUrl(example.url, 240) || example.thumbUrl || example.url
+const activeExample = computed<ModelDetailExample | null>(() => {
+  if (selectedKey.value === 'preview') return null
+  return examples.value.find((example) => example.key === selectedKey.value) ?? null
+})
+
+interface ShowcaseItem {
+  key: string
+  kind: 'preview' | 'example'
+  example: ModelDetailExample | null
+}
+
+const showcaseItems = computed<ShowcaseItem[]>(() => {
+  const sourceKey = effectivePreviewSourceKey.value
+  return [
+    { key: 'preview', kind: 'preview', example: null },
+    ...examples.value
+      .filter((example) => example.key !== sourceKey)
+      .map((example) => ({ key: example.key, kind: 'example' as const, example })),
+  ]
+})
+const activeShowcaseKey = computed(() => activeExample.value?.key || 'preview')
+const activeShowcaseIndex = computed(() => {
+  const index = showcaseItems.value.findIndex((item) => item.key === activeShowcaseKey.value)
+  return index >= 0 ? index : 0
+})
+const stageHasPrev = computed(() => showcaseItems.value.length > 1 && activeShowcaseIndex.value > 0)
+const stageHasNext = computed(
+  () => showcaseItems.value.length > 1 && activeShowcaseIndex.value < showcaseItems.value.length - 1,
+)
+const showcasePositionLabel = computed(
+  () => `${pad2(activeShowcaseIndex.value + 1)} / ${pad2(showcaseItems.value.length)}`,
+)
+const activeGridKey = computed(() => activeExample.value?.key ?? effectivePreviewSourceKey.value)
+const previewBusy = computed(() => Boolean(previewBusyKey.value))
+const childOverlayOpen = computed(
+  () => importOpen.value || exampleMenu.open || Boolean(deleteTarget.value),
+)
+const previewHintReady = computed(() => {
+  if (!props.open || !rawDetails.value || !modelHash.value || !detail.value?.previewUrl) return false
+  // Wait until local example files settle so a stored custom/regular source can
+  // be resolved against the complete example list.
+  if (exampleFilesQuery.isPending.value && exampleFilesQuery.isFetching.value) return false
+  return true
+})
+
+interface PreviewSourceHint {
+  key: string | null
+  previewUrl: string
+}
+
+function readPreviewSourceHints(): Record<string, PreviewSourceHint> {
+  const raw = readStorage(PREVIEW_SOURCE_HINTS_KEY)
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out: Record<string, PreviewSourceHint> = {}
+    for (const [hash, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!hash || !value || typeof value !== 'object') continue
+      const record = value as Record<string, unknown>
+      const previewUrl = typeof record.previewUrl === 'string' ? record.previewUrl : ''
+      if (!previewUrl) continue
+      out[hash] = {
+        key: typeof record.key === 'string' && record.key ? record.key : null,
+        previewUrl,
+      }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function writePreviewSourceHint(hash: string, hint: PreviewSourceHint): void {
+  if (!hash || !hint.previewUrl) return
+  try {
+    const hints = readPreviewSourceHints()
+    hints[hash] = hint
+    const entries = Object.entries(hints)
+    const trimmed =
+      entries.length > MAX_PREVIEW_SOURCE_HINTS
+        ? Object.fromEntries(entries.slice(-MAX_PREVIEW_SOURCE_HINTS))
+        : hints
+    writeStorage(PREVIEW_SOURCE_HINTS_KEY, JSON.stringify(trimmed))
+  } catch {
+    // The hint is an optional browser-local convenience; ignore storage errors.
+  }
+}
+
+function pad2(value: number): string {
+  return String(Math.max(0, value)).padStart(2, '0')
+}
+
+function exampleOrdinal(example: ModelDetailExample | null | undefined): string {
+  if (!example) return '01'
+  const index = examples.value.findIndex((entry) => entry.key === example.key)
+  return pad2(index >= 0 ? index + 1 : 1)
+}
+
+function exampleAltFor(example: ModelDetailExample): string {
+  const name = detail.value?.title || ''
+  const index = Number(exampleOrdinal(example))
+  return t('webui.detail.exampleAlt', { name, index }, `${name} example ${index}`)
+}
+
+function ratingLabel(level: number | null | undefined): string {
+  const normalized = normalizedExampleRating(level)
+  const option = EXAMPLE_RATING_OPTIONS.find((entry) => entry.level === normalized)
+  return option ? t(option.labelKey, {}, option.fallback) : t('webui.detail.ratingUnrated', {}, 'Unrated')
 }
 
 const examplesCountLabel = computed(() => {
-  const count = detail.value?.examples.length ?? 0
-  return t('webui.detail.examplesCount', { count }, `${count} EXAMPLES`)
+  const count = examples.value.length
+  if (!count) return ''
+  const parts = [t('webui.detail.examplesCount', { count }, `${count} EXAMPLES`)]
+  if (customExampleCount.value > 0) {
+    parts.push(
+      t('webui.detail.customCount', { count: customExampleCount.value }, `${customExampleCount.value} CUSTOM`),
+    )
+  }
+  return parts.join(' · ')
 })
 
-function isExampleBlurred(example: ModelDetailExample): boolean {
+const previewUsesLabel = computed(() => {
+  if (previewSourceExample.value) {
+    const ordinal = exampleOrdinal(previewSourceExample.value)
+    return t('webui.detail.previewUses', { index: ordinal }, `Preview uses Example ${ordinal}`)
+  }
+  if (detail.value?.previewUrl) return t('webui.detail.localPreview', {}, 'Local preview')
+  return ''
+})
+
+const stageBadgeLabel = computed(() => {
+  const example = activeExample.value
+  if (!example) return t('webui.detail.previewBadge', {}, 'PREVIEW')
+  const source =
+    example.source === 'custom'
+      ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
+      : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
+  return `${t('webui.detail.exampleLabel', {}, 'EXAMPLE')} ${exampleOrdinal(example)} · ${source}`
+})
+
+const stageShowVideo = computed(() => {
+  if (activeExample.value) return activeExample.value.isVideo && !stageMediaFailed.value
+  return showHeroVideo.value
+})
+const stageVideoSrc = computed(() => {
+  if (activeExample.value) return runtime.mediaUrl(activeExample.value.url)
+  return previewSrc.value
+})
+const stageImageSrc = computed(() => {
+  const example = activeExample.value
+  if (!example) return heroSrc.value
+  if (stageMediaFailed.value) return fallbackSrc
+  return runtime.mediaUrl(example.url) || fallbackSrc
+})
+const stageAlt = computed(() => {
+  const example = activeExample.value
+  if (example) return exampleAltFor(example)
+  return heroAlt.value
+})
+const stageBlurActive = computed(() => {
+  const example = activeExample.value
+  if (example) return isExampleBlurred(example)
+  return heroBlurActive.value
+})
+const stageBlurStyle = computed(() => {
+  const example = activeExample.value
+  if (example) return exampleBlurStyle(example)
+  return heroBlurStyle.value
+})
+const stageNsfwLabel = computed(() => {
+  const example = activeExample.value
+  if (example) return nsfwLabelFor(example.nsfwLevel)
+  return heroNsfwLabel.value
+})
+const previewTileSrc = computed(() => {
+  if (previewSrc.value && !previewFailed.value) return previewSrc.value
+  return fallbackSrc
+})
+
+const activeExampleMeta = computed(() => activeExample.value?.meta ?? null)
+const activeExampleParams = computed(() => {
+  const meta = activeExampleMeta.value
+  if (!meta) return []
+  const rows: { key: string; label: string; value: string }[] = [
+    { key: 'steps', label: t('webui.detail.paramSteps', {}, 'STEPS'), value: meta.steps },
+    { key: 'sampler', label: t('webui.detail.paramSampler', {}, 'SAMPLER'), value: meta.sampler },
+    { key: 'cfg', label: t('webui.detail.paramCfg', {}, 'CFG'), value: meta.cfgScale },
+    { key: 'seed', label: t('webui.detail.paramSeed', {}, 'SEED'), value: meta.seed },
+    { key: 'size', label: t('webui.detail.paramSize', {}, 'SIZE'), value: meta.size },
+    { key: 'clipSkip', label: t('webui.detail.paramClipSkip', {}, 'CLIP SKIP'), value: meta.clipSkip },
+    { key: 'model', label: t('webui.detail.paramModel', {}, 'MODEL'), value: meta.model },
+  ]
+  return rows.filter((row) => row.value)
+})
+const activeExampleRatingLabel = computed(() => ratingLabel(activeExample.value?.nsfwLevel ?? 0))
+const activeExampleLink = computed<{ href: string; label: string } | null>(() => {
+  const example = activeExample.value
+  if (!example) return null
+  if (example.source === 'civitai' && detail.value?.civitaiUrl) {
+    return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }
+  }
+  const href = runtime.mediaUrl(example.url)
+  return href ? { href, label: t('webui.detail.openOriginal', {}, 'Open original') } : null
+})
+
+function showcaseThumbSrc(example: ModelDetailExample | null | undefined): string {
+  if (!example) return ''
+  return example.showcaseThumbUrl || civitaiThumbnailUrl(example.url, 240) || example.thumbUrl || example.url
+}
+
+function isExampleBlurred(example: ModelDetailExample | null | undefined): boolean {
+  if (!example) return false
   return shouldBlurPreview(example.nsfwLevel, props.settings) && !revealedExamples.value.has(example.key)
 }
 
-function exampleBlurStyle(example: ModelDetailExample): Record<string, string> | undefined {
+function exampleBlurStyle(example: ModelDetailExample | null | undefined): Record<string, string> | undefined {
   return isExampleBlurred(example) ? { '--lm-blur-px': `${blurPx.value}px` } : undefined
+}
+
+function showcaseItemLabel(item: ShowcaseItem): string {
+  if (item.kind === 'preview') return t('webui.detail.viewPreview', {}, 'View preview')
+  return item.example ? exampleAltFor(item.example) : ''
+}
+
+function showcaseItemBlurred(item: ShowcaseItem): boolean {
+  if (item.kind === 'preview') return heroBlurActive.value
+  return isExampleBlurred(item.example)
+}
+
+function showcaseItemThumb(item: ShowcaseItem): string {
+  return showcaseThumbSrc(item.example)
+}
+
+function showcaseItemNsfwLabel(item: ShowcaseItem): string {
+  if (item.kind === 'preview') return heroNsfwLabel.value
+  return nsfwLabelFor(item.example?.nsfwLevel ?? 0)
 }
 
 function revealExample(key: string): void {
   const next = new Set(revealedExamples.value)
   next.add(key)
   revealedExamples.value = next
+}
+
+function revealStage(): void {
+  if (activeExample.value) revealExample(activeExample.value.key)
+  else revealHero()
+}
+
+function onStageImageError(): void {
+  if (activeExample.value) {
+    stageMediaFailed.value = true
+    return
+  }
+  onPreviewError()
+}
+
+function selectShowcaseKey(key: string): void {
+  if (key !== 'preview' && !examples.value.some((example) => example.key === key)) return
+  selectedKey.value = key
+  closeExampleMenu()
+}
+
+function stepShowcase(delta: number): void {
+  const items = showcaseItems.value
+  if (items.length < 2) return
+  const nextIndex = activeShowcaseIndex.value + delta
+  if (nextIndex < 0 || nextIndex >= items.length) return
+  const next = items[nextIndex]
+  if (next) selectShowcaseKey(next.key)
+}
+
+function scrollStageIntoViewOnNarrow(): void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+  if (!window.matchMedia('(max-width: 1023px)').matches) return
+  void nextTick(() => {
+    const el = stageEl.value
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  })
+}
+
+function selectExampleFromGrid(example: ModelDetailExample): void {
+  const key = example.key === effectivePreviewSourceKey.value ? 'preview' : example.key
+  selectShowcaseKey(key)
+  scrollStageIntoViewOnNarrow()
+}
+
+function setExampleFilter(filter: ExampleFilter): void {
+  exampleFilter.value = filter
+  if (inspectorEl.value) inspectorEl.value.scrollTop = 0
+}
+
+const filteredEmptyLabel = computed(() => {
+  if (!examples.value.length) return ''
+  if (exampleFilter.value === 'custom') {
+    return t('webui.detail.noCustomExamples', {}, 'No custom examples yet.')
+  }
+  if (exampleFilter.value === 'civitai') {
+    return t('webui.detail.noCivitaiExamples', {}, 'No CivitAI examples yet.')
+  }
+  return ''
+})
+
+watch(activeShowcaseKey, () => {
+  stageMediaFailed.value = false
+  void nextTick(() => {
+    const active = filmstripEl.value?.querySelector<HTMLElement>(
+      '[data-testid="detail-showcase-thumb"][aria-current="true"]',
+    )
+    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  })
+})
+
+// Restore an explicit preview source from the browser-local hint only when the
+// preview URL still matches (so an external preview replacement falls back to
+// the images[0] heuristic). Stale/invalid source keys become Local preview.
+watch(
+  [
+    () => props.open,
+    modelHash,
+    () => detail.value?.previewUrl || '',
+    previewHintReady,
+    () => examples.value.map((example) => example.key).join('|'),
+  ],
+  () => {
+    if (!previewHintReady.value) return
+    const hash = modelHash.value
+    const previewUrl = detail.value?.previewUrl || ''
+    const token = `${hash}|${previewUrl}`
+    if (!hash || !previewUrl || previewHintAppliedFor.value === token) return
+    previewHintAppliedFor.value = token
+    const hint = readPreviewSourceHints()[hash]
+    if (!hint || hint.previewUrl !== previewUrl) return
+    previewSourceKnown.value = true
+    previewSourceKey.value =
+      hint.key && examples.value.some((example) => example.key === hint.key) ? hint.key : null
+  },
+  { immediate: true },
+)
+
+watch(
+  () => examples.value.map((example) => example.key).join('|'),
+  () => {
+    if (selectedKey.value !== 'preview' && !activeExample.value) selectedKey.value = 'preview'
+    if (deleteTargetKey.value && !deleteTarget.value) {
+      deleteTargetKey.value = null
+      deleteError.value = null
+    }
+  },
+)
+
+/* ---------------------------------------------------------------------------
+ * Example management actions (preview, rating, delete, import, menu)
+ * ------------------------------------------------------------------------- */
+
+const exampleMenuExample = computed<ModelDetailExample | null>(() => {
+  if (!exampleMenu.key) return null
+  return examples.value.find((example) => example.key === exampleMenu.key) ?? null
+})
+const exampleMenuIsPreviewSource = computed(
+  () => Boolean(exampleMenuExample.value && exampleMenuExample.value.key === effectivePreviewSourceKey.value),
+)
+const deleteTarget = computed<ModelDetailExample | null>(() => {
+  if (!deleteTargetKey.value) return null
+  return examples.value.find((example) => example.key === deleteTargetKey.value) ?? null
+})
+const deleteDialogOpen = computed(() => Boolean(deleteTarget.value))
+const deleteExampleName = computed(
+  () => deleteTarget.value?.localFileName || deleteTarget.value?.customId || '',
+)
+
+function invalidateShowcaseCaches(): void {
+  void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', props.filePath] })
+  void queryClient.invalidateQueries({ queryKey: ['lora', 'example-files'] })
+  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+}
+
+function patchExampleLevel(example: ModelDetailExample, level: number): void {
+  queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+    if (!old?.metadata?.civitai) return old
+    const civitai = old.metadata.civitai
+    const images =
+      example.source === 'civitai' && Array.isArray(civitai.images)
+        ? civitai.images.map((image, index) =>
+            index === example.civitaiIndex ? { ...image, nsfwLevel: level } : image,
+          )
+        : civitai.images
+    const customImages =
+      example.source === 'custom' && Array.isArray(civitai.customImages)
+        ? civitai.customImages.map((image) =>
+            image.id === example.customId ? { ...image, nsfwLevel: level } : image,
+          )
+        : civitai.customImages
+    return {
+      ...old,
+      metadata: { ...old.metadata, civitai: { ...civitai, images, customImages } },
+    }
+  })
+}
+
+async function updateExampleRating(example: ModelDetailExample, level: number): Promise<void> {
+  if (ratingBusyKey.value) return
+  if (!canManageExamples.value) {
+    toast.error(
+      t('webui.detail.ratingNeedsHash', {}, 'The model hash is not ready yet, so the content rating cannot be changed.'),
+    )
+    return
+  }
+  ratingBusyKey.value = example.key
+  try {
+    const result = await setExampleNsfwLevel({
+      modelHash: modelHash.value,
+      nsfwLevel: level,
+      source: example.source,
+      ...(example.source === 'custom'
+        ? { id: example.customId ?? undefined }
+        : { index: example.civitaiIndex ?? undefined }),
+    })
+    // Apply the server's updated arrays when present, otherwise patch locally.
+    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+      if (!old?.metadata?.civitai) return old
+      const civitai = old.metadata.civitai
+      return {
+        ...old,
+        metadata: {
+          ...old.metadata,
+          civitai: {
+            ...civitai,
+            ...(result.regular_images ? { images: result.regular_images } : {}),
+            ...(result.custom_images ? { customImages: result.custom_images } : {}),
+          },
+        },
+      }
+    })
+    if (!result.regular_images && !result.custom_images) patchExampleLevel(example, level)
+    const nextRevealed = new Set(revealedExamples.value)
+    nextRevealed.delete(example.key)
+    revealedExamples.value = nextRevealed
+    toast.success(
+      t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`),
+    )
+  } catch (error) {
+    const message = (error as Error)?.message || String(error)
+    toast.error(
+      t('toast.contextMenu.contentRatingFailed', { message }, `Failed to set content rating: ${message}`),
+    )
+  } finally {
+    if (ratingBusyKey.value === example.key) ratingBusyKey.value = ''
+  }
+}
+
+async function setPreviewFromExample(example: ModelDetailExample): Promise<void> {
+  if (previewBusyKey.value) return
+  const modelPath = targetFilePath.value
+  if (!modelPath) {
+    toast.error(t('webui.detail.setPreviewFailed', { message: 'Missing model path' }, 'Failed to set preview: {message}'))
+    return
+  }
+  previewBusyKey.value = example.key
+  try {
+    let result
+    if (example.localUrl) {
+      const blob = await fetchMediaBlob(example.localUrl)
+      const filename =
+        example.localFileName || (example.isVideo ? `preview-${example.customId || 'video'}.mp4` : `preview-${example.customId || 'image'}.jpg`)
+      result = await replacePreview(modelPath, blob, example.nsfwLevel, filename)
+    } else if (example.remoteUrl) {
+      result = await setPreviewFromUrl(modelPath, example.remoteUrl, example.nsfwLevel)
+    } else if (example.url) {
+      result = await setPreviewFromUrl(modelPath, example.url, example.nsfwLevel)
+    } else {
+      throw new Error('No preview source available')
+    }
+
+    if (result.preview_url) {
+      const previewUrl = result.preview_url
+      const previewNsfwLevel = result.preview_nsfw_level ?? example.nsfwLevel
+      queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+        if (!old?.metadata) return old
+        return {
+          ...old,
+          metadata: {
+            ...old.metadata,
+            preview_url: previewUrl,
+            preview_nsfw_level: previewNsfwLevel,
+          },
+        }
+      })
+      if (modelHash.value) {
+        writePreviewSourceHint(modelHash.value, { key: example.key, previewUrl })
+      }
+    }
+    previewSourceKnown.value = true
+    previewSourceKey.value = example.key
+    selectedKey.value = 'preview'
+    previewFailed.value = false
+    stageMediaFailed.value = false
+    heroRevealed.value = false
+    toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
+    // The detail cache already holds the new preview URL/level; refresh only
+    // the list thumbnails so the sheet never flashes the old preview.
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  } catch (error) {
+    const message = (error as Error)?.message || String(error)
+    toast.error(
+      t('webui.detail.setPreviewFailed', { message }, `Failed to set preview: ${message}`),
+    )
+  } finally {
+    if (previewBusyKey.value === example.key) previewBusyKey.value = ''
+  }
+}
+
+function openExampleActions(
+  example: ModelDetailExample,
+  event: MouseEvent,
+  initialView: ExampleMenuView = 'actions',
+  align: 'left' | 'right' = 'right',
+): void {
+  if (!example) return
+  closeMenu()
+  closeExampleMenu()
+  const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const rect = target?.getBoundingClientRect()
+  const menuWidth = 224
+  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1280
+  const x = rect ? Math.max(8, align === 'left' ? rect.left : Math.min(rect.right - menuWidth, viewportWidth - menuWidth - 8)) : event.clientX
+  const y = rect ? rect.bottom + 6 : event.clientY
+  exampleMenu.open = true
+  exampleMenu.key = example.key
+  exampleMenu.x = x
+  exampleMenu.y = y
+  exampleMenu.initialView = initialView
+}
+
+function closeExampleMenu(): void {
+  exampleMenu.open = false
+  exampleMenu.key = ''
+}
+
+function openOriginalForExample(example: ModelDetailExample): void {
+  const href =
+    example.source === 'civitai' && example.remoteUrl
+      ? example.remoteUrl
+      : runtime.mediaUrl(example.url)
+  if (!href || typeof window === 'undefined') return
+  window.open(href, '_blank', 'noopener,noreferrer')
+}
+
+async function copyExamplePrompt(example: ModelDetailExample): Promise<void> {
+  const prompt = example.meta?.prompt || ''
+  if (!prompt) return
+  await copyValue(prompt, t('webui.detail.promptCopied', {}, 'Prompt copied to clipboard.'))
+}
+
+async function copyExampleNegative(example: ModelDetailExample): Promise<void> {
+  const negative = example.meta?.negativePrompt || ''
+  if (!negative) return
+  await copyValue(negative, t('webui.detail.negativePromptCopied', {}, 'Negative prompt copied to clipboard.'))
+}
+
+function onExampleMenuClose(): void {
+  closeExampleMenu()
+}
+
+function onExampleMenuSetPreview(key: string): void {
+  const example = examples.value.find((entry) => entry.key === key)
+  closeExampleMenu()
+  if (example) void setPreviewFromExample(example)
+}
+
+function onExampleMenuCopyPrompt(key: string): void {
+  const example = examples.value.find((entry) => entry.key === key)
+  closeExampleMenu()
+  if (example) void copyExamplePrompt(example)
+}
+
+function onExampleMenuSetRating(key: string, level: number): void {
+  const example = examples.value.find((entry) => entry.key === key)
+  closeExampleMenu()
+  if (example) void updateExampleRating(example, level)
+}
+
+function onExampleMenuOpenOriginal(key: string): void {
+  const example = examples.value.find((entry) => entry.key === key)
+  closeExampleMenu()
+  if (example) openOriginalForExample(example)
+}
+
+function onExampleMenuDelete(key: string): void {
+  closeExampleMenu()
+  if (!examples.value.some((example) => example.key === key)) return
+  deleteTargetKey.value = key
+  deleteError.value = null
+  deleteBusy.value = false
+}
+
+function requestDeleteExample(example: ModelDetailExample): void {
+  closeExampleMenu()
+  closeMenu()
+  deleteTargetKey.value = example.key
+  deleteError.value = null
+  deleteBusy.value = false
+}
+
+/** Return focus to the tile's overflow trigger, or the next useful control. */
+function restoreExampleFocus(key: string | null): void {
+  void nextTick(() => {
+    const moreButtons = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-testid="detail-example-more"]'),
+    )
+    const trigger = key
+      ? moreButtons.find((button) => button.getAttribute('data-example-key') === key)
+      : null
+    if (trigger) {
+      trigger.focus()
+      return
+    }
+    const fallback =
+      document.querySelector<HTMLElement>('[data-testid="detail-example-tile"]') ||
+      document.querySelector<HTMLElement>('[data-testid="detail-import-open"]') ||
+      document.querySelector<HTMLElement>('[data-testid="detail-gallery-open"]')
+    fallback?.focus()
+  })
+}
+
+function cancelDeleteExample(): void {
+  if (deleteBusy.value) return
+  const key = deleteTargetKey.value
+  deleteTargetKey.value = null
+  deleteError.value = null
+  restoreExampleFocus(key)
+}
+
+async function confirmDeleteExample(): Promise<void> {
+  const target = deleteTarget.value
+  if (!target || deleteBusy.value) return
+  if (!target.customId || !modelHash.value) {
+    deleteError.value = t('webui.detail.deleteNeedsHash', {}, 'The model hash is not ready yet, so this example cannot be deleted.')
+    return
+  }
+  deleteBusy.value = true
+  deleteError.value = null
+  try {
+    const result = await deleteExampleImage(modelHash.value, target.customId)
+    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+      if (!old?.metadata?.civitai) return old
+      const civitai = old.metadata.civitai
+      const sourceCustom = result.custom_images ?? (Array.isArray(civitai.customImages) ? civitai.customImages : [])
+      const customImages = sourceCustom.filter((image) => image.id !== target.customId)
+      return { ...old, metadata: { ...old.metadata, civitai: { ...civitai, customImages } } }
+    })
+    queryClient.setQueryData<ExampleImageFile[]>(['lora', 'example-files', modelHash.value], (old) => {
+      if (!Array.isArray(old)) return old
+      return old.filter(
+        (file) => file.name !== target.localFileName && !file.name.startsWith(`custom_${target.customId}`),
+      )
+    })
+    if (selectedKey.value === target.key) selectedKey.value = 'preview'
+    if (effectivePreviewSourceKey.value === target.key) {
+      // The preview file itself stays; it just no longer maps to an example.
+      previewSourceKnown.value = true
+      previewSourceKey.value = null
+      const previewUrl = detail.value?.previewUrl || ''
+      if (previewUrl) writePreviewSourceHint(modelHash.value, { key: null, previewUrl })
+    }
+    deleteTargetKey.value = null
+    restoreExampleFocus(target.key)
+    toast.success(t('webui.detail.exampleDeleted', {}, 'Example deleted'))
+    invalidateShowcaseCaches()
+  } catch (error) {
+    deleteError.value = (error as Error)?.message || String(error)
+  } finally {
+    deleteBusy.value = false
+  }
+}
+
+function openImportDialog(): void {
+  closeMenu()
+  closeExampleMenu()
+  importOpen.value = true
+}
+
+function closeImportDialog(): void {
+  importOpen.value = false
+}
+
+function onExamplesImported(summary: { count: number; errors: string[] }): void {
+  if (summary.count > 0) {
+    activeTab.value = 'examples'
+    exampleFilter.value = 'all'
+    selectedKey.value = 'preview'
+    invalidateShowcaseCaches()
+    toast.success(
+      t('webui.detail.importedCount', { count: summary.count }, `${summary.count} example(s) imported`),
+    )
+  }
+}
+
+function onImportOpenSettings(): void {
+  closeImportDialog()
+  openLegacy('/loras', { newTab: true })
+}
+
+function resetShowcaseState(): void {
+  selectedKey.value = 'preview'
+  previewSourceKnown.value = false
+  previewSourceKey.value = null
+  previewHintAppliedFor.value = ''
+  exampleFilter.value = 'all'
+  stageMediaFailed.value = false
+  previewBusyKey.value = ''
+  ratingBusyKey.value = ''
+  deleteTargetKey.value = null
+  deleteBusy.value = false
+  deleteError.value = null
+  importOpen.value = false
+  exampleMenu.open = false
+  exampleMenu.key = ''
 }
 
 /* ---------------------------------------------------------------------------
@@ -621,6 +1440,7 @@ function onDialogOpenChange(value: boolean): void {
 
 function requestClose(): void {
   closeMenu()
+  closeExampleMenu()
   emit('close')
 }
 
@@ -632,20 +1452,95 @@ function requestClose(): void {
  */
 function onOverlayPointerDown(event: Event): void {
   if (event.target !== event.currentTarget) return
+  if (childOverlayOpen.value) return
   event.stopPropagation()
   overlayDismissed = true
   closeMenu()
+  closeExampleMenu()
   emit('close')
 }
 
 function onOverlayClick(event: MouseEvent): void {
   if (event.target !== event.currentTarget) return
+  if (childOverlayOpen.value) return
   if (overlayDismissed) {
     overlayDismissed = false
     return
   }
   closeMenu()
+  closeExampleMenu()
   emit('close')
+}
+
+/**
+ * The sheet is a non-modal Reka dialog so teleported menus and dialogs (which
+ * live outside the Reka content layer) can receive pointer events and focus.
+ * We therefore own backdrop dismissal and Escape; never let Reka's outside
+ * interaction handlers dismiss the sheet for child overlays or the backdrop.
+ */
+function onDialogInteractOutside(event: Event): void {
+  event.preventDefault()
+}
+
+function onDialogEscapeKeyDown(event: Event): void {
+  event.preventDefault()
+}
+
+let previousBodyOverflow = ''
+
+function lockBodyScroll(): void {
+  if (typeof document === 'undefined') return
+  previousBodyOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+}
+
+function unlockBodyScroll(): void {
+  if (typeof document === 'undefined') return
+  if (document.body.style.overflow === 'hidden') {
+    document.body.style.overflow = previousBodyOverflow
+  }
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) lockBodyScroll()
+    else unlockBodyScroll()
+  },
+  { immediate: true },
+)
+
+// Register this in setup (before Reka's content listeners) so a scripted
+// Escape dispatched straight at `window` is handled exactly once, yet child
+// menus/dialogs opened later still get the first say while they are open.
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', onWindowKeydown, true)
+}
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function trapSheetTab(event: KeyboardEvent): void {
+  const root = sheetEl.value
+  if (!root) return
+  const focusable = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) =>
+      element.getAttribute('aria-hidden') !== 'true' &&
+      element.getClientRects().length > 0,
+  )
+  if (!focusable.length) return
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey) {
+    if (active === first || !root.contains(active)) {
+      event.preventDefault()
+      last.focus()
+    }
+  } else if (active === last || !root.contains(active)) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 
 const closeButton = ref<HTMLButtonElement | null>(null)
@@ -690,7 +1585,16 @@ function onMenuTriggerKeydown(event: KeyboardEvent): void {
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
-  if (!props.open || event.key !== 'Escape' || event.defaultPrevented) return
+  if (!props.open || event.defaultPrevented) return
+  if (event.key === 'Tab') {
+    if (childOverlayOpen.value) return
+    trapSheetTab(event)
+    return
+  }
+  if (event.key !== 'Escape') return
+  // Child menus/dialogs own Escape and stop propagation; never close the sheet
+  // underneath them.
+  if (childOverlayOpen.value) return
   // Intercept Escape in the capture phase so the menu closes first and the
   // dialog closes reliably even when the event does not bubble to window.
   if (menuOpen.value) {
@@ -726,6 +1630,23 @@ watch(menuOpen, (isOpen) => {
   else unbindOutsideListeners()
 })
 
+/**
+ * Real key presses reach the document capture listener above. A scripted
+ * Escape dispatched straight at `window` (how some embedded hosts deliver it)
+ * never touches the document, so mirror the close contract there too.
+ */
+function onWindowKeydown(event: KeyboardEvent): void {
+  if (!props.open || event.defaultPrevented || event.key !== 'Escape') return
+  if (childOverlayOpen.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (menuOpen.value) {
+    closeMenu(true)
+    return
+  }
+  emit('close')
+}
+
 onMounted(() => {
   document.addEventListener('keydown', onDocumentKeydown, true)
 })
@@ -733,6 +1654,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unbindOutsideListeners()
   document.removeEventListener('keydown', onDocumentKeydown, true)
+  window.removeEventListener('keydown', onWindowKeydown, true)
+  unlockBodyScroll()
 })
 
 async function onMenuCopyPath(): Promise<void> {
@@ -763,11 +1686,13 @@ function onMenuOpenClassic(): void {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="onDialogOpenChange">
+  <DialogRoot :open="open" :modal="false" @update:open="onDialogOpenChange">
     <DialogPortal>
-      <DialogOverlay
+      <div
+        v-if="open"
         data-testid="detail-overlay"
         class="fixed inset-0 z-[80] bg-[rgba(4,6,9,0.76)] backdrop-blur-[5px]"
+        aria-hidden="true"
         @pointerdown="onOverlayPointerDown"
         @click="onOverlayClick"
       />
@@ -775,8 +1700,11 @@ function onMenuOpenClassic(): void {
         class="lm-detail-dialog fixed left-1/2 top-1/2 z-[89] h-[min(880px,calc(100vh-48px))] w-[min(1400px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 focus:outline-none max-lg:bottom-2 max-lg:left-2 max-lg:right-2 max-lg:top-2 max-lg:h-auto max-lg:w-auto max-lg:translate-x-0 max-lg:translate-y-0"
         aria-modal="true"
         @open-auto-focus="onOpenAutoFocus"
+        @interact-outside="onDialogInteractOutside"
+        @escape-key-down="onDialogEscapeKeyDown"
       >
         <section
+          ref="sheetEl"
           data-testid="detail-sheet"
           class="lm-detail-sheet relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] max-lg:overflow-y-auto max-lg:overscroll-contain lg:flex-row"
         >
@@ -785,15 +1713,20 @@ function onMenuOpenClassic(): void {
             data-testid="detail-showcase"
             class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[44%] lg:overflow-hidden lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
           >
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-2 max-lg:pr-12">
               <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                 {{ t('webui.detail.showcase', {}, 'SHOWCASE') }}
               </span>
-              <span
-                v-if="detail"
-                class="truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-faint max-lg:hidden"
-                data-testid="detail-showcase-model"
-              >{{ baseLabelUpper }}</span>
+              <div v-if="detail" class="flex min-w-0 items-center gap-2.5">
+                <span
+                  class="truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-faint max-lg:hidden"
+                  data-testid="detail-showcase-model"
+                >{{ baseLabelUpper }}</span>
+                <span
+                  class="shrink-0 font-mono lm-t-micro tabular-nums tracking-[0.06em] text-subtle"
+                  data-testid="detail-stage-count"
+                >{{ showcasePositionLabel }}</span>
+              </div>
             </div>
 
             <!-- Loading skeleton -->
@@ -827,130 +1760,396 @@ function onMenuOpenClassic(): void {
 
             <!-- Showcase content -->
             <template v-else>
-              <div class="mt-4 flex min-h-0 gap-3 max-lg:h-[42vh] max-lg:max-h-[380px] lg:max-h-[58%] lg:flex-1">
-                <div
-                  class="lm-detail-hero relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)]"
-                  data-testid="detail-hero"
-                >
-                  <video
-                    v-if="showHeroVideo"
-                    class="lm-detail-media"
-                    :class="{ 'is-blurred': heroBlurActive }"
-                    :src="previewSrc"
-                    :style="heroBlurStyle"
-                    :data-blurred="heroBlurActive ? 'true' : undefined"
-                    controls
-                    loop
-                    muted
-                    playsinline
-                    :autoplay="autoplayVideo"
-                    :preload="autoplayVideo ? 'auto' : 'metadata'"
-                    :aria-label="heroAlt"
-                    data-testid="detail-hero-video"
-                    @error="onPreviewError"
-                  />
-                  <img
-                    v-else
-                    class="lm-detail-media"
-                    :class="{ 'is-blurred': heroBlurActive }"
-                    :src="heroSrc"
-                    :alt="heroAlt"
-                    :style="heroBlurStyle"
-                    :data-blurred="heroBlurActive ? 'true' : undefined"
-                    :data-fallback="usingFallback ? 'true' : undefined"
-                    loading="eager"
-                    decoding="async"
-                    draggable="false"
-                    data-testid="detail-hero-image"
-                    @error="onPreviewError"
-                  />
+              <!-- Stage: Preview or the selected example -->
+              <div
+                ref="stageEl"
+                class="lm-detail-hero relative mt-4 min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] max-lg:h-[42vh] max-lg:max-h-[380px] lg:min-h-[240px] lg:flex-1"
+                data-testid="detail-hero"
+                :data-active-key="activeShowcaseKey"
+              >
+                <video
+                  v-if="stageShowVideo"
+                  class="lm-detail-media"
+                  :class="{ 'is-blurred': stageBlurActive }"
+                  :src="stageVideoSrc"
+                  :style="stageBlurStyle"
+                  :data-blurred="stageBlurActive ? 'true' : undefined"
+                  controls
+                  loop
+                  muted
+                  playsinline
+                  :autoplay="autoplayVideo"
+                  :preload="autoplayVideo ? 'auto' : 'metadata'"
+                  :aria-label="stageAlt"
+                  data-testid="detail-hero-video"
+                  @error="onStageImageError"
+                />
+                <img
+                  v-else
+                  class="lm-detail-media"
+                  :class="{ 'is-blurred': stageBlurActive }"
+                  :src="stageImageSrc"
+                  :alt="stageAlt"
+                  :style="stageBlurStyle"
+                  :data-blurred="stageBlurActive ? 'true' : undefined"
+                  :data-fallback="!activeExample && usingFallback ? 'true' : undefined"
+                  loading="eager"
+                  decoding="async"
+                  draggable="false"
+                  data-testid="detail-hero-image"
+                  @error="onStageImageError"
+                />
 
-                  <div
-                    v-if="heroBlurActive"
-                    class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[rgba(7,10,14,0.32)] px-4 text-center"
-                    role="group"
-                    :aria-label="heroNsfwLabel"
-                    data-testid="detail-nsfw-overlay"
-                  >
-                    <span
-                      class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
-                    >
-                      <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
-                      <span class="truncate">{{ heroNsfwLabel }}</span>
-                    </span>
-                    <button
-                      type="button"
-                      class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
-                      :aria-label="t('modelCard.actions.show', {}, 'Show')"
-                      data-testid="detail-nsfw-show"
-                      @click="revealHero"
-                    >
-                      <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
-                      <span>{{ t('modelCard.actions.show', {}, 'Show') }}</span>
-                    </button>
-                  </div>
+                <div
+                  class="pointer-events-none absolute left-2.5 top-2.5 z-20 inline-flex max-w-[78%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
+                  data-testid="detail-stage-badge"
+                >
+                  <Star v-if="!activeExample" :size="10" :stroke-width="1.9" fill="currentColor" aria-hidden="true" />
+                  <span class="truncate">{{ stageBadgeLabel }}</span>
                 </div>
 
                 <div
-                  v-if="hasShowcaseThumbs"
-                  class="flex w-[92px] shrink-0 flex-col gap-3 lg:w-[128px]"
-                  data-testid="detail-showcase-thumbs"
+                  v-if="stageBlurActive"
+                  class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[rgba(7,10,14,0.32)] px-4 text-center"
+                  role="group"
+                  :aria-label="stageNsfwLabel"
+                  data-testid="detail-nsfw-overlay"
                 >
-                  <div
-                    v-for="example in showcaseExamples"
-                    :key="example.key"
-                    class="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)]"
+                  <span
+                    class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
                   >
-                    <button
-                      type="button"
-                      class="block h-full w-full cursor-pointer text-left"
-                      :aria-label="t('webui.detail.openGallery', {}, 'Open gallery')"
-                      data-testid="detail-showcase-thumb"
-                      @click="openExamples"
-                    >
-                      <img
+                    <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <span class="truncate">{{ stageNsfwLabel }}</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+                    :aria-label="t('modelCard.actions.show', {}, 'Show')"
+                    data-testid="detail-nsfw-show"
+                    @click="revealStage"
+                  >
+                    <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    <span>{{ t('modelCard.actions.show', {}, 'Show') }}</span>
+                  </button>
+                </div>
+
+                <button
+                  v-if="showcaseItems.length > 1"
+                  type="button"
+                  class="absolute left-2.5 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-[var(--lm-glass)] lg:h-8 lg:w-8"
+                  :disabled="!stageHasPrev"
+                  :aria-label="t('webui.detail.previousExample', {}, 'Previous example')"
+                  :title="t('webui.detail.previousExample', {}, 'Previous example')"
+                  data-testid="detail-stage-prev"
+                  @click="stepShowcase(-1)"
+                >
+                  <ChevronLeft :size="16" :stroke-width="1.9" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="showcaseItems.length > 1"
+                  type="button"
+                  class="absolute right-2.5 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-[var(--lm-glass)] lg:h-8 lg:w-8"
+                  :disabled="!stageHasNext"
+                  :aria-label="t('webui.detail.nextExample', {}, 'Next example')"
+                  :title="t('webui.detail.nextExample', {}, 'Next example')"
+                  data-testid="detail-stage-next"
+                  @click="stepShowcase(1)"
+                >
+                  <ChevronRight :size="16" :stroke-width="1.9" aria-hidden="true" />
+                </button>
+              </div>
+
+              <!-- Filmstrip: Preview is the first role, examples follow; add tile last -->
+              <div
+                v-if="hasExamples"
+                ref="filmstripEl"
+                class="lm-detail-filmstrip mt-3 flex shrink-0 items-center gap-2 overflow-x-auto pb-1"
+                data-testid="detail-showcase-thumbs"
+              >
+                <div
+                  v-for="item in showcaseItems"
+                  :key="item.key"
+                  class="relative h-[54px] w-[76px] shrink-0 overflow-hidden rounded-lg border bg-[var(--lm-media-bg)] transition-colors"
+                  :class="
+                    item.key === activeShowcaseKey
+                      ? 'border-accent shadow-[0_0_0_1px_var(--lm-accent)]'
+                      : 'border-line hover:border-line-strong'
+                  "
+                >
+                  <button
+                    type="button"
+                    class="block h-full w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :aria-label="showcaseItemLabel(item)"
+                    :aria-current="item.key === activeShowcaseKey ? 'true' : undefined"
+                    data-testid="detail-showcase-thumb"
+                    :data-preview="item.kind === 'preview' ? 'true' : undefined"
+                    :data-example-key="item.key"
+                    @click="selectShowcaseKey(item.key)"
+                  >
+                    <template v-if="item.kind === 'preview'">
+                      <video
+                        v-if="showHeroVideo"
                         class="lm-detail-media"
-                        :class="{ 'is-blurred': isExampleBlurred(example) }"
-                        :src="showcaseThumbSrc(example)"
+                        :class="{ 'is-blurred': heroBlurActive }"
+                        :src="previewSrc"
+                        :style="heroBlurStyle"
+                        muted
+                        playsinline
+                        preload="metadata"
+                      />
+                      <img
+                        v-else
+                        class="lm-detail-media"
+                        :class="{ 'is-blurred': heroBlurActive }"
+                        :src="previewTileSrc"
                         alt=""
-                        :style="exampleBlurStyle(example)"
-                        :data-blurred="isExampleBlurred(example) ? 'true' : undefined"
+                        :style="heroBlurStyle"
+                        :data-blurred="heroBlurActive ? 'true' : undefined"
                         loading="eager"
                         decoding="async"
                         draggable="false"
                       />
-                    </button>
-                    <div
-                      v-if="isExampleBlurred(example)"
-                      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-[rgba(7,10,14,0.36)] px-1 text-center"
-                      role="group"
-                      :aria-label="nsfwLabelFor(example.nsfwLevel)"
+                      <span class="pointer-events-none absolute left-1 top-1 z-20 grid h-4 w-4 place-items-center rounded bg-black/55 text-[var(--lm-accent)]">
+                        <Star :size="9" :stroke-width="1.9" fill="currentColor" aria-hidden="true" />
+                      </span>
+                    </template>
+                    <template v-else>
+                      <video
+                        v-if="item.example?.isVideo"
+                        class="lm-detail-media"
+                        :class="{ 'is-blurred': showcaseItemBlurred(item) }"
+                        :src="runtime.mediaUrl(item.example?.url || '')"
+                        :style="item.example ? exampleBlurStyle(item.example) : undefined"
+                        muted
+                        playsinline
+                        preload="metadata"
+                      />
+                      <img
+                        v-else
+                        class="lm-detail-media"
+                        :class="{ 'is-blurred': showcaseItemBlurred(item) }"
+                        :src="showcaseItemThumb(item)"
+                        alt=""
+                        :style="item.example ? exampleBlurStyle(item.example) : undefined"
+                        :data-blurred="showcaseItemBlurred(item) ? 'true' : undefined"
+                        loading="eager"
+                        decoding="async"
+                        draggable="false"
+                      />
+                    </template>
+                  </button>
+                  <div
+                    v-if="showcaseItemBlurred(item)"
+                    class="absolute inset-0 z-10 flex items-center justify-center bg-[rgba(7,10,14,0.36)]"
+                    role="group"
+                    :aria-label="showcaseItemNsfwLabel(item)"
+                  >
+                    <button
+                      type="button"
+                      class="inline-flex h-5 items-center rounded-full bg-[var(--lm-accent)] px-2 lm-t-micro font-semibold text-[var(--lm-accent-ink)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+                      :aria-label="t('modelCard.actions.show', {}, 'Show')"
+                      data-testid="detail-showcase-thumb-show"
+                      @click.stop="item.kind === 'preview' ? revealHero() : item.example && revealExample(item.example.key)"
                     >
-                      <EyeOff :size="11" :stroke-width="1.8" class="text-[var(--lm-on-art)]" aria-hidden="true" />
-                      <button
-                        type="button"
-                        class="inline-flex h-6 items-center rounded-full bg-[var(--lm-accent)] px-2 lm-t-micro font-semibold text-[var(--lm-accent-ink)] transition-colors hover:bg-[var(--lm-accent-strong)]"
-                        :aria-label="t('modelCard.actions.show', {}, 'Show')"
-                        data-testid="detail-showcase-thumb-show"
-                        @click.stop="revealExample(example.key)"
-                      >
-                        {{ t('modelCard.actions.show', {}, 'Show') }}
-                      </button>
-                    </div>
+                      {{ t('modelCard.actions.show', {}, 'Show') }}
+                    </button>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  class="flex h-[54px] w-[76px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-line-strong text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  :aria-label="t('webui.detail.importExamples', {}, 'Import examples')"
+                  :title="t('webui.detail.importExamples', {}, 'Import examples')"
+                  data-testid="detail-showcase-add"
+                  @click="openImportDialog"
+                >
+                  <Plus :size="17" :stroke-width="1.8" aria-hidden="true" />
+                  <span class="font-mono lm-t-micro uppercase tracking-[0.06em]">{{ t('webui.detail.add', {}, 'Add') }}</span>
+                </button>
               </div>
 
-              <div v-if="hasExamples" class="mt-3 flex items-center justify-end">
+              <div
+                v-if="hasExamples"
+                class="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                data-testid="detail-showcase-caption"
+              >
                 <span
                   class="font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
                   data-testid="detail-examples-count"
                 >{{ examplesCountLabel }}</span>
+                <span
+                  v-if="previewUsesLabel"
+                  class="ml-auto min-w-0 truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-faint"
+                  :title="previewUsesLabel"
+                  data-testid="detail-preview-source"
+                >{{ previewUsesLabel }}</span>
+              </div>
+
+              <!-- Context: selected example metadata, otherwise THE LOOK -->
+              <div
+                v-if="activeExample"
+                class="mt-3 shrink-0 border-t border-line pt-3"
+                data-testid="detail-example-meta"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="font-mono lm-t-micro font-semibold uppercase tracking-[0.1em] text-accent">
+                      {{ t('webui.detail.exampleLabel', {}, 'EXAMPLE') }} {{ exampleOrdinal(activeExample) }}
+                    </span>
+                    <span
+                      class="inline-flex h-[18px] items-center rounded border px-1.5 font-mono lm-t-micro uppercase tracking-[0.06em]"
+                      :class="
+                        activeExample.source === 'custom'
+                          ? 'border-accent-border bg-accent-soft text-accent'
+                          : 'border-line-strong bg-ground text-subtle'
+                      "
+                    >{{
+                      activeExample.source === 'custom'
+                        ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
+                        : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
+                    }}</span>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-micro font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-7"
+                      :disabled="previewBusy || !targetFilePath"
+                      data-testid="detail-set-preview"
+                      @click="activeExample && setPreviewFromExample(activeExample)"
+                    >
+                      <LoaderCircle
+                        v-if="previewBusy"
+                        :size="12"
+                        :stroke-width="1.9"
+                        class="animate-spin"
+                        aria-hidden="true"
+                      />
+                      <Star v-else :size="11" :stroke-width="1.9" aria-hidden="true" />
+                      <span>{{
+                        previewBusy
+                          ? t('webui.detail.settingPreview', {}, 'Setting…')
+                          : t('webui.detail.setAsPreview', {}, 'Set as preview')
+                      }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line-strong bg-ground text-ink-soft transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
+                      :aria-label="t('webui.detail.moreExampleActions', {}, 'More example actions')"
+                      :title="t('webui.detail.moreExampleActions', {}, 'More example actions')"
+                      data-testid="detail-example-more"
+                      @click="activeExample && openExampleActions(activeExample, $event, 'actions')"
+                    >
+                      <Ellipsis :size="14" :stroke-width="1.7" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  v-if="activeExampleParams.length"
+                  class="mt-3 flex flex-wrap gap-1.5"
+                  data-testid="detail-example-params"
+                >
+                  <div
+                    v-for="param in activeExampleParams"
+                    :key="param.key"
+                    class="inline-flex min-w-0 max-w-full items-baseline gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1"
+                    data-testid="detail-example-param"
+                    :data-param="param.key"
+                  >
+                    <span class="shrink-0 font-mono lm-t-micro uppercase tracking-[0.08em] text-faint">{{ param.label }}</span>
+                    {{ ' ' }}
+                    <span
+                      class="min-w-0 truncate font-mono lm-t-micro font-medium text-ink"
+                      :title="param.value"
+                    >{{ param.value }}</span>
+                  </div>
+                </div>
+
+                <template v-if="activeExampleMeta && (activeExampleMeta.prompt || activeExampleMeta.negativePrompt)">
+                  <div v-if="activeExampleMeta.prompt" class="mt-3" data-testid="detail-example-prompt">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
+                        {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
+                      </span>
+                      <button
+                        type="button"
+                        class="grid h-6 w-6 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                        :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                        :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                        data-testid="detail-copy-prompt"
+                        @click="activeExample && copyExamplePrompt(activeExample)"
+                      >
+                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p
+                      class="clamp-2 mt-1 lm-t-xs leading-relaxed text-ink-soft"
+                      :title="activeExampleMeta.prompt"
+                    >{{ activeExampleMeta.prompt }}</p>
+                  </div>
+                  <div v-if="activeExampleMeta.negativePrompt" class="mt-2" data-testid="detail-example-negative">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
+                        {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
+                      </span>
+                      <button
+                        type="button"
+                        class="grid h-6 w-6 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                        :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                        :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                        data-testid="detail-copy-negative"
+                        @click="activeExample && copyExampleNegative(activeExample)"
+                      >
+                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p
+                      class="mt-1 truncate lm-t-xs leading-relaxed text-muted"
+                      :title="activeExampleMeta.negativePrompt"
+                    >{{ activeExampleMeta.negativePrompt }}</p>
+                  </div>
+                </template>
+                <p
+                  v-else
+                  class="mt-3 lm-t-xs text-subtle"
+                  data-testid="detail-example-no-meta"
+                >{{ t('webui.detail.noGenerationMeta', {}, 'No generation metadata found for this example.') }}</p>
+
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-7"
+                    :disabled="!canManageExamples"
+                    :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
+                    :title="t('webui.detail.contentRating', {}, 'Content rating')"
+                    data-testid="detail-rating"
+                    @click="activeExample && openExampleActions(activeExample, $event, 'rating', 'left')"
+                  >
+                    <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
+                      {{ t('webui.detail.contentRating', {}, 'Content rating') }}
+                    </span>
+                    {{ ' ' }}
+                    <span class="font-mono lm-t-micro font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
+                    <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
+                  </button>
+                  <a
+                    v-if="activeExampleLink"
+                    :href="activeExampleLink.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 lm-t-micro font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7"
+                    data-testid="detail-example-source"
+                  >
+                    {{ activeExampleLink.label }}
+                    <ExternalLink :size="11" :stroke-width="1.7" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
 
               <div
-                v-if="detail.descriptionText"
-                class="mt-5 border-t border-line pt-4"
+                v-else-if="detail.descriptionText"
+                class="mt-3.5 shrink-0 border-t border-line pt-3.5"
                 data-testid="detail-the-look"
               >
                 <div class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
@@ -962,16 +2161,19 @@ function onMenuOpenClassic(): void {
                 >{{ detail.descriptionText }}</p>
               </div>
 
-              <div class="mt-5 flex items-center justify-between gap-3 pt-4 lg:mt-auto">
+              <div class="mt-4 flex shrink-0 items-center justify-between gap-3 pt-2 lg:mt-auto">
                 <button
                   type="button"
-                  class="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong disabled:hover:bg-surface-2 disabled:hover:text-ink-soft"
-                  :disabled="!hasExamples"
+                  class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-[30px]"
                   data-testid="detail-gallery-open"
                   @click="openExamples"
                 >
                   <Images :size="13" :stroke-width="1.7" aria-hidden="true" />
-                  {{ t('webui.detail.openGallery', {}, 'Open gallery') }}
+                  {{
+                    activeTab === 'examples'
+                      ? t('webui.detail.backToOverview', {}, 'Back to overview')
+                      : t('webui.detail.allExamples', {}, 'All examples')
+                  }}
                 </button>
                 <span
                   class="min-w-0 truncate text-right lm-t-micro text-subtle"
@@ -1007,7 +2209,7 @@ function onMenuOpenClassic(): void {
               <div class="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
-                  class="grid h-[30px] w-[30px] place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                  class="grid h-10 w-10 place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft lg:h-[30px] lg:w-[30px]"
                   :disabled="!hasPrev"
                   :aria-label="t('webui.detail.previousModel', {}, 'Previous model')"
                   :title="t('webui.detail.previousModel', {}, 'Previous model')"
@@ -1018,7 +2220,7 @@ function onMenuOpenClassic(): void {
                 </button>
                 <button
                   type="button"
-                  class="grid h-[30px] w-[30px] place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                  class="grid h-10 w-10 place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft lg:h-[30px] lg:w-[30px]"
                   :disabled="!hasNext"
                   :aria-label="t('webui.detail.nextModel', {}, 'Next model')"
                   :title="t('webui.detail.nextModel', {}, 'Next model')"
@@ -1031,7 +2233,7 @@ function onMenuOpenClassic(): void {
                 <button
                   ref="closeButton"
                   type="button"
-                  class="fixed right-3 top-3 z-[95] grid h-10 w-10 place-items-center rounded-full border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] transition-colors hover:bg-hover lg:static lg:right-auto lg:top-auto lg:z-auto lg:h-[30px] lg:w-[30px] lg:rounded-lg lg:border-transparent lg:bg-transparent lg:text-subtle lg:shadow-none lg:hover:bg-hover lg:hover:text-ink"
+                  class="fixed right-3 top-3 z-[95] grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] transition-colors hover:bg-hover lg:static lg:right-auto lg:top-auto lg:z-auto lg:h-[30px] lg:w-[30px] lg:rounded-lg lg:border-transparent lg:bg-transparent lg:text-subtle lg:shadow-none lg:hover:bg-hover lg:hover:text-ink"
                   :aria-label="t('webui.detail.close', {}, 'Close details')"
                   :title="t('webui.detail.close', {}, 'Close details')"
                   data-testid="detail-close"
@@ -1409,7 +2611,7 @@ function onMenuOpenClassic(): void {
                   :aria-controls="activeTab === tab.key ? `detail-panel-${tab.key}` : undefined"
                   :tabindex="activeTab === tab.key ? 0 : -1"
                   :data-testid="`detail-tab-${tab.key}`"
-                  class="relative -mb-px inline-flex h-9 items-center gap-1.5 border-b-2 bg-transparent px-0 lm-t-xs transition-colors"
+                  class="relative -mb-px inline-flex h-11 items-center gap-1.5 border-b-2 bg-transparent px-0 lm-t-xs transition-colors lg:h-9"
                   :class="
                     activeTab === tab.key
                       ? 'border-accent font-semibold text-ink'
@@ -1667,63 +2869,275 @@ function onMenuOpenClassic(): void {
                 class="mt-3.5 flex flex-1 flex-col"
                 data-testid="detail-examples"
               >
-                <div
-                  v-if="detail.examples.length"
-                  class="grid grid-cols-2 gap-2.5 min-[1600px]:grid-cols-3"
-                  data-testid="detail-examples-grid"
-                >
-                  <div
-                    v-for="(example, index) in detail.examples"
-                    :key="example.key"
-                    class="relative aspect-[3/4] overflow-hidden rounded-xl border border-line bg-[var(--lm-media-bg)]"
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {}, 'Filter examples')">
+                    <button
+                      type="button"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
+                      :class="
+                        exampleFilter === 'all'
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-line-strong bg-surface-2 text-subtle hover:bg-hover hover:text-ink'
+                      "
+                      :aria-pressed="exampleFilter === 'all' ? 'true' : 'false'"
+                      data-testid="detail-examples-filter-all"
+                      @click="setExampleFilter('all')"
+                    >
+                      {{ t('webui.detail.filterAll', {}, 'All') }}
+                      <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.all }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
+                      :class="
+                        exampleFilter === 'civitai'
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-line-strong bg-surface-2 text-subtle hover:bg-hover hover:text-ink'
+                      "
+                      :aria-pressed="exampleFilter === 'civitai' ? 'true' : 'false'"
+                      data-testid="detail-examples-filter-civitai"
+                      @click="setExampleFilter('civitai')"
+                    >
+                      {{ t('webui.detail.sourceCivitai', {}, 'CivitAI') }}
+                      <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.civitai }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
+                      :class="
+                        exampleFilter === 'custom'
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-line-strong bg-surface-2 text-subtle hover:bg-hover hover:text-ink'
+                      "
+                      :aria-pressed="exampleFilter === 'custom' ? 'true' : 'false'"
+                      data-testid="detail-examples-filter-custom"
+                      @click="setExampleFilter('custom')"
+                    >
+                      {{ t('webui.detail.sourceCustomTitle', {}, 'Custom') }}
+                      <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.custom }}</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-micro font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-7"
+                    data-testid="detail-import-open"
+                    @click="openImportDialog"
                   >
+                    <Upload :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    {{ t('webui.detail.importExamples', {}, 'Import examples') }}
+                  </button>
+                </div>
+
+                <!-- Empty gallery -->
+                <div
+                  v-if="!examples.length"
+                  class="mt-3 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong bg-surface-2 px-5 py-10 text-center"
+                  data-testid="detail-examples-empty"
+                >
+                  <span class="grid h-11 w-11 place-items-center rounded-xl border border-line bg-ground text-subtle" aria-hidden="true">
+                    <Images :size="19" :stroke-width="1.5" />
+                  </span>
+                  <h3 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
+                    {{ t('webui.detail.noExamplesTitle', {}, 'No examples yet') }}
+                  </h3>
+                  <p class="mt-1 max-w-[320px] lm-t-xs leading-relaxed text-muted">
+                    {{ t('webui.detail.noExamplesBody', {}, 'Import your own images or videos, or add examples from CivitAI. The model preview still shows in the Showcase stage.') }}
+                  </p>
+                  <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-colors hover:bg-accent-strong lg:h-8"
+                      data-testid="detail-empty-import"
+                      @click="openImportDialog"
+                    >
+                      <Upload :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      {{ t('webui.detail.importExamples', {}, 'Import examples') }}
+                    </button>
+                    <button
+                      v-if="!exampleImagesPath"
+                      type="button"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink lg:h-8"
+                      data-testid="detail-empty-settings"
+                      @click="onImportOpenSettings"
+                    >
+                      {{ t('webui.detail.openSettings', {}, 'Open settings') }}
+                    </button>
                     <a
-                      :href="example.url"
+                      v-if="detail.civitaiUrl"
+                      :href="detail.civitaiUrl"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="block h-full w-full"
-                      :aria-label="t('webui.detail.exampleAlt', { name: detail.title, index: index + 1 }, `${detail.title} example ${index + 1}`)"
-                      data-testid="detail-example-image"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 lm-t-meta font-medium text-accent transition-colors hover:bg-accent-soft lg:h-8"
+                      data-testid="detail-empty-civitai"
                     >
-                      <img
-                        class="lm-detail-media"
-                        :class="{ 'is-blurred': isExampleBlurred(example) }"
-                        :src="example.thumbUrl || example.url"
-                        :alt="t('webui.detail.exampleAlt', { name: detail.title, index: index + 1 }, `${detail.title} example ${index + 1}`)"
-                        :style="exampleBlurStyle(example)"
-                        :data-blurred="isExampleBlurred(example) ? 'true' : undefined"
-                        loading="lazy"
-                        decoding="async"
-                        draggable="false"
-                      />
+                      {{ t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }}
+                      <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
                     </a>
+                  </div>
+                  <p
+                    v-if="!exampleImagesPath"
+                    class="mt-3 max-w-[340px] lm-t-micro leading-relaxed text-subtle"
+                    data-testid="detail-empty-path-hint"
+                  >{{ t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings to enable imports.') }}</p>
+                </div>
+
+                <template v-else>
+                  <div
+                    v-if="filteredExamples.length"
+                    class="mt-3 grid grid-cols-2 gap-2.5 min-[1600px]:grid-cols-3"
+                    data-testid="detail-examples-grid"
+                  >
                     <div
-                      v-if="isExampleBlurred(example)"
-                      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[rgba(7,10,14,0.36)] px-2 text-center"
-                      role="group"
-                      :aria-label="nsfwLabelFor(example.nsfwLevel)"
-                      data-testid="detail-example-nsfw-overlay"
+                      v-for="example in filteredExamples"
+                      :key="example.key"
+                      class="group relative aspect-[3/4] overflow-hidden rounded-xl border bg-[var(--lm-media-bg)] transition-colors"
+                      :class="
+                        activeGridKey === example.key
+                          ? 'border-accent shadow-[0_0_0_1px_var(--lm-accent)]'
+                          : 'border-line hover:border-line-strong'
+                      "
+                      :data-example-key="example.key"
+                      :data-active="activeGridKey === example.key ? 'true' : undefined"
                     >
-                      <span
-                        class="inline-flex max-w-[92%] items-center gap-1 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.06em] text-[var(--lm-on-art)]"
-                      >
-                        <EyeOff :size="11" :stroke-width="1.8" aria-hidden="true" />
-                        <span class="truncate">{{ nsfwLabelFor(example.nsfwLevel) }}</span>
-                      </span>
                       <button
                         type="button"
-                        class="inline-flex h-7 items-center gap-1 rounded-full bg-[var(--lm-accent)] px-3 lm-t-micro font-semibold text-[var(--lm-accent-ink)] transition-colors hover:bg-[var(--lm-accent-strong)]"
-                        :aria-label="t('modelCard.actions.show', {}, 'Show')"
-                        data-testid="detail-example-nsfw-show"
-                        @click="revealExample(example.key)"
+                        class="block h-full w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        :aria-label="t('webui.detail.selectExample', { index: exampleOrdinal(example) }, `View example ${exampleOrdinal(example)}`)"
+                        :aria-pressed="activeGridKey === example.key ? 'true' : 'false'"
+                        data-testid="detail-example-tile"
+                        @click="selectExampleFromGrid(example)"
                       >
-                        <Eye :size="12" :stroke-width="1.8" aria-hidden="true" />
-                        {{ t('modelCard.actions.show', {}, 'Show') }}
+                        <video
+                          v-if="example.isVideo"
+                          class="lm-detail-media"
+                          :class="{ 'is-blurred': isExampleBlurred(example) }"
+                          :src="runtime.mediaUrl(example.url)"
+                          :style="exampleBlurStyle(example)"
+                          :data-blurred="isExampleBlurred(example) ? 'true' : undefined"
+                          muted
+                          loop
+                          playsinline
+                          preload="metadata"
+                          data-testid="detail-example-video"
+                        />
+                        <img
+                          v-else
+                          class="lm-detail-media"
+                          :class="{ 'is-blurred': isExampleBlurred(example) }"
+                          :src="example.thumbUrl || example.url"
+                          :alt="exampleAltFor(example)"
+                          :style="exampleBlurStyle(example)"
+                          :data-blurred="isExampleBlurred(example) ? 'true' : undefined"
+                          loading="lazy"
+                          decoding="async"
+                          draggable="false"
+                          data-testid="detail-example-image"
+                        />
+                      </button>
+
+                      <span
+                        v-if="example.key === effectivePreviewSourceKey"
+                        class="pointer-events-none absolute left-2 top-2 z-20 inline-flex h-[18px] items-center gap-1 rounded bg-accent px-1.5 font-mono lm-t-micro font-semibold uppercase tracking-[0.06em] text-accent-ink"
+                        data-testid="detail-example-preview-badge"
+                      >
+                        <Star :size="8" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                        {{ t('webui.detail.previewBadge', {}, 'PREVIEW') }}
+                      </span>
+                      <span
+                        v-else
+                        class="pointer-events-none absolute left-2 top-2 z-20 inline-flex h-[18px] items-center rounded px-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.06em]"
+                        :class="
+                          example.source === 'custom'
+                            ? 'border border-accent-border bg-[rgba(7,10,14,0.62)] uppercase text-[var(--lm-on-art)] backdrop-blur-sm'
+                            : 'border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] uppercase text-[var(--lm-on-art)] backdrop-blur-md'
+                        "
+                        data-testid="detail-example-source-badge"
+                        :data-source="example.source"
+                      >{{
+                        example.source === 'custom'
+                          ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
+                          : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
+                      }}</span>
+
+                      <button
+                        type="button"
+                        class="absolute right-1.5 top-1.5 z-30 grid h-9 w-9 place-items-center rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:h-7 lg:w-7"
+                        :aria-label="t('webui.detail.moreExampleActions', {}, 'More example actions')"
+                        :title="t('webui.detail.moreExampleActions', {}, 'More example actions')"
+                        data-testid="detail-example-more"
+                        :data-example-key="example.key"
+                        @click.stop="openExampleActions(example, $event, 'actions')"
+                      >
+                        <Ellipsis :size="14" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
+
+                      <span
+                        v-if="activeGridKey === example.key"
+                        class="pointer-events-none absolute bottom-2 right-2 z-20 grid h-6 w-6 place-items-center rounded-full bg-accent text-accent-ink shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                        data-testid="detail-example-active"
+                        aria-hidden="true"
+                      >
+                        <Check :size="13" :stroke-width="2.4" />
+                      </span>
+
+                      <div
+                        v-if="isExampleBlurred(example)"
+                        class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[rgba(7,10,14,0.36)] px-2 text-center"
+                        role="group"
+                        :aria-label="nsfwLabelFor(example.nsfwLevel)"
+                        data-testid="detail-example-nsfw-overlay"
+                      >
+                        <span
+                          class="inline-flex max-w-[92%] items-center gap-1 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.06em] text-[var(--lm-on-art)]"
+                        >
+                          <EyeOff :size="11" :stroke-width="1.8" aria-hidden="true" />
+                          <span class="truncate">{{ nsfwLabelFor(example.nsfwLevel) }}</span>
+                        </span>
+                        <button
+                          type="button"
+                          class="pointer-events-auto inline-flex h-7 items-center gap-1 rounded-full bg-[var(--lm-accent)] px-3 lm-t-micro font-semibold text-[var(--lm-accent-ink)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+                          :aria-label="t('modelCard.actions.show', {}, 'Show')"
+                          data-testid="detail-example-nsfw-show"
+                          @click.stop="revealExample(example.key)"
+                        >
+                          <Eye :size="12" :stroke-width="1.8" aria-hidden="true" />
+                          {{ t('modelCard.actions.show', {}, 'Show') }}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    v-else
+                    class="mt-3 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong bg-surface-2 px-5 py-8 text-center"
+                    data-testid="detail-examples-filter-empty"
+                  >
+                    <p class="lm-t-xs text-muted">{{ filteredEmptyLabel }}</p>
+                    <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                        data-testid="detail-filter-clear"
+                        @click="setExampleFilter('all')"
+                      >
+                        {{ t('webui.detail.showAllExamples', {}, 'Show all examples') }}
+                      </button>
+                      <button
+                        v-if="exampleFilter === 'custom'"
+                        type="button"
+                        class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-meta font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
+                        data-testid="detail-filter-import"
+                        @click="openImportDialog"
+                      >
+                        <Upload :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        {{ t('webui.detail.importExamples', {}, 'Import examples') }}
                       </button>
                     </div>
                   </div>
-                </div>
-                <p v-else class="lm-t-xs text-subtle">{{ t('webui.detail.examplesEmpty', {}, 'No example images yet.') }}</p>
+                  <p class="mt-3 flex items-center gap-1.5 lm-t-micro text-subtle">
+                    <Images :size="11" :stroke-width="1.7" aria-hidden="true" />
+                    {{ t('webui.detail.examplesHint', {}, 'CivitAI sync and custom imports share one gallery.') }}
+                  </p>
+                </template>
               </div>
 
               <!-- Versions -->
@@ -1879,6 +3293,39 @@ function onMenuOpenClassic(): void {
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
+
+  <ExampleImportDialog
+    :open="importOpen"
+    :model-hash="modelHash || null"
+    :model-path="targetFilePath || null"
+    :example-images-path="exampleImagesPath || null"
+    @close="closeImportDialog"
+    @imported="onExamplesImported"
+    @open-settings="onImportOpenSettings"
+  />
+  <ExampleDeleteDialog
+    :open="deleteDialogOpen"
+    :example-name="deleteExampleName"
+    :busy="deleteBusy"
+    :error="deleteError"
+    @cancel="cancelDeleteExample"
+    @confirm="confirmDeleteExample"
+  />
+  <ExampleActionsMenu
+    :open="exampleMenu.open"
+    :x="exampleMenu.x"
+    :y="exampleMenu.y"
+    :example="exampleMenuExample"
+    :is-preview-source="exampleMenuIsPreviewSource"
+    :can-manage="canManageExamples"
+    :initial-view="exampleMenu.initialView"
+    @close="onExampleMenuClose"
+    @set-preview="onExampleMenuSetPreview"
+    @copy-prompt="onExampleMenuCopyPrompt"
+    @set-rating="onExampleMenuSetRating"
+    @open-original="onExampleMenuOpenOriginal"
+    @delete="onExampleMenuDelete"
+  />
 </template>
 
 <style scoped>
@@ -1890,6 +3337,15 @@ function onMenuOpenClassic(): void {
 
 .lm-detail-hero {
   background: var(--lm-media-bg);
+}
+
+.lm-detail-filmstrip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lm-detail-filmstrip::-webkit-scrollbar {
+  display: none;
 }
 
 .lm-detail-media {

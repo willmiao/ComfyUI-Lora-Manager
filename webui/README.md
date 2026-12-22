@@ -32,20 +32,43 @@ Implemented and verified against the live API and a sandbox library:
   working **Favorite**, select-all and clear controls, `Esc` to exit.
 - **Model detail focus view**: clicking a card opens an in-page sheet over the
   dimmed library (`?model=<absolute file_path>`; legacy `#model=` links are
-  converted and the hash stripped). Left showcase = local preview or video,
-  two example thumbs, “The Look” excerpt, Open gallery and “Generated with …”.
+  converted and the hash stripped). Left showcase = one stage + filmstrip:
+  Preview is a role (`Preview uses Example 01` when the local preview mirrors
+  `images[0]`), and CivitAI images/videos, custom imports and local example
+  files (`image_<index>`, `custom_<id>`) share the filmstrip below it. Stage
+  prev/next arrows, source badges, shared NSFW blur/reveal, “The Look” excerpt,
+  All examples / Back to overview and “Generated with …”. Selecting an example
+  swaps “The Look” for its generation metadata (steps, sampler, CFG, seed,
+  size, clip skip, model, prompt/negative with copy), `Set as preview`,
+  content rating, overflow menu and original/CivitAI link.
   Right inspector = subtitle/base breadcrumb, title, creator + updated date,
   tags, quick actions (Copy LoRA syntax, View on CivitAI, favorite, edit
   metadata, More menu), and Overview / Examples / Versions tabs. Overview
   shows click-to-copy trigger words, usage tips, notes, file info (name, size,
   location, base model, SHA256, model/version IDs), sanitized version and
-  model descriptions and library status. Examples use 450px CivitAI CDN
-  derivatives in the gallery (240px for showcase thumbs; the original opens in
-  a new tab) with NSFW blur/reveal; Versions load lazily from CivitAI with
-  current badge, downloads, retry and empty/error states. Favorite writes
-  through `/save-metadata`; prev/next follows the loaded list order; Esc,
-  overlay click and browser back restore the library state. Edit metadata and
-  Open in classic UI bridge to the classic info sheet in a new tab.
+  model descriptions and library status. The Examples tab is always present:
+  All / CivitAI / Custom filters with counts, a 2/3-column management grid with
+  `PREVIEW` / `CIVITAI` / `CUSTOM` badges, selection ring/check, per-tile
+  overflow menu and NSFW reveal, empty/filter-empty states, and
+  `Import examples`. Versions load lazily from CivitAI with current badge,
+  downloads, retry and empty/error states. Favorite writes through
+  `/save-metadata`; prev/next follows the loaded list order; Esc, overlay click
+  and browser back restore the library state. Edit metadata and Open in classic
+  UI bridge to the classic info sheet in a new tab.
+- **Showcase actions**: set an example as preview (remote
+  `set-preview-from-url`, local/custom bytes via multipart `replace-preview`),
+  set example content rating (PG/PG13/R/X/XXX → 1/2/4/8/16; custom uses the
+  short id), copy prompt/negative prompt, open original, and delete custom
+  examples with a confirmation `alertdialog`. Import custom examples through a
+  drag/drop + picker dialog with queue, sequential per-file status, partial
+  failure retry, and a blocked state when `example_images_path` is unset
+  (`Open Settings` bridges to the classic page). The showcase dialog is
+  non-modal Reka so teleported child menus/dialogs remain interactive; the
+  sheet owns the overlay, body scroll lock, Tab trap, Escape precedence and
+  outside-dismiss suppression.
+  Preview-source hints are browser-local (`lora_manager_preview_source_hints`,
+  keyed by model hash and preview URL) so reloads keep the explicit Preview
+  role while stale hints fall back to the `images[0]` heuristic.
 - **Right-click card menu**: Open details, Copy LoRA syntax, favorite, view
   source, copy path / file name / SHA256, edit metadata (classic) and open
   classic library. Accessible keyboard navigation (Arrow/Home/End/Tab), focus
@@ -57,14 +80,14 @@ Implemented and verified against the live API and a sandbox library:
   in the More menu clears the preview cookie persistently (`?ui=exit`).
 
 Still on the classic UI for this slice (tracked in
-`docs/webui-rewrite/README.md`): showcase example management (generation
-metadata panel, set as preview, import/delete custom examples, content rating,
-example download sync / full media viewer), advanced filter inspector and
-saved presets, metadata editing (tags/notes/source), Send to ComfyUI, bulk tags/move/delete,
-bulk right-click menu, download wizard in-page, hover preview cycling,
-card-info display preferences, grouped-mode card treatment, translations for
-new `webui.*` strings, and the remaining pages (Recipes, Checkpoints,
-Embeddings, Other, Workflows, Wildcards, Statistics, Settings/Doctor/Help).
+`docs/webui-rewrite/README.md`): example-image download sync / full media
+viewer, server-side preview-source tracking (the SPA keeps a browser-local hint
+keyed by hash + preview URL across reloads), advanced filter inspector and saved presets, metadata editing (tags/notes/source),
+Send to ComfyUI, bulk tags/move/delete, bulk right-click menu, download wizard
+in-page, hover preview cycling, card-info display preferences, grouped-mode
+card treatment, translations for new `webui.*` strings, and the remaining
+pages (Recipes, Checkpoints, Embeddings, Other, Workflows, Wildcards,
+Statistics, Settings/Doctor/Help).
 
 ## Run it
 
@@ -121,7 +144,8 @@ webui/src/
   stores/        Pinia: UI prefs, bulk selection, toasts
   features/library/  LoRA Library view, URL-state composable, data/query hooks,
                      cards, right-click action menu, deep-link helpers
-  features/detail/   Model detail focus sheet + list/raw detail normalizer
+  features/detail/   Model detail focus sheet, example normalizer/actions,
+                     import dialog, example actions menu + delete dialog
   app/           AppHeader, FolderRail, FolderPicker (narrow viewports)
   components/    ToastHost and shared UI
   router/        Vue Router history mode + library URL-state seeding
@@ -139,4 +163,9 @@ item (instant paint) with the `/details` raw cache entry; versions use
 `fetch` directly and never patch globals; the runtime adapter prefixes API,
 media, locale and WebSocket URLs for subpath mounts. CivitAI example URLs are
 rewritten to CDN width derivatives (`lib/media.ts`) for gallery tiles only;
-the original URL remains the link target.
+the original URL remains the link target. Example/media mutations go through
+typed helpers in `api/lora.ts` (`postForm` for multipart import and
+`replace-preview`), patch the detail cache from the response, and invalidate
+detail/example-files/list where a refetch is authoritative; local example files
+are fetched from `/example_images_static/...` and local paths always win over
+remote URLs.

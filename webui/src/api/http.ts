@@ -24,6 +24,8 @@ export interface HttpClient {
   get<T>(path: string, options?: RequestOptions): Promise<T>
   post<T>(path: string, options?: RequestOptions): Promise<T>
   put<T>(path: string, options?: RequestOptions): Promise<T>
+  /** Multipart POST; the browser sets the boundary header itself. */
+  postForm<T>(path: string, formData: FormData, options?: Omit<RequestOptions, 'body'>): Promise<T>
 }
 
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -42,19 +44,25 @@ export function createHttpClient(
   adapter: RuntimeAdapter,
   fetchImpl: FetchLike = (input, init) => globalThis.fetch(input, init),
 ): HttpClient {
-  async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+  async function request<T>(
+    method: string,
+    path: string,
+    options: RequestOptions & { formData?: FormData } = {},
+  ): Promise<T> {
     const url = adapter.url(path, options.query)
+    const isForm = options.formData !== undefined
     const init: RequestInit = {
       method,
       signal: options.signal,
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         ...options.headers,
       },
     }
-    if (options.body !== undefined) init.body = JSON.stringify(options.body)
+    if (isForm) init.body = options.formData
+    else if (options.body !== undefined) init.body = JSON.stringify(options.body)
 
     let response: Response
     try {
@@ -84,6 +92,7 @@ export function createHttpClient(
     get: (path, options) => request('GET', path, options),
     post: (path, options) => request('POST', path, options),
     put: (path, options) => request('PUT', path, options),
+    postForm: (path, formData, options) => request('POST', path, { ...options, formData }),
   }
 }
 
