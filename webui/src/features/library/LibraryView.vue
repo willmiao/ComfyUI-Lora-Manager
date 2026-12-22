@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import {
@@ -512,9 +512,10 @@ function openQuantization(model: LoraModel, pos?: { x: number; y: number }): voi
 }
 
 async function onQuantSave(value: string | null): Promise<void> {
+  if (quantPop.busy) return
   const model = quantPop.model
+  if (!model) return
   quantPop.open = false
-  if (!model || quantPop.busy) return
   quantPop.busy = true
   try {
     const result = await saveModelMetadata(model.file_path, { quantization: value })
@@ -552,9 +553,10 @@ function openModelRating(model: LoraModel, pos?: { x: number; y: number }): void
 }
 
 async function onModelRatingSelect(level: number): Promise<void> {
+  if (ratingPop.busy) return
   const model = ratingPop.model
+  if (!model) return
   ratingPop.open = false
-  if (!model || ratingPop.busy) return
   ratingPop.busy = true
   try {
     await saveModelMetadata(model.file_path, { preview_nsfw_level: level })
@@ -908,8 +910,12 @@ function exitExcludedView(): void {
   excludedMenu.value = null
 }
 
+const restoringExcludedPath = ref<string | null>(null)
+
 async function restoreExcludedModel(model: LoraModel): Promise<void> {
+  if (restoringExcludedPath.value) return
   excludedMenu.value = null
+  restoringExcludedPath.value = model.file_path
   try {
     await setModelExcluded(model.file_path, false)
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
@@ -918,6 +924,8 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
     excludedMode.value = false
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not restore model')
+  } finally {
+    restoringExcludedPath.value = null
   }
 }
 
@@ -989,11 +997,61 @@ function openAutoOrganizeModal(filePaths: string[] = []): void {
   autoOrganizeState.open = true
 }
 
-async function onDetailViewLocalVersions(): Promise<void> {
-  const current = detailModel.value
+async function onDetailViewLocalVersions(payload: { modelId: number; label: string; baseModel: string }): Promise<void> {
+  const fp = detailPath.value || ''
   await closeDetail()
-  if (current) onOpenVersions(current)
+  if (!payload?.modelId) return
+  onOpenVersions({
+    file_path: fp,
+    file_name: payload.label,
+    model_name: payload.label,
+    base_model: payload.baseModel,
+    civitai: { modelId: payload.modelId },
+  } as LoraModel)
 }
+
+/* Escape/focus containment for LibraryView-owned modal dialogs (footer choice & first-run confirm). */
+function onLocalDialogKeydown(event: KeyboardEvent): void {
+  const dialogSelector = footerChoice.open
+    ? '[data-testid="example-access-dialog"]'
+    : checkUpdatesConfirmOpen.value
+      ? '[data-testid="check-updates-confirm-dialog"]'
+      : ''
+  if (!dialogSelector) return
+  const root = document.querySelector<HTMLElement>(dialogSelector)
+  if (!root) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (footerChoice.open && !footerChoice.busy) footerChoice.open = false
+    if (checkUpdatesConfirmOpen.value) checkUpdatesConfirmOpen.value = false
+    return
+  }
+  if (event.key === 'Tab') {
+    const focusables = Array.from(root.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+    if (!focusables.length) return
+    event.preventDefault()
+    const first = focusables[0]!
+    const last = focusables[focusables.length - 1]!
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || !root.contains(active))) last.focus()
+    else if (!event.shiftKey && (active === last || !root.contains(active))) first.focus()
+    else {
+      const i = focusables.indexOf(active as HTMLButtonElement)
+      const next = focusables[(i + (event.shiftKey ? -1 : 1) + focusables.length) % focusables.length]
+      next?.focus()
+    }
+  }
+}
+watch(
+  [() => footerChoice.open, checkUpdatesConfirmOpen],
+  ([fo, cu]) => {
+    if (fo) nextTick(() => document.querySelector<HTMLElement>('[data-testid="example-access-cancel"]')?.focus())
+    else if (cu) nextTick(() => document.querySelector<HTMLElement>('[data-testid="check-updates-confirm-cancel"]')?.focus())
+  },
+)
+onMounted(() => window.addEventListener('keydown', onLocalDialogKeydown, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onLocalDialogKeydown, true))
 
 function openDownloadWizard(): void {
   downloadWizardState.openWithUrls('', filters.value.folder || '')
@@ -1053,7 +1111,7 @@ async function onGlobalExampleSync(force: boolean): Promise<void> {
   if (!String(ui.settings.example_images_path || '').trim()) {
     toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'), {
       actionLabel: t('webui.library.openSettings', {}, 'Open Settings'),
-      onAction: () => openLegacy('/loras', { newTab: true }),
+      onAction: () => { window.open('/loras?ui=legacy&open=settings', '_blank', 'noopener') },
     })
     return
   }
@@ -1204,14 +1262,16 @@ const hasNarrowingFilter = computed(
     Boolean(filters.value.vlmModelId) ||
     filters.value.recursive === false,
 )
-const countLabel = computed(() => {
+const countNumberLabel = computed(() => {
+  if ((isPending.value && !listQuery.data.value) || listQuery.isPlaceholderData.value) return '…'
   const locale = i18nState.locale === 'en' ? 'en-US' : i18nState.locale
-  if (isPending.value && !listQuery.data.value) return '…'
-  const unit = hasNarrowingFilter.value
-    ? t('webui.library.results', {}, 'RESULTS')
-    : t('webui.library.models', {}, 'MODELS')
-  return `${formatCount(total.value, locale)} ${unit}`
+  return formatCount(total.value, locale)
 })
+const countUnitLabel = computed(() =>
+  hasNarrowingFilter.value
+    ? t('webui.library.results', {}, 'RESULTS')
+    : t('webui.library.models', {}, 'MODELS'),
+)
 
 const narrowKey = computed(() =>
   [filterKey(filters.value), searchOptionsKey(ui.searchOptions)].join('\u0000'),
@@ -1685,6 +1745,7 @@ const moveState = reactive({
   filePaths: [] as string[],
   busy: false,
   createBusy: false,
+  createError: '',
 })
 const moveRoots = ref<string[]>([])
 const moveTree = ref<FolderNode[]>([])
@@ -1705,6 +1766,7 @@ async function loadMoveData(force = false): Promise<void> {
 function openMoveDialog(filePaths: string[]): void {
   if (!filePaths.length) return
   moveState.filePaths = [...filePaths]
+  moveState.createError = ''
   moveState.open = true
   void loadMoveData()
 }
@@ -1713,13 +1775,14 @@ const defaultMoveRoot = computed(() => String(ui.settings.default_lora_root || m
 
 async function onMoveCreateFolder(absPath: string): Promise<void> {
   moveState.createBusy = true
+  moveState.createError = ''
   try {
     await createModelFolder(absPath)
-    void queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] })
     await loadMoveData(true)
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] })
     toast.success(t('webui.bulk.folderCreated', {}, 'Folder created'))
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not create folder')
+    moveState.createError = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {}, 'Could not create folder')
   } finally {
     moveState.createBusy = false
   }
@@ -2241,6 +2304,7 @@ function clearFilters(): void {
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
     <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
+      <div v-if="listQuery.isFetching.value" class="pointer-events-none sticky top-0 z-20 -mt-[2px] h-[2px] overflow-hidden bg-accent/15" data-testid="library-fetch-progress"><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
         <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -2249,10 +2313,10 @@ function clearFilters(): void {
               {{ t('webui.library.title', {}, 'LoRA Library') }}
             </h1>
             <span
-              class="font-mono lm-t-meta uppercase tracking-[0.08em]"
+              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap font-mono lm-t-meta uppercase tabular-nums tracking-[0.08em]"
               :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
               data-testid="library-count"
-            >{{ countLabel }}</span>
+            ><span class="inline-block w-[5ch] text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
@@ -2267,9 +2331,8 @@ function clearFilters(): void {
               >
                 <LoaderCircle v-if="refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
                 <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
-                <span>{{ refreshMutation.isPending.value ? t('webui.library.refreshing', {}, 'Refreshing…') : t('common.actions.refresh', {}, 'Refresh') }}</span>
+                <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
                 <kbd
-                  v-if="!refreshMutation.isPending.value"
                   class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono lm-t-kbd text-subtle"
                 >R</kbd>
               </button>
@@ -2739,6 +2802,7 @@ function clearFilters(): void {
                   type="button"
                   class="h-7 shrink-0 rounded-md border border-accent-border bg-accent-soft px-2 text-[11px] font-semibold text-accent hover:opacity-90"
                   data-testid="excluded-restore"
+                  :disabled="Boolean(restoringExcludedPath)"
                   @click="restoreExcludedModel(m)"
                 >{{ t('webui.excluded.restore', {}, 'Restore') }}</button>
               </div>
@@ -2759,6 +2823,7 @@ function clearFilters(): void {
         <!-- Hard error (no data) -->
         <div
           v-else-if="isError && displayModels.length === 0"
+          v-show="!excludedMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           role="alert"
         >
@@ -2784,6 +2849,7 @@ function clearFilters(): void {
         <!-- Empty state -->
         <div
           v-else-if="displayModels.length === 0"
+          v-show="!excludedMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           data-testid="library-empty"
         >
@@ -2836,7 +2902,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode" class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
+          <section v-show="!excludedMode" class="library-grid mt-[18px] transition-opacity duration-200" :class="{ 'opacity-60': listQuery.isPlaceholderData.value }" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -2952,6 +3018,7 @@ function clearFilters(): void {
       :count="moveState.filePaths.length"
       :busy="moveState.busy"
       :create-busy="moveState.createBusy"
+      :create-error="moveState.createError"
       :roots="moveRoots"
       :tree="moveTree"
       :default-root="defaultMoveRoot"
@@ -3042,7 +3109,7 @@ function clearFilters(): void {
         v-if="footerChoice.open"
         class="fixed inset-0 z-[110] grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]"
         data-testid="example-access-overlay"
-        @pointerdown.self="footerChoice.open = false"
+        @pointerdown.self="!footerChoice.busy && (footerChoice.open = false)"
       >
         <div
           class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
@@ -3163,6 +3230,13 @@ function clearFilters(): void {
 </template>
 
 <style scoped>
+.lm-top-load-bar {
+  animation: lm-top-slide 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes lm-top-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
 .library-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

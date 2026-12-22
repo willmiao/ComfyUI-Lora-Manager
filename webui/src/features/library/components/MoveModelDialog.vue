@@ -32,6 +32,7 @@ const props = withDefaults(
     defaultRoot?: string
     useDefaultPathInitial?: boolean
     createBusy?: boolean
+    createError?: string
   }>(),
   {
     count: 1,
@@ -41,6 +42,7 @@ const props = withDefaults(
     defaultRoot: '',
     useDefaultPathInitial: false,
     createBusy: false,
+    createError: '',
   },
 )
 
@@ -54,6 +56,7 @@ const emit = defineEmits<{
 const dialogEl = ref<HTMLElement | null>(null)
 const rootSelectEl = ref<HTMLSelectElement | null>(null)
 const newFolderInputEl = ref<HTMLInputElement | null>(null)
+const pendingNewRel = ref('')
 
 const selectedRoot = ref('')
 const selectedRel = ref('')
@@ -172,10 +175,25 @@ function onCreateFolder(): void {
   const parentRel = cleanRel.value ? `/${cleanRel.value}` : ''
   const absFolderPath = `${base}${parentRel}/${name}`
   newFolderError.value = ''
-  newFolderDraft.value = ''
-  showNewFolder.value = false
+  pendingNewRel.value = cleanRel.value ? `${cleanRel.value}/${name}` : name
   emit('create-folder', absFolderPath)
 }
+
+watch(
+  () => [props.createBusy, props.createError] as const,
+  ([busy, err]) => {
+    if (busy || !pendingNewRel.value) return
+    if (err) {
+      newFolderError.value = err
+      return
+    }
+    selectedRel.value = pendingNewRel.value
+    pendingNewRel.value = ''
+    showNewFolder.value = false
+    newFolderDraft.value = ''
+    newFolderError.value = ''
+  },
+)
 
 function onCancel(): void {
   if (props.busy) return
@@ -395,7 +413,7 @@ onBeforeUnmount(() => {
               >
                 <Folder :size="13" class="shrink-0" aria-hidden="true" />
                 <span class="truncate">{{ entry.node.name }}</span>
-                <span class="ml-auto shrink-0 font-mono text-[10px] text-muted">{{ entry.node.count }}</span>
+                <span v-if="entry.node.count > 0" class="ml-auto shrink-0 font-mono text-[10px] text-muted">{{ entry.node.count }}</span>
               </button>
             </div>
 

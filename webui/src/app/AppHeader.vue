@@ -166,8 +166,9 @@ function focusSearch(): void {
 }
 
 function onGlobalKeydown(event: KeyboardEvent): void {
-  if (!isLibrary.value) return
+  if (!isLibrary.value || event.defaultPrevented) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    if (document.querySelector('[aria-modal="true"], [role="alertdialog"], [data-testid="edit-metadata-drawer"], [data-testid="folder-inline-dialog"]')) return
     event.preventDefault()
     focusSearch()
   }
@@ -288,7 +289,7 @@ function legacyTitle(label: string, fallback: string): string {
         <button
           v-if="queryText"
           type="button"
-          class="grid size-6 flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+          class="ml-auto grid h-6 w-[42px] flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
           aria-label="Clear search"
           @click="clearSearch"
         >
@@ -296,7 +297,7 @@ function legacyTitle(label: string, fallback: string): string {
         </button>
         <kbd
           v-else
-          class="search-kbd flex-none whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1.5 py-0.5 font-mono lm-t-kbd text-subtle"
+          class="search-kbd flex w-[42px] flex-none justify-center whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1.5 py-0.5 font-mono lm-t-kbd text-subtle"
         >Ctrl F</kbd>
 
         <PopoverRoot>
@@ -414,7 +415,7 @@ function legacyTitle(label: string, fallback: string): string {
         </DropdownMenuRoot>
 
         <a
-          :href="legacyHref"
+          :href="'/loras?ui=legacy&open=settings'"
           class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
           :aria-label="t('common.actions.settings', {}, 'Settings')"
           :title="legacyTitle('common.actions.settings', 'Settings')"
@@ -422,7 +423,7 @@ function legacyTitle(label: string, fallback: string): string {
           <Settings :size="17" :stroke-width="1.6" aria-hidden="true" />
         </a>
         <a
-          :href="legacyHref"
+          :href="'/loras?ui=legacy&open=help'"
           class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
           :aria-label="t('common.actions.help', {}, 'Help')"
           :title="legacyTitle('common.actions.help', 'Help')"

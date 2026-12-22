@@ -29,7 +29,7 @@ function hasCounters(task: TaskEntry): boolean {
   <Teleport to="body">
     <div
       v-if="store.items.length"
-      class="pointer-events-none fixed right-5 z-[80] w-[360px] max-w-[calc(100vw-24px)]"
+      class="pointer-events-none fixed right-5 z-[135] w-[360px] max-w-[calc(100vw-24px)]"
       :class="selection.bulkMode ? 'bottom-[78px]' : 'bottom-5'"
       data-testid="task-dock-root"
     >

@@ -3805,7 +3805,8 @@
       "resumeRefresh": "Resume metadata refresh",
       "setBaseModel": "Set base model…",
       "setRating": "Set content rating…",
-      "skipRefresh": "Skip metadata refresh"
+      "skipRefresh": "Skip metadata refresh",
+      "moveCreateFolderFailed": "Could not create folder"
     },
     "card": {
       "previewAlt": "{name} preview",
@@ -4118,7 +4119,8 @@
         "deleteLocal": "Delete local file",
         "unignoreVersion": "Unignore version",
         "ignoreVersion": "Ignore version"
-      }
+      },
+      "stageLoading": "Loading media…"
     },
     "common": {
       "cancel": "Cancel",
@@ -4143,7 +4145,8 @@
       "webui.workflow.sendImageToWorkflow": "Send image to workflow",
       "webui.workflow.sendToWorkflow": "Send to workflow",
       "sendImageToWorkflow": "Send image to workflow",
-      "sendToWorkflow": "Send to workflow"
+      "sendToWorkflow": "Send to workflow",
+      "sendingImage": "Sending…"
     },
     "sidebar": {
       "includeSubfolders": "Include subfolders",

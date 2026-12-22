@@ -1,27 +1,27 @@
 {
-  "_ExampleImportDialog-ICERH4bA.js": {
-    "file": "assets/ExampleImportDialog-ICERH4bA.js",
+  "_ExampleImportDialog-BEltSf7Z.js": {
+    "file": "assets/ExampleImportDialog-BEltSf7Z.js",
     "name": "ExampleImportDialog",
     "imports": [
       "index.html"
     ]
   },
-  "_PopoverContentImpl-vptdShRw.js": {
-    "file": "assets/PopoverContentImpl-vptdShRw.js",
+  "_PopoverContentImpl-DcKbgPIf.js": {
+    "file": "assets/PopoverContentImpl-DcKbgPIf.js",
     "name": "PopoverContentImpl",
     "imports": [
       "index.html"
     ]
   },
-  "_useDownloadController-CbIxuEAX.js": {
-    "file": "assets/useDownloadController-CbIxuEAX.js",
+  "_useDownloadController-CtHng7yA.js": {
+    "file": "assets/useDownloadController-CtHng7yA.js",
     "name": "useDownloadController",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-DR1PoFBr.js",
+    "file": "assets/index-CleBO4Xl.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -32,10 +32,10 @@
       "src/features/download/components/DownloadBatchSummaryDialog.vue",
       "src/features/library/components/AutoOrganizeDialog.vue",
       "src/features/detail/ModelDetailSheet.vue",
-      "_ExampleImportDialog-ICERH4bA.js"
+      "_ExampleImportDialog-BEltSf7Z.js"
     ],
     "css": [
-      "assets/index-MFFthwty.css"
+      "assets/index-Ct9ox7qq.css"
     ],
     "assets": [
       "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
@@ -101,60 +101,60 @@
     "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
   },
   "node_modules/reka-ui/dist/PopoverContentModal.js": {
-    "file": "assets/PopoverContentModal-D-W_Szyz.js",
+    "file": "assets/PopoverContentModal-CO3DyAVm.js",
     "name": "PopoverContentModal",
     "src": "node_modules/reka-ui/dist/PopoverContentModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-vptdShRw.js"
+      "_PopoverContentImpl-DcKbgPIf.js"
     ]
   },
   "node_modules/reka-ui/dist/PopoverContentNonModal.js": {
-    "file": "assets/PopoverContentNonModal-DDyPP0Yk.js",
+    "file": "assets/PopoverContentNonModal-CK_6pzjf.js",
     "name": "PopoverContentNonModal",
     "src": "node_modules/reka-ui/dist/PopoverContentNonModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-vptdShRw.js"
+      "_PopoverContentImpl-DcKbgPIf.js"
     ]
   },
   "src/features/detail/ModelDetailSheet.vue": {
-    "file": "assets/ModelDetailSheet-DpCTqe4O.js",
+    "file": "assets/ModelDetailSheet-BqxadYI4.js",
     "name": "ModelDetailSheet",
     "src": "src/features/detail/ModelDetailSheet.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_ExampleImportDialog-ICERH4bA.js"
+      "_ExampleImportDialog-BEltSf7Z.js"
     ],
     "css": [
-      "assets/ModelDetailSheet-Drmo1YRP.css"
+      "assets/ModelDetailSheet-BAVPI0EX.css"
     ]
   },
   "src/features/download/components/DownloadBatchSummaryDialog.vue": {
-    "file": "assets/DownloadBatchSummaryDialog-DApzlW6B.js",
+    "file": "assets/DownloadBatchSummaryDialog-oPJ4uX-M.js",
     "name": "DownloadBatchSummaryDialog",
     "src": "src/features/download/components/DownloadBatchSummaryDialog.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_useDownloadController-CbIxuEAX.js"
+      "_useDownloadController-CtHng7yA.js"
     ]
   },
   "src/features/download/components/DownloadWizard.vue": {
-    "file": "assets/DownloadWizard-BsoLDeMK.js",
+    "file": "assets/DownloadWizard-3YiIPz7P.js",
     "name": "DownloadWizard",
     "src": "src/features/download/components/DownloadWizard.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_useDownloadController-CbIxuEAX.js"
+      "_useDownloadController-CtHng7yA.js"
     ]
   },
   "src/features/library/components/AutoOrganizeDialog.vue": {
-    "file": "assets/AutoOrganizeDialog-ZKhKmdhQ.js",
+    "file": "assets/AutoOrganizeDialog-NCDb2k5V.js",
     "name": "AutoOrganizeDialog",
     "src": "src/features/library/components/AutoOrganizeDialog.vue",
     "isDynamicEntry": true,

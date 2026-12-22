@@ -139,7 +139,7 @@ function fire(action: BulkActionKey): void {
   >
     <div class="lm-bulk-count" aria-live="polite" aria-atomic="true" data-testid="bulk-count">
       <span class="lm-bulk-dot" aria-hidden="true" />
-      <span class="lm-bulk-count-text">{{ countLabel }}</span>
+      <span class="lm-bulk-count-text tabular-nums inline-block min-w-[7.5ch]">{{ countLabel }}</span>
     </div>
 
     <span class="lm-bulk-divider" aria-hidden="true" />

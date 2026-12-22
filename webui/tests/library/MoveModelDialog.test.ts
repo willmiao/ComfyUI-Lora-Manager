@@ -165,7 +165,27 @@ describe('MoveModelDialog', () => {
     await settle()
 
     expect(wrapper.emitted('create-folder')).toEqual([['/data/loras/anime/style/watercolor']])
-    expect(document.body.querySelector('[data-testid="move-new-folder-input"]')).toBeNull()
+    // Draft and inline box stay open while create request is in flight.
+    expect(document.body.querySelector('[data-testid="move-new-folder-input"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="move-new-folder-input"]')).toBeTruthy()
+    const draftInput = document.querySelector<HTMLInputElement>('[data-testid="move-new-folder-input"]')!
+    expect(draftInput.value.trim()).toBe('watercolor')
+
+    // Failure keeps draft and surfaces inline error.
+    await wrapper.setProps({ createBusy: true })
+    await settle()
+    await wrapper.setProps({ createBusy: false, createError: 'Permission denied' })
+    await settle()
+    expect(document.querySelector('[data-testid="move-new-folder-error"]')?.textContent).toContain('Permission denied')
+    expect(document.querySelector<HTMLInputElement>('[data-testid="move-new-folder-input"]')?.value.trim()).toBe('watercolor')
+
+    // Successful retry auto-selects the new folder path and closes inline input.
+    await wrapper.setProps({ createError: '', createBusy: true })
+    await settle()
+    await wrapper.setProps({ createBusy: false })
+    await settle()
+    expect(document.querySelector('[data-testid="move-new-folder-input"]')).toBeNull()
+    expect(document.querySelector('[data-testid="move-target-preview"]')?.textContent).toContain('anime/style/watercolor')
     expect(document.body.querySelector('[data-testid="move-model-dialog"]')).not.toBeNull()
   })
 

@@ -10,6 +10,7 @@ import {
   type DownloadRoutingDecision,
 } from '@/api/lora'
 import {
+  insertPastedUrls,
   buildCivitaiDownloadBody,
   buildExternalDownloadBody,
   defaultFileForVersion,
@@ -28,6 +29,7 @@ import { batchSummaryState, downloadWizardState, type DownloadJobSpec } from '@/
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { formatFileSize } from '@/lib/format'
 import { t } from '@/i18n'
+
 
 type StepKey = 'urls' | 'review' | 'files' | 'destination' | 'confirm'
 
@@ -49,11 +51,13 @@ const urlText = ref('')
 const urlErrors = ref<Array<{ line: string; error: string }>>([])
 const destination = reactive({ useDefaultPath: false, rootPath: '', subfolder: '' })
 const roots = ref<string[]>([])
+const rootTouched = ref(false)
 const routing = ref<DownloadRoutingDecision | null>(null)
 const step = ref<StepKey>('urls')
 const reviewItems = ref<ReviewItem[]>([])
 
 let loadGeneration = 0
+let wizardNavEpoch = 0
 
 const stepLabels = computed(() => [
   { key: 'urls' as StepKey, testId: 'dl-step-url', label: t('webui.download.wizard.stepUrl', {}, 'URL') },
@@ -86,6 +90,7 @@ function selectVersion(item: ReviewItem, version: WizardVersion): void {
   item.selectedVersionId = version.id
   item.selectedFile = defaultFileForVersion(version)
   if (item.error.startsWith('Linked file') || item.error.startsWith('File ')) item.error = ''
+  item.parsed.fileId = null
 }
 
 function toggleItemEnabled(item: ReviewItem, event: Event): void {
@@ -164,6 +169,7 @@ const finalJobs = computed<DownloadJobSpec[]>(() => {
         key: `${item.key}:${version.id}`,
         label: `${item.title} — ${version.name || String(version.id)}`,
         endpoint: 'civitai' as const,
+        earlyAccessUrl: `https://civitai.com/models/${item.parsed.modelId || ''}?modelVersionId=${version.id}`,
         body: buildCivitaiDownloadBody({
           modelId: item.parsed.modelId,
           modelVersionId: version.id,
@@ -261,8 +267,14 @@ function handleUrlsNext(): void {
     selectedExternalFilename: '',
   }))
   step.value = 'review'
+  const navEpoch = wizardNavEpoch
   const pendingAdvance = downloadWizardState.autoAdvance
   void loadReviewItems().then(() => {
+    if (navEpoch !== wizardNavEpoch || !downloadWizardState.open || step.value !== 'review') return
+    if (pendingAdvance === 'review') {
+      downloadWizardState.autoAdvance = ''
+      return
+    }
     if (pendingAdvance !== 'files') return
     downloadWizardState.autoAdvance = ''
     if (!activeSelectedItems.value.length) return
@@ -274,18 +286,6 @@ function handleUrlsNext(): void {
   })
 }
 
-watch(
-  () => downloadWizardState.open,
-  (isOpen) => {
-    if (!isOpen) {
-      downloadWizardState.autoAdvance = ''
-      return
-    }
-    if (downloadWizardState.autoAdvance) {
-      void nextTick(() => handleUrlsNext())
-    }
-  },
-)
 
 async function prepareDestination(): Promise<void> {
   const firstCivitai = activeSelectedItems.value.find((it) => it.parsed.family === 'civitai')
@@ -309,6 +309,7 @@ async function prepareDestination(): Promise<void> {
   } catch {
     routing.value = null
   }
+  if (rootTouched.value) return
   if (routing.value?.resolved_root) {
     destination.rootPath = routing.value.resolved_root
   } else if (!destination.rootPath) {
@@ -335,6 +336,7 @@ function handleNext(): void {
 }
 
 function handleBack(): void {
+  wizardNavEpoch++
   if (step.value === 'review') step.value = 'urls'
   else if (step.value === 'files') step.value = 'review'
   else if (step.value === 'destination') step.value = showFileStep.value ? 'files' : 'review'
@@ -363,6 +365,7 @@ function resetWizard(): void {
   destination.rootPath = ''
   destination.subfolder = downloadWizardState.initialFolder || ''
   step.value = 'urls'
+  rootTouched.value = false
   fetchLoraRoots()
     .then((r) => {
       roots.value = r.roots || []
@@ -371,22 +374,86 @@ function resetWizard(): void {
     .catch(() => {})
 }
 
+const urlTextareaEl = ref<HTMLTextAreaElement | null>(null)
+
+function focusUrlTextarea(): void {
+  void nextTick(() => {
+    if (!downloadWizardState.open || step.value !== 'urls') return
+    const el = urlTextareaEl.value
+    if (el) {
+      el.focus({ preventScroll: true })
+      const end = el.value.length
+      try { el.setSelectionRange(end, end) } catch { /* ignore selection errors */ }
+    }
+  })
+}
+
+function startWizardFlow(): void {
+  resetWizard()
+  if (downloadWizardState.autoAdvance) {
+    void nextTick(() => handleUrlsNext())
+  } else {
+    focusUrlTextarea()
+  }
+}
+
 watch(
   () => downloadWizardState.open,
   (isOpen, wasOpen) => {
-    if (isOpen && !wasOpen) resetWizard()
+    if (isOpen && !wasOpen) startWizardFlow()
+    if (!isOpen) downloadWizardState.autoAdvance = ''
   },
 )
 
+watch(step, (next) => {
+  if (next === 'urls') focusUrlTextarea()
+})
+
+function onUrlPaste(event: ClipboardEvent): void {
+  const pasted = event.clipboardData?.getData('text') || ''
+  if (!pasted.trim()) return
+  const el = urlTextareaEl.value
+  const start = el ? el.selectionStart : urlText.value.length
+  const end = el ? el.selectionEnd : urlText.value.length
+  const next = insertPastedUrls(urlText.value, start, end, pasted)
+  event.preventDefault()
+  urlText.value = next.value
+  urlErrors.value = []
+  if (el) {
+    el.value = next.value
+    el.setSelectionRange(next.caret, next.caret)
+  }
+  void nextTick(() => {
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(next.caret, next.caret)
+  })
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && downloadWizardState.open) {
-    event.stopPropagation()
+  if (!downloadWizardState.open) return
+  if (event.key === 'Escape') {
+    if (event.defaultPrevented) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
     downloadWizardState.close()
+    return
+  }
+  if (event.key === 'Tab') {
+    const root = document.querySelector<HTMLElement>('[data-testid="download-wizard"]')
+    if (!root) return
+    const focusables = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]'))
+    if (!focusables.length) return
+    const first = focusables[0]!
+    const last = focusables[focusables.length - 1]!
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || !root.contains(active))) { event.preventDefault(); last.focus() }
+    else if (!event.shiftKey && (active === last || !root.contains(active))) { event.preventDefault(); first.focus() }
   }
 }
 
 onMounted(() => {
-  if (downloadWizardState.open) resetWizard()
+  if (downloadWizardState.open) startWizardFlow()
   window.addEventListener('keydown', onKeydown, true)
 })
 
@@ -442,8 +509,10 @@ onBeforeUnmount(() => {
           <!-- Step 1: URLs -->
           <div v-if="step === 'urls'" class="space-y-3">
             <textarea
+              ref="urlTextareaEl"
               v-model="urlText"
               data-testid="dl-url-textarea"
+              @paste="onUrlPaste"
               rows="5"
               :placeholder="t('webui.download.wizard.urlPlaceholder', {}, 'https://civitai.com/models/… (one or more URLs)')"
               class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent-border"
@@ -593,6 +662,7 @@ onBeforeUnmount(() => {
               <select
                 id="dl-root-select"
                 v-model="destination.rootPath"
+                @change="rootTouched = true"
                 data-testid="dl-root-select"
                 :disabled="destination.useDefaultPath"
                 class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink disabled:opacity-60"

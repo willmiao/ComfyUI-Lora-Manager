@@ -378,7 +378,7 @@ async function deletePreset(name: string): Promise<void> {
 // Escape handling
 function onWindowKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented) return
-  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+  if (document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return
   if (presetInputOpen.value) {
     closePresetInput()
     return

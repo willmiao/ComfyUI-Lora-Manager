@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Plus, X } from '@lucide/vue'
 import { t } from '@/i18n'
 import {
@@ -117,6 +117,10 @@ watch(
     triggerInput.value = ''
     if (isOpen && props.initial) {
       draft.value = cloneState(props.initial)
+      void nextTick(() => {
+        const el = document.querySelector<HTMLInputElement>('[data-testid="meta-input-model-name"]')
+        el?.focus()
+      })
     }
   },
   { immediate: true },
@@ -218,7 +222,7 @@ function cancelRename(): void {
 function confirmRename(): void {
   if (!canConfirmRename.value) return
   const stem = stripModelExtension(renameDraft.value.trim())
-  renameOpen.value = false
+  renameDraft.value = stem
   emit('rename', stem)
 }
 
@@ -228,14 +232,15 @@ function onSave(): void {
 }
 
 function onClose(): void {
-  if (props.busy) return
+  if (props.busy || props.renameBusy) return
   emit('close')
 }
 
 function onWindowKeydown(event: KeyboardEvent): void {
-  if (!props.open || event.key !== 'Escape') return
+  if (!props.open || event.key !== 'Escape' || event.defaultPrevented) return
+  if (document.querySelector('[role="dialog"][aria-modal="true"]:not(.lm-detail-dialog), [role="alertdialog"]')) return
   event.preventDefault()
-  event.stopPropagation()
+  event.stopImmediatePropagation()
   if (renameOpen.value) {
     cancelRename()
     return
@@ -817,7 +822,7 @@ onBeforeUnmount(() => {
           data-testid="meta-drawer-cancel"
           :disabled="busy"
           class="rounded-lg border border-line-strong px-3.5 py-2 lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          @click="emit('close')"
+          @click="onClose"
         >
           {{ t('webui.common.cancel', {}, 'Cancel') }}
         </button>

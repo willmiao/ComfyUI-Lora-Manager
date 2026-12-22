@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { X } from '@lucide/vue'
-import { batchSummaryState, type BatchDownloadResultItem } from '@/features/download/downloadUiState'
+import { batchSummaryState, type BatchDownloadResultItem, type DownloadJobSpec } from '@/features/download/downloadUiState'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { t } from '@/i18n'
 
@@ -25,6 +25,18 @@ function onKeydown(event: KeyboardEvent): void {
     event.stopPropagation()
     batchSummaryState.close()
   }
+  if (event.key === 'Tab' && batchSummaryState.open) {
+    const root = document.querySelector<HTMLElement>('[data-testid="download-batch-summary"]')
+    const focusables = root ? Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]')) : []
+    if (!focusables.length) return
+    event.preventDefault()
+    const first = focusables[0]!
+    const last = focusables[focusables.length - 1]!
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || !root!.contains(active))) last.focus()
+    else if (!event.shiftKey && (active === last || !root!.contains(active))) first.focus()
+    else focusables[(focusables.indexOf(active as HTMLElement) + (event.shiftKey ? -1 : 1) + focusables.length) % focusables.length]?.focus()
+  }
 }
 
 onMounted(() => {
@@ -34,6 +46,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
 })
+function eaLinkHref(r: { retryJob: DownloadJobSpec }): string {
+  if (r.retryJob.earlyAccessUrl) return r.retryJob.earlyAccessUrl
+  const mid = r.retryJob.body?.model_id
+  const vid = r.retryJob.body?.model_version_id
+  if (mid) return `https://civitai.com/models/${mid}${vid ? `?modelVersionId=${vid}` : ''}`
+  return 'https://civitai.com'
+}
+
 </script>
 
 <template>
@@ -92,7 +112,7 @@ onBeforeUnmount(() => {
               <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">{{ r.error }}</p>
               <a
                 v-if="r.earlyAccess"
-                :href="r.retryJob.earlyAccessUrl || 'https://civitai.com'"
+                :href="eaLinkHref(r)"
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="dl-summary-ea-link"

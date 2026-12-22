@@ -131,7 +131,7 @@ describe('TaskDock', () => {
     const root = q('task-dock-root')
     expect(root.className).toContain('bottom-5')
     expect(root.className).toContain('right-5')
-    expect(root.className).toContain('z-[80]')
+    expect(root.className).toContain('z-[135]')
 
     selection.bulkMode = true
     await settle()

@@ -195,7 +195,7 @@ describe('EditMetadataDrawer', () => {
     expect(remaining).toHaveLength(1)
   })
 
-  it('validates inline rename stem and emits extension-less stem then hides rename input', async () => {
+  it('validates inline rename stem and keeps draft/box while pending until parent closes on success', async () => {
     const wrapper = mountDrawer()
     await wrapper.get('[data-testid="meta-open-rename"]').trigger('click')
     expect(queryTestId('meta-rename-box')).not.toBeNull()
@@ -211,7 +211,17 @@ describe('EditMetadataDrawer', () => {
 
     await wrapper.get('[data-testid="meta-rename-confirm"]').trigger('click')
     expect(wrapper.emitted('rename')).toEqual([['new_lora_name']])
-    expect(queryTestId('meta-rename-box')).toBeNull()
+    // Box stays open while rename request is in flight so failure keeps the draft.
+    expect(queryTestId('meta-rename-box')).not.toBeNull()
+    expect(byTestId<HTMLInputElement>('meta-rename-input').value).toBe('new_lora_name')
+    await wrapper.setProps({ renameBusy: true })
+    await settle()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await wrapper.setProps({ renameBusy: false, open: false })
+    await settle()
+    expect(queryTestId('edit-metadata-drawer')).toBeNull()
     // draft.fileName unchanged until parent updates props
     expect(wrapper.emitted('save')).toBeUndefined()
   })

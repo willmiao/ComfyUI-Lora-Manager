@@ -92,7 +92,7 @@ function removeTag(tag: string): void {
 
 function draftTokens(value: string): string[] {
   return value
-    .split(',')
+    .split(/[,;\n\t]+/)
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean)
 }
@@ -151,7 +151,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
   if (event.key === 'Escape') {
     event.preventDefault()
-    event.stopPropagation()
+    event.stopImmediatePropagation()
     if (!props.busy) emit('close')
     return
   }

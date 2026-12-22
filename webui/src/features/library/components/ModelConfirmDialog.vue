@@ -141,7 +141,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
   if (event.key === 'Escape') {
     event.preventDefault()
-    event.stopPropagation()
+    event.stopImmediatePropagation()
     if (!props.busy) emit('cancel')
     return
   }

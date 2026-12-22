@@ -11,12 +11,22 @@ import { applyTemporaryModelLaunch } from './utils/temporaryModelLaunch.js';
 const INITIAL_OPEN_PARAM = new URLSearchParams(window.location.search).get('open');
 
 async function openRequestedDuplicatesIfAny() {
-    if (INITIAL_OPEN_PARAM !== 'duplicates') return;
+    if (!INITIAL_OPEN_PARAM || !['duplicates', 'settings', 'help', 'doctor'].includes(INITIAL_OPEN_PARAM)) return;
     try {
-        if (window.modelDuplicatesManager?.findDuplicates) {
-            await window.modelDuplicatesManager.findDuplicates();
-        } else {
-            document.getElementById('findDuplicatesBtn')?.click();
+        if (INITIAL_OPEN_PARAM === 'duplicates') {
+            if (window.modelDuplicatesManager?.findDuplicates) {
+                await window.modelDuplicatesManager.findDuplicates();
+            } else {
+                document.getElementById('findDuplicatesBtn')?.click();
+            }
+        } else if (INITIAL_OPEN_PARAM === 'settings') {
+            window.modalManager?.showModal('settingsModal');
+        } else if (INITIAL_OPEN_PARAM === 'help') {
+            if (window.modalManager?.showModal) window.modalManager.showModal('helpModal');
+            else window.modalManager?.toggleModal('helpModal');
+        } else if (INITIAL_OPEN_PARAM === 'doctor') {
+            window.modalManager?.showModal('doctorModal');
+            setTimeout(() => document.getElementById('doctorRefreshBtn')?.click(), 80);
         }
     } finally {
         try {

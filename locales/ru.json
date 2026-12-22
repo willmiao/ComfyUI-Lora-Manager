@@ -3805,7 +3805,8 @@
             "resumeRefresh": "[TODO: Translate] Resume metadata refresh",
             "setBaseModel": "[TODO: Translate] Set base model…",
             "setRating": "[TODO: Translate] Set content rating…",
-            "skipRefresh": "[TODO: Translate] Skip metadata refresh"
+            "skipRefresh": "[TODO: Translate] Skip metadata refresh",
+            "moveCreateFolderFailed": "[TODO: Translate] Could not create folder"
         },
         "card": {
             "previewAlt": "[TODO: Translate] {name} preview",
@@ -4118,7 +4119,8 @@
                 "deleteLocal": "[TODO: Translate] Delete local file",
                 "unignoreVersion": "[TODO: Translate] Unignore version",
                 "ignoreVersion": "[TODO: Translate] Ignore version"
-            }
+            },
+            "stageLoading": "[TODO: Translate] Loading media…"
         },
         "common": {
             "cancel": "[TODO: Translate] Cancel",
@@ -4143,7 +4145,8 @@
             "webui.workflow.sendImageToWorkflow": "[TODO: Translate] Send image to workflow",
             "webui.workflow.sendToWorkflow": "[TODO: Translate] Send to workflow",
             "sendImageToWorkflow": "[TODO: Translate] Send image to workflow",
-            "sendToWorkflow": "[TODO: Translate] Send to workflow"
+            "sendToWorkflow": "[TODO: Translate] Send to workflow",
+            "sendingImage": "[TODO: Translate] Sending…"
         },
         "sidebar": {
             "includeSubfolders": "[TODO: Translate] Include subfolders",

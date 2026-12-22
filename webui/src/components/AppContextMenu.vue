@@ -46,6 +46,7 @@ const parentButtonEl = ref<HTMLElement | null>(null)
 const flyoutPosition = ref<{ left: number; top: number }>({ left: 8, top: 8 })
 
 let returnFocus: HTMLElement | null = null
+let actionChosen = false
 
 const activeParent = computed(
   () => props.items.find((item) => item.id === openParentId.value) ?? null,
@@ -163,6 +164,7 @@ function toggleSubmenu(item: ContextMenuActionItem, button: HTMLElement): void {
 
 function chooseLeaf(item: ContextMenuActionItem): void {
   if (item.disabled || hasChildren(item)) return
+  actionChosen = true
   emit('select', item.id)
   emit('close')
 }
@@ -290,6 +292,7 @@ watch(
   (open, wasOpen) => {
     if (open) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      actionChosen = false
       openParentId.value = null
       parentButtonEl.value = null
       measuredHeight.value = 0
@@ -304,8 +307,10 @@ watch(
       measuredHeight.value = 0
       const target = returnFocus
       returnFocus = null
+      const restoreTarget = actionChosen ? null : target
+      actionChosen = false
       void nextTick(() => {
-        if (target?.isConnected) target.focus({ preventScroll: true })
+        if (restoreTarget?.isConnected) restoreTarget.focus({ preventScroll: true })
       })
     }
   },
@@ -336,7 +341,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[84]"
+      class="fixed inset-0 z-[149]"
       data-testid="context-menu-backdrop"
       @pointerdown="onBackdropPointerDown"
       @contextmenu="onBackdropContextMenu"
@@ -345,7 +350,7 @@ onBeforeUnmount(() => {
         ref="menuEl"
         role="menu"
         :aria-label="title || t('webui.menu.title', {}, 'Context menu')"
-        class="fixed z-[85] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        class="fixed z-[150] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         :data-testid="menuTestId || 'context-menu'"
         @pointerdown.stop
@@ -430,7 +435,7 @@ onBeforeUnmount(() => {
         ref="flyoutEl"
         role="menu"
         :aria-label="activeParent.label"
-        class="fixed z-[87] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        class="fixed z-[151] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="flyoutStyle"
         data-testid="context-menu-flyout"
         @pointerdown.stop

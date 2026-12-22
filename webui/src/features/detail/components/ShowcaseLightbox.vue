@@ -22,8 +22,9 @@ const props = withDefaults(
     items: LightboxItem[]
     activeKey: string
     canSendToWorkflow?: boolean
+    sendImageBusy?: boolean
   }>(),
-  { canSendToWorkflow: false },
+  { canSendToWorkflow: false, sendImageBusy: false },
 )
 
 const emit = defineEmits<{
@@ -88,6 +89,10 @@ function onKeydown(event: KeyboardEvent): void {
     event.stopPropagation()
     emit('close')
     return
+  }
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    const tEl = event.target as HTMLElement | null
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || tEl?.tagName === 'VIDEO') return
   }
   if (event.key === 'ArrowLeft') {
     event.preventDefault()
@@ -179,10 +184,11 @@ onBeforeUnmount(() => {
             class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 lm-t-micro text-white/85 transition-colors hover:bg-white/10"
             :title="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
             data-testid="lightbox-send-image"
+            :disabled="sendImageBusy"
             @click.stop="emit('send-image', activeItem.key)"
           >
             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
-            <span class="hidden sm:inline">{{ t('webui.workflow.sendToWorkflow', {}, 'Send to workflow') }}</span>
+            <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}, 'Sending…') : t('webui.workflow.sendToWorkflow', {}, 'Send to workflow') }}</span>
           </button>
           <a
             v-if="activeItem?.originalHref"
@@ -214,11 +220,12 @@ onBeforeUnmount(() => {
         @pointerdown="onBackdropPointerDown"
       >
         <video
-          v-if="activeItem && activeItem.isVideo && !activeItem.blurred"
+          v-if="activeItem && activeItem.isVideo"
           :key="activeItem.videoSrc"
           :src="activeItem.videoSrc"
           :aria-label="activeItem.alt"
           class="max-h-full max-w-full object-contain"
+          :class="{ 'lm-lightbox-img-blurred': activeItem.blurred }"
           controls
           loop
           muted

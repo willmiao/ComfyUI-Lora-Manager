@@ -335,3 +335,33 @@ export function buildExternalDownloadBody(opts: {
   }
   return body
 }
+
+/** Split pasted blob into trimmed URLs, one per line (classic consecutive-paste ergonomics). */
+export function formatPastedUrlsChunk(text: string): string {
+  return (text || '')
+    .split(/\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** Insert pasted URL(s) at caret, terminating with newline so caret lands on the next line. */
+export function insertPastedUrls(
+  currentValue: string,
+  selectionStart: number,
+  selectionEnd: number,
+  pastedText: string,
+): { value: string; caret: number } {
+  const chunk = formatPastedUrlsChunk(pastedText)
+  if (!chunk) return { value: currentValue, caret: selectionStart }
+  const rawStart = Math.max(0, Math.min(selectionStart, currentValue.length))
+  const rawEnd = Math.max(rawStart, Math.min(selectionEnd, currentValue.length))
+  const before = currentValue.slice(0, rawStart)
+  const after = currentValue.slice(rawEnd)
+  const prefix = before && !before.endsWith('\n') ? before + '\n' : before
+  const insertBlock = chunk + '\n'
+  return {
+    value: prefix + insertBlock + after.replace(/^\n/, ''),
+    caret: prefix.length + insertBlock.length,
+  }
+}

@@ -85,7 +85,7 @@ import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopov
 import { editorStateFromDetail } from './editMetadata'
 import RichVersionsPanel from './components/RichVersionsPanel.vue'
 import type { UpdateVersionItem } from '@/api/lora'
-import { downloadWizardState } from '@/features/download/downloadUiState'
+import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
 import type { LinkInputResult } from './linkSource'
 import {
   addNodeClassExclusion,
@@ -162,7 +162,7 @@ const emit = defineEmits<{
   prev: []
   next: []
   'path-changed': [newFilePath: string]
-  'view-local-versions': []
+  'view-local-versions': [payload: { modelId: number; label: string; baseModel: string }]
 }>()
 
 const toast = useToastStore()
@@ -665,8 +665,20 @@ const childOverlayOpen = computed(
     lightboxOpen.value ||
     editDrawerOpen.value ||
     linkDialog.open ||
-    imageSendSelector.open,
+    imageSendSelector.open ||
+    downloadWizardState.open ||
+    batchSummaryState.open,
 )
+
+function hasExternalModalOpen(): boolean {
+  const sheet = sheetEl.value
+  if (!sheet) return false
+  const nodes = document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
+  for (const el of nodes) {
+    if (!(sheet.contains(el) || el.contains(sheet))) return true
+  }
+  return false
+}
 
 function pad2(value: number): string {
   return String(Math.max(0, value)).padStart(2, '0')
@@ -735,6 +747,56 @@ const stageImageSrc = computed(() => {
   if (stageMediaFailed.value) return fallbackSrc
   return runtime.mediaUrl(example.url) || fallbackSrc
 })
+const stageLoading = ref(false)
+let stageLoadTimeout: ReturnType<typeof setTimeout> | null = null
+
+function clearStageLoadingTimer(): void {
+  if (stageLoadTimeout) clearTimeout(stageLoadTimeout)
+  stageLoadTimeout = null
+}
+
+function onStageMediaLoaded(): void {
+  clearStageLoadingTimer()
+  stageLoading.value = false
+}
+
+function prefetchNeighborStages(): void {
+  if (typeof window === 'undefined' || typeof window.Image !== 'function') return
+  const items = showcaseItems.value
+  const idx = activeShowcaseIndex.value
+  for (const offset of [1, -1]) {
+    const item = items[idx + offset]
+    if (!item) continue
+    const raw = item.kind === 'preview' ? previewSrc.value : item.example?.url || ''
+    if (!raw) continue
+    if (item.kind === 'preview' && showHeroVideo.value) continue
+    if (item.example?.isVideo) continue
+    try {
+      const pre = new window.Image()
+      pre.decoding = 'async'
+      pre.src = runtime.mediaUrl(raw)
+    } catch {
+      // Best-effort neighbor prefetch.
+    }
+  }
+}
+
+watch(
+  [activeShowcaseKey, stageImageSrc, stageShowVideo, stageVideoSrc],
+  () => {
+    clearStageLoadingTimer()
+    const hasTarget = stageShowVideo.value ? Boolean(stageVideoSrc.value) : Boolean(stageImageSrc.value)
+    stageLoading.value = hasTarget
+    if (hasTarget) {
+      stageLoadTimeout = setTimeout(() => {
+        stageLoading.value = false
+      }, 15000)
+    }
+  },
+)
+
+watch([showcaseItems, activeShowcaseIndex], prefetchNeighborStages, { immediate: true })
+
 const stageAlt = computed(() => {
   const example = activeExample.value
   if (example) return exampleAltFor(example)
@@ -901,6 +963,7 @@ function revealStage(): void {
 }
 
 function onStageImageError(): void {
+  stageLoading.value = false
   if (activeExample.value) {
     stageMediaFailed.value = true
     return
@@ -1034,6 +1097,7 @@ async function updateExampleRating(example: ModelDetailExample, level: number): 
     return
   }
   ratingBusyKey.value = example.key
+  const capturedFilePath = props.filePath
   try {
     const result = await setExampleNsfwLevel({
       modelHash: modelHash.value,
@@ -1044,7 +1108,7 @@ async function updateExampleRating(example: ModelDetailExample, level: number): 
         : { index: example.civitaiIndex ?? undefined }),
     })
     // Apply the server's updated arrays when present, otherwise patch locally.
-    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', capturedFilePath], (old) => {
       if (!old?.metadata?.civitai) return old
       const civitai = old.metadata.civitai
       return {
@@ -1059,10 +1123,12 @@ async function updateExampleRating(example: ModelDetailExample, level: number): 
         },
       }
     })
-    if (!result.regular_images && !result.custom_images) patchExampleLevel(example, level)
+    if (props.filePath === capturedFilePath && !result.regular_images && !result.custom_images) patchExampleLevel(example, level)
+    if (props.filePath === capturedFilePath) {
     const nextRevealed = new Set(revealedExamples.value)
     nextRevealed.delete(example.key)
     revealedExamples.value = nextRevealed
+    }
     toast.success(
       t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`),
     )
@@ -1105,7 +1171,7 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
     if (result.preview_url) {
       const previewUrl = result.preview_url
       const previewNsfwLevel = result.preview_nsfw_level ?? example.nsfwLevel
-      queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+      queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', modelPath], (old) => {
         if (!old?.metadata) return old
         return {
           ...old,
@@ -1120,10 +1186,12 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
     }
     // Keep the user on the example they just promoted; its button becomes
     // `Current preview` and its PREVIEW badge updates in place.
+    if (props.filePath === modelPath) {
     previewSourceOverrideKey.value = example.key
     previewFailed.value = false
     stageMediaFailed.value = false
     heroRevealed.value = false
+    }
     toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
     // The detail cache already holds the new preview URL/level; refresh only
     // the list thumbnails so the sheet never flashes the old preview.
@@ -1268,27 +1336,31 @@ async function confirmDeleteExample(): Promise<void> {
   }
   deleteBusy.value = true
   deleteError.value = null
+  const capturedFilePath = props.filePath
+  const capturedHash = modelHash.value
   try {
-    const result = await deleteExampleImage(modelHash.value, target.customId)
-    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+    const result = await deleteExampleImage(capturedHash, target.customId)
+    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', capturedFilePath], (old) => {
       if (!old?.metadata?.civitai) return old
       const civitai = old.metadata.civitai
       const sourceCustom = result.custom_images ?? (Array.isArray(civitai.customImages) ? civitai.customImages : [])
       const customImages = sourceCustom.filter((image) => image.id !== target.customId)
       return { ...old, metadata: { ...old.metadata, civitai: { ...civitai, customImages } } }
     })
-    queryClient.setQueryData<ExampleImageFile[]>(['lora', 'example-files', modelHash.value], (old) => {
+    queryClient.setQueryData<ExampleImageFile[]>(['lora', 'example-files', capturedHash], (old) => {
       if (!Array.isArray(old)) return old
       return old.filter(
         (file) => file.name !== target.localFileName && !file.name.startsWith(`custom_${target.customId}`),
       )
     })
+    if (props.filePath === capturedFilePath) {
     if (selectedKey.value === target.key) selectedKey.value = 'preview'
     if (effectivePreviewSourceKey.value === target.key) {
       // The preview file itself stays; it just no longer maps to an example.
       previewSourceOverrideKey.value = null
     }
     deleteTargetKey.value = null
+    }
     restoreExampleFocus(target.key)
     toast.success(t('webui.detail.exampleDeleted', {}, 'Example deleted'))
     invalidateShowcaseCaches()
@@ -1603,6 +1675,7 @@ async function onLightboxSendImage(key: string): Promise<void> {
     return
   }
   if (imageSendBusy.value) return
+  imageSendBusy.value = true
   const source = imageSourceForKey(key)
   if (!source) {
     toast.warning(t('uiHelpers.workflow.imageSourceMissing', {}, 'No image source provided'))
@@ -1634,6 +1707,8 @@ async function onLightboxSendImage(key: string): Promise<void> {
     } else {
       toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
     }
+  } finally {
+    imageSendBusy.value = false
   }
 }
 
@@ -1866,12 +1941,12 @@ function onMenuTriggerKeydown(event: KeyboardEvent): void {
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented) return
   if (event.key === 'Tab') {
-    if (childOverlayOpen.value) return
+    if (childOverlayOpen.value || hasExternalModalOpen()) return
     trapSheetTab(event)
     return
   }
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-    if (childOverlayOpen.value || menuOpen.value) return
+    if (childOverlayOpen.value || menuOpen.value || hasExternalModalOpen()) return
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     const target = event.target as HTMLElement | null
     if (
@@ -1916,7 +1991,7 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
   // Child menus/dialogs own Escape and stop propagation; never close the sheet
   // underneath them.
-  if (childOverlayOpen.value) return
+  if (childOverlayOpen.value || hasExternalModalOpen()) return
   // Intercept Escape in the capture phase so the menu closes first and the
   // dialog closes reliably even when the event does not bubble to window.
   if (menuOpen.value) {
@@ -1959,7 +2034,7 @@ watch(menuOpen, (isOpen) => {
  */
 function onWindowKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented || event.key !== 'Escape') return
-  if (childOverlayOpen.value) return
+  if (childOverlayOpen.value || hasExternalModalOpen()) return
   event.preventDefault()
   event.stopPropagation()
   if (menuOpen.value) {
@@ -1974,6 +2049,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearStageLoadingTimer()
   unbindOutsideListeners()
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('keydown', onWindowKeydown, true)
@@ -2107,12 +2183,14 @@ function onMenuOpenClassic(): void {
                   :preload="autoplayVideo ? 'auto' : 'metadata'"
                   :aria-label="stageAlt"
                   data-testid="detail-hero-video"
+                  @loadeddata="onStageMediaLoaded"
+                  @canplay="onStageMediaLoaded"
                   @error="onStageImageError"
                 />
                 <img
                   v-else
-                  class="lm-detail-media cursor-zoom-in"
-                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive }]"
+                  class="lm-detail-media cursor-zoom-in transition-opacity duration-200"
+                  :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive, 'opacity-60': stageLoading }]"
                   :src="stageImageSrc"
                   :alt="stageAlt"
                   :style="stageBlurStyle"
@@ -2122,9 +2200,28 @@ function onMenuOpenClassic(): void {
                   decoding="async"
                   draggable="false"
                   data-testid="detail-hero-image"
+                  @load="onStageMediaLoaded"
                   @error="onStageImageError"
                   @click="openLightbox"
                 />
+
+                <div
+                  v-if="stageLoading"
+                  class="lm-stage-loading-fade pointer-events-none absolute inset-0 z-10"
+                  data-testid="detail-stage-loading"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <div class="absolute inset-x-0 top-0 h-[3px] overflow-hidden bg-accent/15">
+                    <div class="lm-stage-load-bar h-full w-1/3 bg-accent" />
+                  </div>
+                  <div class="flex h-full w-full items-center justify-center">
+                    <div class="flex items-center gap-2 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3.5 py-2 lm-t-micro font-medium text-[var(--lm-on-art)] shadow-lg backdrop-blur-md">
+                      <LoaderCircle :size="14" :stroke-width="2" class="animate-spin text-accent" aria-hidden="true" />
+                      <span>{{ t('webui.detail.stageLoading', {}, 'Loading media…') }}</span>
+                    </div>
+                  </div>
+                </div>
 
                 <div
                   class="pointer-events-none absolute left-2.5 top-2.5 z-20 inline-flex max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
@@ -3548,7 +3645,7 @@ function onMenuOpenClassic(): void {
                   :current-version-id="detail?.versionId ?? null"
                   :base-model="detail?.baseModel || ''"
                   @download-version="onRichVersionDownload"
-                  @view-local-versions="emit('view-local-versions')"
+                  @view-local-versions="emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: detail?.baseModel || '' })"
                   @deleted-local="onRichVersionDeleted"
                 />
               </div>
@@ -3608,7 +3705,8 @@ function onMenuOpenClassic(): void {
     :open="lightboxOpen"
     :items="lightboxItems"
     :active-key="lightboxKey"
-    :can-send-to-workflow="!props.settings.standalone_mode && !ui.settings.standalone_mode && !imageSendBusy"
+    :can-send-to-workflow="!props.settings.standalone_mode && !ui.settings.standalone_mode"
+    :send-image-busy="imageSendBusy"
     @close="lightboxOpen = false"
     @select="onLightboxSelect"
     @reveal="revealByKey"
@@ -3639,6 +3737,20 @@ function onMenuOpenClassic(): void {
 </template>
 
 <style scoped>
+.lm-stage-loading-fade {
+  animation: lm-stage-fade-in 160ms ease 90ms both;
+}
+.lm-stage-load-bar {
+  animation: lm-stage-slide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes lm-stage-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lm-stage-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
 .lm-detail-showcase {
   background:
     radial-gradient(520px 420px at 38% 28%, var(--lm-glow-strong), transparent 72%),

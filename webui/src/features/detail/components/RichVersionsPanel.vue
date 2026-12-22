@@ -14,6 +14,7 @@ import {
 import { filterRichVersions, richVersionBadges } from '@/features/library/updateChecks'
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
 import { useToastStore } from '@/stores/toasts'
+import { batchSummaryState } from '@/features/download/downloadUiState'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -185,6 +186,10 @@ async function confirmDelete(): Promise<void> {
     deleteBusy.value = false
   }
 }
+
+watch(() => batchSummaryState.summary, (s) => {
+  if (s) void load(false)
+})
 </script>
 
 <template>

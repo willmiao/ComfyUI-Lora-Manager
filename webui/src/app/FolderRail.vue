@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronDown,
@@ -202,6 +202,38 @@ const folderInline = reactive({
   error: '',
 })
 
+function onFolderInlineKeydown(event: KeyboardEvent): void {
+  if (!folderInline.open || event.defaultPrevented) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!folderInline.busy) folderInline.open = false
+    return
+  }
+  if (event.key === 'Tab') {
+    const root = document.querySelector<HTMLElement>('[data-testid="folder-inline-dialog"]')
+    if (!root) return
+    const focusables = Array.from(root.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled])'))
+    if (!focusables.length) return
+    event.preventDefault()
+    const active = document.activeElement as HTMLElement
+    let idx = focusables.indexOf(active)
+    idx = idx < 0 ? 0 : (idx + (event.shiftKey ? -1 : 1) + focusables.length) % focusables.length
+    focusables[idx]?.focus()
+  }
+}
+watch(() => folderInline.open, (open) => {
+  if (!open) return
+  nextTick(() => {
+    const el = document.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')
+    el?.focus()
+    el?.select()
+  })
+})
+onMounted(() => window.addEventListener('keydown', onFolderInlineKeydown, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onFolderInlineKeydown, true))
+
+
 function openNewFolderInline(parentRel: string): void {
   closeFolderMenu()
   Object.assign(folderInline, { open: true, mode: 'new-sub', parentRel, oldRel: '', value: '', busy: false, error: '' })
@@ -379,7 +411,7 @@ const statusLabel = computed(() => {
   return t('sidebar.libraryStatus.ready', {}, 'Library ready')
 })
 
-const statusHref = computed(() => runtime.legacyUrl('/loras'))
+const statusHref = computed(() => runtime.legacyUrl('/loras?open=doctor'))
 const formatCountLocalized = (value: number) => formatCount(value, ui.settings.language === 'en' ? 'en-US' : undefined)
 </script>
 

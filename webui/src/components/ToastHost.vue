@@ -24,7 +24,7 @@ const toneFor = {
 <template>
   <Teleport to="body">
     <div
-      class="pointer-events-none fixed left-1/2 z-[95] flex w-[min(400px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2 transition-[bottom] duration-150"
+      class="pointer-events-none fixed left-1/2 z-[136] flex w-[min(400px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2 transition-[bottom] duration-150"
       :class="selection.bulkMode ? 'bottom-[78px]' : 'bottom-5'"
       role="region"
       aria-label="Notifications"

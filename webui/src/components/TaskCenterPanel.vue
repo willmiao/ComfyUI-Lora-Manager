@@ -35,8 +35,11 @@ function formatTime(createdAt: number): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString()
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (props.open && event.key === 'Escape') {
+function onKeydown(event: KeyboardEvent) {
+  if (props.open && event.key === 'Escape' && !event.defaultPrevented) {
+    if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
     emit('close')
   }
 }
