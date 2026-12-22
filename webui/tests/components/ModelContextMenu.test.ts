@@ -59,7 +59,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(byTestId('card-menu-send-to-workflow')).not.toBeNull()
     expect(byTestId('card-menu-copy-info')).not.toBeNull()
     expect(byTestId('card-menu-copy-path')).toBeNull()
-    expect(menu.querySelectorAll('[role="separator"]').length).toBe(4)
+    expect(menu.querySelectorAll('[role="separator"]').length).toBe(5)
   })
 
   it('reflects favorite state and disables submenu hash copy when hash missing', async () => {

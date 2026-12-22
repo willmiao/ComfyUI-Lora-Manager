@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { buildBulkMenuItems } from '@/features/library/bulkActions'
+
+describe('bulk menu items', () => {
+  it('disables count-dependent items at 0 selected and includes danger delete', () => {
+    const items = buildBulkMenuItems({ count: 0, standalone: false })
+    expect(items.find((i) => i.id === 'bulk-tags')?.disabled).toBe(true)
+    const del = items.find((i) => i.id === 'bulk-delete')!
+    expect(del.danger).toBe(true)
+    expect(del.testid).toBe('bulk-menu-bulk-delete')
+  })
+
+  it('adapts skip/resume visibility to selected skip flags', () => {
+    const noneSkipped = buildBulkMenuItems({ count: 3, standalone: false, skipCount: 0, knownSkipCount: 3 }).map((i) => i.id)
+    expect(noneSkipped).toContain('bulk-skip-refresh')
+    expect(noneSkipped).not.toContain('bulk-resume-refresh')
+
+    const allSkipped = buildBulkMenuItems({ count: 3, standalone: false, skipCount: 3, knownSkipCount: 3 }).map((i) => i.id)
+    expect(allSkipped).toContain('bulk-resume-refresh')
+    expect(allSkipped).not.toContain('bulk-skip-refresh')
+
+    const mixed = buildBulkMenuItems({ count: 3, standalone: false, skipCount: 1, knownSkipCount: 3 }).map((i) => i.id)
+    expect(mixed).toContain('bulk-skip-refresh')
+    expect(mixed).toContain('bulk-resume-refresh')
+  })
+})

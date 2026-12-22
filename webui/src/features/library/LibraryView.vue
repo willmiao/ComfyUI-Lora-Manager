@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import {
@@ -35,20 +35,54 @@ import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
 import BulkActionBar from './components/BulkActionBar.vue'
 import ModelContextMenu from './components/ModelContextMenu.vue'
+import AppContextMenu from '@/components/AppContextMenu.vue'
+import BulkTagsDialog from './components/BulkTagsDialog.vue'
+import MoveModelDialog from './components/MoveModelDialog.vue'
+import BulkBaseModelDialog from './components/BulkBaseModelDialog.vue'
+import ModelConfirmDialog from './components/ModelConfirmDialog.vue'
 import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
-import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
+const ModelDetailSheet = defineAsyncComponent(
+  () => import('@/features/detail/ModelDetailSheet.vue'),
+)
 import FolderPicker from '@/app/FolderPicker.vue'
 import {
+  addModelTags,
+  bulkDeleteModelsByPath,
+  collectBatchIds,
+  createModelFolder,
+  deleteModelByPath,
+  fetchBaseModels,
+  fetchLoraRoots,
   fetchModelMetadataRefresh,
+  fetchPriorityTags,
+  fetchUnifiedFolderNodes,
+  moveModelToFolder,
+  moveModelsToFolderBulk,
   openExampleImagesFolder,
   pushLoraActiveFilters,
+  refreshLoraUpdates,
   replacePreview,
   saveModelMetadata,
   scanLoras,
+  setModelExcluded,
+  startExampleImagesDownload,
+  undoDeleteBatch,
+  type BaseModelOption,
 } from '@/api/lora'
-import type { LoraModel, ModelListResponse, SortValue } from '@/api/types'
+import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
+import { useTaskStore } from '@/stores/tasks'
+import { buildBulkMenuItems } from './bulkActions'
+import {
+  isTinyMarquee,
+  marqueeIntersectsBox,
+  marqueeScrollVelocity,
+  normalizeMarqueeRect,
+  shouldBeginMarquee,
+  type MarqueeRect,
+} from './marquee'
+import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import {
   addNodeClassExclusion,
   fetchWorkflowRegistry,
@@ -84,6 +118,7 @@ const router = useRouter()
 const ui = useUiStore()
 const selection = useSelectionStore()
 const toast = useToastStore()
+const taskStore = useTaskStore()
 
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
   useLibraryRouteState()
@@ -214,13 +249,27 @@ function closeCardMenu(): void {
   cardMenu.value = null
 }
 
+const bulkMenu = ref<{ x: number; y: number } | null>(null)
+
+function closeBulkMenu(): void {
+  bulkMenu.value = null
+}
+
 function onGridContextMenu(event: MouseEvent): void {
-  if (selection.bulkMode) return
   const target = event.target as HTMLElement | null
   const card = target?.closest<HTMLElement>('[data-file-path]')
   const filePath = card?.dataset.filePath
+  if (selection.bulkMode) {
+    // Classic: right-click on selected card opens Bulk menu; on unselected card opens none.
+    if (!filePath || !selection.isSelected(filePath)) return
+    event.preventDefault()
+    closeCardMenu()
+    bulkMenu.value = { x: event.clientX, y: event.clientY }
+    return
+  }
   if (!filePath || !modelByPath.value.has(filePath)) return
   event.preventDefault()
+  closeBulkMenu()
   cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
 }
 
@@ -285,6 +334,15 @@ function onCardMenuSelect(id: CardMenuActionId): void {
       break
     case 'edit-classic':
       onEdit(model)
+      break
+    case 'move-model':
+      openMoveDialog([model.file_path])
+      break
+    case 'exclude':
+      openConfirmDialog('exclude', [model])
+      break
+    case 'delete':
+      openConfirmDialog('delete', [model])
       break
     case 'open-classic':
       openLegacy('/loras', { newTab: true })
@@ -738,6 +796,7 @@ onBeforeUnmount(() => {
 
 watch(detailPath, () => {
   closeCardMenu()
+  closeBulkMenu()
 })
 
 watch(sentinelEl, (element, previous) => {
@@ -750,11 +809,9 @@ watch(hasNextPage, (value) => {
   if (value && sentinelEl.value && observer) observer.observe(sentinelEl.value)
 })
 
-// Reset scroll and drop selection on any narrowing/sort change. Sort doesn't
-// change membership, but a new order invalidates the shift-click anchor too.
+// Reset scroll on narrowing/sort change; keep bulk selection across filters (D4).
 watch(narrowKey, () => {
-  scrollEl.value?.scrollTo({ top: 0, behavior: 'auto' })
-  if (selection.bulkMode && selection.count > 0) selection.clear()
+  scrollEl.value?.scrollTo?.({ top: 0, behavior: 'auto' })
 })
 
 // Keep the document title in sync with the page.
@@ -875,46 +932,56 @@ function onToggleFavorite(model: LoraModel): void {
   favoriteMutation.mutate({ model, next: !current })
 }
 
+const selectedAllFavorited = computed(
+  () =>
+    selection.count > 0 &&
+    selection.selected.every((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite)),
+)
+const bulkFavoriteLabel = computed(() =>
+  selectedAllFavorited.value
+    ? t('loras.bulkOperations.unfavorite', {}, 'Unfavorite')
+    : t('webui.bulk.favorite', {}, 'Favorite'),
+)
+
 async function onBulkFavorite(): Promise<void> {
-  if (bulkFavoriteBusy.value) return
-  const targets = selection.selected
-    .map((filePath) => modelByPath.value.get(filePath))
-    .filter((model): model is LoraModel => Boolean(model))
-    .filter((model) => !(favoriteOverrides[model.file_path] ?? Boolean(model.favorite)))
-
-  if (targets.length === 0) {
-    toast.info(t('webui.bulk.allFavorited', {}, 'All selected models are already favorites.'))
-    return
-  }
-
+  if (bulkFavoriteBusy.value || !selection.count) return
+  const next = !selectedAllFavorited.value
+  const paths = [...selection.selected]
   bulkFavoriteBusy.value = true
-  for (const model of targets) {
-    favoriteOverrides[model.file_path] = true
-    pendingFavorites.add(model.file_path)
+  const previousOverrides: Record<string, boolean | undefined> = {}
+  for (const p of paths) {
+    previousOverrides[p] = favoriteOverrides[p]
+    favoriteOverrides[p] = next
+    pendingFavorites.add(p)
   }
 
-  const results = await Promise.allSettled(
-    targets.map((model) => saveModelMetadata(model.file_path, { favorite: true })),
-  )
-  let failed = 0
-  results.forEach((result, index) => {
-    const model = targets[index]!
-    if (result.status === 'rejected') {
-      failed += 1
-      delete favoriteOverrides[model.file_path]
-    }
-    pendingFavorites.delete(model.file_path)
+  const summary = await taskStore.runBulkTask({
+    kind: 'bulk',
+    title: next ? 'Favoriting models' : 'Unfavoriting models',
+    items: paths,
+    concurrency: 6,
+    worker: async (p) => {
+      await saveModelMetadata(p, { favorite: next })
+    },
   })
-  bulkFavoriteBusy.value = false
-
-  const succeeded = targets.length - failed
-  if (succeeded > 0) {
-    toast.success(
-      t('webui.bulk.favoriteDone', { count: succeeded }, `${succeeded} selected model(s) added to favorites.`),
-    )
+  for (const p of paths) {
+    pendingFavorites.delete(p)
+    if (summary.failedItems.includes(p)) {
+      if (previousOverrides[p] === undefined) delete favoriteOverrides[p]
+      else favoriteOverrides[p] = previousOverrides[p]
+    }
   }
-  if (failed > 0) {
-    toast.error(t('modelCard.favorites.updateFailed', {}, 'Failed to update favorite status'))
+  bulkFavoriteBusy.value = false
+  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  if (!summary.cancelled) {
+    toast[summary.failed > 0 ? 'warning' : 'success'](
+      summary.failed > 0
+        ? t('webui.bulk.partialResult', { ok: summary.succeeded, fail: summary.failed }, `${summary.succeeded} updated, ${summary.failed} failed`)
+        : next
+          ? t('webui.bulk.favoriteDone', { count: summary.succeeded }, `${summary.succeeded} selected model(s) added to favorites.`)
+          : t('webui.bulk.unfavoriteDone', { count: summary.succeeded }, `${summary.succeeded} selected model(s) removed from favorites.`),
+    )
+    selection.exitBulk()
   }
 }
 
@@ -933,10 +1000,549 @@ function selectAllLoaded(): void {
 }
 
 function onBulkMore(): void {
-  toast.info(
-    t('webui.bulk.moreSoon', {}, 'Bulk tags, move and delete are still available in the classic UI; selection stays here.'),
+  const trigger = document.querySelector<HTMLElement>('[data-testid="bulk-more"]')
+  const rect = trigger?.getBoundingClientRect()
+  closeCardMenu()
+  bulkMenu.value = {
+    x: rect ? Math.max(8, rect.right - 252) : window.innerWidth / 2,
+    y: rect ? Math.max(60, rect.top - 380) : 120,
+  }
+}
+
+function isBulkOverlayOpen(): boolean {
+  return Boolean(
+    bulkMenu.value ||
+      bulkTagsOpen.value ||
+      moveState.open ||
+      baseModelDialog.open ||
+      confirmState.open ||
+      bulkRatingPop.open ||
+      quantPop.open ||
+      ratingPop.open ||
+      sendSelector.open,
   )
 }
+
+const bulkMenuItems = computed<ContextMenuActionItem[]>(() =>
+  buildBulkMenuItems(
+    {
+      count: selection.count,
+      standalone: Boolean(ui.settings.standalone_mode),
+      skipCount: selectedSkipCounts.value.skip,
+      knownSkipCount: selectedSkipCounts.value.known,
+    },
+    (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
+  ),
+)
+
+const selectedSkipCounts = computed(() => {
+  let skip = 0
+  let known = 0
+  for (const p of selection.selected) {
+    const model = modelByPath.value.get(p)
+    if (model && model.skip_metadata_refresh !== undefined) {
+      known += 1
+      if (model.skip_metadata_refresh) skip += 1
+    }
+  }
+  return { skip, known }
+})
+
+function selectedModelsWithFallback(): LoraModel[] {
+  return selection.selected.map((p) => {
+    const existing = modelByPath.value.get(p)
+    if (existing) return existing
+    const fileName = p.split('/').pop() || p
+    return {
+      file_path: p,
+      file_name: fileName.replace(/\.[^.]+$/, ''),
+      model_name: fileName.replace(/\.[^.]+$/, ''),
+      folder: '',
+    } as LoraModel
+  })
+}
+
+function onBulkMenuSelect(id: string): void {
+  closeBulkMenu()
+  switch (id) {
+    case 'bulk-tags':
+      openBulkTagsDialog()
+      break
+    case 'bulk-move':
+      openMoveDialog([...selection.selected])
+      break
+    case 'bulk-base-model':
+      openBaseModelDialog()
+      break
+    case 'bulk-rating':
+      bulkRatingPop.x = Math.max(12, window.innerWidth / 2 - 120)
+      bulkRatingPop.y = 140
+      bulkRatingPop.open = true
+      break
+    case 'bulk-send-append':
+      void sendModelsToWorkflow(selectedModelsWithFallback(), 'append', undefined, () => selection.exitBulk())
+      break
+    case 'bulk-send-replace':
+      void sendModelsToWorkflow(selectedModelsWithFallback(), 'replace', undefined, () => selection.exitBulk())
+      break
+    case 'bulk-copy-all': {
+      const joined = selectedModelsWithFallback().map((m) => buildLoraSyntax(m, ui.settings)).join(', ')
+      if (joined) void copyWithToast(joined, t('webui.bulk.copiedAll', {}, 'LoRA syntax copied'))
+      break
+    }
+    case 'bulk-refresh':
+      void runBulkLoop('Refreshing metadata', selection.selected.map((p) => p), (p) => fetchModelMetadataRefresh(p))
+      break
+    case 'bulk-check-updates':
+      void onBulkCheckUpdates()
+      break
+    case 'bulk-skip-refresh':
+      void runBulkLoop('Skipping metadata refresh', [...selection.selected], (p) =>
+        saveModelMetadata(p, { skip_metadata_refresh: true }).then(() => undefined),
+      )
+      break
+    case 'bulk-resume-refresh':
+      void runBulkLoop('Resuming metadata refresh', [...selection.selected], (p) =>
+        saveModelMetadata(p, { skip_metadata_refresh: false }).then(() => undefined),
+      )
+      break
+    case 'bulk-auto-organize':
+      toast.info(t('webui.bulk.autoOrganizeBridgeHint', {}, 'Auto-organize opens classic UI for now; native preview arrives in S6.'))
+      openLegacy('/loras', { newTab: true })
+      break
+    case 'bulk-examples-missing':
+      void onBulkDownloadExamples()
+      break
+    case 'bulk-clear-selection':
+      selection.clear()
+      break
+    case 'bulk-delete':
+      openConfirmDialog('bulk-delete', selectedModelsWithFallback(), [...selection.selected])
+      break
+  }
+}
+
+async function runBulkLoop(
+  title: string,
+  paths: string[],
+  worker: (path: string) => Promise<unknown>,
+): Promise<void> {
+  if (!paths.length) return
+  const summary = await taskStore.runBulkTask({
+    kind: 'bulk',
+    title,
+    items: paths,
+    worker: async (p) => {
+      await worker(p)
+    },
+  })
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
+    queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
+  ])
+  const firstFail = summary.failedItems[0] as string | undefined
+  const failHint = firstFail ? ` (${firstFail.split('/').pop()})` : ''
+  toast[summary.failed > 0 || summary.cancelled ? 'warning' : 'success'](
+    summary.cancelled
+      ? t('webui.bulk.cancelledSummary', { ok: summary.succeeded }, `Cancelled after ${summary.succeeded} updated`)
+      : summary.failed > 0
+        ? t('webui.bulk.partialResultFail', { ok: summary.succeeded, fail: summary.failed, name: failHint }, `${summary.succeeded} updated, ${summary.failed} failed${failHint}`)
+        : t('webui.bulk.doneSummary', { count: summary.succeeded }, `${summary.succeeded} models updated`),
+  )
+  // D11: auto-exit bulk on completed run (not user cancellation).
+  if (!summary.cancelled) selection.exitBulk()
+}
+
+/* Bulk tags */
+const bulkTagsOpen = ref(false)
+const bulkTagsBusy = ref(false)
+const prioritySuggestions = ref<string[]>([])
+
+function openBulkTagsDialog(): void {
+  if (!selection.count) return
+  bulkTagsOpen.value = true
+  if (!prioritySuggestions.value.length) {
+    void fetchPriorityTags()
+      .then((tags) => {
+        prioritySuggestions.value = tags
+      })
+      .catch(() => {})
+  }
+}
+
+async function onBulkTagsApply(payload: { mode: 'append' | 'replace'; tags: string[] }): Promise<void> {
+  if (!payload.tags.length || bulkTagsBusy.value) return
+  bulkTagsBusy.value = true
+  try {
+    await runBulkLoop(
+      payload.mode === 'replace' ? 'Replacing tags' : 'Adding tags',
+      [...selection.selected],
+      (p) =>
+        payload.mode === 'replace'
+          ? saveModelMetadata(p, { tags: payload.tags }).then(() => undefined)
+          : addModelTags(p, payload.tags).then(() => undefined),
+    )
+    bulkTagsOpen.value = false
+  } finally {
+    bulkTagsBusy.value = false
+  }
+}
+
+/* Move single / bulk */
+const moveState = reactive({
+  open: false,
+  filePaths: [] as string[],
+  busy: false,
+  createBusy: false,
+})
+const moveRoots = ref<string[]>([])
+const moveTree = ref<FolderNode[]>([])
+const moveDataLoaded = ref(false)
+
+async function loadMoveData(force = false): Promise<void> {
+  if (moveDataLoaded.value && !force) return
+  try {
+    const [roots, tree] = await Promise.all([fetchLoraRoots(), fetchUnifiedFolderNodes()])
+    moveRoots.value = roots.roots
+    moveTree.value = tree
+    moveDataLoaded.value = true
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.bulk.moveLoadFailed', {}, 'Could not load destination folders'))
+  }
+}
+
+function openMoveDialog(filePaths: string[]): void {
+  if (!filePaths.length) return
+  moveState.filePaths = [...filePaths]
+  moveState.open = true
+  void loadMoveData()
+}
+
+const defaultMoveRoot = computed(() => String(ui.settings.default_lora_root || moveRoots.value[0] || ''))
+
+async function onMoveCreateFolder(absPath: string): Promise<void> {
+  moveState.createBusy = true
+  try {
+    await createModelFolder(absPath)
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] })
+    await loadMoveData(true)
+    toast.success(t('webui.bulk.folderCreated', {}, 'Folder created'))
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not create folder')
+  } finally {
+    moveState.createBusy = false
+  }
+}
+
+async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: boolean }): Promise<void> {
+  if (moveState.busy) return
+  moveState.busy = true
+  const paths = [...moveState.filePaths]
+  try {
+    if (paths.length === 1) {
+      const res = await moveModelToFolder(paths[0]!, payload.targetPath, payload.useDefaultPaths)
+      if (detailPath.value === paths[0] && res.new_file_path) pushDetail(res.new_file_path, 'replace')
+      toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
+      moveState.open = false
+      await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    } else {
+      const summary = await moveModelsToFolderBulk(paths, payload.targetPath, payload.useDefaultPaths)
+      moveState.open = false
+      await queryClient.invalidateQueries({ queryKey: ['loras'] })
+      const firstFailed = summary.results.find((r) => !r.success)?.original_file_path || ''
+      if (summary.failure_count > 0) {
+        toast.warning(
+          t('webui.bulk.movePartial', { ok: summary.success_count, fail: summary.failure_count, name: firstFailed.split('/').pop() || '' }, `${summary.success_count} moved, ${summary.failure_count} failed (${firstFailed.split('/').pop() || ''})`),
+        )
+      } else {
+        toast.success(t('webui.bulk.movedMany', { count: summary.success_count }, `${summary.success_count} models moved`))
+      }
+      selection.exitBulk()
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.bulk.moveFailed', {}, 'Move failed'))
+  } finally {
+    moveState.busy = false
+  }
+}
+
+/* Base model bulk */
+const baseModelDialog = reactive({ open: false, busy: false })
+const baseModelOptions = ref<BaseModelOption[]>([])
+
+function openBaseModelDialog(): void {
+  if (!selection.count) return
+  baseModelDialog.open = true
+  if (!baseModelOptions.value.length) {
+    void fetchBaseModels()
+      .then((list) => {
+        baseModelOptions.value = list
+      })
+      .catch(() => {})
+  }
+}
+
+async function onBaseModelApply(name: string): Promise<void> {
+  if (!name.trim()) return
+  baseModelDialog.busy = true
+  try {
+    await runBulkLoop('Setting base model', [...selection.selected], (p) =>
+      saveModelMetadata(p, { base_model: name }).then(() => undefined),
+    )
+    baseModelDialog.open = false
+  } finally {
+    baseModelDialog.busy = false
+  }
+}
+
+/* Bulk rating & updates & examples */
+const bulkRatingPop = reactive({ open: false, x: 0, y: 0 })
+
+async function onBulkRatingSelect(level: number): Promise<void> {
+  bulkRatingPop.open = false
+  await runBulkLoop('Setting content rating', [...selection.selected], (p) =>
+    saveModelMetadata(p, { preview_nsfw_level: level }).then(() => undefined),
+  )
+}
+
+async function onBulkCheckUpdates(): Promise<void> {
+  const ids = selectedModelsWithFallback()
+    .map((m) => m.civitai?.modelId || m.civitai?.model_id || (typeof m.civitai?.id === 'number' ? undefined : undefined))
+    .filter((id): id is number => typeof id === 'number' && id > 0)
+  if (!ids.length) {
+    toast.warning(t('webui.bulk.noCivitaiIds', {}, 'Selected models have no CivitAI model IDs.'))
+    return
+  }
+  try {
+    const res = await refreshLoraUpdates({ model_ids: ids })
+    const count = Array.isArray(res.records) ? res.records.length : 0
+    toast.success(t('webui.bulk.updatesChecked', { count }, `Update check finished: ${count} update(s) found`))
+    selection.exitBulk()
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Update check failed')
+  }
+}
+
+async function onBulkDownloadExamples(): Promise<void> {
+  if (!String(ui.settings.example_images_path || '').trim()) {
+    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    return
+  }
+  const hashes = selectedModelsWithFallback()
+    .map((m) => m.sha256 || '')
+    .filter(Boolean)
+  try {
+    await startExampleImagesDownload(hashes, false)
+    toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not start example images download')
+  }
+}
+
+/* Delete / Exclude confirm + Undo */
+const confirmState = reactive<{
+  open: boolean
+  kind: 'delete' | 'bulk-delete' | 'exclude'
+  targets: LoraModel[]
+  filePaths: string[]
+  busy: boolean
+  error: string
+}>({ open: false, kind: 'delete', targets: [], filePaths: [], busy: false, error: '' })
+
+function openConfirmDialog(
+  kind: 'delete' | 'bulk-delete' | 'exclude',
+  targets: LoraModel[],
+  paths?: string[],
+): void {
+  const resolvedKind = kind === 'bulk-delete' && targets.length <= 1 ? 'delete' : kind
+  confirmState.kind = resolvedKind
+  confirmState.targets = [...targets]
+  confirmState.filePaths = paths ? [...paths] : targets.map((m) => m.file_path)
+  confirmState.busy = false
+  confirmState.error = ''
+  confirmState.open = true
+}
+
+function openBulkDeleteConfirm(): void {
+  if (!selection.count) return
+  openConfirmDialog('bulk-delete', selectedModelsWithFallback(), [...selection.selected])
+}
+
+async function onConfirmAction(): Promise<void> {
+  if (confirmState.busy) return
+  confirmState.busy = true
+  confirmState.error = ''
+  const paths = [...confirmState.filePaths]
+  const kind = confirmState.kind
+  try {
+    if (kind === 'exclude') {
+      await setModelExcluded(paths[0]!, true)
+      confirmState.open = false
+      void queryClient.invalidateQueries({ queryKey: ['loras'] })
+      toast.success(t('webui.bulk.excludedOk', {}, 'Model excluded from library'))
+      return
+    }
+    const res = kind === 'bulk-delete' ? await bulkDeleteModelsByPath(paths) : await deleteModelByPath(paths[0]!)
+    const batchIds = collectBatchIds(res)
+    const removedSet = new Set(paths)
+    for (const p of paths) selection.removeSelected(p)
+    if (detailPath.value && removedSet.has(detailPath.value)) closeDetail()
+    confirmState.open = false
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    if (kind === 'bulk-delete') selection.exitBulk()
+
+    if (batchIds.length) {
+      toast.info(
+        kind === 'bulk-delete'
+          ? t('webui.bulk.deletedToastCount', { count: paths.length }, `${paths.length} models deleted`)
+          : t('webui.bulk.deletedOneToast', {}, 'Model deleted'),
+        {
+          duration: 20000,
+          actionLabel: t('webui.bulk.undo', {}, 'Undo'),
+          onAction: async () => {
+            try {
+              for (const batchId of batchIds) await undoDeleteBatch(batchId)
+              await queryClient.invalidateQueries({ queryKey: ['loras'] })
+              toast.success(t('webui.bulk.undoRestored', {}, 'Restored deleted models'))
+            } catch (error) {
+              toast.error((error as Error)?.message || 'Could not undo delete')
+            }
+          },
+        },
+      )
+    } else {
+      toast.success(t('webui.bulk.deletedToastCount', { count: paths.length }, `${paths.length} deleted`))
+    }
+  } catch (error) {
+    confirmState.error = (error as Error)?.message || 'Operation failed'
+  } finally {
+    confirmState.busy = false
+  }
+}
+
+/* Marquee selection on blank grid areas (classic >=100ms / >=5px rules). */
+const marqueeBox = ref<MarqueeRect | null>(null)
+interface MarqueeSession {
+  startX: number
+  startY: number
+  curX: number
+  curY: number
+  startedAt: number
+  active: boolean
+  enteredByMarquee: boolean
+  initialSelected: string[]
+  rafId: number
+  scrollVel: number
+}
+let marqueeSession: MarqueeSession | null = null
+
+function applyMarqueeSelection(session: MarqueeSession): void {
+  const rect = normalizeMarqueeRect(session.startX, session.startY, session.curX, session.curY)
+  marqueeBox.value = rect
+  if (!scrollEl.value) return
+  const matched: string[] = []
+  const cards = scrollEl.value.querySelectorAll<HTMLElement>('[data-file-path]')
+  for (const el of cards) {
+    const fp = el.dataset.filePath
+    if (!fp) continue
+    const r = el.getBoundingClientRect()
+    if (marqueeIntersectsBox(rect, r)) matched.push(fp)
+  }
+  const union = [...new Set([...session.initialSelected, ...matched])]
+  selection.selectIds(union, false)
+}
+
+function marqueeTick(): void {
+  const session = marqueeSession
+  if (!session || !session.active) return
+  if (session.scrollVel && scrollEl.value) {
+    scrollEl.value.scrollTop += session.scrollVel
+    applyMarqueeSelection(session)
+  }
+  session.rafId = window.requestAnimationFrame(marqueeTick)
+}
+
+function teardownMarqueeListeners(): void {
+  window.removeEventListener('mousemove', onMarqueeMouseMove)
+  window.removeEventListener('mouseup', onMarqueeMouseUp)
+  window.removeEventListener('blur', onMarqueeBlur)
+  if (marqueeSession?.rafId) window.cancelAnimationFrame(marqueeSession.rafId)
+}
+
+function onMarqueeBlur(): void {
+  if (marqueeSession) marqueeBox.value = null
+  teardownMarqueeListeners()
+  marqueeSession = null
+}
+
+function onMarqueeMouseMove(event: MouseEvent): void {
+  const session = marqueeSession
+  if (!session) return
+  session.curX = event.clientX
+  session.curY = event.clientY
+  const dx = session.curX - session.startX
+  const dy = session.curY - session.startY
+  if (!session.active) {
+    if (!shouldBeginMarquee(performance.now() - session.startedAt, Math.hypot(dx, dy))) return
+    session.active = true
+    session.enteredByMarquee = !selection.bulkMode
+    if (!selection.bulkMode) selection.enterBulk()
+    session.rafId = window.requestAnimationFrame(marqueeTick)
+  }
+  if (scrollEl.value) {
+    const bounds = scrollEl.value.getBoundingClientRect()
+    session.scrollVel = marqueeScrollVelocity(session.curY, bounds.top, bounds.bottom)
+  }
+  applyMarqueeSelection(session)
+}
+
+function onMarqueeMouseUp(): void {
+  const session = marqueeSession
+  if (!session) return
+  teardownMarqueeListeners()
+  marqueeSession = null
+  marqueeBox.value = null
+  if (session.active) {
+    const rect = normalizeMarqueeRect(session.startX, session.startY, session.curX, session.curY)
+    if (isTinyMarquee(rect)) {
+      selection.selectIds(session.initialSelected, false)
+      if (session.enteredByMarquee && !session.initialSelected.length) selection.exitBulk()
+    }
+    return
+  }
+  // Plain click on empty grid background exits bulk (classic behavior).
+  if (selection.bulkMode) selection.exitBulk()
+}
+
+function onScrollAreaMouseDown(event: MouseEvent): void {
+  if (event.button !== 0 || detailPath.value) return
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('[data-file-path], button, a, input, select, textarea, [role="menu"], [role="dialog"]')) return
+  event.preventDefault()
+  closeBulkMenu()
+  marqueeSession = {
+    startX: event.clientX,
+    startY: event.clientY,
+    curX: event.clientX,
+    curY: event.clientY,
+    startedAt: performance.now(),
+    active: false,
+    enteredByMarquee: !selection.bulkMode,
+    initialSelected: [...selection.selected],
+    rafId: 0,
+    scrollVel: 0,
+  }
+  window.addEventListener('mousemove', onMarqueeMouseMove)
+  window.addEventListener('mouseup', onMarqueeMouseUp)
+  window.addEventListener('blur', onMarqueeBlur)
+}
+
+onBeforeUnmount(() => {
+  teardownMarqueeListeners()
+  closeBulkMenu()
+})
 
 // ---------------------------------------------------------------------------
 // Sort menu
@@ -1060,8 +1666,14 @@ function exitBulk(): void {
 }
 
 function onGlobalKeydown(event: KeyboardEvent): void {
-  // The focus sheet and the right-click menu own keyboard handling while open.
-  if (detailPath.value || cardMenu.value) return
+  // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
+  if (detailPath.value || cardMenu.value || bulkMenu.value || isBulkOverlayOpen()) return
+  if (event.key === 'Escape' && marqueeSession?.active) {
+    event.preventDefault()
+    event.stopPropagation()
+    onMarqueeBlur()
+    return
+  }
   if (event.defaultPrevented || isTypingTarget(event.target) || hasOpenOverlay(event.target)) return
 
   const key = event.key.toLowerCase()
@@ -1123,7 +1735,7 @@ function clearFilters(): void {
     :data-density="ui.density"
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
-    <div ref="scrollEl" class="min-h-0 flex-1 overflow-y-auto">
+    <div ref="scrollEl" class="min-h-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
         <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -1620,18 +2232,100 @@ function clearFilters(): void {
       </div>
     </div>
 
+    <!-- Marquee selection rectangle -->
+    <div
+      v-if="marqueeBox"
+      class="pointer-events-none fixed z-[70] border border-accent bg-[rgba(123,163,255,.14)]"
+      :style="{
+        left: `${marqueeBox.left}px`,
+        top: `${marqueeBox.top}px`,
+        width: `${marqueeBox.width}px`,
+        height: `${marqueeBox.height}px`,
+      }"
+      data-testid="marquee-box"
+      aria-hidden="true"
+    />
+
     <!-- Floating bulk bar -->
     <BulkActionBar
-      v-if="selection.bulkMode && selection.count > 0"
+      v-if="selection.bulkMode"
       :count="selection.count"
       :loaded-count="loadedCount"
       :all-loaded-selected="allLoadedSelected"
       :busy="bulkFavoriteBusy"
       :favorite-busy="bulkFavoriteBusy"
-      :disabled-actions="['tags', 'move', 'delete']"
+      :favorite-label="bulkFavoriteLabel"
+      :disabled-actions="[]"
       @favorite="onBulkFavorite"
+      @tags="openBulkTagsDialog"
+      @move="openMoveDialog([...selection.selected])"
+      @delete="openBulkDeleteConfirm"
       @more="onBulkMore"
       @exit="exitBulk"
+    />
+
+    <AppContextMenu
+      :open="Boolean(bulkMenu)"
+      :x="bulkMenu?.x ?? 0"
+      :y="bulkMenu?.y ?? 0"
+      :items="bulkMenuItems"
+      :title="`${selection.count} selected`"
+      :menu-test-id="'bulk-context-menu'"
+      :test-id-prefix="'bulk-menu'"
+      :width="248"
+      @select="onBulkMenuSelect"
+      @close="closeBulkMenu"
+    />
+
+    <BulkTagsDialog
+      :open="bulkTagsOpen"
+      :count="selection.count"
+      :suggestions="prioritySuggestions"
+      :busy="bulkTagsBusy"
+      @apply="onBulkTagsApply"
+      @close="bulkTagsOpen = false"
+    />
+    <MoveModelDialog
+      :open="moveState.open"
+      :count="moveState.filePaths.length"
+      :busy="moveState.busy"
+      :create-busy="moveState.createBusy"
+      :roots="moveRoots"
+      :tree="moveTree"
+      :default-root="defaultMoveRoot"
+      @move="onMoveSubmit"
+      @create-folder="onMoveCreateFolder"
+      @close="moveState.open = false"
+    />
+    <BulkBaseModelDialog
+      :open="baseModelDialog.open"
+      :count="selection.count"
+      :base-models="baseModelOptions"
+      :busy="baseModelDialog.busy"
+      @apply="onBaseModelApply"
+      @close="baseModelDialog.open = false"
+    />
+    <ModelConfirmDialog
+      :open="confirmState.open"
+      :kind="confirmState.kind"
+      :count="confirmState.filePaths.length"
+      :model-name="confirmState.targets[0]?.model_name || confirmState.targets[0]?.file_name || ''"
+      :file-path="confirmState.filePaths[0] || ''"
+      :size-bytes="confirmState.targets[0]?.file_size ?? null"
+      :preview-url="confirmState.targets[0]?.preview_url || ''"
+      :busy="confirmState.busy"
+      :error="confirmState.error"
+      @confirm="onConfirmAction"
+      @cancel="confirmState.open = false"
+    />
+    <ModelRatingPopover
+      :open="bulkRatingPop.open"
+      :x="bulkRatingPop.x"
+      :y="bulkRatingPop.y"
+      :current-level="null"
+      :subtitle="t('webui.bulk.multipleValues', {}, 'Multiple values')"
+      @select="onBulkRatingSelect"
+      @close="bulkRatingPop.open = false"
     />
 
     <ModelContextMenu
@@ -1682,6 +2376,7 @@ function clearFilters(): void {
     />
 
     <ModelDetailSheet
+      v-if="Boolean(detailPath)"
       :open="Boolean(detailPath)"
       :file-path="detailPath"
       :initial-model="detailModel"

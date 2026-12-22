@@ -4,6 +4,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  EyeOff,
   FileText,
   Folder,
   FolderOpen,
@@ -16,6 +17,7 @@ import {
   Send,
   Shield,
   Star,
+  Trash2,
 } from '@lucide/vue'
 import type { LoraModel } from '@/api/types'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -56,6 +58,8 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   shield: Shield,
   refresh: RefreshCw,
   gauge: Gauge,
+  trash: Trash2,
+  eyeOff: EyeOff,
 }
 
 function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {

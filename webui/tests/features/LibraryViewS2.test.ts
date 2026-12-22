@@ -1,0 +1,317 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import LibraryView from '@/features/library/LibraryView.vue'
+import { setI18nMessagesForTests } from '@/i18n'
+import type { LoraModel } from '@/api/types'
+import { useUiStore } from '@/stores/ui'
+import { useSelectionStore } from '@/stores/selection'
+import { useToastStore } from '@/stores/toasts'
+
+const api = vi.hoisted(() => ({
+  fetchLoras: vi.fn(),
+  fetchLoraDetails: vi.fn(),
+  fetchExampleImageFiles: vi.fn(),
+  fetchFolderIndex: vi.fn(),
+  fetchCollectionOverview: vi.fn(),
+  fetchUnifiedFolderNodes: vi.fn(),
+  fetchLoraRoots: vi.fn(),
+  fetchPriorityTags: vi.fn(),
+  fetchBaseModels: vi.fn(),
+  saveModelMetadata: vi.fn(),
+  addModelTags: vi.fn(),
+  moveModelsToFolderBulk: vi.fn(),
+  moveModelToFolder: vi.fn(),
+  createModelFolder: vi.fn(),
+  bulkDeleteModelsByPath: vi.fn(),
+  deleteModelByPath: vi.fn(),
+  undoDeleteBatch: vi.fn(),
+  setModelExcluded: vi.fn(),
+  pushLoraActiveFilters: vi.fn(),
+  replacePreview: vi.fn(),
+  scanLoras: vi.fn(),
+}))
+
+vi.mock('@/api/lora', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/lora')>()),
+  ...api,
+}))
+vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/runtime/bridge', () => ({
+  openLegacy: vi.fn(),
+  openLegacyDetail: vi.fn(),
+  exitPreviewUrl: vi.fn(() => '/loras?ui=exit'),
+  legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
+}))
+
+const MODELS: LoraModel[] = [
+  {
+    model_name: 'Alpha', file_name: 'alpha', file_path: '/m/alpha.safetensors', folder: '', model_name_display: '',
+    file_size: 1024 * 1024, sha256: 'a'.repeat(64), preview_nsfw_level: 1, favorite: false,
+    civitai: { modelId: 10, name: 'V1' },
+  } as LoraModel,
+  {
+    model_name: 'Beta', file_name: 'beta', file_path: '/m/beta.safetensors', folder: '',
+    file_size: 2 * 1024 * 1024, sha256: 'b'.repeat(64), preview_nsfw_level: 1, favorite: true,
+    civitai: { modelId: 20, name: 'V1' },
+  } as LoraModel,
+]
+
+let wrapper: VueWrapper | null = null
+let pinia: Pinia
+let queryClient: QueryClient
+let router: Router
+
+async function mountLibrary() {
+  pinia = createPinia()
+  setActivePinia(pinia)
+  const ui = useUiStore()
+  Object.assign(ui.settings, { blur_mature_content: false })
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/loras', component: LibraryView }] })
+  await router.push('/loras')
+  await router.isReady()
+  wrapper = mount(LibraryView, {
+    attachTo: document.body,
+    global: { plugins: [pinia, router, [VueQueryPlugin, { queryClient }]] },
+  })
+  await flushPromises()
+  await new Promise((r) => setTimeout(r, 20))
+  await flushPromises()
+  return wrapper
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const el = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!el) throw new Error(`Missing [data-testid="${testId}"]`)
+  return el
+}
+
+function qExists(testId: string): boolean {
+  return Boolean(document.body.querySelector(`[data-testid="${testId}"]`))
+}
+
+async function settle(ms = 20): Promise<void> {
+  await flushPromises()
+  await new Promise((r) => setTimeout(r, ms))
+  await flushPromises()
+}
+
+function enterBulkViaKey(): void {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
+}
+
+async function selectCard(index: number): Promise<void> {
+  const cards = document.body.querySelectorAll('[data-testid="model-card"]')
+  ;(cards[index] as HTMLElement).click()
+  await settle(5)
+}
+
+beforeEach(() => {
+  setI18nMessagesForTests('en', {})
+  localStorage.clear()
+  document.body.innerHTML = ''
+  api.fetchLoras.mockReset()
+  api.fetchLoras.mockResolvedValue({ items: MODELS, total: 2, page: 1, page_size: 60, total_pages: 1 })
+  api.fetchLoraDetails.mockReset().mockResolvedValue({ success: true, metadata: {} })
+  api.fetchExampleImageFiles.mockReset().mockResolvedValue([])
+  api.fetchFolderIndex.mockReset().mockResolvedValue({ success: true, root: { count: 2, folders: {} } })
+  api.fetchCollectionOverview.mockReset().mockResolvedValue({ data: {} })
+  api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([
+    { name: 'Flux.1 D', path: 'Flux.1 D', count: 0, children: [{ name: 'style', path: 'Flux.1 D/style', count: 0, children: [] }] },
+  ])
+  api.fetchLoraRoots.mockReset().mockResolvedValue({ roots: ['/models/loras'] })
+  api.fetchPriorityTags.mockReset().mockResolvedValue(['anime', 'style', 'character'])
+  api.fetchBaseModels.mockReset().mockResolvedValue([{ name: 'FLUX.1 D', count: 5 }])
+  api.saveModelMetadata.mockReset().mockResolvedValue({ success: true })
+  api.addModelTags.mockReset().mockResolvedValue({ success: true })
+  api.moveModelsToFolderBulk.mockReset().mockResolvedValue({ results: [], success_count: 2, failure_count: 0 })
+  api.moveModelToFolder.mockReset().mockResolvedValue({ success: true, new_file_path: '/models/loras/Flux.1 D/alpha.safetensors' })
+  api.createModelFolder.mockReset().mockResolvedValue({ success: true })
+  api.bulkDeleteModelsByPath.mockReset().mockResolvedValue({ success: true, deleted_count: 2, batch_id: 'b1' })
+  api.deleteModelByPath.mockReset().mockResolvedValue({ success: true, batch_id: 'b-solo' })
+  api.undoDeleteBatch.mockReset().mockResolvedValue({ success: true })
+  api.setModelExcluded.mockReset().mockResolvedValue({ success: true })
+  api.pushLoraActiveFilters.mockReset().mockResolvedValue(undefined)
+  api.replacePreview.mockReset().mockResolvedValue({ success: true })
+  api.scanLoras.mockReset().mockResolvedValue({ success: true })
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  queryClient?.clear()
+  document.body.innerHTML = ''
+})
+
+describe('LibraryView S2 bulk & lifecycle integration', () => {
+  it('shows Bulk bar at 0 selected and preserves selection across filter changes (D4)', async () => {
+    await mountLibrary()
+    enterBulkViaKey()
+    await settle(5)
+    expect(byTestIdExists('bulk-action-bar')).toBe(true)
+    expect((q<HTMLButtonElement>('bulk-tags')).disabled).toBe(true)
+
+    const selection = useSelectionStore()
+    await selectCard(0)
+    expect(selection.count).toBe(1)
+    await router.replace({ path: '/loras', query: { q: 'alpha' } })
+    await settle(10)
+    expect(selection.count).toBe(1)
+  })
+
+  it('runs bulk Add tags via BulkTagsDialog with priority suggestions and auto-exits bulk', async () => {
+    await mountLibrary()
+    enterBulkViaKey()
+    await selectCard(0)
+    await selectCard(1)
+    q('bulk-tags').click()
+    await settle(10)
+    expect(qExists('bulk-tags-dialog')).toBe(true)
+
+    const input = q<HTMLInputElement>('bulk-tags-input')
+    input.value = 'neon'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await settle(5)
+    q<HTMLButtonElement>('bulk-tags-submit').click()
+    await settle(30)
+
+    expect(api.addModelTags).toHaveBeenCalledTimes(2)
+    expect(api.addModelTags).toHaveBeenCalledWith('/m/alpha.safetensors', ['neon'])
+    expect(useSelectionStore().bulkMode).toBe(false)
+  })
+
+  it('supports Replace tags mode via save-metadata', async () => {
+    await mountLibrary()
+    enterBulkViaKey()
+    await selectCard(0)
+    q('bulk-tags').click()
+    await settle(10)
+    q('bulk-tags-mode-replace').click()
+    await settle(5)
+    const input = q<HTMLInputElement>('bulk-tags-input')
+    input.value = 'replaced-tag'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle(5)
+    q<HTMLButtonElement>('bulk-tags-submit').click()
+    await settle(30)
+    expect(api.saveModelMetadata).toHaveBeenCalledWith('/m/alpha.safetensors', { tags: ['replaced-tag'] })
+  })
+
+  it('runs bulk Move via MoveModelDialog using targetPath and exits bulk', async () => {
+    await mountLibrary()
+    enterBulkViaKey()
+    await selectCard(0)
+    await selectCard(1)
+    q('bulk-move').click()
+    await settle(20)
+    expect(qExists('move-model-dialog')).toBe(true)
+
+    // Select folder node in tree if expanded, else root path target preview already non-empty.
+    const nodes = document.body.querySelectorAll('[data-testid="move-tree-node"]')
+    if (nodes.length > 1) (nodes[1] as HTMLButtonElement).click()
+    await settle(5)
+    q<HTMLButtonElement>('move-submit').click()
+    await settle(30)
+
+    expect(api.moveModelsToFolderBulk).toHaveBeenCalledTimes(1)
+    const [paths, target, useDef] = api.moveModelsToFolderBulk.mock.calls[0]!
+    expect(paths).toEqual(['/m/alpha.safetensors', '/m/beta.safetensors'])
+    expect(target).toBeTruthy()
+    expect(typeof useDef).toBe('boolean')
+    expect(useSelectionStore().bulkMode).toBe(false)
+  })
+
+  it('deletes selected models via bulk-delete and Undo action toast restores batches', async () => {
+    await mountLibrary()
+    enterBulkViaKey()
+    await selectCard(0)
+    await selectCard(1)
+    q('bulk-delete').click()
+    await settle(5)
+    expect(qExists('model-confirm-dialog')).toBe(true)
+    q('model-confirm-accept').click()
+    await settle(30)
+
+    expect(api.bulkDeleteModelsByPath).toHaveBeenCalledWith(['/m/alpha.safetensors', '/m/beta.safetensors'])
+    const toast = useToastStore()
+    const withAction = toast.items.find((item) => item.actionLabel && item.onAction)
+    expect(withAction).toBeTruthy()
+    await withAction!.onAction!()
+    expect(api.undoDeleteBatch).toHaveBeenCalledWith('b1')
+  })
+
+  it('opens single Delete and Exclude confirms from card context menu', async () => {
+    await mountLibrary()
+    const card = document.body.querySelector('[data-testid="model-card"]')!
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle(5)
+    q('card-menu-delete').click()
+    await settle(5)
+    q('model-confirm-accept').click()
+    await settle(20)
+    expect(api.deleteModelByPath).toHaveBeenCalledWith('/m/alpha.safetensors')
+
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle(5)
+    q('card-menu-exclude').click()
+    await settle(5)
+    q('model-confirm-accept').click()
+    await settle(20)
+    expect(api.setModelExcluded).toHaveBeenCalledWith('/m/alpha.safetensors', true)
+  })
+
+  it('opens bulk right-click menu only on already-selected cards in bulk mode', async () => {
+    await mountLibrary()
+    enterBulkViaKey()
+    await selectCard(0)
+    const cards = document.body.querySelectorAll('[data-testid="model-card"]')
+    // Unselected card right-click: no menu.
+    ;(cards[1] as HTMLElement).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle(5)
+    expect(qExists('bulk-context-menu')).toBe(false)
+    // Selected card right-click: Bulk menu opens with bulk actions.
+    ;(cards[0] as HTMLElement).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle(5)
+    expect(qExists('bulk-context-menu')).toBe(true)
+    expect(qExists('bulk-menu-bulk-tags')).toBe(true)
+  })
+
+  it('marquee selection picks intersecting cards after >=100ms hold', async () => {
+    await mountLibrary()
+    const scrollEl = q('library-scroll-area')
+    expect(scrollEl).toBeTruthy()
+    const cards = Array.from(document.body.querySelectorAll<HTMLElement>('[data-testid="model-card"]'))
+    cards[0]!.getBoundingClientRect = () => ({ left: 10, top: 10, right: 80, bottom: 90, width: 70, height: 80 } as DOMRect)
+    cards[1]!.getBoundingClientRect = () => ({ left: 120, top: 10, right: 190, bottom: 90, width: 70, height: 80 } as DOMRect)
+    cards.forEach((c) => { c.dataset.filePath = c.getAttribute('data-file-path') || '' })
+
+    let nowVal = 1000
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowVal)
+    try {
+      // Dispatch on blank background inside scrollEl (padding edge).
+      scrollEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 5, clientY: 5 }))
+      nowVal = 1005 // only 5ms hold -> not yet marquee
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 8 }))
+      expect(qExists('marquee-box')).toBe(false)
+
+      nowVal = 1150 // 150ms hold -> marquee begins
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 95, clientY: 95 }))
+      await settle(0)
+      expect(qExists('marquee-box')).toBe(true)
+      window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+
+      expect(useSelectionStore().isSelected('/m/alpha.safetensors')).toBe(true)
+      expect(useSelectionStore().isSelected('/m/beta.safetensors')).toBe(false)
+    } finally {
+      nowSpy.mockRestore()
+    }
+  })
+})
+
+function byTestIdExists(testId: string): boolean {
+  return qExists(testId)
+}

@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import MoveModelDialog from '@/features/library/components/MoveModelDialog.vue'
+import type { FolderNode } from '@/api/types'
+import { setI18nMessagesForTests } from '@/i18n'
+
+const TREE: FolderNode[] = [
+  {
+    name: 'anime',
+    path: 'anime',
+    count: 5,
+    children: [
+      { name: 'style', path: 'anime/style', count: 2, children: [] },
+      { name: 'lineart', path: 'anime/lineart', count: 3, children: [] },
+    ],
+  },
+  { name: 'realistic', path: 'realistic', count: 7, children: [] },
+]
+
+let wrappers: VueWrapper[] = []
+
+async function settle(): Promise<void> {
+  await nextTick()
+  await flushPromises()
+  await nextTick()
+}
+
+function mountDialog(props: Record<string, unknown> = {}): VueWrapper {
+  const wrapper = mount(MoveModelDialog, {
+    attachTo: document.body,
+    props: {
+      open: true,
+      count: 1,
+      roots: ['/data/loras', '/data/extra-loras'],
+      tree: TREE,
+      ...props,
+    },
+  })
+  wrappers.push(wrapper)
+  return wrapper
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const el = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!el) throw new Error(`Missing [data-testid="${testId}"]`)
+  return el
+}
+
+function qAll(testId: string): HTMLElement[] {
+  return Array.from(document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`))
+}
+
+function nodeButton(path: string): HTMLButtonElement {
+  const el = qAll('move-tree-node').find((item) => item.dataset.path === path)
+  if (!el) throw new Error(`Missing tree node ${path}`)
+  return el as HTMLButtonElement
+}
+
+beforeEach(() => {
+  setI18nMessagesForTests('en', {})
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount()
+  wrappers = []
+  document.body.innerHTML = ''
+})
+
+describe('MoveModelDialog', () => {
+  it('selects the default root and resets selection when opened', async () => {
+    const wrapper = mountDialog({ defaultRoot: '/data/extra-loras', open: false })
+    await settle()
+    expect(document.body.querySelector('[data-testid="move-model-dialog"]')).toBeNull()
+
+    await wrapper.setProps({ open: true })
+    await settle()
+    expect(q<HTMLSelectElement>('move-root-select').value).toBe('/data/extra-loras')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/extra-loras')
+
+    // Unknown defaultRoot falls back to roots[0].
+    await wrapper.setProps({ open: false, defaultRoot: '/unknown' })
+    await wrapper.setProps({ open: true })
+    await settle()
+    expect(q<HTMLSelectElement>('move-root-select').value).toBe('/data/loras')
+  })
+
+  it('builds targetPath from nested tree selection and collapses/expands folders', async () => {
+    mountDialog()
+    await settle()
+
+    // Top-level folder expanded by default -> nested node is visible.
+    const nested = nodeButton('anime/style')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
+
+    nested.click()
+    await settle()
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras/anime/style')
+    expect(nested.getAttribute('aria-pressed')).toBe('true')
+
+    // Collapse top-level anime hides its children.
+    const expandButtons = qAll('move-tree-expand')
+    expect(expandButtons[0]?.dataset.path).toBe('anime')
+    expandButtons[0]?.click()
+    await settle()
+    expect(qAll('move-tree-node').some((el) => el.dataset.path === 'anime/style')).toBe(false)
+
+    ;(q('move-tree-root') as HTMLButtonElement).click()
+    await settle()
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
+  })
+
+  it('useDefaultPath switch disables tree/select/new-folder and targets the root', async () => {
+    const wrapper = mountDialog()
+    await settle()
+    nodeButton('realistic').click()
+    await settle()
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras/realistic')
+
+    ;(q('move-use-default') as HTMLButtonElement).click()
+    await settle()
+    expect(q('move-use-default').getAttribute('aria-checked')).toBe('true')
+    expect(q<HTMLSelectElement>('move-root-select').disabled).toBe(true)
+    expect(q<HTMLButtonElement>('move-new-folder-toggle').disabled).toBe(true)
+    expect(qAll('move-tree-node').every((el) => (el as HTMLButtonElement).disabled)).toBe(true)
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
+
+    ;(q('move-submit') as HTMLButtonElement).click()
+    await settle()
+    expect(wrapper.emitted('move')).toEqual([
+      [{ targetPath: '/data/loras', useDefaultPaths: true }],
+    ])
+  })
+
+  it('validates new folder names and emits absolute paths without closing', async () => {
+    const wrapper = mountDialog()
+    await settle()
+    nodeButton('anime/style').click()
+    await settle()
+
+    ;(q('move-new-folder-toggle') as HTMLButtonElement).click()
+    await settle()
+
+    const input = q<HTMLInputElement>('move-new-folder-input')
+    input.value = 'bad/name'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    ;(q('move-new-folder-create') as HTMLButtonElement).click()
+    await settle()
+
+    expect(document.body.querySelector('[data-testid="move-new-folder-error"]')).not.toBeNull()
+    expect(wrapper.emitted('create-folder')).toBeUndefined()
+
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    ;(q('move-new-folder-create') as HTMLButtonElement).click()
+    await settle()
+    expect(wrapper.emitted('create-folder')).toBeUndefined()
+
+    input.value = '  watercolor  '
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    ;(q('move-new-folder-create') as HTMLButtonElement).click()
+    await settle()
+
+    expect(wrapper.emitted('create-folder')).toEqual([['/data/loras/anime/style/watercolor']])
+    expect(document.body.querySelector('[data-testid="move-new-folder-input"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="move-model-dialog"]')).not.toBeNull()
+  })
+
+  it('emits move payload and stays open, blocks close paths while busy', async () => {
+    const wrapper = mountDialog({ count: 3 })
+    await settle()
+    nodeButton('realistic').click()
+    await settle()
+
+    ;(q('move-submit') as HTMLButtonElement).click()
+    await settle()
+    expect(wrapper.emitted('move')).toEqual([
+      [{ targetPath: '/data/loras/realistic', useDefaultPaths: false }],
+    ])
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(document.body.querySelector('[data-testid="move-model-dialog"]')).not.toBeNull()
+
+    await wrapper.setProps({ busy: true })
+    await settle()
+    expect(q<HTMLButtonElement>('move-submit').disabled).toBe(true)
+    expect(q<HTMLButtonElement>('move-cancel').disabled).toBe(true)
+
+    const parentKey = () => {}
+    document.addEventListener('keydown', parentKey)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    q('move-model-overlay').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    document.removeEventListener('keydown', parentKey)
+
+    await wrapper.setProps({ busy: false })
+    await settle()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})

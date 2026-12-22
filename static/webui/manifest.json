@@ -1,22 +1,23 @@
 {
-  "_PopoverContentImpl-CQGYrBY6.js": {
-    "file": "assets/PopoverContentImpl-CQGYrBY6.js",
+  "_PopoverContentImpl-BMSkE_nb.js": {
+    "file": "assets/PopoverContentImpl-BMSkE_nb.js",
     "name": "PopoverContentImpl",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-WUcam3IM.js",
+    "file": "assets/index-CR4nodBL.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
     "dynamicImports": [
       "node_modules/reka-ui/dist/PopoverContentModal.js",
-      "node_modules/reka-ui/dist/PopoverContentNonModal.js"
+      "node_modules/reka-ui/dist/PopoverContentNonModal.js",
+      "src/features/detail/ModelDetailSheet.vue"
     ],
     "css": [
-      "assets/index-DRpflRUC.css"
+      "assets/index-BTiAbWQw.css"
     ],
     "assets": [
       "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
@@ -82,23 +83,35 @@
     "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
   },
   "node_modules/reka-ui/dist/PopoverContentModal.js": {
-    "file": "assets/PopoverContentModal-B2tV-RJM.js",
+    "file": "assets/PopoverContentModal-Dl-7l9Ev.js",
     "name": "PopoverContentModal",
     "src": "node_modules/reka-ui/dist/PopoverContentModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-CQGYrBY6.js"
+      "_PopoverContentImpl-BMSkE_nb.js"
     ]
   },
   "node_modules/reka-ui/dist/PopoverContentNonModal.js": {
-    "file": "assets/PopoverContentNonModal-DpgpWiEG.js",
+    "file": "assets/PopoverContentNonModal-BcOZosHg.js",
     "name": "PopoverContentNonModal",
     "src": "node_modules/reka-ui/dist/PopoverContentNonModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-CQGYrBY6.js"
+      "_PopoverContentImpl-BMSkE_nb.js"
+    ]
+  },
+  "src/features/detail/ModelDetailSheet.vue": {
+    "file": "assets/ModelDetailSheet-BLxp1V9n.js",
+    "name": "ModelDetailSheet",
+    "src": "src/features/detail/ModelDetailSheet.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ],
+    "css": [
+      "assets/ModelDetailSheet-8UrH0fmH.css"
     ]
   }
 }

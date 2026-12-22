@@ -13,6 +13,10 @@ export type CardMenuActionId =
   | 'set-rating'
   | 'refresh-metadata'
   | 'edit-precision'
+  | 'move-model'
+  | 'exclude'
+  | 'restore'
+  | 'delete'
   | 'copy-path'
   | 'copy-filename'
   | 'copy-hash'
@@ -35,6 +39,8 @@ export type CardMenuIcon =
   | 'shield'
   | 'refresh'
   | 'gauge'
+  | 'trash'
+  | 'eyeOff'
 
 export interface CardMenuItem {
   id: string
@@ -181,6 +187,13 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   )
 
   items.push({
+    id: 'move-model',
+    group: 3,
+    labelKey: 'webui.menu.moveToFolder',
+    fallback: 'Move to folder…',
+    icon: 'folder',
+  })
+  items.push({
     id: 'copy-info',
     group: 3,
     labelKey: 'webui.menu.copyFileInfo',
@@ -201,9 +214,25 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     ],
   })
 
+  items.push({
+    id: 'exclude',
+    group: 4,
+    labelKey: 'webui.menu.excludeModel',
+    fallback: 'Exclude model',
+    icon: 'eyeOff',
+  })
+  items.push({
+    id: 'delete',
+    group: 4,
+    labelKey: 'webui.menu.deleteModel',
+    fallback: 'Delete model…',
+    icon: 'trash',
+    danger: true,
+  })
+
   items.push(
-    leaf({ id: 'edit-classic', group: 4, labelKey: 'webui.menu.editClassic', fallback: 'Edit metadata (classic UI)', icon: 'edit' }),
-    leaf({ id: 'open-classic', group: 4, labelKey: 'webui.library.openClassic', fallback: 'Open classic UI', icon: 'external' }),
+    leaf({ id: 'edit-classic', group: 5, labelKey: 'webui.menu.editClassic', fallback: 'Edit metadata (classic UI)', icon: 'edit' }),
+    leaf({ id: 'open-classic', group: 5, labelKey: 'webui.library.openClassic', fallback: 'Open classic UI', icon: 'external' }),
   )
   return items
 }

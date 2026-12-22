@@ -7,6 +7,8 @@ export interface ToastItem {
   id: number
   message: string
   kind: ToastKind
+  actionLabel?: string
+  onAction?: () => void | Promise<void>
 }
 
 export const useToastStore = defineStore('toasts', () => {
@@ -23,9 +25,14 @@ export const useToastStore = defineStore('toasts', () => {
     }
   }
 
-  function push(message: string, kind: ToastKind = 'info', duration = 3600): number {
+  function push(
+    message: string,
+    kind: ToastKind = 'info',
+    duration = 3600,
+    options: { actionLabel?: string; onAction?: () => void | Promise<void> } = {},
+  ): number {
     const id = nextId++
-    items.value = [...items.value, { id, message, kind }]
+    items.value = [...items.value, { id, message, kind, ...options }]
     if (duration > 0) {
       timers.set(
         id,
@@ -35,20 +42,32 @@ export const useToastStore = defineStore('toasts', () => {
     return id
   }
 
-  function success(message: string): number {
-    return push(message, 'success')
+  function success(
+    message: string,
+    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+  ): number {
+    return push(message, 'success', options.duration ?? 3600, options)
   }
 
-  function error(message: string): number {
-    return push(message, 'error', 5200)
+  function error(
+    message: string,
+    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+  ): number {
+    return push(message, 'error', options.duration ?? 5200, options)
   }
 
-  function warning(message: string): number {
-    return push(message, 'warning', 4600)
+  function warning(
+    message: string,
+    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+  ): number {
+    return push(message, 'warning', options.duration ?? 4600, options)
   }
 
-  function info(message: string): number {
-    return push(message, 'info', 4000)
+  function info(
+    message: string,
+    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+  ): number {
+    return push(message, 'info', options.duration ?? 4000, options)
   }
 
   function clearAll(): void {

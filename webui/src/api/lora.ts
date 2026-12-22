@@ -453,3 +453,251 @@ export function normalizeSort(raw: string | null | undefined): SortValue {
           : raw
   return (SORT_VALUES as string[]).includes(mapped) ? (mapped as SortValue) : DEFAULT_SORT
 }
+
+/* ---------------------------------------------------------------------------
+ * Bulk / folder / lifecycle operations (parity S2+)
+ * ------------------------------------------------------------------------- */
+
+export const LIFECYCLE_ENDPOINTS = {
+  addTags: '/api/lm/loras/add-tags',
+  priorityTags: '/api/lm/priority-tags',
+  baseModels: '/api/lm/loras/base-models',
+  roots: '/api/lm/loras/roots',
+  unifiedTree: '/api/lm/loras/unified-folder-tree',
+  createFolder: '/api/lm/loras/create-folder',
+  moveModel: '/api/lm/loras/move_model',
+  moveModelsBulk: '/api/lm/loras/move_models_bulk',
+  deleteModel: '/api/lm/loras/delete',
+  bulkDelete: '/api/lm/loras/bulk-delete',
+  undoDelete: '/api/lm/undo-delete',
+  exclude: '/api/lm/loras/exclude',
+  unexclude: '/api/lm/loras/unexclude',
+  cancelTask: '/api/lm/loras/cancel-task',
+  updatesRefresh: '/api/lm/loras/updates/refresh',
+  excludedList: '/api/lm/loras/excluded',
+} as const
+
+function assertOk<T extends { success?: boolean; error?: string }>(data: T | null | undefined, fallback: string): T {
+  if (!data || data.success === false) throw new Error(data?.error || fallback)
+  return data
+}
+
+export async function addModelTags(
+  filePath: string,
+  tags: string[],
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return assertOk(
+    await client.post<Record<string, unknown>>(LIFECYCLE_ENDPOINTS.addTags, { body: { file_path: filePath, tags } }),
+    'Could not add tags',
+  )
+}
+
+export async function fetchPriorityTags(client: HttpClient = defaultHttp): Promise<string[]> {
+  const data = await client.get<{ tags?: Record<string, string[]> }>(LIFECYCLE_ENDPOINTS.priorityTags)
+  return Array.isArray(data?.tags?.lora) ? data.tags.lora.filter((t): t is string => typeof t === 'string') : []
+}
+
+export interface BaseModelOption {
+  name: string
+  count?: number
+}
+
+export async function fetchBaseModels(client: HttpClient = defaultHttp): Promise<BaseModelOption[]> {
+  const data = await client.get<{ base_models?: Array<{ name?: unknown; count?: unknown }> }>(
+    LIFECYCLE_ENDPOINTS.baseModels,
+    { query: new URLSearchParams({ limit: '0' }) },
+  )
+  return Array.isArray(data?.base_models)
+    ? data.base_models
+        .filter((item): item is { name: string; count?: number } => typeof item.name === 'string' && Boolean(item.name))
+        .map((item) => ({ name: item.name, count: Number(item.count) || undefined }))
+    : []
+}
+
+export interface LoraRootsResponse {
+  roots: string[]
+  root_details?: Array<{ path: string; label?: string; reachable?: boolean; models?: number }>
+}
+
+export async function fetchLoraRoots(client: HttpClient = defaultHttp): Promise<LoraRootsResponse> {
+  const data = await client.get<LoraRootsResponse>(LIFECYCLE_ENDPOINTS.roots)
+  return { roots: Array.isArray(data?.roots) ? data.roots : [], root_details: data?.root_details }
+}
+
+/** Nested dict `tree` from `/unified-folder-tree` converted to FolderNode[] (relative paths). */
+export async function fetchUnifiedFolderNodes(client: HttpClient = defaultHttp): Promise<FolderNode[]> {
+  const data = await client.get<{ tree?: Record<string, unknown> }>(LIFECYCLE_ENDPOINTS.unifiedTree, {
+    query: new URLSearchParams({ include_empty: '1' }),
+  })
+  const convert = (raw: Record<string, unknown>, parent: string): FolderNode[] =>
+    Object.entries(raw || {}).map(([name, childRaw]) => {
+      const rel = parent ? `${parent}/${name}` : name
+      const children = childRaw && typeof childRaw === 'object' ? convert(childRaw as Record<string, unknown>, rel) : []
+      return { name, path: rel, count: 0, children }
+    })
+  return data?.tree && typeof data.tree === 'object' ? convert(data.tree, '') : []
+}
+
+export async function createModelFolder(
+  absFolderPath: string,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return assertOk(
+    await client.post<Record<string, unknown>>(LIFECYCLE_ENDPOINTS.createFolder, {
+      body: { folder_path: absFolderPath },
+    }),
+    'Could not create folder',
+  )
+}
+
+export interface MoveResult {
+  success?: boolean
+  original_file_path?: string
+  new_file_path?: string
+  message?: string
+  [key: string]: unknown
+}
+
+export interface BulkMoveSummary {
+  results: MoveResult[]
+  success_count: number
+  failure_count: number
+}
+
+export async function moveModelToFolder(
+  filePath: string,
+  targetPath: string,
+  useDefaultPaths = false,
+  client: HttpClient = defaultHttp,
+): Promise<MoveResult> {
+  const data = await client.post<MoveResult>(LIFECYCLE_ENDPOINTS.moveModel, {
+    body: { file_path: filePath, target_path: targetPath, use_default_paths: useDefaultPaths },
+  })
+  if (!data || data.success === false || !data.new_file_path) {
+    const rawError = data ? (data as Record<string, unknown>).error : undefined
+    throw new Error(data?.message || (typeof rawError === 'string' ? rawError : '') || 'Could not move model')
+  }
+  return data
+}
+
+export async function moveModelsToFolderBulk(
+  filePaths: string[],
+  targetPath: string,
+  useDefaultPaths = false,
+  client: HttpClient = defaultHttp,
+): Promise<BulkMoveSummary> {
+  const data = await client.post<unknown>(LIFECYCLE_ENDPOINTS.moveModelsBulk, {
+    body: { file_paths: filePaths, target_path: targetPath, use_default_paths: useDefaultPaths },
+  })
+  if (Array.isArray(data)) {
+    const results = data as MoveResult[]
+    const success_count = results.filter((r) => r.success).length
+    return { results, success_count, failure_count: results.length - success_count }
+  }
+  const obj = (data || {}) as Record<string, unknown>
+  const results = Array.isArray(obj.results) ? (obj.results as MoveResult[]) : []
+  const success_count =
+    typeof obj.success_count === 'number' ? obj.success_count : results.filter((r) => r.success).length
+  const failure_count =
+    typeof obj.failure_count === 'number' ? obj.failure_count : results.length - success_count
+  if (obj.success === false && !results.length) {
+    throw new Error(typeof obj.error === 'string' ? obj.error : 'Bulk move failed')
+  }
+  return { results, success_count, failure_count }
+}
+
+export interface DeleteResponse {
+  success?: boolean
+  error?: string
+  batch_id?: string
+  batch_ids?: string[]
+  deleted_count?: number
+  freed_bytes?: number
+  [key: string]: unknown
+}
+
+export function collectBatchIds(data: DeleteResponse | null | undefined): string[] {
+  if (!data) return []
+  const ids: string[] = []
+  if (typeof data.batch_id === 'string' && data.batch_id) ids.push(data.batch_id)
+  if (Array.isArray(data.batch_ids)) {
+    for (const id of data.batch_ids) if (typeof id === 'string' && id && !ids.includes(id)) ids.push(id)
+  }
+  return ids
+}
+
+export async function deleteModelByPath(
+  filePath: string,
+  client: HttpClient = defaultHttp,
+): Promise<DeleteResponse> {
+  const data = await client.post<DeleteResponse>(LIFECYCLE_ENDPOINTS.deleteModel, { body: { file_path: filePath } })
+  return assertOk(data, 'Could not delete model')
+}
+
+export async function bulkDeleteModelsByPath(
+  filePaths: string[],
+  client: HttpClient = defaultHttp,
+): Promise<DeleteResponse> {
+  const data = await client.post<DeleteResponse>(LIFECYCLE_ENDPOINTS.bulkDelete, {
+    body: { file_paths: filePaths },
+  })
+  return assertOk(data, 'Could not delete selected models')
+}
+
+export async function undoDeleteBatch(
+  batchId: string,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return assertOk(
+    await client.post<Record<string, unknown>>(LIFECYCLE_ENDPOINTS.undoDelete, { body: { batch_id: batchId } }),
+    'Undo window has expired',
+  )
+}
+
+export async function setModelExcluded(
+  filePath: string,
+  excluded: boolean,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return assertOk(
+    await client.post<Record<string, unknown>>(
+      excluded ? LIFECYCLE_ENDPOINTS.exclude : LIFECYCLE_ENDPOINTS.unexclude,
+      { body: { file_path: filePath } },
+    ),
+    excluded ? 'Could not exclude model' : 'Could not restore model',
+  )
+}
+
+export async function cancelCurrentLoraTask(client: HttpClient = defaultHttp): Promise<void> {
+  await client.post(LIFECYCLE_ENDPOINTS.cancelTask, { body: {} })
+}
+
+export async function refreshLoraUpdates(
+  body: { model_ids?: Array<string | number>; folder_path?: string; force?: boolean } = {},
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; records?: unknown[]; events?: unknown[]; status?: string; error?: string }> {
+  return client.post(LIFECYCLE_ENDPOINTS.updatesRefresh, { body: { force: false, ...body } })
+}
+
+/** Stop active global example-images download/sync (`stop-example-images`). */
+export async function stopExampleImagesSync(client: HttpClient = defaultHttp): Promise<void> {
+  await client.post('/api/lm/stop-example-images', { body: {} })
+}
+
+/** Start CivitAI example-images download for model hashes (progress via WS / task dock). */
+export async function startExampleImagesDownload(
+  modelHashes: string[],
+  force = false,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  const body: Record<string, unknown> = {
+    force,
+    model_types: ['lora'],
+  }
+  if (modelHashes.length) body.model_hashes = modelHashes
+  return assertOk(
+    await client.post<Record<string, unknown>>('/api/lm/download-example-images', { body }),
+    'Could not start example images download',
+  )
+}

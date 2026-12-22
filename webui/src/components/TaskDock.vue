@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { ChevronDown, ListTodo, X } from '@lucide/vue'
+import { useTaskStore, type TaskEntry } from '@/stores/tasks'
+import { useSelectionStore } from '@/stores/selection'
+import { t } from '@/i18n'
+
+const store = useTaskStore()
+const selection = useSelectionStore()
+
+function hasProgress(task: TaskEntry): boolean {
+  return task.progress !== null && task.progress !== undefined
+}
+
+function progressWidth(task: TaskEntry): string {
+  const value = Math.min(100, Math.max(0, Math.round(task.progress ?? 0)))
+  return `${value}%`
+}
+
+function hasCounters(task: TaskEntry): boolean {
+  const counters = task.counters
+  return Boolean(
+    counters &&
+      (counters.ok !== undefined || counters.fail !== undefined || counters.skip !== undefined),
+  )
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="store.items.length"
+      class="pointer-events-none fixed right-5 z-[80] w-[360px] max-w-[calc(100vw-24px)]"
+      :class="selection.bulkMode ? 'bottom-[78px]' : 'bottom-5'"
+      data-testid="task-dock-root"
+    >
+      <button
+        v-if="store.collapsed"
+        type="button"
+        class="pointer-events-auto ml-auto flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 lm-t-meta font-medium text-ink-soft shadow-[var(--lm-shadow)] transition-colors hover:bg-hover hover:text-ink"
+        data-testid="task-dock-collapsed"
+        @click="store.setCollapsed(false)"
+      >
+        <ListTodo :size="14" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ store.activeCount || store.items.length }} {{ (store.activeCount || store.items.length) === 1 ? t('webui.tasks.taskOne', {}, 'task') : t('webui.tasks.taskMany', {}, 'tasks') }}</span>
+        <span
+          v-if="store.hasActive"
+          class="size-2 rounded-full bg-accent animate-pulse"
+          data-testid="task-dock-active-dot"
+          aria-hidden="true"
+        />
+      </button>
+
+      <div
+        v-else
+        class="pointer-events-auto overflow-hidden rounded-xl border border-line-strong bg-surface shadow-[var(--lm-shadow)]"
+        data-testid="task-dock"
+      >
+        <div class="flex items-center gap-2 border-b border-line px-3 py-2">
+          <h2 class="lm-t-xs font-semibold text-ink-strong">
+            {{ t('webui.tasks.title', {}, 'Tasks') }}
+          </h2>
+          <span
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
+            data-testid="task-dock-active-count"
+          >
+            {{ store.activeCount }}
+          </span>
+          <div class="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              class="rounded-md px-1.5 py-0.5 lm-t-meta text-muted transition-colors hover:bg-hover hover:text-ink"
+              data-testid="task-dock-clear"
+              @click="store.clearCompleted()"
+            >
+              {{ t('webui.tasks.clearDone', {}, 'Clear done') }}
+            </button>
+            <button
+              type="button"
+              class="grid size-6 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
+              :aria-label="t('webui.tasks.collapse', {}, 'Collapse tasks')"
+              data-testid="task-dock-collapse"
+              @click="store.setCollapsed(true)"
+            >
+              <ChevronDown :size="14" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div class="max-h-[min(60vh,520px)] divide-y divide-line overflow-y-auto">
+          <div
+            v-for="task in store.items"
+            :key="task.id"
+            class="px-3 py-2.5"
+            data-testid="task-card"
+            :data-task-id="task.id"
+            :data-status="task.status"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <p class="min-w-0 break-words lm-t-xs font-medium text-ink-strong">{{ task.title }}</p>
+              <div class="flex shrink-0 items-center gap-1">
+                <button
+                  v-if="task.canCancel"
+                  type="button"
+                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  data-testid="task-cancel"
+                  @click="store.cancelTask(task.id)"
+                >
+                  {{ t('webui.tasks.cancel', {}, 'Cancel') }}
+                </button>
+                <button
+                  type="button"
+                  class="grid size-5 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
+                  :aria-label="t('webui.tasks.dismiss', {}, 'Dismiss task')"
+                  data-testid="task-dismiss"
+                  @click="store.remove(task.id)"
+                >
+                  <X :size="12" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-1.5">
+              <div v-if="hasProgress(task)" class="flex items-center justify-between font-mono text-[11px] text-muted">
+                <span>{{ task.status === 'running' ? t('webui.tasks.running', {}, 'Running') : task.status }}</span>
+                <span data-testid="task-progress-text">{{ Math.round(task.progress ?? 0) }}%</span>
+              </div>
+              <div v-else class="lm-t-meta text-muted">
+                {{ t('webui.tasks.running', {}, 'Running…') }}
+              </div>
+
+              <div v-if="hasProgress(task)" class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
+                <div
+                  class="h-full rounded-full bg-accent transition-all"
+                  :style="{ width: progressWidth(task) }"
+                  data-testid="task-progress-bar"
+                />
+              </div>
+              <div v-else class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
+                <div class="h-full w-2/5 rounded-full bg-accent animate-pulse" data-testid="task-progress-indeterminate" />
+              </div>
+            </div>
+
+            <p v-if="task.currentLabel" class="mt-1 truncate lm-t-meta text-muted" :title="task.currentLabel">
+              {{ task.currentLabel }}
+            </p>
+            <p v-if="task.detail" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
+            <p v-if="hasCounters(task)" class="mt-0.5 font-mono text-[11px] text-muted">
+              OK {{ task.counters?.ok ?? 0 }} · Fail {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · Skip {{ task.counters.skip }}</template>
+            </p>
+            <p v-if="task.bytesLabel" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.bytesLabel }}</p>
+            <p v-if="task.errorText" class="mt-1 break-words lm-t-meta text-danger">{{ task.errorText }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

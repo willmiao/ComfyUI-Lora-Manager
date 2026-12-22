@@ -27,6 +27,7 @@ const props = withDefaults(
     allLoadedSelected?: boolean
     busy?: boolean
     favoriteBusy?: boolean
+    favoriteLabel?: string
     disabledActions?: string[]
     /**
      * Positioning mode. `absolute` (default) centers the bar in the nearest
@@ -39,6 +40,7 @@ const props = withDefaults(
     allLoadedSelected: false,
     busy: false,
     favoriteBusy: false,
+    favoriteLabel: '',
     disabledActions: () => [],
     position: 'absolute',
   },
@@ -79,7 +81,7 @@ const tagsLabel = computed(() => t('webui.bulk.addTags', {}, 'Add tags'))
 const tagsTitle = computed(() =>
   t('loras.bulkOperations.addTags', {}, 'Add tags to selected'),
 )
-const favoriteLabel = computed(() => t('webui.bulk.favorite', {}, 'Favorite'))
+const favoriteLabel = computed(() => props.favoriteLabel || t('webui.bulk.favorite', {}, 'Favorite'))
 const favoriteTitle = computed(() =>
   t('loras.bulkOperations.setFavorite', {}, 'Set as Favorite'),
 )

@@ -273,4 +273,15 @@ describe('AppContextMenu', () => {
     expect(document.activeElement).toBe(trigger)
     trigger.remove()
   })
+  it('keeps hover-opened submenu open when pointer then clicks parent (regression)', async () => {
+    mountMenu()
+    await settle()
+    const parent = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.getAttribute('aria-haspopup') === 'menu')!
+    parent.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }))
+    await settle()
+    expect(document.querySelector('[data-testid="context-menu-flyout"]')).not.toBeNull()
+    parent.click()
+    await settle()
+    expect(document.querySelector('[data-testid="context-menu-flyout"]')).not.toBeNull()
+  })
 })
