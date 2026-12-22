@@ -22,7 +22,8 @@ Implemented and verified against the live API and a sandbox library:
   sort menu, Favorites / Updates filters, active search chip, empty / error /
   loading states, incremental loading (60/page, intersection observer + Load
   more), and a fixed-height Studio Console card.
-- Card: 4:5 cover, title overlaid at the bottom (3-line clamp + scrim), type
+- Card: 4:5 cover, title overlaid at the bottom (3-line clamp, short 38% bottom
+  fade + strong title shadow so the artwork stays visible), type
   badge (`LORA` / `DORA` / `LYCORIS`), update chip, mature-content blur with
   per-card reveal, video previews, fallback image, single-line
   `BASE · VERSION · SIZE` meta row outside the cover, favorite toggle.

@@ -38,7 +38,7 @@ what the current branch implements and what remains on the classic UI.
 | Header search + per-field options | Done | Defaults filename + model name + tags; creator/trigger words opt-in; 260ms debounce |
 | Sort menu, Favorites, Updates | Done | Legacy sort values except `random:<seed>`; Updates badge from a page-size-1 query |
 | Incremental loading | Done | 60/page; intersection observer + Load more; dedupe across pages |
-| Fixed-height overlay-title card, meta row, badges, update chip | Done | 14.5px/600 title and 11px meta at 1600+; tested at 1/2/3-line titles; skeleton heights share tokens |
+| Fixed-height overlay-title card, meta row, badges, update chip | Done | 14.5–15px/600 title and 11–11.5px meta at 1600+; short ≤38% bottom fade + two-layer title shadow; tested at 1/2/3-line titles; skeleton heights share tokens |
 | NSFW blur / reveal, video preview, fallback | Done | `shouldBlurPreview` follows legacy threshold; reveal is ephemeral; no hover cycling yet |
 | Favorite toggle (card + bulk) | Done | `/save-metadata`; optimistic override; revert on failure; favorites-only view refetches |
 | Bulk selection (click, Shift range, Ctrl/Cmd+A, Esc, bar) | Done | Bar shows working Favorite/More/Exit; tags/move/delete disabled for now |
@@ -72,7 +72,8 @@ what the current branch implements and what remains on the classic UI.
   cards 259px (6 columns), 1440 cards 218px (5 columns); density modes measured
   at 275 / 258 / 230px; header and grid have no horizontal overflow at
   1440/1366/1280/1241/1240/1024/900/768/640/390; light/dark themes, menus,
-  overlays, folder picker and mobile layouts checked.
+  overlays, folder picker and mobile layouts checked. Card scrim Option B
+  re-checked on bright/dark covers at 2560×1440 after the change.
 - Build budget observed: entry JS ~360 KB raw / ~115 KB gzip, CSS ~52 KB raw /
   ~12 KB gzip (budget: 180 KB JS gzip, 40 KB CSS gzip). Fonts are self-hosted.
 
@@ -101,6 +102,17 @@ fixes the scale:
   `medium` caps content at 1960px (6 columns from 1600, 7 from 2200; 258px at
   2560); `compact` restores the old 1760px cap and 7 columns from 1920 (230px
   at 2560). Density comes from the existing `display_density` setting.
+- **Card title protection (Option B)**: the original full-cover scrim
+  (`0.97` at the bottom, fading out at 78% height) darkened everything except
+  the top ~22% of the cover and made the grid feel dim. It is replaced by a
+  short fade — `0.78` at the bottom, `0.58` at 8%, `0.28` at 20%, `0.08` at
+  30%, transparent at 38% — plus a two-layer title shadow
+  (`0 1px 2px rgba(0,0,0,.92), 0 2px 12px rgba(0,0,0,.65)`). Measured against
+  the live 939-model library: 57 loaded covers sampled at the bottom 28% had
+  58% dark, 16% mid, 26% bright, so the short fade keeps white titles readable
+  on bright covers (e.g. `granblue_moss_base_d32`, luminance 0.93) while
+  leaving the artwork visible. The no-scrim Civitai-style variant was checked
+  and rejected because those bright covers lost title legibility.
 - **Chrome**: nav/buttons were 34px high with 11.5px labels; they now keep the
   34px target with 13–13.5px labels at 2K. Search is 40px tall at 2K. Card
   badges are 24–26px with 10–10.5px labels, hover pills 26–28px, meta star hit

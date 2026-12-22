@@ -17,7 +17,8 @@ import { t } from '@/i18n'
  *
  * Layout contract (identical outer height for every card, regardless of title):
  *   cover 4:5  +  6px gap  +  14px meta row
- * The title is overlaid on the bottom of the 4:5 cover (3-line clamp + scrim),
+ * The title is overlaid on the bottom of the 4:5 cover (3-line clamp + short
+ * bottom fade + strong shadow),
  * so a 1-line and a 3-line name share the same footprint.
  */
 
@@ -279,7 +280,8 @@ function onEdit(event?: Event): void {
         @error="onPreviewError"
       />
 
-      <!-- scrim keeps the overlaid title readable on bright artwork -->
+      <!-- short bottom fade + title shadow keep the overlay readable without
+           darkening the whole cover -->
       <div class="lm-scrim pointer-events-none absolute inset-0 z-10" aria-hidden="true" />
 
       <!-- NSFW blur overlay: covers the blurred art; clicking elsewhere still activates -->
@@ -505,7 +507,11 @@ function onEdit(event?: Event): void {
 .lm-card-title {
   font-weight: 600;
   overflow-wrap: anywhere;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+  /* Tight dark edge + soft halo keeps white titles readable over the short
+     bottom fade and on bright artwork without darkening the whole cover. */
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.92),
+    0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
 .lm-card-meta {
