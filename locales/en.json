@@ -21,7 +21,8 @@
       "close": "Close",
       "menu": "Menu",
       "remove": "Remove",
-      "change": "Change"
+      "change": "Change",
+      "retry": "Retry"
     },
     "status": {
       "loading": "Loading...",
@@ -140,6 +141,7 @@
   "modelCard": {
     "actions": {
       "addToFavorites": "Add to favorites",
+      "moreActions": "More actions",
       "removeFromFavorites": "Remove from favorites",
       "viewOnCivitai": "View on CivitAI",
       "notAvailableFromCivitai": "Not available from CivitAI",
@@ -259,6 +261,8 @@
       "placeholder": "Search",
       "options": "Search Options",
       "searchIn": "Search In:",
+      "label": "Search",
+      "optionsHint": "At least one field stays selected. Options apply to the header search.",
       "notAvailable": "Search not available on statistics page",
       "filters": {
         "filename": "Filename",
@@ -323,6 +327,7 @@
     },
     "theme": {
       "toggle": "Toggle theme",
+      "appearance": "Appearance",
       "switchToLight": "Switch to light theme",
       "switchToDark": "Switch to dark theme",
       "switchToAuto": "Switch to auto theme",
@@ -1737,6 +1742,28 @@
   },
   "sidebar": {
     "modelRoot": "Root",
+    "foldersTitle": "FOLDERS",
+    "loraRoot": "LoRA root",
+    "foldersFailed": "Folders unavailable",
+    "noFolders": "No subfolders yet.",
+    "libraryStatus": {
+      "ready": "Library ready",
+      "loading": "Loading library",
+      "error": "Library unavailable"
+    },
+    "libraryDetails": {
+      "title": "LIBRARY",
+      "open": "Open library details",
+      "models": "models",
+      "onDisk": "On disk",
+      "rescan": "Rescan",
+      "rescanning": "Rescanning…",
+      "sizeNote": "Disk size counts model weights across all library roots; previews and sidecars are excluded.",
+      "overviewFailed": "Library totals are unavailable right now.",
+      "loras": "LoRAs",
+      "checkpoints": "Checkpoints",
+      "embeddings": "Embeddings"
+    },
     "collapseAll": "Collapse All Folders",
     "collapseAllDisabled": "Not available in list view",
     "hideOnThisPage": "Hide sidebar on this page",
@@ -3594,6 +3621,67 @@
       "previous": "Previous message",
       "next": "Next message",
       "position": "Message {current} of {total}"
+    }
+  },
+  "webui": {
+    "search": {
+      "placeholder": "Search LoRAs, tags, trigger words…"
+    },
+    "sort": {
+      "newestFirst": "Newest first",
+      "oldestFirst": "Oldest first"
+    },
+    "library": {
+      "title": "LoRA Library",
+      "models": "MODELS",
+      "results": "RESULTS",
+      "allFolders": "All folders",
+      "folders": "Folders",
+      "filterFolders": "Filter folders…",
+      "noMatchingFolders": "No folders match this filter.",
+      "sortBy": "SORT BY",
+      "moreActions": "More actions",
+      "copyViewLink": "Copy view link",
+      "linkCopied": "View link copied to clipboard.",
+      "openClassic": "Open classic UI",
+      "leavePreview": "Leave preview (classic UI)",
+      "refreshing": "Refreshing…",
+      "refreshOptions": "Refresh options",
+      "refreshed": "Library refreshed.",
+      "refreshFailed": "Could not refresh the library: {message}",
+      "clipboardFailed": "Could not copy to clipboard.",
+      "refreshError": "Could not refresh the list; showing the last loaded results.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading more…",
+      "allLoaded": "All {count} models loaded",
+      "loadErrorTitle": "Could not load the library",
+      "loadErrorBody": "The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.",
+      "emptyTitle": "No LoRAs here yet",
+      "emptyBody": "Scan your LoRA folders from the classic UI, or download a model to get started.",
+      "folderEmptyBody": "This folder has no LoRAs in it. Pick another folder or return to the library root.",
+      "noResultsTitle": "No LoRAs match this search",
+      "noResultsBody": "Try a different name, clear the search, or turn off the favorites and updates filters.",
+      "clearFilters": "Clear all",
+      "backToRoot": "Back to LoRA root"
+    },
+    "bulk": {
+      "toolbar": "Bulk actions",
+      "addTags": "Add tags",
+      "favorite": "Favorite",
+      "more": "More",
+      "hint": "Click to select · Shift-click for range · drag to marquee",
+      "selectAllLoaded": "Select all {count} loaded",
+      "allSelected": "All loaded selected",
+      "allFavorited": "All selected models are already favorites.",
+      "favoriteDone": "{count} selected model(s) added to favorites.",
+      "moreSoon": "Bulk tags, move and delete are still available in the classic UI; selection stays here."
+    },
+    "card": {
+      "previewAlt": "{name} preview",
+      "editMetadata": "Edit metadata",
+      "select": "Select {name}",
+      "deselect": "Deselect {name}",
+      "openDetails": "{name} — open details"
     }
   }
 }

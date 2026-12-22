@@ -1,0 +1,109 @@
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import type { AppSettings } from '@/api/types'
+import {
+  applyTheme,
+  initTheme,
+  readStorage,
+  readThemeMode,
+  readThemePreset,
+  resolveTheme,
+  setThemeMode as persistThemeMode,
+  writeStorage,
+  type ResolvedTheme,
+  type ThemeMode,
+} from '@/runtime/theme'
+import { STORAGE_KEYS } from '@/lib/storageKeys'
+
+export interface SearchOptions {
+  filename: boolean
+  modelname: boolean
+  tags: boolean
+  creator: boolean
+  triggerWords: boolean
+}
+
+export const DEFAULT_SEARCH_OPTIONS: SearchOptions = {
+  filename: true,
+  modelname: true,
+  tags: true,
+  creator: false,
+  triggerWords: false,
+}
+
+function readSearchOptions(): SearchOptions {
+  try {
+    const raw = readStorage(STORAGE_KEYS.loraSearchPrefs)
+    if (!raw) return { ...DEFAULT_SEARCH_OPTIONS }
+    const parsed = JSON.parse(raw) as { options?: Partial<SearchOptions> }
+    return { ...DEFAULT_SEARCH_OPTIONS, ...(parsed.options || {}) }
+  } catch {
+    return { ...DEFAULT_SEARCH_OPTIONS }
+  }
+}
+
+let mediaListenerBound = false
+
+export const useUiStore = defineStore('ui', () => {
+  const themeMode = ref<ThemeMode>(readThemeMode())
+  const resolvedTheme = ref<ResolvedTheme>(resolveTheme(themeMode.value))
+  const themePreset = ref(readThemePreset())
+  const settings = ref<AppSettings>({})
+  const settingsLoaded = ref(false)
+  const searchOptions = ref<SearchOptions>(readSearchOptions())
+  const isDark = computed(() => resolvedTheme.value === 'dark')
+  const density = computed(() => String(settings.value.display_density || 'default'))
+  const standalone = computed(() => Boolean(settings.value.standalone_mode))
+
+  function syncSystemTheme(): void {
+    if (themeMode.value !== 'auto') return
+    resolvedTheme.value = applyTheme('auto', themePreset.value)
+  }
+
+  function init(): void {
+    const initial = initTheme()
+    themeMode.value = initial.mode
+    resolvedTheme.value = initial.resolved
+    themePreset.value = readThemePreset()
+    if (!mediaListenerBound && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const query = window.matchMedia('(prefers-color-scheme: dark)')
+      query.addEventListener?.('change', syncSystemTheme)
+      mediaListenerBound = true
+    }
+  }
+
+  function setThemeMode(mode: ThemeMode): void {
+    themeMode.value = mode
+    resolvedTheme.value = persistThemeMode(mode)
+  }
+
+  function setSettings(next: AppSettings): void {
+    settings.value = next || {}
+    settingsLoaded.value = true
+  }
+
+  function setSearchOption(key: keyof SearchOptions, value: boolean): void {
+    // The legacy UI refuses to deselect the last search field; mirror that.
+    const next = { ...searchOptions.value, [key]: value }
+    if (!next.filename && !next.modelname && !next.tags && !next.creator && !next.triggerWords) return
+    searchOptions.value = next
+    writeStorage(STORAGE_KEYS.loraSearchPrefs, JSON.stringify({ options: next }))
+  }
+
+  return {
+    themeMode,
+    resolvedTheme,
+    themePreset,
+    settings,
+    settingsLoaded,
+    searchOptions,
+    isDark,
+    density,
+    standalone,
+    init,
+    setThemeMode,
+    setSettings,
+    setSearchOption,
+    syncSystemTheme,
+  }
+})

@@ -1,0 +1,112 @@
+import { computed, type Ref } from 'vue'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/vue-query'
+import type { AppSettings, LoraListParams, LoraModel, ModelListResponse } from '@/api/types'
+import { fetchLoras } from '@/api/lora'
+import { filterKey, type LibraryFilters } from './libraryQuery'
+import { useUiStore, type SearchOptions } from '@/stores/ui'
+
+export const LORA_PAGE_SIZE = 60
+
+export function searchOptionsKey(options: SearchOptions): string {
+  return [options.filename, options.modelname, options.tags, options.creator, options.triggerWords].join('|')
+}
+
+/** Translate URL state + preferences into the `/list` query contract. */
+export function listParamsFor(
+  filters: LibraryFilters,
+  page: number,
+  settings: AppSettings = {},
+  searchOptions: SearchOptions = {
+    filename: true,
+    modelname: true,
+    tags: true,
+    creator: false,
+    triggerWords: false,
+  },
+): LoraListParams {
+  return {
+    page,
+    page_size: LORA_PAGE_SIZE,
+    sort_by: filters.sort,
+    folder: filters.folder || '',
+    recursive: true,
+    search: filters.search,
+    fuzzy: true,
+    favorites_only: filters.favoritesOnly,
+    update_available_only: filters.updatesOnly,
+    group_by_model: Boolean(settings.group_by_model),
+    search_filename: searchOptions.filename,
+    search_modelname: searchOptions.modelname,
+    search_tags: searchOptions.tags,
+    search_creator: searchOptions.creator,
+    search_trigger_words: searchOptions.triggerWords,
+  }
+}
+
+/** Flatten infinite pages and de-duplicate models that shifted between pages. */
+export function flattenModelPages(pages: ModelListResponse[] | undefined): LoraModel[] {
+  if (!pages || pages.length === 0) return []
+  const seen = new Set<string>()
+  const out: LoraModel[] = []
+  for (const page of pages) {
+    for (const item of page?.items || []) {
+      const key = item.file_path || `${item.folder || ''}/${item.file_name}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push(item)
+    }
+  }
+  return out
+}
+
+export function useLibraryData(filters: Ref<LibraryFilters>) {
+  const ui = useUiStore()
+
+  const queryKey = computed(() => [
+    'loras',
+    'list',
+    filterKey(filters.value),
+    searchOptionsKey(ui.searchOptions),
+    Boolean(ui.settings.group_by_model),
+  ])
+
+  const listQuery = useInfiniteQuery(() => ({
+    queryKey: queryKey.value,
+    queryFn: ({ pageParam, signal }: { pageParam: unknown; signal?: AbortSignal }) =>
+      fetchLoras(listParamsFor(filters.value, Number(pageParam), ui.settings, ui.searchOptions), undefined, signal),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage: ModelListResponse) =>
+      lastPage && lastPage.page < lastPage.total_pages ? lastPage.page + 1 : undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  }))
+
+  const models = computed(() => flattenModelPages(listQuery.data.value?.pages))
+  const total = computed(() => listQuery.data.value?.pages?.[0]?.total ?? 0)
+  const loadedCount = computed(() => models.value.length)
+  const hasNextPage = computed(() => Boolean(listQuery.hasNextPage.value))
+
+  const updatesCountQuery = useQuery({
+    queryKey: ['loras', 'updates-count'],
+    queryFn: () =>
+      fetchLoras({
+        page: 1,
+        page_size: 1,
+        sort_by: 'date:desc',
+        update_available_only: true,
+        recursive: true,
+      }),
+    select: (response) => response.total,
+    staleTime: 60_000,
+  })
+
+  return {
+    listQuery,
+    models,
+    total,
+    loadedCount,
+    hasNextPage,
+    updatesCountQuery,
+    updatesCount: computed(() => Number(updatesCountQuery.data.value) || 0),
+  }
+}

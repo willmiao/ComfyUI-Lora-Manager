@@ -1,0 +1,555 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { Check, Copy, Eye, EyeOff, Globe, Pencil, Star } from '@lucide/vue'
+import type { AppSettings, LoraModel } from '@/api/types'
+import { getCivitaiTarget, getDisplayName, getModelMeta, getSubtypeBadge } from '@/lib/model'
+import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
+import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
+import { runtime } from '@/runtime/adapter'
+import { t } from '@/i18n'
+
+/**
+ * Studio Console model card.
+ *
+ * The card is strictly presentational: it never mutates state, opens tabs,
+ * touches the clipboard or navigates. The parent owns every side effect and
+ * receives the source model through the emitted events below.
+ *
+ * Layout contract (identical outer height for every card, regardless of title):
+ *   cover 4:5  +  6px gap  +  14px meta row
+ * The title is overlaid on the bottom of the 4:5 cover (3-line clamp + scrim),
+ * so a 1-line and a 3-line name share the same footprint.
+ */
+
+export interface ModelCardModifiers {
+  shiftKey?: boolean
+}
+
+const props = withDefaults(
+  defineProps<{
+    model: LoraModel
+    settings: AppSettings
+    bulkMode?: boolean
+    selected?: boolean
+    favoritePending?: boolean
+    eager?: boolean
+    showSubtype?: boolean
+    showFavorite?: boolean
+  }>(),
+  {
+    bulkMode: false,
+    selected: false,
+    favoritePending: false,
+    eager: false,
+    showSubtype: true,
+    showFavorite: true,
+  },
+)
+
+const emit = defineEmits<{
+  activate: [model: LoraModel, modifiers?: ModelCardModifiers]
+  'toggle-favorite': [model: LoraModel]
+  'open-source': [model: LoraModel]
+  'copy-syntax': [model: LoraModel]
+  edit: [model: LoraModel]
+}>()
+
+/* ---------------------------------------------------------------------------
+ * Model-derived values
+ * ------------------------------------------------------------------------- */
+
+const title = computed(() => getDisplayName(props.model, props.settings))
+const metaText = computed(() => getModelMeta(props.model, props.settings))
+const subtype = computed(() => getSubtypeBadge(props.model.sub_type))
+const isDiffusion = computed(() => {
+  const raw = (props.model.sub_type || '').toLowerCase()
+  return raw === 'diffusion_model' || subtype.value.badge === 'DIFFUSION'
+})
+
+const isFavorite = computed(() => props.model.favorite === true)
+const favoriteLabel = computed(() =>
+  isFavorite.value
+    ? t('modelCard.actions.removeFromFavorites', {}, 'Remove from favorites')
+    : t('modelCard.actions.addToFavorites', {}, 'Add to favorites'),
+)
+
+const sourceTarget = computed(() => getCivitaiTarget(props.model))
+const sourceAvailable = computed(() => Boolean(sourceTarget.value?.url))
+const sourceLabel = computed(() => {
+  const target = sourceTarget.value
+  if (!target) return t('modelCard.actions.notAvailableFromCivitai', {}, 'Not available from CivitAI')
+  if (target.label === 'CivitAI') return t('modelCard.actions.viewOnCivitai', {}, 'View on CivitAI')
+  if (target.label === 'Hugging Face') return t('modelCard.actions.viewOnHuggingFace', {}, 'View on Hugging Face')
+  return t('modelCard.actions.viewOnSource', { source: target.label }, `View on ${target.label}`)
+})
+
+const copyLabel = computed(() => {
+  const badge = subtype.value.badge
+  if (badge === 'CHECKPOINT') return t('modelCard.actions.copyCheckpointName', {}, 'Copy checkpoint name')
+  if (badge === 'EMBEDDING') return t('modelCard.actions.copyEmbeddingName', {}, 'Copy embedding name')
+  return t('modelCard.actions.copyLoRASyntax', {}, 'Copy LoRA Syntax')
+})
+
+const editLabel = computed(() => t('webui.card.editMetadata', {}, 'Edit metadata'))
+const showLabel = computed(() => t('modelCard.actions.show', {}, 'Show'))
+const updateLabel = computed(() => t('modelCard.badges.update', {}, 'Update'))
+const updateTitle = computed(() => t('modelCard.badges.updateAvailable', {}, 'Update available'))
+
+const checkboxLabel = computed(() =>
+  props.selected
+    ? t('webui.card.deselect', { name: title.value }, `Deselect ${title.value}`)
+    : t('webui.card.select', { name: title.value }, `Select ${title.value}`),
+)
+
+const cardAriaLabel = computed(() => {
+  if (props.bulkMode) return checkboxLabel.value
+  return t('webui.card.openDetails', { name: title.value }, `${title.value} — open details`)
+})
+
+/* ---------------------------------------------------------------------------
+ * Media: preview image / video, fallback, NSFW blur
+ * ------------------------------------------------------------------------- */
+
+const fallbackSrc = runtime.assetUrl(FALLBACK_PREVIEW_PATH)
+const previewFailed = ref(false)
+const nsfwRevealed = ref(false)
+
+const previewSrc = computed(() => runtime.mediaUrl(props.model.preview_url) || '')
+const isVideoSource = computed(() => Boolean(previewSrc.value) && isVideoPreviewUrl(previewSrc.value))
+const showVideo = computed(() => isVideoSource.value && !previewFailed.value)
+const usingFallback = computed(() => previewFailed.value || !previewSrc.value)
+const imageSrc = computed(() => (usingFallback.value ? fallbackSrc : previewSrc.value))
+const autoplayVideo = computed(() => Boolean(props.settings?.autoplay_video_previews))
+
+const previewAlt = computed(() =>
+  t('webui.card.previewAlt', { name: title.value }, `${title.value} preview`),
+)
+
+const nsfwBlurred = computed(() => shouldBlurPreview(props.model.preview_nsfw_level, props.settings))
+const blurActive = computed(() => nsfwBlurred.value && !nsfwRevealed.value)
+const blurPx = computed(() => Math.max(1, blurAmount(props.settings)))
+const blurVars = computed(() =>
+  blurActive.value ? { '--lm-blur-px': `${blurPx.value}px` } : undefined,
+)
+
+const nsfwLabel = computed(() => {
+  switch (nsfwLabelKind(props.model.preview_nsfw_level)) {
+    case 'xxx':
+      return t('modelCard.nsfw.xxxRated', {}, 'XXX-rated Content')
+    case 'x':
+      return t('modelCard.nsfw.xRated', {}, 'X-rated Content')
+    case 'r':
+      return t('modelCard.nsfw.rRated', {}, 'R-rated Content')
+    default:
+      return t('modelCard.nsfw.matureContent', {}, 'Mature Content')
+  }
+})
+
+// A different file/preview must not inherit the previous card's reveal or
+// fallback state (the card may be recycled by a virtualized grid).
+watch(
+  () => [props.model.file_path, props.model.preview_url] as const,
+  () => {
+    previewFailed.value = false
+    nsfwRevealed.value = false
+  },
+)
+watch(nsfwBlurred, () => {
+  nsfwRevealed.value = false
+})
+
+function onPreviewError(): void {
+  if (usingFallback.value) return
+  previewFailed.value = true
+}
+
+function revealNsfw(event?: Event): void {
+  event?.stopPropagation()
+  nsfwRevealed.value = true
+}
+
+/* ---------------------------------------------------------------------------
+ * Interaction: every control stops propagation and emits one intent.
+ * ------------------------------------------------------------------------- */
+
+function emitActivate(event?: Event): void {
+  const shiftKey = event instanceof MouseEvent ? event.shiftKey : false
+  emit('activate', props.model, { shiftKey })
+}
+
+function onCardClick(event: MouseEvent): void {
+  // Clicks that originate inside an interactive control must never toggle or
+  // open the card, even if a control forgot to stop propagation itself.
+  const target = event.target
+  if (target instanceof Element && target.closest('button, a, input, select, textarea, [data-card-control]')) {
+    return
+  }
+  emitActivate(event)
+}
+
+function onCardKeydown(event: KeyboardEvent): void {
+  // Only the card itself handles Enter/Space; nested buttons keep their native
+  // keyboard activation.
+  if (event.target !== event.currentTarget || event.repeat) return
+  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return
+  event.preventDefault()
+  event.stopPropagation()
+  emitActivate(event)
+}
+
+function onCheckboxClick(event: MouseEvent): void {
+  event.stopPropagation()
+  emitActivate(event)
+}
+
+function onFavoriteClick(event?: Event): void {
+  event?.stopPropagation()
+  if (props.favoritePending) return
+  emit('toggle-favorite', props.model)
+}
+
+function onOpenSource(event?: Event): void {
+  event?.stopPropagation()
+  if (!sourceAvailable.value) return
+  emit('open-source', props.model)
+}
+
+function onCopySyntax(event?: Event): void {
+  event?.stopPropagation()
+  emit('copy-syntax', props.model)
+}
+
+function onEdit(event?: Event): void {
+  event?.stopPropagation()
+  emit('edit', props.model)
+}
+</script>
+
+<template>
+  <article
+    class="lm-model-card model-card group relative flex min-w-0 cursor-pointer flex-col gap-[6px]"
+    :class="{ 'is-selected': bulkMode && selected }"
+    role="button"
+    tabindex="0"
+    :aria-label="cardAriaLabel"
+    :aria-pressed="bulkMode ? (selected ? 'true' : 'false') : undefined"
+    data-testid="model-card"
+    :data-file-path="model.file_path"
+    :data-bulk-mode="bulkMode ? 'true' : 'false'"
+    :data-selected="bulkMode && selected ? 'true' : 'false'"
+    :data-update-available="model.update_available ? 'true' : undefined"
+    @click="onCardClick"
+    @keydown="onCardKeydown"
+  >
+    <!-- 4:5 cover -->
+    <div
+      class="lm-card-cover relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)]"
+      data-testid="card-cover"
+    >
+      <video
+        v-if="showVideo"
+        class="lm-card-media"
+        :class="{ 'is-blurred': blurActive }"
+        :src="previewSrc"
+        :style="blurVars"
+        :data-blurred="blurActive ? 'true' : undefined"
+        muted
+        :autoplay="autoplayVideo"
+        :preload="autoplayVideo ? 'auto' : 'metadata'"
+        loop
+        playsinline
+        aria-hidden="true"
+        data-testid="card-video"
+        @error="onPreviewError"
+      />
+      <img
+        v-else
+        class="lm-card-media"
+        :class="{ 'is-blurred': blurActive }"
+        :src="imageSrc"
+        :alt="previewAlt"
+        :style="blurVars"
+        :data-blurred="blurActive ? 'true' : undefined"
+        :loading="eager ? 'eager' : 'lazy'"
+        :decoding="eager ? 'sync' : 'async'"
+        :fetchpriority="eager ? 'high' : undefined"
+        :data-fallback="usingFallback ? 'true' : undefined"
+        draggable="false"
+        data-testid="card-image"
+        @error="onPreviewError"
+      />
+
+      <!-- scrim keeps the overlaid title readable on bright artwork -->
+      <div class="lm-scrim pointer-events-none absolute inset-0 z-10" aria-hidden="true" />
+
+      <!-- NSFW blur overlay: covers the blurred art; clicking elsewhere still activates -->
+      <div
+        v-if="blurActive"
+        class="lm-card-nsfw absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 pb-8"
+        role="group"
+        :aria-label="nsfwLabel"
+        data-testid="card-nsfw-overlay"
+      >
+        <span
+          class="lm-card-nsfw-label inline-flex max-w-[86%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 text-center font-mono text-[8px] font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
+        >
+          <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+          <span class="truncate">{{ nsfwLabel }}</span>
+        </span>
+        <button
+          type="button"
+          class="lm-card-nsfw-show inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3 text-[11px] font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+          :aria-label="showLabel"
+          data-testid="card-nsfw-show"
+          @click="revealNsfw"
+        >
+          <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ showLabel }}</span>
+        </button>
+      </div>
+
+      <!-- Overlaid title: full name is always in the DOM; 3-line clamp only visually -->
+      <span
+        class="lm-card-title clamp-3 pointer-events-none absolute bottom-[10px] left-[10px] right-[10px] z-30 text-[12.5px] leading-[1.35] tracking-[-0.005em] text-[var(--lm-on-art)]"
+        :title="title"
+        data-testid="card-title"
+      >{{ title }}</span>
+
+      <!-- Selection ring (bulk) -->
+      <span
+        v-if="bulkMode && selected"
+        class="pointer-events-none absolute inset-0 z-30 rounded-[11px] border-2 border-[var(--lm-accent)]"
+        aria-hidden="true"
+        data-testid="card-selected-ring"
+      />
+
+      <!-- Bulk controls: checkbox top-left, badge/update top-right -->
+      <template v-if="bulkMode">
+        <button
+          type="button"
+          role="checkbox"
+          :aria-checked="selected ? 'true' : 'false'"
+          :aria-label="checkboxLabel"
+          :title="checkboxLabel"
+          class="lm-card-checkbox absolute left-[9px] top-[9px] z-40 grid h-[23px] w-[23px] place-items-center rounded-full transition-colors"
+          :class="
+            selected
+              ? 'bg-[var(--lm-accent)] text-[var(--lm-accent-ink)] shadow-[0_3px_10px_rgba(0,0,0,0.35)]'
+              : 'border-[1.5px] border-white/70 bg-[rgba(7,10,14,0.42)] text-transparent backdrop-blur-[6px]'
+          "
+          data-testid="card-checkbox"
+          data-slot="top-left"
+          @click="onCheckboxClick"
+        >
+          <Check v-if="selected" :size="13" :stroke-width="2.6" aria-hidden="true" />
+        </button>
+
+        <div
+          v-if="showSubtype || model.update_available"
+          class="absolute right-[9px] top-[10px] z-40 flex items-center gap-1.5"
+          data-slot="top-right"
+        >
+          <span
+            v-if="model.update_available"
+            class="lm-card-update inline-flex h-[22px] items-center rounded-[5px] bg-[#E0A354] px-[6px] font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+            :title="updateTitle"
+            :aria-label="updateTitle"
+            data-testid="card-update-chip"
+          >{{ updateLabel }}</span>
+          <span
+            v-if="showSubtype"
+            class="lm-card-badge inline-flex h-[22px] items-center rounded-md border px-[7px] font-mono text-[8px] uppercase leading-none tracking-[0.06em] backdrop-blur-md"
+            :class="
+              isDiffusion
+                ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
+                : 'border-[var(--lm-glass-border)] bg-[var(--lm-glass)] font-medium text-[var(--lm-on-art)]'
+            "
+            :title="subtype.full"
+            data-testid="card-type-badge"
+          >{{ subtype.badge }}</span>
+        </div>
+      </template>
+
+      <!-- Normal controls: badge/update top-left, hover action pill top-right -->
+      <template v-else>
+        <div
+          v-if="showSubtype || model.update_available"
+          class="absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5"
+          data-slot="top-left"
+        >
+          <span
+            v-if="showSubtype"
+            class="lm-card-badge inline-flex h-[22px] items-center rounded-md border px-[7px] font-mono text-[8px] uppercase leading-none tracking-[0.06em] backdrop-blur-md"
+            :class="
+              isDiffusion
+                ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
+                : 'border-[var(--lm-glass-border)] bg-[var(--lm-glass)] font-medium text-[var(--lm-on-art)]'
+            "
+            :title="subtype.full"
+            data-testid="card-type-badge"
+          >{{ subtype.badge }}</span>
+          <span
+            v-if="model.update_available"
+            class="lm-card-update inline-flex h-[22px] items-center rounded-[5px] bg-[#E0A354] px-[6px] font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+            :title="updateTitle"
+            :aria-label="updateTitle"
+            data-testid="card-update-chip"
+          >{{ updateLabel }}</span>
+        </div>
+
+        <div
+          class="lm-card-hover-pill absolute right-[8px] top-[8px] z-40 flex items-center gap-px rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] p-[3px] backdrop-blur-[10px]"
+          data-testid="card-hover-pill"
+          @click.stop
+        >
+          <button
+            v-if="showFavorite"
+            type="button"
+            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
+            :aria-label="favoriteLabel"
+            :title="favoriteLabel"
+            :aria-pressed="isFavorite ? 'true' : 'false'"
+            :aria-busy="favoritePending ? 'true' : undefined"
+            :disabled="favoritePending"
+            data-testid="card-favorite"
+            @click="onFavoriteClick"
+          >
+            <Star :size="13" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            :aria-label="sourceLabel"
+            :title="sourceLabel"
+            :aria-disabled="!sourceAvailable ? 'true' : undefined"
+            :disabled="!sourceAvailable"
+            data-testid="card-open-source"
+            @click="onOpenSource"
+          >
+            <Globe :size="13" :stroke-width="1.6" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            :aria-label="copyLabel"
+            :title="copyLabel"
+            data-testid="card-copy-syntax"
+            @click="onCopySyntax"
+          >
+            <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            :aria-label="editLabel"
+            :title="editLabel"
+            data-testid="card-edit"
+            @click="onEdit"
+          >
+            <Pencil :size="13" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
+    <div class="lm-card-meta flex h-[14px] min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
+      <span
+        class="lm-card-meta-text min-w-0 truncate font-mono text-[8.5px] leading-none tracking-[0.04em] text-subtle"
+        :title="metaText"
+        data-testid="card-meta"
+      >{{ metaText }}</span>
+      <button
+        v-if="!bulkMode && showFavorite && isFavorite"
+        type="button"
+        class="lm-card-meta-fav -my-[2px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[var(--lm-gold)] transition-colors hover:bg-[var(--lm-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+        :aria-label="favoriteLabel"
+        :title="favoriteLabel"
+        aria-pressed="true"
+        :aria-busy="favoritePending ? 'true' : undefined"
+        :disabled="favoritePending"
+        data-testid="card-meta-favorite"
+        @click="onFavoriteClick"
+      >
+        <Star :size="12" fill="currentColor" :stroke-width="0" aria-hidden="true" />
+      </button>
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.lm-card-cover {
+  transition: border-color 160ms ease;
+}
+
+.lm-card-media {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  transition:
+    filter 180ms ease,
+    transform 220ms ease;
+}
+
+.lm-card-media.is-blurred {
+  filter: blur(var(--lm-blur-px, 8px));
+  transform: scale(1.06);
+}
+
+.lm-card-title {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+}
+
+.lm-card-nsfw {
+  background: rgba(7, 10, 14, 0.3);
+}
+
+.lm-card-hover-pill {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.lm-model-card:hover .lm-card-hover-pill,
+.lm-model-card:focus-within .lm-card-hover-pill {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lm-model-card:hover .lm-card-cover,
+.lm-model-card:focus-visible .lm-card-cover {
+  border-color: var(--lm-media-border-hover);
+}
+
+.lm-model-card.is-selected .lm-card-cover {
+  border-color: var(--lm-accent);
+}
+
+.lm-card-pill-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Phones/tablets have no hover: keep the actions reachable. */
+@media (hover: none) and (pointer: coarse) {
+  .lm-card-hover-pill {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-card-cover,
+  .lm-card-media,
+  .lm-card-hover-pill {
+    transition: none;
+  }
+}
+</style>

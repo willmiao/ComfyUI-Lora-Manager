@@ -1,0 +1,432 @@
+"""Serve the Vite-built next-generation WebUI as an opt-in preview.
+
+The new SPA is built into ``static/webui`` (with a Vite manifest at
+``static/webui/manifest.json``). This module renders a minimal HTML shell from
+that manifest and exposes an aiohttp middleware that only intercepts the
+allow-listed page routes when the user opts in with ``ui=next`` or the
+``lm_ui_next`` cookie.
+
+``ui=legacy`` is a per-request bridge to the classic pages: it bypasses the
+shell without changing the stored preview preference. ``ui=exit`` (or
+``ui=legacy&clear_preview=1``) bypasses the shell and clears the preference so
+the "Leave preview" action opts out persistently.
+
+Everything else -- legacy pages, APIs and static assets -- passes through
+untouched, and a missing manifest or missing build asset silently falls back to
+the legacy handler so the preview stays safe and reversible.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Awaitable, Callable, Mapping
+
+from aiohttp import web
+
+from ..utils.url_utils import relative_root_prefix
+
+logger = logging.getLogger(__name__)
+
+# Page paths eligible for the preview. Kept to the LoRAs page for now so the
+# other manager pages and every API route keep using the legacy UI.
+PREVIEW_PAGE_PATHS: frozenset[str] = frozenset({"/loras"})
+
+# Preview opt-in cookie: 30 days, shared across all LoRA Manager pages so the
+# choice sticks while the user navigates.
+UI_COOKIE_NAME = "lm_ui_next"
+UI_COOKIE_MAX_AGE = 30 * 24 * 60 * 60
+
+# Directory layout under ``static/``:
+#   static/webui/manifest.json  -- Vite build manifest
+#   static/webui/assets/...     -- hashed JS/CSS referenced by the manifest
+WEBUI_DIR_NAME = "webui"
+MANIFEST_NAME = "manifest.json"
+ENTRY_KEY = "index.html"
+ASSET_URL_PREFIX = "loras_static/webui/"
+
+_PREVIEW_METHODS = frozenset({"GET", "HEAD"})
+
+_UI_LEGACY = "legacy"
+_UI_NEXT = "next"
+_UI_EXIT = "exit"
+_TRUTHY_QUERY_VALUES = frozenset({"1", "true", "yes", "on"})
+
+DEFAULT_STATIC_ROOT = Path(__file__).resolve().parents[2] / "static"
+
+_THEME_BOOTSTRAP_SCRIPT = """\
+    <script>
+      (function() {
+        var savedTheme = localStorage.getItem('lora_manager_theme') || 'auto';
+        var savedPreset = localStorage.getItem('lora_manager_theme_preset') || 'default';
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+        if (savedTheme === 'dark' || (savedTheme === 'auto' && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+
+        if (savedPreset && savedPreset !== 'default') {
+          document.documentElement.setAttribute('data-theme-preset', savedPreset);
+        }
+      })();
+    </script>"""
+
+
+class WebuiNextUnavailable(RuntimeError):
+    """Raised when the preview build cannot be served safely."""
+
+
+@dataclass(frozen=True)
+class ShellAssets:
+    """Files referenced by a rendered shell, relative to ``static/webui``."""
+
+    entry_script: str
+    styles: tuple[str, ...]
+    modulepreloads: tuple[str, ...]
+
+
+def _validate_asset_path(value: object) -> str:
+    """Return a safe relative POSIX asset path or raise ``WebuiNextUnavailable``.
+
+    The manifest is a build artifact, but it is still data from disk: reject
+    absolute paths, backslashes and any ``.`` / ``..`` / empty segment so a
+    malformed or tampered manifest can never point outside the build directory.
+    """
+
+    if not isinstance(value, str) or not value:
+        raise WebuiNextUnavailable("WebUI manifest asset path must be a non-empty string")
+    if "\\" in value or "\x00" in value or value.startswith("/"):
+        raise WebuiNextUnavailable(f"Unsafe WebUI manifest asset path: {value!r}")
+    if any(ord(char) < 0x20 or char.isspace() for char in value):
+        raise WebuiNextUnavailable(f"Unsafe WebUI manifest asset path: {value!r}")
+
+    segments = value.split("/")
+    if any(segment in ("", ".", "..") for segment in segments):
+        raise WebuiNextUnavailable(f"Unsafe WebUI manifest asset path: {value!r}")
+    return value
+
+
+class WebuiNextShellRenderer:
+    """Build the SPA shell from a Vite manifest.
+
+    ``static_root`` points at the plugin's ``static`` directory (the manifest
+    lives at ``<static_root>/webui/manifest.json``). ``manifest_path`` can be
+    supplied instead to point directly at the manifest; its parent directory is
+    treated as the asset root. Asset URLs are always rendered relative to the
+    page using :func:`relative_root_prefix` so reverse-proxy subpath mounts work
+    without any global URL patching.
+    """
+
+    def __init__(
+        self,
+        static_root: str | Path | None = None,
+        manifest_path: str | Path | None = None,
+    ) -> None:
+        if manifest_path is not None:
+            self.manifest_path = Path(manifest_path)
+            self.asset_root = self.manifest_path.parent
+        else:
+            root = Path(static_root) if static_root is not None else DEFAULT_STATIC_ROOT
+            self.manifest_path = root / WEBUI_DIR_NAME / MANIFEST_NAME
+            self.asset_root = self.manifest_path.parent
+
+    def _ensure_asset_exists(self, relative_path: str) -> None:
+        asset_path = self.asset_root / relative_path
+        try:
+            resolved = asset_path.resolve()
+            root = self.asset_root.resolve()
+            resolved.relative_to(root)
+        except (OSError, ValueError) as exc:
+            raise WebuiNextUnavailable(
+                f"Unsafe WebUI asset path resolved outside build directory: {relative_path!r}"
+            ) from exc
+        if not resolved.is_file():
+            raise WebuiNextUnavailable(f"Missing WebUI build asset: {relative_path}")
+
+    def _load_manifest(self) -> Mapping[str, object]:
+        try:
+            raw_manifest = self.manifest_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise WebuiNextUnavailable(
+                f"WebUI manifest is not available at {self.manifest_path}"
+            ) from exc
+
+        try:
+            manifest = json.loads(raw_manifest)
+        except ValueError as exc:
+            raise WebuiNextUnavailable(
+                f"WebUI manifest is not valid JSON: {self.manifest_path}"
+            ) from exc
+
+        if not isinstance(manifest, dict):
+            raise WebuiNextUnavailable("WebUI manifest must contain a JSON object")
+        return manifest
+
+    def load_assets(self) -> ShellAssets:
+        """Read the manifest and resolve the entry script, CSS and modulepreloads."""
+
+        manifest = self._load_manifest()
+        entry = manifest.get(ENTRY_KEY)
+        if not isinstance(entry, dict):
+            raise WebuiNextUnavailable(
+                f"WebUI manifest entry {ENTRY_KEY!r} is missing"
+            )
+        if not self.asset_root.is_dir():
+            raise WebuiNextUnavailable(
+                f"WebUI build directory is missing: {self.asset_root}"
+            )
+
+        styles: list[str] = []
+        styles_seen: set[str] = set()
+        modulepreloads: list[str] = []
+        preloads_seen: set[str] = set()
+        visited_chunks: set[str] = {ENTRY_KEY}
+
+        def add_styles(values: object) -> None:
+            if values is None:
+                return
+            if not isinstance(values, list):
+                raise WebuiNextUnavailable(
+                    "WebUI manifest 'css' field must be a list"
+                )
+            for value in values:
+                relative_path = _validate_asset_path(value)
+                self._ensure_asset_exists(relative_path)
+                if relative_path not in styles_seen:
+                    styles_seen.add(relative_path)
+                    styles.append(relative_path)
+
+        def visit_chunk(entry_key: str) -> None:
+            chunk = manifest.get(entry_key)
+            if not isinstance(chunk, dict):
+                raise WebuiNextUnavailable(
+                    f"WebUI manifest references unknown import {entry_key!r}"
+                )
+            chunk_file = _validate_asset_path(chunk.get("file"))
+            self._ensure_asset_exists(chunk_file)
+            if chunk_file not in preloads_seen:
+                preloads_seen.add(chunk_file)
+                modulepreloads.append(chunk_file)
+            add_styles(chunk.get("css"))
+
+            imports = chunk.get("imports")
+            if imports is None:
+                imports = []
+            elif not isinstance(imports, list):
+                raise WebuiNextUnavailable(
+                    f"WebUI manifest 'imports' for {entry_key!r} must be a list"
+                )
+            for imported_key in imports:
+                if not isinstance(imported_key, str) or not imported_key:
+                    raise WebuiNextUnavailable(
+                        f"WebUI manifest has an invalid import key under {entry_key!r}"
+                    )
+                if imported_key in visited_chunks:
+                    continue
+                visited_chunks.add(imported_key)
+                visit_chunk(imported_key)
+
+        entry_script = _validate_asset_path(entry.get("file"))
+        self._ensure_asset_exists(entry_script)
+        add_styles(entry.get("css"))
+
+        entry_imports = entry.get("imports")
+        if entry_imports is None:
+            entry_imports = []
+        elif not isinstance(entry_imports, list):
+            raise WebuiNextUnavailable("WebUI manifest entry 'imports' must be a list")
+        for imported_key in entry_imports:
+            if not isinstance(imported_key, str) or not imported_key:
+                raise WebuiNextUnavailable(
+                    "WebUI manifest entry has an invalid import key"
+                )
+            if imported_key in visited_chunks:
+                continue
+            visited_chunks.add(imported_key)
+            visit_chunk(imported_key)
+
+        return ShellAssets(
+            entry_script=entry_script,
+            styles=tuple(styles),
+            modulepreloads=tuple(modulepreloads),
+        )
+
+    def render(self, request_path: str) -> str:
+        """Render the HTML shell for a request path (used for the relative prefix)."""
+
+        assets = self.load_assets()
+        rel_prefix = relative_root_prefix(request_path)
+
+        def asset_url(relative_path: str) -> str:
+            return html.escape(
+                f"{rel_prefix}{ASSET_URL_PREFIX}{relative_path}", quote=True
+            )
+
+        legacy_prefix = html.escape(rel_prefix, quote=True)
+
+        styles = [
+            f'    <link rel="stylesheet" href="{asset_url(path)}">'
+            for path in assets.styles
+        ]
+        modulepreloads = [
+            f'    <link rel="modulepreload" href="{asset_url(path)}">'
+            for path in assets.modulepreloads
+        ]
+
+        head_parts = [
+            '    <meta charset="utf-8">',
+            "    <title>LoRA Manager</title>",
+            '    <meta name="viewport" content="width=device-width, initial-scale=1">',
+            '    <meta name="color-scheme" content="dark light">',
+            "    <style>html{background:#090b0e}html[data-theme='light']{background:#f4f2ed}body{margin:0}</style>",
+            _THEME_BOOTSTRAP_SCRIPT,
+            '    <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin">',
+            '    <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp">',
+            f'    <link rel="icon" type="image/png" sizes="32x32" href="{legacy_prefix}loras_static/images/favicon-32x32.png">',
+            f'    <link rel="icon" type="image/png" sizes="16x16" href="{legacy_prefix}loras_static/images/favicon-16x16.png">',
+            f'    <link rel="manifest" href="{legacy_prefix}loras_static/images/site.webmanifest">',
+            *styles,
+            *modulepreloads,
+        ]
+
+        return "\n".join(
+            [
+                "<!DOCTYPE html>",
+                "<html lang=\"en\">",
+                "<head>",
+                *head_parts,
+                "</head>",
+                "<body>",
+                '    <div id="app"></div>',
+                f'    <script type="module" src="{asset_url(assets.entry_script)}"></script>',
+                "</body>",
+                "</html>",
+                "",
+            ]
+        )
+
+
+def _clear_preview_cookie(response: web.StreamResponse) -> None:
+    response.del_cookie(UI_COOKIE_NAME, path="/")
+
+
+def _set_preview_cookie(response: web.StreamResponse) -> None:
+    response.set_cookie(
+        UI_COOKIE_NAME,
+        "1",
+        max_age=UI_COOKIE_MAX_AGE,
+        path="/",
+        httponly=True,
+        samesite="Lax",
+    )
+
+
+def _is_truthy_query(value: str | None) -> bool:
+    return str(value or "").strip().lower() in _TRUTHY_QUERY_VALUES
+
+
+async def _handle_preview_request(
+    request: web.Request,
+    handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
+    renderer: WebuiNextShellRenderer,
+) -> web.StreamResponse:
+    if request.method not in _PREVIEW_METHODS or request.path not in PREVIEW_PAGE_PATHS:
+        return await handler(request)
+
+    ui_param = request.query.get("ui")
+
+    if ui_param in (_UI_LEGACY, _UI_EXIT):
+        # ``ui=legacy`` is a per-request bridge to classic pages: it must not
+        # touch the stored preview preference, otherwise opening a legacy
+        # detail/settings/download link from the SPA would poison it.
+        # ``ui=exit`` (or an explicit ``clear_preview=1`` on legacy) opts out
+        # persistently by clearing the cookie.
+        response = await handler(request)
+        if ui_param == _UI_EXIT or _is_truthy_query(
+            request.query.get("clear_preview")
+        ):
+            _clear_preview_cookie(response)
+        return response
+
+    wants_preview = (
+        ui_param == _UI_NEXT or request.cookies.get(UI_COOKIE_NAME) == "1"
+    )
+    if not wants_preview:
+        return await handler(request)
+
+    try:
+        shell_html = renderer.render(request.path)
+    except WebuiNextUnavailable as exc:
+        # Missing build output is an expected state in dev/legacy checkouts:
+        # fall back to the legacy page and do not persist a preview cookie.
+        logger.warning(
+            "WebUI preview unavailable for %s; serving legacy page: %s",
+            request.path,
+            exc,
+        )
+        return await handler(request)
+
+    response = web.Response(text=shell_html, content_type="text/html", charset="utf-8")
+    response.headers["Cache-Control"] = "no-store"
+    if ui_param == _UI_NEXT:
+        _set_preview_cookie(response)
+    return response
+
+
+def create_webui_next_middleware(
+    renderer: WebuiNextShellRenderer | None = None,
+) -> Callable[[web.Request, Callable[[web.Request], Awaitable[web.StreamResponse]]], Awaitable[web.StreamResponse]]:
+    """Create a preview middleware bound to *renderer* (defaults to bundled build)."""
+
+    shell_renderer = renderer or WebuiNextShellRenderer()
+
+    @web.middleware
+    async def preview_middleware(
+        request: web.Request,
+        handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
+    ) -> web.StreamResponse:
+        return await _handle_preview_request(request, handler, shell_renderer)
+
+    return preview_middleware
+
+
+@web.middleware
+async def webui_next_preview(
+    request: web.Request,
+    handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
+) -> web.StreamResponse:
+    """Application middleware serving the opt-in WebUI preview at ``/loras``."""
+
+    return await _handle_preview_request(request, handler, WebuiNextShellRenderer())
+
+
+def register_webui_next_middleware(app: web.Application) -> bool:
+    """Install :data:`webui_next_preview` on *app* at most once.
+
+    Returns ``True`` when the middleware was added and ``False`` when it was
+    already registered, making repeated ``add_routes()`` calls safe.
+    """
+
+    if webui_next_preview in app.middlewares:
+        return False
+    app.middlewares.append(webui_next_preview)
+    return True
+
+
+__all__ = [
+    "DEFAULT_STATIC_ROOT",
+    "PREVIEW_PAGE_PATHS",
+    "ShellAssets",
+    "UI_COOKIE_MAX_AGE",
+    "UI_COOKIE_NAME",
+    "WebuiNextShellRenderer",
+    "WebuiNextUnavailable",
+    "create_webui_next_middleware",
+    "register_webui_next_middleware",
+    "webui_next_preview",
+]

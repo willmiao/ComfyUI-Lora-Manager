@@ -1,0 +1,38 @@
+const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
+
+export function formatFileSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) return '—'
+  let value = bytes
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < SIZE_UNITS.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  const maximumFractionDigits = value >= 100 ? 0 : 1
+  const formatted = new Intl.NumberFormat('en-US', {
+    maximumFractionDigits,
+    minimumFractionDigits: unitIndex === 0 ? 0 : value < 10 ? 1 : 0,
+  }).format(value)
+  return `${formatted} ${SIZE_UNITS[unitIndex]}`
+}
+
+export function formatCount(value: number | null | undefined, locale = 'en-US'): string {
+  const numeric = Number(value) || 0
+  try {
+    return new Intl.NumberFormat(locale).format(numeric)
+  } catch {
+    return new Intl.NumberFormat('en-US').format(numeric)
+  }
+}
+
+export function formatDate(timestamp: number | null | undefined): string {
+  if (!timestamp || !Number.isFinite(timestamp)) return ''
+  const date = new Date(timestamp * 1000)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+export function clampText(value: string, max = 120): string {
+  if (value.length <= max) return value
+  return `${value.slice(0, max - 1).trimEnd()}…`
+}

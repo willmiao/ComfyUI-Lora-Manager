@@ -1,0 +1,182 @@
+import type {
+  CollectionOverviewResponse,
+  FolderIndexResponse,
+  FolderNode,
+  InitStatusResponse,
+  LoraListParams,
+  LoraModel,
+  ModelListResponse,
+  SaveMetadataResponse,
+  ScanResponse,
+  SettingsResponse,
+  SortValue,
+  VersionInfoResponse,
+} from './types'
+import type { HttpClient } from './http'
+import { http as defaultHttp } from './http'
+
+export const LORA_ENDPOINTS = {
+  list: '/api/lm/loras/list',
+  excluded: '/api/lm/loras/excluded',
+  folderIndex: '/api/lm/loras/folder-index',
+  scan: '/api/lm/loras/scan',
+  saveMetadata: '/api/lm/loras/save-metadata',
+  details: '/api/lm/loras/details',
+} as const
+
+export const GENERAL_ENDPOINTS = {
+  settings: '/api/lm/settings',
+  statsOverview: '/api/lm/stats/collection-overview',
+  versionInfo: '/api/lm/version-info',
+  initStatus: '/api/lm/init-status',
+} as const
+
+const SEARCH_FLAGS = {
+  search_filename: true,
+  search_modelname: true,
+  search_tags: true,
+  search_creator: false,
+  search_trigger_words: false,
+} as const
+
+/** Translate UI list state into the legacy `/list` query contract. */
+export function buildLoraListQuery(params: LoraListParams): URLSearchParams {
+  const query = new URLSearchParams()
+  query.set('page', String(params.page ?? 1))
+  query.set('page_size', String(Math.min(Math.max(params.page_size ?? 60, 1), 100)))
+  query.set('sort_by', (params.sort_by as string) || 'date:desc')
+  const recursive = params.recursive !== false
+  query.set('recursive', recursive ? 'true' : 'false')
+
+  // An empty `folder` is meaningful when recursive is off (root-level models
+  // only); omitting it would return the whole library instead.
+  if (params.folder || !recursive) query.set('folder', params.folder || '')
+  if (params.favorites_only) query.set('favorites_only', 'true')
+  if (params.update_available_only) query.set('update_available_only', 'true')
+  if (params.group_by_model) query.set('group_by_model', 'true')
+
+  const search = (params.search || '').trim()
+  if (search) {
+    query.set('search', search)
+    if (params.fuzzy !== false) query.set('fuzzy', 'true')
+    query.set('search_filename', String(params.search_filename ?? SEARCH_FLAGS.search_filename))
+    query.set('search_modelname', String(params.search_modelname ?? SEARCH_FLAGS.search_modelname))
+    query.set('search_tags', String(params.search_tags ?? SEARCH_FLAGS.search_tags))
+    query.set('search_creator', String(params.search_creator ?? SEARCH_FLAGS.search_creator))
+    query.set('search_trigger_words', String(params.search_trigger_words ?? SEARCH_FLAGS.search_trigger_words))
+  }
+  return query
+}
+
+export async function fetchLoras(
+  params: LoraListParams,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<ModelListResponse> {
+  const query = buildLoraListQuery(params)
+  return client.get<ModelListResponse>(LORA_ENDPOINTS.list, { query, signal })
+}
+
+export async function fetchFolderIndex(client: HttpClient = defaultHttp): Promise<FolderIndexResponse> {
+  return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex)
+}
+
+export async function fetchSettings(client: HttpClient = defaultHttp): Promise<SettingsResponse> {
+  return client.get<SettingsResponse>(GENERAL_ENDPOINTS.settings)
+}
+
+export async function fetchCollectionOverview(client: HttpClient = defaultHttp): Promise<CollectionOverviewResponse> {
+  return client.get<CollectionOverviewResponse>(GENERAL_ENDPOINTS.statsOverview)
+}
+
+export async function fetchVersionInfo(client: HttpClient = defaultHttp): Promise<VersionInfoResponse> {
+  return client.get<VersionInfoResponse>(GENERAL_ENDPOINTS.versionInfo)
+}
+
+export async function fetchInitStatus(client: HttpClient = defaultHttp): Promise<InitStatusResponse> {
+  return client.get<InitStatusResponse>(GENERAL_ENDPOINTS.initStatus)
+}
+
+export async function scanLoras(
+  options: { fullRebuild?: boolean; roots?: string[]; folder?: string | null } = {},
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<ScanResponse> {
+  const query = new URLSearchParams()
+  query.set('full_rebuild', options.fullRebuild ? 'true' : 'false')
+  for (const root of options.roots || []) query.append('roots', root)
+  if (options.folder) query.set('folder', options.folder)
+  return client.get<ScanResponse>(LORA_ENDPOINTS.scan, { query, signal })
+}
+
+export async function saveModelMetadata(
+  filePath: string,
+  patch: Partial<Pick<LoraModel, 'favorite' | 'notes' | 'tags' | 'usage_tips'>> & Record<string, unknown>,
+  client: HttpClient = defaultHttp,
+): Promise<SaveMetadataResponse> {
+  return client.post<SaveMetadataResponse>(LORA_ENDPOINTS.saveMetadata, {
+    body: { file_path: filePath, ...patch },
+  })
+}
+
+/** Build the folder tree with counts from the LoRA folder index. */
+export function buildFolderTree(root: FolderIndexResponse['root'] | undefined | null): FolderNode[] {
+  if (!root || typeof root.folders !== 'object') return []
+  const walk = (folders: Record<string, { count: number; folders?: Record<string, unknown> }>, parent: string): FolderNode[] =>
+    Object.entries(folders).map(([name, node]) => {
+      const path = parent ? `${parent}/${name}` : name
+      const childFolders = (node.folders || {}) as Record<string, { count: number; folders?: Record<string, unknown> }>
+      const children = walk(childFolders, path)
+      return { name, path, count: Number(node.count) || 0, children }
+    })
+  return walk((root.folders || {}) as Record<string, { count: number; folders?: Record<string, unknown> }>, '')
+}
+
+/** Flat path lookup for validating a persisted folder or expanding its ancestors. */
+export function findFolder(nodes: FolderNode[], path: string): FolderNode | null {
+  for (const node of nodes) {
+    if (node.path === path) return node
+    const child = findFolder(node.children, path)
+    if (child) return child
+  }
+  return null
+}
+
+export function folderAncestors(path: string): string[] {
+  const parts = path.split('/').filter(Boolean)
+  return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'))
+}
+
+export const DEFAULT_SORT: SortValue = 'date:desc'
+
+const SORT_VALUES: SortValue[] = [
+  'name:asc',
+  'name:desc',
+  'date:desc',
+  'date:asc',
+  'published:desc',
+  'published:asc',
+  'size:desc',
+  'size:asc',
+  'usage:desc',
+  'usage:asc',
+  'tag_order:asc',
+  'tag_order:desc',
+  'versions_count:desc',
+  'versions_count:asc',
+  'random',
+]
+
+/** Normalize legacy sort strings ("name", "date") and reject unknown values. */
+export function normalizeSort(raw: string | null | undefined): SortValue {
+  if (!raw) return DEFAULT_SORT
+  const mapped =
+    raw === 'name'
+      ? 'name:asc'
+      : raw === 'date'
+        ? 'date:desc'
+        : raw === 'size'
+          ? 'size:desc'
+          : raw
+  return (SORT_VALUES as string[]).includes(mapped) ? (mapped as SortValue) : DEFAULT_SORT
+}

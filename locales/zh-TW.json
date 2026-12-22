@@ -21,7 +21,8 @@
             "close": "關閉",
             "menu": "選單",
             "remove": "移除",
-            "change": "更換"
+            "change": "更換",
+            "retry": "[TODO: Translate] Retry"
         },
         "status": {
             "loading": "載入中...",
@@ -140,6 +141,7 @@
     "modelCard": {
         "actions": {
             "addToFavorites": "加入收藏",
+            "moreActions": "[TODO: Translate] More actions",
             "removeFromFavorites": "移除收藏",
             "viewOnCivitai": "在 CivitAI 查看",
             "notAvailableFromCivitai": "CivitAI 不提供",
@@ -259,6 +261,8 @@
             "placeholder": "搜尋",
             "options": "搜尋選項",
             "searchIn": "搜尋範圍：",
+            "label": "[TODO: Translate] Search",
+            "optionsHint": "[TODO: Translate] At least one field stays selected. Options apply to the header search.",
             "notAvailable": "統計頁面無法搜尋",
             "filters": {
                 "filename": "檔案名稱",
@@ -323,6 +327,7 @@
         },
         "theme": {
             "toggle": "切換主題",
+            "appearance": "[TODO: Translate] Appearance",
             "switchToLight": "切換至淺色主題",
             "switchToDark": "切換至深色主題",
             "switchToAuto": "自動主題",
@@ -1737,6 +1742,28 @@
     },
     "sidebar": {
         "modelRoot": "根目錄",
+        "foldersTitle": "[TODO: Translate] FOLDERS",
+        "loraRoot": "[TODO: Translate] LoRA root",
+        "foldersFailed": "[TODO: Translate] Folders unavailable",
+        "noFolders": "[TODO: Translate] No subfolders yet.",
+        "libraryStatus": {
+            "ready": "[TODO: Translate] Library ready",
+            "loading": "[TODO: Translate] Loading library",
+            "error": "[TODO: Translate] Library unavailable"
+        },
+        "libraryDetails": {
+            "title": "[TODO: Translate] LIBRARY",
+            "open": "[TODO: Translate] Open library details",
+            "models": "[TODO: Translate] models",
+            "onDisk": "[TODO: Translate] On disk",
+            "rescan": "[TODO: Translate] Rescan",
+            "rescanning": "[TODO: Translate] Rescanning…",
+            "sizeNote": "[TODO: Translate] Disk size counts model weights across all library roots; previews and sidecars are excluded.",
+            "overviewFailed": "[TODO: Translate] Library totals are unavailable right now.",
+            "loras": "[TODO: Translate] LoRAs",
+            "checkpoints": "[TODO: Translate] Checkpoints",
+            "embeddings": "[TODO: Translate] Embeddings"
+        },
         "collapseAll": "全部摺疊資料夾",
         "collapseAllDisabled": "清單檢視下無法使用",
         "hideOnThisPage": "隱藏此頁面側邊欄",
@@ -3594,6 +3621,67 @@
             "previous": "上一則通知",
             "next": "下一則通知",
             "position": "第 {current} 則通知，共 {total} 則"
+        }
+    },
+    "webui": {
+        "search": {
+            "placeholder": "[TODO: Translate] Search LoRAs, tags, trigger words…"
+        },
+        "sort": {
+            "newestFirst": "[TODO: Translate] Newest first",
+            "oldestFirst": "[TODO: Translate] Oldest first"
+        },
+        "library": {
+            "title": "[TODO: Translate] LoRA Library",
+            "models": "[TODO: Translate] MODELS",
+            "results": "[TODO: Translate] RESULTS",
+            "allFolders": "[TODO: Translate] All folders",
+            "folders": "[TODO: Translate] Folders",
+            "filterFolders": "[TODO: Translate] Filter folders…",
+            "noMatchingFolders": "[TODO: Translate] No folders match this filter.",
+            "sortBy": "[TODO: Translate] SORT BY",
+            "moreActions": "[TODO: Translate] More actions",
+            "copyViewLink": "[TODO: Translate] Copy view link",
+            "linkCopied": "[TODO: Translate] View link copied to clipboard.",
+            "openClassic": "[TODO: Translate] Open classic UI",
+            "leavePreview": "[TODO: Translate] Leave preview (classic UI)",
+            "refreshing": "[TODO: Translate] Refreshing…",
+            "refreshOptions": "[TODO: Translate] Refresh options",
+            "refreshed": "[TODO: Translate] Library refreshed.",
+            "refreshFailed": "[TODO: Translate] Could not refresh the library: {message}",
+            "clipboardFailed": "[TODO: Translate] Could not copy to clipboard.",
+            "refreshError": "[TODO: Translate] Could not refresh the list; showing the last loaded results.",
+            "loadMore": "[TODO: Translate] Load more",
+            "loadingMore": "[TODO: Translate] Loading more…",
+            "allLoaded": "[TODO: Translate] All {count} models loaded",
+            "loadErrorTitle": "[TODO: Translate] Could not load the library",
+            "loadErrorBody": "[TODO: Translate] The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.",
+            "emptyTitle": "[TODO: Translate] No LoRAs here yet",
+            "emptyBody": "[TODO: Translate] Scan your LoRA folders from the classic UI, or download a model to get started.",
+            "folderEmptyBody": "[TODO: Translate] This folder has no LoRAs in it. Pick another folder or return to the library root.",
+            "noResultsTitle": "[TODO: Translate] No LoRAs match this search",
+            "noResultsBody": "[TODO: Translate] Try a different name, clear the search, or turn off the favorites and updates filters.",
+            "clearFilters": "[TODO: Translate] Clear all",
+            "backToRoot": "[TODO: Translate] Back to LoRA root"
+        },
+        "bulk": {
+            "toolbar": "[TODO: Translate] Bulk actions",
+            "addTags": "[TODO: Translate] Add tags",
+            "favorite": "[TODO: Translate] Favorite",
+            "more": "[TODO: Translate] More",
+            "hint": "[TODO: Translate] Click to select · Shift-click for range · drag to marquee",
+            "selectAllLoaded": "[TODO: Translate] Select all {count} loaded",
+            "allSelected": "[TODO: Translate] All loaded selected",
+            "allFavorited": "[TODO: Translate] All selected models are already favorites.",
+            "favoriteDone": "[TODO: Translate] {count} selected model(s) added to favorites.",
+            "moreSoon": "[TODO: Translate] Bulk tags, move and delete are still available in the classic UI; selection stays here."
+        },
+        "card": {
+            "previewAlt": "[TODO: Translate] {name} preview",
+            "editMetadata": "[TODO: Translate] Edit metadata",
+            "select": "[TODO: Translate] Select {name}",
+            "deselect": "[TODO: Translate] Deselect {name}",
+            "openDetails": "[TODO: Translate] {name} — open details"
         }
     }
 }

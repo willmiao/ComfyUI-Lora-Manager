@@ -1,0 +1,42 @@
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import { VueQueryPlugin } from '@tanstack/vue-query'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/jetbrains-mono'
+import './styles/main.css'
+
+import App from './App.vue'
+import router from './router'
+import { createAppQueryClient } from './app/queryClient'
+import { fetchSettings } from './api/lora'
+import { loadI18n } from './i18n'
+import { useUiStore } from './stores/ui'
+
+async function bootstrap(): Promise<void> {
+  const app = createApp(App)
+  const pinia = createPinia()
+  app.use(pinia)
+  app.use(VueQueryPlugin, { queryClient: createAppQueryClient() })
+  app.use(router)
+
+  const ui = useUiStore(pinia)
+  ui.init()
+
+  // Settings are required for language, mature-content blur and name display.
+  // Failure is non-fatal: the library still renders with safe defaults and
+  // surfaces its own connection error state.
+  let settings = {}
+  try {
+    const response = await fetchSettings()
+    if (response?.success && response.settings) settings = response.settings
+  } catch (error) {
+    console.warn('[webui] Failed to load settings; using defaults.', error)
+  }
+  ui.setSettings(settings)
+  await loadI18n(String((settings as { language?: string }).language || 'en'))
+
+  await router.isReady()
+  app.mount('#app')
+}
+
+void bootstrap()

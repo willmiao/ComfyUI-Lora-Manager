@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <style>html{background:#090b0e}html[data-theme=light]{background:#f4f2ed}body{margin:0}</style>
+    <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin" />
+    <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp" />
+    <title>LoRA Manager</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/loras_static/images/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/loras_static/images/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/loras_static/images/apple-touch-icon.png" />
+    <script>
+      ;(function () {
+        var PREFIX = 'lora_manager_'
+        var savedTheme = localStorage.getItem(PREFIX + 'theme') || 'auto'
+        var savedPreset = localStorage.getItem(PREFIX + 'theme_preset') || 'default'
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (savedTheme === 'dark' || (savedTheme === 'auto' && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark')
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+        if (savedPreset && savedPreset !== 'default') {
+          document.documentElement.setAttribute('data-theme-preset', savedPreset)
+        }
+      })()
+    </script>
+    <script type="module" crossorigin src="./assets/index-D3_Atrm3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bvu7jq09.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

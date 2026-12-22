@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from py.middleware.cache_middleware import cache_control
 from py.middleware.error_middleware import api_json_error
 from py.middleware.request_security import create_request_security_middleware
+from py.routes.webui_next import register_webui_next_middleware
 from py.utils.settings_paths import SETTINGS_DIR_ENV, ensure_settings_file
 
 # Set environment variable to indicate standalone mode
@@ -346,6 +347,10 @@ class StandaloneLoraManager(LoraManager):
         """Initialize and register all routes for standalone mode"""
         server_instance = cast(Any, server_instance)
         app = server_instance.app
+
+        # Serve the opt-in next-generation WebUI preview at /loras in
+        # standalone mode too; idempotent and page-route only.
+        register_webui_next_middleware(app)
 
         # Store app in a global-like location for compatibility
         sys.modules["server"].PromptServer.instance = server_instance

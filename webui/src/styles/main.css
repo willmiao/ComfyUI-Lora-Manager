@@ -1,0 +1,296 @@
+@import 'tailwindcss';
+@source '../';
+@source '../../index.html';
+
+/* ---------------------------------------------------------------------------
+   Studio Console tokens
+   One cobalt signal, matte graphite dark and warm paper light. Components use
+   semantic tokens only so both grounds stay in sync. On-art controls (type
+   badge, hover actions, title scrim, selection ring) intentionally keep their
+   dark-glass treatment in both themes.
+--------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --lm-ground: #f4f2ed;
+  --lm-glow: rgba(39, 86, 232, 0.05);
+  --lm-header: #fbfaf7;
+  --lm-rail: #f8f6f1;
+  --lm-surface: #fbfaf7;
+  --lm-surface-2: #f1eee8;
+  --lm-surface-3: #eae6de;
+  --lm-media-bg: #e9e5dd;
+  --lm-line: #e2ded5;
+  --lm-line-strong: #d5d0c6;
+  --lm-line-bright: #c8c2b7;
+  --lm-hover: #f0ede6;
+  --lm-active: #ece8e0;
+  --lm-ink: #17181b;
+  --lm-ink-strong: #111214;
+  --lm-ink-soft: #343a42;
+  --lm-muted: #626770;
+  --lm-subtle: #6a707a;
+  --lm-faint: #858b94;
+  --lm-accent: #2756e8;
+  --lm-accent-strong: #1d45c4;
+  --lm-accent-ink: #ffffff;
+  --lm-accent-soft: rgba(39, 86, 232, 0.09);
+  --lm-accent-softer: rgba(39, 86, 232, 0.05);
+  --lm-accent-border: rgba(39, 86, 232, 0.3);
+  --lm-gold: #c58b22;
+  --lm-amber: #b9781f;
+  --lm-success: #2f7b54;
+  --lm-danger: #a94953;
+  --lm-glass: rgba(7, 10, 14, 0.72);
+  --lm-glass-strong: rgba(7, 10, 14, 0.86);
+  --lm-glass-border: rgba(255, 255, 255, 0.14);
+  --lm-on-art: #f4f2ed;
+  --lm-on-art-muted: rgba(244, 242, 237, 0.72);
+  --lm-media-border: rgba(23, 24, 27, 0.12);
+  --lm-media-border-hover: rgba(39, 86, 232, 0.55);
+  --lm-focus: rgba(39, 86, 232, 0.55);
+  --lm-nav-active: #1d45c4;
+  --lm-menu-shadow: 0 16px 44px rgba(30, 27, 20, 0.16), 0 2px 8px rgba(30, 27, 20, 0.08);
+  --lm-overlay: rgba(20, 18, 14, 0.34);
+  --lm-bulkbar: rgba(251, 250, 247, 0.97);
+  --lm-bulkbar-border: #d5d0c6;
+  --lm-input: #fffefa;
+  --lm-input-border: #dcd7cd;
+  --lm-shadow: 0 20px 50px rgba(30, 27, 20, 0.2);
+  --lm-skeleton: linear-gradient(90deg, #eae6de 25%, #f3f0ea 37%, #eae6de 63%);
+  --lm-selection: #2756e8;
+  --lm-glow-strong: rgba(39, 86, 232, 0.1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --lm-ground: #090b0e;
+  --lm-glow: rgba(81, 119, 255, 0.07);
+  --lm-header: #0b0d10;
+  --lm-rail: #0b0e12;
+  --lm-surface: #0c0f13;
+  --lm-surface-2: #10141a;
+  --lm-surface-3: #151a21;
+  --lm-media-bg: #11151a;
+  --lm-line: #1a1f26;
+  --lm-line-strong: #232932;
+  --lm-line-bright: #2a3039;
+  --lm-hover: #12161c;
+  --lm-active: #171b21;
+  --lm-ink: #f3f1ed;
+  --lm-ink-strong: #f4f2ed;
+  --lm-ink-soft: #d6dae0;
+  --lm-muted: #a7acb5;
+  --lm-subtle: #7a818c;
+  --lm-faint: #5f6670;
+  --lm-accent: #95b3ff;
+  --lm-accent-strong: #88abff;
+  --lm-accent-ink: #081020;
+  --lm-accent-soft: rgba(123, 163, 255, 0.14);
+  --lm-accent-softer: rgba(123, 163, 255, 0.08);
+  --lm-accent-border: rgba(136, 171, 255, 0.34);
+  --lm-gold: #f2bd61;
+  --lm-amber: #f0b55e;
+  --lm-success: #6fc690;
+  --lm-danger: #c98e93;
+  --lm-glass: rgba(7, 10, 14, 0.72);
+  --lm-glass-strong: rgba(7, 10, 14, 0.86);
+  --lm-glass-border: rgba(255, 255, 255, 0.14);
+  --lm-on-art: #f4f2ed;
+  --lm-on-art-muted: rgba(244, 242, 237, 0.72);
+  --lm-media-border: rgba(255, 255, 255, 0.08);
+  --lm-media-border-hover: rgba(164, 191, 255, 0.65);
+  --lm-focus: rgba(149, 179, 255, 0.65);
+  --lm-nav-active: #dce7ff;
+  --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --lm-overlay: rgba(0, 0, 0, 0.62);
+  --lm-bulkbar: rgba(18, 22, 28, 0.96);
+  --lm-bulkbar-border: #2b3440;
+  --lm-input: #111419;
+  --lm-input-border: #232932;
+  --lm-shadow: 0 20px 55px rgba(0, 0, 0, 0.56);
+  --lm-skeleton: linear-gradient(90deg, #11151a 25%, #171c23 37%, #11151a 63%);
+  --lm-selection: #3f63c8;
+  --lm-glow-strong: rgba(81, 119, 255, 0.12);
+}
+
+@theme inline {
+  --color-ground: var(--lm-ground);
+  --color-header: var(--lm-header);
+  --color-rail: var(--lm-rail);
+  --color-surface: var(--lm-surface);
+  --color-surface-2: var(--lm-surface-2);
+  --color-surface-3: var(--lm-surface-3);
+  --color-line: var(--lm-line);
+  --color-line-strong: var(--lm-line-strong);
+  --color-line-bright: var(--lm-line-bright);
+  --color-hover: var(--lm-hover);
+  --color-active: var(--lm-active);
+  --color-ink: var(--lm-ink);
+  --color-ink-strong: var(--lm-ink-strong);
+  --color-ink-soft: var(--lm-ink-soft);
+  --color-muted: var(--lm-muted);
+  --color-subtle: var(--lm-subtle);
+  --color-faint: var(--lm-faint);
+  --color-accent: var(--lm-accent);
+  --color-accent-strong: var(--lm-accent-strong);
+  --color-accent-ink: var(--lm-accent-ink);
+  --color-accent-soft: var(--lm-accent-soft);
+  --color-accent-softer: var(--lm-accent-softer);
+  --color-accent-border: var(--lm-accent-border);
+  --color-nav-active: var(--lm-nav-active);
+  --color-gold: var(--lm-gold);
+  --color-amber: var(--lm-amber);
+  --color-success: var(--lm-success);
+  --color-danger: var(--lm-danger);
+  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  html {
+    background: var(--lm-ground);
+  }
+
+  body {
+    margin: 0;
+    background: var(--lm-ground);
+    color: var(--lm-ink);
+    font-family: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+  }
+
+  ::selection {
+    background: var(--lm-selection);
+    color: #fff;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--lm-focus);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--lm-line-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--lm-line-strong);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--lm-line-bright);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+}
+
+@layer utilities {
+  .clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .clamp-1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lm-scrim {
+    background: linear-gradient(
+      to top,
+      rgba(7, 9, 12, 0.97) 0%,
+      rgba(7, 9, 12, 0.94) 20%,
+      rgba(7, 9, 12, 0.72) 40%,
+      rgba(7, 9, 12, 0.3) 58%,
+      rgba(7, 9, 12, 0) 78%
+    );
+  }
+
+  .lm-skeleton {
+    background: var(--lm-skeleton);
+    background-size: 400% 100%;
+    animation: lm-shimmer 1.4s ease infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lm-skeleton {
+      animation: none;
+    }
+  }
+}
+
+@keyframes lm-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}

@@ -1,0 +1,614 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount, type VueWrapper } from '@vue/test-utils'
+import ModelCard from '@/features/library/components/ModelCard.vue'
+import { setI18nMessagesForTests } from '@/i18n'
+import type { LoraModel } from '@/api/types'
+import { makeModel, makeSettings, resetI18n } from './fixtures'
+
+function mountCard(
+  model: Partial<LoraModel> = {},
+  settings = makeSettings(),
+  props: Record<string, unknown> = {},
+) {
+  const fullModel = makeModel(model)
+  const wrapper = mount(ModelCard, {
+    props: {
+      model: fullModel,
+      settings,
+      ...props,
+    },
+  })
+  return { wrapper, model: fullModel, settings }
+}
+
+/** Adds a bubble listener to the mount target to assert stopPropagation. */
+function spyOnMountParent(wrapper: VueWrapper) {
+  const parent = wrapper.element.parentElement as HTMLElement
+  const spy = vi.fn()
+  parent.addEventListener('click', spy)
+  return spy
+}
+
+const NO_PREVIEW = '/loras_static/images/no-preview.png'
+
+beforeEach(() => {
+  resetI18n()
+})
+
+afterEach(() => {
+  resetI18n()
+  vi.restoreAllMocks()
+})
+
+describe('ModelCard — overlay title and fixed meta', () => {
+  it('renders the full title in the overlay with a title tooltip and 3-line clamp', () => {
+    const longTitle =
+      'Illustrious_Anime_Painterly_Portrait_Style_Vol2_SDXL_Flux_Compatible_000004500_Extended_Edition'
+    const { wrapper } = mountCard({ model_name: longTitle })
+    const title = wrapper.get('[data-testid="card-title"]')
+
+    expect(title.text()).toBe(longTitle)
+    expect(title.attributes('title')).toBe(longTitle)
+    expect(title.classes()).toContain('clamp-3')
+    expect(title.classes()).toContain('pointer-events-none')
+    const cover = wrapper.get('[data-testid="card-cover"]')
+    expect(cover.classes()).toContain('aspect-[4/5]')
+    expect(cover.find('.lm-scrim').exists()).toBe(true)
+    expect(cover.element.contains(title.element)).toBe(true)
+  })
+
+  it('uses the file name as the overlay title when model_name_display is file_name', () => {
+    const { wrapper } = mountCard(
+      { model_name: 'Readable Name', file_name: 'readable_name.safetensors' },
+      makeSettings({ model_name_display: 'file_name' }),
+    )
+    const title = wrapper.get('[data-testid="card-title"]')
+    expect(title.text()).toBe('readable_name.safetensors')
+    expect(title.attributes('title')).toBe('readable_name.safetensors')
+  })
+
+  it('computes the single-line meta row as BASE · VERSION · SIZE', () => {
+    const { wrapper } = mountCard()
+    const meta = wrapper.get('[data-testid="card-meta"]')
+    expect(meta.text()).toBe('SDXL 1.0 · V2 · 156 MB')
+    expect(meta.attributes('title')).toBe('SDXL 1.0 · V2 · 156 MB')
+    expect(meta.classes()).toContain('truncate')
+
+    const row = wrapper.get('[data-testid="card-meta-row"]')
+    expect(row.classes()).toContain('h-[14px]')
+  })
+
+  it('drops version and size from the meta row when absent or hidden', () => {
+    const hiddenVersion = mountCard({}, makeSettings({ show_version_on_card: false }))
+    expect(hiddenVersion.wrapper.get('[data-testid="card-meta"]').text()).toBe('SDXL 1.0 · 156 MB')
+
+    const noVersion = mountCard({ civitai: { modelId: 5 } })
+    expect(noVersion.wrapper.get('[data-testid="card-meta"]').text()).toBe('SDXL 1.0 · 156 MB')
+
+    const unknownBase = mountCard({ base_model: null })
+    expect(unknownBase.wrapper.get('[data-testid="card-meta"]').text()).toBe('UNKNOWN · V2 · 156 MB')
+
+    const noSize = mountCard({ file_size: 0 })
+    expect(noSize.wrapper.get('[data-testid="card-meta"]').text()).toBe('SDXL 1.0 · V2')
+  })
+
+  it('keeps the cover, gap and meta footprint identical regardless of title length', () => {
+    const short = mountCard({ model_name: 'A' }).wrapper
+    const long = mountCard({ model_name: 'A'.repeat(160) }).wrapper
+    for (const wrapper of [short, long]) {
+      expect(wrapper.get('[data-testid="model-card"]').classes()).toEqual(
+        expect.arrayContaining(['flex', 'flex-col', 'gap-[6px]']),
+      )
+      expect(wrapper.get('[data-testid="card-cover"]').classes()).toContain('aspect-[4/5]')
+      expect(wrapper.get('[data-testid="card-meta-row"]').classes()).toContain('h-[14px]')
+      // Title lives inside the cover, so it cannot add a layout row.
+      expect(wrapper.get('[data-testid="card-cover"]').element.contains(wrapper.get('[data-testid="card-title"]').element)).toBe(true)
+    }
+  })
+})
+
+describe('ModelCard — subtype badge and update chip', () => {
+  it('shows the subtype badge at top-left with the full name as tooltip', () => {
+    const { wrapper } = mountCard()
+    const badge = wrapper.get('[data-testid="card-type-badge"]')
+    expect(badge.text()).toBe('LORA')
+    expect(badge.attributes('title')).toBe('LoRA')
+    expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(badge.classes()).toContain('bg-[var(--lm-glass)]')
+  })
+
+  it('renders DoRA and Diffusion badges with their full tooltip names', () => {
+    const dora = mountCard({ sub_type: 'dora' }).wrapper
+    const doraBadge = dora.get('[data-testid="card-type-badge"]')
+    expect(doraBadge.text()).toBe('DORA')
+    expect(doraBadge.attributes('title')).toBe('DoRA')
+
+    const diffusion = mountCard({ sub_type: 'diffusion_model' }).wrapper
+    const diffusionBadge = diffusion.get('[data-testid="card-type-badge"]')
+    expect(diffusionBadge.text()).toBe('DIFFUSION')
+    expect(diffusionBadge.attributes('title')).toBe('Diffusion Model')
+    // Diffusion keeps its blue treatment in addition to a full word + tooltip.
+    expect(diffusionBadge.classes()).toContain('bg-[rgba(58,96,214,0.58)]')
+  })
+
+  it('hides the subtype badge when showSubtype is false but keeps the update chip', () => {
+    const hidden = mountCard({ update_available: true }, makeSettings(), { showSubtype: false }).wrapper
+    expect(hidden.find('[data-testid="card-type-badge"]').exists()).toBe(false)
+    expect(hidden.find('[data-testid="card-update-chip"]').exists()).toBe(true)
+  })
+
+  it('renders the UPDATE chip beside the badge at top-left in normal mode', () => {
+    const { wrapper } = mountCard({ update_available: true })
+    const chip = wrapper.get('[data-testid="card-update-chip"]')
+    expect(chip.text().toUpperCase()).toBe('UPDATE')
+    expect(chip.attributes('title')).toBe('Update available')
+    expect(chip.classes()).toContain('uppercase')
+    expect(chip.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(wrapper.get('[data-testid="card-type-badge"]').element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(wrapper.find('[data-slot="top-right"]').exists()).toBe(false)
+  })
+
+  it('renders the UPDATE chip beside the badge at top-right in bulk mode', () => {
+    const { wrapper } = mountCard({ update_available: true }, makeSettings(), { bulkMode: true })
+    const chip = wrapper.get('[data-testid="card-update-chip"]')
+    const badge = wrapper.get('[data-testid="card-type-badge"]')
+    expect(chip.element.closest('[data-slot="top-right"]')).not.toBeNull()
+    expect(badge.element.closest('[data-slot="top-right"]')).not.toBeNull()
+    expect(chip.element.closest('[data-slot="top-right"]')).toBe(badge.element.closest('[data-slot="top-right"]'))
+    expect(badge.element.closest('[data-slot="top-left"]')).toBeNull()
+    expect(chip.element.closest('[data-slot="top-left"]')).toBeNull()
+    // Top-left is reserved for the bulk checkbox.
+    expect(wrapper.get('[data-slot="top-left"]').attributes('data-testid')).toBe('card-checkbox')
+  })
+
+  it('omits the UPDATE chip when no update is available', () => {
+    const { wrapper } = mountCard({ update_available: false })
+    expect(wrapper.find('[data-testid="card-update-chip"]').exists()).toBe(false)
+  })
+})
+
+describe('ModelCard — activation and keyboard', () => {
+  it('emits activate(model, {shiftKey}) on a card click', async () => {
+    const { wrapper, model } = mountCard()
+    const card = wrapper.get('[data-testid="model-card"]')
+
+    await card.trigger('click')
+    expect(wrapper.emitted('activate')).toEqual([[model, { shiftKey: false }]])
+
+    await card.trigger('click', { shiftKey: true })
+    expect(wrapper.emitted('activate')?.[1]).toEqual([model, { shiftKey: true }])
+  })
+
+  it('activates when clicking the image, title and meta row', async () => {
+    const { wrapper, model } = mountCard()
+    await wrapper.get('[data-testid="card-image"]').trigger('click')
+    await wrapper.get('[data-testid="card-title"]').trigger('click')
+    await wrapper.get('[data-testid="card-meta"]').trigger('click')
+    expect(wrapper.emitted('activate')).toEqual([
+      [model, { shiftKey: false }],
+      [model, { shiftKey: false }],
+      [model, { shiftKey: false }],
+    ])
+  })
+
+  it('activates on Enter and Space and prevents the default scroll/click', () => {
+    const { wrapper, model } = mountCard()
+    const card = wrapper.get('[data-testid="model-card"]')
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    card.element.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(true)
+
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    card.element.dispatchEvent(space)
+    expect(space.defaultPrevented).toBe(true)
+
+    expect(wrapper.emitted('activate')).toEqual([
+      [model, { shiftKey: false }],
+      [model, { shiftKey: false }],
+    ])
+  })
+
+  it('does not treat Enter/Space on a nested control as card activation', async () => {
+    const { wrapper } = mountCard()
+    await wrapper.get('[data-testid="card-favorite"]').trigger('keydown', { key: 'Enter' })
+    await wrapper.get('[data-testid="card-edit"]').trigger('keydown', { key: ' ' })
+    expect(wrapper.emitted('activate')).toBeUndefined()
+    expect(wrapper.emitted('edit')).toBeUndefined()
+  })
+
+  it('ignores unrelated keys on the card root', async () => {
+    const { wrapper } = mountCard()
+    await wrapper.get('[data-testid="model-card"]').trigger('keydown', { key: 'a' })
+    expect(wrapper.emitted('activate')).toBeUndefined()
+  })
+
+  it('exposes role=button, tabindex and a descriptive aria-label', () => {
+    const { wrapper } = mountCard()
+    const card = wrapper.get('[data-testid="model-card"]')
+    expect(card.attributes('role')).toBe('button')
+    expect(card.attributes('tabindex')).toBe('0')
+    expect(card.attributes('aria-label')).toContain('Anime Style LoRA')
+    expect(card.attributes('aria-pressed')).toBeUndefined()
+    expect(card.attributes('data-file-path')).toBe('anime/anime_style.safetensors')
+  })
+
+  it('supports a class attribute passthrough / caller test hooks', () => {
+    const { wrapper } = mountCard()
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['lm-model-card', 'model-card']))
+  })
+})
+
+describe('ModelCard — bulk mode', () => {
+  it('moves the badge to top-right, shows a checkbox top-left and no hover pill', () => {
+    const { wrapper } = mountCard({}, makeSettings(), { bulkMode: true })
+    expect(wrapper.find('[data-testid="card-type-badge"]').element.closest('[data-slot="top-right"]')).not.toBeNull()
+    const checkbox = wrapper.get('[data-testid="card-checkbox"]')
+    expect(checkbox.attributes('role')).toBe('checkbox')
+    expect(checkbox.attributes('aria-checked')).toBe('false')
+    expect(checkbox.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(wrapper.find('[data-testid="card-hover-pill"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="card-selected-ring"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="model-card"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('[data-testid="model-card"]').attributes('data-bulk-mode')).toBe('true')
+  })
+
+  it('renders the selected ring, checked box and aria state when selected', () => {
+    const { wrapper } = mountCard({}, makeSettings(), { bulkMode: true, selected: true })
+    const card = wrapper.get('[data-testid="model-card"]')
+    expect(card.classes()).toContain('is-selected')
+    expect(card.attributes('data-selected')).toBe('true')
+    expect(card.attributes('aria-pressed')).toBe('true')
+    expect(card.attributes('aria-label')).toBe('Deselect Anime Style LoRA')
+    expect(wrapper.find('[data-testid="card-selected-ring"]').exists()).toBe(true)
+
+    const checkbox = wrapper.get('[data-testid="card-checkbox"]')
+    expect(checkbox.attributes('aria-checked')).toBe('true')
+    expect(checkbox.attributes('aria-label')).toBe('Deselect Anime Style LoRA')
+    expect(checkbox.find('svg').exists()).toBe(true)
+  })
+
+  it('emits activate once with shiftKey from the checkbox and stops propagation', async () => {
+    const { wrapper, model } = mountCard({}, makeSettings(), { bulkMode: true })
+    const parentClick = spyOnMountParent(wrapper)
+    const checkbox = wrapper.get('[data-testid="card-checkbox"]')
+
+    await checkbox.trigger('click')
+    expect(wrapper.emitted('activate')).toEqual([[model, { shiftKey: false }]])
+    expect(parentClick).not.toHaveBeenCalled()
+
+    await checkbox.trigger('click', { shiftKey: true })
+    expect(wrapper.emitted('activate')?.[1]).toEqual([model, { shiftKey: true }])
+  })
+
+  it('toggles selection when the card body is clicked in bulk mode', async () => {
+    const { wrapper, model } = mountCard({}, makeSettings(), { bulkMode: true })
+    await wrapper.get('[data-testid="card-image"]').trigger('click', { shiftKey: true })
+    expect(wrapper.emitted('activate')).toEqual([[model, { shiftKey: true }]])
+  })
+
+  it('hides the meta favorite star in bulk mode even for favorites', () => {
+    const { wrapper } = mountCard({ favorite: true }, makeSettings(), { bulkMode: true })
+    expect(wrapper.find('[data-testid="card-meta-favorite"]').exists()).toBe(false)
+  })
+})
+
+describe('ModelCard — favorite, source, copy, edit actions', () => {
+  it('renders the meta favorite star only when favorite && !bulkMode && showFavorite', () => {
+    const fav = mountCard({ favorite: true }).wrapper
+    const star = fav.get('[data-testid="card-meta-favorite"]')
+    expect(star.attributes('aria-label')).toBe('Remove from favorites')
+    expect(star.attributes('title')).toBe('Remove from favorites')
+    expect(star.attributes('aria-pressed')).toBe('true')
+    expect(star.find('svg').attributes('fill')).toBe('currentColor')
+
+    expect(mountCard({ favorite: false }).wrapper.find('[data-testid="card-meta-favorite"]').exists()).toBe(false)
+    expect(
+      mountCard({ favorite: true }, makeSettings(), { showFavorite: false }).wrapper.find('[data-testid="card-meta-favorite"]').exists(),
+    ).toBe(false)
+  })
+
+  it('emits toggle-favorite from the hover pill and the meta star without activating', async () => {
+    const { wrapper, model } = mountCard({ favorite: true })
+    const parentClick = spyOnMountParent(wrapper)
+
+    await wrapper.get('[data-testid="card-favorite"]').trigger('click')
+    expect(wrapper.emitted('toggle-favorite')).toEqual([[model]])
+    expect(wrapper.emitted('activate')).toBeUndefined()
+    expect(parentClick).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="card-meta-favorite"]').trigger('click')
+    expect(wrapper.emitted('toggle-favorite')).toEqual([[model], [model]])
+    expect(wrapper.emitted('activate')).toBeUndefined()
+    expect(parentClick).not.toHaveBeenCalled()
+  })
+
+  it('does not activate the card when clicking the hover pill padding', async () => {
+    const { wrapper } = mountCard()
+    await wrapper.get('[data-testid="card-hover-pill"]').trigger('click')
+    expect(wrapper.emitted('activate')).toBeUndefined()
+  })
+
+  it('shows the favorite hover button only when showFavorite is true', () => {
+    const hidden = mountCard({ favorite: true }, makeSettings(), { showFavorite: false }).wrapper
+    expect(hidden.find('[data-testid="card-favorite"]').exists()).toBe(false)
+    // The rest of the pill remains available.
+    expect(hidden.find('[data-testid="card-open-source"]').exists()).toBe(true)
+    expect(hidden.find('[data-testid="card-copy-syntax"]').exists()).toBe(true)
+    expect(hidden.find('[data-testid="card-edit"]').exists()).toBe(true)
+
+    const shown = mountCard({ favorite: false }).wrapper
+    expect(shown.find('[data-testid="card-favorite"]').exists()).toBe(true)
+    expect(shown.get('[data-testid="card-favorite"]').attributes('aria-pressed')).toBe('false')
+  })
+
+  it('disables favorite controls while favoritePending and ignores clicks', async () => {
+    const { wrapper } = mountCard({ favorite: true }, makeSettings(), { favoritePending: true })
+    const pillFav = wrapper.get('[data-testid="card-favorite"]')
+    const metaFav = wrapper.get('[data-testid="card-meta-favorite"]')
+    expect(pillFav.attributes('disabled')).toBeDefined()
+    expect(metaFav.attributes('disabled')).toBeDefined()
+    expect(pillFav.attributes('aria-busy')).toBe('true')
+    expect(metaFav.attributes('aria-busy')).toBe('true')
+
+    await pillFav.trigger('click')
+    await metaFav.trigger('click')
+    expect(wrapper.emitted('toggle-favorite')).toBeUndefined()
+    expect(wrapper.emitted('activate')).toBeUndefined()
+  })
+
+  it('disables the globe without a source target and never emits', async () => {
+    const { wrapper } = mountCard({ civitai: null, source_url: undefined, hf_url: undefined })
+    const globe = wrapper.get('[data-testid="card-open-source"]')
+    expect(globe.attributes('disabled')).toBeDefined()
+    expect(globe.attributes('aria-disabled')).toBe('true')
+    expect(globe.attributes('aria-label')).toBe('Not available from CivitAI')
+    expect(globe.attributes('title')).toBe('Not available from CivitAI')
+
+    await globe.trigger('click')
+    expect(wrapper.emitted('open-source')).toBeUndefined()
+    expect(wrapper.emitted('activate')).toBeUndefined()
+  })
+
+  it('emits open-source when a CivitAI, Hugging Face or other source target exists', async () => {
+    const civitai = mountCard()
+    await civitai.wrapper.get('[data-testid="card-open-source"]').trigger('click')
+    expect(civitai.wrapper.emitted('open-source')).toEqual([[civitai.model]])
+    expect(civitai.wrapper.emitted('activate')).toBeUndefined()
+    expect(civitai.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on CivitAI')
+
+    const hf = mountCard({ civitai: null, hf_url: 'https://huggingface.co/example/model' })
+    expect(hf.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on Hugging Face')
+
+    const other = mountCard({
+      civitai: null,
+      source_url: 'https://github.com/example/model',
+      source_platform: 'GitHub',
+    })
+    expect(other.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on GitHub')
+  })
+
+  it('emits copy-syntax and edit and stops propagation', async () => {
+    const { wrapper, model } = mountCard()
+    const parentClick = spyOnMountParent(wrapper)
+
+    const copy = wrapper.get('[data-testid="card-copy-syntax"]')
+    expect(copy.attributes('title')).toBe('Copy LoRA Syntax')
+    await copy.trigger('click')
+    expect(wrapper.emitted('copy-syntax')).toEqual([[model]])
+
+    const edit = wrapper.get('[data-testid="card-edit"]')
+    expect(edit.attributes('title')).toBe('Edit metadata')
+    await edit.trigger('click')
+    expect(wrapper.emitted('edit')).toEqual([[model]])
+
+    expect(wrapper.emitted('activate')).toBeUndefined()
+    expect(parentClick).not.toHaveBeenCalled()
+  })
+
+  it('adapts the copy label for checkpoints and embeddings', () => {
+    expect(
+      mountCard({ sub_type: 'checkpoint' }).wrapper.get('[data-testid="card-copy-syntax"]').attributes('title'),
+    ).toBe('Copy checkpoint name')
+    expect(
+      mountCard({ sub_type: 'embedding' }).wrapper.get('[data-testid="card-copy-syntax"]').attributes('title'),
+    ).toBe('Copy embedding name')
+  })
+})
+
+function blurVars(el: Element): string {
+  return (el as HTMLElement).style.getPropertyValue('--lm-blur-px').trim()
+}
+
+function isBlurred(el: Element): boolean {
+  return el.classList.contains('is-blurred') && el.getAttribute('data-blurred') === 'true'
+}
+
+describe('ModelCard — NSFW blur overlay', () => {
+  it('blurs the preview and shows the warning label plus Show button', () => {
+    const { wrapper } = mountCard({ preview_nsfw_level: 8 })
+    const overlay = wrapper.get('[data-testid="card-nsfw-overlay"]')
+    expect(overlay.attributes('aria-label')).toBe('X-rated Content')
+    expect(overlay.text()).toContain('X-rated Content')
+    expect(wrapper.get('[data-testid="card-nsfw-show"]').text()).toBe('Show')
+
+    const media = wrapper.get('[data-testid="card-image"]').element
+    expect(isBlurred(media)).toBe(true)
+    expect(blurVars(media)).toBe('8px')
+  })
+
+  it('reveals the preview when Show is clicked without activating the card', async () => {
+    const { wrapper } = mountCard({ preview_nsfw_level: 8 })
+    const parentClick = spyOnMountParent(wrapper)
+
+    await wrapper.get('[data-testid="card-nsfw-show"]').trigger('click')
+
+    expect(wrapper.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(false)
+    const media = wrapper.get('[data-testid="card-image"]').element
+    expect(isBlurred(media)).toBe(false)
+    expect(media.getAttribute('data-blurred')).toBeNull()
+    expect(blurVars(media)).toBe('')
+    expect(wrapper.emitted('activate')).toBeUndefined()
+    expect(parentClick).not.toHaveBeenCalled()
+  })
+
+  it('still activates when clicking the blurred area outside the Show button', async () => {
+    const { wrapper, model } = mountCard({ preview_nsfw_level: 8 })
+    await wrapper.get('[data-testid="card-nsfw-overlay"]').trigger('click')
+    expect(wrapper.emitted('activate')).toEqual([[model, { shiftKey: false }]])
+  })
+
+  it('labels mature content variants from the NSFW level', () => {
+    const r = mountCard(
+      { preview_nsfw_level: 4 },
+      makeSettings({ mature_blur_level: 'R' }),
+    ).wrapper
+    expect(r.get('[data-testid="card-nsfw-overlay"]').attributes('aria-label')).toBe('R-rated Content')
+
+    const xxx = mountCard({ preview_nsfw_level: 16 }).wrapper
+    expect(xxx.get('[data-testid="card-nsfw-overlay"]').attributes('aria-label')).toBe('XXX-rated Content')
+
+    const mature = mountCard(
+      { preview_nsfw_level: 2 },
+      makeSettings({ mature_blur_level: 'PG13' }),
+    ).wrapper
+    expect(mature.get('[data-testid="card-nsfw-overlay"]').attributes('aria-label')).toBe('Mature Content')
+  })
+
+  it('applies the configured blur amount', () => {
+    const { wrapper } = mountCard(
+      { preview_nsfw_level: 8 },
+      makeSettings({ card_blur_amount: 14 }),
+    )
+    const media = wrapper.get('[data-testid="card-image"]').element
+    expect(isBlurred(media)).toBe(true)
+    expect(blurVars(media)).toBe('14px')
+  })
+
+  it('does not blur when mature blur is disabled or the level is below threshold', () => {
+    const disabled = mountCard(
+      { preview_nsfw_level: 16 },
+      makeSettings({ blur_mature_content: false }),
+    ).wrapper
+    expect(disabled.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(false)
+
+    const below = mountCard({ preview_nsfw_level: 2 }, makeSettings({ mature_blur_level: 'R' })).wrapper
+    expect(below.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(false)
+  })
+
+  it('does not blur below the configured threshold', () => {
+    const { wrapper } = mountCard(
+      { preview_nsfw_level: 8 },
+      makeSettings({ mature_blur_level: 'XXX' }),
+    )
+    expect(wrapper.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(false)
+    expect(isBlurred(wrapper.get('[data-testid="card-image"]').element)).toBe(false)
+  })
+
+  it('resets the reveal state when a recycled card receives another model', async () => {
+    const { wrapper } = mountCard({ preview_nsfw_level: 8 })
+    await wrapper.get('[data-testid="card-nsfw-show"]').trigger('click')
+    expect(wrapper.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(false)
+
+    await wrapper.setProps({
+      model: makeModel({ file_path: 'other/other.safetensors', preview_nsfw_level: 8 }),
+    })
+    expect(wrapper.find('[data-testid="card-nsfw-overlay"]').exists()).toBe(true)
+    const media = wrapper.get('[data-testid="card-image"]').element
+    expect(isBlurred(media)).toBe(true)
+    expect(blurVars(media)).toBe('8px')
+  })
+})
+
+describe('ModelCard — preview media, fallback and video', () => {
+  it('renders the resolved preview image with lazy loading by default', () => {
+    const { wrapper } = mountCard()
+    const img = wrapper.get('[data-testid="card-image"]')
+    expect(img.attributes('src')).toBe('/loras_static/images/preview.jpg')
+    expect(img.attributes('alt')).toBe('Anime Style LoRA preview')
+    expect(img.attributes('loading')).toBe('lazy')
+    expect(img.attributes('data-fallback')).toBeUndefined()
+  })
+
+  it('marks eager images with eager loading and high fetch priority', () => {
+    const { wrapper } = mountCard({}, makeSettings(), { eager: true })
+    const img = wrapper.get('[data-testid="card-image"]')
+    expect(img.attributes('loading')).toBe('eager')
+    expect(img.attributes('decoding')).toBe('sync')
+    expect(img.attributes('fetchpriority')).toBe('high')
+  })
+
+  it('shows the fallback image when the preview is missing or fails to load', async () => {
+    const missing = mountCard({ preview_url: null }).wrapper
+    expect(missing.get('[data-testid="card-image"]').attributes('src')).toBe(NO_PREVIEW)
+    expect(missing.get('[data-testid="card-image"]').attributes('data-fallback')).toBe('true')
+
+    const broken = mountCard().wrapper
+    await broken.get('[data-testid="card-image"]').trigger('error')
+    const img = broken.get('[data-testid="card-image"]')
+    expect(img.attributes('src')).toBe(NO_PREVIEW)
+    expect(img.attributes('data-fallback')).toBe('true')
+  })
+
+  it('resets the fallback state when the preview URL changes', async () => {
+    const { wrapper } = mountCard()
+    await wrapper.get('[data-testid="card-image"]').trigger('error')
+    expect(wrapper.get('[data-testid="card-image"]').attributes('src')).toBe(NO_PREVIEW)
+
+    await wrapper.setProps({
+      model: makeModel({ preview_url: '/loras_static/images/next.jpg' }),
+    })
+    const img = wrapper.get('[data-testid="card-image"]')
+    expect(img.attributes('src')).toBe('/loras_static/images/next.jpg')
+    expect(img.attributes('data-fallback')).toBeUndefined()
+  })
+
+  it('renders a muted looping video for video preview URLs', () => {
+    const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.mp4' })
+    const video = wrapper.get('[data-testid="card-video"]')
+    expect(wrapper.find('[data-testid="card-image"]').exists()).toBe(false)
+    expect(video.attributes('src')).toBe('/loras_static/videos/demo.mp4')
+    expect(video.attributes('loop')).toBeDefined()
+    expect(video.attributes('playsinline')).toBeDefined()
+    const el = video.element as HTMLVideoElement
+    expect(el.muted || video.attributes('muted') !== undefined).toBe(true)
+    expect(el.autoplay || video.attributes('autoplay') !== undefined).toBe(false)
+  })
+
+  it('autoplays video previews only when the setting is enabled', () => {
+    const { wrapper } = mountCard(
+      { preview_url: '/loras_static/videos/demo.mp4?t=42' },
+      makeSettings({ autoplay_video_previews: true }),
+    )
+    const video = wrapper.get('[data-testid="card-video"]')
+    const el = video.element as HTMLVideoElement
+    expect(video.attributes('src')).toBe('/loras_static/videos/demo.mp4?t=42')
+    expect(Boolean(el.autoplay) || video.attributes('autoplay') !== undefined).toBe(true)
+  })
+
+  it('falls back to the placeholder image when a video fails', async () => {
+    const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.webm' })
+    await wrapper.get('[data-testid="card-video"]').trigger('error')
+    expect(wrapper.find('[data-testid="card-video"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="card-image"]').attributes('src')).toBe(NO_PREVIEW)
+    expect(wrapper.get('[data-testid="card-image"]').attributes('data-fallback')).toBe('true')
+  })
+})
+
+describe('ModelCard — i18n integration', () => {
+  it('reads labels through the shared i18n catalog with English fallbacks', () => {
+    setI18nMessagesForTests('en', {
+      modelCard: {
+        actions: {
+          show: 'Reveal',
+          copyLoRASyntax: 'Copy prompt syntax',
+          addToFavorites: 'Favourite',
+        },
+      },
+    })
+    const { wrapper } = mountCard({ preview_nsfw_level: 8 })
+    expect(wrapper.get('[data-testid="card-nsfw-show"]').text()).toBe('Reveal')
+    expect(wrapper.get('[data-testid="card-copy-syntax"]').attributes('title')).toBe('Copy prompt syntax')
+    expect(wrapper.get('[data-testid="card-favorite"]').attributes('aria-label')).toBe('Favourite')
+  })
+})

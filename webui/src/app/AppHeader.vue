@@ -1,0 +1,453 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import {
+  BadgeCheck,
+  Bell,
+  BookOpen,
+  ChartColumn,
+  Check,
+  CircleHelp,
+  Code,
+  Layers,
+  Monitor,
+  Moon,
+  Search,
+  Settings,
+  Shapes,
+  Shuffle,
+  SlidersHorizontal,
+  Sun,
+  Workflow,
+  X,
+} from '@lucide/vue'
+import {
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+  PopoverContent,
+  PopoverPortal,
+  PopoverRoot,
+  PopoverTrigger,
+} from 'reka-ui'
+import { runtime } from '@/runtime/adapter'
+import { t } from '@/i18n'
+import { useUiStore, type SearchOptions } from '@/stores/ui'
+import type { ThemeMode } from '@/runtime/theme'
+import { buildLibraryQuery, firstQueryString } from '@/features/library/libraryQuery'
+
+const route = useRoute()
+const router = useRouter()
+const ui = useUiStore()
+
+interface NavItem {
+  key: string
+  path: string
+  labelKey: string
+  fallback: string
+  icon: typeof Layers
+  current?: boolean
+  settingKey?: keyof typeof ui.settings
+}
+
+const allNavItems: NavItem[] = [
+  { key: 'loras', path: '/loras', labelKey: 'header.navigation.loras', fallback: 'LoRAs', icon: Layers, current: true },
+  { key: 'recipes', path: '/loras/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen },
+  { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck },
+  { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code },
+  { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models' },
+  { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows' },
+  { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards' },
+  { key: 'statistics', path: '/statistics', labelKey: 'header.navigation.statistics', fallback: 'Stats', icon: ChartColumn },
+]
+
+const navItems = computed(() =>
+  allNavItems.filter((item) => {
+    if (!item.settingKey) return true
+    // Legacy hides a module only when the setting is explicitly disabled.
+    return ui.settings[item.settingKey] !== false
+  }),
+)
+
+const isLibrary = computed(() => route.name === 'library')
+const libraryLink = computed(() => {
+  const uiParam = firstQueryString(route.query.ui)
+  return { path: '/loras', query: uiParam === 'next' ? { ui: 'next' } : {} }
+})
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+const searchInput = ref<HTMLInputElement | null>(null)
+const queryText = ref(firstQueryString(route.query.q))
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+const routeSearch = computed(() => firstQueryString(route.query.q))
+
+watch(routeSearch, (value) => {
+  if (value !== queryText.value) queryText.value = value
+})
+
+function commitSearch(value: string): void {
+  if (!isLibrary.value) return
+  const next = buildLibraryQuery(route.query, { search: value })
+  void router.replace({ path: route.path, query: next, hash: route.hash })
+}
+
+function flushSearch(): void {
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+    searchTimer = null
+  }
+  commitSearch(queryText.value)
+}
+
+function onSearchInput(event: Event): void {
+  queryText.value = (event.target as HTMLInputElement).value
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    searchTimer = null
+    commitSearch(queryText.value)
+  }, 260)
+}
+
+function onSearchKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    flushSearch()
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    if (queryText.value) {
+      queryText.value = ''
+      flushSearch()
+    } else {
+      searchInput.value?.blur()
+    }
+  }
+}
+
+function clearSearch(): void {
+  queryText.value = ''
+  flushSearch()
+  searchInput.value?.focus()
+}
+
+function focusSearch(): void {
+  if (!isLibrary.value) return
+  searchInput.value?.focus()
+  searchInput.value?.select()
+}
+
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if (!isLibrary.value) return
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault()
+    focusSearch()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  if (searchTimer) clearTimeout(searchTimer)
+})
+
+// ---------------------------------------------------------------------------
+// Search options
+// ---------------------------------------------------------------------------
+const searchOptionItems: { key: keyof SearchOptions; labelKey: string; fallback: string }[] = [
+  { key: 'filename', labelKey: 'header.search.filters.filename', fallback: 'Filename' },
+  { key: 'modelname', labelKey: 'header.search.filters.modelname', fallback: 'Model name' },
+  { key: 'tags', labelKey: 'header.search.filters.tags', fallback: 'Tags' },
+  { key: 'creator', labelKey: 'header.search.filters.creator', fallback: 'Creator' },
+  { key: 'triggerWords', labelKey: 'header.search.filters.triggerWords', fallback: 'Trigger words' },
+]
+
+function toggleSearchOption(key: keyof SearchOptions): void {
+  ui.setSearchOption(key, !ui.searchOptions[key])
+}
+
+// ---------------------------------------------------------------------------
+// Theme menu
+// ---------------------------------------------------------------------------
+const themeOptions: { value: ThemeMode; labelKey: string; fallback: string; icon: typeof Sun }[] = [
+  { value: 'light', labelKey: 'header.theme.light', fallback: 'Light', icon: Sun },
+  { value: 'dark', labelKey: 'header.theme.dark', fallback: 'Dark', icon: Moon },
+  { value: 'auto', labelKey: 'header.theme.auto', fallback: 'Auto', icon: Monitor },
+]
+
+const themeButtonIcon = computed(() => {
+  if (ui.themeMode === 'light') return Sun
+  if (ui.themeMode === 'dark') return Moon
+  return Monitor
+})
+
+function onThemeSelect(value: unknown): void {
+  if (value === 'light' || value === 'dark' || value === 'auto') ui.setThemeMode(value)
+}
+
+// ---------------------------------------------------------------------------
+// Legacy bridges for controls that are not migrated yet
+// ---------------------------------------------------------------------------
+const legacyHref = computed(() => runtime.legacyUrl('/loras'))
+
+function legacyTitle(label: string, fallback: string): string {
+  return `${t(label, {}, fallback)} — classic UI`
+}
+</script>
+
+<template>
+  <header class="app-header relative z-40 flex h-[58px] flex-none items-center justify-between gap-3.5 border-b border-line bg-header px-5">
+    <div class="flex min-w-0 items-center gap-4">
+      <RouterLink
+        :to="libraryLink"
+        aria-label="LoRA Manager home"
+        class="flex flex-none items-center gap-[9px]"
+      >
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <rect width="26" height="26" rx="7" fill="var(--lm-accent)" />
+          <path d="M6.8 9.6 13 6.4l6.2 3.2L13 12.8 6.8 9.6Z" fill="var(--lm-accent-ink)" />
+          <path d="m6.8 13.1 6.2 3.2 6.2-3.2" stroke="var(--lm-accent-ink)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="m6.8 16.5 6.2 3.2 6.2-3.2" stroke="var(--lm-accent-ink)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="brand-name whitespace-nowrap text-[13.5px] font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
+      </RouterLink>
+
+      <nav class="header-nav flex min-w-0 items-center gap-0.5" aria-label="Main navigation">
+        <template v-for="item in navItems" :key="item.key">
+          <RouterLink
+            v-if="item.current"
+            :to="libraryLink"
+            aria-current="page"
+            class="nav-item nav-item--active flex h-8 items-center gap-[5px] whitespace-nowrap rounded-lg bg-accent-soft px-2 text-[11.5px] font-semibold text-nav-active"
+          >
+            <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
+            <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
+          </RouterLink>
+          <a
+            v-else
+            :href="runtime.legacyUrl(item.path)"
+            :title="`${t(item.labelKey, {}, item.fallback)} — classic UI`"
+            class="nav-item flex h-8 items-center gap-[5px] whitespace-nowrap rounded-lg px-2 text-[11.5px] font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
+          >
+            <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
+            <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
+          </a>
+        </template>
+      </nav>
+    </div>
+
+    <div class="header-right flex items-center gap-2.5">
+      <div
+        v-if="isLibrary"
+        role="search"
+        class="header-search group flex h-9 items-center gap-2 rounded-[10px] border border-[var(--lm-input-border)] bg-[var(--lm-input)] pl-[11px] pr-1.5 transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:shadow-[0_0_0_3px_var(--lm-accent-softer)]"
+      >
+        <Search :size="14" :stroke-width="1.9" class="flex-none text-subtle" aria-hidden="true" />
+        <input
+          ref="searchInput"
+          type="search"
+          :value="queryText"
+          aria-label="Search LoRAs"
+          :placeholder="t('webui.search.placeholder', {}, 'Search LoRAs, tags, trigger words…')"
+          class="h-full min-w-0 flex-1 bg-transparent text-[12px] text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
+          autocomplete="off"
+          spellcheck="false"
+          @input="onSearchInput"
+          @keydown="onSearchKeydown"
+        />
+        <button
+          v-if="queryText"
+          type="button"
+          class="grid size-6 flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+          aria-label="Clear search"
+          @click="clearSearch"
+        >
+          <X :size="13" :stroke-width="1.9" aria-hidden="true" />
+        </button>
+        <kbd
+          v-else
+          class="search-kbd flex-none whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-[5px] py-0.5 font-mono text-[8.5px] text-subtle"
+        >Ctrl F</kbd>
+
+        <PopoverRoot>
+          <PopoverTrigger as-child>
+            <button
+              type="button"
+              class="grid size-[26px] flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-accent-soft data-[state=open]:text-accent"
+              :aria-label="t('header.search.options', {}, 'Search options')"
+              :title="t('header.search.options', {}, 'Search options')"
+            >
+              <SlidersHorizontal :size="14" :stroke-width="1.7" aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+          <PopoverPortal>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              :side-offset="8"
+              :collision-padding="10"
+              class="z-[70] w-[236px] rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+                  {{ t('header.search.options', {}, 'Search options') }}
+                </span>
+                <span class="font-mono text-[8px] text-faint">{{ t('header.search.searchIn', {}, 'Search in') }}</span>
+              </div>
+              <div class="mt-2.5 flex flex-col gap-1">
+                <button
+                  v-for="option in searchOptionItems"
+                  :key="option.key"
+                  type="button"
+                  class="flex h-7 items-center justify-between gap-2 rounded-md px-2 text-left text-[11px] transition-colors hover:bg-hover"
+                  :class="ui.searchOptions[option.key] ? 'text-ink' : 'text-subtle'"
+                  :aria-pressed="ui.searchOptions[option.key]"
+                  @click="toggleSearchOption(option.key)"
+                >
+                  <span>{{ t(option.labelKey, {}, option.fallback) }}</span>
+                  <span
+                    class="grid size-[15px] place-items-center rounded-[4px] border transition-colors"
+                    :class="
+                      ui.searchOptions[option.key]
+                        ? 'border-accent bg-accent text-accent-ink'
+                        : 'border-line-strong bg-transparent text-transparent'
+                    "
+                  >
+                    <Check :size="10" :stroke-width="2.4" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+              <p class="mt-2 border-t border-line pt-2 text-[9.5px] leading-relaxed text-subtle">
+                {{ t('header.search.optionsHint', {}, 'At least one field stays selected. Options apply to the header search.') }}
+              </p>
+            </PopoverContent>
+          </PopoverPortal>
+        </PopoverRoot>
+      </div>
+
+      <div class="flex items-center gap-0.5">
+        <DropdownMenuRoot>
+          <DropdownMenuTrigger as-child>
+            <button
+              type="button"
+              class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
+              :aria-label="t('header.theme.toggle', {}, 'Toggle theme')"
+              :title="t('header.theme.toggle', {}, 'Appearance')"
+            >
+              <component :is="themeButtonIcon" :size="17" :stroke-width="1.6" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent
+              align="end"
+              :side-offset="8"
+              :collision-padding="10"
+              class="z-[70] min-w-[176px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+            >
+              <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+                {{ t('header.theme.appearance', {}, 'Appearance') }}
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup :model-value="ui.themeMode" @update:model-value="onThemeSelect">
+                <DropdownMenuRadioItem
+                  v-for="option in themeOptions"
+                  :key="option.value"
+                  :value="option.value"
+                  class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                >
+                  <component :is="option.icon" :size="14" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
+                  <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
+                  <Check v-if="ui.themeMode === option.value" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
+
+        <a
+          :href="legacyHref"
+          class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+          :aria-label="t('common.actions.settings', {}, 'Settings')"
+          :title="legacyTitle('common.actions.settings', 'Settings')"
+        >
+          <Settings :size="17" :stroke-width="1.6" aria-hidden="true" />
+        </a>
+        <a
+          :href="legacyHref"
+          class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+          :aria-label="t('common.actions.help', {}, 'Help')"
+          :title="legacyTitle('common.actions.help', 'Help')"
+        >
+          <CircleHelp :size="17" :stroke-width="1.6" aria-hidden="true" />
+        </a>
+        <a
+          :href="legacyHref"
+          class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+          :aria-label="t('header.actions.notifications', {}, 'Notifications')"
+          :title="legacyTitle('header.actions.notifications', 'Notifications')"
+        >
+          <Bell :size="17" :stroke-width="1.6" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.header-search {
+  width: clamp(190px, 22vw, 318px);
+}
+
+@media (max-width: 1240px) {
+  .nav-label {
+    display: none;
+  }
+  .nav-item {
+    padding-inline: 7px;
+  }
+  .header-search {
+    width: min(300px, 28vw);
+  }
+}
+
+@media (max-width: 920px) {
+  .header-nav {
+    display: none;
+  }
+  .header-right {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .header-search {
+    flex: 1;
+    width: auto;
+    max-width: 320px;
+  }
+}
+
+@media (max-width: 620px) {
+  .brand-name {
+    display: none;
+  }
+  .header-action-secondary {
+    display: none;
+  }
+  .search-kbd {
+    display: none;
+  }
+  .header-search {
+    display: flex;
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+}
+</style>

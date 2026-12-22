@@ -28,6 +28,7 @@ from .routes.misc_routes import MiscRoutes
 from .routes.pending_delete_routes import PendingDeleteRoutes
 from .routes.preview_routes import PreviewRoutes
 from .routes.example_images_routes import ExampleImagesRoutes
+from .routes.webui_next import register_webui_next_middleware
 from .services.service_registry import ServiceRegistry
 from .services.settings_manager import get_settings_manager
 from .services.pending_delete_service import get_pending_delete_service
@@ -117,6 +118,11 @@ class LoraManager:
                 app.middlewares.insert(
                     block_middleware_index, relax_csp_for_remote_media
                 )
+
+        # Serve the opt-in next-generation WebUI preview at /loras while
+        # leaving legacy pages, APIs and static assets untouched. Registration
+        # is idempotent so repeated add_routes() calls add it only once.
+        register_webui_next_middleware(app)
 
         # Increase allowed header sizes so browsers with large localhost cookie
         # jars (multiple UIs on 127.0.0.1) don't trip aiohttp's 8KB default
