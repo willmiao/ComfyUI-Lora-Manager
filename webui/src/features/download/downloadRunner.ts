@@ -21,6 +21,11 @@ export interface DownloadRunnerDeps {
   openProgress: (wsUrl: string, onMessage: (msg: unknown) => void) => () => void
   wsUrlFor: (downloadId: string) => string
   downloadIdFor?: (job: DownloadJobSpec, index: number) => string
+  /** Register single-job Retry immediately on failure (instead of after whole batch settles). */
+  onItemFailed?: (taskId: string, job: DownloadJobSpec, outcome: BatchDownloadResultItem) => void
+  /** Optional fallback progress polling when WS handshake fails or socket goes quiet. */
+  pollProgress?: (downloadId: string) => Promise<unknown>
+  pollIntervalMs?: number
 }
 
 function isEarlyAccessError(error: unknown): boolean {
@@ -33,7 +38,7 @@ function isCancelMessage(message: string): boolean {
   return /cancelled|canceled|cancelled by user/i.test(message)
 }
 
-/** In-tab sequential download runner: per-item WS progress, D7 Cancel-only, Cancel aborts current item. */
+/** In-tab sequential download runner: Cancel stops current AND remaining queued batch items. */
 export async function runSequentialDownloadBatch(
   jobs: DownloadJobSpec[],
   deps: DownloadRunnerDeps,
@@ -43,14 +48,49 @@ export async function runSequentialDownloadBatch(
   let succeeded = 0
   let failed = 0
   let cancelled = 0
+  let batchStopRequested = false
 
   for (let index = 0; index < jobs.length; index++) {
+    // Cancelling an item stops the remaining sequential queue (user-approved Cancel semantics).
+    if (batchStopRequested) {
+      for (let rest = index; rest < jobs.length; rest++) {
+        const pendingJob = jobs[rest]!
+        cancelled++
+        results.push({ key: pendingJob.key, label: pendingJob.label, ok: false, cancelled: true, retryJob: pendingJob })
+      }
+      break
+    }
+
     const job = jobs[index]!
     const downloadId =
       deps.downloadIdFor?.(job, index) || `dl-${now}-${index}-${Math.random().toString(36).slice(2, 8)}`
     const taskId = `task-${downloadId}`
     const body = { ...job.body, download_id: downloadId }
-    const cancelledFlags = { cancelled: false }
+    const state = { cancelRequested: false, backendCancelled: false }
+    let lastWsAt = 0
+
+    const applyProgressInfo = (info: NonNullable<ReturnType<typeof classifyDownloadProgress>>) => {
+      if (info.status === 'cancelled') {
+        state.backendCancelled = true
+        state.cancelRequested = true
+        batchStopRequested = true
+      }
+      const isCancellingWait = state.cancelRequested && !state.backendCancelled && info.status === 'running'
+      const nextStatus: TaskEntry['status'] =
+        info.status === 'running'
+          ? 'running'
+          : info.status === 'cancelled'
+            ? 'cancelled'
+            : (info.status as TaskEntry['status'])
+      deps.taskStore.patch(taskId, {
+        status: isCancellingWait ? 'running' : nextStatus,
+        ...(info.progress !== null && !isCancellingWait ? { progress: info.progress } : {}),
+        ...(info.bytesLabel ? { bytesLabel: info.bytesLabel } : {}),
+        ...(isCancellingWait ? { detail: 'Cancelling…' } : info.detail ? { detail: info.detail } : {}),
+        ...(info.status === 'error' && info.detail ? { errorText: info.detail } : {}),
+        canCancel: !isCancellingWait && !state.backendCancelled && (nextStatus === 'running' || nextStatus === 'paused'),
+      })
+    }
 
     deps.taskStore.upsert({
       id: taskId,
@@ -64,48 +104,81 @@ export async function runSequentialDownloadBatch(
     })
 
     deps.taskStore.registerCancelHandler(taskId, async () => {
-      cancelledFlags.cancelled = true
-      deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: 'Cancelling…' })
+      // Do NOT fake status:'cancelled' before backend confirms; show Cancelling… and stop remaining queue.
+      batchStopRequested = true
+      if (state.cancelRequested) return
+      state.cancelRequested = true
+      deps.taskStore.patch(taskId, { status: 'running', detail: 'Cancelling…', canCancel: false })
       try {
-        await deps.cancelDownload(downloadId)
-      } catch {
-        // Cancellation API best-effort; local flag still marks outcome cancelled.
+        const res = (await deps.cancelDownload(downloadId)) as { success?: boolean; error?: string } | null | undefined
+        if (res && typeof res === 'object' && res.success === false) {
+          state.cancelRequested = false
+          deps.taskStore.patch(taskId, {
+            status: 'running',
+            detail: res.error || 'Cancel request rejected — download still running',
+            canCancel: true,
+          })
+        }
+      } catch (error) {
+        state.cancelRequested = false
+        deps.taskStore.patch(taskId, {
+          status: 'running',
+          detail: (error as { message?: string } | null)?.message || 'Cancel request failed — download still running',
+          canCancel: true,
+        })
       }
     })
 
     const closeSocket = deps.openProgress(deps.wsUrlFor(downloadId), (msg) => {
+      lastWsAt = Date.now()
       const info = classifyDownloadProgress(msg)
-      if (!info) return
-      if (info.status === 'cancelled') cancelledFlags.cancelled = true
-      const nextStatus: TaskEntry['status'] =
-        info.status === 'running' ? 'running' : (info.status as TaskEntry['status'])
-      deps.taskStore.patch(taskId, {
-        status: nextStatus,
-        ...(info.progress !== null ? { progress: info.progress } : {}),
-        ...(info.bytesLabel ? { bytesLabel: info.bytesLabel } : {}),
-        ...(info.detail ? { detail: info.detail } : {}),
-        ...(info.status === 'error' && info.detail ? { errorText: info.detail } : {}),
-        canCancel: nextStatus === 'running' || nextStatus === 'paused',
-      })
+      if (info) applyProgressInfo(info)
     })
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null
+    if (deps.pollProgress) {
+      const intervalMs = Math.max(500, deps.pollIntervalMs || 2500)
+      pollTimer = setInterval(() => {
+        if (Date.now() - lastWsAt < Math.max(3000, intervalMs + 500)) return
+        Promise.resolve(deps.pollProgress!(downloadId))
+          .then((msg) => {
+            if (!msg || typeof msg !== 'object') return
+            const rec = msg as Record<string, unknown>
+            if (rec.success === false) return
+            const normalized = typeof rec.status === 'string' ? rec : { ...rec, status: 'progress' }
+            const info = classifyDownloadProgress(normalized)
+            if (info) applyProgressInfo(info)
+          })
+          .catch(() => {})
+      }, intervalMs)
+    }
 
     let outcome: BatchDownloadResultItem
     try {
-      if (job.endpoint === 'source') await deps.executeExternal(body)
-      else await deps.executeCivitai(body)
-
-      if (cancelledFlags.cancelled) {
+      let finishedOk = false
+      try {
+        const res = job.endpoint === 'source' ? await deps.executeExternal(body) : await deps.executeCivitai(body)
+        if (res && typeof res === 'object' && (res as { success?: unknown }).success === false) {
+          throw new Error(((res as { error?: string }).error) || 'Download failed')
+        }
+        finishedOk = true
+      } catch (innerErr) {
+        throw { err: innerErr, finishedOk }
+      }
+      if (state.backendCancelled) {
         cancelled++
         deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: 'Cancelled' })
         outcome = { key: job.key, downloadId, label: job.label, ok: false, cancelled: true, retryJob: job }
       } else {
+        // File finished (even if a late cancel missed) — report honest completion.
         succeeded++
-        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: 'Downloaded' })
+        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: state.cancelRequested ? 'Completed before cancel took effect' : 'Downloaded' })
         outcome = { key: job.key, downloadId, label: job.label, ok: true, cancelled: false, retryJob: job }
       }
-    } catch (error) {
+    } catch (wrapped) {
+      const error = (wrapped as { err?: unknown } | null)?.err !== undefined ? (wrapped as { err: unknown }).err : wrapped
       const message = (error as { message?: string } | null)?.message || String(error || 'Download failed')
-      if (cancelledFlags.cancelled || isCancelMessage(message)) {
+      if (state.backendCancelled || state.cancelRequested || isCancelMessage(message)) {
         cancelled++
         deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: 'Cancelled' })
         outcome = { key: job.key, downloadId, label: job.label, ok: false, cancelled: true, retryJob: job }
@@ -132,8 +205,10 @@ export async function runSequentialDownloadBatch(
           earlyAccess,
           retryJob: job,
         }
+        deps.onItemFailed?.(taskId, job, outcome)
       }
     } finally {
+      if (pollTimer) clearInterval(pollTimer)
       closeSocket()
       deps.taskStore.unregisterCancelHandler(taskId)
     }

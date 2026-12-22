@@ -1,11 +1,24 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { ChevronDown, ListTodo, X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useSelectionStore } from '@/stores/selection'
+import { useUiStore } from '@/stores/ui'
 import { t } from '@/i18n'
 
 const store = useTaskStore()
 const selection = useSelectionStore()
+const uiStore = useUiStore()
+
+// Collapse expanded cards once when detail modal opens so stacked bottom-right cards never
+// cover detail version row buttons; row-inline progress and the compact pill remain accessible.
+watch(
+  () => uiStore.detailOverlayOpen,
+  (open) => {
+    if (open) store.setCollapsed(true)
+  },
+  { immediate: true },
+)
 
 function hasProgress(task: TaskEntry): boolean {
   return task.progress !== null && task.progress !== undefined

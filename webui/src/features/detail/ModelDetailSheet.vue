@@ -1549,12 +1549,11 @@ function openLinkDialog(kind: 'civitai' | 'source'): void {
   linkDialog.open = true
 }
 
-function onRichVersionDownload(version: UpdateVersionItem): void {
+function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 'files' = 'review'): void {
   const modelId = detail.value?.modelId
   if (!modelId) return
   const url = `https://civitai.com/models/${modelId}?modelVersionId=${version.versionId}`
   const folder = detail.value?.folder || ''
-  const target = version.fileCount && version.fileCount > 1 ? 'files' : 'review'
   downloadWizardState.openForVersion(url, folder, target)
 }
 
@@ -2048,8 +2047,15 @@ onMounted(() => {
   document.addEventListener('keydown', onDocumentKeydown, true)
 })
 
+watch(
+  () => props.open,
+  (open) => { ui.detailOverlayOpen = Boolean(open) },
+  { immediate: true },
+)
+
 onBeforeUnmount(() => {
   clearStageLoadingTimer()
+  ui.detailOverlayOpen = false
   unbindOutsideListeners()
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('keydown', onWindowKeydown, true)
@@ -3644,7 +3650,7 @@ function onMenuOpenClassic(): void {
                   :model-id="detail?.modelId ?? null"
                   :current-version-id="detail?.versionId ?? null"
                   :base-model="detail?.baseModel || ''"
-                  @download-version="onRichVersionDownload"
+                  @open-version-wizard="onRichVersionOpenWizard"
                   @view-local-versions="emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: detail?.baseModel || '' })"
                   @deleted-local="onRichVersionDeleted"
                 />

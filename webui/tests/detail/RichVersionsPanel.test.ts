@@ -6,7 +6,22 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import type { UpdateVersionItem, UpdateVersionRecord } from '@/api/lora'
 import RichVersionsPanel from '@/features/detail/components/RichVersionsPanel.vue'
 import { useToastStore } from '@/stores/toasts'
+import { useTaskStore } from '@/stores/tasks'
+import { inlineVersionDownloads } from '@/features/download/inlineVersionDownloads'
 import { resetI18n } from '../components/fixtures'
+
+const inlineMock = vi.hoisted(() => ({ start: vi.fn() }))
+vi.mock('@/features/download/inlineVersionDownloads', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/features/download/inlineVersionDownloads')>()
+  inlineMock.start.mockImplementation(async (opts: { version: UpdateVersionItem; modelId: number }) => {
+    orig.inlineVersionDownloads[String(opts.version.versionId)] = {
+      versionId: opts.version.versionId, modelId: opts.modelId, taskId: 'inline-task-1',
+      status: 'running', progress: 40, bytesLabel: '4.0 MB / 10.0 MB', detail: 'Downloading…',
+      canCancel: true, earlyAccessUrl: `https://civitai.com/models/${opts.modelId}?modelVersionId=${opts.version.versionId}`,
+    }
+  })
+  return { ...orig, startInlineVersionDownload: inlineMock.start }
+})
 
 const api = vi.hoisted(() => ({
   fetchLoraUpdateVersionsRecord: vi.fn(),
@@ -105,6 +120,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const k of Object.keys(inlineVersionDownloads)) delete inlineVersionDownloads[k]
   for (const wrapper of wrappers.splice(0)) wrapper.unmount()
   if (pinia) useToastStore(pinia).clearAll()
   document.body.innerHTML = ''
@@ -150,15 +166,74 @@ describe('RichVersionsPanel', () => {
     expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
   })
 
-  it('emits download-version with the clicked version and view-local-versions', async () => {
+  it('multi-file N files opens wizard File step and To folder… opens wizard Review step', async () => {
+    const rec = makeRecord()
+    rec.versions[1] = { ...rec.versions[1]!, isInLibrary: false, fileCount: 1 }
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(rec)
     const wrapper = await mountPanel()
     const firstDownload = wrapper.findAll('[data-testid="version-download"]')[0]!
+    expect(firstDownload.text()).toContain('2 files')
     await firstDownload.trigger('click')
     await settle()
-    expect(wrapper.emitted('download-version')).toEqual([[makeRecord().versions[0]]])
+    expect(wrapper.emitted('open-version-wizard')).toEqual([[rec.versions[0], 'files']])
+
+    await wrapper.findAll('[data-testid="version-download-to-folder"]')[0]!.trigger('click')
+    expect(wrapper.emitted('open-version-wizard')![1]).toEqual([rec.versions[1], 'review'])
 
     await wrapper.get('[data-testid="versions-view-local"]').trigger('click')
     expect(wrapper.emitted('view-local-versions')).toHaveLength(1)
+  })
+
+  it('hides Download on in-library single-file versions and shows In library + Delete local file', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
+        makeVersion({ versionId: 102, name: 'Multi v', isInLibrary: true, fileCount: 3 }),
+      ],
+    }))
+    const wrapper = await mountPanel()
+    const rows = wrapper.findAll('[data-testid="rich-version-row"]')
+    expect(rows[0]!.find('[data-testid="version-download"]').exists()).toBe(false)
+    expect(rows[0]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
+    expect(rows[0]!.find('[data-testid="version-delete-local"]').exists()).toBe(true)
+    expect(rows[1]!.find('[data-testid="version-download"]').text()).toContain('3 files')
+  })
+
+  it('single not-in-library Download runs inline download, shows row progress bar and Cancel wired to task store', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
+    }))
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-testid="version-download"]').trigger('click')
+    await settle()
+    expect(inlineMock.start).toHaveBeenCalledWith(expect.objectContaining({ modelId: 42 }))
+    const prog = wrapper.get('[data-testid="version-download-progress"]')
+    expect(prog.text()).toContain('40%')
+
+    const cancelSpy = vi.fn()
+    useTaskStore().registerCancelHandler('inline-task-1', cancelSpy)
+    await wrapper.get('[data-testid="version-download-cancel"]').trigger('click')
+    await settle()
+    expect(cancelSpy).toHaveBeenCalled()
+  })
+
+  it('renders inline download error with EA unlock link, keeps Download for retry and supports dismiss', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
+    }))
+    inlineVersionDownloads['101'] = {
+      versionId: 101, modelId: 42, taskId: 't-err', status: 'error', progress: 10,
+      bytesLabel: '', detail: '', canCancel: false, errorText: 'Early Access restriction',
+      earlyAccess: true, earlyAccessUrl: 'https://civitai.com/models/42?modelVersionId=101',
+    }
+    const wrapper = await mountPanel()
+    const errBox = wrapper.get('[data-testid="version-download-error"]')
+    expect(errBox.text()).toContain('Early Access restriction')
+    expect(wrapper.get('[data-testid="version-download-ea-link"]').attributes('href')).toBe('https://civitai.com/models/42?modelVersionId=101')
+    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="version-download-error-dismiss"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-testid="version-download-error"]').exists()).toBe(false)
   })
 
   it('toggles version ignore via setVersionUpdateIgnored and updates row', async () => {

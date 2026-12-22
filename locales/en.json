@@ -4118,7 +4118,9 @@
         "onsiteOnly": "Generation on Civitai only",
         "deleteLocal": "Delete local file",
         "unignoreVersion": "Unignore version",
-        "ignoreVersion": "Ignore version"
+        "ignoreVersion": "Ignore version",
+        "finalizing": "Updating library…",
+        "downloading": "Downloading…"
       },
       "stageLoading": "Loading media…"
     },
@@ -4235,7 +4237,12 @@
         "cancelledCount": "{count} cancelled",
         "buyOrUnlock": "Buy or unlock on CivitAI",
         "retryFailed": "Retry failed ({count})"
-      }
+      },
+      "cancelling": "Cancelling…",
+      "unlockOnCivitai": "Unlock on CivitAI",
+      "customFolderHint": "Open download wizard to pick destination folder",
+      "toFolder": "To folder…",
+      "filesLabel": "files"
     },
     "excluded": {
       "restore": "Restore to library",

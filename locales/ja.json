@@ -4118,7 +4118,9 @@
                 "onsiteOnly": "[TODO: Translate] Generation on Civitai only",
                 "deleteLocal": "[TODO: Translate] Delete local file",
                 "unignoreVersion": "[TODO: Translate] Unignore version",
-                "ignoreVersion": "[TODO: Translate] Ignore version"
+                "ignoreVersion": "[TODO: Translate] Ignore version",
+                "finalizing": "[TODO: Translate] Updating library…",
+                "downloading": "[TODO: Translate] Downloading…"
             },
             "stageLoading": "[TODO: Translate] Loading media…"
         },
@@ -4235,7 +4237,12 @@
                 "cancelledCount": "[TODO: Translate] {count} cancelled",
                 "buyOrUnlock": "[TODO: Translate] Buy or unlock on CivitAI",
                 "retryFailed": "[TODO: Translate] Retry failed ({count})"
-            }
+            },
+            "cancelling": "[TODO: Translate] Cancelling…",
+            "unlockOnCivitai": "[TODO: Translate] Unlock on CivitAI",
+            "customFolderHint": "[TODO: Translate] Open download wizard to pick destination folder",
+            "toFolder": "[TODO: Translate] To folder…",
+            "filesLabel": "[TODO: Translate] files"
         },
         "excluded": {
             "restore": "[TODO: Translate] Restore to library",

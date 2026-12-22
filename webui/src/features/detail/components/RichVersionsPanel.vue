@@ -15,6 +15,15 @@ import { filterRichVersions, richVersionBadges } from '@/features/library/update
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
 import { useToastStore } from '@/stores/toasts'
 import { batchSummaryState } from '@/features/download/downloadUiState'
+import {
+  dismissInlineVersionDownload,
+  inlineVersionDownloads,
+  startInlineVersionDownload,
+  versionDownloadMode,
+  type InlineVersionDownloadState,
+} from '@/features/download/inlineVersionDownloads'
+import { useTaskStore } from '@/stores/tasks'
+import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -24,12 +33,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'download-version': [version: UpdateVersionItem]
+  'open-version-wizard': [version: UpdateVersionItem, target: 'review' | 'files']
   'view-local-versions': []
   'deleted-local': [filePath: string]
 }>()
 
 const toast = useToastStore()
+const taskStore = useTaskStore()
+const queryClient = useQueryClient()
 
 const filterMode = ref<'same-base' | 'all'>('all')
 const record = ref<UpdateVersionRecord | null>(null)
@@ -88,9 +99,44 @@ function formatDate(value?: string | null): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString()
 }
 
-function isDownloadDisabled(v: UpdateVersionItem): boolean {
-  return v.usageControl !== undefined && v.usageControl !== 'Download'
+function isInlineBusyForRow(v: UpdateVersionItem): boolean {
+  return inlineFor(v)?.status === 'running'
 }
+
+function inlineFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
+  return inlineVersionDownloads[String(v.versionId)] || null
+}
+
+function showInlineProgress(v: UpdateVersionItem): boolean {
+  const st = inlineFor(v)
+  if (!st) return false
+  if (st.status === 'running') return true
+  return st.status === 'completed' && !v.isInLibrary
+}
+
+function inlineErrorFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
+  const st = inlineFor(v)
+  return st && st.status === 'error' ? st : null
+}
+
+function onDirectDownload(v: UpdateVersionItem): void {
+  if (props.modelId === null) return
+  void startInlineVersionDownload({
+    version: v,
+    modelId: props.modelId,
+    onSettled: async () => {
+      await Promise.all([
+        load(false),
+        queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
+      ])
+    },
+  })
+}
+
+function onCancelInline(st: InlineVersionDownloadState): void {
+  if (st.taskId) void taskStore.cancelTask(st.taskId)
+}
+
 
 function badgeClass(kind: string): string {
   switch (kind) {
@@ -337,23 +383,86 @@ watch(() => batchSummaryState.summary, (s) => {
             </div>
 
             <div class="flex flex-wrap items-center gap-2 pt-1">
+            </div>
+
+            <!-- Direct inline download progress (embedded right in the version row) -->
+            <div v-if="showInlineProgress(v)" class="mt-2 w-full rounded-lg border border-accent-border bg-accent-soft/30 p-2.5" data-testid="version-download-progress" :data-version-id="v.versionId">
+              <div class="flex items-center justify-between gap-2 text-xs font-medium text-ink">
+                <span>{{ inlineFor(v)?.status === 'completed' ? t('webui.detail.versions.finalizing', {}, 'Updating library…') : (inlineFor(v)?.detail || t('webui.detail.versions.downloading', {}, 'Downloading…')) }}</span>
+                <div class="flex items-center gap-2">
+                  <span v-if="inlineFor(v)?.progress !== null" class="font-mono text-[11px]">{{ Math.round(inlineFor(v)?.progress ?? 0) }}%</span>
+                  <button
+                    type="button"
+                    class="rounded border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
+                    data-testid="version-download-cancel"
+                    :disabled="inlineFor(v)?.canCancel === false"
+                    @click="onCancelInline(inlineFor(v)!)"
+                  >{{ inlineFor(v)?.canCancel === false ? t('webui.download.cancelling', {}, 'Cancelling…') : t('webui.tasks.cancel', {}, 'Cancel') }}</button>
+                </div>
+              </div>
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                <div
+                  class="h-full rounded-full bg-accent transition-[width] duration-200"
+                  :class="{ 'w-full animate-pulse': inlineFor(v)?.progress === null }"
+                  :style="inlineFor(v)?.progress !== null ? { width: `${Math.min(100, Math.max(0, inlineFor(v)?.progress ?? 0))}%` } : undefined"
+                />
+              </div>
+              <p v-if="inlineFor(v)?.bytesLabel" class="mt-1 font-mono text-[11px] text-muted">{{ inlineFor(v)?.bytesLabel }}</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+              <!-- Inline download error (stays until dismissed or retried; Download button below retries) -->
+              <div v-if="inlineErrorFor(v)" class="mb-1 flex w-full items-start justify-between gap-2 rounded-lg border border-danger/30 bg-danger/10 px-2.5 py-2 text-xs text-danger" data-testid="version-download-error">
+                <div>
+                  <span>{{ inlineErrorFor(v)?.errorText }}</span>
+                  <a
+                    v-if="inlineErrorFor(v)?.earlyAccess"
+                    :href="inlineErrorFor(v)?.earlyAccessUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="ml-2 font-semibold underline underline-offset-2"
+                    data-testid="version-download-ea-link"
+                  >{{ t('webui.download.unlockOnCivitai', {}, 'Unlock on CivitAI') }}</a>
+                </div>
+                <button type="button" class="shrink-0 font-bold leading-none hover:opacity-75" data-testid="version-download-error-dismiss" @click="dismissInlineVersionDownload(v.versionId)">×</button>
+              </div>
+
+              <!-- Single-file not in library: direct inline Download + secondary To folder… wizard entry -->
+              <template v-if="!showInlineProgress(v) && versionDownloadMode(v) === 'direct'">
+                <button
+                  type="button"
+                  class="inline-flex h-7 items-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-white disabled:pointer-events-none disabled:opacity-45"
+                  :data-version-id="v.versionId"
+                  data-testid="version-download"
+                  @click="onDirectDownload(v)"
+                >{{ t('modals.download.download', {}, 'Download') }}</button>
+                <button
+                  type="button"
+                  class="inline-flex h-7 items-center rounded-lg px-1.5 text-xs font-medium text-accent hover:underline"
+                  :data-version-id="v.versionId"
+                  data-testid="version-download-to-folder"
+                  :title="t('webui.download.customFolderHint', {}, 'Open download wizard to pick destination folder')"
+                  @click="emit('open-version-wizard', v, 'review')"
+                >{{ t('webui.download.toFolder', {}, 'To folder…') }}</button>
+              </template>
+
+              <!-- Multi-file: N files secondary outline entry into wizard File step (also for in-library multi-file) -->
               <button
+                v-else-if="!showInlineProgress(v) && versionDownloadMode(v) === 'files'"
                 type="button"
-                class="inline-flex h-7 items-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-white disabled:pointer-events-none disabled:opacity-45"
-                :disabled="isDownloadDisabled(v)"
-                :title="isDownloadDisabled(v) ? t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only') : undefined"
+                class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
+                :data-mode="'files'"
                 :data-version-id="v.versionId"
                 data-testid="version-download"
-                @click="emit('download-version', v)"
-              >
-                {{ v.fileCount && v.fileCount > 1 ? `${v.fileCount} files` : t('modals.download.download', {}, 'Download') }}
-              </button>
+                @click="emit('open-version-wizard', v, 'files')"
+              >{{ v.fileCount }} {{ t('webui.download.filesLabel', {}, 'files') }}</button>
               <button
                 v-if="v.isInLibrary && v.filePath"
                 type="button"
                 class="inline-flex h-7 items-center rounded-lg border border-line px-2.5 text-xs font-medium text-danger hover:bg-hover"
                 :data-version-id="v.versionId"
                 data-testid="version-delete-local"
+                :disabled="isInlineBusyForRow(v)"
                 @click="openDelete(v)"
               >
                 {{ t('webui.detail.versions.deleteLocal', {}, 'Delete local file') }}

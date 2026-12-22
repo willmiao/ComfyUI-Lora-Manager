@@ -131,20 +131,69 @@ describe('runSequentialDownloadBatch', () => {
     expect(t?.status).toBe('completed')
   })
 
-  it('Cancel calls cancel-download-get with download_id and marks item cancelled (not failed)', async () => {
+  it('Cancel stops the whole remaining batch and shows Cancelling… until HTTP settles (not fake immediate cancelled)', async () => {
+    let rejectHttp: (e: unknown) => void = () => {}
+    const execute = vi.fn(() => new Promise((_, rej) => { rejectHttp = rej }))
     const { deps, taskStore } = makeDeps({
-      executeCivitai: () => new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Cancelled' }), 30)),
-      downloadIdFor: () => 'cancel-dl-1',
+      executeCivitai: execute,
+      downloadIdFor: (_j, i) => `cancel-batch-${i}`,
+    })
+    const three = [jobs[0]!, jobs[1]!, { ...jobs[0]!, key: 'j3' }]
+    const run = runSequentialDownloadBatch(three, deps)
+    await new Promise((r) => setTimeout(r, 10))
+    const firstCard = taskStore.items.find((i) => i.kind === 'download')!
+    expect(firstCard.canCancel).toBe(true)
+    await taskStore.cancelTask(firstCard.id)
+    // While cancel API done but HTTP still in flight: honest Cancelling… (status still running).
+    const mid = taskStore.items.find((i) => i.id === firstCard.id)!
+    expect(mid.detail).toBe('Cancelling…')
+    expect(mid.status).toBe('running')
+
+    rejectHttp(new Error('Cancelled by user'))
+    const summary = await run
+    expect(summary.total).toBe(3)
+    expect(summary.cancelled).toBe(3)
+    expect(summary.failed).toBe(0)
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(deps.cancelDownload).toHaveBeenCalledWith('cancel-batch-0')
+  })
+
+  it('keeps Cancel available when backend rejects cancel, and reports honest completed if file finishes anyway', async () => {
+    let resolveHttp: (v: unknown) => void = () => {}
+    const { deps, taskStore } = makeDeps({
+      executeCivitai: () => new Promise((res) => { resolveHttp = res }),
+      cancelDownload: vi.fn().mockResolvedValue({ success: false, error: 'too late' }),
     })
     const run = runSequentialDownloadBatch([jobs[0]!], deps)
-    await new Promise((r) => setTimeout(r, 5))
-    const task = taskStore.items.find((i) => i.kind === 'download')
-    expect(task?.canCancel).toBe(true)
-    await taskStore.cancelTask(task!.id)
+    await new Promise((r) => setTimeout(r, 10))
+    const card = taskStore.items.find((i) => i.kind === 'download')!
+    await taskStore.cancelTask(card.id)
+    await new Promise((r) => setTimeout(r, 10))
+    const mid = taskStore.items.find((i) => i.id === card.id)!
+    expect(mid.status).toBe('running')
+    expect(mid.canCancel).toBe(true)
+    resolveHttp({ success: true })
     const summary = await run
-    expect(summary.cancelled).toBe(1)
-    expect(summary.failed).toBe(0)
-    expect(deps.cancelDownload).toHaveBeenCalledWith('cancel-dl-1')
+    expect(summary.succeeded).toBe(1)
+    expect(summary.cancelled).toBe(0)
+  })
+
+  it('treats resolved {success:false} body as failure and falls back to pollProgress when WS silent', async () => {
+    const { deps } = makeDeps({
+      executeCivitai: () => new Promise((res) => setTimeout(() => res({ success: true }), 750)),
+      pollProgress: vi.fn().mockResolvedValue({ success: true, progress: 64, bytes_downloaded: 6_000_000 }),
+      pollIntervalMs: 500,
+    })
+    const patchSpy = vi.spyOn(deps.taskStore, 'patch')
+    const summary = await runSequentialDownloadBatch([jobs[0]!], deps)
+    expect(summary.succeeded).toBe(1)
+    const saw64 = patchSpy.mock.calls.some(([, p]) => p.progress === 64)
+    expect(saw64).toBe(true)
+
+    const failDeps = makeDeps({ executeCivitai: vi.fn().mockResolvedValue({ success: false, error: 'Bad file' }) })
+    const failSum = await runSequentialDownloadBatch([jobs[0]!], failDeps.deps)
+    expect(failSum.failed).toBe(1)
+    expect(failSum.succeeded).toBe(0)
   })
 
   it('handles EA 401 errors and other failures separately for summary & retry', async () => {

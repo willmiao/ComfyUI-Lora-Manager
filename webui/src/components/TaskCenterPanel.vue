@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { batchSummaryState } from '@/features/download/downloadUiState'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry, type TaskStatus } from '@/stores/tasks'
@@ -177,7 +178,8 @@ onBeforeUnmount(() => {
             <button
               v-if="taskStore.hasRetryHandler(entry.id)"
               type="button"
-              data-testid="task-center-retry"
+              :disabled="batchSummaryState.running"
+          data-testid="task-center-retry"
               class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
               @click="void taskStore.retryTask(entry.id, entry)"
             >

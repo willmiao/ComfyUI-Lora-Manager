@@ -58,6 +58,7 @@ export const useUiStore = defineStore('ui', () => {
   const settingsLoaded = ref(false)
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
+  const detailOverlayOpen = ref(false)
   const isDark = computed(() => resolvedTheme.value === 'dark')
   const density = computed<LayoutDensity>(() => normalizeDensity(settings.value.display_density))
   const standalone = computed(() => Boolean(settings.value.standalone_mode))
@@ -105,6 +106,7 @@ export const useUiStore = defineStore('ui', () => {
     settingsLoaded,
     searchOptions,
     filterPanelOpen,
+    detailOverlayOpen,
     isDark,
     density,
     standalone,

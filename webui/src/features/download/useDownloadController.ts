@@ -1,4 +1,4 @@
-import { startCivitaiDownload, startExternalSourceDownload, cancelDownloadById } from '@/api/lora'
+import { startCivitaiDownload, startExternalSourceDownload, cancelDownloadById, fetchDownloadProgressSnapshot } from '@/api/lora'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { runtime } from '@/runtime/adapter'
@@ -23,16 +23,20 @@ export async function runBatchDownloadJobs(jobs: DownloadJobSpec[]): Promise<Bat
       cancelDownload: (downloadId) => cancelDownloadById(downloadId),
       openProgress: defaultOpenDownloadProgress,
       wsUrlFor: (downloadId) => runtime.wsUrl(`/ws/download-progress?id=${encodeURIComponent(downloadId)}`),
+      pollProgress: async (downloadId) => {
+        const snap = await fetchDownloadProgressSnapshot(downloadId)
+        return snap && snap.success !== false ? { ...snap, status: (snap.status as string) || 'progress' } : null
+      },
+      onItemFailed: (taskId, job) => {
+        taskStore.registerRetryHandler(taskId, async () => {
+          if (batchSummaryState.running) {
+            toast.info('A download batch is already running — retry once it finishes.')
+            return
+          }
+          await runBatchDownloadJobs([job])
+        })
+      },
     })
-
-    // Attach single-item Retry handlers so Task Center History Retry can re-run failed downloads.
-    for (const item of summary.results) {
-      if (item.ok || !item.downloadId) continue
-      const taskId = `task-${item.downloadId}`
-      taskStore.registerRetryHandler(taskId, async () => {
-        await runBatchDownloadJobs([item.retryJob])
-      })
-    }
 
     batchSummaryState.openSummary(summary)
     toast[summary.failed > 0 ? 'warning' : 'success'](

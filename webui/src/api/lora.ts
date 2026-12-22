@@ -1090,3 +1090,17 @@ export async function autoOrganizeLoras(
   if (!res || res.success === false) throw new Error(res?.error || 'Auto-organize failed')
   return res
 }
+
+/** Poll fallback snapshot for an in-flight download (`/download-progress/{download_id}`); null when unknown. */
+export async function fetchDownloadProgressSnapshot(
+  downloadId: string,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return await client.get<Record<string, unknown>>(
+      `/api/lm/download-progress/${encodeURIComponent(downloadId)}`,
+    )
+  } catch {
+    return null
+  }
+}
