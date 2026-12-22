@@ -57,8 +57,10 @@ Implemented and verified against the live API and a sandbox library:
   in the More menu clears the preview cookie persistently (`?ui=exit`).
 
 Still on the classic UI for this slice (tracked in
-`docs/webui-rewrite/README.md`): advanced filter inspector and saved presets,
-metadata editing (tags/notes/source), Send to ComfyUI, bulk tags/move/delete,
+`docs/webui-rewrite/README.md`): showcase example management (generation
+metadata panel, set as preview, import/delete custom examples, content rating,
+example download sync / full media viewer), advanced filter inspector and
+saved presets, metadata editing (tags/notes/source), Send to ComfyUI, bulk tags/move/delete,
 bulk right-click menu, download wizard in-page, hover preview cycling,
 card-info display preferences, grouped-mode card treatment, translations for
 new `webui.*` strings, and the remaining pages (Recipes, Checkpoints,

@@ -495,7 +495,21 @@ function onPreviewError(): void {
   previewFailed.value = true
 }
 
-const showcaseExamples = computed(() => detail.value?.examples.slice(0, 2) ?? [])
+/**
+ * The local preview is normally saved from CivitAI's primary example
+ * (`civitai.images[0]`), so putting `examples[0]` beside the hero would show
+ * the same picture twice. Skip the primary example in the side thumbs whenever
+ * a local image preview exists; the gallery still lists every example.
+ * A video/missing preview does not imply that relationship, so keep all.
+ */
+const skipPrimaryExample = computed(
+  () => Boolean(detail.value?.previewUrl) && !detail.value?.previewIsVideo,
+)
+const showcaseExamples = computed(() => {
+  const examples = detail.value?.examples ?? []
+  return (skipPrimaryExample.value ? examples.slice(1) : examples).slice(0, 2)
+})
+const hasShowcaseThumbs = computed(() => showcaseExamples.value.length > 0)
 
 /** Side thumbs render at ≤128px wide; a 240px CDN derivative loads much faster. */
 function showcaseThumbSrc(example: ModelDetailExample): string {
@@ -878,7 +892,7 @@ function onMenuOpenClassic(): void {
                 </div>
 
                 <div
-                  v-if="hasExamples"
+                  v-if="hasShowcaseThumbs"
                   class="flex w-[92px] shrink-0 flex-col gap-3 lg:w-[128px]"
                   data-testid="detail-showcase-thumbs"
                 >

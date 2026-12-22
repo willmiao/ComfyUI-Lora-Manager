@@ -62,7 +62,7 @@ what the current branch implements and what remains on the classic UI.
 
 ## Verification
 
-- `cd webui && npm run typecheck && npm test` — **209 tests across 20 files**
+- `cd webui && npm run typecheck && npm test` — **211 tests across 20 files**
   (runtime adapter, APIs + detail/version clients, folder tree, formatting,
   description sanitizer, NSFW, syntax, media thumbnails, i18n, selection, URL
   state + detail deep-link helpers, UI store + density, card/skeleton/bulk
@@ -91,7 +91,7 @@ what the current branch implements and what remains on the classic UI.
   and example blur overlays + Show reveal). Example thumbnails measured at
   450px/240px CDN derivatives (~114 KB vs ~5.3 MB originals); all 10 gallery
   images loaded within ~1.2 s.
-- Build budget observed after this slice: entry JS **436.1 KB raw / 134.8 KB
+- Build budget observed after this slice: entry JS **436.2 KB raw / 134.9 KB
   gzip**, CSS **64.4 KB raw / 14.8 KB gzip** (budget: 180 KB JS gzip, 40 KB CSS
   gzip). Detail sheet, Reka Dialog and version/examples UI account for the
   increase; fonts are self-hosted.
@@ -153,6 +153,16 @@ fixes the scale:
   when the Versions tab opens; load/empty/error + retry are inline and never
   block Overview. Description HTML is sanitized with the legacy allowlist
   (`webui/src/lib/descriptionHtml.ts`, tested) before `v-html`.
+- **Preview vs examples.** The local preview is normally downloaded from
+  CivitAI's primary example (`civitai.images[0]`), so rendering that example
+  beside the hero duplicated the same picture. For a local image preview the
+  showcase side thumbs now skip the primary example (`examples[1..2]`); the
+  gallery still lists every example. A video or missing preview keeps the
+  first example in the thumbs. This is a heuristic: a custom preview that is
+  not the primary example hides that one example from the side thumbs only
+  (it remains in the gallery). A missing local preview still shows the
+  placeholder hero rather than borrowing the first example — both cases move
+  into the upcoming showcase design pass.
 - **Actions.** Copy LoRA syntax (legacy syntax + usage tips settings), click a
   trigger word to copy, copy all trigger words, copy path/name/SHA256, source
   link, favorite (optimistic, reverts on error, same `/save-metadata` call as
@@ -166,11 +176,17 @@ fixes the scale:
   scroll/resize); card menu is omitted in bulk mode. The detail sheet is a
   Reka Dialog (focus trap, Esc, overlay, body scroll lock) with content at
   `z-[89]` so toasts (`z-[90]`) remain above it.
-- **Still classic.** Metadata editing (tags/notes/trigger words/source), Send
-  to ComfyUI, downloads, delete/exclude and bulk actions stay on the classic
-  UI; the detail sheet is read-only apart from favorite + clipboard. No tag
-  editing in-sheet yet; `Add tag` / notes editing are candidates for the next
-  pass. Bulk right-click keeps the browser menu.
+- **Still classic / not yet in the showcase.** The current showcase is the
+  read-only hero + side thumbs + gallery from the design snapshot. Legacy
+  showcase management is not migrated yet: per-example **generation metadata
+  panel** (params, prompt / negative prompt, copy / send to workflow),
+  **Set as preview**, **content rating**, **delete custom example**, **import
+  custom examples** (file picker / drop, `example_images_path` prerequisite),
+  local **example-image files / download sync**, full MediaViewer lightbox and
+  gallery/vertical layouts. Metadata editing (tags/notes/trigger words/source),
+  Send to ComfyUI, downloads, delete/exclude and bulk actions still bridge to
+  classic; the detail sheet is read-only apart from favorite + clipboard. Bulk
+  right-click keeps the browser menu.
 
 ## Next slices
 

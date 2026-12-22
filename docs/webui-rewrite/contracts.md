@@ -200,6 +200,20 @@ Implemented in `webui/src/features/detail/`, `webui/src/features/library/detailL
 - No new backend endpoints or middleware. Send to ComfyUI, metadata editing,
   downloads, delete/exclude and note/tag edits remain classic-UI only.
 
+### Showcase preview vs example dedupe
+
+The local preview is normally the downloaded CivitAI primary example
+(`civitai.images[0]`); sampled live models: 9/10 had a local preview visually
+identical to `images[0]` (one custom preview differed). `ModelDetailSheet`
+therefore uses `examples[1..2]` for the showcase side thumbs when a local image
+preview exists, and `examples[0..1]` when the preview is missing or a video.
+`detail.examples` itself (gallery, examples count) always includes the primary
+example. This heuristic can hide a custom-preview model's first example from
+the side thumbs only. Known gaps that move to the showcase design pass:
+no-preview hero fallback, gallery main viewer/lightbox, image metadata panel,
+set as preview, content rating, custom example delete/import, local example
+files and download sync.
+
 ### Right-click menu contract
 
 `buildCardMenuItems` (`modelActions.ts`) defines the ordered groups:

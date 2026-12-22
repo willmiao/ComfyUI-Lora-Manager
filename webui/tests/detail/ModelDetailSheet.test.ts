@@ -650,7 +650,9 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
   it('opens Examples from the showcase thumbnails and resets the tab after closing', async () => {
     const { wrapper } = await mountReady()
 
-    expect(qa('detail-showcase-thumb')).toHaveLength(2)
+    // The fixture preview mirrors the primary CivitAI example, so only the
+    // secondary example is shown beside the hero.
+    expect(qa('detail-showcase-thumb')).toHaveLength(1)
     await click(qa('detail-showcase-thumb')[0])
     expect(qExists('detail-examples')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
@@ -764,16 +766,47 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
   })
 
+  it('shows only examples that are not the local preview as side thumbnails', async () => {
+    await mountReady()
+
+    // The preview mirrors images[0] (safe); the side thumb is the X-rated
+    // secondary example, while the gallery keeps both examples.
+    const thumbs = qa('detail-showcase-thumb')
+    expect(thumbs).toHaveLength(1)
+    expect(thumbs[0]?.querySelector('img')?.getAttribute('src')).toBe('https://image.civitai.com/3.jpeg')
+    expect(textOf(q('detail-examples-count'))).toContain('2 EXAMPLES')
+
+    await click(q('detail-gallery-open'))
+    expect(qa('detail-example-image').map((tile) => tile.getAttribute('href'))).toEqual([
+      'https://image.civitai.com/1.jpeg',
+      'https://image.civitai.com/3.jpeg',
+    ])
+  })
+
+  it('keeps the primary example in the showcase when there is no local preview', async () => {
+    await mountReady(
+      { preview_url: null },
+      { initialModel: makeListModel({ preview_url: null }) },
+    )
+
+    const thumbs = qa('detail-showcase-thumb')
+    expect(thumbs).toHaveLength(2)
+    expect(thumbs.map((thumb) => thumb.querySelector('img')?.getAttribute('src'))).toEqual([
+      'https://image.civitai.com/1.jpeg',
+      'https://image.civitai.com/3.jpeg',
+    ])
+  })
+
   it('blurs mature side thumbnails and reveals them without leaving Overview', async () => {
     await mountReady()
 
-    // Side thumbnails: the 8-rated example is blurred, the safe one is not.
-    expect(qa('detail-showcase-thumb')).toHaveLength(2)
+    // Only the 8-rated secondary example is a side thumbnail (the preview
+    // occupies the hero slot), so it is blurred and has its own Show control.
+    expect(qa('detail-showcase-thumb')).toHaveLength(1)
     const thumbShow = q('detail-showcase-thumb-show')
     expect(textOf(thumbShow)).toBe('Show')
     const thumbs = Array.from(q('detail-showcase-thumbs').querySelectorAll<HTMLImageElement>('img'))
-    expect(thumbs[0].classList.contains('is-blurred')).toBe(false)
-    expect(thumbs[1].classList.contains('is-blurred')).toBe(true)
+    expect(thumbs[0].classList.contains('is-blurred')).toBe(true)
 
     await click(thumbShow)
     // Revealing the thumbnail does not switch tabs.
@@ -781,7 +814,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(qExists('detail-showcase-thumb-show')).toBe(false)
     expect(qExists('detail-showcase-thumbs')).toBe(true)
 
-    // The reveal is shared with the Examples tab.
+    // The reveal is shared with the Examples tab, where both examples remain.
     await click(q('detail-tab-examples'))
     await settle()
     const tiles = qa('detail-example-image')
