@@ -38,6 +38,17 @@ describe('UI store', () => {
     expect(ui.standalone).toBe(true)
   })
 
+  it('normalizes display_density to a supported layout density', () => {
+    const ui = useUiStore()
+    expect(ui.density).toBe('default')
+    ui.setSettings({ display_density: 'compact' })
+    expect(ui.density).toBe('compact')
+    ui.setSettings({ display_density: 'medium' })
+    expect(ui.density).toBe('medium')
+    ui.setSettings({ display_density: 'weird-value' })
+    expect(ui.density).toBe('default')
+  })
+
   it('defaults search options to filename + model name + tags', () => {
     const ui = useUiStore()
     expect(ui.searchOptions).toEqual(DEFAULT_SEARCH_OPTIONS)

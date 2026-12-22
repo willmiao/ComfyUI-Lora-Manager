@@ -5,7 +5,7 @@ import ModelCard from '@/features/library/components/ModelCard.vue'
 import { makeModel, makeSettings } from './fixtures'
 
 describe('ModelCardSkeleton', () => {
-  it('renders a cover, a 12px title bar and a 14px meta row with shimmer', () => {
+  it('renders a cover, a title bar and a token-sized meta row with shimmer', () => {
     const wrapper = mount(ModelCardSkeleton)
     const root = wrapper.get('[data-testid="model-card-skeleton"]')
 
@@ -18,17 +18,17 @@ describe('ModelCardSkeleton', () => {
     expect(cover.classes()).toEqual(expect.arrayContaining(['lm-skeleton', 'aspect-[4/5]', 'rounded-xl']))
 
     const titleBar = wrapper.get('[data-testid="skeleton-title"]')
-    expect(titleBar.classes()).toEqual(expect.arrayContaining(['lm-skeleton', 'h-[12px]']))
+    expect(titleBar.classes()).toEqual(expect.arrayContaining(['lm-skeleton', 'lm-card-skeleton-title']))
     expect(cover.element.contains(titleBar.element)).toBe(true)
 
     const metaRow = wrapper.get('[data-testid="skeleton-meta-row"]')
-    expect(metaRow.classes()).toContain('h-[14px]')
+    expect(metaRow.classes()).toContain('lm-card-meta')
 
     const metaBar = wrapper.get('[data-testid="skeleton-meta"]')
-    expect(metaBar.classes()).toEqual(expect.arrayContaining(['lm-skeleton', 'h-[8px]']))
+    expect(metaBar.classes()).toEqual(expect.arrayContaining(['lm-skeleton', 'lm-card-skeleton-meta']))
   })
 
-  it('shares ModelCard’s outer footprint (4:5 cover + 6px gap + 14px meta)', () => {
+  it('shares ModelCard’s outer footprint (4:5 cover + 6px gap + token-sized meta row)', () => {
     const skeleton = mount(ModelCardSkeleton)
     const card = mount(ModelCard, {
       props: { model: makeModel(), settings: makeSettings() },
@@ -42,8 +42,8 @@ describe('ModelCardSkeleton', () => {
     }
     expect(skeleton.get('[data-testid="skeleton-cover"]').classes()).toContain('aspect-[4/5]')
     expect(card.get('[data-testid="card-cover"]').classes()).toContain('aspect-[4/5]')
-    expect(skeleton.get('[data-testid="skeleton-meta-row"]').classes()).toContain('h-[14px]')
-    expect(card.get('[data-testid="card-meta-row"]').classes()).toContain('h-[14px]')
+    expect(skeleton.get('[data-testid="skeleton-meta-row"]').classes()).toContain('lm-card-meta')
+    expect(card.get('[data-testid="card-meta-row"]').classes()).toContain('lm-card-meta')
   })
 
   it('is non-interactive and contains no buttons, links or text', () => {

@@ -147,7 +147,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
 <template>
   <aside class="folder-rail flex h-full min-h-0 w-[232px] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]" aria-label="Folders">
     <div class="flex flex-none items-center justify-between px-1.5 pb-3">
-      <span class="font-mono text-[9.5px] font-medium uppercase tracking-[0.12em] text-subtle">
+      <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
         {{ t('sidebar.foldersTitle', {}, 'FOLDERS') }}
       </span>
       <button
@@ -165,7 +165,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
     <!-- Root -->
     <button
       type="button"
-      class="flex h-[34px] flex-none items-center gap-2 rounded-lg px-2 text-left text-[12.5px] font-semibold transition-colors"
+      class="flex h-[34px] flex-none items-center gap-2 rounded-lg px-2 text-left lm-t-rail-root font-semibold transition-colors"
       :class="
         filters.folder === ''
           ? 'bg-accent-soft text-ink-strong'
@@ -178,7 +178,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
       <span class="min-w-0 flex-1 truncate">{{ t('sidebar.loraRoot', {}, 'LoRA root') }}</span>
       <span
         v-if="!folderQuery.isPending.value"
-        class="flex-none font-mono text-[9.5px] tabular-nums"
+        class="flex-none font-mono lm-t-micro tabular-nums"
         :class="filters.folder === '' ? 'text-accent' : 'text-subtle'"
       >{{ formatCountLocalized(rootCount) }}</span>
     </button>
@@ -190,13 +190,13 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
       </div>
 
       <div v-else-if="folderQuery.isError.value" class="mx-1 mt-1 rounded-lg border border-line px-3 py-3">
-        <div class="flex items-center gap-1.5 text-[10px] text-danger">
+        <div class="flex items-center gap-1.5 lm-t-xs text-danger">
           <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
           {{ t('sidebar.foldersFailed', {}, 'Folders unavailable') }}
         </div>
         <button
           type="button"
-          class="mt-2 flex items-center gap-1.5 text-[10px] font-medium text-accent hover:text-accent-strong"
+          class="mt-2 flex items-center gap-1.5 lm-t-sm font-medium text-accent hover:text-accent-strong"
           @click="folderQuery.refetch()"
         >
           <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
@@ -204,7 +204,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
         </button>
       </div>
 
-      <div v-else-if="flatFolders.length === 0" class="px-2 pt-1 text-[10px] leading-relaxed text-subtle">
+      <div v-else-if="flatFolders.length === 0" class="px-2 pt-1 lm-t-xs leading-relaxed text-subtle">
         {{ t('sidebar.noFolders', {}, 'No subfolders yet.') }}
       </div>
 
@@ -231,7 +231,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           <span v-else class="size-5 flex-none" aria-hidden="true" />
           <button
             type="button"
-            class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left text-[12px] transition-colors"
+            class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left lm-t-rail transition-colors"
             :class="filters.folder === item.node.path ? 'font-medium text-ink-strong' : 'text-muted group-hover:text-ink'"
             :title="item.node.path"
             @click="selectFolder(item.node.path)"
@@ -246,7 +246,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
             />
             <span class="min-w-0 flex-1 truncate">{{ item.node.name }}</span>
             <span
-              class="flex-none pr-1 font-mono text-[9px] tabular-nums"
+              class="flex-none pr-1 font-mono lm-t-micro tabular-nums"
               :class="filters.folder === item.node.path ? 'text-accent' : 'text-faint'"
             >{{ formatCountLocalized(item.node.count) }}</span>
           </button>
@@ -257,7 +257,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
     <!-- Status + details -->
     <div class="mt-3 flex-none border-t border-line pt-2.5">
       <div class="flex items-center justify-between px-0.5">
-        <span class="flex min-w-0 items-center gap-1.5 text-[10px] text-muted">
+        <span class="flex min-w-0 items-center gap-1.5 lm-t-xs text-muted">
           <span
             class="size-[5px] flex-none rounded-full"
             :class="{
@@ -270,7 +270,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
         </span>
         <a
           :href="statusHref"
-          class="flex h-[22px] flex-none items-center gap-1 rounded-[5px] px-1 text-[9.5px] text-muted transition-colors hover:bg-hover hover:text-ink"
+          class="flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 lm-t-meta text-muted transition-colors hover:bg-hover hover:text-ink"
           :title="`${t('doctor.title', {}, 'Doctor')} — classic UI`"
         >
           <HeartPulse :size="12" :stroke-width="1.7" class="text-accent" aria-hidden="true" />
@@ -282,10 +282,10 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
         <PopoverTrigger as-child>
           <button
             type="button"
-            class="mt-1 flex h-[30px] w-full items-center justify-between gap-2 rounded-md px-1 text-left text-muted transition-colors hover:bg-hover hover:text-ink"
+            class="mt-1 flex h-8 w-full items-center justify-between gap-2 rounded-md px-1 text-left text-muted transition-colors hover:bg-hover hover:text-ink"
             :aria-label="t('sidebar.libraryDetails.open', {}, 'Open library details')"
           >
-            <span class="min-w-0 flex-1 truncate font-mono text-[9px] tracking-[0.02em]">
+            <span class="min-w-0 flex-1 truncate font-mono lm-t-micro tracking-[0.02em]">
               <template v-if="overview">
                 {{ formatCountLocalized(overview.total_models) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }} · {{ formatFileSize(overview.total_size) }}
               </template>
@@ -302,13 +302,13 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
             align="start"
             :side-offset="8"
             :collision-padding="10"
-            class="z-[70] w-[292px] rounded-xl border border-line-strong bg-surface p-3.5 shadow-[var(--lm-menu-shadow)]"
+            class="z-[70] w-[320px] rounded-xl border border-line-strong bg-surface p-4 shadow-[var(--lm-menu-shadow)]"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+              <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                 {{ t('sidebar.libraryDetails.title', {}, 'LIBRARY') }}
               </span>
-              <span class="flex items-center gap-1.5 font-mono text-[8px] text-subtle">
+              <span class="flex items-center gap-1.5 font-mono lm-t-micro text-subtle">
                 <span
                   class="size-[5px] rounded-full"
                   :class="statusState === 'ready' ? 'bg-success' : statusState === 'error' ? 'bg-danger' : 'bg-amber'"
@@ -319,35 +319,35 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
 
             <div v-if="overview" class="mt-3 grid grid-cols-3 gap-2">
               <div class="rounded-lg border border-line bg-ground px-2.5 py-2">
-                <div class="font-mono text-[8px] uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.loras', {}, 'LoRAs') }}</div>
-                <div class="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.lora_count) }}</div>
+                <div class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.loras', {}, 'LoRAs') }}</div>
+                <div class="mt-1 lm-t-stat font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.lora_count) }}</div>
               </div>
               <div class="rounded-lg border border-line bg-ground px-2.5 py-2">
-                <div class="font-mono text-[8px] uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.checkpoints', {}, 'Checkpoints') }}</div>
-                <div class="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.checkpoint_count) }}</div>
+                <div class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.checkpoints', {}, 'Checkpoints') }}</div>
+                <div class="mt-1 lm-t-stat font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.checkpoint_count) }}</div>
               </div>
               <div class="rounded-lg border border-line bg-ground px-2.5 py-2">
-                <div class="font-mono text-[8px] uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.embeddings', {}, 'Embeddings') }}</div>
-                <div class="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.embedding_count) }}</div>
+                <div class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.embeddings', {}, 'Embeddings') }}</div>
+                <div class="mt-1 lm-t-stat font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.embedding_count) }}</div>
               </div>
             </div>
-            <div v-else-if="overviewQuery.isError.value" class="mt-3 flex items-center gap-2 rounded-lg border border-line bg-ground px-2.5 py-2 text-[10px] text-danger">
+            <div v-else-if="overviewQuery.isError.value" class="mt-3 flex items-center gap-2 rounded-lg border border-line bg-ground px-2.5 py-2 lm-t-xs text-danger">
               <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
               {{ t('sidebar.libraryDetails.overviewFailed', {}, 'Library totals are unavailable right now.') }}
             </div>
 
-            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-[10px]">
+            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 lm-t-xs">
               <span class="text-subtle">{{ t('sidebar.libraryDetails.onDisk', {}, 'On disk') }}</span>
-              <span class="font-mono text-[9.5px] text-ink-soft">{{ overview ? formatFileSize(overview.total_size) : '—' }}</span>
+              <span class="font-mono lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.total_size) : '—' }}</span>
             </div>
-            <p class="mt-1.5 text-[9.5px] leading-relaxed text-subtle">
+            <p class="mt-1.5 lm-t-meta leading-relaxed text-subtle">
               {{ t('sidebar.libraryDetails.sizeNote', {}, 'Disk size counts model weights across all library roots; previews and sidecars are excluded.') }}
             </p>
 
             <div class="mt-3 flex items-center gap-1.5 border-t border-line pt-2.5">
               <button
                 type="button"
-                class="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent text-[10px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+                class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
                 :disabled="rescanMutation.isPending.value"
                 @click="rescanMutation.mutate()"
               >
@@ -357,7 +357,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
               </button>
               <a
                 :href="statusHref"
-                class="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent text-[10px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               >
                 <HeartPulse :size="12" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
                 {{ t('doctor.title', {}, 'Doctor') }}

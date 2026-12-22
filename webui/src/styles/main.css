@@ -28,8 +28,8 @@
   --lm-ink-strong: #111214;
   --lm-ink-soft: #343a42;
   --lm-muted: #626770;
-  --lm-subtle: #6a707a;
-  --lm-faint: #858b94;
+  --lm-subtle: #5f656f;
+  --lm-faint: #666c76;
   --lm-accent: #2756e8;
   --lm-accent-strong: #1d45c4;
   --lm-accent-ink: #ffffff;
@@ -80,8 +80,8 @@
   --lm-ink-strong: #f4f2ed;
   --lm-ink-soft: #d6dae0;
   --lm-muted: #a7acb5;
-  --lm-subtle: #7a818c;
-  --lm-faint: #5f6670;
+  --lm-subtle: #878e9a;
+  --lm-faint: #777e89;
   --lm-accent: #95b3ff;
   --lm-accent-strong: #88abff;
   --lm-accent-ink: #081020;
@@ -111,6 +111,92 @@
   --lm-skeleton: linear-gradient(90deg, #11151a 25%, #171c23 37%, #11151a 63%);
   --lm-selection: #3f63c8;
   --lm-glow-strong: rgba(81, 119, 255, 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+   Studio Console responsive type & component scale
+   The canvas was drawn at 1440x900. These tokens keep its compact rhythm on
+   laptop widths and step up at 1600px (2K at 100%) and 2200px (wide 2K/4K
+   windows) so controls, metadata and card titles stay readable without
+   changing the design language.
+--------------------------------------------------------------------------- */
+:root {
+  --lm-fs-micro: 10px;
+  --lm-fs-meta: 10.5px;
+  --lm-fs-xs: 11.5px;
+  --lm-fs-sm: 12.5px;
+  --lm-fs-base: 13px;
+  --lm-fs-h1: 24px;
+  --lm-fs-h2: 15px;
+  --lm-fs-stat: 16px;
+  --lm-fs-brand: 14px;
+  --lm-fs-rail: 12.5px;
+  --lm-fs-rail-root: 13px;
+  --lm-fs-card-title: 13.5px;
+  --lm-fs-card-meta: 10.5px;
+  --lm-fs-badge: 10px;
+  --lm-fs-update: 10px;
+  --lm-fs-kbd: 9.5px;
+  --lm-card-meta-h: 18px;
+  --lm-card-meta-line: 8px;
+  --lm-card-chip-h: 24px;
+  --lm-card-pill: 26px;
+  --lm-card-star: 22px;
+  --lm-card-checkbox: 24px;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --lm-fs-micro: 10.5px;
+    --lm-fs-meta: 11px;
+    --lm-fs-xs: 12.5px;
+    --lm-fs-sm: 13px;
+    --lm-fs-base: 13.5px;
+    --lm-fs-h1: 27px;
+    --lm-fs-h2: 17px;
+    --lm-fs-stat: 18px;
+    --lm-fs-brand: 15px;
+    --lm-fs-rail: 13px;
+    --lm-fs-rail-root: 13.5px;
+    --lm-fs-card-title: 14.5px;
+    --lm-fs-card-meta: 11px;
+    --lm-fs-badge: 10px;
+    --lm-fs-update: 10px;
+    --lm-fs-kbd: 10px;
+    --lm-card-meta-h: 21px;
+    --lm-card-meta-line: 9px;
+    --lm-card-chip-h: 25px;
+    --lm-card-pill: 28px;
+    --lm-card-star: 24px;
+    --lm-card-checkbox: 26px;
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --lm-fs-micro: 11px;
+    --lm-fs-meta: 11.5px;
+    --lm-fs-xs: 12.5px;
+    --lm-fs-sm: 13.5px;
+    --lm-fs-base: 14px;
+    --lm-fs-h1: 28px;
+    --lm-fs-h2: 18px;
+    --lm-fs-stat: 19px;
+    --lm-fs-brand: 15.5px;
+    --lm-fs-rail: 13.5px;
+    --lm-fs-rail-root: 14px;
+    --lm-fs-card-title: 15px;
+    --lm-fs-card-meta: 11.5px;
+    --lm-fs-badge: 10.5px;
+    --lm-fs-update: 10.5px;
+    --lm-fs-kbd: 10.5px;
+    --lm-card-meta-h: 22px;
+    --lm-card-meta-line: 10px;
+    --lm-card-chip-h: 26px;
+    --lm-card-pill: 28px;
+    --lm-card-star: 24px;
+    --lm-card-checkbox: 26px;
+  }
 }
 
 @theme inline {
@@ -162,7 +248,7 @@
     background: var(--lm-ground);
     color: var(--lm-ink);
     font-family: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
-    font-size: 13px;
+    font-size: var(--lm-fs-base);
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -294,3 +380,21 @@
     background-position: 0 50%;
   }
 }
+
+/* Semantic type utilities: use these instead of arbitrary text-[Npx] values. */
+.lm-t-micro { font-size: var(--lm-fs-micro); }
+.lm-t-meta { font-size: var(--lm-fs-meta); }
+.lm-t-xs { font-size: var(--lm-fs-xs); }
+.lm-t-sm { font-size: var(--lm-fs-sm); }
+.lm-t-base { font-size: var(--lm-fs-base); }
+.lm-t-h1 { font-size: var(--lm-fs-h1); }
+.lm-t-h2 { font-size: var(--lm-fs-h2); }
+.lm-t-stat { font-size: var(--lm-fs-stat); }
+.lm-t-brand { font-size: var(--lm-fs-brand); }
+.lm-t-rail { font-size: var(--lm-fs-rail); }
+.lm-t-rail-root { font-size: var(--lm-fs-rail-root); }
+.lm-t-card-title { font-size: var(--lm-fs-card-title); }
+.lm-t-card-meta { font-size: var(--lm-fs-card-meta); }
+.lm-t-badge { font-size: var(--lm-fs-badge); }
+.lm-t-update { font-size: var(--lm-fs-update); }
+.lm-t-kbd { font-size: var(--lm-fs-kbd); }

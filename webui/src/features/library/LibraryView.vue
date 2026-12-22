@@ -547,6 +547,7 @@ function clearFilters(): void {
 <template>
   <div
     class="library-shell relative flex min-h-0 flex-1 flex-col"
+    :data-density="ui.density"
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
     <div ref="scrollEl" class="min-h-0 flex-1 overflow-y-auto">
@@ -554,11 +555,11 @@ function clearFilters(): void {
         <!-- Page heading -->
         <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 class="m-0 text-[22px] font-semibold leading-none tracking-[-0.035em] text-ink-strong">
+            <h1 class="m-0 lm-t-h1 font-semibold leading-none tracking-[-0.035em] text-ink-strong">
               {{ t('webui.library.title', {}, 'LoRA Library') }}
             </h1>
             <span
-              class="font-mono text-[9.5px] uppercase tracking-[0.06em]"
+              class="font-mono lm-t-meta uppercase tracking-[0.08em]"
               :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
               data-testid="library-count"
             >{{ countLabel }}</span>
@@ -569,7 +570,7 @@ function clearFilters(): void {
             <div class="flex items-center">
               <button
                 type="button"
-                class="flex h-[34px] items-center gap-1.5 rounded-l-[9px] border border-r-0 border-line-strong bg-transparent px-2.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                class="flex h-[34px] items-center gap-1.5 rounded-l-[9px] border border-r-0 border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
                 :disabled="refreshMutation.isPending.value"
                 :title="`${t('loras.controls.refresh.title', {}, 'Refresh model list')} (R)`"
                 @click="refresh(false)"
@@ -579,7 +580,7 @@ function clearFilters(): void {
                 <span>{{ refreshMutation.isPending.value ? t('webui.library.refreshing', {}, 'Refreshing…') : t('common.actions.refresh', {}, 'Refresh') }}</span>
                 <kbd
                   v-if="!refreshMutation.isPending.value"
-                  class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono text-[8px] text-subtle"
+                  class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono lm-t-kbd text-subtle"
                 >R</kbd>
               </button>
               <DropdownMenuRoot>
@@ -601,19 +602,19 @@ function clearFilters(): void {
                     :collision-padding="10"
                     class="z-[70] min-w-[228px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
                   >
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                       {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
                     </DropdownMenuLabel>
                     <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                       @select="refresh(false)"
                     >
                       <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                       <span class="flex-1">{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
-                      <kbd class="font-mono text-[8px] text-faint">R</kbd>
+                      <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                       title="Reload all model details from metadata files—use if the library looks out of date."
                       @select="refresh(true)"
                     >
@@ -627,7 +628,7 @@ function clearFilters(): void {
 
             <button
               type="button"
-              class="flex h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 text-[11.5px] font-medium transition-colors"
+              class="flex h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 lm-t-sm font-medium transition-colors"
               :class="
                 selection.bulkMode
                   ? 'border-accent-border bg-accent-soft text-ink-strong'
@@ -640,14 +641,14 @@ function clearFilters(): void {
               <Check :size="14" :stroke-width="1.8" aria-hidden="true" />
               <span>{{ t('loras.controls.bulk.action', {}, 'Bulk') }}</span>
               <kbd
-                class="action-kbd rounded border px-1 py-px font-mono text-[8px]"
+                class="action-kbd rounded border px-1 py-px font-mono lm-t-kbd"
                 :class="selection.bulkMode ? 'border-accent-border bg-accent-softer text-accent' : 'border-[var(--lm-line-bright)] bg-surface-2 text-subtle'"
               >B</kbd>
             </button>
 
             <button
               type="button"
-              class="flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 text-[11.5px] font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
+              class="flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
               :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D) — classic UI`"
               @click="openLegacy('/loras')"
             >
@@ -674,7 +675,7 @@ function clearFilters(): void {
                   class="z-[70] min-w-[204px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
                 >
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                     @select="copyViewLink"
                   >
                     <Copy :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
@@ -684,7 +685,7 @@ function clearFilters(): void {
                   <DropdownMenuItem as-child>
                     <a
                       :href="legacyHref"
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                     >
                       <CircleHelp :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                       {{ t('webui.library.openClassic', {}, 'Open classic UI') }}
@@ -693,7 +694,7 @@ function clearFilters(): void {
                   <DropdownMenuItem as-child>
                     <a
                       :href="leavePreviewHref"
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                     >
                       <X :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                       {{ t('webui.library.leavePreview', {}, 'Leave preview (classic UI)') }}
@@ -709,7 +710,7 @@ function clearFilters(): void {
         <div class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div class="flex min-w-0 items-center gap-2">
             <FolderPicker />
-            <nav class="flex min-w-0 items-center gap-1.5 text-[11.5px]" aria-label="Breadcrumb">
+            <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" aria-label="Breadcrumb">
             <House :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
             <button
               type="button"
@@ -748,7 +749,7 @@ function clearFilters(): void {
               <DropdownMenuTrigger as-child>
                 <button
                   type="button"
-                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 text-[11px] text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover"
+                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover"
                   :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
                 >
                   <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
@@ -763,20 +764,20 @@ function clearFilters(): void {
                   :collision-padding="10"
                   class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
                 >
-                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                     {{ t('webui.library.sortBy', {}, 'SORT BY') }}
                   </DropdownMenuLabel>
                   <DropdownMenuRadioGroup :model-value="filters.sort" @update:model-value="onSortSelect">
                     <template v-for="(group, index) in sortGroups" :key="group.titleKey">
                       <div v-if="index > 0" class="my-1 h-px bg-line" aria-hidden="true" />
-                      <div class="px-2 pb-0.5 pt-1.5 font-mono text-[7.5px] uppercase tracking-[0.1em] text-faint">
+                      <div class="px-2 pb-0.5 pt-1.5 font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
                         {{ t(group.titleKey, {}, group.fallback) }}
                       </div>
                       <DropdownMenuRadioItem
                         v-for="option in group.options"
                         :key="option.value"
                         :value="option.value"
-                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                       >
                         <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
                         <Check v-if="filters.sort === option.value" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
@@ -791,7 +792,7 @@ function clearFilters(): void {
 
             <button
               type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 text-[11px] transition-colors"
+              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
               :class="
                 filters.favoritesOnly
                   ? 'border-accent-border bg-accent-soft text-ink-strong'
@@ -813,7 +814,7 @@ function clearFilters(): void {
 
             <button
               type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 text-[11px] transition-colors"
+              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
               :class="
                 filters.updatesOnly
                   ? 'border-accent-border bg-accent-soft text-ink-strong'
@@ -827,16 +828,16 @@ function clearFilters(): void {
               <span>{{ t('loras.controls.updates.action', {}, 'Updates') }}</span>
               <span
                 v-if="updatesCount > 0"
-                class="rounded bg-surface-2 px-1 font-mono text-[9px] tabular-nums text-ink-soft"
+                class="rounded bg-surface-2 px-1 font-mono lm-t-micro tabular-nums text-ink-soft"
               >{{ formatCountLocalized(updatesCount) }}</span>
             </button>
           </div>
 
-          <div v-else class="flex flex-wrap items-center gap-2 text-[10px] text-subtle">
+          <div v-else class="flex flex-wrap items-center gap-2 lm-t-meta text-subtle">
             <span>{{ t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee') }}</span>
             <button
               type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2 text-[10.5px] text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
               :disabled="displayModels.length === 0 || allLoadedSelected"
               :title="allLoadedSelected ? 'All loaded models are selected' : 'Select all loaded models'"
               @click="selectAllLoaded"
@@ -847,7 +848,7 @@ function clearFilters(): void {
             <button
               v-if="selection.count > 0"
               type="button"
-              class="flex h-[28px] items-center rounded-[7px] px-2 text-[10.5px] text-muted transition-colors hover:bg-hover hover:text-ink"
+              class="flex h-[28px] items-center rounded-[7px] px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
               @click="selection.clear()"
             >
               {{ t('loras.bulkOperations.clear', {}, 'Clear Selection') }}
@@ -860,7 +861,7 @@ function clearFilters(): void {
           <span
             v-for="chip in filterChips"
             :key="chip.key"
-            class="flex h-[26px] max-w-full items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 text-[10.5px] text-ink-soft"
+            class="flex h-7 max-w-full items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
           >
             <span class="truncate">{{ chip.label }}</span>
             <button
@@ -874,7 +875,7 @@ function clearFilters(): void {
           </span>
           <button
             type="button"
-            class="h-[26px] rounded-md px-2 text-[10.5px] text-subtle transition-colors hover:bg-hover hover:text-ink"
+            class="h-7 rounded-md px-2 lm-t-xs text-subtle transition-colors hover:bg-hover hover:text-ink"
             @click="clearFilters"
           >
             {{ t('webui.library.clearFilters', {}, 'Clear all') }}
@@ -884,7 +885,7 @@ function clearFilters(): void {
         <!-- Error while previous results remain -->
         <div
           v-if="isError && displayModels.length > 0"
-          class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/35 bg-surface px-3.5 py-2.5 text-[11px] text-ink-soft"
+          class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/35 bg-surface px-3.5 py-2.5 lm-t-sm text-ink-soft"
           role="alert"
         >
           <span class="flex items-center gap-2">
@@ -893,7 +894,7 @@ function clearFilters(): void {
           </span>
           <button
             type="button"
-            class="flex h-7 flex-none items-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-[10.5px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+            class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-line-strong px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
             @click="onRetry"
           >
             <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
@@ -920,15 +921,15 @@ function clearFilters(): void {
           <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-subtle">
             <WifiOff :size="20" :stroke-width="1.7" aria-hidden="true" />
           </span>
-          <h2 class="mt-3 text-[14px] font-semibold tracking-[-0.01em] text-ink">
+          <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
             {{ t('webui.library.loadErrorTitle', {}, 'Could not load the library') }}
           </h2>
-          <p class="mt-1 max-w-[420px] text-[11px] leading-relaxed text-muted">
+          <p class="mt-1 max-w-[480px] lm-t-xs leading-relaxed text-muted">
             {{ listError?.message || t('webui.library.loadErrorBody', {}, 'The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.') }}
           </p>
           <button
             type="button"
-            class="mt-4 flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[11px] font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+            class="mt-4 flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
             @click="onRetry"
           >
             <RefreshCw :size="12" :stroke-width="1.9" aria-hidden="true" />
@@ -945,10 +946,10 @@ function clearFilters(): void {
           <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-subtle">
             <SearchX :size="20" :stroke-width="1.7" aria-hidden="true" />
           </span>
-          <h2 class="mt-3 text-[14px] font-semibold tracking-[-0.01em] text-ink">
+          <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
             {{ filters.search.trim() ? t('webui.library.noResultsTitle', {}, 'No LoRAs match this search') : t('webui.library.emptyTitle', {}, 'No LoRAs here yet') }}
           </h2>
-          <p class="mt-1 max-w-[440px] text-[11px] leading-relaxed text-muted">
+          <p class="mt-1 max-w-[500px] lm-t-xs leading-relaxed text-muted">
             <template v-if="hasNarrowingFilter">
               {{ t('webui.library.noResultsBody', {}, 'Try a different name, clear the search, or turn off the favorites and updates filters.') }}
             </template>
@@ -963,7 +964,7 @@ function clearFilters(): void {
             <button
               v-if="hasNarrowingFilter"
               type="button"
-              class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[11px] font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
               @click="clearFilters"
             >
               <X :size="12" :stroke-width="2" aria-hidden="true" />
@@ -972,7 +973,7 @@ function clearFilters(): void {
             <button
               v-if="filters.folder"
               type="button"
-              class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-[11px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               @click="selectFolder('')"
             >
               <House :size="12" :stroke-width="1.8" aria-hidden="true" />
@@ -981,7 +982,7 @@ function clearFilters(): void {
             <a
               v-if="!hasNarrowingFilter && !filters.folder"
               :href="legacyHref"
-              class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-[11px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
             >
               <CircleHelp :size="12" :stroke-width="1.8" aria-hidden="true" />
               {{ t('webui.library.openClassic', {}, 'Open classic UI') }}
@@ -1010,7 +1011,7 @@ function clearFilters(): void {
           </section>
 
           <!-- Infinite-scroll sentinel / status -->
-          <div ref="sentinelEl" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 text-[10.5px] text-subtle">
+          <div ref="sentinelEl" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 lm-t-meta text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
@@ -1020,17 +1021,17 @@ function clearFilters(): void {
             <template v-else-if="hasNextPage">
               <button
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-[10.5px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 @click="loadMore"
               >
                 {{ t('webui.library.loadMore', {}, 'Load more') }}
               </button>
-              <span class="font-mono text-[8.5px] uppercase tracking-[0.06em] text-faint">
+              <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
                 {{ formatCountLocalized(loadedCount) }} / {{ formatCountLocalized(total) }}
               </span>
             </template>
             <template v-else>
-              <span class="font-mono text-[8.5px] uppercase tracking-[0.06em] text-faint">
+              <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
                 {{ t('webui.library.allLoaded', { count: total }, `All ${total} models loaded`) }}
               </span>
             </template>
@@ -1085,20 +1086,48 @@ function clearFilters(): void {
   }
 }
 
+/* Density model (legacy display_density setting):
+   default  — comfortable 2K gallery: 5 cols until 1760, 6 until 2200, 7 after
+   medium   — denser: 6 cols from 1600, 7 from 2200, narrower content
+   compact  — previous behaviour: 6 cols from 1600, 7 from 1920, 1760px content
+   Content caps widen with the comfortable modes so 2K screens get bigger
+   cards instead of only more columns. */
+.library-content {
+  max-width: 2080px;
+}
+
+.library-shell[data-density='medium'] .library-content {
+  max-width: 1960px;
+}
+
+.library-shell[data-density='compact'] .library-content {
+  max-width: 1760px;
+}
+
 @media (min-width: 1600px) {
-  .library-grid {
+  .library-shell[data-density='medium'] .library-grid,
+  .library-shell[data-density='compact'] .library-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1760px) {
+  .library-shell[data-density='default'] .library-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1920px) {
-  .library-grid {
+  .library-shell[data-density='compact'] .library-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
 
-.library-content {
-  max-width: 1760px;
+@media (min-width: 2200px) {
+  .library-shell[data-density='default'] .library-grid,
+  .library-shell[data-density='medium'] .library-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {

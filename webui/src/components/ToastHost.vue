@@ -31,7 +31,7 @@ const toneFor = {
         <div
           v-for="toast in toasts.items"
           :key="toast.id"
-          class="pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-surface px-3.5 py-3 text-[11.5px] leading-snug text-ink shadow-[var(--lm-menu-shadow)]"
+          class="pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-surface px-3.5 py-3 lm-t-sm leading-snug text-ink shadow-[var(--lm-menu-shadow)]"
           :class="toneFor[toast.kind]"
           role="status"
         >

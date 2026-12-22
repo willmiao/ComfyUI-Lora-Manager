@@ -75,7 +75,7 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(meta.classes()).toContain('truncate')
 
     const row = wrapper.get('[data-testid="card-meta-row"]')
-    expect(row.classes()).toContain('h-[14px]')
+    expect(row.classes()).toContain('lm-card-meta')
   })
 
   it('drops version and size from the meta row when absent or hidden', () => {
@@ -100,7 +100,7 @@ describe('ModelCard — overlay title and fixed meta', () => {
         expect.arrayContaining(['flex', 'flex-col', 'gap-[6px]']),
       )
       expect(wrapper.get('[data-testid="card-cover"]').classes()).toContain('aspect-[4/5]')
-      expect(wrapper.get('[data-testid="card-meta-row"]').classes()).toContain('h-[14px]')
+      expect(wrapper.get('[data-testid="card-meta-row"]').classes()).toContain('lm-card-meta')
       // Title lives inside the cover, so it cannot add a layout row.
       expect(wrapper.get('[data-testid="card-cover"]').element.contains(wrapper.get('[data-testid="card-title"]').element)).toBe(true)
     }

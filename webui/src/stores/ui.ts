@@ -42,6 +42,12 @@ function readSearchOptions(): SearchOptions {
   }
 }
 
+export type LayoutDensity = 'default' | 'medium' | 'compact'
+
+function normalizeDensity(value: unknown): LayoutDensity {
+  return value === 'medium' || value === 'compact' ? value : 'default'
+}
+
 let mediaListenerBound = false
 
 export const useUiStore = defineStore('ui', () => {
@@ -52,7 +58,7 @@ export const useUiStore = defineStore('ui', () => {
   const settingsLoaded = ref(false)
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const isDark = computed(() => resolvedTheme.value === 'dark')
-  const density = computed(() => String(settings.value.display_density || 'default'))
+  const density = computed<LayoutDensity>(() => normalizeDensity(settings.value.display_density))
   const standalone = computed(() => Boolean(settings.value.standalone_mode))
 
   function syncSystemTheme(): void {

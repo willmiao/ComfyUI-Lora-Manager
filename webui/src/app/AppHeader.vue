@@ -216,7 +216,7 @@ function legacyTitle(label: string, fallback: string): string {
           <path d="m6.8 13.1 6.2 3.2 6.2-3.2" stroke="var(--lm-accent-ink)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
           <path d="m6.8 16.5 6.2 3.2 6.2-3.2" stroke="var(--lm-accent-ink)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <span class="brand-name whitespace-nowrap text-[13.5px] font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
+        <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
       </RouterLink>
 
       <nav class="header-nav flex min-w-0 items-center gap-0.5" aria-label="Main navigation">
@@ -225,7 +225,7 @@ function legacyTitle(label: string, fallback: string): string {
             v-if="item.current"
             :to="libraryLink"
             aria-current="page"
-            class="nav-item nav-item--active flex h-8 items-center gap-[5px] whitespace-nowrap rounded-lg bg-accent-soft px-2 text-[11.5px] font-semibold text-nav-active"
+            class="nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active"
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
@@ -234,7 +234,7 @@ function legacyTitle(label: string, fallback: string): string {
             v-else
             :href="runtime.legacyUrl(item.path)"
             :title="`${t(item.labelKey, {}, item.fallback)} — classic UI`"
-            class="nav-item flex h-8 items-center gap-[5px] whitespace-nowrap rounded-lg px-2 text-[11.5px] font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
+            class="nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-sm font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
           >
             <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
             <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
@@ -256,7 +256,7 @@ function legacyTitle(label: string, fallback: string): string {
           :value="queryText"
           aria-label="Search LoRAs"
           :placeholder="t('webui.search.placeholder', {}, 'Search LoRAs, tags, trigger words…')"
-          class="h-full min-w-0 flex-1 bg-transparent text-[12px] text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
+          class="h-full min-w-0 flex-1 bg-transparent lm-t-base text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
           autocomplete="off"
           spellcheck="false"
           @input="onSearchInput"
@@ -273,7 +273,7 @@ function legacyTitle(label: string, fallback: string): string {
         </button>
         <kbd
           v-else
-          class="search-kbd flex-none whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-[5px] py-0.5 font-mono text-[8.5px] text-subtle"
+          class="search-kbd flex-none whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1.5 py-0.5 font-mono lm-t-kbd text-subtle"
         >Ctrl F</kbd>
 
         <PopoverRoot>
@@ -293,20 +293,20 @@ function legacyTitle(label: string, fallback: string): string {
               align="end"
               :side-offset="8"
               :collision-padding="10"
-              class="z-[70] w-[236px] rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
+              class="z-[70] w-[264px] rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+                <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                   {{ t('header.search.options', {}, 'Search options') }}
                 </span>
-                <span class="font-mono text-[8px] text-faint">{{ t('header.search.searchIn', {}, 'Search in') }}</span>
+                <span class="font-mono lm-t-micro text-subtle">{{ t('header.search.searchIn', {}, 'Search in') }}</span>
               </div>
               <div class="mt-2.5 flex flex-col gap-1">
                 <button
                   v-for="option in searchOptionItems"
                   :key="option.key"
                   type="button"
-                  class="flex h-7 items-center justify-between gap-2 rounded-md px-2 text-left text-[11px] transition-colors hover:bg-hover"
+                  class="flex h-8 items-center justify-between gap-2 rounded-md px-2 text-left lm-t-sm transition-colors hover:bg-hover"
                   :class="ui.searchOptions[option.key] ? 'text-ink' : 'text-subtle'"
                   :aria-pressed="ui.searchOptions[option.key]"
                   @click="toggleSearchOption(option.key)"
@@ -324,7 +324,7 @@ function legacyTitle(label: string, fallback: string): string {
                   </span>
                 </button>
               </div>
-              <p class="mt-2 border-t border-line pt-2 text-[9.5px] leading-relaxed text-subtle">
+              <p class="mt-2 border-t border-line pt-2 lm-t-meta leading-relaxed text-subtle">
                 {{ t('header.search.optionsHint', {}, 'At least one field stays selected. Options apply to the header search.') }}
               </p>
             </PopoverContent>
@@ -351,7 +351,7 @@ function legacyTitle(label: string, fallback: string): string {
               :collision-padding="10"
               class="z-[70] min-w-[176px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
             >
-              <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono text-[8px] font-medium uppercase tracking-[0.12em] text-subtle">
+              <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                 {{ t('header.theme.appearance', {}, 'Appearance') }}
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup :model-value="ui.themeMode" @update:model-value="onThemeSelect">
@@ -359,7 +359,7 @@ function legacyTitle(label: string, fallback: string): string {
                   v-for="option in themeOptions"
                   :key="option.value"
                   :value="option.value"
-                  class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg px-2 text-[11.5px] text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                  class="flex h-9 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                 >
                   <component :is="option.icon" :size="14" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
                   <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
@@ -402,6 +402,20 @@ function legacyTitle(label: string, fallback: string): string {
 <style scoped>
 .header-search {
   width: clamp(190px, 22vw, 318px);
+  height: 36px;
+}
+
+@media (min-width: 1600px) {
+  .header-search {
+    width: 420px;
+    height: 40px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .header-search {
+    width: 460px;
+  }
 }
 
 @media (max-width: 1240px) {

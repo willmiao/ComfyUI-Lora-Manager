@@ -258,6 +258,16 @@ function fire(action: BulkActionKey): void {
   position: fixed;
 }
 
+@media (min-width: 1600px) {
+  .lm-bulk-bar {
+    height: 52px;
+  }
+
+  .lm-bulk-btn {
+    height: 34px;
+  }
+}
+
 .lm-bulk-count {
   display: flex;
   flex: none;
@@ -277,7 +287,7 @@ function fire(action: BulkActionKey): void {
 
 .lm-bulk-count-text {
   color: var(--lm-ink);
-  font-size: 11.5px;
+  font-size: var(--lm-fs-sm);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -319,7 +329,7 @@ function fire(action: BulkActionKey): void {
   border-radius: 7px;
   background: transparent;
   color: var(--lm-ink-soft);
-  font-size: 11px;
+  font-size: var(--lm-fs-sm);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -405,7 +415,7 @@ function fire(action: BulkActionKey): void {
 
   .lm-bulk-btn {
     padding: 0 7px;
-    font-size: 10.5px;
+    font-size: var(--lm-fs-xs);
   }
 
   .lm-bulk-divider,

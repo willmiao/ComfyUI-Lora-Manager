@@ -12,6 +12,10 @@ Implemented and verified against the live API and a sandbox library:
 - Studio Console shell: top navigation, search + search options, theme menu
   (light / dark / auto, preserving the legacy `lora_manager_theme*` keys),
   folder rail with counts, library status popover, responsive layouts.
+- **Wide-screen calibration**: role-based type tokens (`--lm-fs-*` / `.lm-t-*`)
+  step up at 1600px and 2200px so 2K @100% gets 275px cards, 14.5–15px card
+  titles, 11–11.5px metadata and 13–13.5px controls; `display_density`
+  (`default` / `medium` / `compact`) controls card and content density.
 - **LoRA Library**: real `/api/lm/loras/list` + `/folder-index` data, folder
   tree with subtree counts and persisted selection, header search
   (filename / model name / tags by default; creator and trigger words opt-in),
@@ -33,7 +37,7 @@ Implemented and verified against the live API and a sandbox library:
 Still on the classic UI for this slice (tracked in
 `docs/webui-rewrite/README.md`): full model detail sheet, advanced filter
 inspector and saved presets, right-click menu, bulk tags/move/delete, download
-wizard in-page, hover preview cycling, legacy display-density / card-info preferences,
+wizard in-page, hover preview cycling, card-info display preferences,
 grouped-mode card treatment, translations for new `webui.*` strings, and the remaining pages (Recipes, Checkpoints, Embeddings, Other, Workflows,
 Wildcards, Statistics, Settings/Doctor/Help).
 
@@ -94,7 +98,8 @@ webui/src/
   app/           AppHeader, FolderRail, FolderPicker (narrow viewports)
   components/    ToastHost and shared UI
   router/        Vue Router history mode + library URL-state seeding
-  styles/        Studio Console tokens (dark + light), Tailwind v4 theme mapping
+  styles/        Studio Console tokens (dark + light), responsive type tokens,
+                 Tailwind v4 theme mapping
 ```
 
 Data flow rules: server data lives in TanStack Vue Query; URL is the source of

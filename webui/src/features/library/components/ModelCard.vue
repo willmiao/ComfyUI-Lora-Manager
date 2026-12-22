@@ -291,14 +291,14 @@ function onEdit(event?: Event): void {
         data-testid="card-nsfw-overlay"
       >
         <span
-          class="lm-card-nsfw-label inline-flex max-w-[86%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 text-center font-mono text-[8px] font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
+          class="lm-card-nsfw-label inline-flex max-w-[86%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 text-center font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
         >
           <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
           <span class="truncate">{{ nsfwLabel }}</span>
         </span>
         <button
           type="button"
-          class="lm-card-nsfw-show inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3 text-[11px] font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+          class="lm-card-nsfw-show inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
           :aria-label="showLabel"
           data-testid="card-nsfw-show"
           @click="revealNsfw"
@@ -310,7 +310,7 @@ function onEdit(event?: Event): void {
 
       <!-- Overlaid title: full name is always in the DOM; 3-line clamp only visually -->
       <span
-        class="lm-card-title clamp-3 pointer-events-none absolute bottom-[10px] left-[10px] right-[10px] z-30 text-[12.5px] leading-[1.35] tracking-[-0.005em] text-[var(--lm-on-art)]"
+        class="lm-card-title clamp-3 pointer-events-none absolute bottom-[10px] left-[10px] right-[10px] z-30 lm-t-card-title leading-[1.35] tracking-[-0.005em] text-[var(--lm-on-art)]"
         :title="title"
         data-testid="card-title"
       >{{ title }}</span>
@@ -331,7 +331,7 @@ function onEdit(event?: Event): void {
           :aria-checked="selected ? 'true' : 'false'"
           :aria-label="checkboxLabel"
           :title="checkboxLabel"
-          class="lm-card-checkbox absolute left-[9px] top-[9px] z-40 grid h-[23px] w-[23px] place-items-center rounded-full transition-colors"
+          class="lm-card-checkbox absolute left-[9px] top-[9px] z-40 grid place-items-center rounded-full transition-colors"
           :class="
             selected
               ? 'bg-[var(--lm-accent)] text-[var(--lm-accent-ink)] shadow-[0_3px_10px_rgba(0,0,0,0.35)]'
@@ -341,7 +341,7 @@ function onEdit(event?: Event): void {
           data-slot="top-left"
           @click="onCheckboxClick"
         >
-          <Check v-if="selected" :size="13" :stroke-width="2.6" aria-hidden="true" />
+          <Check v-if="selected" :size="14" :stroke-width="2.6" aria-hidden="true" />
         </button>
 
         <div
@@ -351,14 +351,14 @@ function onEdit(event?: Event): void {
         >
           <span
             v-if="model.update_available"
-            class="lm-card-update inline-flex h-[22px] items-center rounded-[5px] bg-[#E0A354] px-[6px] font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+            class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
             :title="updateTitle"
             :aria-label="updateTitle"
             data-testid="card-update-chip"
           >{{ updateLabel }}</span>
           <span
             v-if="showSubtype"
-            class="lm-card-badge inline-flex h-[22px] items-center rounded-md border px-[7px] font-mono text-[8px] uppercase leading-none tracking-[0.06em] backdrop-blur-md"
+            class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
             :class="
               isDiffusion
                 ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
@@ -379,7 +379,7 @@ function onEdit(event?: Event): void {
         >
           <span
             v-if="showSubtype"
-            class="lm-card-badge inline-flex h-[22px] items-center rounded-md border px-[7px] font-mono text-[8px] uppercase leading-none tracking-[0.06em] backdrop-blur-md"
+            class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
             :class="
               isDiffusion
                 ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
@@ -390,7 +390,7 @@ function onEdit(event?: Event): void {
           >{{ subtype.badge }}</span>
           <span
             v-if="model.update_available"
-            class="lm-card-update inline-flex h-[22px] items-center rounded-[5px] bg-[#E0A354] px-[6px] font-mono text-[7.5px] font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+            class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
             :title="updateTitle"
             :aria-label="updateTitle"
             data-testid="card-update-chip"
@@ -405,7 +405,7 @@ function onEdit(event?: Event): void {
           <button
             v-if="showFavorite"
             type="button"
-            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
             :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
             :aria-label="favoriteLabel"
             :title="favoriteLabel"
@@ -415,11 +415,11 @@ function onEdit(event?: Event): void {
             data-testid="card-favorite"
             @click="onFavoriteClick"
           >
-            <Star :size="13" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+            <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
           </button>
           <button
             type="button"
-            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
             :aria-label="sourceLabel"
             :title="sourceLabel"
             :aria-disabled="!sourceAvailable ? 'true' : undefined"
@@ -427,43 +427,43 @@ function onEdit(event?: Event): void {
             data-testid="card-open-source"
             @click="onOpenSource"
           >
-            <Globe :size="13" :stroke-width="1.6" aria-hidden="true" />
+            <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
           </button>
           <button
             type="button"
-            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
             :aria-label="copyLabel"
             :title="copyLabel"
             data-testid="card-copy-syntax"
             @click="onCopySyntax"
           >
-            <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+            <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
           </button>
           <button
             type="button"
-            class="lm-card-pill-btn grid h-6 w-6 place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
             :aria-label="editLabel"
             :title="editLabel"
             data-testid="card-edit"
             @click="onEdit"
           >
-            <Pencil :size="13" :stroke-width="1.7" aria-hidden="true" />
+            <Pencil :size="14" :stroke-width="1.7" aria-hidden="true" />
           </button>
         </div>
       </template>
     </div>
 
     <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
-    <div class="lm-card-meta flex h-[14px] min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
+    <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
       <span
-        class="lm-card-meta-text min-w-0 truncate font-mono text-[8.5px] leading-none tracking-[0.04em] text-subtle"
+        class="lm-card-meta-text min-w-0 truncate font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
         :title="metaText"
         data-testid="card-meta"
       >{{ metaText }}</span>
       <button
         v-if="!bulkMode && showFavorite && isFavorite"
         type="button"
-        class="lm-card-meta-fav -my-[2px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[var(--lm-gold)] transition-colors hover:bg-[var(--lm-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+        class="lm-card-meta-fav grid shrink-0 place-items-center rounded-full text-[var(--lm-gold)] transition-colors hover:bg-[var(--lm-hover)] disabled:cursor-not-allowed disabled:opacity-60"
         :aria-label="favoriteLabel"
         :title="favoriteLabel"
         aria-pressed="true"
@@ -472,7 +472,7 @@ function onEdit(event?: Event): void {
         data-testid="card-meta-favorite"
         @click="onFavoriteClick"
       >
-        <Star :size="12" fill="currentColor" :stroke-width="0" aria-hidden="true" />
+        <Star :size="13" fill="currentColor" :stroke-width="0" aria-hidden="true" />
       </button>
     </div>
   </article>
@@ -503,9 +503,33 @@ function onEdit(event?: Event): void {
 }
 
 .lm-card-title {
-  font-weight: 550;
+  font-weight: 600;
   overflow-wrap: anywhere;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+}
+
+.lm-card-meta {
+  height: var(--lm-card-meta-h);
+}
+
+.lm-card-badge,
+.lm-card-update {
+  height: var(--lm-card-chip-h);
+}
+
+.lm-card-pill-btn {
+  width: var(--lm-card-pill);
+  height: var(--lm-card-pill);
+}
+
+.lm-card-checkbox {
+  width: var(--lm-card-checkbox);
+  height: var(--lm-card-checkbox);
+}
+
+.lm-card-meta-fav {
+  width: var(--lm-card-star);
+  height: var(--lm-card-star);
 }
 
 .lm-card-nsfw {

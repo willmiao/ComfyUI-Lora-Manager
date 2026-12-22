@@ -80,7 +80,7 @@ function choose(path: string): void {
       <PopoverTrigger as-child>
         <button
           type="button"
-          class="flex h-[30px] max-w-[180px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2 text-[11px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
+          class="flex h-8 max-w-[200px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
           :aria-label="t('webui.library.folders', {}, 'Folders')"
         >
           <Folder :size="13" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
@@ -94,16 +94,16 @@ function choose(path: string): void {
           align="start"
           :side-offset="8"
           :collision-padding="10"
-          class="z-[70] w-[284px] rounded-xl border border-line-strong bg-surface p-2 shadow-[var(--lm-menu-shadow)]"
+          class="z-[70] w-[300px] rounded-xl border border-line-strong bg-surface p-2 shadow-[var(--lm-menu-shadow)]"
         >
-          <div class="flex h-8 items-center gap-2 rounded-lg border border-line bg-[var(--lm-input)] px-2">
+          <div class="flex h-9 items-center gap-2 rounded-lg border border-line bg-[var(--lm-input)] px-2.5">
             <Search :size="12" :stroke-width="1.9" class="flex-none text-subtle" aria-hidden="true" />
             <input
               v-model="filterText"
               type="text"
               :placeholder="t('webui.library.filterFolders', {}, 'Filter folders…')"
               :aria-label="t('webui.library.filterFolders', {}, 'Filter folders')"
-              class="h-full min-w-0 flex-1 bg-transparent text-[11px] text-ink outline-none placeholder:text-faint"
+              class="h-full min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-faint"
               autocomplete="off"
               spellcheck="false"
             />
@@ -122,10 +122,10 @@ function choose(path: string): void {
             <div v-if="folderQuery.isPending.value" class="flex flex-col gap-1.5 p-1.5" aria-hidden="true">
               <div v-for="index in 6" :key="index" class="lm-skeleton h-[26px] rounded-md" />
             </div>
-            <div v-else-if="folderQuery.isError.value" class="px-2 py-3 text-[10.5px] text-danger">
+            <div v-else-if="folderQuery.isError.value" class="px-2 py-3 lm-t-xs text-danger">
               {{ t('sidebar.foldersFailed', {}, 'Folders unavailable') }}
             </div>
-            <div v-else-if="filteredEntries.length === 0" class="px-2 py-3 text-[10.5px] text-subtle">
+            <div v-else-if="filteredEntries.length === 0" class="px-2 py-3 lm-t-xs text-subtle">
               {{ t('webui.library.noMatchingFolders', {}, 'No folders match this filter.') }}
             </div>
             <div v-else class="flex flex-col gap-px" role="tree" aria-label="Folders">
@@ -133,7 +133,7 @@ function choose(path: string): void {
                 v-for="entry in filteredEntries"
                 :key="entry.path || '__root__'"
                 type="button"
-                class="flex h-[29px] w-full items-center gap-2 rounded-[7px] pr-2 text-left text-[11.5px] transition-colors"
+                class="flex h-8 w-full items-center gap-2 rounded-[7px] pr-2 text-left lm-t-sm transition-colors"
                 :class="filters.folder === entry.path ? 'bg-accent-soft font-medium text-ink-strong' : 'text-muted hover:bg-hover hover:text-ink'"
                 :style="{ paddingLeft: `${8 + Math.min(entry.depth, 4) * 12}px` }"
                 role="treeitem"
@@ -150,7 +150,7 @@ function choose(path: string): void {
                 />
                 <span class="min-w-0 flex-1 truncate" :title="entry.path || entry.name">{{ entry.name }}</span>
                 <span
-                  class="flex-none font-mono text-[9px] tabular-nums"
+                  class="flex-none font-mono lm-t-micro tabular-nums"
                   :class="filters.folder === entry.path ? 'text-accent' : 'text-faint'"
                 >{{ formatCountLocalized(entry.count) }}</span>
                 <Check
