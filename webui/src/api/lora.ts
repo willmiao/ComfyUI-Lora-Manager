@@ -1116,3 +1116,47 @@ export async function fetchDownloadProgressSnapshot(
     return null
   }
 }
+
+/* S7 Native Duplicates endpoints */
+export interface DuplicateGroup {
+  hash: string
+  models: LoraModel[]
+}
+
+export async function fetchDuplicateGroups(
+  opts: { folder?: string; baseModels?: string[]; modelTypes?: string[]; favoritesOnly?: boolean } = {},
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<{ groups: DuplicateGroup[]; count: number }> {
+  const query = new URLSearchParams()
+  if (opts.folder) query.set('folder', opts.folder)
+  for (const b of opts.baseModels || []) query.append('base_model', b)
+  for (const t of opts.modelTypes || []) query.append('model_type', t)
+  if (opts.favoritesOnly) query.set('favorites_only', 'true')
+  const data = await client.get<{ success?: boolean; duplicates?: DuplicateGroup[]; count?: number; error?: string }>(
+    '/api/lm/loras/find-duplicates',
+    { query, signal },
+  )
+  if (!data || data.success === false) throw new Error(data?.error || 'Could not find duplicates')
+  const groups = Array.isArray(data.duplicates) ? data.duplicates.filter((g) => g && g.hash && Array.isArray(g.models) && g.models.length >= 2) : []
+  return { groups, count: typeof data.count === 'number' ? data.count : groups.length }
+}
+
+export interface VerifyDuplicatesResult {
+  success?: boolean
+  verified_as_duplicates?: boolean
+  mismatched_files?: string[]
+  new_hash_map?: Record<string, string>
+  error?: string
+}
+
+export async function verifyDuplicateHashes(
+  filePaths: string[],
+  client: HttpClient = defaultHttp,
+): Promise<VerifyDuplicatesResult> {
+  const data = await client.post<VerifyDuplicatesResult>('/api/lm/loras/verify-duplicates', {
+    body: { file_paths: filePaths },
+  })
+  if (!data || data.success === false) throw new Error(data?.error || 'Hash verification failed')
+  return data
+}

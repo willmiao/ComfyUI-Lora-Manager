@@ -233,18 +233,41 @@ fixes the scale:
   **Set as preview**, **content rating**, **delete custom example**, **import
   custom examples** (file picker / drop, `example_images_path` prerequisite),
   local **example-image files / download sync**, full MediaViewer lightbox and
-  gallery/vertical layouts. Metadata editing (tags/notes/trigger words/source),
-  Send to ComfyUI, downloads, delete/exclude and bulk actions still bridge to
-  classic; the detail sheet is read-only apart from favorite + clipboard. Bulk
+  gallery/vertical layouts. Metadata editing (native Edit drawer), Send to ComfyUI, downloads (inline
+  version downloads or native wizard), delete/exclude and bulk actions all run
+  natively inside the new UI without classic bridges. Bulk
   right-click keeps the browser menu.
+
+## UX polish & native standalone cutover (`70166dc9`, `24ffa64c`, `31e07458`, S7)
+
+- **No classic bridges inside `/loras` new UI**: card menu, More menu, detail More/error
+  states, header Settings/Help icons, sidebar Doctor links, Task Center footer links and
+  Duplicates menu no longer link to `?ui=legacy`, `?ui=exit` or classic pages. URL-level
+  `?ui=next` / `?ui=legacy` support remains in `webui_next.py` for the future global
+  classic/next master switch. Card pencil opens the native detail sheet + Edit drawer.
+- **Native Duplicates workspace (S7, Canvas boards 28–29)**:
+  - Native in-library mode addressable at `/loras?view=duplicates` (survives reload;
+    mutually exclusive with Excluded; Back button removes `view`).
+  - Fetches real `GET /api/lm/loras/find-duplicates` groups (original first); smart keep
+    strategies (`Original`, newest modified, largest, shortest path, shortest filename),
+    group sort (`Most space first` default), scope (`All library` / `Current folder`).
+  - Candidate comparison cards with Keep selection; strict invariant at least one keep
+    file per non-ignored group is never marked; `Keep all` keeps an entire group.
+  - Local ignored groups persisted in `localStorage` (`lora_manager_ignored_duplicate_hashes`)
+    and excluded from cleanup until unignored or re-included.
+  - `Verify hashes` calls `POST /verify-duplicates` (`verified_as_duplicates` summary).
+  - `Preview cleanup` shows the exact marked manifest in a modal, then stages deletion via
+    `bulkDeleteModelsByPath` and offers a 20s **Undo** toast backed by `undoDeleteBatch`.
+- **Excluded parity updates**: uses normal `ModelCard` (with `no-preview` fallback image
+  and NSFW rules) plus a uniform Restore row, Excluded-local search and sort, pagination,
+  card click detail and context menu swapping `Exclude` for `Restore model`. Restoring an
+  item keeps Excluded open with a 20s Undo toast (re-exclude) per user decision.
+- **Layout shift & stacking**: `scrollbar-gutter: stable` on library and folder tree
+  scrollers prevents width jumps when switching between large and tiny folders; Task Dock
+  and Toast sit above modal backdrops without blur (auto-collapsed pill when detail opens).
 
 ## Next slices
 
-1. Advanced filter inspector (base model, tags, license, model types, presets)
-   and migration of the filter state into the URL contract; filter facets
-   from `/base-models`, `/top-tags`, `/search-tags`, `/model-types`.
+1. Global classic/new UI master switch (user-owned) and native Settings panel if desired.
 2. Remaining collection adapters over the shared CollectionView; then Recipes,
-   Statistics, Settings/Doctor/Downloads/Help.
-3. Bulk tag/move/delete with confirm + undo, selection transfer or in-SPA flows.
-4. Virtualized grid + WebSocket progress center; i18n translation pass for the
-   new keys; default-on switch and legacy cleanup.
+   Statistics and remaining classic-only utility pages.

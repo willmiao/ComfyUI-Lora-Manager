@@ -140,8 +140,9 @@ describe('TaskCenterPanel', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
 
     await wrapper.setProps({ open: true })
-    expect(wrapper.find('[data-testid="task-center-classic-downloads"]').attributes('href')).toBe('/download-manager')
-    expect(wrapper.find('[data-testid="task-center-app-updates"]').attributes('href')).toBe('/settings')
+    expect(wrapper.find('[data-testid="task-center-classic-downloads"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="task-center-app-updates"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="task-center-open-download-wizard"]').exists()).toBe(true)
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(wrapper.emitted('close')).toHaveLength(1)

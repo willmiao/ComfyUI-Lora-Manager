@@ -54,6 +54,7 @@ import ModelRatingPopover from './components/ModelRatingPopover.vue'
 const ModelDetailSheet = defineAsyncComponent(
   () => import('@/features/detail/ModelDetailSheet.vue'),
 )
+const DuplicatesWorkspace = defineAsyncComponent(() => import('@/features/duplicates/components/DuplicatesWorkspace.vue'))
 const ExampleImportDialog = defineAsyncComponent(
   () => import('@/features/detail/components/ExampleImportDialog.vue'),
 )
@@ -909,7 +910,44 @@ const excludedMenuItems = computed<ContextMenuActionItem[]>(() => [
   { id: 'restore-excluded', label: t('webui.excluded.restore', {}, 'Restore to library'), group: 0, testid: 'card-menu-restore', disabled: false },
 ])
 
+const duplicatesMode = computed(() => route.query.view === 'duplicates')
+
+function enterDuplicatesMode(): void {
+  if (excludedMode.value) exitExcludedView()
+  selection.bulkMode && selection.exitBulk()
+  ui.filterPanelOpen = false
+  closeCardMenu()
+  closeBulkMenu()
+  if (!confirmState.busy) confirmState.open = false
+  void router.push({ path: route.path, query: { ...route.query, view: 'duplicates' } })
+}
+
+function exitDuplicatesMode(): void {
+  const next = { ...route.query } as Record<string, unknown>
+  delete next.view
+  void router.push({ path: route.path, query: next as never })
+}
+
+watch(
+  duplicatesMode,
+  (open) => {
+    ui.duplicatesModeActive = open
+    if (open) ui.filterPanelOpen = false
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => { ui.duplicatesModeActive = false })
+
+function onDuplicatesModelsChanged(): void {
+  void queryClient.invalidateQueries({ queryKey: ['loras'] })
+}
+
 function enterExcludedView(): void {
+  if (duplicatesMode.value) {
+    const next = { ...route.query } as Record<string, unknown>
+    delete next.view
+    void router.replace({ path: route.path, query: next as never })
+  }
   excludedSessionBulkSnapshot.value = selection.bulkMode
   if (selection.bulkMode) selection.exitBulk()
   ui.filterPanelOpen = false
@@ -937,18 +975,42 @@ const restoringExcludedPath = ref<string | null>(null)
 
 async function restoreExcludedModel(model: LoraModel): Promise<void> {
   if (restoringExcludedPath.value) return
-  excludedMenu.value = null
-  restoringExcludedPath.value = model.file_path
+  const filePath = model.file_path
+  restoringExcludedPath.value = filePath
+  closeCardMenu()
   try {
-    await setModelExcluded(model.file_path, false)
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
-    toast.success(t('webui.excluded.restoredToast', {}, 'Model restored to library'))
-    // Classic parity: restoring a model from Excluded view exits excluded view back to prior state.
-    excludedMode.value = false
+    await setModelExcluded(filePath, false)
+    // Optimistically drop from Excluded cache so row disappears while staying in Excluded view.
+    queryClient.setQueriesData(
+      { queryKey: ['loras', 'excluded-list'] },
+      (old: unknown) => {
+        if (!old || typeof old !== 'object') return old
+        const rec = old as { items?: LoraModel[]; total?: number }
+        if (!Array.isArray(rec.items)) return old
+        const nextItems = rec.items.filter((m) => m.file_path !== filePath)
+        return { ...rec, items: nextItems, total: Math.max(0, (rec.total ?? nextItems.length) - 1) }
+      },
+    )
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'excluded-list'] })
+    void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    toast.info(t('webui.excluded.restoredToast', {}, 'Restored to library'), {
+      duration: 20000,
+      actionLabel: t('webui.bulk.undo', {}, 'Undo'),
+      onAction: async () => {
+        try {
+          await setModelExcluded(filePath, true)
+          await queryClient.invalidateQueries({ queryKey: ['loras', 'excluded-list'] })
+          void queryClient.invalidateQueries({ queryKey: ['loras'] })
+          toast.success(t('webui.excluded.reExcludedToast', {}, 'Excluded again'))
+        } catch (err) {
+          toast.error((err as Error)?.message || 'Could not undo restore')
+        }
+      },
+    })
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not restore model')
   } finally {
-    restoringExcludedPath.value = null
+    restoringExcludedPath.value = ''
   }
 }
 
@@ -1077,7 +1139,7 @@ onMounted(() => window.addEventListener('keydown', onLocalDialogKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onLocalDialogKeydown, true))
 
 function openExampleSettingsPage(): void {
-  window.open('/loras?ui=legacy&open=settings', '_blank', 'noopener')
+  toast.info(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
 }
 
 function openDownloadWizard(): void {
@@ -1136,10 +1198,7 @@ async function onFetchAllMetadata(): Promise<void> {
 
 async function onGlobalExampleSync(force: boolean): Promise<void> {
   if (!String(ui.settings.example_images_path || '').trim()) {
-    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'), {
-      actionLabel: t('webui.library.openSettings', {}, 'Open Settings'),
-      onAction: () => { window.open('/loras?ui=legacy&open=settings', '_blank', 'noopener') },
-    })
+    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
     return
   }
   try {
@@ -2405,7 +2464,7 @@ function clearFilters(): void {
             </div>
 
             <button
-              v-if="!excludedMode"
+              v-if="!excludedMode && !duplicatesMode"
               type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 lm-t-sm font-medium transition-colors"
               :class="
@@ -2426,7 +2485,7 @@ function clearFilters(): void {
             </button>
 
             <button
-              v-if="!excludedMode"
+              v-if="!excludedMode && !duplicatesMode"
               type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
               :title="t('webui.fetchAll.tooltip', {}, 'Fetch all CivitAI metadata')"
@@ -2439,7 +2498,7 @@ function clearFilters(): void {
             </button>
 
             <button
-              v-if="!excludedMode"
+              v-if="!excludedMode && !duplicatesMode"
               type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
               :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
@@ -2527,16 +2586,12 @@ function clearFilters(): void {
                   >
                     {{ t('webui.excluded.menuItem', {}, 'Excluded models') }}
                   </DropdownMenuItem>
-                  <DropdownMenuItem as-child>
-                    <a
-                      :href="'/loras?ui=legacy&open=duplicates'"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="more-duplicates-bridge"
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    >
-                      {{ t('webui.menu.findDuplicates', {}, 'Find duplicates (classic)') }}
-                    </a>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-duplicates"
+                    @select="enterDuplicatesMode"
+                  >
+                    {{ t('webui.menu.findDuplicates', {}, 'Find duplicates') }}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenuPortal>
@@ -2545,7 +2600,7 @@ function clearFilters(): void {
         </div>
 
         <!-- Breadcrumb + view controls -->
-        <div v-show="!excludedMode" class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div v-show="!excludedMode && !duplicatesMode" class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div class="flex min-w-0 items-center gap-2">
             <FolderPicker />
             <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" aria-label="Breadcrumb">
@@ -2725,7 +2780,7 @@ function clearFilters(): void {
         </div>
 
         <!-- Active search chip (retains the Explore strip idea without moving the grid) -->
-        <div v-if="filterChips.length" v-show="!excludedMode" class="mt-2 flex flex-wrap items-center gap-1.5">
+        <div v-if="filterChips.length" v-show="!excludedMode && !duplicatesMode" class="mt-2 flex flex-wrap items-center gap-1.5">
           <span
             v-for="chip in filterChips"
             :key="chip.key"
@@ -2772,6 +2827,13 @@ function clearFilters(): void {
             {{ t('common.actions.retry', {}, 'Retry') }}
           </button>
         </div>
+
+        <DuplicatesWorkspace
+          v-if="duplicatesMode"
+          :active-folder="filters.folder || ''"
+          @close="exitDuplicatesMode"
+          @models-changed="onDuplicatesModelsChanged"
+        />
 
         <!-- Excluded models view: full classic parity on normal ModelCard + search/sort/context menu (board 27) -->
         <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
@@ -2907,7 +2969,7 @@ function clearFilters(): void {
         <!-- Hard error (no data) -->
         <div
           v-else-if="isError && displayModels.length === 0"
-          v-show="!excludedMode"
+          v-show="!excludedMode && !duplicatesMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           role="alert"
         >
@@ -2933,7 +2995,7 @@ function clearFilters(): void {
         <!-- Empty state -->
         <div
           v-else-if="displayModels.length === 0"
-          v-show="!excludedMode"
+          v-show="!excludedMode && !duplicatesMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           data-testid="library-empty"
         >
@@ -2978,7 +3040,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode" class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
+          <section v-show="!excludedMode && !duplicatesMode" class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -3003,7 +3065,7 @@ function clearFilters(): void {
           </section>
 
           <!-- Infinite-scroll sentinel / status -->
-          <div ref="sentinelEl" v-show="!excludedMode" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 lm-t-meta text-subtle">
+          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 lm-t-meta text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />

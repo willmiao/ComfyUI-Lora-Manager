@@ -7,13 +7,11 @@ import {
   BookOpen,
   ChartColumn,
   Check,
-  CircleHelp,
   Code,
   Layers,
   Monitor,
   Moon,
   Search,
-  Settings,
   Shapes,
   Shuffle,
   SlidersHorizontal,
@@ -219,11 +217,7 @@ function onThemeSelect(value: unknown): void {
 // ---------------------------------------------------------------------------
 // Legacy bridges for controls that are not migrated yet
 // ---------------------------------------------------------------------------
-const legacyHref = computed(() => runtime.legacyUrl('/loras'))
 
-function legacyTitle(label: string, fallback: string): string {
-  return `${t(label, {}, fallback)} — classic UI`
-}
 </script>
 
 <template>
@@ -355,7 +349,7 @@ function legacyTitle(label: string, fallback: string): string {
           </PopoverPortal>
         </PopoverRoot>
         <button
-          v-if="isLibrary && !ui.excludedModeActive"
+          v-if="isLibrary && !ui.excludedModeActive && !ui.duplicatesModeActive"
           type="button"
           class="relative grid size-[28px] flex-none place-items-center rounded-md border transition-colors hover:bg-hover hover:text-ink"
           :class="ui.filterPanelOpen || headerFilterCount > 0 ? 'border-accent-border bg-accent-soft text-accent' : 'border-transparent text-subtle'"
@@ -414,23 +408,7 @@ function legacyTitle(label: string, fallback: string): string {
           </DropdownMenuPortal>
         </DropdownMenuRoot>
 
-        <a
-          :href="'/loras?ui=legacy&open=settings'"
-          class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="t('common.actions.settings', {}, 'Settings')"
-          :title="legacyTitle('common.actions.settings', 'Settings')"
-        >
-          <Settings :size="17" :stroke-width="1.6" aria-hidden="true" />
-        </a>
-        <a
-          :href="'/loras?ui=legacy&open=help'"
-          class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="t('common.actions.help', {}, 'Help')"
-          :title="legacyTitle('common.actions.help', 'Help')"
-        >
-          <CircleHelp :size="17" :stroke-width="1.6" aria-hidden="true" />
-        </a>
-        <div ref="taskCenterWrap" class="relative">
+                <div ref="taskCenterWrap" class="relative">
           <button
             type="button"
             class="header-action-secondary relative grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"

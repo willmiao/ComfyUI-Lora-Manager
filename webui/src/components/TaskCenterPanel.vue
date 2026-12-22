@@ -52,6 +52,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 })
+import { downloadWizardState } from '@/features/download/downloadUiState'
+function openWizardFromTaskCenter(): void {
+  downloadWizardState.openWithUrls('')
+  emit('close')
+}
 </script>
 
 <template>
@@ -192,12 +197,12 @@ onBeforeUnmount(() => {
 
     <!-- Footer -->
     <div class="flex items-center justify-between border-t border-line px-3.5 py-2 text-[11px]">
-      <a href="/download-manager" data-testid="task-center-classic-downloads" class="text-ink-soft hover:text-accent hover:underline">
-        {{ t('webui.tasks.classicQueue', {}, 'Classic download queue') }}
-      </a>
-      <a href="/settings" data-testid="task-center-app-updates" class="text-ink-soft hover:text-accent hover:underline">
-        {{ t('webui.tasks.appUpdates', {}, 'App updates') }}
-      </a>
+      <button
+        type="button"
+        class="text-ink-soft hover:text-accent hover:underline"
+        data-testid="task-center-open-download-wizard"
+        @click="openWizardFromTaskCenter"
+      >{{ t('webui.download.openWizard', {}, 'Download models…') }}</button>
     </div>
   </div>
 </template>

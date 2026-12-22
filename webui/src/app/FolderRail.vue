@@ -8,7 +8,6 @@ import {
   House,
   Folder,
   FolderOpen,
-  HeartPulse,
   LoaderCircle,
   RefreshCw,
   SlidersHorizontal,
@@ -44,7 +43,6 @@ import {
 } from '@/features/library/folderActions'
 import { formatGateEventsText, summarizeGateEvents } from '@/features/library/updateChecks'
 import type { FolderNode } from '@/api/types'
-import { runtime } from '@/runtime/adapter'
 import { formatCount, formatFileSize } from '@/lib/format'
 import { t } from '@/i18n'
 import { useLibraryRouteState } from '@/features/library/libraryQuery'
@@ -411,7 +409,6 @@ const statusLabel = computed(() => {
   return t('sidebar.libraryStatus.ready', {}, 'Library ready')
 })
 
-const statusHref = computed(() => runtime.legacyUrl('/loras?open=doctor'))
 const formatCountLocalized = (value: number) => formatCount(value, ui.settings.language === 'en' ? 'en-US' : undefined)
 </script>
 
@@ -612,15 +609,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           />
           <span class="truncate">{{ statusLabel }}</span>
         </span>
-        <a
-          :href="statusHref"
-          class="flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 lm-t-meta text-muted transition-colors hover:bg-hover hover:text-ink"
-          :title="`${t('doctor.title', {}, 'Doctor')} — classic UI`"
-        >
-          <HeartPulse :size="12" :stroke-width="1.7" class="text-accent" aria-hidden="true" />
-          {{ t('doctor.title', {}, 'Doctor') }}
-        </a>
-      </div>
+              </div>
 
       <PopoverRoot>
         <PopoverTrigger as-child>
@@ -699,14 +688,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
                 <RefreshCw v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
                 {{ rescanMutation.isPending.value ? t('sidebar.libraryDetails.rescanning', {}, 'Rescanning…') : t('sidebar.libraryDetails.rescan', {}, 'Rescan') }}
               </button>
-              <a
-                :href="statusHref"
-                class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-              >
-                <HeartPulse :size="12" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
-                {{ t('doctor.title', {}, 'Doctor') }}
-              </a>
-            </div>
+                          </div>
           </PopoverContent>
         </PopoverPortal>
       </PopoverRoot>

@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
   fetchFolderIndex: vi.fn(),
   fetchExcludedLoras: vi.fn(),
+  fetchDuplicateGroups: vi.fn(),
+  verifyDuplicateHashes: vi.fn(),
   setModelExcluded: vi.fn(),
   refreshLoraUpdates: vi.fn(),
   autoOrganizeLoras: vi.fn(),
@@ -151,13 +153,58 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(api.fetchExcludedLoras).toHaveBeenCalledWith(1, 100, 'melkor', 'name:desc')
   })
 
-  it('restoring from Excluded view calls unexclude and exits back to prior library', async () => {
+  it('restoring from Excluded view stays in Excluded with Undo re-exclude, Back exits to prior library', async () => {
+    let excludedNow = true
+    api.fetchExcludedLoras.mockImplementation(async () => ({
+      items: excludedNow ? [MODEL] : [], total: excludedNow ? 1 : 0, total_pages: 1, page: 1,
+    }))
+    api.setModelExcluded.mockImplementation(async (_p: string, flag: boolean) => {
+      excludedNow = Boolean(flag)
+      return { success: true }
+    })
     await mountLib()
     await openMoreAndClick('more-excluded-models')
     bodyQ('excluded-restore').click()
-    await settle(25)
+    await settle(40)
     expect(api.setModelExcluded).toHaveBeenCalledWith('/m/alpha.safetensors', false)
+    expect(document.body.querySelector('[data-testid="excluded-view"]')).not.toBeNull()
+    expect(document.body.querySelectorAll('[data-testid="excluded-card"]')).toHaveLength(0)
+
+    // Undo toast re-excludes -> item returns to Excluded list
+    const toastStore = useToastStore()
+    const lastToast = toastStore.items.at(-1) as unknown as { actionLabel?: string; onAction?: () => Promise<void> }
+    expect(lastToast?.actionLabel).toBe('Undo')
+    expect(typeof lastToast?.onAction).toBe('function')
+    excludedNow = false
+    await lastToast.onAction!()
+    await settle(30)
+    expect(api.setModelExcluded).toHaveBeenCalledWith('/m/alpha.safetensors', true)
+    expect(document.body.querySelectorAll('[data-testid="excluded-card"]')).toHaveLength(1)
+
+    bodyQ('excluded-back').click()
+    await settle(15)
     expect(document.body.querySelector('[data-testid="excluded-view"]')).toBeNull()
+  })
+
+  it('More menu has native Find duplicates entry without classic bridge links or classic header icons', async () => {
+    await mountLib()
+    await openMoreAndClick('more-duplicates')
+    await settle(40)
+    expect(router.currentRoute.value.query.view).toBe('duplicates')
+    expect(document.body.querySelector('[data-testid="duplicates-workspace"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="excluded-view"]')).toBeNull()
+
+    // Exit via workspace Back removes view=duplicates and restores main grid
+    bodyQ('dup-back').click()
+    await settle(25)
+    expect(router.currentRoute.value.query.view).toBeUndefined()
+    expect(document.body.querySelector('[data-testid="duplicates-workspace"]')).toBeNull()
+
+    // No UI link or button on main library points to classic UI or open=duplicates/settings/help/doctor bridges
+    const classicHrefs = [...document.body.querySelectorAll('a[href]')]
+      .map((a) => a.getAttribute('href') || '')
+      .filter((h) => h.includes('ui=legacy') || h.includes('ui=exit') || h.includes('open=duplicates') || h.includes('open=doctor') || h.includes('open=settings'))
+    expect(classicHrefs).toEqual([])
   })
 
   it('Check updates for all prompts first-run confirm once, then gate toast Show updates sets updates=1', async () => {
