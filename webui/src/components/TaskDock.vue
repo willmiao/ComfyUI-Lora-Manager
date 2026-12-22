@@ -99,6 +99,15 @@ function hasCounters(task: TaskEntry): boolean {
               <p class="min-w-0 break-words lm-t-xs font-medium text-ink-strong">{{ task.title }}</p>
               <div class="flex shrink-0 items-center gap-1">
                 <button
+                  v-if="task.canPause"
+                  type="button"
+                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  data-testid="task-pause"
+                  @click="store.togglePauseTask(task.id)"
+                >
+                  {{ task.status === 'paused' ? 'Resume' : 'Pause' }}
+                </button>
+                <button
                   v-if="task.canCancel"
                   type="button"
                   class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover hover:text-ink"

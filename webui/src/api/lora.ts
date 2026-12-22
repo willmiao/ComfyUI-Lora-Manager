@@ -790,3 +790,303 @@ export async function setModelSourceUrl(
     'Could not link model source URL',
   )
 }
+
+/* S5 Download wizard & sync endpoints */
+export async function fetchCivitaiVersionsWithSource(
+  modelId: number | string,
+  source?: 'civarchive',
+  client: HttpClient = defaultHttp,
+): Promise<CivitaiVersion[]> {
+  const query = source ? new URLSearchParams({ source }) : undefined
+  const data = await client.get<CivitaiVersion[] | { error?: string }>(
+    `${LORA_ENDPOINTS.civitaiVersions}/${encodeURIComponent(String(modelId))}`,
+    { query },
+  )
+  if (!Array.isArray(data)) throw new Error((data && data.error) || 'Could not load model versions')
+  return data
+}
+
+export async function fetchCivitaiVersionById(
+  versionId: number | string,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return client.get<Record<string, unknown>>(
+    `${LORA_ENDPOINTS.civitaiVersions.replace('/civitai/versions', '/civitai/model/version')}/${encodeURIComponent(String(versionId))}`,
+  )
+}
+
+export interface ExternalSourceFile {
+  filename: string
+  size?: number | null
+  [key: string]: unknown
+}
+
+export async function fetchModelSourceFiles(
+  platform: string,
+  repo: string,
+  revision = '',
+  client: HttpClient = defaultHttp,
+): Promise<ExternalSourceFile[]> {
+  const query = new URLSearchParams({ platform, repo })
+  if (revision) query.set('revision', revision)
+  const data = await client.get<ExternalSourceFile[] | { files?: ExternalSourceFile[] }>(
+    '/api/lm/model-source-files',
+    { query },
+  )
+  if (Array.isArray(data)) return data
+  return Array.isArray(data?.files) ? data.files : []
+}
+
+export interface DownloadRoutingDecision {
+  success: boolean
+  is_diffusion_model?: boolean
+  root_kind?: string
+  sub_type?: string | null
+  disabled?: boolean
+  reason?: string
+  resolved_root?: string
+  matched_rule?: { match_type?: string; match?: string[] } | null
+}
+
+export async function fetchDownloadRouting(
+  payload: {
+    model_type: string
+    base_model: string
+    file_types: string[]
+    tags?: string[]
+    selected_file_type?: string | null
+  },
+  client: HttpClient = defaultHttp,
+): Promise<DownloadRoutingDecision> {
+  return client.post<DownloadRoutingDecision>('/api/lm/download/routing', { body: payload })
+}
+
+export async function startCivitaiDownload(
+  payload: Record<string, unknown>,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return client.post<Record<string, unknown>>('/api/lm/download-model', { body: payload })
+}
+
+export async function startExternalSourceDownload(
+  payload: Record<string, unknown>,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  const res = await client.post<{ success?: boolean; error?: string } & Record<string, unknown>>(
+    '/api/lm/download-model-source',
+    { body: payload },
+  )
+  if (res && res.success === false) throw new Error(res.error || 'External source download failed')
+  return res
+}
+
+export async function cancelDownloadById(
+  downloadId: string,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return client.get<Record<string, unknown>>('/api/lm/cancel-download-get', {
+    query: new URLSearchParams({ download_id: downloadId }),
+  })
+}
+
+export async function pauseExampleImagesSync(client: HttpClient = defaultHttp): Promise<void> {
+  await client.post('/api/lm/pause-example-images', { body: {} })
+}
+
+export async function resumeExampleImagesSync(client: HttpClient = defaultHttp): Promise<void> {
+  await client.post('/api/lm/resume-example-images', { body: {} })
+}
+
+export async function fetchExampleImagesStatus(
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return client.get<Record<string, unknown>>('/api/lm/example-images-status', {
+    query: new URLSearchParams({ compact: '1' }),
+  })
+}
+
+export interface FetchAllMetadataResult {
+  success?: boolean
+  message?: string
+  processed?: number
+  updated?: number
+  total?: number
+  failures?: Array<{ name?: string; error?: string }>
+  failure_count?: number
+  error?: string
+}
+
+export async function fetchAllCivitaiMetadata(
+  client: HttpClient = defaultHttp,
+): Promise<FetchAllMetadataResult> {
+  return client.post<FetchAllMetadataResult>('/api/lm/loras/fetch-all-civitai', { body: {} })
+}
+
+export function buildMetadataFailureCsv(failures: Array<{ name?: string; error?: string }>): string {
+  const escapeCell = (value: string): string => `"${(value || '').replace(/"/g, '""')}"`
+  const header = 'name,error'
+  const rows = (failures || []).map((item) => `${escapeCell(String(item.name || ''))},${escapeCell(String(item.error || ''))}`)
+  return [header, ...rows].join('\n')
+}
+
+/* S6 Updates versions, ignore flags, excluded view, folder ops and auto-organize */
+export interface UpdateVersionItem {
+  versionId: number
+  name: string
+  baseModel: string
+  releasedAt?: string | null
+  sizeBytes?: number | null
+  previewUrl?: string | null
+  isInLibrary: boolean
+  hasBeenDownloaded?: boolean
+  shouldIgnore: boolean
+  earlyAccessEndsAt?: string | null
+  isEarlyAccess?: boolean
+  usageControl?: string
+  isPaid?: boolean
+  gateLapsedAt?: string | null
+  filePath?: string | null
+  fileName?: string | null
+  fileCount?: number | null
+}
+
+export interface UpdateVersionRecord {
+  modelType?: string
+  modelId: number
+  largestVersionId?: number
+  versionIds?: number[]
+  inLibraryVersionIds?: number[]
+  lastCheckedAt?: string | null
+  shouldIgnore: boolean
+  hasUpdate: boolean
+  versions: UpdateVersionItem[]
+}
+
+export async function fetchLoraUpdateVersionsRecord(
+  modelId: number,
+  refresh = false,
+  client: HttpClient = defaultHttp,
+): Promise<UpdateVersionRecord> {
+  const data = await client.get<{
+    success?: boolean
+    record?: UpdateVersionRecord
+    error?: string
+  }>(`/api/lm/loras/updates/versions/${encodeURIComponent(String(modelId))}`, {
+    query: new URLSearchParams({ refresh: refresh ? 'true' : 'false' }),
+  })
+  if (!data || data.success === false || !data.record) {
+    throw new Error(data?.error || 'Could not load versions for this model')
+  }
+  return data.record
+}
+
+export async function setModelUpdateIgnored(
+  modelId: number,
+  shouldIgnore: boolean,
+  client: HttpClient = defaultHttp,
+): Promise<UpdateVersionRecord | null> {
+  const res = await assertOk(
+    await client.post<{ success?: boolean; record?: UpdateVersionRecord; error?: string }>(
+      '/api/lm/loras/updates/ignore',
+      { body: { modelId, shouldIgnore } },
+    ),
+    'Could not update model ignore setting',
+  )
+  return res.record || null
+}
+
+export async function setVersionUpdateIgnored(
+  modelId: number,
+  versionId: number,
+  shouldIgnore: boolean,
+  client: HttpClient = defaultHttp,
+): Promise<UpdateVersionRecord | null> {
+  const res = await assertOk(
+    await client.post<{ success?: boolean; record?: UpdateVersionRecord; error?: string }>(
+      '/api/lm/loras/updates/ignore-version',
+      { body: { modelId, versionId, shouldIgnore } },
+    ),
+    'Could not update version ignore setting',
+  )
+  return res.record || null
+}
+
+export async function fetchExcludedLoras(
+  page = 1,
+  pageSize = 60,
+  client: HttpClient = defaultHttp,
+): Promise<{ items: LoraModel[]; total: number }> {
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
+  const data = await client.get<{ items?: LoraModel[]; models?: LoraModel[]; total?: number } | LoraModel[]>(
+    '/api/lm/loras/excluded',
+    { query },
+  )
+  if (Array.isArray(data)) return { items: data, total: data.length }
+  const items = data.items || data.models || []
+  return { items, total: typeof data.total === 'number' ? data.total : items.length }
+}
+
+export interface ResolveFolderCandidate {
+  folder_path: string
+  root?: string
+  is_symlink?: boolean
+}
+
+export async function resolveFolderOnDisk(
+  relFolder: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; candidates?: ResolveFolderCandidate[]; folder?: string; error?: string }> {
+  return client.get('/api/lm/loras/resolve-folder', {
+    query: new URLSearchParams({ folder: relFolder }),
+  })
+}
+
+export interface RenameFolderResponse {
+  success?: boolean
+  renamed?: boolean
+  folder?: string
+  previous_folder?: string
+  folder_path?: string
+  error?: string
+}
+
+export async function renameModelFolder(
+  absFolderPath: string,
+  newName: string,
+  client: HttpClient = defaultHttp,
+): Promise<RenameFolderResponse> {
+  return client.post<RenameFolderResponse>('/api/lm/loras/rename-folder', {
+    body: { folder_path: absFolderPath, new_name: newName },
+  })
+}
+
+export interface AutoOrganizePlannedMove {
+  model: string
+  from: string
+  to: string
+}
+
+export interface AutoOrganizeResultDto {
+  success?: boolean
+  dry_run?: boolean
+  total?: number
+  success_count?: number
+  failure_count?: number
+  skipped_count?: number
+  message?: string
+  planned_moves?: AutoOrganizePlannedMove[]
+  results?: Array<Record<string, unknown>>
+  error?: string
+}
+
+export async function autoOrganizeLoras(
+  opts: { dryRun: boolean; filePaths?: string[]; exclusionPatterns?: string[] },
+  client: HttpClient = defaultHttp,
+): Promise<AutoOrganizeResultDto> {
+  const body: Record<string, unknown> = { dry_run: opts.dryRun }
+  if (opts.filePaths?.length) body.file_paths = opts.filePaths
+  if (opts.exclusionPatterns) body.exclusion_patterns = opts.exclusionPatterns
+  const res = await client.post<AutoOrganizeResultDto>('/api/lm/loras/auto-organize', { body })
+  if (!res || res.success === false) throw new Error(res?.error || 'Auto-organize failed')
+  return res
+}

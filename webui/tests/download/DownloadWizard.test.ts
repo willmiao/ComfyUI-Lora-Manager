@@ -1,0 +1,404 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import DownloadWizard from '@/features/download/components/DownloadWizard.vue'
+import {
+  fetchCivitaiVersionById,
+  fetchCivitaiVersionsWithSource,
+  fetchDownloadRouting,
+  fetchLoraRoots,
+  fetchModelSourceFiles,
+} from '@/api/lora'
+import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
+import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
+import { setI18nMessagesForTests } from '@/i18n'
+
+vi.mock('@/api/lora', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/lora')>()
+  return {
+    ...original,
+    fetchCivitaiVersionsWithSource: vi.fn(),
+    fetchCivitaiVersionById: vi.fn(),
+    fetchModelSourceFiles: vi.fn(),
+    fetchDownloadRouting: vi.fn(),
+    fetchLoraRoots: vi.fn(),
+  }
+})
+
+vi.mock('@/features/download/useDownloadController', () => ({
+  runBatchDownloadJobs: vi.fn().mockResolvedValue(null),
+}))
+
+let wrappers: VueWrapper[] = []
+
+async function settle(): Promise<void> {
+  await nextTick()
+  await flushPromises()
+  await nextTick()
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const el = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!el) throw new Error(`Missing [data-testid="${testId}"]`)
+  return el
+}
+
+function bySelector<T extends HTMLElement = HTMLElement>(selector: string): T {
+  const el = document.body.querySelector<T>(selector)
+  if (!el) throw new Error(`Missing ${selector}`)
+  return el
+}
+
+function maybe(testId: string): HTMLElement | null {
+  return document.body.querySelector(`[data-testid="${testId}"]`)
+}
+
+function qAll(testId: string): HTMLElement[] {
+  return Array.from(document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`))
+}
+
+function setText(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  el.value = value
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+function setCheckbox(el: HTMLInputElement, checked: boolean): void {
+  el.checked = checked
+  el.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+function clickTestId(testId: string): void {
+  q<HTMLButtonElement>(testId).click()
+}
+
+async function mountOpenWizard(initialUrls = ''): Promise<VueWrapper> {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const wrapper = mount(DownloadWizard, {
+    attachTo: document.body,
+    global: { plugins: [pinia] },
+  })
+  wrappers.push(wrapper)
+  downloadWizardState.initialUrls = initialUrls
+  downloadWizardState.initialFolder = ''
+  downloadWizardState.open = true
+  await settle()
+  return wrapper
+}
+
+const singleFileVersion = {
+  id: 101,
+  name: 'v1.0',
+  baseModel: 'SDXL 1.0',
+  type: 'LORA',
+  modelTags: ['anime'],
+  modelSizeKB: 200 * 1024,
+  existsLocally: true,
+  files: [
+    { id: 11, name: 'main.safetensors', type: 'Model', sizeKB: 200 * 1024, primary: true },
+    { id: 90, name: 'preview.png', type: 'Image', primary: false },
+  ],
+  model: { name: 'Test LoRA' },
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setI18nMessagesForTests('en', {})
+  setActivePinia(createPinia())
+  downloadWizardState.open = false
+  downloadWizardState.initialUrls = ''
+  downloadWizardState.initialFolder = ''
+  batchSummaryState.open = false
+  batchSummaryState.running = false
+
+  vi.mocked(fetchLoraRoots).mockResolvedValue({ roots: ['/models/loras', '/models/loras2'] })
+  vi.mocked(fetchDownloadRouting).mockResolvedValue({
+    success: true,
+    root_kind: 'lora',
+    resolved_root: '/models/loras',
+  })
+  vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([singleFileVersion] as never)
+  vi.mocked(fetchCivitaiVersionById).mockResolvedValue({})
+  vi.mocked(fetchModelSourceFiles).mockResolvedValue([])
+  vi.mocked(runBatchDownloadJobs).mockResolvedValue(null)
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount()
+  document.body.innerHTML = ''
+  downloadWizardState.open = false
+  localStorage.clear()
+})
+
+describe('DownloadWizard', () => {
+  it('shows errors for invalid URLs and mixed families and stays on step 1', async () => {
+    await mountOpenWizard('not-a-url')
+    clickTestId('dl-next')
+    await settle()
+
+    expect(maybe('dl-url-textarea')).not.toBeNull()
+    expect(qAll('dl-url-error').length).toBeGreaterThan(0)
+    expect(q('dl-url-error').textContent).toContain('not-a-url')
+    expect(maybe('dl-review-item')).toBeNull()
+
+    setText(q<HTMLTextAreaElement>('dl-url-textarea'), 'https://civitai.com/models/1\nhttps://huggingface.co/owner/repo')
+    clickTestId('dl-next')
+    await settle()
+
+    expect(maybe('dl-url-textarea')).not.toBeNull()
+    expect(qAll('dl-url-error').some((el) => el.textContent?.includes('Mixed source families'))).toBe(true)
+  })
+
+  it('loads versions on Review, renders badges and preselects URL modelVersionId', async () => {
+    const versions = [
+      singleFileVersion,
+      {
+        ...singleFileVersion,
+        id: 202,
+        name: 'v2.0 Early Access',
+        isEarlyAccess: true,
+        isPaid: true,
+        usageControl: 'OnSite',
+        existsLocally: false,
+      },
+    ]
+    vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue(versions as never)
+
+    await mountOpenWizard('https://civitai.com/models/42?modelVersionId=202')
+    clickTestId('dl-next')
+    await settle()
+
+    expect(fetchCivitaiVersionsWithSource).toHaveBeenCalledWith('42', undefined)
+    expect(maybe('dl-review-item')).not.toBeNull()
+    expect(qAll('dl-version-card')).toHaveLength(2)
+    expect(bySelector('[data-version-id="202"]').getAttribute('aria-pressed')).toBe('true')
+    expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('false')
+
+    expect(maybe('dl-badge-library')).not.toBeNull()
+    expect(maybe('dl-badge-ea')).not.toBeNull()
+    expect(maybe('dl-badge-paid')).not.toBeNull()
+    expect(maybe('dl-badge-onsite')).not.toBeNull()
+  })
+
+  it('disables Next when all review items are deselected', async () => {
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickTestId('dl-next')
+    await settle()
+
+    const next = q<HTMLButtonElement>('dl-next')
+    expect(next.disabled).toBe(false)
+
+    setCheckbox(q<HTMLInputElement>('dl-item-enabled'), false)
+    await nextTick()
+    expect(next.disabled).toBe(true)
+
+    setCheckbox(q<HTMLInputElement>('dl-item-enabled'), true)
+    await nextTick()
+    expect(next.disabled).toBe(false)
+  })
+
+  it('routes multi-file versions through File step and uses the chosen file in payload', async () => {
+    const multiFileVersion = {
+      ...singleFileVersion,
+      id: 200,
+      files: [
+        { id: 21, name: 'first.safetensors', type: 'Model', sizeKB: 1000, primary: true },
+        { id: 22, name: 'second.safetensors', type: 'Model', sizeKB: 2000, primary: false },
+        { id: 23, name: 'lora-train.zip', type: 'Training Data', primary: false },
+      ],
+    }
+    vi.mocked(fetchCivitaiVersionsWithSource).mockResolvedValue([multiFileVersion] as never)
+
+    await mountOpenWizard('https://civitai.com/models/42?modelVersionId=200')
+    clickTestId('dl-next')
+    await settle()
+
+    clickTestId('dl-next') // Review -> File
+    await settle()
+
+    const cards = qAll('dl-file-card')
+    expect(cards).toHaveLength(2) // non-weight Training Data filtered out
+    expect(bySelector('[data-file-id="21"]').getAttribute('aria-pressed')).toBe('true')
+    expect(maybe('dl-root-select')).toBeNull()
+
+    ;(bySelector('[data-file-id="22"]') as HTMLButtonElement).click()
+    await nextTick()
+    expect(bySelector('[data-file-id="22"]').getAttribute('aria-pressed')).toBe('true')
+    expect(qAll('dl-file-group')[0]?.textContent).toContain('Model')
+
+    clickTestId('dl-next') // File -> Destination
+    await settle()
+    expect(maybe('dl-root-select')).not.toBeNull()
+
+    clickTestId('dl-next') // Destination -> Summary
+    await settle()
+    expect(qAll('dl-confirm-item')).toHaveLength(1)
+
+    clickTestId('dl-start-downloads')
+    await settle()
+
+    expect(runBatchDownloadJobs).toHaveBeenCalledTimes(1)
+    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]!.endpoint).toBe('civitai')
+    expect(jobs[0]!.body).toMatchObject({
+      model_id: 42,
+      model_version_id: 200,
+      model_root: '/models/loras',
+      relative_path: '',
+      file_params: expect.objectContaining({ id: 22 }),
+    })
+    expect(downloadWizardState.open).toBe(false)
+  })
+
+  it('skips File step directly to Destination for a single Model weight file', async () => {
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickTestId('dl-next')
+    await settle()
+
+    clickTestId('dl-next') // Review -> Destination
+    await settle()
+
+    expect(maybe('dl-root-select')).not.toBeNull()
+    expect(maybe('dl-file-card')).toBeNull()
+    expect(maybe('dl-confirm-list')).toBeNull()
+  })
+
+  it('runs download routing and updates target preview with default vs custom subfolder', async () => {
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickTestId('dl-next')
+    await settle()
+    clickTestId('dl-next') // -> Destination
+    await settle()
+
+    expect(fetchDownloadRouting).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model_type: 'lora',
+        base_model: 'SDXL 1.0',
+        file_types: ['Model'],
+      }),
+    )
+    expect(q('dl-routing-kind').textContent).toContain('lora')
+    expect(q('dl-target-preview').textContent).toContain('/models/loras')
+
+    setText(q<HTMLInputElement>('dl-subfolder-input'), '../style/test')
+    await nextTick()
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
+
+    setCheckbox(q<HTMLInputElement>('dl-use-default'), true)
+    await nextTick()
+    expect(q('dl-target-preview').textContent).toContain('(default rules)')
+    expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(true)
+    expect(q<HTMLInputElement>('dl-subfolder-input').disabled).toBe(true)
+
+    setCheckbox(q<HTMLInputElement>('dl-use-default'), false)
+    await nextTick()
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
+    expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(false)
+  })
+
+  it('submits custom root and subfolder fields and closes wizard immediately on start', async () => {
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickTestId('dl-next')
+    await settle()
+    clickTestId('dl-next') // -> Destination
+    await settle()
+
+    const rootSelect = q<HTMLSelectElement>('dl-root-select')
+    rootSelect.value = '/models/loras2'
+    rootSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    setText(q<HTMLInputElement>('dl-subfolder-input'), 'Flux/style')
+    await nextTick()
+
+    clickTestId('dl-next') // -> Summary
+    await settle()
+    expect(q('dl-confirm-list').textContent).toContain('/models/loras2/Flux/style')
+
+    clickTestId('dl-start-downloads')
+    await nextTick()
+
+    expect(downloadWizardState.open).toBe(false)
+    expect(runBatchDownloadJobs).toHaveBeenCalledTimes(1)
+    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
+    expect(jobs[0]!.body).toMatchObject({
+      model_id: 42,
+      model_version_id: 101,
+      model_root: '/models/loras2',
+      relative_path: 'Flux/style',
+      file_params: expect.objectContaining({ id: 11 }),
+    })
+  })
+
+  it('resolves direct CivitAI download URLs via version endpoint', async () => {
+    vi.mocked(fetchCivitaiVersionById).mockResolvedValue({
+      ...singleFileVersion,
+      id: 777,
+      modelId: 55,
+      name: 'v3.0',
+    })
+
+    await mountOpenWizard('https://civitai.com/api/download/models/777')
+    clickTestId('dl-next')
+    await settle()
+
+    expect(fetchCivitaiVersionById).toHaveBeenCalledWith('777')
+    expect(q('dl-version-card').getAttribute('data-version-id')).toBe('777')
+
+    clickTestId('dl-next') // -> Destination (linked/single file skips File)
+    await settle()
+    clickTestId('dl-next') // -> Summary
+    await settle()
+    clickTestId('dl-start-downloads')
+    await settle()
+
+    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
+    expect(jobs[0]!.body).toMatchObject({ model_id: 55, model_version_id: 777 })
+  })
+
+  it('supports external repository URLs, file step and source endpoint payload', async () => {
+    vi.mocked(fetchModelSourceFiles).mockResolvedValue([
+      { filename: 'model-a.safetensors', size: 1024 * 1024 },
+      { filename: 'model-b.safetensors', size: 2048 * 1024 },
+    ])
+
+    await mountOpenWizard('https://huggingface.co/owner/repo')
+    clickTestId('dl-next')
+    await settle()
+
+    expect(fetchModelSourceFiles).toHaveBeenCalledWith('huggingface', 'owner/repo', '')
+    clickTestId('dl-next') // Review -> File
+    await settle()
+
+    expect(qAll('dl-file-card')).toHaveLength(2)
+    ;(bySelector('[data-file="model-b.safetensors"]') as HTMLButtonElement).click()
+    await nextTick()
+
+    clickTestId('dl-next') // File -> Destination
+    await settle()
+    clickTestId('dl-next') // Destination -> Summary
+    await settle()
+    clickTestId('dl-start-downloads')
+    await settle()
+
+    const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
+    expect(jobs[0]!.endpoint).toBe('source')
+    expect(jobs[0]!.body).toMatchObject({ platform: 'huggingface', repo: 'owner/repo', filename: 'model-b.safetensors' })
+    expect(downloadWizardState.open).toBe(false)
+  })
+
+  it('closes on Escape while open and shows error state when version loading fails', async () => {
+    vi.mocked(fetchCivitaiVersionsWithSource).mockRejectedValue(new Error('CivitAI unavailable'))
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickTestId('dl-next')
+    await settle()
+
+    expect(q('dl-review-error').textContent).toContain('CivitAI unavailable')
+    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(downloadWizardState.open).toBe(false)
+    expect(maybe('download-wizard')).toBeNull()
+  })
+})

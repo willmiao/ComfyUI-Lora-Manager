@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import DownloadBatchSummaryDialog from '@/features/download/components/DownloadBatchSummaryDialog.vue'
+import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
+import {
+  batchSummaryState,
+  type BatchDownloadResultItem,
+  type BatchDownloadSummary,
+  type DownloadJobSpec,
+} from '@/features/download/downloadUiState'
+import { setI18nMessagesForTests } from '@/i18n'
+
+vi.mock('@/features/download/useDownloadController', () => ({
+  runBatchDownloadJobs: vi.fn().mockResolvedValue(null),
+}))
+
+let wrappers: VueWrapper[] = []
+
+async function settle(): Promise<void> {
+  await nextTick()
+  await flushPromises()
+  await nextTick()
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const el = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!el) throw new Error(`Missing [data-testid="${testId}"]`)
+  return el
+}
+
+function qAll(testId: string): HTMLElement[] {
+  return Array.from(document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`))
+}
+
+function job(key: string, extra: Partial<DownloadJobSpec> = {}): DownloadJobSpec {
+  return { key, label: `Job ${key}`, endpoint: 'civitai', body: { model_version_id: Number(key) }, ...extra }
+}
+
+function sampleSummary(): BatchDownloadSummary {
+  const results: BatchDownloadResultItem[] = [
+    { key: 'ok', label: 'Good model', ok: true, cancelled: false, retryJob: job('1') },
+    { key: 'fail', label: 'Broken model', ok: false, cancelled: false, error: 'HTTP 500', retryJob: job('2') },
+    {
+      key: 'ea',
+      label: 'Early access model',
+      ok: false,
+      cancelled: false,
+      error: 'Early access required',
+      earlyAccess: true,
+      retryJob: job('3', { earlyAccessUrl: 'https://civitai.com/models/99?modelVersionId=333' }),
+    },
+    { key: 'cancel', label: 'Cancelled model', ok: false, cancelled: true, retryJob: job('4') },
+  ]
+  return { total: 4, succeeded: 1, failed: 2, cancelled: 1, results }
+}
+
+async function mountDialog(summary: BatchDownloadSummary): Promise<VueWrapper> {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const wrapper = mount(DownloadBatchSummaryDialog, {
+    attachTo: document.body,
+    global: { plugins: [pinia] },
+  })
+  wrappers.push(wrapper)
+  batchSummaryState.openSummary(summary)
+  await settle()
+  return wrapper
+}
+
+beforeEach(() => {
+  setI18nMessagesForTests('en', {})
+  setActivePinia(createPinia())
+  batchSummaryState.open = false
+  batchSummaryState.summary = null
+  batchSummaryState.running = false
+  vi.mocked(runBatchDownloadJobs).mockResolvedValue(null)
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount()
+  document.body.innerHTML = ''
+  batchSummaryState.open = false
+  batchSummaryState.summary = null
+  batchSummaryState.running = false
+})
+
+describe('DownloadBatchSummaryDialog', () => {
+  it('renders result counts, error texts, status badges and early access link', async () => {
+    await mountDialog(sampleSummary())
+
+    expect(q('download-batch-summary').getAttribute('role')).toBe('dialog')
+    expect(q('dl-summary-succeeded').textContent).toContain('1 succeeded')
+    expect(q('dl-summary-failed').textContent).toContain('2 failed')
+    expect(q('dl-summary-cancelled').textContent).toContain('1 cancelled')
+
+    expect(qAll('dl-summary-item')).toHaveLength(4)
+    const errors = qAll('dl-summary-error')
+    expect(errors).toHaveLength(2)
+    expect(errors[0]?.textContent).toContain('HTTP 500')
+    expect(errors[1]?.textContent).toContain('Early access required')
+
+    const eaLinks = document.body.querySelectorAll('[data-testid="dl-summary-ea-link"]')
+    expect(eaLinks).toHaveLength(1)
+    expect(eaLinks[0]?.getAttribute('href')).toBe('https://civitai.com/models/99?modelVersionId=333')
+    expect(eaLinks[0]?.getAttribute('target')).toBe('_blank')
+  })
+
+  it('retries only failed retryJob items (including early access failures) and disables while running', async () => {
+    await mountDialog(sampleSummary())
+
+    const retryBtn = q<HTMLButtonElement>('dl-summary-retry-failed')
+    expect(retryBtn.disabled).toBe(false)
+    expect(retryBtn.textContent).toContain('Retry failed (2)')
+
+    retryBtn.click()
+    await settle()
+
+    expect(runBatchDownloadJobs).toHaveBeenCalledTimes(1)
+    const retried = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
+    expect(retried).toHaveLength(2)
+    expect(retried.map((j) => j.key)).toEqual(['2', '3'])
+
+    batchSummaryState.running = true
+    await nextTick()
+    expect(q<HTMLButtonElement>('dl-summary-retry-failed').disabled).toBe(true)
+  })
+
+  it('disables retry when there are no failed items', async () => {
+    await mountDialog({
+      total: 1,
+      succeeded: 1,
+      failed: 0,
+      cancelled: 0,
+      results: [{ key: 'ok', label: 'Done', ok: true, cancelled: false, retryJob: job('1') }],
+    })
+    expect(q<HTMLButtonElement>('dl-summary-retry-failed').disabled).toBe(true)
+  })
+
+  it('closes via close buttons and Escape key', async () => {
+    await mountDialog(sampleSummary())
+
+    q('dl-summary-close-bottom').click()
+    await nextTick()
+    expect(batchSummaryState.open).toBe(false)
+    expect(document.body.querySelector('[data-testid="download-batch-summary"]')).toBeNull()
+
+    batchSummaryState.open = true
+    await nextTick()
+    expect(document.body.querySelector('[data-testid="download-batch-summary"]')).not.toBeNull()
+
+    q('dl-summary-close').click()
+    await nextTick()
+    expect(batchSummaryState.open).toBe(false)
+
+    batchSummaryState.open = true
+    await nextTick()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(batchSummaryState.open).toBe(false)
+  })
+})

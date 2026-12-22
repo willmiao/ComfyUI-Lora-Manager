@@ -16,6 +16,8 @@ export interface TaskEntry {
   bytesLabel?: string
   errorText?: string
   canCancel?: boolean
+  canPause?: boolean
+  canRetry?: boolean
   createdAt: number
 }
 
@@ -31,6 +33,7 @@ const FINISHED_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'error'
 
 export const useTaskStore = defineStore('tasks', () => {
   const items = ref<TaskEntry[]>([])
+  const history = ref<TaskEntry[]>([])
   const collapsed = ref<boolean>(false)
 
   const activeCount = computed(
@@ -43,16 +46,26 @@ export const useTaskStore = defineStore('tasks', () => {
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   let counter = 0
 
+  function archiveHistory(entry: TaskEntry): void {
+    const snapshot = { ...entry, counters: entry.counters ? { ...entry.counters } : undefined }
+    const idx = history.value.findIndex((h) => h.id === snapshot.id && h.createdAt === snapshot.createdAt)
+    if (idx >= 0) history.value.splice(idx, 1)
+    history.value = [snapshot, ...history.value].slice(0, 50)
+  }
+
   function upsert(entry: TaskEntry): void {
     const index = items.value.findIndex((task) => task.id === entry.id)
     if (index >= 0) items.value[index] = { ...entry }
     else items.value.push({ ...entry })
+    if (FINISHED_STATUSES.has(entry.status)) archiveHistory(entry)
   }
 
   function patch(id: string, patchValue: Partial<TaskEntry>): void {
     const index = items.value.findIndex((task) => task.id === id)
     if (index < 0) return
-    items.value[index] = { ...items.value[index], ...patchValue, id }
+    const next = { ...items.value[index], ...patchValue, id }
+    items.value[index] = next
+    if (FINISHED_STATUSES.has(next.status)) archiveHistory(next)
   }
 
   function remove(id: string): void {
@@ -186,15 +199,48 @@ export const useTaskStore = defineStore('tasks', () => {
     return summary
   }
 
+  const pauseHandlers = new Map<string, () => void | Promise<void>>()
+  const retryHandlers = new Map<string, (entry: TaskEntry) => void | Promise<void>>()
+
+  function registerPauseHandler(id: string, handler: () => void | Promise<void>): void {
+    pauseHandlers.set(id, handler)
+  }
+
+  async function togglePauseTask(id: string): Promise<void> {
+    const handler = pauseHandlers.get(id)
+    if (handler) await handler()
+  }
+
+  function registerRetryHandler(id: string, handler: (entry: TaskEntry) => void | Promise<void>): void {
+    retryHandlers.set(id, handler)
+  }
+
+  function hasRetryHandler(id: string): boolean {
+    return retryHandlers.has(id)
+  }
+
+  async function retryTask(id: string, entry?: TaskEntry): Promise<void> {
+    const handler = retryHandlers.get(id)
+    const target = entry || items.value.find((t) => t.id === id) || history.value.find((t) => t.id === id)
+    if (handler && target) await handler(target)
+  }
+
+  function recordFinished(entry: TaskEntry): void {
+    if (FINISHED_STATUSES.has(entry.status)) archiveHistory(entry)
+  }
+
   onScopeDispose(() => {
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     cancelHandlers.clear()
+    pauseHandlers.clear()
+    retryHandlers.clear()
     cancellingIds.clear()
   })
 
   return {
     items,
+    history,
     collapsed,
     activeCount,
     hasActive,
@@ -206,6 +252,12 @@ export const useTaskStore = defineStore('tasks', () => {
     registerCancelHandler,
     unregisterCancelHandler,
     cancelTask,
+    registerPauseHandler,
+    togglePauseTask,
+    registerRetryHandler,
+    hasRetryHandler,
+    retryTask,
+    recordFinished,
     runBulkTask,
   }
 })

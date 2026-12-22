@@ -1,14 +1,24 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import AppHeader from '@/app/AppHeader.vue'
 import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
+import { downloadWizardState, batchSummaryState } from '@/features/download/downloadUiState'
+
+const DownloadWizard = defineAsyncComponent(
+  () => import('@/features/download/components/DownloadWizard.vue'),
+)
+const DownloadBatchSummaryDialog = defineAsyncComponent(
+  () => import('@/features/download/components/DownloadBatchSummaryDialog.vue'),
+)
+const wizardModalOpen = computed(() => downloadWizardState.open)
+const summaryModalOpen = computed(() => batchSummaryState.open)
 import { useUiStore } from '@/stores/ui'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
-import { cancelCurrentLoraTask, stopExampleImagesSync } from '@/api/lora'
+import { cancelCurrentLoraTask, pauseExampleImagesSync, resumeExampleImagesSync, stopExampleImagesSync } from '@/api/lora'
 import { FetchProgressHub, classifyFetchProgress, isModelsChangedMessage } from '@/lib/wsProgress'
 import { runtime } from '@/runtime/adapter'
 
@@ -20,6 +30,7 @@ let hub: FetchProgressHub | null = null
 let unsubscribeHub: (() => void) | null = null
 let modelsChangedTimer: ReturnType<typeof setTimeout> | null = null
 const registeredCancelIds = new Set<string>()
+const registeredPauseIds = new Set<string>()
 
 onMounted(() => {
   ui.init()
@@ -53,6 +64,9 @@ onMounted(() => {
       createdAt: existing?.createdAt ?? Date.now(),
       ...existing,
       ...classified.patch,
+      ...(classified.taskId === 'ws-examples'
+        ? { canPause: (classified.patch.status ?? existing?.status) === 'running' || (classified.patch.status ?? existing?.status) === 'paused' }
+        : {}),
     }
     tasks.upsert(merged)
     if (!registeredCancelIds.has(merged.id)) {
@@ -65,6 +79,23 @@ onMounted(() => {
           // Ignore cancel transport errors; status frame will settle the card.
         }
         tasks.patch(merged.id, { canCancel: false })
+      })
+    }
+    if (merged.id === 'ws-examples' && !registeredPauseIds.has(merged.id)) {
+      registeredPauseIds.add(merged.id)
+      tasks.registerPauseHandler(merged.id, async () => {
+        const current = tasks.items.find((item) => item.id === merged.id)
+        try {
+          if (current?.status === 'paused') {
+            await resumeExampleImagesSync()
+            tasks.patch(merged.id, { status: 'running', detail: 'Resuming example downloads…' })
+          } else {
+            await pauseExampleImagesSync()
+            tasks.patch(merged.id, { status: 'paused', detail: 'Paused example downloads' })
+          }
+        } catch {
+          // Keep current status when pause/resume transport fails.
+        }
       })
     }
   })
@@ -97,5 +128,7 @@ onBeforeUnmount(() => {
     </div>
     <ToastHost />
     <TaskDock />
+    <DownloadWizard v-if="wizardModalOpen" />
+    <DownloadBatchSummaryDialog v-if="summaryModalOpen" />
   </div>
 </template>

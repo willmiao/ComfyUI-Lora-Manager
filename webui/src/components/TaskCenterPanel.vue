@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { X } from '@lucide/vue'
+import { useTaskStore, type TaskEntry, type TaskStatus } from '@/stores/tasks'
+import { t } from '@/i18n'
+
+const props = defineProps<{ open: boolean }>()
+const emit = defineEmits<{ close: [] }>()
+
+const taskStore = useTaskStore()
+const activeTab = ref<'active' | 'history'>('active')
+
+const activeTasks = computed(() =>
+  taskStore.items.filter((task) => task.status === 'running' || task.status === 'paused'),
+)
+
+function hasProgress(task: TaskEntry): boolean {
+  return task.progress !== null && task.progress !== undefined
+}
+
+function progressWidth(task: TaskEntry): string {
+  const value = Math.min(100, Math.max(0, Number(task.progress) || 0))
+  return `${value}%`
+}
+
+function historyStatusLabel(status: TaskStatus): string {
+  if (status === 'completed') return t('webui.tasks.statusCompleted', {}, 'Completed')
+  if (status === 'error') return t('webui.tasks.statusFailed', {}, 'Failed')
+  if (status === 'cancelled') return t('webui.tasks.statusCancelled', {}, 'Cancelled')
+  return status
+}
+
+function formatTime(createdAt: number): string {
+  const date = new Date(createdAt)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString()
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (props.open && event.key === 'Escape') {
+    emit('close')
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
+</script>
+
+<template>
+  <div
+    v-if="open"
+    data-testid="task-center"
+    class="flex w-[380px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-line-strong bg-surface text-ink shadow-[var(--lm-menu-shadow)]"
+    @pointerdown.stop
+    @click.stop
+  >
+    <!-- Header -->
+    <div class="flex items-center justify-between border-b border-line px-3.5 py-2.5">
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-semibold text-ink-strong">{{ t('webui.tasks.title', {}, 'Tasks') }}</h2>
+        <span
+          data-testid="task-center-active-count"
+          class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
+        >
+          {{ taskStore.activeCount }}
+        </span>
+      </div>
+      <button
+        type="button"
+        data-testid="task-center-close"
+        :aria-label="t('webui.tasks.close', {}, 'Close')"
+        class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
+        @click="emit('close')"
+      >
+        <X :size="15" />
+      </button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex gap-4 border-b border-line px-3.5 pt-1.5 text-xs font-medium" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        data-testid="task-center-tab-active"
+        :aria-selected="activeTab === 'active'"
+        :class="activeTab === 'active' ? 'border-b-2 border-accent pb-1.5 text-accent font-semibold' : 'pb-1.5 text-ink-soft'"
+        @click="activeTab = 'active'"
+      >
+        {{ t('webui.tasks.tabActive', {}, 'Active') }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-testid="task-center-tab-history"
+        :aria-selected="activeTab === 'history'"
+        :class="activeTab === 'history' ? 'border-b-2 border-accent pb-1.5 text-accent font-semibold' : 'pb-1.5 text-ink-soft'"
+        @click="activeTab = 'history'"
+      >
+        {{ t('webui.tasks.tabHistory', {}, 'History') }}
+      </button>
+    </div>
+
+    <!-- Body -->
+    <div class="max-h-[360px] min-h-[140px] overflow-y-auto p-3">
+      <div v-if="activeTab === 'active'" class="space-y-2">
+        <p v-if="!activeTasks.length" data-testid="task-center-empty" class="py-6 text-center text-xs text-ink-soft">
+          {{ t('webui.tasks.noActive', {}, 'No active tasks') }}
+        </p>
+        <div
+          v-for="task in activeTasks"
+          :key="task.id"
+          data-testid="task-center-item"
+          :data-id="task.id"
+          class="rounded-lg border border-line p-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="truncate text-xs font-medium text-ink-strong">{{ task.title }}</span>
+            <span v-if="hasProgress(task)" class="shrink-0 text-[11px] text-ink-soft">{{ Math.round(task.progress || 0) }}%</span>
+          </div>
+          <p v-if="task.detail || task.currentLabel" class="mt-0.5 truncate text-[11px] text-ink-soft">
+            {{ task.detail || task.currentLabel }}
+          </p>
+          <p v-if="task.errorText" class="mt-0.5 text-[11px] text-danger">{{ task.errorText }}</p>
+          <div v-if="hasProgress(task)" class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-hover">
+            <div class="h-full bg-accent" :style="{ width: progressWidth(task) }"></div>
+          </div>
+          <div v-if="task.canPause || task.canCancel" class="mt-2 flex items-center gap-2">
+            <button
+              v-if="task.canPause"
+              type="button"
+              data-testid="task-center-pause"
+              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover"
+              @click="taskStore.togglePauseTask(task.id)"
+            >
+              {{ task.status === 'paused' ? t('webui.tasks.resume', {}, 'Resume') : t('webui.tasks.pause', {}, 'Pause') }}
+            </button>
+            <button
+              v-if="task.canCancel"
+              type="button"
+              data-testid="task-center-cancel"
+              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-danger hover:bg-hover"
+              @click="taskStore.cancelTask(task.id)"
+            >
+              {{ t('webui.tasks.cancel', {}, 'Cancel') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="space-y-2">
+        <p v-if="!taskStore.history.length" data-testid="task-center-history-empty" class="py-6 text-center text-xs text-ink-soft">
+          {{ t('webui.tasks.noHistory', {}, 'No recent task history') }}
+        </p>
+        <div
+          v-for="entry in taskStore.history"
+          :key="`${entry.id}:${entry.createdAt}`"
+          data-testid="task-center-history-item"
+          :data-status="entry.status"
+          class="rounded-lg border border-line p-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="truncate text-xs font-medium text-ink-strong">{{ entry.title }}</span>
+            <span class="shrink-0 text-[11px] text-ink-soft">{{ historyStatusLabel(entry.status) }}</span>
+          </div>
+          <p v-if="entry.errorText || entry.detail" class="mt-0.5 break-all text-[11px] text-ink-soft">
+            {{ entry.errorText || entry.detail }}
+          </p>
+          <div class="mt-1.5 flex items-center justify-between gap-2">
+            <span class="text-[10px] text-ink-soft">{{ formatTime(entry.createdAt) }}</span>
+            <button
+              v-if="taskStore.hasRetryHandler(entry.id)"
+              type="button"
+              data-testid="task-center-retry"
+              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+              @click="void taskStore.retryTask(entry.id, entry)"
+            >
+              {{ t('webui.tasks.retry', {}, 'Retry') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="flex items-center justify-between border-t border-line px-3.5 py-2 text-[11px]">
+      <a href="/download-manager" data-testid="task-center-classic-downloads" class="text-ink-soft hover:text-accent hover:underline">
+        {{ t('webui.tasks.classicQueue', {}, 'Classic download queue') }}
+      </a>
+      <a href="/settings" data-testid="task-center-app-updates" class="text-ink-soft hover:text-accent hover:underline">
+        {{ t('webui.tasks.appUpdates', {}, 'App updates') }}
+      </a>
+    </div>
+  </div>
+</template>

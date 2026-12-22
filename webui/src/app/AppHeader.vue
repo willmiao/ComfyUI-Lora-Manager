@@ -38,6 +38,8 @@ import {
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
+import { useTaskStore } from '@/stores/tasks'
+import TaskCenterPanel from '@/components/TaskCenterPanel.vue'
 import type { ThemeMode } from '@/runtime/theme'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
@@ -45,6 +47,24 @@ import { activeFilterCount } from '@/features/library/filterState'
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
+const taskStore = useTaskStore()
+const taskCenterOpen = ref(false)
+const taskCenterWrap = ref<HTMLElement | null>(null)
+
+function onTaskCenterOutsidePointerDown(event: PointerEvent): void {
+  if (!taskCenterWrap.value) return
+  if (event.target instanceof Node && taskCenterWrap.value.contains(event.target)) return
+  taskCenterOpen.value = false
+}
+
+watch(taskCenterOpen, (open) => {
+  if (open) document.addEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
+  else document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
+})
 const headerFilterCount = computed(() => (isLibrary.value ? activeFilterCount(readLibraryFilters(route.query)) : 0))
 
 interface NavItem {
@@ -409,14 +429,27 @@ function legacyTitle(label: string, fallback: string): string {
         >
           <CircleHelp :size="17" :stroke-width="1.6" aria-hidden="true" />
         </a>
-        <a
-          :href="legacyHref"
-          class="header-action-secondary grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="t('header.actions.notifications', {}, 'Notifications')"
-          :title="legacyTitle('header.actions.notifications', 'Notifications')"
-        >
-          <Bell :size="17" :stroke-width="1.6" aria-hidden="true" />
-        </a>
+        <div ref="taskCenterWrap" class="relative">
+          <button
+            type="button"
+            class="header-action-secondary relative grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
+            :aria-label="t('header.actions.tasks', {}, 'Tasks and downloads')"
+            :title="t('header.actions.tasks', {}, 'Tasks and downloads')"
+            :aria-expanded="taskCenterOpen ? 'true' : 'false'"
+            data-testid="header-task-center-trigger"
+            @click.stop="taskCenterOpen = !taskCenterOpen"
+          >
+            <Bell :size="17" :stroke-width="1.6" aria-hidden="true" />
+            <span
+              v-if="taskStore.activeCount > 0"
+              class="absolute -right-1 -top-1 grid min-w-[14px] place-items-center rounded-full bg-accent px-0.5 font-mono text-[9px] font-semibold leading-[14px] text-accent-ink"
+              data-testid="header-task-count"
+            >{{ taskStore.activeCount }}</span>
+          </button>
+          <div v-if="taskCenterOpen" class="absolute right-0 top-[38px] z-[110]">
+            <TaskCenterPanel :open="taskCenterOpen" @close="taskCenterOpen = false" />
+          </div>
+        </div>
       </div>
     </div>
   </header>

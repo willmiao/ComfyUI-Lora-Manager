@@ -75,6 +75,8 @@ import {
   scanLoras,
   setModelExcluded,
   startExampleImagesDownload,
+  fetchAllCivitaiMetadata,
+  buildMetadataFailureCsv,
   undoDeleteBatch,
   type BaseModelOption,
 } from '@/api/lora'
@@ -108,6 +110,7 @@ import { openLegacy, openLegacyDetail, exitPreviewUrl, legacyUrlFor } from '@/ru
 import { filterKey, useLibraryRouteState } from './libraryQuery'
 import { activeFilterCount, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
+import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
 import {
   adjacentModelPath,
   decodeLegacyModelHash,
@@ -804,6 +807,83 @@ function onFooterImportExamples(): void {
   footerImportState.open = true
 }
 
+/* S5 native Download wizard, global Fetch metadata and example download sync. */
+const fetchAllBusy = ref(false)
+
+function openDownloadWizard(): void {
+  downloadWizardState.openWithUrls('', filters.value.folder || '')
+}
+
+watch(
+  () => batchSummaryState.open,
+  (open) => {
+    if (open) void queryClient.invalidateQueries({ queryKey: ['loras'] })
+  },
+)
+
+function downloadFailureCsvFile(csv: string): void {
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `civitai-metadata-failures-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+async function onFetchAllMetadata(): Promise<void> {
+  if (fetchAllBusy.value) return
+  fetchAllBusy.value = true
+  toast.info(t('webui.fetchAll.started', {}, 'Fetching all CivitAI metadata — progress appears in Tasks'))
+  try {
+    const res = await fetchAllCivitaiMetadata()
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    const failures = Array.isArray(res.failures) ? res.failures : []
+    const summaryMsg = res.message || `${res.updated ?? 0} / ${res.total ?? 0} updated`
+    if (failures.length || (res.failure_count || 0) > 0) {
+      toast.warning(t('webui.fetchAll.doneWithFailures', { count: failures.length }, `${summaryMsg}`), {
+        duration: 30000,
+        ...(failures.length
+          ? { actionLabel: t('webui.fetchAll.downloadCsv', {}, 'Download CSV'), onAction: () => downloadFailureCsvFile(buildMetadataFailureCsv(failures)) }
+          : {}),
+      })
+    } else {
+      toast.success(summaryMsg)
+    }
+  } catch (error) {
+    const msg = (error as Error)?.message || ''
+    if (/abort|timeout|timed out/i.test(msg)) {
+      toast.info(t('webui.fetchAll.continuesInTasks', {}, 'Metadata fetch continues on the server — track progress in Tasks'))
+    } else {
+      toast.error(msg || t('webui.fetchAll.failed', {}, 'Could not fetch metadata from CivitAI'))
+    }
+  } finally {
+    fetchAllBusy.value = false
+  }
+}
+
+async function onGlobalExampleSync(force: boolean): Promise<void> {
+  if (!String(ui.settings.example_images_path || '').trim()) {
+    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'), {
+      actionLabel: t('webui.library.openSettings', {}, 'Open Settings'),
+      onAction: () => openLegacy('/loras', { newTab: true }),
+    })
+    return
+  }
+  try {
+    await startExampleImagesDownload([], force)
+    toast.success(
+      force
+        ? t('webui.examples.forceStarted', {}, 'Forced example images sync started — progress in Tasks')
+        : t('webui.examples.missingStarted', {}, 'Missing example images sync started — progress in Tasks'),
+    )
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not start example images sync')
+  }
+}
+
 function onDetailPathChanged(newFilePath: string): void {
   if (!newFilePath) return
   pushDetail(newFilePath, 'replace')
@@ -1241,7 +1321,9 @@ function isBulkOverlayOpen(): boolean {
       ratingPop.open ||
       sendSelector.open ||
       footerChoice.open ||
-      footerImportState.open,
+      footerImportState.open ||
+      downloadWizardState.open ||
+      batchSummaryState.open,
   )
 }
 
@@ -1925,8 +2007,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     refresh(false)
   } else if (key === 'd') {
     event.preventDefault()
-    // Native Download Wizard arrives in S5; until then open classic download UI.
-    openLegacy('/loras')
+    openDownloadWizard()
   }
 }
 
@@ -2062,9 +2143,22 @@ function clearFilters(): void {
 
             <button
               type="button"
+              class="flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+              :title="t('webui.fetchAll.tooltip', {}, 'Fetch all CivitAI metadata')"
+              data-testid="toolbar-fetch-all"
+              :disabled="fetchAllBusy"
+              @click="onFetchAllMetadata"
+            >
+              <RefreshCw :size="14" :stroke-width="1.9" :class="fetchAllBusy ? 'animate-spin' : ''" aria-hidden="true" />
+              <span class="hidden xl:inline">{{ t('webui.fetchAll.button', {}, 'Fetch') }}</span>
+            </button>
+
+            <button
+              type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
-              :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D) — classic UI`"
-              @click="openLegacy('/loras')"
+              :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
+              data-testid="toolbar-download"
+              @click="openDownloadWizard"
             >
               <Download :size="14" :stroke-width="2" aria-hidden="true" />
               <span>{{ t('loras.controls.download.action', {}, 'Download') }}</span>
@@ -2104,6 +2198,27 @@ function clearFilters(): void {
                     <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
                     <span v-else class="size-[13px]" aria-hidden="true" />
                     {{ t('webui.library.groupByModel', {}, 'Group by model') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-examples-missing"
+                    @select="onGlobalExampleSync(false)"
+                  >
+                    {{ t('webui.examples.downloadMissingAll', {}, 'Download missing examples (all)') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-examples-force"
+                    @select="onGlobalExampleSync(true)"
+                  >
+                    {{ t('webui.examples.forceRedownload', {}, 'Force re-download examples') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-fetch-all-metadata"
+                    @select="onFetchAllMetadata"
+                  >
+                    {{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator class="my-1 h-px bg-line" />
                   <DropdownMenuItem as-child>
