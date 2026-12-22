@@ -3705,7 +3705,22 @@
       "moveTitleOne": "Move to folder",
       "moveTreeRoot": "Root (no subfolder)",
       "moveUseDefault": "Use default path",
-      "moveUseDefaultHint": "Ignore subfolder and move to model root"
+      "moveUseDefaultHint": "Ignore subfolder and move to model root",
+      "allTypes": "All types",
+      "allVersionsChip": "All versions: {name}",
+      "baseModelSubtitle": "Apply to {count} selected model(s)",
+      "bulkTagsReplaceWarning": "Replaces all existing tags on {count} selected models",
+      "confirmBulkCount": "{count} models will be deleted",
+      "confirmBulkDeleteAccept": "Delete {count} models",
+      "confirmBulkDeleteTitle": "Delete {count} LoRAs?",
+      "confirmSizeFreed": "Frees {size}",
+      "groupByModel": "Group by model",
+      "groupToggleFailed": "Could not update grouping setting",
+      "moveSubmitMany": "Move {count} items",
+      "moveTitleMany": "Move {count} LoRAs to folder",
+      "nTypes": "{count} types",
+      "noCivitaiModelId": "This model has no CivitAI model ID.",
+      "typeChip": "Type"
     },
     "bulk": {
       "toolbar": "Bulk actions",
@@ -3741,7 +3756,16 @@
       "doneSummary": "{count} models updated",
       "unfavoriteDone": "{count} selected model(s) removed from favorites.",
       "updatesChecked": "Update check finished: {count} update(s) found",
-      "deleteCount": "Delete {count} models…"
+      "deleteCount": "Delete {count} models…",
+      "autoOrganize": "Auto-organize…",
+      "checkUpdates": "Check updates for selected",
+      "clearSelection": "Clear selection",
+      "copyAllSyntax": "Copy all syntax",
+      "downloadExamples": "Download missing examples",
+      "resumeRefresh": "Resume metadata refresh",
+      "setBaseModel": "Set base model…",
+      "setRating": "Set content rating…",
+      "skipRefresh": "Skip metadata refresh"
     },
     "card": {
       "previewAlt": "{name} preview",
@@ -3753,7 +3777,8 @@
       "editQuantization": "Edit precision / quantization",
       "quantSaved": "Precision updated",
       "reblur": "Hide sensitive content again",
-      "sendHint": "Send to ComfyUI (Click: Append, Shift+Click: Replace)"
+      "sendHint": "Send to ComfyUI (Click: Append, Shift+Click: Replace)",
+      "versionsCount": "{count} versions"
     },
     "menu": {
       "title": "Model actions",

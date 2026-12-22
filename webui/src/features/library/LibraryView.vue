@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import {
   ArrowUpDown,
   Check,
@@ -40,6 +40,7 @@ import BulkTagsDialog from './components/BulkTagsDialog.vue'
 import MoveModelDialog from './components/MoveModelDialog.vue'
 import BulkBaseModelDialog from './components/BulkBaseModelDialog.vue'
 import ModelConfirmDialog from './components/ModelConfirmDialog.vue'
+import FilterInspector from './components/FilterInspector.vue'
 import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
@@ -55,8 +56,10 @@ import {
   deleteModelByPath,
   fetchBaseModels,
   fetchLoraRoots,
+  fetchLoraModelTypes,
   fetchModelMetadataRefresh,
   fetchPriorityTags,
+  saveAppSettings,
   fetchUnifiedFolderNodes,
   moveModelToFolder,
   moveModelsToFolderBulk,
@@ -98,7 +101,9 @@ import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
 import { formatCount } from '@/lib/format'
 import { openLegacy, openLegacyDetail, exitPreviewUrl, legacyUrlFor } from '@/runtime/bridge'
-import { useLibraryRouteState } from './libraryQuery'
+import { filterKey, useLibraryRouteState } from './libraryQuery'
+import { activeFilterCount, filtersToClassicShape } from './filterState'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import {
   adjacentModelPath,
   decodeLegacyModelHash,
@@ -658,7 +663,7 @@ async function onNodeSelectorExclude(comfyClass: string): Promise<void> {
 /* Mirror active filters for ComfyUI autocomplete (debounced, best-effort). */
 let activeFiltersTimer: ReturnType<typeof setTimeout> | null = null
 watch(
-  () => [filters.value.folder, filters.value.recursive, filters.value.search, filters.value.baseModels] as const,
+  () => filterKey(filters.value),
   () => {
     if (activeFiltersTimer) clearTimeout(activeFiltersTimer)
     activeFiltersTimer = setTimeout(() => {
@@ -666,10 +671,7 @@ watch(
       void pushLoraActiveFilters({
         activeFolder: filters.value.folder || null,
         recursiveSearch: filters.value.recursive !== false,
-        filters: {
-          ...(filters.value.search.trim() ? { search: filters.value.search.trim() } : {}),
-          ...(filters.value.baseModels.length ? { baseModel: [...filters.value.baseModels] } : {}),
-        },
+        filters: filtersToClassicShape(filters.value) as unknown as Record<string, unknown>,
       }).catch(() => {
         // Best-effort mirror; older backends without the route simply ignore.
       })
@@ -678,8 +680,102 @@ watch(
   { immediate: true },
 )
 
-const filterChips = computed(() => {
-  const chips: { key: string; label: string; clear: () => void }[] = []
+/* S3 model subtype quick switcher & group_by_model toggle */
+const modelTypesFacetQuery = useQuery({
+  queryKey: ['loras', 'model-types'],
+  queryFn: () => fetchLoraModelTypes(20),
+  staleTime: 120_000,
+})
+const subtypeQuickOptions = computed(() => {
+  const list = modelTypesFacetQuery.data.value || []
+  return list.map((item) => ({
+    value: item.type,
+    label:
+      item.type === 'lora'
+        ? 'LoRA'
+        : item.type === 'locon'
+          ? 'LyCORIS'
+          : item.type === 'dora'
+            ? 'DoRA'
+            : item.type,
+  }))
+})
+const modelTypeQuickLabel = computed(() => {
+  const selected = filters.value.modelTypes
+  if (!selected.length) return t('webui.library.allTypes', {}, 'All types')
+  if (selected.length === 1) {
+    return subtypeQuickOptions.value.find((o) => o.value === selected[0])?.label || selected[0]
+  }
+  return t('webui.library.nTypes', { count: selected.length }, `${selected.length} types`)
+})
+
+function toggleQuickModelType(type: string): void {
+  const cur = filters.value.modelTypes
+  const next = cur.includes(type) ? cur.filter((item) => item !== type) : [...cur, type]
+  writeStorage('loras_active_preset', '')
+  void update({ modelTypes: next }, { push: true })
+}
+
+async function toggleGroupByModel(): Promise<void> {
+  const next = !Boolean(ui.settings.group_by_model)
+  try {
+    await saveAppSettings({ group_by_model: next })
+    // Swap grouped/non-grouped sort memories like legacy PageControls.
+    const currentSort = String(filters.value.sort)
+    if (next) {
+      writePreferenceSafe('loras_sort', currentSort)
+      const groupedSaved = readStorage('loras_sort_grouped')
+      if (groupedSaved && groupedSaved !== currentSort) void setSort(groupedSaved as SortValue)
+    } else {
+      writeStorage('loras_sort_grouped', currentSort)
+      const normalSaved = readStorage('loras_sort')
+      if (normalSaved && normalSaved !== currentSort) void setSort(normalSaved as SortValue)
+    }
+    ui.settings.group_by_model = next
+    await queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.library.groupToggleFailed', {}, 'Could not update grouping setting'))
+  }
+}
+
+function writePreferenceSafe(key: string, value: string): void {
+  writeStorage(key, value)
+}
+
+function onOpenVersions(model: LoraModel): void {
+  const info = (model.civitai || {}) as { modelId?: unknown; model_id?: unknown }
+  const rawId = info.modelId ?? info.model_id
+  if (rawId === undefined || rawId === null || rawId === '') {
+    toast.info(t('webui.library.noCivitaiModelId', {}, 'This model has no CivitAI model ID.'))
+    return
+  }
+  void update(
+    {
+      vlmModelId: String(rawId),
+      vlmBaseModel: ui.settings.version_grouping === 'same_base' ? (model.base_model || '') : '',
+      vlmLabel: model.model_name || model.file_name || '',
+    },
+    { push: true },
+  )
+}
+
+interface FilterChipItem {
+  key: string
+  label: string
+  clear: () => void
+  tone?: 'include' | 'exclude'
+}
+
+const filterChips = computed<FilterChipItem[]>(() => {
+  const chips: FilterChipItem[] = []
+  if (filters.value.vlmModelId) {
+    chips.push({
+      key: 'vlm',
+      label: t('webui.library.allVersionsChip', { name: filters.value.vlmLabel || filters.value.vlmModelId }, `All versions: ${filters.value.vlmLabel || filters.value.vlmModelId}`),
+      clear: () => void update({ vlmModelId: '', vlmBaseModel: '', vlmLabel: '' }, { push: true }),
+      tone: 'include',
+    })
+  }
   if (filters.value.search.trim()) {
     chips.push({
       key: 'search',
@@ -691,7 +787,68 @@ const filterChips = computed(() => {
     chips.push({
       key: `base:${baseModel}`,
       label: `${t('webui.library.baseModelChip', {}, 'Base')}: ${baseModel}`,
-      clear: () => void setBaseModels(filters.value.baseModels.filter((item) => item !== baseModel)),
+      clear: () => {
+        writeStorage('loras_active_preset', '')
+        void setBaseModels(filters.value.baseModels.filter((item) => item !== baseModel))
+      },
+      tone: 'include',
+    })
+  }
+  for (const tag of filters.value.tagInclude) {
+    chips.push({
+      key: `tag+:${tag}`,
+      label: `+ ${tag === '__no_tags__' ? 'no tags' : tag}`,
+      clear: () => {
+        writeStorage('loras_active_preset', '')
+        void update({ tagInclude: filters.value.tagInclude.filter((t) => t !== tag) }, { push: true })
+      },
+      tone: 'include',
+    })
+  }
+  for (const tag of filters.value.tagExclude) {
+    chips.push({
+      key: `tag-:${tag}`,
+      label: `− ${tag}`,
+      clear: () => {
+        writeStorage('loras_active_preset', '')
+        void update({ tagExclude: filters.value.tagExclude.filter((t) => t !== tag) }, { push: true })
+      },
+      tone: 'exclude',
+    })
+  }
+  for (const type of filters.value.modelTypes) {
+    chips.push({
+      key: `type:${type}`,
+      label: `${t('webui.library.typeChip', {}, 'Type')}: ${type}`,
+      clear: () => void update({ modelTypes: filters.value.modelTypes.filter((t) => t !== type) }, { push: true }),
+    })
+  }
+  for (const tag of filters.value.autoTagInclude) {
+    chips.push({
+      key: `auto+:${tag}`,
+      label: `Auto + ${tag}`,
+      clear: () => void update({ autoTagInclude: filters.value.autoTagInclude.filter((t) => t !== tag) }, { push: true }),
+      tone: 'include',
+    })
+  }
+  for (const tag of filters.value.autoTagExclude) {
+    chips.push({
+      key: `auto-:${tag}`,
+      label: `Auto − ${tag}`,
+      clear: () => void update({ autoTagExclude: filters.value.autoTagExclude.filter((t) => t !== tag) }, { push: true }),
+      tone: 'exclude',
+    })
+  }
+  for (const [key, state] of Object.entries(filters.value.license || {})) {
+    chips.push({
+      key: `lic:${key}`,
+      label: `${state === 'exclude' ? '−' : '+'} License: ${key}`,
+      clear: () => {
+        const nextLicense = { ...filters.value.license }
+        delete nextLicense[key]
+        void update({ license: nextLicense }, { push: true })
+      },
+      tone: state === 'exclude' ? 'exclude' : 'include',
     })
   }
   if (filters.value.recursive === false) {
@@ -709,7 +866,8 @@ const hasNarrowingFilter = computed(
     Boolean(filters.value.search.trim()) ||
     filters.value.favoritesOnly ||
     filters.value.updatesOnly ||
-    filters.value.baseModels.length > 0 ||
+    activeFilterCount(filters.value) > 0 ||
+    Boolean(filters.value.vlmModelId) ||
     filters.value.recursive === false,
 )
 const countLabel = computed(() => {
@@ -722,14 +880,7 @@ const countLabel = computed(() => {
 })
 
 const narrowKey = computed(() =>
-  [
-    filters.value.folder,
-    filters.value.search,
-    filters.value.favoritesOnly,
-    filters.value.updatesOnly,
-    filters.value.sort,
-    searchOptionsKey(ui.searchOptions),
-  ].join('\u0000'),
+  [filterKey(filters.value), searchOptionsKey(ui.searchOptions)].join('\u0000'),
 )
 
 const breadcrumbs = computed(() => {
@@ -1722,8 +1873,14 @@ function onRetry(): void {
 }
 
 function clearFilters(): void {
+  writeStorage('loras_active_preset', '')
   void update(
-    { search: '', favoritesOnly: false, updatesOnly: false, baseModels: [], recursive: true },
+    {
+      search: '', favoritesOnly: false, updatesOnly: false,
+      baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
+      autoTagInclude: [], autoTagExclude: [], license: {},
+      vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
+    },
     { push: true },
   )
 }
@@ -1731,11 +1888,12 @@ function clearFilters(): void {
 
 <template>
   <div
-    class="library-shell relative flex min-h-0 flex-1 flex-col"
+    class="library-shell relative flex min-h-0 flex-1 flex-row"
     :data-density="ui.density"
+    :data-card-info="ui.settings.card_info_display || 'always'"
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
-    <div ref="scrollEl" class="min-h-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
+    <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
         <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -1866,6 +2024,16 @@ function clearFilters(): void {
                     <Copy :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                     {{ t('webui.library.copyViewLink', {}, 'Copy view link') }}
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    :aria-checked="Boolean(ui.settings.group_by_model)"
+                    data-testid="more-group-by-model"
+                    @select="toggleGroupByModel"
+                  >
+                    <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
+                    <span v-else class="size-[13px]" aria-hidden="true" />
+                    {{ t('webui.library.groupByModel', {}, 'Group by model') }}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator class="my-1 h-px bg-line" />
                   <DropdownMenuItem as-child>
                     <a
@@ -1934,6 +2102,32 @@ function clearFilters(): void {
           </div>
 
           <div v-if="!selection.bulkMode" class="flex flex-wrap items-center gap-1.5">
+            <DropdownMenuRoot v-if="subtypeQuickOptions.length > 1">
+              <DropdownMenuTrigger as-child>
+                <button
+                  type="button"
+                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover"
+                  data-testid="toolbar-model-type"
+                >
+                  <span>{{ modelTypeQuickLabel }}</span>
+                  <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[160px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]">
+                  <DropdownMenuItem
+                    v-for="option in subtypeQuickOptions"
+                    :key="option.value"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    :data-testid="`model-type-option-${option.value}`"
+                    @select.prevent="toggleQuickModelType(option.value)"
+                  >
+                    <span>{{ option.label }}</span>
+                    <Check v-if="filters.modelTypes.includes(option.value)" :size="13" class="text-accent" aria-hidden="true" />
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenuPortal>
+            </DropdownMenuRoot>
             <DropdownMenuRoot>
               <DropdownMenuTrigger as-child>
                 <button
@@ -2051,6 +2245,9 @@ function clearFilters(): void {
             v-for="chip in filterChips"
             :key="chip.key"
             class="flex h-7 max-w-full items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
+            :class="chip.tone === 'exclude' ? 'border-danger/40 bg-danger/10 text-danger' : chip.tone === 'include' ? 'border-accent-border bg-accent-soft text-ink-strong' : ''"
+            :data-chip-key="chip.key"
+            data-testid="active-filter-chip"
           >
             <span class="truncate">{{ chip.label }}</span>
             <button
@@ -2191,6 +2388,8 @@ function clearFilters(): void {
               :selected="selection.isSelected(model.file_path)"
               :favorite-pending="pendingFavorites.has(model.file_path)"
               :eager="index < 10"
+              :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
+              @open-versions="onOpenVersions"
               @activate="onActivate"
               @toggle-favorite="onToggleFavorite"
               @open-source="onOpenSource"
@@ -2230,6 +2429,10 @@ function clearFilters(): void {
           </div>
         </template>
       </div>
+    </div>
+
+    <div v-if="ui.filterPanelOpen" class="flex flex-none max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-[86] max-lg:shadow-2xl">
+      <FilterInspector @close="ui.filterPanelOpen = false" />
     </div>
 
     <!-- Marquee selection rectangle -->
@@ -2479,5 +2682,14 @@ function clearFilters(): void {
   .action-kbd {
     display: none;
   }
+}
+
+.library-shell[data-card-info='hover'] :deep(.lm-card-meta) {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.library-shell[data-card-info='hover'] :deep(.group:hover .lm-card-meta),
+.library-shell[data-card-info='hover'] :deep(.group:focus-within .lm-card-meta) {
+  opacity: 1;
 }
 </style>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, Copy, Eye, EyeOff, Globe, Pencil, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCivitaiTarget, getDisplayName, getModelMeta, getSubtypeBadge } from '@/lib/model'
+import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
@@ -34,6 +35,7 @@ const props = withDefaults(
     selected?: boolean
     favoritePending?: boolean
     eager?: boolean
+    groupByModel?: boolean
     showSubtype?: boolean
     showFavorite?: boolean
   }>(),
@@ -42,6 +44,7 @@ const props = withDefaults(
     selected: false,
     favoritePending: false,
     eager: false,
+    groupByModel: undefined,
     showSubtype: true,
     showFavorite: true,
   },
@@ -56,6 +59,7 @@ const emit = defineEmits<{
   'send-to-workflow': [model: LoraModel, modifiers: ModelCardModifiers]
   'edit-quant': [model: LoraModel, pos: { x: number; y: number }]
   'drop-preview': [model: LoraModel, file: File]
+  'open-versions': [model: LoraModel]
 }>()
 
 /* ---------------------------------------------------------------------------
@@ -318,6 +322,162 @@ function onCoverDrop(event: DragEvent): void {
   const file = event.dataTransfer?.files?.[0]
   if (file) emit('drop-preview', props.model, file)
 }
+
+/* Grouped view: clickable "N versions" link opens View Local Versions (VLM). */
+const groupedMode = computed(() =>
+  props.groupByModel !== undefined ? props.groupByModel : Boolean(props.settings?.group_by_model),
+)
+const showVersionsLink = computed(
+  () => groupedMode.value && Number(props.model.version_count || 0) > 1,
+)
+const versionsLinkLabel = computed(() => {
+  const count = Number(props.model.version_count || 0)
+  return t('webui.card.versionsCount', { count }, `${count} versions`)
+})
+
+function onVersionsClick(event: MouseEvent): void {
+  event.stopPropagation()
+  emit('open-versions', props.model)
+}
+
+/* Hover preview cycling (card_preview_cycle setting): local examples preferred. */
+const framesCache = new Map<string, Promise<string[]>>()
+
+function loadCycleFrames(model: LoraModel, settings: AppSettings): Promise<string[]> {
+  const key = model.file_path
+  const cached = framesCache.get(key)
+  if (cached) return cached
+  const promise = (async () => {
+    const localFiles = model.sha256
+      ? await fetchExampleImageFiles(model.sha256).catch(() => [])
+      : []
+    const imageLocals = localFiles.filter((f) => f && !f.is_video && typeof f.path === 'string' && f.path)
+    const localUrls = imageLocals.map((f) => runtime.mediaUrl(f.path))
+    const localNames = imageLocals.map((f) => f.name || '')
+
+    let civitai = model.civitai || {}
+    // List cache entries are lightweight and omit civitai.images — fetch full
+    // CivitAI metadata on hover intent when needed (classic CardPreviewCycler).
+    if (!Array.isArray(civitai.images) || civitai.images.length === 0) {
+      const full = await fetchLoraMetadata(model.file_path).catch(() => null)
+      if (full && full.metadata && typeof full.metadata === 'object') {
+        civitai = full.metadata as typeof civitai
+      }
+    }
+    const regular = Array.isArray(civitai.images) ? civitai.images : []
+    const custom = Array.isArray(civitai.customImages) ? civitai.customImages : []
+    const remoteUrls: string[] = []
+    const pushRemote = (im: (typeof regular)[number], skip: boolean) => {
+      if (skip || !im) return
+      if (String(im.type || '').toLowerCase() === 'video') return
+      if (typeof im.url !== 'string' || !im.url) return
+      if (settings.show_only_sfw && Number(im.nsfwLevel || 0) >= 4) return
+      remoteUrls.push(im.url)
+    }
+    regular.forEach((im, index) => {
+      const hasLocal = localNames.some((name) => new RegExp(`^image_${index}\\.`).test(name))
+      pushRemote(im, hasLocal)
+    })
+    for (const im of custom) {
+      const id = im && typeof im.id === 'string' ? im.id : ''
+      const hasLocal = id ? localNames.some((name) => name.startsWith(`custom_${id}`)) : false
+      pushRemote(im, hasLocal)
+    }
+    return [...new Set([...localUrls, ...remoteUrls])]
+  })()
+  framesCache.set(key, promise)
+  return promise
+}
+
+const cycleActive = ref(false)
+const cycleSrc = ref('')
+let cycleFrames: string[] = []
+let cycleIdx = 0
+let intentTimer: ReturnType<typeof setTimeout> | null = null
+let startTimer: ReturnType<typeof setTimeout> | null = null
+let nextTimer: ReturnType<typeof setTimeout> | null = null
+let cycleToken = 0
+
+function clearCycleTimers(): void {
+  if (intentTimer) clearTimeout(intentTimer)
+  if (startTimer) clearTimeout(startTimer)
+  if (nextTimer) clearTimeout(nextTimer)
+  intentTimer = null
+  startTimer = null
+  nextTimer = null
+}
+
+function stopCycle(): void {
+  cycleToken += 1
+  clearCycleTimers()
+  cycleActive.value = false
+}
+
+function cycleIntervalMs(): number {
+  const raw = Number(props.settings?.card_preview_cycle_interval)
+  const seconds = Number.isFinite(raw) && raw > 0 ? raw : 2
+  return Math.min(3, Math.max(0.5, seconds)) * 1000
+}
+
+function stepCycleImage(token: number): void {
+  if (token !== cycleToken || cycleFrames.length < 2) return
+  cycleIdx = (cycleIdx + 1) % cycleFrames.length
+  const nextSrc = cycleFrames[cycleIdx]
+  if (nextSrc) {
+    cycleSrc.value = nextSrc
+    cycleActive.value = true
+  }
+  nextTimer = setTimeout(() => stepCycleImage(token), cycleIntervalMs())
+}
+
+function prefersReducedMotion(): boolean {
+  return Boolean(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+}
+
+function onCoverCycleMouseEnter(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, [data-card-control]')) return
+  if (
+    props.bulkMode ||
+    props.settings?.card_preview_cycle === false ||
+    blurActive.value ||
+    showVideo.value ||
+    usingFallback.value ||
+    prefersReducedMotion()
+  ) {
+    return
+  }
+  clearCycleTimers()
+  const token = ++cycleToken
+  intentTimer = setTimeout(() => {
+    void loadCycleFrames(props.model, props.settings).then((frames) => {
+      if (token !== cycleToken) return
+      cycleFrames = frames.filter((u) => u && u !== imageSrc.value)
+      if (cycleFrames.length < 2) return
+      cycleIdx = 0
+      startTimer = setTimeout(() => {
+        if (token !== cycleToken) return
+        const first = cycleFrames[0]
+        if (first) {
+          cycleSrc.value = first
+          cycleActive.value = true
+        }
+        nextTimer = setTimeout(() => stepCycleImage(token), cycleIntervalMs())
+      }, 600)
+    })
+  }, 200)
+}
+
+function onCoverCycleMouseOver(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, [data-card-control]')) stopCycle()
+}
+
+onBeforeUnmount(stopCycle)
 </script>
 
 <template>
@@ -347,6 +507,9 @@ function onCoverDrop(event: DragEvent): void {
       @dragover="onCoverDragOver"
       @dragleave="onCoverDragLeave"
       @drop="onCoverDrop"
+      @mouseenter="onCoverCycleMouseEnter"
+      @mouseover="onCoverCycleMouseOver"
+      @mouseleave="stopCycle"
     >
       <video
         v-if="showVideo"
@@ -380,6 +543,18 @@ function onCoverDrop(event: DragEvent): void {
         draggable="false"
         data-testid="card-image"
         @error="onPreviewError"
+      />
+
+      <!-- Hover preview cycle crossfade layer (below scrim & title) -->
+      <img
+        v-if="cycleSrc"
+        class="lm-card-media pointer-events-none transition-opacity duration-300"
+        :class="{ 'opacity-0': !cycleActive }"
+        :src="cycleSrc"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+        data-testid="card-cycle-image"
       />
 
       <!-- short bottom fade + title shadow keep the overlay readable without
@@ -595,6 +770,15 @@ function onCoverDrop(event: DragEvent): void {
     <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
       <div class="flex min-w-0 items-center gap-1.5">
         <button
+          v-if="showVersionsLink"
+          type="button"
+          class="min-w-0 truncate font-mono lm-t-card-meta font-semibold leading-none text-accent underline-offset-2 hover:underline"
+          :title="versionsLinkLabel"
+          data-testid="card-versions-link"
+          @click="onVersionsClick"
+        >{{ versionsLinkLabel }}</button>
+        <template v-else>
+        <button
           v-if="model.quantization"
           type="button"
           class="shrink-0 rounded border border-accent-border bg-accent-soft px-1 py-px font-mono lm-t-micro font-semibold leading-none text-accent transition-colors hover:border-accent"
@@ -608,6 +792,7 @@ function onCoverDrop(event: DragEvent): void {
           :title="metaText"
           data-testid="card-meta"
         >{{ metaText }}</span>
+        </template>
       </div>
       <button
         v-if="!bulkMode && showFavorite && isFavorite"

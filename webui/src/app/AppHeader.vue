@@ -20,6 +20,7 @@ import {
   Sun,
   Workflow,
   X,
+  Filter,
 } from '@lucide/vue'
 import {
   DropdownMenuContent,
@@ -38,11 +39,13 @@ import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
 import type { ThemeMode } from '@/runtime/theme'
-import { buildLibraryQuery, firstQueryString } from '@/features/library/libraryQuery'
+import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
+import { activeFilterCount } from '@/features/library/filterState'
 
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
+const headerFilterCount = computed(() => (isLibrary.value ? activeFilterCount(readLibraryFilters(route.query)) : 0))
 
 interface NavItem {
   key: string
@@ -330,6 +333,26 @@ function legacyTitle(label: string, fallback: string): string {
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>
+        <button
+          v-if="isLibrary"
+          type="button"
+          class="relative grid size-[28px] flex-none place-items-center rounded-md border transition-colors hover:bg-hover hover:text-ink"
+          :class="ui.filterPanelOpen || headerFilterCount > 0 ? 'border-accent-border bg-accent-soft text-accent' : 'border-transparent text-subtle'"
+          :aria-label="t('header.filters.title', {}, 'Filters')"
+          :title="t('header.filters.title', {}, 'Filters')"
+          aria-haspopup="true"
+          :aria-expanded="ui.filterPanelOpen ? 'true' : 'false'"
+          data-testid="header-filter-toggle"
+          @click="ui.filterPanelOpen = !ui.filterPanelOpen"
+        >
+          <Filter :size="14" :stroke-width="1.8" aria-hidden="true" />
+          <span
+            v-if="headerFilterCount > 0"
+            class="absolute -right-1.5 -top-1.5 grid min-w-[15px] place-items-center rounded-full border-2 border-surface bg-accent px-0.5 font-mono text-[8px] font-semibold leading-none text-accent-ink"
+            style="height: 15px;"
+            data-testid="header-filter-count"
+          >{{ headerFilterCount }}</span>
+        </button>
       </div>
 
       <div class="flex items-center gap-0.5">

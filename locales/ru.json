@@ -3705,7 +3705,22 @@
             "moveTitleOne": "[TODO: Translate] Move to folder",
             "moveTreeRoot": "[TODO: Translate] Root (no subfolder)",
             "moveUseDefault": "[TODO: Translate] Use default path",
-            "moveUseDefaultHint": "[TODO: Translate] Ignore subfolder and move to model root"
+            "moveUseDefaultHint": "[TODO: Translate] Ignore subfolder and move to model root",
+            "allTypes": "[TODO: Translate] All types",
+            "allVersionsChip": "[TODO: Translate] All versions: {name}",
+            "baseModelSubtitle": "[TODO: Translate] Apply to {count} selected model(s)",
+            "bulkTagsReplaceWarning": "[TODO: Translate] Replaces all existing tags on {count} selected models",
+            "confirmBulkCount": "[TODO: Translate] {count} models will be deleted",
+            "confirmBulkDeleteAccept": "[TODO: Translate] Delete {count} models",
+            "confirmBulkDeleteTitle": "[TODO: Translate] Delete {count} LoRAs?",
+            "confirmSizeFreed": "[TODO: Translate] Frees {size}",
+            "groupByModel": "[TODO: Translate] Group by model",
+            "groupToggleFailed": "[TODO: Translate] Could not update grouping setting",
+            "moveSubmitMany": "[TODO: Translate] Move {count} items",
+            "moveTitleMany": "[TODO: Translate] Move {count} LoRAs to folder",
+            "nTypes": "[TODO: Translate] {count} types",
+            "noCivitaiModelId": "[TODO: Translate] This model has no CivitAI model ID.",
+            "typeChip": "[TODO: Translate] Type"
         },
         "bulk": {
             "toolbar": "[TODO: Translate] Bulk actions",
@@ -3741,7 +3756,16 @@
             "doneSummary": "[TODO: Translate] {count} models updated",
             "unfavoriteDone": "[TODO: Translate] {count} selected model(s) removed from favorites.",
             "updatesChecked": "[TODO: Translate] Update check finished: {count} update(s) found",
-            "deleteCount": "[TODO: Translate] Delete {count} models…"
+            "deleteCount": "[TODO: Translate] Delete {count} models…",
+            "autoOrganize": "[TODO: Translate] Auto-organize…",
+            "checkUpdates": "[TODO: Translate] Check updates for selected",
+            "clearSelection": "[TODO: Translate] Clear selection",
+            "copyAllSyntax": "[TODO: Translate] Copy all syntax",
+            "downloadExamples": "[TODO: Translate] Download missing examples",
+            "resumeRefresh": "[TODO: Translate] Resume metadata refresh",
+            "setBaseModel": "[TODO: Translate] Set base model…",
+            "setRating": "[TODO: Translate] Set content rating…",
+            "skipRefresh": "[TODO: Translate] Skip metadata refresh"
         },
         "card": {
             "previewAlt": "[TODO: Translate] {name} preview",
@@ -3753,7 +3777,8 @@
             "editQuantization": "[TODO: Translate] Edit precision / quantization",
             "quantSaved": "[TODO: Translate] Precision updated",
             "reblur": "[TODO: Translate] Hide sensitive content again",
-            "sendHint": "[TODO: Translate] Send to ComfyUI (Click: Append, Shift+Click: Replace)"
+            "sendHint": "[TODO: Translate] Send to ComfyUI (Click: Append, Shift+Click: Replace)",
+            "versionsCount": "[TODO: Translate] {count} versions"
         },
         "menu": {
             "title": "[TODO: Translate] Model actions",

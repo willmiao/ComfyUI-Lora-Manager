@@ -1,13 +1,13 @@
 {
-  "_PopoverContentImpl-BMSkE_nb.js": {
-    "file": "assets/PopoverContentImpl-BMSkE_nb.js",
+  "_PopoverContentImpl-C2P_1MRK.js": {
+    "file": "assets/PopoverContentImpl-C2P_1MRK.js",
     "name": "PopoverContentImpl",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-CR4nodBL.js",
+    "file": "assets/index-C2vyQGyy.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -17,7 +17,7 @@
       "src/features/detail/ModelDetailSheet.vue"
     ],
     "css": [
-      "assets/index-BTiAbWQw.css"
+      "assets/index-CQUOQFoI.css"
     ],
     "assets": [
       "assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2",
@@ -83,27 +83,27 @@
     "src": "node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-vietnamese-wght-normal.woff2"
   },
   "node_modules/reka-ui/dist/PopoverContentModal.js": {
-    "file": "assets/PopoverContentModal-Dl-7l9Ev.js",
+    "file": "assets/PopoverContentModal-CeNfiTl5.js",
     "name": "PopoverContentModal",
     "src": "node_modules/reka-ui/dist/PopoverContentModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-BMSkE_nb.js"
+      "_PopoverContentImpl-C2P_1MRK.js"
     ]
   },
   "node_modules/reka-ui/dist/PopoverContentNonModal.js": {
-    "file": "assets/PopoverContentNonModal-BcOZosHg.js",
+    "file": "assets/PopoverContentNonModal-BghE4D7H.js",
     "name": "PopoverContentNonModal",
     "src": "node_modules/reka-ui/dist/PopoverContentNonModal.js",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_PopoverContentImpl-BMSkE_nb.js"
+      "_PopoverContentImpl-C2P_1MRK.js"
     ]
   },
   "src/features/detail/ModelDetailSheet.vue": {
-    "file": "assets/ModelDetailSheet-BLxp1V9n.js",
+    "file": "assets/ModelDetailSheet-CKdLgyqm.js",
     "name": "ModelDetailSheet",
     "src": "src/features/detail/ModelDetailSheet.vue",
     "isDynamicEntry": true,

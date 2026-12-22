@@ -29,6 +29,16 @@ describe('readLibraryFilters', () => {
       updatesOnly: true,
       recursive: true,
       baseModels: [],
+      modelTypes: [],
+      tagInclude: [],
+      tagExclude: [],
+      tagLogic: 'any' as const,
+      autoTagInclude: [],
+      autoTagExclude: [],
+      license: {},
+      vlmModelId: '',
+      vlmBaseModel: '',
+      vlmLabel: '',
     })
   })
 
@@ -41,6 +51,16 @@ describe('readLibraryFilters', () => {
       updatesOnly: false,
       recursive: true,
       baseModels: [],
+      modelTypes: [],
+      tagInclude: [],
+      tagExclude: [],
+      tagLogic: 'any' as const,
+      autoTagInclude: [],
+      autoTagExclude: [],
+      license: {},
+      vlmModelId: '',
+      vlmBaseModel: '',
+      vlmLabel: '',
     })
   })
 

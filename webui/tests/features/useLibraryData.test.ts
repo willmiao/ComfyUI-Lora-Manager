@@ -11,6 +11,16 @@ const filters: LibraryFilters = {
   updatesOnly: false,
   recursive: true,
   baseModels: [],
+  modelTypes: [],
+  tagInclude: [],
+  tagExclude: [],
+  tagLogic: 'any',
+  autoTagInclude: [],
+  autoTagExclude: [],
+  license: {},
+  vlmModelId: '',
+  vlmBaseModel: '',
+  vlmLabel: '',
 }
 
 const searchOptions = {

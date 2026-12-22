@@ -3,6 +3,8 @@ import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from '
 import type { SortValue } from '@/api/types'
 import { DEFAULT_SORT, normalizeSort } from '@/api/lora'
 import { readBooleanPreference, readPreference, writePreference } from '@/runtime/storage'
+import { readStorage, writeStorage } from '@/runtime/theme'
+import { classicShapeToFilterPatch, filtersToClassicShape, parseLicenseParam, serializeLicenseMap, type TriState } from './filterState'
 import { STORAGE_KEYS } from '@/lib/storageKeys'
 
 export interface LibraryFilters {
@@ -13,9 +15,24 @@ export interface LibraryFilters {
   updatesOnly: boolean
   recursive: boolean
   baseModels: string[]
+  modelTypes: string[]
+  tagInclude: string[]
+  tagExclude: string[]
+  tagLogic: 'any' | 'all'
+  autoTagInclude: string[]
+  autoTagExclude: string[]
+  license: Record<string, TriState>
+  /** View Local Versions (VLM) mode: CivitAI modelId to list all local versions of. */
+  vlmModelId: string
+  vlmBaseModel: string
+  vlmLabel: string
 }
 
-export const LIBRARY_STATE_KEYS = ['folder', 'q', 'sort', 'fav', 'updates', 'rec', 'base_model'] as const
+export const LIBRARY_STATE_KEYS = [
+  'folder', 'q', 'sort', 'fav', 'updates', 'rec', 'base_model',
+  'model_type', 'tag_include', 'tag_exclude', 'tag_logic',
+  'auto_tag_include', 'auto_tag_exclude', 'lic', 'vlm', 'vlm_base', 'vlm_name',
+] as const
 
 export function firstQueryString(value: unknown): string {
   if (Array.isArray(value)) return typeof value[0] === 'string' ? value[0] : ''
@@ -44,6 +61,16 @@ export function readLibraryFilters(query: LocationQuery | Record<string, unknown
     updatesOnly: firstQueryString(q.updates) === '1' || firstQueryString(q.updates) === 'true',
     recursive: !(recRaw === '0' || recRaw === 'false'),
     baseModels: queryStringArray(q.base_model),
+    modelTypes: queryStringArray(q.model_type),
+    tagInclude: queryStringArray(q.tag_include),
+    tagExclude: queryStringArray(q.tag_exclude),
+    tagLogic: firstQueryString(q.tag_logic) === 'all' ? 'all' : 'any',
+    autoTagInclude: queryStringArray(q.auto_tag_include),
+    autoTagExclude: queryStringArray(q.auto_tag_exclude),
+    license: parseLicenseParam(queryStringArray(q.lic)),
+    vlmModelId: firstQueryString(q.vlm).trim(),
+    vlmBaseModel: firstQueryString(q.vlm_base).trim(),
+    vlmLabel: firstQueryString(q.vlm_name).trim(),
   }
 }
 
@@ -73,8 +100,21 @@ export function buildLibraryQuery(
   if (merged.favoritesOnly) next.fav = '1'
   if (merged.updatesOnly) next.updates = '1'
   if (merged.recursive === false) next.rec = '0'
-  if (merged.baseModels.length) {
-    next.base_model = merged.baseModels.length === 1 ? merged.baseModels[0] : [...merged.baseModels]
+  const setArr = (key: string, arr: string[]) => {
+    if (arr.length) next[key] = arr.length === 1 ? arr[0] : [...arr]
+  }
+  setArr('base_model', merged.baseModels)
+  setArr('model_type', merged.modelTypes)
+  setArr('tag_include', merged.tagInclude)
+  setArr('tag_exclude', merged.tagExclude)
+  if (merged.tagLogic === 'all') next.tag_logic = 'all'
+  setArr('auto_tag_include', merged.autoTagInclude)
+  setArr('auto_tag_exclude', merged.autoTagExclude)
+  setArr('lic', serializeLicenseMap(merged.license))
+  if (merged.vlmModelId) {
+    next.vlm = merged.vlmModelId
+    if (merged.vlmBaseModel) next.vlm_base = merged.vlmBaseModel
+    if (merged.vlmLabel) next.vlm_name = merged.vlmLabel
   }
   return next
 }
@@ -89,7 +129,21 @@ export function createInitialLibraryQuery(query: LocationQuery | Record<string, 
   const savedFolder = readPreference(STORAGE_KEYS.loraFolder, '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
   const savedSort = normalizeSort(readPreference(STORAGE_KEYS.loraSort, DEFAULT_SORT))
   const recursive = readBooleanPreference(STORAGE_KEYS.loraRecursive, true)
-  return buildLibraryQuery(query, { folder: savedFolder, sort: savedSort, recursive })
+  let savedFilterPatch: Partial<LibraryFilters> = {}
+  const rawFilters = readStorage('loras_filters')
+  if (rawFilters) {
+    try {
+      savedFilterPatch = classicShapeToFilterPatch(JSON.parse(rawFilters))
+    } catch {
+      savedFilterPatch = {}
+    }
+  }
+  return buildLibraryQuery(query, { folder: savedFolder, sort: savedSort, recursive, ...savedFilterPatch })
+}
+
+export function persistClassicFilters(filters: LibraryFilters): void {
+  const snapshot = filtersToClassicShape(filters) as unknown as Record<string, unknown>
+  writeStorage('loras_filters', JSON.stringify(snapshot))
 }
 
 export function filterKey(filters: LibraryFilters): string {
@@ -101,6 +155,15 @@ export function filterKey(filters: LibraryFilters): string {
     filters.updatesOnly,
     filters.recursive !== false,
     filters.baseModels || [],
+    filters.modelTypes || [],
+    filters.tagInclude || [],
+    filters.tagExclude || [],
+    filters.tagLogic || 'any',
+    filters.autoTagInclude || [],
+    filters.autoTagExclude || [],
+    serializeLicenseMap(filters.license || {}),
+    filters.vlmModelId || '',
+    filters.vlmBaseModel || '',
   ])
 }
 
@@ -119,6 +182,7 @@ export function useLibraryRouteState() {
     if (patch.recursive !== undefined) {
       writePreference(STORAGE_KEYS.loraRecursive, String(patch.recursive))
     }
+    persistClassicFilters({ ...readLibraryFilters(route.query), ...patch })
     const query = buildLibraryQuery(route.query, patch)
     const location = { path: route.path, query, hash: route.hash }
     // Folder/sort/filter selections are meaningful navigable states, so they
@@ -161,8 +225,13 @@ export function useLibraryRouteState() {
   }
 
   function resetFilters() {
+    writeStorage('loras_active_preset', '')
     return update(
-      { search: '', favoritesOnly: false, updatesOnly: false, folder: '', sort: DEFAULT_SORT, baseModels: [] },
+      {
+        search: '', favoritesOnly: false, updatesOnly: false, folder: '', sort: DEFAULT_SORT,
+        baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
+        autoTagInclude: [], autoTagExclude: [], license: {}, vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
+      },
       { push: true },
     )
   }

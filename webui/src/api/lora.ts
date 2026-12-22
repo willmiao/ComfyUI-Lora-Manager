@@ -98,7 +98,7 @@ export function buildLoraListQuery(params: LoraListParams): URLSearchParams {
   appendAll('model_type', params.model_type)
   appendAll('tag_include', params.tag_include)
   appendAll('tag_exclude', params.tag_exclude)
-  if (params.tag_include?.length && params.tag_logic) query.set('tag_logic', params.tag_logic)
+  if (params.tag_logic) query.set('tag_logic', params.tag_logic)
   appendAll('auto_tag_include', params.auto_tag_include)
   appendAll('auto_tag_exclude', params.auto_tag_exclude)
   appendAll('license_permission', params.license_permission)
@@ -700,4 +700,49 @@ export async function startExampleImagesDownload(
     await client.post<Record<string, unknown>>('/api/lm/download-example-images', { body }),
     'Could not start example images download',
   )
+}
+
+export interface TagFacetOption {
+  tag: string
+  count?: number
+}
+
+export async function fetchLoraTopTags(
+  limit = 20,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<TagFacetOption[]> {
+  const data = await client.get<{ tags?: TagFacetOption[] }>(`${LIFECYCLE_ENDPOINTS.roots.replace('/roots', '/top-tags')}`, {
+    query: new URLSearchParams({ limit: String(limit) }),
+    signal,
+  })
+  return Array.isArray(data?.tags) ? data.tags.filter((t) => t && typeof t.tag === 'string') : []
+}
+
+export async function searchLoraTags(
+  queryText: string,
+  limit = 20,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<TagFacetOption[]> {
+  const data = await client.get<{ tags?: TagFacetOption[] }>('/api/lm/loras/search-tags', {
+    query: new URLSearchParams({ q: queryText, limit: String(limit) }),
+    signal,
+  })
+  return Array.isArray(data?.tags) ? data.tags.filter((t) => t && typeof t.tag === 'string') : []
+}
+
+export interface ModelTypeFacetOption {
+  type: string
+  count?: number
+}
+
+export async function fetchLoraModelTypes(
+  limit = 20,
+  client: HttpClient = defaultHttp,
+): Promise<ModelTypeFacetOption[]> {
+  const data = await client.get<{ model_types?: ModelTypeFacetOption[] }>('/api/lm/loras/model-types', {
+    query: new URLSearchParams({ limit: String(limit) }),
+  })
+  return Array.isArray(data?.model_types) ? data.model_types.filter((t) => t && typeof t.type === 'string') : []
 }
