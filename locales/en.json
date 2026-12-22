@@ -3737,7 +3737,30 @@
       "nTypes": "{count} types",
       "noCivitaiModelId": "This model has no CivitAI model ID.",
       "typeChip": "Type",
-      "openSettings": "Open Settings"
+      "openSettings": "Open Settings",
+      "autoOrganize": {
+        "scopeAll": "All library models",
+        "scopeSelected": "{count} selected model(s)",
+        "summary": "{moved} of {total} would move · {skipped} skipped",
+        "summaryConflicts": " · {count} conflict(s)",
+        "taskTitle": "Auto-organize library",
+        "taskMoving": "Moving files on disk…",
+        "taskDone": "Done",
+        "toastSuccess": "Auto-organize complete",
+        "applyFailed": "{count} moves failed",
+        "title": "Auto-organize",
+        "explainer": "Dry run previews moves computed from base_model and folder rules without touching files on disk.",
+        "exclusionsLabel": "Exclusions",
+        "exclusionsPlaceholder": "Optional exclusion patterns, comma-separated",
+        "emptyPlan": "Everything matching scope is already organized.",
+        "truncated": "Showing first 200 of {total} moves",
+        "confirmWarning": "This will move {count} files on disk and update metadata paths. Confirm to apply.",
+        "previewing": "Computing preview…",
+        "previewAction": "Preview (dry run)",
+        "applyAction": "Apply moves",
+        "applying": "Moving…",
+        "confirmApply": "Confirm move"
+      }
     },
     "bulk": {
       "toolbar": "Bulk actions",
@@ -3817,7 +3840,8 @@
       "setContentRating": "Set content rating…",
       "deleteModel": "Delete model…",
       "excludeModel": "Exclude model",
-      "moveToFolder": "Move to folder…"
+      "moveToFolder": "Move to folder…",
+      "findDuplicates": "Find duplicates (classic)"
     },
     "detail": {
       "add": "Add",
@@ -4069,7 +4093,32 @@
       "relinkWarning": "Overwrites CivitAI metadata and may change hash",
       "linkUrlCivitaiLabel": "Model page URL",
       "linkUrlSourceLabel": "Source URL",
-      "linkSupportedProviders": "Supported providers"
+      "linkSupportedProviders": "Supported providers",
+      "versions": {
+        "ignoreModelFailed": "Could not update model ignore setting",
+        "ignoreVersionFailed": "Could not update version ignore setting",
+        "deletedStaged": "Local file deleted — staged for 20s undo",
+        "restored": "Restored local file",
+        "undoFailed": "Could not undo delete",
+        "noModelId": "This model has no CivitAI model ID for version tracking.",
+        "filterLabel": "Version filter",
+        "sameBase": "Same base",
+        "all": "All",
+        "viewLocalTooltip": "Filter library to local versions of this model",
+        "viewLocal": "View local versions",
+        "ignoredModel": "Ignored model",
+        "ignoreModel": "Ignore model",
+        "refreshTooltip": "Refresh versions from CivitAI",
+        "refresh": "Refresh",
+        "loading": "Loading versions…",
+        "retry": "Retry",
+        "empty": "No versions match this filter.",
+        "current": "Current",
+        "onsiteOnly": "Generation on Civitai only",
+        "deleteLocal": "Delete local file",
+        "unignoreVersion": "Unignore version",
+        "ignoreVersion": "Ignore version"
+      }
     },
     "common": {
       "cancel": "Cancel",
@@ -4184,6 +4233,34 @@
         "buyOrUnlock": "Buy or unlock on CivitAI",
         "retryFailed": "Retry failed ({count})"
       }
+    },
+    "excluded": {
+      "restore": "Restore to library",
+      "restoredToast": "Model restored to library",
+      "menuItem": "Excluded models",
+      "bannerTitle": "Excluded models",
+      "hiddenCountLabel": "models hidden from the library",
+      "back": "Back to library",
+      "empty": "No excluded models."
+    },
+    "updates": {
+      "showUpdates": "Show updates",
+      "checkAll": "Check updates for all",
+      "confirmTitle": "Check updates for all models?",
+      "confirmBody": "Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
+      "confirmAccept": "Check updates"
+    },
+    "autoOrganize": {
+      "title": "Auto-organize…"
+    },
+    "folder": {
+      "created": "Folder created",
+      "renamed": "Folder renamed",
+      "newRootFolder": "New folder",
+      "renameTitle": "Rename folder",
+      "newTitle": "New folder",
+      "namePlaceholder": "Folder name",
+      "createBtn": "Create"
     }
   }
 }

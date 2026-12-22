@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import {
+ computed } from 'vue'
 import {
   Copy,
   ExternalLink,
@@ -18,6 +19,7 @@ import {
   Shield,
   Star,
   Trash2,
+  Link2,
 } from '@lucide/vue'
 import type { LoraModel } from '@/api/types'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -60,6 +62,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   gauge: Gauge,
   trash: Trash2,
   eyeOff: EyeOff,
+  link: Link2,
 }
 
 function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {

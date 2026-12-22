@@ -7,6 +7,26 @@ import { ModelDuplicatesManager } from './components/ModelDuplicatesManager.js';
 import { initActiveFiltersSync } from './utils/activeFiltersSync.js';
 import { applyTemporaryModelLaunch } from './utils/temporaryModelLaunch.js';
 
+// Capture the deep-link open intent at module evaluation before URL normalization.
+const INITIAL_OPEN_PARAM = new URLSearchParams(window.location.search).get('open');
+
+async function openRequestedDuplicatesIfAny() {
+    if (INITIAL_OPEN_PARAM !== 'duplicates') return;
+    try {
+        if (window.modelDuplicatesManager?.findDuplicates) {
+            await window.modelDuplicatesManager.findDuplicates();
+        } else {
+            document.getElementById('findDuplicatesBtn')?.click();
+        }
+    } finally {
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('open');
+            history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        } catch (_) { /* ignore history rewrite failures */ }
+    }
+}
+
 export async function openLinkedLoraModel() {
     const params = new URLSearchParams(window.location.hash.slice(1));
     const filePath = params.get('model');
@@ -56,6 +76,7 @@ export class LoraPageManager {
         
         // Expose duplicates manager
         window.modelDuplicatesManager = this.duplicatesManager;
+        window.loraPageManager = this;
     }
     
     async initialize() {
@@ -79,6 +100,7 @@ export async function initializeLoraPage() {
     const loraPage = new LoraPageManager();
     await loraPage.initialize();
     await openLinkedLoraModel();
+    await openRequestedDuplicatesIfAny();
 
     return loraPage;
 }

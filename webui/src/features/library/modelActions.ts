@@ -14,6 +14,9 @@ export type CardMenuActionId =
   | 'refresh-metadata'
   | 'edit-precision'
   | 'move-model'
+  | 'link-model'
+  | 'link-civitai'
+  | 'link-source'
   | 'exclude'
   | 'restore'
   | 'delete'
@@ -41,6 +44,7 @@ export type CardMenuIcon =
   | 'gauge'
   | 'trash'
   | 'eyeOff'
+  | 'link'
 
 export interface CardMenuItem {
   id: string
@@ -186,6 +190,18 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     }),
   )
 
+  items.push({
+    id: 'link-model',
+    group: 3,
+    labelKey: 'webui.menu.linkModel',
+    fallback: 'Link model',
+    icon: 'link',
+    testid: 'card-menu-link-model',
+    children: [
+      leaf({ id: 'link-civitai', group: 0, labelKey: 'webui.menu.linkCivitai', fallback: 'Relink to CivitAI…' }),
+      leaf({ id: 'link-source', group: 0, labelKey: 'webui.menu.linkSourceUrl', fallback: 'Link model source URL…' }),
+    ],
+  })
   items.push({
     id: 'move-model',
     group: 3,

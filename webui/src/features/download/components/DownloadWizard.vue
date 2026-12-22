@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
 import {
   fetchCivitaiVersionById,
@@ -261,8 +261,31 @@ function handleUrlsNext(): void {
     selectedExternalFilename: '',
   }))
   step.value = 'review'
-  void loadReviewItems()
+  const pendingAdvance = downloadWizardState.autoAdvance
+  void loadReviewItems().then(() => {
+    if (pendingAdvance !== 'files') return
+    downloadWizardState.autoAdvance = ''
+    if (!activeSelectedItems.value.length) return
+    if (showFileStep.value) step.value = 'files'
+    else {
+      step.value = 'destination'
+      void prepareDestination()
+    }
+  })
 }
+
+watch(
+  () => downloadWizardState.open,
+  (isOpen) => {
+    if (!isOpen) {
+      downloadWizardState.autoAdvance = ''
+      return
+    }
+    if (downloadWizardState.autoAdvance) {
+      void nextTick(() => handleUrlsNext())
+    }
+  },
+)
 
 async function prepareDestination(): Promise<void> {
   const firstCivitai = activeSelectedItems.value.find((it) => it.parsed.family === 'civitai')

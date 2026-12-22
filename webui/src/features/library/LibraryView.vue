@@ -42,6 +42,10 @@ import MoveModelDialog from './components/MoveModelDialog.vue'
 import BulkBaseModelDialog from './components/BulkBaseModelDialog.vue'
 import ModelConfirmDialog from './components/ModelConfirmDialog.vue'
 import FilterInspector from './components/FilterInspector.vue'
+import LinkSourceDialog from '@/features/detail/components/LinkSourceDialog.vue'
+const AutoOrganizeDialog = defineAsyncComponent(
+  () => import('./components/AutoOrganizeDialog.vue'),
+)
 import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
@@ -75,6 +79,10 @@ import {
   scanLoras,
   setModelExcluded,
   startExampleImagesDownload,
+  relinkModelCivitai,
+  setModelSourceUrl,
+  fetchExcludedLoras,
+  type UpdateVersionItem,
   fetchAllCivitaiMetadata,
   buildMetadataFailureCsv,
   undoDeleteBatch,
@@ -110,7 +118,16 @@ import { openLegacy, openLegacyDetail, exitPreviewUrl, legacyUrlFor } from '@/ru
 import { filterKey, useLibraryRouteState } from './libraryQuery'
 import { activeFilterCount, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
+import { runtime } from '@/runtime/adapter'
+import type { LinkInputResult } from '@/features/detail/linkSource'
+import {
+  acknowledgeCheckUpdatesAll,
+  formatGateEventsText,
+  hasAcknowledgedCheckUpdatesAll,
+  summarizeGateEvents,
+} from './updateChecks'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
+import { cancelCurrentLoraTask as cancelTaskApi } from '@/api/lora'
 import {
   adjacentModelPath,
   decodeLegacyModelHash,
@@ -188,9 +205,9 @@ const detailFavoriteProp = computed<boolean | undefined>(() => {
   return undefined
 })
 
-function closeDetail(): void {
-  if (!detailPath.value) return
-  void router.replace({ path: route.path, query: queryWithoutDetailModel(route.query), hash: '' })
+function closeDetail(): Promise<unknown> {
+  if (!detailPath.value) return Promise.resolve()
+  return router.replace({ path: route.path, query: queryWithoutDetailModel(route.query), hash: '' }).catch(() => {})
 }
 
 function pushDetail(filePath: string, mode: 'push' | 'replace' = 'push'): void {
@@ -349,6 +366,14 @@ function onCardMenuSelect(id: CardMenuActionId): void {
       break
     case 'move-model':
       openMoveDialog([model.file_path])
+      break
+    case 'link-civitai':
+      openCardLinkDialog('civitai', model)
+      break
+    case 'link-source':
+      openCardLinkDialog('source', model)
+      break
+    case 'link-model':
       break
     case 'exclude':
       openConfirmDialog('exclude', [model])
@@ -809,6 +834,166 @@ function onFooterImportExamples(): void {
 
 /* S5 native Download wizard, global Fetch metadata and example download sync. */
 const fetchAllBusy = ref(false)
+
+/* S6 Link model dialog, native Excluded view, Check updates and Auto-organize. */
+const cardLinkDialog = reactive({
+  open: false,
+  mode: 'civitai' as 'civitai' | 'source',
+  busy: false,
+  error: '',
+  filePath: '',
+  modelName: '',
+})
+
+function openCardLinkDialog(mode: 'civitai' | 'source', model: LoraModel): void {
+  cardLinkDialog.mode = mode
+  cardLinkDialog.filePath = model.file_path
+  cardLinkDialog.modelName = model.model_name || model.file_name || ''
+  cardLinkDialog.busy = false
+  cardLinkDialog.error = ''
+  cardLinkDialog.open = true
+}
+
+async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
+  if (!result.ok || cardLinkDialog.busy) return
+  cardLinkDialog.busy = true
+  cardLinkDialog.error = ''
+  try {
+    if (result.kind === 'civitai') {
+      await relinkModelCivitai(cardLinkDialog.filePath, {
+        modelId: result.modelId,
+        modelVersionId: result.modelVersionId,
+        source: result.source,
+      })
+      toast.success(t('webui.metadata.relinked', {}, 'Model relinked to CivitAI'))
+    } else {
+      await setModelSourceUrl(cardLinkDialog.filePath, result.sourceUrl)
+      toast.success(t('webui.metadata.sourceLinked', {}, 'Model source URL linked'))
+    }
+    cardLinkDialog.open = false
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+  } catch (error) {
+    cardLinkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {}, 'Could not link model source')
+  } finally {
+    cardLinkDialog.busy = false
+  }
+}
+
+/* Excluded view: keeps URL/query intact so Back restores exact prior browsing state. */
+const excludedMode = ref(false)
+const excludedQuery = useQuery({
+  queryKey: ['loras', 'excluded-list'],
+  queryFn: () => fetchExcludedLoras(1, 500),
+  enabled: excludedMode,
+  staleTime: 10_000,
+})
+const excludedItems = computed<LoraModel[]>(() => excludedQuery.data.value?.items || [])
+const excludedTotal = computed(() => excludedQuery.data.value?.total ?? excludedItems.value.length)
+const excludedMenu = ref<{ x: number; y: number; model: LoraModel } | null>(null)
+const excludedMenuItems = computed<ContextMenuActionItem[]>(() => [
+  { id: 'restore-excluded', label: t('webui.excluded.restore', {}, 'Restore to library'), group: 0, testid: 'card-menu-restore', disabled: false },
+])
+
+function enterExcludedView(): void {
+  if (selection.bulkMode) selection.exitBulk()
+  ui.filterPanelOpen = false
+  closeCardMenu()
+  closeBulkMenu()
+  excludedMenu.value = null
+  excludedMode.value = true
+}
+
+function exitExcludedView(): void {
+  excludedMode.value = false
+  excludedMenu.value = null
+}
+
+async function restoreExcludedModel(model: LoraModel): Promise<void> {
+  excludedMenu.value = null
+  try {
+    await setModelExcluded(model.file_path, false)
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    toast.success(t('webui.excluded.restoredToast', {}, 'Model restored to library'))
+    // Classic parity: restoring a model from Excluded view exits excluded view back to prior state.
+    excludedMode.value = false
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not restore model')
+  }
+}
+
+/* Check updates for all with first-run confirm (classic ack key) and cancel-task. */
+const checkUpdatesConfirmOpen = ref(false)
+const checkUpdatesAllBusy = ref(false)
+
+async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
+  if (checkUpdatesAllBusy.value) return
+  if (!skipConfirm && !hasAcknowledgedCheckUpdatesAll()) {
+    checkUpdatesConfirmOpen.value = true
+    return
+  }
+  checkUpdatesConfirmOpen.value = false
+  checkUpdatesAllBusy.value = true
+  const taskId = 'updates-check-all'
+  taskStore.upsert({ id: taskId, kind: 'updates', title: 'Check model updates', status: 'running', detail: 'Checking CivitAI for updates…', canCancel: true, createdAt: Date.now() })
+  taskStore.registerCancelHandler(taskId, async () => {
+    await cancelTaskApi().catch(() => {})
+    taskStore.patch(taskId, { status: 'cancelled', canCancel: false })
+  })
+  try {
+    const res = await refreshLoraUpdates({ force: false })
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    const gateText = formatGateEventsText(res.events)
+    const gateSummary = summarizeGateEvents(res.events)
+    const recordsCount = Array.isArray(res.records) ? res.records.length : 0
+    const cancelled = taskStore.items.find((t) => t.id === taskId)?.status === 'cancelled'
+    taskStore.patch(taskId, {
+      status: cancelled ? 'cancelled' : 'completed',
+      progress: 100,
+      canCancel: false,
+      detail: gateSummary.total > 0 ? gateText : `${recordsCount} update(s)`,
+    })
+    if (gateSummary.total > 0) {
+      toast.info(gateText, {
+        duration: 15000,
+        actionLabel: t('webui.updates.showUpdates', {}, 'Show updates'),
+        onAction: () => { void update({ updatesOnly: true }, { push: true }) },
+      })
+    } else {
+      toast[recordsCount ? 'success' : 'info'](
+        t('webui.updates.checkDone', { count: recordsCount }, `${recordsCount} update(s) available`),
+        {
+          actionLabel: recordsCount ? t('webui.updates.showUpdates', {}, 'Show updates') : undefined,
+          onAction: recordsCount ? () => { void update({ updatesOnly: true }, { push: true }) } : undefined,
+        },
+      )
+    }
+  } catch (error) {
+    taskStore.patch(taskId, { status: 'error', canCancel: false, errorText: (error as Error)?.message || 'Update check failed' })
+    toast.error((error as Error)?.message || 'Update check failed')
+  } finally {
+    taskStore.unregisterCancelHandler(taskId)
+    checkUpdatesAllBusy.value = false
+  }
+}
+
+function onCheckUpdatesFirstRunConfirm(): void {
+  acknowledgeCheckUpdatesAll()
+  void runCheckUpdatesAll(true)
+}
+
+/* Auto-organize modal (all scope or selected scope from bulk). */
+const autoOrganizeState = reactive<{ open: boolean; filePaths: string[] }>({ open: false, filePaths: [] })
+
+function openAutoOrganizeModal(filePaths: string[] = []): void {
+  autoOrganizeState.filePaths = [...filePaths]
+  autoOrganizeState.open = true
+}
+
+async function onDetailViewLocalVersions(): Promise<void> {
+  const current = detailModel.value
+  await closeDetail()
+  if (current) onOpenVersions(current)
+}
 
 function openDownloadWizard(): void {
   downloadWizardState.openWithUrls('', filters.value.folder || '')
@@ -1323,7 +1508,10 @@ function isBulkOverlayOpen(): boolean {
       footerChoice.open ||
       footerImportState.open ||
       downloadWizardState.open ||
-      batchSummaryState.open,
+      batchSummaryState.open ||
+      cardLinkDialog.open ||
+      checkUpdatesConfirmOpen.value ||
+      autoOrganizeState.open
   )
 }
 
@@ -1411,8 +1599,7 @@ function onBulkMenuSelect(id: string): void {
       )
       break
     case 'bulk-auto-organize':
-      toast.info(t('webui.bulk.autoOrganizeBridgeHint', {}, 'Auto-organize opens classic UI for now; native preview arrives in S6.'))
-      openLegacy('/loras', { newTab: true })
+      openAutoOrganizeModal([...selection.selected])
       break
     case 'bulk-examples-missing':
       void onBulkDownloadExamples()
@@ -1971,7 +2158,15 @@ function exitBulk(): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
-  if (detailPath.value || cardMenu.value || bulkMenu.value || isBulkOverlayOpen()) return
+  if (detailPath.value || cardMenu.value || bulkMenu.value || excludedMenu.value || isBulkOverlayOpen()) return
+  if (excludedMode.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      exitExcludedView()
+    }
+    return
+  }
+  if (document.querySelector('[data-testid="folder-inline-dialog"]')) return
   if (event.key === 'Escape' && marqueeSession?.active) {
     event.preventDefault()
     event.stopPropagation()
@@ -2220,6 +2415,38 @@ function clearFilters(): void {
                   >
                     {{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-check-updates-all"
+                    @select="runCheckUpdatesAll()"
+                  >
+                    {{ t('webui.updates.checkAll', {}, 'Check updates for all') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-auto-organize"
+                    @select="openAutoOrganizeModal([])"
+                  >
+                    {{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    data-testid="more-excluded-models"
+                    @select="enterExcludedView"
+                  >
+                    {{ t('webui.excluded.menuItem', {}, 'Excluded models') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem as-child>
+                    <a
+                      :href="'/loras?ui=legacy&open=duplicates'"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="more-duplicates-bridge"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    >
+                      {{ t('webui.menu.findDuplicates', {}, 'Find duplicates (classic)') }}
+                    </a>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator class="my-1 h-px bg-line" />
                   <DropdownMenuItem as-child>
                     <a
@@ -2246,7 +2473,7 @@ function clearFilters(): void {
         </div>
 
         <!-- Breadcrumb + view controls -->
-        <div class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div v-show="!excludedMode" class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div class="flex min-w-0 items-center gap-2">
             <FolderPicker />
             <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" aria-label="Breadcrumb">
@@ -2426,7 +2653,7 @@ function clearFilters(): void {
         </div>
 
         <!-- Active search chip (retains the Explore strip idea without moving the grid) -->
-        <div v-if="filterChips.length" class="mt-2 flex flex-wrap items-center gap-1.5">
+        <div v-if="filterChips.length" v-show="!excludedMode" class="mt-2 flex flex-wrap items-center gap-1.5">
           <span
             v-for="chip in filterChips"
             :key="chip.key"
@@ -2474,9 +2701,54 @@ function clearFilters(): void {
           </button>
         </div>
 
+        <!-- S6 Native Excluded models view (board 27) -->
+        <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface px-4 py-3" data-testid="excluded-banner">
+            <div>
+              <h2 class="text-sm font-semibold text-ink">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h2>
+              <p class="text-xs text-muted">{{ excludedTotal }} {{ t('webui.excluded.hiddenCountLabel', {}, 'models hidden from the library') }}</p>
+            </div>
+            <button
+              type="button"
+              class="h-8 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+              data-testid="excluded-back"
+              @click="exitExcludedView"
+            >
+              ← {{ t('webui.excluded.back', {}, 'Back to library') }}
+            </button>
+          </div>
+          <div v-if="excludedQuery.isPending.value" class="py-10 text-center text-xs text-muted">Loading…</div>
+          <div v-else-if="!excludedItems.length" class="rounded-xl border border-dashed border-line-strong py-12 text-center text-xs text-muted" data-testid="excluded-empty">
+            {{ t('webui.excluded.empty', {}, 'No excluded models.') }}
+          </div>
+          <section v-else class="library-grid" aria-label="Excluded models" data-testid="excluded-grid">
+            <article
+              v-for="m in excludedItems"
+              :key="m.file_path"
+              class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
+              :data-file-path="m.file_path"
+              data-testid="excluded-card"
+              @contextmenu.prevent.stop="excludedMenu = { x: $event.clientX, y: $event.clientY, model: m }"
+            >
+              <div class="relative aspect-[4/5] bg-ground">
+                <img v-if="m.preview_url" :src="runtime.mediaUrl(m.preview_url)" :alt="m.model_name || m.file_name" class="size-full object-cover" loading="lazy" />
+              </div>
+              <div class="flex items-center justify-between gap-2 p-2.5">
+                <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink" :title="m.file_name">{{ m.model_name || m.file_name }}</span>
+                <button
+                  type="button"
+                  class="h-7 shrink-0 rounded-md border border-accent-border bg-accent-soft px-2 text-[11px] font-semibold text-accent hover:opacity-90"
+                  data-testid="excluded-restore"
+                  @click="restoreExcludedModel(m)"
+                >{{ t('webui.excluded.restore', {}, 'Restore') }}</button>
+              </div>
+            </article>
+          </section>
+        </div>
+
         <!-- Initial load -->
         <div
-          v-if="isPending && !listQuery.data.value"
+          v-if="!excludedMode && isPending && !listQuery.data.value"
           class="library-grid mt-[18px]"
           aria-hidden="true"
           data-testid="library-skeleton"
@@ -2564,7 +2836,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
+          <section v-show="!excludedMode" class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -2589,7 +2861,7 @@ function clearFilters(): void {
           </section>
 
           <!-- Infinite-scroll sentinel / status -->
-          <div ref="sentinelEl" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 lm-t-meta text-subtle">
+          <div ref="sentinelEl" v-show="!excludedMode" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 lm-t-meta text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
@@ -2638,7 +2910,7 @@ function clearFilters(): void {
 
     <!-- Floating bulk bar -->
     <BulkActionBar
-      v-if="selection.bulkMode"
+      v-if="selection.bulkMode && !excludedMode"
       :count="selection.count"
       :loaded-count="loadedCount"
       :all-loaded-selected="allLoadedSelected"
@@ -2823,8 +3095,53 @@ function clearFilters(): void {
       @open-settings="openLegacy('/loras', { newTab: false })"
     />
 
+    <LinkSourceDialog
+      :open="cardLinkDialog.open"
+      :mode="cardLinkDialog.mode"
+      :busy="cardLinkDialog.busy"
+      :server-error="cardLinkDialog.error"
+      :model-name="cardLinkDialog.modelName"
+      @submit="onCardLinkSubmit"
+      @close="cardLinkDialog.open = false"
+    />
+    <AutoOrganizeDialog
+      v-if="autoOrganizeState.open"
+      :open="autoOrganizeState.open"
+      :file-paths="autoOrganizeState.filePaths"
+      @close="autoOrganizeState.open = false"
+      @applied="() => queryClient.invalidateQueries({ queryKey: ['loras'] })"
+    />
+    <AppContextMenu
+      :open="Boolean(excludedMenu)"
+      :x="excludedMenu?.x ?? 0"
+      :y="excludedMenu?.y ?? 0"
+      :items="excludedMenuItems"
+      menu-test-id="excluded-context-menu"
+      test-id-prefix="card-menu"
+      :width="208"
+      @select="() => excludedMenu && restoreExcludedModel(excludedMenu.model)"
+      @close="excludedMenu = null"
+    />
+    <Teleport to="body">
+      <div
+        v-if="checkUpdatesConfirmOpen"
+        class="fixed inset-0 z-[115] grid place-items-center bg-black/50 p-4"
+        data-testid="check-updates-confirm-overlay"
+        @pointerdown.self="checkUpdatesConfirmOpen = false"
+      >
+        <div role="dialog" aria-modal="true" class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]" data-testid="check-updates-confirm-dialog">
+          <h3 class="text-sm font-semibold">{{ t('webui.updates.confirmTitle', {}, 'Check updates for all models?') }}</h3>
+          <p class="mt-2 text-xs leading-relaxed text-muted">{{ t('webui.updates.confirmBody', {}, 'Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.') }}</p>
+          <div class="mt-4 flex justify-end gap-2">
+            <button type="button" class="h-8 rounded-lg border border-line px-3 text-xs text-ink-soft hover:bg-hover" data-testid="check-updates-confirm-cancel" @click="checkUpdatesConfirmOpen = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
+            <button type="button" class="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink hover:bg-accent-strong" data-testid="check-updates-confirm-accept" @click="onCheckUpdatesFirstRunConfirm">{{ t('webui.updates.confirmAccept', {}, 'Check updates') }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
     <ModelDetailSheet
-      v-if="Boolean(detailPath)"
+      v-if="Boolean(detailPath)" 
       :open="Boolean(detailPath)"
       :file-path="detailPath"
       :initial-model="detailModel"
@@ -2840,6 +3157,7 @@ function clearFilters(): void {
       @prev="onDetailPrev"
       @next="onDetailNext"
       @path-changed="onDetailPathChanged"
+      @view-local-versions="onDetailViewLocalVersions"
     />
   </div>
 </template>

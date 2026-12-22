@@ -1,0 +1,234 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import type { UpdateVersionItem, UpdateVersionRecord } from '@/api/lora'
+import RichVersionsPanel from '@/features/detail/components/RichVersionsPanel.vue'
+import { useToastStore } from '@/stores/toasts'
+import { resetI18n } from '../components/fixtures'
+
+const api = vi.hoisted(() => ({
+  fetchLoraUpdateVersionsRecord: vi.fn(),
+  setModelUpdateIgnored: vi.fn(),
+  setVersionUpdateIgnored: vi.fn(),
+  deleteModelByPath: vi.fn(),
+  undoDeleteBatch: vi.fn(),
+}))
+
+vi.mock('@/api/lora', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/api/lora')>()
+  return {
+    ...orig,
+    fetchLoraUpdateVersionsRecord: api.fetchLoraUpdateVersionsRecord,
+    setModelUpdateIgnored: api.setModelUpdateIgnored,
+    setVersionUpdateIgnored: api.setVersionUpdateIgnored,
+    deleteModelByPath: api.deleteModelByPath,
+    undoDeleteBatch: api.undoDeleteBatch,
+  }
+})
+
+function makeVersion(overrides: Partial<UpdateVersionItem> = {}): UpdateVersionItem {
+  return {
+    versionId: 101,
+    name: 'v1.0',
+    baseModel: 'FLUX.1 D',
+    releasedAt: '2026-01-15T12:00:00Z',
+    sizeBytes: 20 * 1048576,
+    isInLibrary: false,
+    shouldIgnore: false,
+    ...overrides,
+  }
+}
+
+function makeRecord(overrides: Partial<UpdateVersionRecord> = {}): UpdateVersionRecord {
+  return {
+    modelId: 42,
+    shouldIgnore: false,
+    hasUpdate: true,
+    versions: [
+      makeVersion({
+        versionId: 101,
+        name: 'v1.0 Flux',
+        baseModel: 'FLUX.1 D',
+        isInLibrary: true,
+        filePath: '/m/v1.safetensors',
+        fileCount: 2,
+        isEarlyAccess: true,
+      }),
+      makeVersion({
+        versionId: 102,
+        name: 'v2.0 SDXL',
+        baseModel: 'SDXL',
+        isInLibrary: false,
+        fileCount: 1,
+      }),
+    ],
+    ...overrides,
+  }
+}
+
+let wrappers: VueWrapper[] = []
+let pinia: Pinia
+
+async function settle(): Promise<void> {
+  await flushPromises()
+  await nextTick()
+  await flushPromises()
+}
+
+async function mountPanel(props: Partial<InstanceType<typeof RichVersionsPanel>['$props']> = {}) {
+  pinia = createPinia()
+  setActivePinia(pinia)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+  const wrapper = mount(RichVersionsPanel, {
+    props: { modelId: 42, currentVersionId: 101, baseModel: 'FLUX.1 D', ...props },
+    global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] },
+    attachTo: document.body,
+  })
+  wrappers.push(wrapper)
+  await settle()
+  return wrapper
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const el = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!el) throw new Error(`Missing [data-testid="${testId}"]`)
+  return el
+}
+
+beforeEach(() => {
+  resetI18n()
+  document.body.innerHTML = ''
+  for (const fn of Object.values(api)) fn.mockReset()
+  api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord())
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount()
+  if (pinia) useToastStore(pinia).clearAll()
+  document.body.innerHTML = ''
+})
+
+describe('RichVersionsPanel', () => {
+  it('renders the no-model info box and skips API when modelId is null', async () => {
+    const wrapper = await mountPanel({ modelId: null })
+    expect(q('rich-versions-no-model').textContent).toContain(
+      'This model has no CivitAI model ID for version tracking.',
+    )
+    expect(api.fetchLoraUpdateVersionsRecord).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="rich-version-row"]').exists()).toBe(false)
+  })
+
+  it('loads record and renders rows, badges, multi-file label and current marker', async () => {
+    const wrapper = await mountPanel()
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledWith(42, false)
+    const rows = wrapper.findAll('[data-testid="rich-version-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.attributes('data-current')).toBe('true')
+    expect(rows[1]!.attributes('data-current')).toBe('false')
+    expect(wrapper.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="rich-badge-ea"]').exists()).toBe(true)
+    const downloads = wrapper.findAll('[data-testid="version-download"]')
+    expect(downloads[0]!.text()).toBe('2 files')
+    expect(downloads[1]!.text()).toBe('Download')
+    expect(wrapper.findAll('[data-testid="version-delete-local"]')).toHaveLength(1)
+  })
+
+  it('filters Same base then restores All', async () => {
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-testid="versions-filter-same-base"]').trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="versions-filter-same-base"]').attributes('aria-pressed')).toBe('true')
+    const narrowed = wrapper.findAll('[data-testid="rich-version-row"]')
+    expect(narrowed).toHaveLength(1)
+    expect(narrowed[0]!.attributes('data-version-id')).toBe('101')
+
+    await wrapper.get('[data-testid="versions-filter-all"]').trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="versions-filter-all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
+  })
+
+  it('emits download-version with the clicked version and view-local-versions', async () => {
+    const wrapper = await mountPanel()
+    const firstDownload = wrapper.findAll('[data-testid="version-download"]')[0]!
+    await firstDownload.trigger('click')
+    await settle()
+    expect(wrapper.emitted('download-version')).toEqual([[makeRecord().versions[0]]])
+
+    await wrapper.get('[data-testid="versions-view-local"]').trigger('click')
+    expect(wrapper.emitted('view-local-versions')).toHaveLength(1)
+  })
+
+  it('toggles version ignore via setVersionUpdateIgnored and updates row', async () => {
+    const updated = makeRecord()
+    updated.versions[0] = { ...updated.versions[0]!, shouldIgnore: true }
+    api.setVersionUpdateIgnored.mockResolvedValue(updated)
+    const wrapper = await mountPanel()
+
+    const btn = wrapper.findAll('[data-testid="version-ignore"]')[0]!
+    expect(btn.attributes('data-ignored')).toBe('false')
+    await btn.trigger('click')
+    await settle()
+
+    expect(api.setVersionUpdateIgnored).toHaveBeenCalledWith(42, 101, true)
+    expect(wrapper.findAll('[data-testid="version-ignore"]')[0]!.attributes('data-ignored')).toBe('true')
+    expect(wrapper.findAll('[data-testid="version-ignore"]')[0]!.text()).toBe('Unignore version')
+  })
+
+  it('toggles model ignore via setModelUpdateIgnored', async () => {
+    const updated = makeRecord({ shouldIgnore: true })
+    api.setModelUpdateIgnored.mockResolvedValue(updated)
+    const wrapper = await mountPanel()
+
+    await wrapper.get('[data-testid="versions-ignore-model"]').trigger('click')
+    await settle()
+
+    expect(api.setModelUpdateIgnored).toHaveBeenCalledWith(42, true)
+    expect(wrapper.get('[data-testid="versions-ignore-model"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="versions-ignore-model"]').text()).toBe('Ignored model')
+  })
+
+  it('deletes a local file after confirm, offers Undo toast, and restores on undo', async () => {
+    api.deleteModelByPath.mockResolvedValue({ success: true, batch_id: 'batch-1' })
+    api.undoDeleteBatch.mockResolvedValue({ success: true })
+    const wrapper = await mountPanel()
+
+    await wrapper.get('[data-testid="version-delete-local"]').trigger('click')
+    await settle()
+    expect(document.body.querySelector('[data-testid="model-confirm-dialog"]')).not.toBeNull()
+
+    const accept = document.body.querySelector<HTMLButtonElement>('[data-testid="model-confirm-accept"]')!
+    accept.click()
+    await settle()
+
+    expect(api.deleteModelByPath).toHaveBeenCalledWith('/m/v1.safetensors')
+    expect(document.body.querySelector('[data-testid="model-confirm-dialog"]')).toBeNull()
+    expect(wrapper.emitted('deleted-local')).toEqual([['/m/v1.safetensors']])
+
+    const toastStore = useToastStore()
+    expect(toastStore.items).toHaveLength(1)
+    expect(toastStore.items[0]!.actionLabel).toBe('Undo')
+    expect(toastStore.items[0]!.onAction).toBeTypeOf('function')
+
+    await toastStore.items[0]!.onAction!()
+    await settle()
+
+    expect(api.undoDeleteBatch).toHaveBeenCalledWith('batch-1')
+    expect(wrapper.emitted('deleted-local')).toEqual([['/m/v1.safetensors'], ['/m/v1.safetensors']])
+  })
+
+  it('shows error state and retries loading', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockRejectedValueOnce(new Error('Network down'))
+    const wrapper = await mountPanel()
+    expect(q('rich-versions-error').textContent).toContain('Network down')
+
+    await wrapper.get('[data-testid="rich-versions-retry"]').trigger('click')
+    await settle()
+
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenLastCalledWith(42, false)
+    expect(document.body.querySelector('[data-testid="rich-versions-error"]')).toBeNull()
+    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
+  })
+})

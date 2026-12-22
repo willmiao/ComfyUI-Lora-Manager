@@ -33,13 +33,22 @@ export const downloadWizardState = reactive({
   open: false,
   initialUrls: '',
   initialFolder: '',
+  autoAdvance: '' as '' | 'review' | 'files',
   openWithUrls(urls: string, folder = '') {
     this.initialUrls = urls
     this.initialFolder = folder
+    this.autoAdvance = ''
+    this.open = true
+  },
+  openForVersion(url: string, folder = '', target: 'review' | 'files' = 'review') {
+    this.initialUrls = url
+    this.initialFolder = folder
+    this.autoAdvance = target
     this.open = true
   },
   close() {
     this.open = false
+    this.autoAdvance = ''
   },
 })
 

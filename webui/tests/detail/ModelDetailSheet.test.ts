@@ -19,6 +19,7 @@ import { useToastStore } from '@/stores/toasts'
 const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
   fetchCivitaiVersions: vi.fn(),
+  fetchLoraUpdateVersionsRecord: vi.fn(),
   fetchExampleImageFiles: vi.fn(),
   fetchMediaBlob: vi.fn(),
   setPreviewFromUrl: vi.fn(),
@@ -152,6 +153,7 @@ beforeEach(() => {
   localStorage.removeItem('lora_manager_preview_source_hints')
   api.fetchLoraDetails.mockReset()
   api.fetchCivitaiVersions.mockReset()
+  api.fetchLoraUpdateVersionsRecord.mockReset()
   api.fetchExampleImageFiles.mockReset()
   api.fetchExampleImageFiles.mockResolvedValue([])
   api.fetchMediaBlob.mockReset()
@@ -679,13 +681,20 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(q('detail-examples-grid').classList.contains('min-[1600px]:grid-cols-3')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
 
-    // Versions are fetched only once the tab is active.
+    // Rich Versions panel loads only once the tab is active.
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue({
+      modelId: 667004, shouldIgnore: false, hasUpdate: true,
+      versions: [
+        { versionId: 746484, name: 'V1', baseModel: 'FLUX.1 D', isInLibrary: true, shouldIgnore: false, fileCount: 1, filePath: '/m/v1.safetensors' },
+        { versionId: 800000, name: 'V2', baseModel: 'FLUX.1 D', isInLibrary: false, shouldIgnore: false, fileCount: 2 },
+      ],
+    })
     await click(q('detail-tab-versions'))
     await settle()
     expect(qExists('detail-versions')).toBe(true)
-    expect(api.fetchCivitaiVersions).toHaveBeenCalledTimes(1)
-    expect(api.fetchCivitaiVersions.mock.calls[0][0]).toBe(667004)
-    expect(qa('detail-version-row')).toHaveLength(2)
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledWith(667004, false)
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledTimes(1)
+    expect(qa('rich-version-row')).toHaveLength(2)
     expect(qExists('detail-examples')).toBe(false)
 
     // Arrow keys move between tabs.
@@ -1071,80 +1080,67 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 
-  it('lazy-loads versions: skeleton, rows, current badge, stats and CivitAI links', async () => {
-    const deferred = createDeferred<ReturnType<typeof makeVersions>>()
-    api.fetchCivitaiVersions.mockReturnValue(deferred.promise)
+  it('lazy-loads rich versions: skeleton, rows and current highlight', async () => {
+    const deferred = createDeferred<Record<string, unknown>>()
+    api.fetchLoraUpdateVersionsRecord.mockReturnValue(deferred.promise)
     await mountReady()
 
-    expect(api.fetchCivitaiVersions).not.toHaveBeenCalled()
+    expect(api.fetchLoraUpdateVersionsRecord).not.toHaveBeenCalled()
     await click(q('detail-tab-versions'))
     await nextTick()
-    expect(qExists('detail-versions-loading')).toBe(true)
-    expect(qa('detail-version-row')).toHaveLength(0)
+    expect(qExists('rich-versions-loading')).toBe(true)
+    expect(qa('rich-version-row')).toHaveLength(0)
 
-    deferred.resolve(makeVersions())
+    deferred.resolve({
+      modelId: 667004, shouldIgnore: false, hasUpdate: false,
+      versions: [
+        { versionId: 746484, name: 'V1', baseModel: 'FLUX.1 D', isInLibrary: true, shouldIgnore: false, fileCount: 1 },
+        { versionId: 800000, name: 'V2 Full Name', baseModel: 'SDXL 1.0', isInLibrary: false, shouldIgnore: false, fileCount: 2 },
+      ],
+    })
     await settle()
 
-    expect(qExists('detail-versions-loading')).toBe(false)
-    const rows = qa('detail-version-row')
+    expect(qExists('rich-versions-loading')).toBe(false)
+    const rows = qa('rich-version-row')
     expect(rows).toHaveLength(2)
-
     expect(textOf(rows[0])).toContain('V1')
-    expect(textOf(rows[0])).toContain('Flux.1 D')
-    expect(textOf(rows[0])).toContain('12,345')
-    expect(rows[0].querySelector('[data-testid="detail-version-current"]')).not.toBeNull()
-    expect(rows[1].querySelector('[data-testid="detail-version-current"]')).toBeNull()
-    expect(textOf(rows[1])).toContain('Untitled Version')
-    expect(textOf(rows[1])).toContain('SDXL 1.0')
-    expect(textOf(rows[1])).toContain('42')
-    expect(rows[1].querySelector('[data-testid="detail-version-current"]')).toBeNull()
-
-    const links = qa('detail-version-link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      'https://civitai.com/models/667004?modelVersionId=746484',
-      'https://civitai.com/models/667004?modelVersionId=800000',
-    ])
-    expect(links.every((link) => link.getAttribute('target') === '_blank')).toBe(true)
-    expect(links.every((link) => link.getAttribute('rel') === 'noopener noreferrer')).toBe(true)
-
-    // Versions tab count reflects the loaded list.
-    const versionsTab = q('detail-tab-versions')
-    expect(textOf(versionsTab.querySelector('[data-testid="detail-tab-count"]') as Element)).toBe('2')
+    expect(textOf(rows[0])).toContain('FLUX.1 D')
+    expect(rows[0].getAttribute('data-current')).toBe('true')
+    expect(rows[1].getAttribute('data-current')).toBe('false')
   })
 
-  it('shows a versions error with retry and a CivitAI link, then recovers', async () => {
-    api.fetchCivitaiVersions.mockRejectedValueOnce(new Error('CivitAI API key missing'))
-    api.fetchCivitaiVersions.mockResolvedValueOnce(makeVersions())
+  it('shows a rich versions error with retry, then recovers', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockRejectedValueOnce(new Error('Update provider offline'))
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValueOnce({
+      modelId: 667004, shouldIgnore: false, hasUpdate: false,
+      versions: [
+        { versionId: 746484, name: 'V1', baseModel: 'FLUX.1 D', isInLibrary: true, shouldIgnore: false },
+        { versionId: 800000, name: 'V2', baseModel: 'FLUX.1 D', isInLibrary: false, shouldIgnore: false },
+      ],
+    })
     await mountReady()
 
     await click(q('detail-tab-versions'))
     await settle()
 
-    expect(qExists('detail-versions-error')).toBe(true)
-    expect(textOf(q('detail-versions-error'))).toContain('Failed to load versions.')
-    expect(textOf(q('detail-versions-error-message'))).toContain('CivitAI API key missing')
-    const civitaiLink = q('detail-versions-civitai-link')
-    expect(civitaiLink.getAttribute('href')).toBe('https://civitai.com/models/667004')
-    expect(civitaiLink.getAttribute('target')).toBe('_blank')
-    expect(civitaiLink.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(qExists('rich-versions-error')).toBe(true)
+    expect(textOf(q('rich-versions-error'))).toContain('Update provider offline')
 
-    await click(q('detail-versions-retry'))
+    await click(q('rich-versions-retry'))
     await settle()
-    expect(api.fetchCivitaiVersions).toHaveBeenCalledTimes(2)
-    expect(qExists('detail-versions-error')).toBe(false)
-    expect(qa('detail-version-row')).toHaveLength(2)
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledTimes(2)
+    expect(qExists('rich-versions-error')).toBe(false)
+    expect(qa('rich-version-row')).toHaveLength(2)
   })
 
-  it('shows an empty state when CivitAI returns no versions', async () => {
-    api.fetchCivitaiVersions.mockResolvedValue([])
+  it('shows zero rows when rich versions list is empty', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue({ modelId: 667004, shouldIgnore: false, hasUpdate: false, versions: [] })
     await mountReady()
 
     await click(q('detail-tab-versions'))
     await settle()
 
-    expect(qExists('detail-versions-error')).toBe(false)
-    expect(qExists('detail-versions-empty')).toBe(true)
-    expect(textOf(q('detail-versions-empty'))).toContain('No version history available')
-    expect(qa('detail-version-row')).toHaveLength(0)
+    expect(qExists('rich-versions-error')).toBe(false)
+    expect(qa('rich-version-row')).toHaveLength(0)
   })
 })

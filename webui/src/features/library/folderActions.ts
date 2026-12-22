@@ -47,3 +47,27 @@ export function joinRelativeSubfolder(parentRel: string, leafName: string): stri
   const cleanLeaf = (leafName || '').trim()
   return cleanParent ? `${cleanParent}/${cleanLeaf}` : cleanLeaf
 }
+
+import type { FolderNode } from '@/api/types'
+
+/** Merge locally created folder paths (incl. empty folders absent from model-count index) into FolderNode tree. */
+export function mergeExtraFoldersIntoTree(nodes: FolderNode[], extraPaths: string[]): FolderNode[] {
+  const clone = (list: FolderNode[]): FolderNode[] => list.map((n) => ({ ...n, children: clone(n.children || []) }))
+  const root = clone(nodes || [])
+  const sorted = [...new Set((extraPaths || []).filter(Boolean))].sort()
+  for (const rel of sorted) {
+    const segs = rel.split('/').filter(Boolean)
+    let list = root
+    let curPath = ''
+    for (const seg of segs) {
+      curPath = curPath ? `${curPath}/${seg}` : seg
+      let found = list.find((n) => n.path === curPath)
+      if (!found) {
+        found = { name: seg, path: curPath, count: 0, children: [] }
+        list.push(found)
+      }
+      list = found.children
+    }
+  }
+  return root
+}

@@ -36,7 +36,6 @@ import {
 import {
   deleteExampleImage,
   fetchBaseModels,
-  fetchCivitaiVersions,
   fetchExampleImageFiles,
   fetchLoraDetails,
   relinkModelCivitai,
@@ -50,7 +49,6 @@ import {
 } from '@/api/lora'
 import type {
   AppSettings,
-  CivitaiVersion,
   ExampleImageFile,
   LoraDetailMetadata,
   LoraDetailsResponse,
@@ -85,6 +83,9 @@ import EditMetadataDrawer from './components/EditMetadataDrawer.vue'
 import LinkSourceDialog from './components/LinkSourceDialog.vue'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
 import { editorStateFromDetail } from './editMetadata'
+import RichVersionsPanel from './components/RichVersionsPanel.vue'
+import type { UpdateVersionItem } from '@/api/lora'
+import { downloadWizardState } from '@/features/download/downloadUiState'
 import type { LinkInputResult } from './linkSource'
 import {
   addNodeClassExclusion,
@@ -161,6 +162,7 @@ const emit = defineEmits<{
   prev: []
   next: []
   'path-changed': [newFilePath: string]
+  'view-local-versions': []
 }>()
 
 const toast = useToastStore()
@@ -262,33 +264,6 @@ const inspectorEl = ref<HTMLElement | null>(null)
 const hasExamples = computed(() => (detail.value?.examples.length ?? 0) > 0)
 const hasVersions = computed(() => detail.value?.modelId != null)
 
-const versionsEnabled = computed(
-  () => props.open && activeTab.value === 'versions' && detail.value?.modelId != null,
-)
-
-const versionsQuery = useQuery({
-  queryKey: computed(() => ['civitai', 'versions', detail.value?.modelId ?? null] as const),
-  queryFn: async ({ signal }) => {
-    const modelId = detail.value?.modelId
-    if (modelId == null) throw new Error('Missing CivitAI model id')
-    return fetchCivitaiVersions(modelId, undefined, signal)
-  },
-  enabled: versionsEnabled,
-  retry: false,
-  staleTime: 5 * 60_000,
-})
-
-const versions = computed<CivitaiVersion[]>(() => versionsQuery.data.value ?? [])
-const versionsFetching = computed(() => versionsQuery.isFetching.value)
-const versionsLoading = computed(
-  () => versionsEnabled.value && versionsFetching.value && versions.value.length === 0,
-)
-const versionsError = computed(() => versionsEnabled.value && versionsQuery.isError.value && !versionsLoading.value)
-const versionsErrorMessage = computed(() => {
-  const error = versionsQuery.error.value
-  return error ? (error as Error).message || String(error) : ''
-})
-
 const availableTabs = computed<DetailTabItem[]>(() => {
   const tabs: DetailTabItem[] = [
     { key: 'overview', label: t('webui.detail.overview', {}, 'Overview') },
@@ -299,11 +274,9 @@ const availableTabs = computed<DetailTabItem[]>(() => {
     },
   ]
   if (hasVersions.value) {
-    const count = versionsQuery.data.value?.length
     tabs.push({
       key: 'versions',
       label: t('modals.model.tabs.versions', {}, 'Versions'),
-      count: typeof count === 'number' ? count : undefined,
     })
   }
   return tabs
@@ -343,25 +316,6 @@ function onTabKeydown(event: KeyboardEvent, index: number): void {
     const buttons = tablistEl.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
     buttons?.[targetIndex]?.focus()
   })
-}
-
-function retryVersions(): void {
-  void versionsQuery.refetch()
-}
-
-function versionUrl(version: CivitaiVersion): string {
-  const modelId = detail.value?.modelId
-  if (modelId == null) return 'https://civitai.com/models'
-  return `https://civitai.com/models/${modelId}?modelVersionId=${version.id}`
-}
-
-function versionDate(version: CivitaiVersion): string {
-  return formatIsoDate(version.publishedAt) || formatIsoDate(version.createdAt)
-}
-
-function versionDownloads(version: CivitaiVersion): number | null {
-  const value = version.stats?.downloadCount
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 /* ---------------------------------------------------------------------------
@@ -1521,6 +1475,26 @@ function openLinkDialog(kind: 'civitai' | 'source'): void {
   linkDialog.error = ''
   linkDialog.busy = false
   linkDialog.open = true
+}
+
+function onRichVersionDownload(version: UpdateVersionItem): void {
+  const modelId = detail.value?.modelId
+  if (!modelId) return
+  const url = `https://civitai.com/models/${modelId}?modelVersionId=${version.versionId}`
+  const folder = detail.value?.folder || ''
+  const target = version.fileCount && version.fileCount > 1 ? 'files' : 'review'
+  downloadWizardState.openForVersion(url, folder, target)
+}
+
+async function onRichVersionDeleted(filePath: string): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['loras'] }),
+  ])
+  if (filePath && (filePath === targetFilePath.value || filePath === props.filePath)) {
+    emit('close')
+  } else {
+    void detailsQuery.refetch()
+  }
 }
 
 async function onLinkDialogSubmit(result: LinkInputResult): Promise<void> {
@@ -3561,7 +3535,6 @@ function onMenuOpenClassic(): void {
                 </template>
               </div>
 
-              <!-- Versions -->
               <div
                 v-else-if="activeTab === 'versions'"
                 id="detail-panel-versions"
@@ -3570,143 +3543,14 @@ function onMenuOpenClassic(): void {
                 class="mt-3.5 flex flex-1 flex-col gap-2.5"
                 data-testid="detail-versions"
               >
-                <p class="lm-t-meta text-subtle">
-                  {{ t('webui.detail.versionsHint', {}, 'Version history is loaded from CivitAI.') }}
-                </p>
-
-                <!-- Loading skeleton rows -->
-                <div
-                  v-if="versionsLoading"
-                  class="flex flex-col gap-2"
-                  role="status"
-                  aria-busy="true"
-                  :aria-label="t('webui.detail.loading', {}, 'Loading model details')"
-                  data-testid="detail-versions-loading"
-                >
-                  <div
-                    v-for="n in 3"
-                    :key="`version-skeleton-${n}`"
-                    class="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 py-3"
-                  >
-                    <div class="flex min-w-0 flex-1 items-center gap-2">
-                      <span class="lm-skeleton h-3 w-32 rounded" />
-                      <span class="lm-skeleton h-5 w-14 rounded-[5px]" />
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                      <span class="lm-skeleton h-2.5 w-16 rounded" />
-                      <span class="lm-skeleton size-7 rounded-lg" />
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Error -->
-                <div
-                  v-else-if="versionsError"
-                  class="rounded-xl border border-line bg-surface-2 p-3.5"
-                  role="alert"
-                  data-testid="detail-versions-error"
-                >
-                  <div class="flex items-start gap-2.5">
-                    <TriangleAlert :size="15" :stroke-width="1.7" class="mt-px shrink-0 text-danger" aria-hidden="true" />
-                    <div class="min-w-0 flex-1">
-                      <p class="lm-t-xs font-medium text-ink">
-                        {{ t('webui.detail.versionsError', {}, 'Failed to load versions.') }}
-                      </p>
-                      <p
-                        v-if="versionsErrorMessage"
-                        class="mt-1 break-words lm-t-meta text-subtle"
-                        data-testid="detail-versions-error-message"
-                      >{{ versionsErrorMessage }}</p>
-                      <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
-                          :disabled="versionsFetching"
-                          data-testid="detail-versions-retry"
-                          @click="retryVersions"
-                        >
-                          <RefreshCw
-                            :size="12"
-                            :stroke-width="1.8"
-                            :class="{ 'animate-spin': versionsFetching }"
-                            aria-hidden="true"
-                          />
-                          {{ t('common.actions.retry', {}, 'Retry') }}
-                        </button>
-                        <a
-                          v-if="detail.modelId != null"
-                          :href="`https://civitai.com/models/${detail.modelId}`"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                          data-testid="detail-versions-civitai-link"
-                        >
-                          <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
-                          {{ t('modelCard.actions.viewOnCivitai', {}, 'View on CivitAI') }}
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Empty -->
-                <div
-                  v-else-if="versions.length === 0"
-                  class="rounded-xl border border-dashed border-line-strong bg-ground px-3.5 py-5 text-center lm-t-xs text-subtle"
-                  data-testid="detail-versions-empty"
-                >{{ t('webui.detail.versionsEmpty', {}, 'No version history available for this model yet.') }}</div>
-
-                <!-- Rows -->
-                <ul v-else class="flex flex-col gap-2" data-testid="detail-versions-list">
-                  <li
-                    v-for="version in versions"
-                    :key="version.id"
-                    class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-line bg-surface-2 px-3 py-2.5"
-                    data-testid="detail-version-row"
-                    :data-version-id="version.id"
-                  >
-                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span
-                        class="min-w-0 truncate lm-t-xs font-medium text-ink"
-                        :title="version.name || ''"
-                      >{{ version.name || t('modals.model.versions.labels.unnamed', {}, 'Untitled Version') }}</span>
-                      <span
-                        v-if="version.id === currentVersionId"
-                        class="inline-flex h-5 items-center rounded-[5px] bg-accent px-1.5 font-mono lm-t-micro font-semibold uppercase tracking-[0.05em] text-accent-ink"
-                        :title="t('modals.model.versions.badges.currentTooltip', {}, 'This is the version you opened this modal from')"
-                        data-testid="detail-version-current"
-                      >{{ t('modals.model.versions.badges.current', {}, 'Current') }}</span>
-                      <span
-                        v-if="version.baseModel"
-                        class="inline-flex h-5 items-center rounded-[5px] border border-accent-border bg-accent-soft px-1.5 font-mono lm-t-micro uppercase tracking-[0.04em] text-accent"
-                      >{{ version.baseModel }}</span>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2.5">
-                      <span v-if="versionDate(version)" class="lm-t-micro text-subtle">{{ versionDate(version) }}</span>
-                      <span
-                        v-if="versionDownloads(version) !== null"
-                        class="inline-flex items-center gap-1 lm-t-micro text-subtle"
-                        :title="t('webui.detail.downloads', {}, 'Downloads')"
-                        :aria-label="t('webui.detail.downloads', {}, 'Downloads')"
-                        data-testid="detail-version-downloads"
-                      >
-                        <Download :size="11" :stroke-width="1.7" aria-hidden="true" />
-                        {{ formatCount(versionDownloads(version)) }}
-                      </span>
-                      <a
-                        :href="versionUrl(version)"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="grid h-7 w-7 place-items-center rounded-lg border border-line-strong text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                        :aria-label="t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View version on CivitAI')"
-                        :title="t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View version on CivitAI')"
-                        data-testid="detail-version-link"
-                      >
-                        <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
-                      </a>
-                    </div>
-                  </li>
-                </ul>
+                <RichVersionsPanel
+                  :model-id="detail?.modelId ?? null"
+                  :current-version-id="detail?.versionId ?? null"
+                  :base-model="detail?.baseModel || ''"
+                  @download-version="onRichVersionDownload"
+                  @view-local-versions="emit('view-local-versions')"
+                  @deleted-local="onRichVersionDeleted"
+                />
               </div>
             </template>
           </div>

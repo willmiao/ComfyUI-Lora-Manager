@@ -3737,7 +3737,30 @@
             "nTypes": "[TODO: Translate] {count} types",
             "noCivitaiModelId": "[TODO: Translate] This model has no CivitAI model ID.",
             "typeChip": "[TODO: Translate] Type",
-            "openSettings": "[TODO: Translate] Open Settings"
+            "openSettings": "[TODO: Translate] Open Settings",
+            "autoOrganize": {
+                "scopeAll": "[TODO: Translate] All library models",
+                "scopeSelected": "[TODO: Translate] {count} selected model(s)",
+                "summary": "[TODO: Translate] {moved} of {total} would move · {skipped} skipped",
+                "summaryConflicts": "[TODO: Translate]  · {count} conflict(s)",
+                "taskTitle": "[TODO: Translate] Auto-organize library",
+                "taskMoving": "[TODO: Translate] Moving files on disk…",
+                "taskDone": "[TODO: Translate] Done",
+                "toastSuccess": "[TODO: Translate] Auto-organize complete",
+                "applyFailed": "[TODO: Translate] {count} moves failed",
+                "title": "[TODO: Translate] Auto-organize",
+                "explainer": "[TODO: Translate] Dry run previews moves computed from base_model and folder rules without touching files on disk.",
+                "exclusionsLabel": "[TODO: Translate] Exclusions",
+                "exclusionsPlaceholder": "[TODO: Translate] Optional exclusion patterns, comma-separated",
+                "emptyPlan": "[TODO: Translate] Everything matching scope is already organized.",
+                "truncated": "[TODO: Translate] Showing first 200 of {total} moves",
+                "confirmWarning": "[TODO: Translate] This will move {count} files on disk and update metadata paths. Confirm to apply.",
+                "previewing": "[TODO: Translate] Computing preview…",
+                "previewAction": "[TODO: Translate] Preview (dry run)",
+                "applyAction": "[TODO: Translate] Apply moves",
+                "applying": "[TODO: Translate] Moving…",
+                "confirmApply": "[TODO: Translate] Confirm move"
+            }
         },
         "bulk": {
             "toolbar": "[TODO: Translate] Bulk actions",
@@ -3817,7 +3840,8 @@
             "setContentRating": "[TODO: Translate] Set content rating…",
             "deleteModel": "[TODO: Translate] Delete model…",
             "excludeModel": "[TODO: Translate] Exclude model",
-            "moveToFolder": "[TODO: Translate] Move to folder…"
+            "moveToFolder": "[TODO: Translate] Move to folder…",
+            "findDuplicates": "[TODO: Translate] Find duplicates (classic)"
         },
         "detail": {
             "add": "[TODO: Translate] Add",
@@ -4069,7 +4093,32 @@
             "relinkWarning": "[TODO: Translate] Overwrites CivitAI metadata and may change hash",
             "linkUrlCivitaiLabel": "[TODO: Translate] Model page URL",
             "linkUrlSourceLabel": "[TODO: Translate] Source URL",
-            "linkSupportedProviders": "[TODO: Translate] Supported providers"
+            "linkSupportedProviders": "[TODO: Translate] Supported providers",
+            "versions": {
+                "ignoreModelFailed": "[TODO: Translate] Could not update model ignore setting",
+                "ignoreVersionFailed": "[TODO: Translate] Could not update version ignore setting",
+                "deletedStaged": "[TODO: Translate] Local file deleted — staged for 20s undo",
+                "restored": "[TODO: Translate] Restored local file",
+                "undoFailed": "[TODO: Translate] Could not undo delete",
+                "noModelId": "[TODO: Translate] This model has no CivitAI model ID for version tracking.",
+                "filterLabel": "[TODO: Translate] Version filter",
+                "sameBase": "[TODO: Translate] Same base",
+                "all": "[TODO: Translate] All",
+                "viewLocalTooltip": "[TODO: Translate] Filter library to local versions of this model",
+                "viewLocal": "[TODO: Translate] View local versions",
+                "ignoredModel": "[TODO: Translate] Ignored model",
+                "ignoreModel": "[TODO: Translate] Ignore model",
+                "refreshTooltip": "[TODO: Translate] Refresh versions from CivitAI",
+                "refresh": "[TODO: Translate] Refresh",
+                "loading": "[TODO: Translate] Loading versions…",
+                "retry": "[TODO: Translate] Retry",
+                "empty": "[TODO: Translate] No versions match this filter.",
+                "current": "[TODO: Translate] Current",
+                "onsiteOnly": "[TODO: Translate] Generation on Civitai only",
+                "deleteLocal": "[TODO: Translate] Delete local file",
+                "unignoreVersion": "[TODO: Translate] Unignore version",
+                "ignoreVersion": "[TODO: Translate] Ignore version"
+            }
         },
         "common": {
             "cancel": "[TODO: Translate] Cancel",
@@ -4184,6 +4233,34 @@
                 "buyOrUnlock": "[TODO: Translate] Buy or unlock on CivitAI",
                 "retryFailed": "[TODO: Translate] Retry failed ({count})"
             }
+        },
+        "excluded": {
+            "restore": "[TODO: Translate] Restore to library",
+            "restoredToast": "[TODO: Translate] Model restored to library",
+            "menuItem": "[TODO: Translate] Excluded models",
+            "bannerTitle": "[TODO: Translate] Excluded models",
+            "hiddenCountLabel": "[TODO: Translate] models hidden from the library",
+            "back": "[TODO: Translate] Back to library",
+            "empty": "[TODO: Translate] No excluded models."
+        },
+        "updates": {
+            "showUpdates": "[TODO: Translate] Show updates",
+            "checkAll": "[TODO: Translate] Check updates for all",
+            "confirmTitle": "[TODO: Translate] Check updates for all models?",
+            "confirmBody": "[TODO: Translate] Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
+            "confirmAccept": "[TODO: Translate] Check updates"
+        },
+        "autoOrganize": {
+            "title": "[TODO: Translate] Auto-organize…"
+        },
+        "folder": {
+            "created": "[TODO: Translate] Folder created",
+            "renamed": "[TODO: Translate] Folder renamed",
+            "newRootFolder": "[TODO: Translate] New folder",
+            "renameTitle": "[TODO: Translate] Rename folder",
+            "newTitle": "[TODO: Translate] New folder",
+            "namePlaceholder": "[TODO: Translate] Folder name",
+            "createBtn": "[TODO: Translate] Create"
         }
     }
 }

@@ -12,6 +12,7 @@ import { useUiStore } from '@/stores/ui'
 const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
   fetchCivitaiVersions: vi.fn(),
+  fetchLoraUpdateVersionsRecord: vi.fn().mockResolvedValue({ modelId: 667004, shouldIgnore: false, hasUpdate: false, versions: [] }),
   fetchExampleImageFiles: vi.fn(),
   fetchMediaBlob: vi.fn(),
   setPreviewFromUrl: vi.fn(),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronDown,
@@ -20,17 +20,40 @@ import {
   PopoverRoot,
   PopoverTrigger,
 } from 'reka-ui'
-import { buildFolderTree, fetchCollectionOverview, fetchFolderIndex, findFolder, folderAncestors, scanLoras } from '@/api/lora'
+import {
+  buildFolderTree,
+  createModelFolder,
+  fetchCollectionOverview,
+  fetchFolderIndex,
+  fetchLoraRoots,
+  findFolder,
+  folderAncestors,
+  refreshLoraUpdates,
+  renameModelFolder,
+  resolveFolderOnDisk,
+  scanLoras,
+} from '@/api/lora'
+import AppContextMenu from '@/components/AppContextMenu.vue'
+import {
+  buildFolderMenuItems,
+  joinRelativeSubfolder,
+  mergeExtraFoldersIntoTree,
+  rekeyExpandedFolders,
+  rekeyFolderPath,
+  validateFolderLeafName,
+} from '@/features/library/folderActions'
+import { formatGateEventsText, summarizeGateEvents } from '@/features/library/updateChecks'
 import type { FolderNode } from '@/api/types'
 import { runtime } from '@/runtime/adapter'
 import { formatCount, formatFileSize } from '@/lib/format'
 import { t } from '@/i18n'
 import { useLibraryRouteState } from '@/features/library/libraryQuery'
+import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
-const { filters, setFolder, setRecursive } = useLibraryRouteState()
+const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
 const ui = useUiStore()
 const queryClient = useQueryClient()
@@ -48,7 +71,9 @@ const overviewQuery = useQuery({
   retry: 1,
 })
 
-const tree = computed<FolderNode[]>(() => buildFolderTree(folderQuery.data.value?.root))
+const sessionValidFolders = new Set<string>()
+const localExtraFolders = ref<string[]>([])
+const tree = computed<FolderNode[]>(() => mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), localExtraFolders.value))
 const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
 const overview = computed(() => overviewQuery.data.value?.data)
 
@@ -132,6 +157,12 @@ watch(
   [() => filters.value.folder, tree, () => folderQuery.data.value],
   ([folder, nodes, response]) => {
     if (folder) expandAncestors(folder)
+    // Freshly created (empty) folders may not yet be in model-count folder-index;
+    // keep their URL selection valid until the tree confirms them.
+    if (folder && sessionValidFolders.has(folder)) {
+      if (findFolder(nodes, folder)) sessionValidFolders.delete(folder)
+      return
+    }
     // Validate a folder restored from localStorage / a shared link once the
     // real tree is known, then fall back to the root instead of showing an
     // empty grid with no visible selection.
@@ -147,6 +178,165 @@ function toggleExpanded(path: string): void {
   if (next.has(path)) next.delete(path)
   else next.add(path)
   expanded.value = next
+}
+
+/* S6 folder context operations (canvas board 17): open, new subfolder, rename, scan, folder updates. */
+const folderMenu = ref<{ rel: string; x: number; y: number } | null>(null)
+const folderMenuItems = computed<ContextMenuActionItem[]>(() =>
+  buildFolderMenuItems({ folderRel: folderMenu.value?.rel || '', isRoot: !folderMenu.value?.rel }),
+)
+
+function onFolderRowContextMenu(event: MouseEvent, rel: string): void {
+  event.preventDefault()
+  viewOptionsOpen.value = false
+  folderMenu.value = { rel, x: event.clientX, y: event.clientY }
+}
+
+const folderInline = reactive({
+  open: false,
+  mode: 'new-sub' as 'new-sub' | 'rename',
+  parentRel: '',
+  oldRel: '',
+  value: '',
+  busy: false,
+  error: '',
+})
+
+function openNewFolderInline(parentRel: string): void {
+  closeFolderMenu()
+  Object.assign(folderInline, { open: true, mode: 'new-sub', parentRel, oldRel: '', value: '', busy: false, error: '' })
+}
+
+function onFolderMenuSelect(id: string): void {
+  const rel = folderMenu.value?.rel || ''
+  closeFolderMenu()
+  switch (id) {
+    case 'folder-open':
+      selectFolder(rel)
+      break
+    case 'folder-new-sub':
+      openNewFolderInline(rel)
+      break
+    case 'folder-rename':
+      if (!rel) return
+      Object.assign(folderInline, {
+        open: true, mode: 'rename', parentRel: '', oldRel: rel,
+        value: rel.split('/').pop() || rel, busy: false, error: '',
+      })
+      break
+    case 'folder-scan':
+      void runFolderScan(rel)
+      break
+    case 'folder-check-updates':
+      void runFolderCheckUpdates(rel)
+      break
+  }
+}
+
+function closeFolderMenu(): void {
+  folderMenu.value = null
+}
+
+async function submitFolderInline(): Promise<void> {
+  if (folderInline.busy) return
+  const leaf = folderInline.value.trim()
+  const nameErr = validateFolderLeafName(leaf)
+  if (nameErr) {
+    folderInline.error = nameErr
+    return
+  }
+  folderInline.busy = true
+  folderInline.error = ''
+  try {
+    if (folderInline.mode === 'new-sub') {
+      const parentRel = folderInline.parentRel
+      let absParent = ''
+      if (parentRel) {
+        const resolved = await resolveFolderOnDisk(parentRel)
+        const cand = resolved.candidates?.[0]
+        if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
+        absParent = cand.folder_path.replace(/[\/]+$/, '')
+      } else {
+        const rootsRes = await fetchLoraRoots()
+        absParent = (rootsRes.roots[0] || String(ui.settings.default_lora_root || '')).replace(/[\/]+$/, '')
+      }
+      if (!absParent) throw new Error('No model library root configured')
+      await createModelFolder(`${absParent}/${leaf}`)
+      const newRel = joinRelativeSubfolder(parentRel, leaf)
+      sessionValidFolders.add(newRel)
+      localExtraFolders.value = [...localExtraFolders.value, newRel]
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] }),
+        queryClient.invalidateQueries({ queryKey: ['loras', 'unified-folder-tree'] }),
+      ])
+      expandAncestors(newRel)
+      folderInline.open = false
+      toast.success(t('webui.folder.created', {}, 'Folder created'))
+      selectFolder(newRel)
+    } else {
+      const oldRel = folderInline.oldRel
+      const resolved = await resolveFolderOnDisk(oldRel)
+      const cand = resolved.candidates?.[0]
+      if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
+      const res = await renameModelFolder(cand.folder_path, leaf)
+      if (!res.success) throw new Error(res.error || 'Could not rename folder')
+      const newRel = (res.folder || joinRelativeSubfolder(oldRel.includes('/') ? oldRel.slice(0, oldRel.lastIndexOf('/') + 1) : '', leaf)).replace(/^\/+|\/+$/g, '')
+      const nextFolder = rekeyFolderPath(filters.value.folder || '', oldRel, newRel)
+      sessionValidFolders.add(newRel)
+      if (nextFolder) sessionValidFolders.add(nextFolder)
+      localExtraFolders.value = localExtraFolders.value.map((p) => rekeyFolderPath(p, oldRel, newRel))
+      // Refresh folder tree BEFORE updating the route so FolderRail's existence
+      // validation sees the new path and never resets it to root.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] }),
+        queryClient.invalidateQueries({ queryKey: ['loras'] }),
+        queryClient.invalidateQueries({ queryKey: ['stats'] }),
+      ])
+      const nextExpanded = new Set(rekeyExpandedFolders(expanded.value, oldRel, newRel))
+      expanded.value = nextExpanded
+      writeStorage('loras_expandedNodes', JSON.stringify([...nextExpanded]))
+      expandAncestors(newRel)
+      if (nextFolder !== (filters.value.folder || '')) {
+        update({ folder: nextFolder }, { push: true })
+      }
+      folderInline.open = false
+      toast.success(t('webui.folder.renamed', {}, 'Folder renamed'))
+    }
+  } catch (error) {
+    folderInline.error = (error as Error)?.message || 'Folder operation failed'
+  } finally {
+    folderInline.busy = false
+  }
+}
+
+async function runFolderScan(rel: string): Promise<void> {
+  try {
+    await scanLoras({ fullRebuild: false, folder: rel || null })
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not scan folder')
+  }
+}
+
+async function runFolderCheckUpdates(rel: string): Promise<void> {
+  try {
+    const res = await refreshLoraUpdates({ folder_path: rel })
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    const gateText = formatGateEventsText(res.events)
+    const gateSummary = summarizeGateEvents(res.events)
+    if (gateSummary.total > 0 || gateText) {
+      toast.info(gateText || 'Gate changes detected', {
+        actionLabel: t('webui.updates.showUpdates', {}, 'Show updates'),
+        onAction: () => { void update({ updatesOnly: true }, { push: true }) },
+      })
+    } else {
+      const n = Array.isArray(res.records) ? res.records.length : 0
+      toast.success(t('webui.folder.updatesChecked', { count: n }, `Checked updates in folder: ${n} update(s)`))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Folder update check failed')
+  }
 }
 
 function collapseAll(): void {
@@ -200,6 +390,16 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
         {{ t('sidebar.foldersTitle', {}, 'FOLDERS') }}
       </span>
       <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+          :aria-label="t('webui.folder.newRootFolder', {}, 'New folder')"
+          :title="t('webui.folder.newRootFolder', {}, 'New folder')"
+          data-testid="folder-new-root"
+          @click="openNewFolderInline('')"
+        >
+          <FolderOpen :size="14" :stroke-width="1.7" aria-hidden="true" />
+        </button>
         <div class="relative">
           <button
             type="button"
@@ -325,7 +525,9 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           class="group flex h-[29px] items-center rounded-[7px] pr-1 transition-colors"
           :class="filters.folder === item.node.path ? 'bg-accent-soft' : 'hover:bg-hover'"
           role="treeitem"
+          :data-folder-rel="item.node.path"
           :aria-expanded="item.hasChildren ? item.isExpanded : undefined"
+          @contextmenu="onFolderRowContextMenu($event, item.node.path)"
           :aria-selected="filters.folder === item.node.path"
           :style="{ paddingLeft: `${Math.min(item.depth, 4) * 13 + 4}px` }"
         >
@@ -477,6 +679,49 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
         </PopoverPortal>
       </PopoverRoot>
     </div>
+
+    <AppContextMenu
+      :open="Boolean(folderMenu)"
+      :x="folderMenu?.x ?? 0"
+      :y="folderMenu?.y ?? 0"
+      :items="folderMenuItems"
+      menu-test-id="folder-context-menu"
+      test-id-prefix="folder-menu"
+      :width="216"
+      @select="onFolderMenuSelect"
+      @close="closeFolderMenu"
+    />
+    <Teleport to="body">
+      <div
+        v-if="folderInline.open"
+        class="fixed inset-0 z-[115] grid place-items-center bg-black/50 p-4"
+        data-testid="folder-inline-overlay"
+        @pointerdown.self="!folderInline.busy && (folderInline.open = false)"
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          class="w-[380px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
+          data-testid="folder-inline-dialog"
+        >
+          <h3 class="text-sm font-semibold">{{ folderInline.mode === 'rename' ? t('webui.folder.renameTitle', {}, 'Rename folder') : t('webui.folder.newTitle', {}, 'New folder') }}</h3>
+          <p v-if="folderInline.parentRel || folderInline.oldRel" class="mt-1 font-mono text-[11px] text-muted break-all">{{ folderInline.mode === 'rename' ? folderInline.oldRel : folderInline.parentRel }}</p>
+          <input
+            v-model="folderInline.value"
+            type="text"
+            class="mt-3 h-9 w-full rounded-lg border border-line-strong bg-ground px-2.5 text-xs text-ink outline-none focus:border-accent"
+            data-testid="folder-inline-input"
+            :placeholder="t('webui.folder.namePlaceholder', {}, 'Folder name')"
+            @keydown.enter.prevent="submitFolderInline"
+          />
+          <p v-if="folderInline.error" class="mt-2 text-xs text-danger" data-testid="folder-inline-error">{{ folderInline.error }}</p>
+          <div class="mt-4 flex justify-end gap-2">
+            <button type="button" class="h-8 rounded-lg border border-line px-3 text-xs text-ink-soft hover:bg-hover" :disabled="folderInline.busy" data-testid="folder-inline-cancel" @click="folderInline.open = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
+            <button type="button" class="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50" :disabled="folderInline.busy" data-testid="folder-inline-confirm" @click="submitFolderInline">{{ folderInline.busy ? 'Working…' : (folderInline.mode === 'rename' ? t('common.save', {}, 'Save') : t('webui.folder.createBtn', {}, 'Create')) }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </aside>
 </template>
 
