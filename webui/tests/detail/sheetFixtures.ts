@@ -14,7 +14,7 @@ export function makeListModel(overrides: Partial<LoraModel> = {}): LoraModel {
     file_size: 19256832,
     modified: 1797400000,
     preview_url: '/loras_static/images/elden.jpg',
-    preview_nsfw_level: 2,
+    preview_nsfw_level: 1,
     favorite: false,
     update_available: false,
     tags: ['style'],
@@ -39,7 +39,7 @@ export function makeDetailMetadata(overrides: Partial<LoraDetailMetadata> = {}):
     modelDescription: '<h2>Model notes</h2><p>Full model description.</p>',
     usage_tips: { strength: 0.8, clip_strength: 0.5, clip_skip: 2 },
     preview_url: '/loras_static/images/elden.jpg',
-    preview_nsfw_level: 2,
+    preview_nsfw_level: 1,
     civitai: {
       id: 746484,
       modelId: 667004,

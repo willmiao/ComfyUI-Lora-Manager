@@ -334,3 +334,132 @@ async def test_ensure_preview_respects_blur_setting(monkeypatch, tmp_path):
     requested_url = downloader.memory_calls[0]
     assert "safe.jpeg" in requested_url
     assert local_metadata["preview_nsfw_level"] == 1
+    assert local_metadata["preview_source"] == {
+        "type": "civitai",
+        "index": 1,
+        "url": images[1]["url"],
+    }
+
+
+@pytest.mark.asyncio
+async def test_ensure_preview_video_records_original_preview_source_index(
+    monkeypatch, tmp_path
+):
+    metadata_path = tmp_path / "model.metadata.json"
+    metadata_path.write_text("{}")
+    local_metadata: dict[str, Any] = {}
+
+    class Downloader:
+        async def download_file(self, url, path, use_auth=False):
+            Path(path).write_bytes(b"video-bytes")
+            return True, None
+
+        async def download_to_memory(self, *_args, **_kwargs):
+            pytest.fail("download_to_memory should not be used for video previews")
+
+    async def downloader_factory():
+        return Downloader()
+
+    class StubSettingsManager:
+        def get(self, key: str, default=None):
+            if key == "blur_mature_content":
+                return False
+            return default
+
+    monkeypatch.setattr(
+        preview_asset_service,
+        "get_settings_manager",
+        lambda: StubSettingsManager(),
+    )
+
+    service = PreviewAssetService(
+        metadata_manager=StubMetadataManager(),
+        downloader_factory=downloader_factory,
+        exif_utils=RecordingExifUtils(),
+    )
+
+    video_url = "https://image.civitai.com/container/example/original=true/clip.mp4"
+    images: List[Dict[str, object]] = [
+        {"url": video_url, "type": "video", "nsfwLevel": 2},
+        {"url": "https://example.com/other.jpg", "type": "image", "nsfwLevel": 1},
+    ]
+
+    await service.ensure_preview_for_metadata(str(metadata_path), local_metadata, images)
+
+    assert local_metadata["preview_source"] == {
+        "type": "civitai",
+        "index": 0,
+        "url": video_url,
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("provided_source", "expected_source"),
+    [
+        (
+            {"type": "civitai", "index": 2, "url": "https://example.com/img.jpg"},
+            {"type": "civitai", "index": 2, "url": "https://example.com/img.jpg"},
+        ),
+        (None, {"type": "upload"}),
+        ({"type": "bogus"}, {"type": "upload"}),
+    ],
+)
+async def test_replace_preview_persists_preview_source(
+    monkeypatch, tmp_path, provided_source, expected_source
+):
+    saved_payloads: list[dict[str, Any]] = []
+
+    class CapturingMetadataManager:
+        async def save_metadata(self, _model_path, metadata):
+            saved_payloads.append(dict(metadata))
+            return True
+
+    monkeypatch.setattr(
+        preview_asset_service, "get_preview_dir", lambda _mp: str(tmp_path)
+    )
+    monkeypatch.setattr(
+        preview_asset_service,
+        "get_preview_path",
+        lambda _mp, ext: str(tmp_path / f"preview{ext}"),
+    )
+    monkeypatch.setattr(
+        preview_asset_service,
+        "get_metadata_path",
+        lambda _mp: str(tmp_path / "model.metadata.json"),
+    )
+
+    async def downloader_factory():
+        pytest.fail("downloader should not be used in replace_preview")
+
+    service = PreviewAssetService(
+        metadata_manager=CapturingMetadataManager(),
+        downloader_factory=downloader_factory,
+        exif_utils=RecordingExifUtils(),
+    )
+
+    async def metadata_loader(_metadata_path):
+        return {"existing": True}
+
+    async def update_preview_in_cache(_mp, _preview_path, _nsfw_level):
+        return True
+
+    kwargs = {}
+    if provided_source is not None:
+        kwargs["preview_source"] = provided_source
+
+    result = await service.replace_preview(
+        model_path=str(tmp_path / "model.safetensors"),
+        preview_data=b"image-bytes",
+        content_type="image/png",
+        original_filename="upload.png",
+        nsfw_level=4,
+        update_preview_in_cache=update_preview_in_cache,
+        metadata_loader=metadata_loader,
+        **kwargs,
+    )
+
+    assert result["preview_source"] == expected_source
+    assert len(saved_payloads) == 1
+    assert saved_payloads[0]["preview_source"] == expected_source
+    assert saved_payloads[0]["existing"] is True

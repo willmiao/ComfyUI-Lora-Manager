@@ -15,6 +15,7 @@ import type {
   LoraMetadataResponse,
   LoraModel,
   ModelListResponse,
+  PreviewSource,
   SaveMetadataResponse,
   ScanResponse,
   SettingsResponse,
@@ -176,10 +177,11 @@ export async function setPreviewFromUrl(
   imageUrl: string,
   nsfwLevel: number,
   client: HttpClient = defaultHttp,
+  previewSource?: PreviewSource,
 ): Promise<ExamplePreviewUpdateResponse> {
-  const data = await client.post<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.setPreviewFromUrl, {
-    body: { model_path: modelPath, image_url: imageUrl, nsfw_level: nsfwLevel },
-  })
+  const body: Record<string, unknown> = { model_path: modelPath, image_url: imageUrl, nsfw_level: nsfwLevel }
+  if (previewSource) body.preview_source = previewSource
+  const data = await client.post<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.setPreviewFromUrl, { body })
   return assertSuccess(data, 'Could not set the preview image')
 }
 
@@ -190,11 +192,13 @@ export async function replacePreview(
   nsfwLevel: number,
   filename = 'preview.jpg',
   client: HttpClient = defaultHttp,
+  previewSource?: PreviewSource,
 ): Promise<ExamplePreviewUpdateResponse> {
   const form = new FormData()
   form.append('preview_file', file, filename)
   form.append('model_path', modelPath)
   form.append('nsfw_level', String(nsfwLevel))
+  if (previewSource) form.append('preview_source', JSON.stringify(previewSource))
   const data = await client.postForm<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.replacePreview, form)
   return assertSuccess(data, 'Could not upload the preview image')
 }

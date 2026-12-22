@@ -222,6 +222,16 @@ export interface CivitaiInfo {
   [key: string]: unknown
 }
 
+/** Persisted provenance of the local preview file in `.metadata.json`. */
+export interface PreviewSource {
+  type: 'civitai' | 'custom' | 'upload' | 'external'
+  /** Position in `civitai.images` when `type` is `civitai`. */
+  index?: number
+  /** Custom example id when `type` is `custom`. */
+  id?: string
+  url?: string
+}
+
 export interface LoraDetailMetadata {
   model_name?: string
   file_name?: string
@@ -233,6 +243,7 @@ export interface LoraDetailMetadata {
   hash_status?: string
   preview_url?: string | null
   preview_nsfw_level?: number | null
+  preview_source?: PreviewSource | null
   favorite?: boolean
   update_available?: boolean
   notes?: string
@@ -306,6 +317,7 @@ export interface ExamplePreviewUpdateResponse {
   success: boolean
   preview_url?: string
   preview_nsfw_level?: number
+  preview_source?: PreviewSource | null
   error?: string
 }
 

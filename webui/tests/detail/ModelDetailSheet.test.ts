@@ -695,12 +695,13 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
   it('steps through filmstrip examples, switches the stage metadata and resets after closing', async () => {
     const { wrapper } = await mountReady()
 
-    // Preview + the two examples that are not the preview source (video, X-rated).
+    // Preview slot + every example in original order (source example stays in place).
     const thumbs = qa('detail-showcase-thumb')
-    expect(thumbs).toHaveLength(3)
+    expect(thumbs).toHaveLength(4)
     expect(thumbs[0].getAttribute('data-preview')).toBe('true')
     expect(thumbs.map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
+      'civitai:0',
       'civitai:1',
       'civitai:2',
     ])
@@ -712,7 +713,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect((q<HTMLButtonElement>('detail-stage-next')).disabled).toBe(false)
 
     // Selecting the video example shows it in the stage with its metadata panel.
-    await click(thumbs[1])
+    await click(thumbs[2])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
     expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 02 · CIVITAI')
     expect(qExists('detail-example-meta')).toBe(true)
@@ -854,11 +855,17 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(q('detail-example-video').classList.contains('is-blurred')).toBe(false)
   })
 
-  it('gives the preview source a PREVIEW tile and removes it from the filmstrip examples', async () => {
+  it('keeps the preview source in filmstrip and grid order while giving it a PREVIEW badge', async () => {
     await mountReady()
 
     const thumbs = qa('detail-showcase-thumb')
-    expect(thumbs).toHaveLength(3)
+    expect(thumbs).toHaveLength(4)
+    expect(thumbs.map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
+      'preview',
+      'civitai:0',
+      'civitai:1',
+      'civitai:2',
+    ])
     expect(thumbs.every((thumb) => thumb.querySelector('img, video'))).toBe(true)
     expect(thumbs[0].querySelector('img')?.getAttribute('src')).toBe('/loras_static/images/elden.jpg')
     expect(textOf(q('detail-examples-count'))).toContain('3 EXAMPLES')
@@ -872,6 +879,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
       tiles[0].parentElement?.querySelector('[data-testid="detail-example-preview-badge"]'),
     ).not.toBeNull()
     expect(qa('detail-example-source-badge').map((badge) => badge.getAttribute('data-source'))).toEqual([
+      'civitai',
       'civitai',
       'civitai',
     ])
@@ -898,16 +906,17 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
   it('blurs mature side thumbnails and reveals them without leaving Overview', async () => {
     await mountReady()
 
-    // Preview is safe; the R-rated video and X-rated image filmstrip thumbs are
-    // blurred and each has its own Show control.
-    expect(qa('detail-showcase-thumb')).toHaveLength(3)
+    // Preview and Example 01 are safe; the R-rated video and X-rated image
+    // filmstrip thumbs are blurred and each has its own Show control.
+    expect(qa('detail-showcase-thumb')).toHaveLength(4)
     const thumbShows = qa('detail-showcase-thumb-show')
     expect(thumbShows).toHaveLength(2)
     expect(thumbShows.map((button) => textOf(button))).toEqual(['Show', 'Show'])
     const images = Array.from(q('detail-showcase-thumbs').querySelectorAll<HTMLImageElement>('img'))
-    expect(images).toHaveLength(2)
+    expect(images).toHaveLength(3)
     expect(images[0].classList.contains('is-blurred')).toBe(false)
-    expect(images[1].classList.contains('is-blurred')).toBe(true)
+    expect(images[1].classList.contains('is-blurred')).toBe(false)
+    expect(images[2].classList.contains('is-blurred')).toBe(true)
 
     await click(thumbShows[1])
     // Revealing the thumbnail does not switch tabs.

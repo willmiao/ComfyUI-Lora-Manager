@@ -3697,6 +3697,7 @@
             "back": "[TODO: Translate] Back",
             "backToOverview": "[TODO: Translate] Back to overview",
             "close": "[TODO: Translate] Close details",
+            "closeViewer": "[TODO: Translate] Close viewer",
             "contentRating": "[TODO: Translate] Content rating",
             "copyAllTriggerWords": "[TODO: Translate] Copy all trigger words",
             "copyFileName": "[TODO: Translate] Copy file name",
@@ -3725,6 +3726,10 @@
             "examplesEmpty": "[TODO: Translate] No example images yet.",
             "examplesHint": "[TODO: Translate] CivitAI sync and custom imports share one gallery.",
             "fileNameCopied": "[TODO: Translate] File name copied to clipboard.",
+            "fillFrame": "[TODO: Translate] Fill stage frame",
+            "fillShort": "[TODO: Translate] Fill",
+            "fitShort": "[TODO: Translate] Fit",
+            "fitToFrame": "[TODO: Translate] Fit image to stage",
             "filterAll": "[TODO: Translate] All",
             "filterExamples": "[TODO: Translate] Filter examples",
             "generatedWith": "[TODO: Translate] Generated with {model}",
@@ -3787,6 +3792,7 @@
             "openOnCivitai": "[TODO: Translate] Open on CivitAI",
             "openOriginal": "[TODO: Translate] Open original",
             "openSettings": "[TODO: Translate] Open settings",
+            "openViewer": "[TODO: Translate] Open full-screen viewer",
             "overview": "[TODO: Translate] Overview",
             "paramCfg": "[TODO: Translate] CFG",
             "paramClipSkip": "[TODO: Translate] CLIP SKIP",
@@ -3824,6 +3830,7 @@
             "versionsEmpty": "[TODO: Translate] No version history available for this model yet.",
             "versionsError": "[TODO: Translate] Failed to load versions.",
             "versionsHint": "[TODO: Translate] Version history is loaded from CivitAI.",
+            "viewerLabel": "[TODO: Translate] Media viewer",
             "viewPreview": "[TODO: Translate] View preview"
         }
     }

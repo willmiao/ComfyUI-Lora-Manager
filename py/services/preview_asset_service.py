@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from typing import Awaitable, Callable, Dict, Optional, Sequence
+from typing import Awaitable, Callable, Dict, Mapping, Optional, Sequence
 from urllib.parse import urlparse
 
 from ..utils.constants import (
@@ -15,7 +15,11 @@ from ..utils.constants import (
 )
 from ..utils.civitai_utils import rewrite_preview_url
 from ..utils.file_utils import detect_media_extension, reconcile_media_extension
-from ..utils.preview_selection import resolve_mature_threshold, select_preview_media
+from ..utils.preview_selection import (
+    normalize_preview_source,
+    resolve_mature_threshold,
+    select_preview_media_with_index,
+)
 from ..utils.sidecar_paths import (
     get_metadata_path,
     get_preview_dir,
@@ -63,7 +67,7 @@ class PreviewAssetService:
         mature_threshold = resolve_mature_threshold(
             {"mature_blur_level": settings_manager.get("mature_blur_level", "R")}
         )
-        first_preview, nsfw_level = select_preview_media(
+        first_preview, nsfw_level, preview_index = select_preview_media_with_index(
             images,
             blur_mature_content=blur_mature_content,
             mature_threshold=mature_threshold,
@@ -92,6 +96,11 @@ class PreviewAssetService:
             return
 
         preview_url = str(preview_url)
+        preview_source: Dict[str, object] = {
+            "type": "civitai",
+            "index": preview_index if preview_index is not None else 0,
+            "url": preview_url,
+        }
 
         def extension_from_url(url: str, fallback: str) -> str:
             try:
@@ -124,6 +133,7 @@ class PreviewAssetService:
                     preview_path = reconcile_media_extension(preview_path)
                     local_metadata["preview_url"] = preview_path.replace(os.sep, "/")
                     local_metadata["preview_nsfw_level"] = nsfw_level
+                    local_metadata["preview_source"] = dict(preview_source)
                     return
         else:
             rewritten_url, rewritten = rewrite_preview_url(preview_url, media_type="image")
@@ -148,6 +158,7 @@ class PreviewAssetService:
                             return
                         local_metadata["preview_url"] = preview_path.replace(os.sep, "/")
                         local_metadata["preview_nsfw_level"] = nsfw_level
+                        local_metadata["preview_source"] = dict(preview_source)
                         return
 
             extension = ".webp"
@@ -180,6 +191,7 @@ class PreviewAssetService:
 
             local_metadata["preview_url"] = preview_path.replace(os.sep, "/")
             local_metadata["preview_nsfw_level"] = nsfw_level
+            local_metadata["preview_source"] = dict(preview_source)
 
     async def replace_preview(
         self,
@@ -191,6 +203,7 @@ class PreviewAssetService:
         nsfw_level: int,
         update_preview_in_cache: Callable[[str, str, int], Awaitable[bool]],
         metadata_loader: Callable[[str], Awaitable[Dict[str, object]]],
+        preview_source: Optional[Mapping[str, object]] = None,
     ) -> Dict[str, object]:
         """Replace an existing preview asset for a model."""
 
@@ -221,11 +234,23 @@ class PreviewAssetService:
         metadata = await metadata_loader(metadata_path)
         metadata["preview_url"] = preview_path
         metadata["preview_nsfw_level"] = nsfw_level
+        normalized_source = (
+            normalize_preview_source(preview_source)
+            if preview_source is not None
+            else None
+        )
+        if normalized_source is None:
+            normalized_source = {"type": "upload"}
+        metadata["preview_source"] = normalized_source
         await self._metadata_manager.save_metadata(model_path, metadata)
 
         await update_preview_in_cache(model_path, preview_path, nsfw_level)
 
-        return {"preview_path": preview_path, "preview_nsfw_level": nsfw_level}
+        return {
+            "preview_path": preview_path,
+            "preview_nsfw_level": nsfw_level,
+            "preview_source": normalized_source,
+        }
 
     async def _convert_preview(
         self, data: bytes, content_type: str, original_filename: Optional[str]

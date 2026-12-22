@@ -223,81 +223,102 @@ Implemented in `webui/src/features/detail/`, `webui/src/features/library/detailL
   `poster`/`background`, unsafe `href`/`src` schemes and `/api/lm*` image srcs;
   forces links to `target="_blank" rel="noopener noreferrer nofollow"`.
 - No new backend endpoints or middleware were added for this slice; the routes
-  above already existed for the legacy UI. Send to ComfyUI, metadata editing,
-  downloads, delete/exclude and note/tag edits remain classic-UI only.
+  above already existed for the legacy UI. Existing preview endpoints and
+  `/details` gained an optional `preview_source` field (see below). Send to
+  ComfyUI, metadata editing, downloads, delete/exclude and note/tag edits
+  remain classic-UI only.
 
-### Showcase model — Preview is a role, examples are content
+### Showcase model — fixed Preview slot, ordered examples, stable stage
 
-The local preview is normally the downloaded CivitAI primary example
-(`civitai.images[0]`); sampled live models: 9/10 had a local preview visually
-identical to `images[0]` (one custom preview differed). The showcase therefore
-has one stage and one filmstrip, not a hero plus duplicate side thumbs:
+The backend chooses the initial preview with `select_preview_media`
+(`py/utils/preview_selection.py`): when `blur_mature_content` is true it takes
+the first image with `nsfwLevel < mature_blur_level` (default R = 4), otherwise
+the lowest-level entry — not necessarily `civitai.images[0]`. The showcase
+therefore keeps Preview as its own slot and records provenance explicitly:
 
-- `showcaseItems` = `[{ key: 'preview' }, ...examples except the effective
-  preview source]`. `examples` merges `civitai.images` (including videos) and
-  `civitai.customImages`, with local files taking precedence over remote URLs.
-  Keys are `civitai:<original index>` / `custom:<short id>` so keys survive
-  provider filtering and cache refreshes.
-- **Auto preview source**: when the model has a local image preview and
-  `examples[0]` is CivitAI index 0, that example occupies the Preview role and
-  is hidden from the example positions in the filmstrip. The stage shows
-  `Preview uses Example 01`; the Examples grid keeps it as the first tile with
-  a `PREVIEW` badge and it is selected by default. If the local preview is
-  missing or is a video there is no auto source.
-- **Explicit preview source**: `Set as preview` (metadata panel or overflow
-  menu) records the example key for the session, moves the Preview role to the
-  new image, returns the filmstrip to the preview, and updates the detail
-  cache from the mutation response. Deleting the preview-source example keeps
-  the preview file and shows `Local preview`; the group no longer claims an
-  example source.
-- **Preview-source hint**: the backend stores only the preview file, not which
-  example it came from. `Set as preview` therefore also writes a browser-local
-  hint (`lora_manager_preview_source_hints` → `{ [model hash]: { key,
-  previewUrl } }`, capped at 60 entries; storage failures are ignored). On
-  mount/reopen the hint is applied only after the details and local example
-  files settle and only while the current `preview_url` still matches it; stale
-  hints are ignored and the `images[0]` heuristic applies. Deleting the preview
-  source stores `key: null`, so a reload with the same preview URL keeps
-  `Local preview` and restores all examples to the filmstrip. A preview set in
-  another browser/legacy UI has no hint and falls back to the heuristic (custom
-  previews there are labelled `Preview uses Example 01`); no byte-level
-  comparison is attempted.
-- The stage shows the selected example or the preview, source badges
-  (`PREVIEW` / `EXAMPLE 02 · CIVITAI` / `… · CUSTOM`), prev/next arrows
-  (disabled at the ends) and a shared NSFW blur/reveal overlay. Selection is
-  shared with the Examples grid; clicking the preview-source tile selects the
-  Preview role, while stepping to an example keeps the Overview inspector and
-  swaps `THE LOOK` for the example metadata panel.
-- **Metadata panel** (when an example is active): optional chips for steps,
+- `showcaseItems` = `[{ key: 'preview' }, ...examples]` in original order. The
+  source example is **never** removed from the filmstrip or reordered; `Example
+  NN` numbering and `image_<index>` mapping stay stable. `examples` merges
+  `civitai.images` (including videos) and `civitai.customImages`, with local
+  files taking precedence over remote URLs. Keys are `civitai:<original index>`
+  / `custom:<short id>`.
+- **Stage geometry & Fit/Fill**: the left column has a fixed desktop context
+  slot (`lg:h-[216px]`, internal `overflow-y-auto`, single-line nowrap caption)
+  so the flexible stage box above never changes height when switching between
+  Preview, metadata-rich and metadata-free examples; prev/next arrows at
+  `top-1/2` never shift. Images and videos default to `object-fit: contain`
+  (`.is-contain`) over an ambient blurred backdrop (suppressed while NSFW blur
+  is active or preview is fallback/video). A `Fit` / `Fill` toggle switches to
+  `cover` (`.is-fill`, `object-position: 50% 38%`) and persists via
+  `lora_manager_detail_stage_fit` localStorage key. Clicking the stage image or
+  expand button opens `ShowcaseLightbox` (teleported `z-[130]`, full-frame
+  `contain`, prev/next/Home/End/Tab trap/Esc, NSFW reveal shared with stage,
+  focus restored on close). While any child overlay (import, menu, delete,
+  lightbox) is open, sheet Tab/Escape/outside-dismiss handlers ignore events.
+  Keyboard `ArrowLeft`/`ArrowRight` step the stage unless focus is in an
+  input/video/contenteditable/tablist/menu or a child overlay is open.
+- **Persisted `preview_source` (`.metadata.json`, top-level)**:
+  - `{ type: 'civitai', index, url? }` or `{ type: 'custom', id, url? }`: an
+    example produced the preview. `index` is the original position in
+    `civitai.images`.
+  - `{ type: 'upload' }`: preview replaced from local bytes not tied to an
+    example (`replace-preview` default when `preview_source` omitted).
+  - `{ type: 'external', url }`: preview set from a remote URL not matching any
+    `civitai.images` / `civitai.customImages` entry.
+  - Writers: `ensure_preview_for_metadata` records the selected media on
+    initial download; `replace-preview` accepts multipart `preview_source`
+    JSON (default `{type:'upload'}`); `set-preview-from-url` accepts JSON
+    `preview_source`, or infers it by matching `image_url` (exact or
+    `rewrite_preview_url` variant) against the sidecar's `images` /
+    `customImages` (fallback `{type:'external'}`), so legacy-UI example picks
+    also record provenance. Both handlers return `preview_source` and
+    `GET /api/lm/loras/details` returns sidecar `preview_source` (read from
+    `MetadataManager.load_metadata_payload`, never failing the request on
+    sidecar read errors).
+  - SPA resolver (`features/detail/previewSource.ts`): explicit `preview_source`
+    wins (`upload`/`external` -> `Local preview`; dangling custom/civitai
+    target -> `Local preview`). Legacy models without `preview_source` fall
+    back to the exact `select_preview_media` rule on raw `civitai.images` using
+    current `blur_mature_content` / `mature_blur_level`, cross-checked with
+    `preview_nsfw_level` and video-vs-image kind; any mismatch returns `Local
+    preview` rather than guessing `images[0]`. Browser-local
+    `lora_manager_preview_source_hints` is no longer read or written.
+- **Badges & caption**: filmstrip slot 0 is the star `Preview` thumb; every
+  example thumb shows its two-digit index. The matching source example keeps
+  its position and carries a `PREVIEW` badge plus its `CIVITAI`/`CUSTOM` badge
+  in the grid. The caption `Preview uses Example NN` is a button that selects
+  that example; independent previews show non-clickable `Local preview`.
+  Clicking an example tile always selects that example (not the Preview slot).
+- **Metadata slot** (when an example is active): optional chips for steps,
   sampler, CFG, seed, size, clip skip and model; prompt and negative prompt with
-  copy buttons; content-rating control; `Set as preview`; overflow menu; and a
-  source link (`Open on CivitAI` for CivitAI models, `Open original` for local
-  bytes). Metadata comes from `civitai.images[].meta` or PNG/WebP info parsed
-  by the import processor into `customImages[].meta`; videos and bare images
-  show `No generation metadata found for this example.`
+  copy buttons; content-rating control; `Set as preview` (or disabled `Current
+  preview` with check icon when this example is already the source); overflow
+  menu; and a source link. Preview state shows `THE LOOK` or a `Local preview`
+  header inside the same fixed slot.
 - **Examples tab**: always present (count includes 0), so imports have a home.
   Toolbar filters `All / CivitAI / Custom` with counts and `Import examples`;
-  grid tiles show the 450px derivative (or local path) or a muted video, a
-  source badge (the preview source shows `PREVIEW`), selection ring + check,
-  overflow menu (`…`), and a shared NSFW reveal overlay. An empty gallery
-  explains how to import; a missing `example_images_path` offers
-  `Open settings` and notes the setting name. Unknown/whitespace settings are
-  treated as not configured.
+  grid tiles show the 450px derivative (or local path) or a video thumbnail,
+  source badge (`CIVITAI`/`CUSTOM`, plus stacked `PREVIEW` on the source tile),
+  selection ring + check, overflow menu (`…`), and a shared NSFW reveal overlay.
 - **Empty gallery**: the showcase keeps the stage (preview or placeholder) but
   hides the filmstrip, `+` add tile, `N EXAMPLES` caption and preview-source
-  label; `Open examples`/the Examples tab shows `No examples yet`, `Import
-  examples`, `Open on CivitAI` when the model has a CivitAI target, and
-  `Open settings` + the `example_images_path` hint when the folder is unset.
+  label; the fixed context slot keeps the stage height unchanged. The Examples
+  tab shows `No examples yet`, `Import examples`, `Open on CivitAI` when the
+  model has a CivitAI target, and `Open settings` + the `example_images_path`
+  hint when the folder is unset.
 
 ### Example management actions
 
 - **Set as preview** (`detail-set-preview` / menu): remote examples call
-  `set-preview-from-url`; local files (downloaded or custom) fetch bytes and
-  call `replace-preview` with the original filename. The button shows a
-  spinner/`Setting…` and blocks repeat submits; success patches the detail
-  cache (`preview_url`, `preview_nsfw_level`) and invalidates only the list
-  cache so the sheet never flashes the old image; failure keeps the selection
-  and shows `Failed to set preview: <message>`.
+  `set-preview-from-url` with `preview_source`; local files (downloaded or
+  custom) fetch bytes and call `replace-preview` with the original filename and
+  multipart `preview_source`. The button shows a spinner/`Setting…` and blocks
+  repeat submits; success patches the detail cache (`preview_url`,
+  `preview_nsfw_level`, `preview_source`) and sets an optimistic source key so
+  the current example stays selected with its button switched to disabled
+  `Current preview` (it does not jump away from the example). Only the list
+  cache is invalidated so the sheet never flashes the old image; failure keeps
+  the selection and shows `Failed to set preview: <message>`.
 - **Content rating** (`detail-rating` or menu → submenu): options are
   `PG / PG13 / R / X / XXX` mapped to 1/2/4/8/16 (the current bitmask level is
   collapsed to the nearest option for display). Ratings send

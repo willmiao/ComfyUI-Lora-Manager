@@ -60,6 +60,7 @@ from ...utils.civitai_utils import (
 from ...utils.file_utils import calculate_sha256
 from ...utils.metadata_manager import MetadataManager
 from ...utils.paid_access import is_early_access_deadline_active
+from ...utils.preview_selection import normalize_preview_source, preview_source_for_url
 from ...utils.root_paths import normalize_root_identity
 from ...utils.sidecar_paths import get_metadata_path
 from ...utils.url_utils import relative_root_prefix
@@ -874,12 +875,23 @@ class ModelManagementHandler:
                 )
 
             nsfw_level = 0
-            field = await reader.next()
-            if field and field.name == "nsfw_level":
-                try:
-                    nsfw_level = int((await field.read()).decode())
-                except (ValueError, TypeError):
-                    self._logger.warning("Invalid NSFW level format, using default 0")
+            preview_source: Optional[Dict[str, Any]] = None
+            while True:
+                field = await reader.next()
+                if field is None:
+                    break
+                if field.name == "nsfw_level":
+                    try:
+                        nsfw_level = int((await field.read()).decode())
+                    except (ValueError, TypeError):
+                        self._logger.warning("Invalid NSFW level format, using default 0")
+                elif field.name == "preview_source":
+                    try:
+                        parsed_source = json.loads((await field.read()).decode())
+                    except (ValueError, TypeError):
+                        parsed_source = None
+                    if isinstance(parsed_source, Mapping):
+                        preview_source = normalize_preview_source(parsed_source)
 
             result = await self._preview_service.replace_preview(
                 model_path=model_path,
@@ -889,6 +901,7 @@ class ModelManagementHandler:
                 nsfw_level=nsfw_level,
                 update_preview_in_cache=self._service.scanner.update_preview_in_cache,
                 metadata_loader=self._metadata_sync.load_local_metadata,
+                preview_source=preview_source,
             )
 
             return web.json_response(
@@ -898,6 +911,7 @@ class ModelManagementHandler:
                         str(result["preview_path"])
                     ),
                     "preview_nsfw_level": result["preview_nsfw_level"],
+                    "preview_source": result.get("preview_source"),
                 }
             )
         except Exception as exc:
@@ -987,6 +1001,36 @@ class ModelManagementHandler:
                 url_path = image_url
             original_filename = url_path.split("/")[-1] if "/" in url_path else None
 
+            raw_source = data.get("preview_source")
+            resolved_preview_source = (
+                normalize_preview_source(raw_source)
+                if isinstance(raw_source, Mapping)
+                else None
+            )
+            if resolved_preview_source is None:
+                try:
+                    local_meta = await self._metadata_sync.load_local_metadata(
+                        get_metadata_path(model_path)
+                    )
+                    civitai_data = (
+                        local_meta.get("civitai")
+                        if isinstance(local_meta, Mapping)
+                        else None
+                    )
+                    resolved_preview_source = preview_source_for_url(
+                        civitai_data, image_url
+                    )
+                except Exception as exc:
+                    self._logger.warning(
+                        "Failed to infer preview source for %s: %s",
+                        model_path,
+                        exc,
+                    )
+                    resolved_preview_source = {
+                        "type": "external",
+                        "url": image_url,
+                    }
+
             result = await self._preview_service.replace_preview(
                 model_path=model_path,
                 preview_data=preview_bytes,
@@ -995,6 +1039,7 @@ class ModelManagementHandler:
                 nsfw_level=nsfw_level,
                 update_preview_in_cache=self._service.scanner.update_preview_in_cache,
                 metadata_loader=self._metadata_sync.load_local_metadata,
+                preview_source=resolved_preview_source,
             )
 
             return web.json_response(
@@ -1004,6 +1049,7 @@ class ModelManagementHandler:
                         str(result["preview_path"])
                     ),
                     "preview_nsfw_level": result["preview_nsfw_level"],
+                    "preview_source": result.get("preview_source"),
                 }
             )
         except Exception as exc:

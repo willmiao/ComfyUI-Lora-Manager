@@ -3697,6 +3697,7 @@
       "back": "Back",
       "backToOverview": "Back to overview",
       "close": "Close details",
+      "closeViewer": "Close viewer",
       "contentRating": "Content rating",
       "copyAllTriggerWords": "Copy all trigger words",
       "copyFileName": "Copy file name",
@@ -3725,6 +3726,10 @@
       "examplesEmpty": "No example images yet.",
       "examplesHint": "CivitAI sync and custom imports share one gallery.",
       "fileNameCopied": "File name copied to clipboard.",
+      "fillFrame": "Fill stage frame",
+      "fillShort": "Fill",
+      "fitShort": "Fit",
+      "fitToFrame": "Fit image to stage",
       "filterAll": "All",
       "filterExamples": "Filter examples",
       "generatedWith": "Generated with {model}",
@@ -3787,6 +3792,7 @@
       "openOnCivitai": "Open on CivitAI",
       "openOriginal": "Open original",
       "openSettings": "Open settings",
+      "openViewer": "Open full-screen viewer",
       "overview": "Overview",
       "paramCfg": "CFG",
       "paramClipSkip": "CLIP SKIP",
@@ -3824,6 +3830,7 @@
       "versionsEmpty": "No version history available for this model yet.",
       "versionsError": "Failed to load versions.",
       "versionsHint": "Version history is loaded from CivitAI.",
+      "viewerLabel": "Media viewer",
       "viewPreview": "View preview"
     }
   }

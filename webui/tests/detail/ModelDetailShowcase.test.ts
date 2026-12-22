@@ -201,14 +201,17 @@ function buildMetadata(options: {
   customImages?: CivitaiImage[]
   preview_url?: string | null
   preview_nsfw_level?: number
+  preview_source?: LoraDetailMetadata['preview_source']
 } = {}): LoraDetailMetadata {
   const base = makeDetailMetadata()
+  const images = options.images ?? base.civitai?.images ?? []
   return makeDetailMetadata({
     preview_url: options.preview_url === undefined ? PREVIEW : options.preview_url,
-    preview_nsfw_level: options.preview_nsfw_level ?? 2,
+    preview_nsfw_level: options.preview_nsfw_level ?? (Number(images[0]?.nsfwLevel ?? 1) || 1),
+    ...(options.preview_source !== undefined ? { preview_source: options.preview_source } : {}),
     civitai: {
       ...(base.civitai || {}),
-      images: options.images ?? base.civitai?.images ?? [],
+      images,
       customImages: options.customImages ?? [],
     },
   })
@@ -217,6 +220,7 @@ function buildMetadata(options: {
 beforeEach(() => {
   resetI18n()
   localStorage.removeItem('lora_manager_preview_source_hints')
+  localStorage.removeItem('lora_manager_detail_stage_fit')
   api.fetchLoraDetails.mockReset()
   api.fetchCivitaiVersions.mockReset()
   api.fetchExampleImageFiles.mockReset()
@@ -341,7 +345,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(api.fetchExampleImageFiles).toHaveBeenCalledWith(HASH, undefined, expect.any(Object))
     expect(textOf(q('detail-examples-count'))).toBe('4 EXAMPLES · 1 CUSTOM')
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
-    expect(qa('detail-showcase-thumb')).toHaveLength(4)
+    expect(qa('detail-showcase-thumb')).toHaveLength(5)
     expect(qa('detail-showcase-thumb')[0].getAttribute('data-preview')).toBe('true')
 
     await click(q('detail-gallery-open'))
@@ -357,6 +361,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     ])
     expect(qa('detail-example-preview-badge')).toHaveLength(1)
     expect(qa('detail-example-source-badge').map((badge) => badge.getAttribute('data-source'))).toEqual([
+      'civitai',
       'civitai',
       'civitai',
       'custom',
@@ -416,7 +421,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
 })
 
 describe('ModelDetailSheet — set as preview', () => {
-  it('uses set-preview-from-url for a remote CivitAI example and updates the preview role', async () => {
+  it('uses set-preview-from-url for a remote CivitAI example, stays on it and updates its PREVIEW state', async () => {
     const remoteExample: CivitaiImage = {
       url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
       nsfwLevel: 8,
@@ -426,28 +431,44 @@ describe('ModelDetailSheet — set as preview', () => {
     const mounted = await mountReady(buildMetadata({ images: [META_IMAGE, remoteExample] }))
     const toast = mounted.toast
     await click(q('detail-gallery-open'))
-    const remoteTile = qa('detail-example-tile').find(
-      (tile) => tile.closest('[data-example-key]')?.getAttribute('data-example-key') === 'civitai:1',
-    )
-    await click(remoteTile as HTMLElement)
+    await click(exampleTile('civitai:1'))
     await click(q('detail-set-preview'))
 
     expect(api.setPreviewFromUrl).toHaveBeenCalledWith(
       DETAIL_PATH,
       'https://image.civitai.com/x/20/original=true/20.jpeg',
       8,
+      undefined,
+      { type: 'civitai', index: 1, url: 'https://image.civitai.com/x/20/original=true/20.jpeg' },
     )
     expect(api.replacePreview).not.toHaveBeenCalled()
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    // Stay on the promoted example; button becomes Current preview.
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    const currentButton = q<HTMLButtonElement>('detail-set-preview')
+    expect(currentButton.disabled).toBe(true)
+    expect(textOf(currentButton)).toBe('Current preview')
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
-    expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated.jpg')
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
       'civitai:0',
+      'civitai:1',
     ])
     expect(mounted.queryClient.getQueryData<LoraDetailsResponse>(['lora', 'detail', DETAIL_PATH])?.metadata.preview_url).toBe(
       '/loras_static/images/updated.jpg',
     )
+
+    // Clicking the Preview filmstrip thumb shows the new local preview file;
+    // clicking the "Preview uses Example 02" caption jumps to its source example.
+    await click(qa('detail-showcase-thumb')[0])
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated.jpg')
+    await click(q('detail-preview-source'))
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+
+    // PREVIEW badge follows Example 02 in the grid while Example 01 stays first.
+    expect(qa('detail-example-preview-badge')).toHaveLength(1)
+    const badgeTile = qa('detail-example-preview-badge')[0].closest('[data-example-key]')
+    expect(badgeTile?.getAttribute('data-example-key')).toBe('civitai:1')
     expect(toastMessages(toast)).toContain('Preview updated successfully')
     expect(mounted.wrapper.emitted('close')).toBeUndefined()
   })
@@ -456,10 +477,7 @@ describe('ModelDetailSheet — set as preview', () => {
     api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
     const { toast } = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
     await click(q('detail-gallery-open'))
-    const localTile = qa('detail-example-tile').find(
-      (tile) => tile.closest('[data-example-key]')?.getAttribute('data-example-key') === 'civitai:2',
-    )
-    await click(localTile as HTMLElement)
+    await click(exampleTile('civitai:2'))
     await click(q('detail-set-preview'))
 
     expect(api.fetchMediaBlob).toHaveBeenCalledWith(`${LOCAL_BASE}/image_2.jpeg`)
@@ -468,14 +486,19 @@ describe('ModelDetailSheet — set as preview', () => {
       expect.any(Blob),
       8,
       'image_2.jpeg',
+      undefined,
+      expect.objectContaining({ type: 'civitai', index: 2 }),
     )
     expect(api.setPreviewFromUrl).not.toHaveBeenCalled()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
+    expect(textOf(q('detail-set-preview'))).toBe('Current preview')
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 03')
+    await click(qa('detail-showcase-thumb')[0])
     expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated-local.png')
     expect(toastMessages(toast)).toContain('Preview updated successfully')
   })
 
-  it('restores an explicit preview source after a remount when the preview URL still matches', async () => {
+  it('restores a persisted preview_source from detail metadata after a remount', async () => {
     const remoteExample: CivitaiImage = {
       url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
       nsfwLevel: 8,
@@ -489,8 +512,7 @@ describe('ModelDetailSheet — set as preview', () => {
     await settle()
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
 
-    // Simulate a reload: the backend now reports the uploaded preview and the
-    // example source is restored from the browser-local hint.
+    // Simulate a reload: backend returns the updated preview and persisted source.
     first.wrapper.unmount()
     document.body.innerHTML = ''
     api.fetchLoraDetails.mockResolvedValue({
@@ -499,6 +521,11 @@ describe('ModelDetailSheet — set as preview', () => {
         images: [META_IMAGE, remoteExample],
         preview_url: '/loras_static/images/updated.jpg',
         preview_nsfw_level: 8,
+        preview_source: {
+          type: 'civitai',
+          index: 1,
+          url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
+        },
       }),
     })
     mountSheet()
@@ -508,6 +535,7 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
       'civitai:0',
+      'civitai:1',
     ])
     await click(q('detail-gallery-open'))
     const tiles = qa('detail-example-tile')
@@ -515,17 +543,13 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(
       tiles[1].parentElement?.querySelector('[data-testid="detail-example-preview-badge"]'),
     ).not.toBeNull()
-    expect(qa('detail-example-source-badge').map((badge) => badge.getAttribute('data-source'))).toEqual([
-      'civitai',
-    ])
+    expect(qa('detail-example-source-badge')).toHaveLength(2)
   })
 
-  it('ignores a stale preview-source hint when the preview URL has changed', async () => {
+  it('treats explicit upload/external sources as Local preview and ignores legacy localStorage hints', async () => {
     localStorage.setItem(
       'lora_manager_preview_source_hints',
-      JSON.stringify({
-        [HASH]: { key: 'civitai:1', previewUrl: '/loras_static/images/old-preview.jpg' },
-      }),
+      JSON.stringify({ [HASH]: { key: 'civitai:1', previewUrl: PREVIEW } }),
     )
     const remoteExample: CivitaiImage = {
       url: 'https://image.civitai.com/x/20/original=true/20.jpeg',
@@ -536,15 +560,57 @@ describe('ModelDetailSheet — set as preview', () => {
     await mountReady(
       buildMetadata({
         images: [META_IMAGE, remoteExample],
-        preview_url: '/loras_static/images/other-preview.jpg',
+        preview_url: '/loras_static/images/uploaded.jpg',
+        preview_nsfw_level: 1,
+        preview_source: { type: 'upload' },
       }),
     )
-    // The preview was replaced elsewhere: fall back to the images[0] heuristic.
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
+    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
+      'civitai:0',
       'civitai:1',
     ])
+    await click(q('detail-gallery-open'))
+    expect(qa('detail-example-preview-badge')).toHaveLength(0)
+  })
+
+  it('auto-matches legacy previews with blur-aware selection and rejects NSFW-level mismatches', async () => {
+    const nsfwFirst: CivitaiImage = {
+      url: 'https://image.civitai.com/x/0/nsfw.jpeg',
+      nsfwLevel: 8,
+      type: 'image',
+      hash: 'nsfw',
+    }
+    const sfwSecond: CivitaiImage = {
+      url: 'https://image.civitai.com/x/1/sfw.jpeg',
+      nsfwLevel: 1,
+      type: 'image',
+      hash: 'sfw',
+    }
+    const settings = makeSettings({ blur_mature_content: true, mature_blur_level: 'R' })
+    const first = await mountReady(
+      buildMetadata({ images: [nsfwFirst, sfwSecond], preview_nsfw_level: 1 }),
+      { settings },
+    )
+    // Legacy model (no preview_source): preview matches the first safe example, not images[0].
+    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(qa('detail-showcase-thumb')).toHaveLength(3)
+
+    // If the preview's NSFW level disagrees, treat it as an independent Local preview.
+    first.wrapper.unmount()
+    document.body.innerHTML = ''
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: buildMetadata({
+        images: [nsfwFirst, sfwSecond],
+        preview_url: '/loras_static/images/manual-swap.webp',
+        preview_nsfw_level: 8,
+      }),
+    })
+    mountSheet({ settings })
+    await settle()
+    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
   })
 
   it('disables the control while pending and reports a failed preview update', async () => {
@@ -708,13 +774,18 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     await click(q('detail-set-preview'))
     await settle()
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 04')
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('custom:abc')
 
     await click(moreButton('custom:abc'))
     await click(q('example-menu-delete'))
     api.fetchLoraDetails.mockResolvedValue({
       success: true,
-      metadata: buildMetadata({ customImages: [] }),
+      metadata: buildMetadata({
+        customImages: [],
+        // Sidecar still references the deleted custom id until next preview change;
+        // resolver drops dangling explicit sources to Local preview.
+        preview_source: { type: 'custom', id: 'abc' },
+      }),
     })
     api.fetchExampleImageFiles.mockResolvedValue(
       LOCAL_FILES.filter((file) => !file.name.startsWith('custom_')),
@@ -730,8 +801,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
     expect(qExists('detail-the-look')).toBe(true)
 
-    // A reload with the same preview URL keeps the explicit "no source" state
-    // instead of re-applying the images[0] heuristic.
+    // A reload still pointing at the deleted custom id also stays Local preview.
     first.wrapper.unmount()
     document.body.innerHTML = ''
     api.fetchLoraDetails.mockResolvedValue({
@@ -740,6 +810,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
         customImages: [],
         preview_url: '/loras_static/images/updated-local.png',
         preview_nsfw_level: 8,
+        preview_source: { type: 'custom', id: 'abc' },
       }),
     })
     api.fetchExampleImageFiles.mockResolvedValue(
@@ -895,6 +966,87 @@ describe('ModelDetailSheet — overlay keyboard and pointer isolation', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     await settle()
     expect(wrapper.emitted('close')).toEqual([[]])
+  })
+})
+
+describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', () => {
+  it('uses a fixed context slot and contain stage for Preview and Examples, with persistent Fit/Fill and safe backdrop', async () => {
+    await mountReady(buildMetadata())
+
+    const contextSlot = q('detail-context-slot')
+    expect(contextSlot.className).toContain('lg:h-[216px]')
+    const previewHero = q('detail-hero-image')
+    expect(previewHero.classList.contains('is-contain')).toBe(true)
+    expect(document.body.querySelector('.lm-stage-backdrop')).not.toBeNull()
+
+    await click(q('detail-stage-fit'))
+    expect(q('detail-hero-image').classList.contains('is-fill')).toBe(true)
+    expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('cover')
+    await click(q('detail-stage-fit'))
+    expect(q('detail-hero-image').classList.contains('is-contain')).toBe(true)
+    expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('contain')
+
+    // Select an NSFW-blurred example: fixed context slot stays, ambient backdrop is suppressed.
+    await click(qAExampleThumb('civitai:2'))
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
+    expect(q('detail-context-slot').className).toContain('lg:h-[216px]')
+    expect(qExists('detail-example-meta')).toBe(true)
+    expect(qExists('detail-nsfw-overlay')).toBe(true)
+    expect(document.body.querySelector('.lm-stage-backdrop')).toBeNull()
+    expect(textOf(q('detail-set-preview'))).toBe('Set as preview')
+
+    await click(q('detail-nsfw-show'))
+    expect(qExists('detail-nsfw-overlay')).toBe(false)
+    expect(document.body.querySelector('.lm-stage-backdrop')).not.toBeNull()
+  })
+
+  it('steps the stage with ArrowLeft/ArrowRight outside inputs but preserves tablist arrow navigation', async () => {
+    await mountReady(buildMetadata())
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await settle()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await settle()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+
+    const overviewTab = q('detail-tab-overview')
+    overviewTab.focus()
+    overviewTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await settle()
+    expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+    // Stage selection was not moved by the tablist's arrow key.
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+  })
+
+  it('opens the lightbox from the stage, navigates and closes lightbox on Escape before closing the sheet', async () => {
+    const { wrapper } = await mountReady(buildMetadata())
+
+    await click(q('detail-stage-expand'))
+    expect(qExists('detail-lightbox')).toBe(true)
+    expect(textOf(q('detail-lightbox-count'))).toBe('01 / 04')
+    expect(document.activeElement).toBe(q('detail-lightbox-close'))
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await settle()
+    expect(textOf(q('detail-lightbox-count'))).toBe('02 / 04')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+
+    // First Escape closes only the lightbox.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('detail-lightbox')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+
+    // Blurred example opened in lightbox shares reveal state with the stage.
+    await click(qAExampleThumb('civitai:2'))
+    await click(q('detail-stage-expand'))
+    expect(qExists('detail-lightbox-show')).toBe(true)
+    await click(q('detail-lightbox-show'))
+    expect(qExists('detail-lightbox-show')).toBe(false)
+    expect(qExists('detail-nsfw-overlay')).toBe(false)
   })
 })
 

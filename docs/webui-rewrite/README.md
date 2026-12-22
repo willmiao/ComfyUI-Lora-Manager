@@ -45,7 +45,7 @@ what the current branch implements and what remains on the classic UI.
 | URL state (`folder`, `q`, `sort`, `fav`, `updates`) | Done | Folder/sort/filters push history; search replaces to avoid per-keystroke history; legacy prefs seeded on bare entry |
 | Copy syntax / open source / card actions | Done | Copy uses legacy syntax + usage tips; source opens CivitAI/Hugging Face; edit metadata and legacy detail remain bridged to classic |
 | Model detail focus view (`?model=`) | Done | Full-sheet focus view over the dimmed library: stage + filmstrip + inspector, Overview / Examples / Versions, trigger-word copy, usage tips, notes, file info, sanitized descriptions, favorite, copy syntax/path/name/SHA, source link, edit/open-classic bridge |
-| Showcase (Preview role + filmstrip + examples) | Done | One stage and one filmstrip instead of hero + duplicate side thumbs: Preview is the first role and `Preview uses Example 01` when the local preview mirrors `images[0]`; examples merge CivitAI images/videos with custom imports and local files (`image_<index>`, `custom_<id>`); stage prev/next, counter, source badges, shared NSFW blur/reveal, selection synced with the Examples grid |
+| Showcase (fixed stage + ordered filmstrip + examples) | Done | Fixed-height stage over a fixed context slot (no layout shift when switching examples; `object-fit: contain` default with persistent `Fit`/`Fill` toggle and ambient backdrop suppressed for NSFW blur); fixed `Preview` first slot plus all examples in original order (source example gets `PREVIEW` badge + clickable `Preview uses Example NN` caption); provenance persisted in `.metadata.json` `preview_source` with blur-aware legacy fallback + `preview_nsfw_level` cross-check; full-screen `ShowcaseLightbox` and `←`/`→` stage navigation |
 | Example metadata + actions | Done | Generation metadata chips + prompt/negative copy from CivitAI `meta` or embedded PNG info; `Set as preview` (remote `set-preview-from-url` / local multipart `replace-preview`); PG/PG13/R/X/XXX content rating; custom-only delete with confirmation + inline errors; overflow menu with keyboard/focus handling |
 | Examples tab + import | Done | Always-present tab with count; All/CivitAI/Custom filters; 450px/local tiles with `PREVIEW`/`CIVITAI`/`CUSTOM` badges, selection ring/check, overflow menu; empty and filtered-empty states; import dialog (drag/drop, file picker, queue, sequential upload, retry of failed rows, blocked when `example_images_path` is unset) |
 | Detail deep links + navigation | Done | `?model=<file_path>`; legacy `#model=` is converted to `?model=` (query state + preview cookie preserved, hash stripped); prev/next follow loaded order; Esc/overlay/close restore library state; browser back works; deep-linked models outside the loaded page still load and favorite correctly |
@@ -87,9 +87,22 @@ what the current branch implements and what remains on the classic UI.
   (file + sidecar + tile removal), empty gallery (filmstrip hidden, stage kept,
   import + Settings), and a second no-`example_images_path` sandbox where
   import is blocked and `Open Settings` opens the legacy page in a new tab.
-  Setting a custom example as preview and reloading restored `Preview uses
-  Example 11`, put all 10 CivitAI examples back in the filmstrip and kept the
-  `PREVIEW` badge on the custom tile (browser-local source hint). Real-library visual pass
+  Follow-up stability/provenance E2E on the production build (19/19 checks):
+  with `images[0]` NSFW level 8 and preview from `images[1]`, legacy heuristic
+  matched Example 02 (not Example 01) and kept all 9 examples in the filmstrip;
+  stage rect (555×416 at y=80) and next-arrow center (y=287) were pixel-identical
+  across Preview, portrait and square examples and across `THE LOOK` vs a long
+  custom prompt/params (`3D_Fairytales`, 415.5px both, rating row 20px clear of
+  the slot bottom); lightbox ArrowRight/Escape precedence verified (`Set as
+  preview` on a local example kept selection on `civitai:5`, wrote
+  `preview_source: {type:'civitai', index:5}` to `.metadata.json` and restored
+  `Preview uses Example 06` after `localStorage.clear()` + reload, with
+  `PREVIEW` badge on Example 06 and Example 06 still in the filmstrip).
+  Read-only real-library check on 5174 (proxied to live 8188, whose backend
+  process predates `preview_source`): `90sVHS` model with `images[0]` R-rated
+  (`preview_nsfw_level` 1) resolved to `Preview uses Example 02`, kept all 3
+  examples in the filmstrip and held stage height 415.5px between Preview and
+  Example 01. Real-library visual pass
   used the dev server proxied read-only to a live instance (939 LoRAs; 10
   CivitAI examples on the sampled model; light/dark at 1440×900 and 390×844):
   preview role/dedupe, filmstrip, stage arrows, metadata panel (steps/sampler/
@@ -115,18 +128,18 @@ what the current branch implements and what remains on the classic UI.
   teleported child menus/dialogs can receive focus/clicks; the sheet owns its
   overlay, scroll lock, Tab trap, Escape precedence and outside-dismiss
   suppression.
-- Build budget observed after this slice: entry JS **506.5 KB raw / 151.7 KB
-  gzip**, CSS **73.1 KB raw / 15.9 KB gzip** (budget: 180 KB JS gzip, 40 KB CSS
-  gzip). The three showcase child components and their shared Reka/query
-  utilities account for the increase; Vite warns about the >500 KB raw chunk
-  (below the gzip budget), fonts are self-hosted. Example media routes are
-  unchanged backend endpoints; no new runtime dependency.
-- Known gaps kept for a later slice: example-image download sync / full media
-  viewer, server-side preview-source tracking (the backend stores only the
-  preview file; the SPA keeps a browser-local hint keyed by hash + preview URL,
-  so another browser or a custom preview set in legacy still falls back to the
-  `images[0]` heuristic), editing tags/notes/source/version in the SPA, Send to
-  ComfyUI, and translations for the new keys.
+- Build budget observed after the stage/provenance follow-up: entry JS
+  **519.3 KB raw / 154.8 KB gzip**, CSS **78.8 KB raw / 16.8 KB gzip** (budget:
+  180 KB JS gzip, 40 KB CSS gzip). Frontend unit tests: **302 tests / 28 files
+  passed**; backend route/service/i18n regression + preview-source tests:
+  **202 passed**. Vite warns about the >500 KB raw chunk (below the gzip
+  budget), fonts are self-hosted, no new runtime dependency.
+- Known gaps kept for a later slice: example-image download sync, editing
+  tags/notes/source/version in the SPA, Send to ComfyUI, and translations for
+  the new keys (non-English locales hold `[TODO: Translate]` placeholders).
+  Note: running ComfyUI instances keep their loaded Python modules until
+  restarted; `preview_source` persistence activates on restart, while the
+  aligned legacy fallback already fixes preview matching in the meantime.
 
 ## Wide-screen calibration (2K at 100%)
 

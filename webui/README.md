@@ -33,9 +33,12 @@ Implemented and verified against the live API and a sandbox library:
 - **Model detail focus view**: clicking a card opens an in-page sheet over the
   dimmed library (`?model=<absolute file_path>`; legacy `#model=` links are
   converted and the hash stripped). Left showcase = one stage + filmstrip:
-  Preview is a role (`Preview uses Example 01` when the local preview mirrors
-  `images[0]`), and CivitAI images/videos, custom imports and local example
-  files (`image_<index>`, `custom_<id>`) share the filmstrip below it. Stage
+  Preview is a fixed first slot; all examples stay in original order in the
+  filmstrip and grid, and the preview-source example carries a `PREVIEW` badge
+  (`Preview uses Example NN` caption button jumps to it; legacy previews match
+  via the blur-aware selection rule + `preview_nsfw_level` check, never blind
+  `images[0]`). CivitAI images/videos, custom imports and local example files
+  (`image_<index>`, `custom_<id>`) share the filmstrip below it. Stage
   prev/next arrows, source badges, shared NSFW blur/reveal, “The Look” excerpt,
   All examples / Back to overview and “Generated with …”. Selecting an example
   swaps “The Look” for its generation metadata (steps, sampler, CFG, seed,
@@ -65,10 +68,16 @@ Implemented and verified against the live API and a sandbox library:
   (`Open Settings` bridges to the classic page). The showcase dialog is
   non-modal Reka so teleported child menus/dialogs remain interactive; the
   sheet owns the overlay, body scroll lock, Tab trap, Escape precedence and
-  outside-dismiss suppression.
-  Preview-source hints are browser-local (`lora_manager_preview_source_hints`,
-  keyed by model hash and preview URL) so reloads keep the explicit Preview
-  role while stale hints fall back to the `images[0]` heuristic.
+  outside-dismiss suppression. The stage uses a fixed desktop context slot and
+  `object-fit: contain` (Fit default, persistent `Fit`/`Fill` toggle, ambient
+  backdrop suppressed for NSFW-blurred media) so switching examples never
+  resizes the stage or moves arrows, plus a full-screen `ShowcaseLightbox`
+  (arrows/Home/End/Esc, shared NSFW reveal) and `←`/`→` keyboard stepping.
+  Preview provenance persists in `.metadata.json` as `preview_source`
+  (`set-preview-from-url` and `replace-preview` write it and `/details`
+  returns it; `upload`/`external` mean independent `Local preview`); legacy
+  localStorage hints are retired. Setting an example as preview keeps that
+  example selected and switches its button to `Current preview`.
 - **Right-click card menu**: Open details, Copy LoRA syntax, favorite, view
   source, copy path / file name / SHA256, edit metadata (classic) and open
   classic library. Accessible keyboard navigation (Arrow/Home/End/Tab), focus
@@ -80,9 +89,7 @@ Implemented and verified against the live API and a sandbox library:
   in the More menu clears the preview cookie persistently (`?ui=exit`).
 
 Still on the classic UI for this slice (tracked in
-`docs/webui-rewrite/README.md`): example-image download sync / full media
-viewer, server-side preview-source tracking (the SPA keeps a browser-local hint
-keyed by hash + preview URL across reloads), advanced filter inspector and saved presets, metadata editing (tags/notes/source),
+`docs/webui-rewrite/README.md`): example-image download sync, advanced filter inspector and saved presets, metadata editing (tags/notes/source),
 Send to ComfyUI, bulk tags/move/delete, bulk right-click menu, download wizard
 in-page, hover preview cycling, card-info display preferences, grouped-mode
 card treatment, translations for new `webui.*` strings, and the remaining

@@ -60,6 +60,38 @@ describe('example media API helpers', () => {
     expect(form.get('model_path')).toBe('/models/a.safetensors')
     expect(form.get('nsfw_level')).toBe('2')
     expect(form.get('preview_file')).toBeInstanceOf(Blob)
+    expect(form.get('preview_source')).toBeNull()
+  })
+
+  it('sends preview_source provenance for explicit example preview updates', async () => {
+    const post = vi.fn().mockResolvedValue({ success: true })
+    await setPreviewFromUrl(
+      '/models/a.safetensors',
+      'https://image.civitai.com/2.jpeg',
+      2,
+      mockClient({ post }),
+      { type: 'civitai', index: 2, url: 'https://image.civitai.com/2.jpeg' },
+    )
+    expect(post).toHaveBeenCalledWith('/api/lm/loras/set-preview-from-url', {
+      body: {
+        model_path: '/models/a.safetensors',
+        image_url: 'https://image.civitai.com/2.jpeg',
+        nsfw_level: 2,
+        preview_source: { type: 'civitai', index: 2, url: 'https://image.civitai.com/2.jpeg' },
+      },
+    })
+
+    const postForm = vi.fn().mockResolvedValue({ success: true })
+    await replacePreview(
+      '/models/a.safetensors',
+      new Blob(['x'], { type: 'image/png' }),
+      1,
+      'custom_abc.png',
+      mockClient({ postForm }),
+      { type: 'custom', id: 'abc' },
+    )
+    const form = postForm.mock.calls[0][1] as FormData
+    expect(JSON.parse(String(form.get('preview_source')))).toEqual({ type: 'custom', id: 'abc' })
   })
 
   it('updates content rating for custom and CivitAI examples', async () => {

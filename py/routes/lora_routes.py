@@ -229,6 +229,20 @@ class LoraRoutes(BaseModelRoutes):
             details["preview_url"] = config.get_preview_static_url(
                 details.get("preview_url", "")
             )
+            details["preview_source"] = None
+            if file_path:
+                try:
+                    from ..utils.metadata_manager import MetadataManager
+
+                    payload = await MetadataManager.load_metadata_payload(file_path)
+                    if isinstance(payload, dict):
+                        details["preview_source"] = payload.get("preview_source")
+                except Exception:
+                    logger.debug(
+                        "Failed to load preview_source from sidecar for %s",
+                        file_path,
+                        exc_info=True,
+                    )
             response_payload: Dict[str, Any] = {
                 "success": True,
                 "metadata": details,
