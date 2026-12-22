@@ -47,8 +47,11 @@ python standalone.py --port 8188
 # open http://127.0.0.1:8188/loras?ui=next
 ```
 
-In ComfyUI plugin mode the same `?ui=next` link works after restarting ComfyUI
-so it loads the new middleware. The preview cookie (`lm_ui_next=1`, HttpOnly,
+In standalone mode, top-level page navigation from another local origin (for
+example clicking the link in a dashboard on another port) is allowed, while
+cross-origin API calls and embedded frames stay blocked. In ComfyUI plugin mode
+the same `?ui=next` link works after restarting ComfyUI so it loads the new
+middleware. The preview cookie (`lm_ui_next=1`, HttpOnly,
 30 days) keeps subsequent `/loras` visits on the new UI. Use `?ui=legacy` for a
 one-off classic page (bridges) and `?ui=exit` to leave the preview.
 

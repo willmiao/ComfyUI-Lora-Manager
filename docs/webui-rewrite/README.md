@@ -19,6 +19,11 @@ what the current branch implements and what remains on the classic UI.
   the legacy theme pre-paint keys. It intentionally does **not** inline the
   legacy base-path monkey-patch; `webui/src/runtime/adapter.ts` prefixes every
   URL explicitly.
+- Standalone request security allows **top-level document navigation** to
+  non-API page routes from another local origin (e.g. clicking a preview link
+  from a dashboard on `127.0.0.1:3080`). Cross-origin API calls, state-changing
+  GET endpoints, embedded page loads and foreign-origin navigations remain
+  refused; the fix is covered in `tests/middleware/test_request_security.py`.
 - Old UI, API contracts, locale files, `web/comfyui/` and `vue-widgets/` are
   preserved. New locale keys are under `webui.*` plus a few `sidebar.*`,
   `header.*`, `common.*`, `modelCard.*` additions; they are synced to all
@@ -54,9 +59,7 @@ what the current branch implements and what remains on the classic UI.
 - `cd webui && npm run typecheck && npm test` — 134 tests (runtime adapter, API
   query builder, folder tree, model/meta formatting, NSFW, syntax, i18n,
   selection store, URL state, UI store, card/skeleton/bulk-bar components).
-- `pytest tests/routes/test_webui_next.py -q` — 35 tests for the shell,
-  traversal guards, preview/cookie semantics and fallbacks.
-- `pytest tests/routes/test_lora_manager_lifecycle.py tests/routes/test_lora_routes.py tests/standalone/test_standalone_server.py -q` — 27 tests, no regressions.
+- `pytest tests/middleware/test_request_security.py tests/routes/test_webui_next.py tests/routes/test_lora_manager_lifecycle.py tests/routes/test_lora_routes.py tests/standalone/test_standalone_server.py tests/i18n/test_i18n.py tests/i18n/test_sync_translation_keys.py -q` — **119 passed** (includes 11 new request-security cases).
 - Manual E2E against a sandbox standalone server (`--settings-path
   /tmp/lm-webui-sandbox/settings`, 3 copied LoRAs): shell + cookie, search,
   nested folder selection, favorite toggle + API round-trip, bulk selection,

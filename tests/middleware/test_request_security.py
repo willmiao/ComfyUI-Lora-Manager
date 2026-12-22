@@ -25,6 +25,8 @@ async def _client(bind_host="127.0.0.1"):
     app.router.add_post("/api/lm/settings", handler)
     app.router.add_get("/api/lm/downloads/history/clear", handler)
     app.router.add_get("/api/lm/previews", handler)
+    app.router.add_get("/loras", handler)
+    app.router.add_get("/checkpoints", handler)
     app.router.add_get("/ws/fetch-progress", websocket_handler)
     client = TestClient(TestServer(app))
     await client.start_server()
@@ -65,6 +67,84 @@ async def test_non_same_origin_state_changing_get_is_rejected(site):
         response = await client.get(
             "/api/lm/downloads/history/clear",
             headers={"Sec-Fetch-Site": site},
+        )
+        assert response.status == 403
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+async def test_top_level_page_navigation_from_another_origin_is_allowed(site):
+    client = await _client()
+    try:
+        response = await client.get(
+            "/loras?ui=next",
+            headers={
+                "Sec-Fetch-Site": site,
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Dest": "document",
+                "Sec-Fetch-User": "?1",
+            },
+        )
+        assert response.status == 200
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+@pytest.mark.parametrize(
+    "path",
+    ["/api/lm/settings", "/api/lm/downloads/history/clear", "/api/lm"],
+)
+async def test_api_document_navigation_is_still_rejected(site, path):
+    client = await _client()
+    try:
+        response = await client.get(
+            path,
+            headers={
+                "Sec-Fetch-Site": site,
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Dest": "document",
+            },
+        )
+        assert response.status == 403
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+async def test_page_embed_or_fetch_from_another_origin_is_still_rejected(site):
+    client = await _client()
+    try:
+        for mode, dest in (("no-cors", "image"), ("cors", "empty")):
+            response = await client.get(
+                "/loras",
+                headers={
+                    "Sec-Fetch-Site": site,
+                    "Sec-Fetch-Mode": mode,
+                    "Sec-Fetch-Dest": dest,
+                },
+            )
+            assert response.status == 403
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_foreign_origin_page_navigation_is_still_rejected():
+    client = await _client()
+    try:
+        response = await client.get(
+            "/loras",
+            headers={
+                "Origin": "https://evil.example",
+                "Sec-Fetch-Site": "cross-site",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Dest": "document",
+            },
         )
         assert response.status == 403
     finally:

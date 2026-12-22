@@ -86,10 +86,24 @@ def _create_security_middleware(
                 {"success": False, "error": "Forbidden Host header"}, status=403
             )
 
-        if request.headers.get("Sec-Fetch-Site", "").lower() in {
-            "cross-site",
-            "same-site",
-        }:
+        # Opening a page by clicking a link from another local origin (for
+        # example a dashboard on 127.0.0.1:3080 linking to the standalone UI
+        # on 127.0.0.1:8188) is a normal top-level navigation, not a
+        # cross-origin API call. Allow document navigations to non-API page
+        # routes; state-changing GET endpoints all live under /api/ and stay
+        # protected, as do embeds and non-navigation page requests.
+        is_page_navigation = (
+            request.method in {"GET", "HEAD"}
+            and request.path != "/api"
+            and not request.path.startswith("/api/")
+            and request.headers.get("Sec-Fetch-Mode", "").lower() == "navigate"
+            and request.headers.get("Sec-Fetch-Dest", "").lower() == "document"
+        )
+        if (
+            not is_page_navigation
+            and request.headers.get("Sec-Fetch-Site", "").lower()
+            in {"cross-site", "same-site"}
+        ):
             return web.json_response(
                 {"success": False, "error": "Non-same-origin request refused"},
                 status=403,
