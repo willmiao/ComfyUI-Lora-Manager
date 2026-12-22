@@ -9,6 +9,8 @@ const filters: LibraryFilters = {
   sort: 'date:desc',
   favoritesOnly: true,
   updatesOnly: false,
+  recursive: true,
+  baseModels: [],
 }
 
 const searchOptions = {
@@ -55,6 +57,15 @@ describe('listParamsFor', () => {
     expect(params.folder).toBe('')
     expect(params.group_by_model).toBe(false)
     expect(params.search).toBe('')
+  })
+
+  it('passes recursive=false and base_model filters when non-default', () => {
+    const params = listParamsFor(
+      { ...filters, folder: '', recursive: false, baseModels: ['FLUX.1 D', 'Pony'] },
+      1,
+    )
+    expect(params.recursive).toBe(false)
+    expect(params.base_model).toEqual(['FLUX.1 D', 'Pony'])
   })
 })
 

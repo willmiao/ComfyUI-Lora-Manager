@@ -3662,7 +3662,11 @@
             "noResultsTitle": "[TODO: Translate] No LoRAs match this search",
             "noResultsBody": "[TODO: Translate] Try a different name, clear the search, or turn off the favorites and updates filters.",
             "clearFilters": "[TODO: Translate] Clear all",
-            "backToRoot": "[TODO: Translate] Back to LoRA root"
+            "backToRoot": "[TODO: Translate] Back to LoRA root",
+            "baseModelChip": "[TODO: Translate] Base",
+            "directFilesOnly": "[TODO: Translate] Direct files only",
+            "rootFilesOnly": "[TODO: Translate] Root files only",
+            "sortShuffleGroup": "[TODO: Translate] Shuffle"
         },
         "bulk": {
             "toolbar": "[TODO: Translate] Bulk actions",
@@ -3681,7 +3685,12 @@
             "editMetadata": "[TODO: Translate] Edit metadata",
             "select": "[TODO: Translate] Select {name}",
             "deselect": "[TODO: Translate] Deselect {name}",
-            "openDetails": "[TODO: Translate] {name} — open details"
+            "openDetails": "[TODO: Translate] {name} — open details",
+            "dropPreview": "[TODO: Translate] Drop to replace preview",
+            "editQuantization": "[TODO: Translate] Edit precision / quantization",
+            "quantSaved": "[TODO: Translate] Precision updated",
+            "reblur": "[TODO: Translate] Hide sensitive content again",
+            "sendHint": "[TODO: Translate] Send to ComfyUI (Click: Append, Shift+Click: Replace)"
         },
         "menu": {
             "title": "[TODO: Translate] Model actions",
@@ -3689,7 +3698,18 @@
             "copyFilePath": "[TODO: Translate] Copy file path",
             "copyFileName": "[TODO: Translate] Copy file name",
             "editClassic": "[TODO: Translate] Edit metadata (classic UI)",
-            "openClassicLibrary": "[TODO: Translate] Open classic library"
+            "openClassicLibrary": "[TODO: Translate] Open classic library",
+            "copyFileInfo": "[TODO: Translate] Copy file info",
+            "copySha256": "[TODO: Translate] Copy SHA256",
+            "metadataRefreshFailed": "[TODO: Translate] Could not refresh metadata",
+            "metadataRefreshed": "[TODO: Translate] Metadata refreshed from CivitAI",
+            "openExampleImages": "[TODO: Translate] Open example images",
+            "refreshMetadata": "[TODO: Translate] Refresh metadata",
+            "replacePreview": "[TODO: Translate] Replace preview…",
+            "sendAppend": "[TODO: Translate] Append to workflow",
+            "sendReplace": "[TODO: Translate] Replace in workflow",
+            "sendToComfyui": "[TODO: Translate] Send to ComfyUI",
+            "setContentRating": "[TODO: Translate] Set content rating…"
         },
         "detail": {
             "add": "[TODO: Translate] Add",
@@ -3832,6 +3852,31 @@
             "versionsHint": "[TODO: Translate] Version history is loaded from CivitAI.",
             "viewerLabel": "[TODO: Translate] Media viewer",
             "viewPreview": "[TODO: Translate] View preview"
+        },
+        "common": {
+            "cancel": "[TODO: Translate] Cancel",
+            "save": "[TODO: Translate] Save"
+        },
+        "quantization": {
+            "label": "[TODO: Translate] Precision / Quantization",
+            "manualBadge": "[TODO: Translate] MANUAL OVERRIDE",
+            "manualHint": "[TODO: Translate] Manual overrides are protected from automatic quantization detection until you Reset to Auto.",
+            "resetAuto": "[TODO: Translate] Reset to Auto",
+            "setting": "[TODO: Translate] Setting…"
+        },
+        "workflow": {
+            "appendLora": "[TODO: Translate] Append LoRA",
+            "noTargetNodes": "[TODO: Translate] No matching nodes on canvas",
+            "replaceLora": "[TODO: Translate] Replace LoRA",
+            "selectTargetNode": "[TODO: Translate] Select target node",
+            "sendToAll": "[TODO: Translate] Send to All",
+            "unavailableStandalone": "[TODO: Translate] Unavailable in standalone mode — use Copy syntax"
+        },
+        "sidebar": {
+            "includeSubfolders": "[TODO: Translate] Include subfolders",
+            "listView": "[TODO: Translate] List view (flat paths)",
+            "treeView": "[TODO: Translate] Tree view",
+            "viewOptions": "[TODO: Translate] Folder view options"
         }
     }
 }

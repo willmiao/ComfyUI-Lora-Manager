@@ -29,6 +29,14 @@ function mountMenu(props: Record<string, unknown> = {}) {
   return wrapper
 }
 
+function byTestId<T extends HTMLElement = HTMLElement>(testId: string): T | null {
+  return document.body.querySelector<T>(`[data-testid="${testId}"]`)
+}
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 beforeEach(() => {
   setI18nMessagesForTests('en', {})
 })
@@ -39,46 +47,60 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('ModelContextMenu', () => {
-  it('renders the card actions when open', () => {
+describe('ModelContextMenu (grouped with submenus)', () => {
+  it('renders top-level groups and hides submenu children until opened', () => {
     mountMenu()
-    const menu = document.body.querySelector('[data-testid="card-context-menu"]')
-    expect(menu).not.toBeNull()
-    expect(menu!.getAttribute('role')).toBe('menu')
-    expect(document.body.querySelector('[data-testid="card-menu-open-details"]')?.textContent).toContain('Open details')
-    expect(document.body.querySelector('[data-testid="card-menu-toggle-favorite"]')?.textContent).toContain('Add to favorites')
-    expect(document.body.querySelector('[data-testid="card-menu-open-source"]')?.textContent).toContain('View on CivitAI')
-    expect(document.body.querySelector('[data-testid="card-menu-edit-classic"]')?.textContent).toContain('Edit metadata')
-    expect(document.body.querySelectorAll('[role="separator"]').length).toBe(3)
+    const menu = byTestId('card-context-menu')!
+    expect(menu.getAttribute('role')).toBe('menu')
+    expect(byTestId('card-menu-open-details')?.textContent).toContain('Open details')
+    expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Add to favorites')
+    expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
+    expect(byTestId('card-menu-edit-classic')?.textContent).toContain('Edit metadata')
+    expect(byTestId('card-menu-send-to-workflow')).not.toBeNull()
+    expect(byTestId('card-menu-copy-info')).not.toBeNull()
+    expect(byTestId('card-menu-copy-path')).toBeNull()
+    expect(menu.querySelectorAll('[role="separator"]').length).toBe(4)
   })
 
-  it('reflects the favorite state and hides source when unavailable', () => {
-    mountMenu({ favorite: true, model: { ...model, civitai: {}, sha256: undefined } })
-    expect(document.body.querySelector('[data-testid="card-menu-toggle-favorite"]')?.textContent).toContain('Remove from favorites')
-    expect(document.body.querySelector('[data-testid="card-menu-open-source"]')).toBeNull()
-    expect(document.body.querySelector<HTMLButtonElement>('[data-testid="card-menu-copy-hash"]')?.disabled).toBe(true)
+  it('reflects favorite state and disables submenu hash copy when hash missing', async () => {
+    const w = mountMenu({ favorite: true, model: { ...model, civitai: {}, sha256: undefined } })
+    expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Remove from favorites')
+    expect(byTestId('card-menu-open-source')).toBeNull()
+
+    byTestId('card-menu-copy-info')!.click()
+    await w.vm.$nextTick()
+    await w.vm.$nextTick()
+    const hash = byTestId<HTMLButtonElement>('card-menu-copy-hash')!
+    expect(hash).not.toBeNull()
+    expect(hash.disabled).toBe(true)
+    hash.click()
+    await w.vm.$nextTick()
+    expect(w.emitted('select')).toBeUndefined()
   })
 
-  it('emits select and close when an item is clicked', async () => {
+  it('emits select and close from a submenu child item', async () => {
     const w = mountMenu()
-    const button = document.body.querySelector<HTMLButtonElement>('[data-testid="card-menu-copy-path"]')!
-    button.click()
+    byTestId('card-menu-copy-info')!.click()
+    await w.vm.$nextTick()
+    await w.vm.$nextTick()
+    const child = byTestId<HTMLButtonElement>('card-menu-copy-path')!
+    expect(child).not.toBeNull()
+    child.click()
     await w.vm.$nextTick()
     expect(w.emitted('select')).toEqual([['copy-path']])
     expect(w.emitted('close')).toEqual([[]])
   })
 
-  it('does not emit from a disabled item', async () => {
-    const w = mountMenu({ model: { ...model, sha256: undefined } })
-    const button = document.body.querySelector<HTMLButtonElement>('[data-testid="card-menu-copy-hash"]')!
-    button.click()
-    await w.vm.$nextTick()
-    expect(w.emitted('select')).toBeUndefined()
+  it('disables Send submenu with reason in standalone mode', () => {
+    mountMenu({ standalone: true })
+    const send = byTestId<HTMLButtonElement>('card-menu-send-to-workflow')!
+    expect(send.disabled).toBe(true)
+    expect(send.textContent || send.getAttribute('title') || '').toBeTruthy()
   })
 
   it('closes on backdrop click and Escape', async () => {
     const w = mountMenu()
-    document.body.querySelector<HTMLElement>('[data-testid="card-context-backdrop"]')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    byTestId('context-menu-backdrop')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     await w.vm.$nextTick()
     expect(w.emitted('close')).toHaveLength(1)
 
@@ -87,13 +109,12 @@ describe('ModelContextMenu', () => {
     expect(w.emitted('close')).toHaveLength(2)
   })
 
-  it('moves focus through enabled items with arrow keys and wraps', async () => {
+  it('moves focus through enabled top-level items and wraps on Shift+Tab', async () => {
     mountMenu()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    const first = document.body.querySelector<HTMLButtonElement>('[data-testid="card-menu-open-details"]')!
-    expect(document.activeElement).toBe(first)
+    await settle()
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-details')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
-    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-copy-syntax')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-example-images')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-classic')
@@ -105,16 +126,16 @@ describe('ModelContextMenu', () => {
     document.body.appendChild(trigger)
     trigger.focus()
     const w = mountMenu()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await settle()
     expect(document.activeElement).not.toBe(trigger)
     await w.setProps({ open: false })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await settle()
     expect(document.activeElement).toBe(trigger)
     trigger.remove()
   })
 
   it('renders nothing when closed', () => {
     mountMenu({ open: false })
-    expect(document.body.querySelector('[data-testid="card-context-menu"]')).toBeNull()
+    expect(byTestId('card-context-menu')).toBeNull()
   })
 })

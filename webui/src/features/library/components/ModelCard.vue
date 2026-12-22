@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, Copy, Eye, EyeOff, Globe, Pencil, Star } from '@lucide/vue'
+import { Check, Copy, Eye, EyeOff, Globe, Pencil, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCivitaiTarget, getDisplayName, getModelMeta, getSubtypeBadge } from '@/lib/model'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
@@ -53,6 +53,9 @@ const emit = defineEmits<{
   'open-source': [model: LoraModel]
   'copy-syntax': [model: LoraModel]
   edit: [model: LoraModel]
+  'send-to-workflow': [model: LoraModel, modifiers: ModelCardModifiers]
+  'edit-quant': [model: LoraModel, pos: { x: number; y: number }]
+  'drop-preview': [model: LoraModel, file: File]
 }>()
 
 /* ---------------------------------------------------------------------------
@@ -92,6 +95,14 @@ const copyLabel = computed(() => {
 })
 
 const editLabel = computed(() => t('webui.card.editMetadata', {}, 'Edit metadata'))
+const sendLabel = computed(() =>
+  props.settings?.standalone_mode
+    ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
+    : t('webui.card.sendHint', {}, 'Send to ComfyUI (Click: Append, Shift+Click: Replace)'),
+)
+const sendDisabled = computed(() => Boolean(props.settings?.standalone_mode))
+const reblurLabel = computed(() => t('webui.card.reblur', {}, 'Hide sensitive content again'))
+const quantLabel = computed(() => t('webui.card.editQuantization', {}, 'Edit precision / quantization'))
 const showLabel = computed(() => t('modelCard.actions.show', {}, 'Show'))
 const updateLabel = computed(() => t('modelCard.badges.update', {}, 'Update'))
 const updateTitle = computed(() => t('modelCard.badges.updateAvailable', {}, 'Update available'))
@@ -224,6 +235,89 @@ function onEdit(event?: Event): void {
   event?.stopPropagation()
   emit('edit', props.model)
 }
+
+function onSendClick(event: MouseEvent): void {
+  event.stopPropagation()
+  if (sendDisabled.value) return
+  emit('send-to-workflow', props.model, { shiftKey: event.shiftKey })
+}
+
+function onQuantClick(event: MouseEvent): void {
+  event.stopPropagation()
+  emit('edit-quant', props.model, { x: event.clientX, y: event.clientY })
+}
+
+function reblurNsfw(event?: Event): void {
+  event?.stopPropagation()
+  nsfwRevealed.value = false
+}
+
+/* Video hover playback when autoplay setting is off (classic behavior). */
+const videoEl = ref<HTMLVideoElement | null>(null)
+
+function onCardMouseEnter(): void {
+  if (!showVideo.value || autoplayVideo.value || props.bulkMode) return
+  const el = videoEl.value
+  if (!el) return
+  try {
+    const promise = el.play()
+    if (promise && typeof promise.catch === 'function') promise.catch(() => {})
+  } catch {
+    // Autoplay restriction or unimplemented media API in tests — ignore.
+  }
+}
+
+function onCardMouseLeave(): void {
+  const el = videoEl.value
+  if (!el || autoplayVideo.value) return
+  try {
+    el.pause()
+    el.currentTime = 0
+  } catch {
+    // Ignore media state errors during unmount.
+  }
+}
+
+/* External image / MP4 drop onto cover to replace preview. */
+const INTERNAL_CARD_DRAG_MIME = 'application/x-lora-manager-model-card'
+const previewDragOver = ref(false)
+let previewDragDepth = 0
+
+function isFileDrag(event: DragEvent): boolean {
+  const types = Array.from(event.dataTransfer?.types || [])
+  if (types.includes(INTERNAL_CARD_DRAG_MIME)) return false
+  return types.includes('Files')
+}
+
+function onCoverDragEnter(event: DragEvent): void {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  previewDragDepth += 1
+  previewDragOver.value = true
+}
+
+function onCoverDragOver(event: DragEvent): void {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+}
+
+function onCoverDragLeave(event: DragEvent): void {
+  if (!previewDragOver.value) return
+  event.preventDefault()
+  previewDragDepth = Math.max(0, previewDragDepth - 1)
+  if (previewDragDepth === 0) previewDragOver.value = false
+}
+
+function onCoverDrop(event: DragEvent): void {
+  if (!isFileDrag(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  previewDragDepth = 0
+  previewDragOver.value = false
+  const file = event.dataTransfer?.files?.[0]
+  if (file) emit('drop-preview', props.model, file)
+}
 </script>
 
 <template>
@@ -234,6 +328,7 @@ function onEdit(event?: Event): void {
     tabindex="0"
     :aria-label="cardAriaLabel"
     :aria-pressed="bulkMode ? (selected ? 'true' : 'false') : undefined"
+    :data-preview-dropover="previewDragOver ? 'true' : undefined"
     data-testid="model-card"
     :data-file-path="model.file_path"
     :data-bulk-mode="bulkMode ? 'true' : 'false'"
@@ -241,14 +336,21 @@ function onEdit(event?: Event): void {
     :data-update-available="model.update_available ? 'true' : undefined"
     @click="onCardClick"
     @keydown="onCardKeydown"
+    @mouseenter="onCardMouseEnter"
+    @mouseleave="onCardMouseLeave"
   >
     <!-- 4:5 cover -->
     <div
       class="lm-card-cover relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)]"
       data-testid="card-cover"
+      @dragenter="onCoverDragEnter"
+      @dragover="onCoverDragOver"
+      @dragleave="onCoverDragLeave"
+      @drop="onCoverDrop"
     >
       <video
         v-if="showVideo"
+        ref="videoEl"
         class="lm-card-media"
         :class="{ 'is-blurred': blurActive }"
         :src="previewSrc"
@@ -308,6 +410,17 @@ function onEdit(event?: Event): void {
           <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
           <span>{{ showLabel }}</span>
         </button>
+      </div>
+
+      <!-- Preview drop-target overlay -->
+      <div
+        v-if="previewDragOver"
+        class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[10px] border-2 border-dashed border-accent bg-[rgba(20,35,70,0.55)] backdrop-blur-[2px]"
+        data-testid="card-preview-dropzone"
+      >
+        <span class="rounded-full bg-[var(--lm-glass)] px-2.5 py-1 text-center font-mono lm-t-micro font-semibold uppercase tracking-[0.06em] text-[var(--lm-on-art)]">
+          {{ t('webui.card.dropPreview', {}, 'Drop to replace preview') }}
+        </span>
       </div>
 
       <!-- Overlaid title: full name is always in the DOM; 3-line clamp only visually -->
@@ -434,6 +547,17 @@ function onEdit(event?: Event): void {
           <button
             type="button"
             class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+            :aria-label="sendLabel"
+            :title="sendLabel"
+            :disabled="sendDisabled"
+            data-testid="card-send"
+            @click="onSendClick"
+          >
+            <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
             :aria-label="copyLabel"
             :title="copyLabel"
             data-testid="card-copy-syntax"
@@ -451,17 +575,40 @@ function onEdit(event?: Event): void {
           >
             <Pencil :size="14" :stroke-width="1.7" aria-hidden="true" />
           </button>
+          <button
+            v-if="nsfwBlurred"
+            type="button"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
+            :class="blurActive ? 'text-accent' : ''"
+            :aria-label="reblurLabel"
+            :title="reblurLabel"
+            data-testid="card-nsfw-reblur"
+            @click="reblurNsfw"
+          >
+            <EyeOff :size="14" :stroke-width="1.7" aria-hidden="true" />
+          </button>
         </div>
       </template>
     </div>
 
     <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
     <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
-      <span
-        class="lm-card-meta-text min-w-0 truncate font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
-        :title="metaText"
-        data-testid="card-meta"
-      >{{ metaText }}</span>
+      <div class="flex min-w-0 items-center gap-1.5">
+        <button
+          v-if="model.quantization"
+          type="button"
+          class="shrink-0 rounded border border-accent-border bg-accent-soft px-1 py-px font-mono lm-t-micro font-semibold leading-none text-accent transition-colors hover:border-accent"
+          :title="`${model.quantization} — ${quantLabel}`"
+          :aria-label="quantLabel"
+          data-testid="card-quant-badge"
+          @click="onQuantClick"
+        >{{ model.quantization }}</button>
+        <span
+          class="lm-card-meta-text min-w-0 truncate font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
+          :title="metaText"
+          data-testid="card-meta"
+        >{{ metaText }}</span>
+      </div>
       <button
         v-if="!bulkMode && showFavorite && isFavorite"
         type="button"

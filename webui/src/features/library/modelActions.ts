@@ -3,9 +3,16 @@ import { getCivitaiTarget } from '@/lib/model'
 
 export type CardMenuActionId =
   | 'open-details'
-  | 'copy-syntax'
+  | 'open-example-images'
   | 'toggle-favorite'
   | 'open-source'
+  | 'copy-syntax'
+  | 'send-append'
+  | 'send-replace'
+  | 'replace-preview'
+  | 'set-rating'
+  | 'refresh-metadata'
+  | 'edit-precision'
   | 'copy-path'
   | 'copy-filename'
   | 'copy-hash'
@@ -22,105 +29,181 @@ export type CardMenuIcon =
   | 'hash'
   | 'edit'
   | 'external'
+  | 'folder'
+  | 'send'
+  | 'image'
+  | 'shield'
+  | 'refresh'
+  | 'gauge'
 
 export interface CardMenuItem {
-  id: CardMenuActionId
+  id: string
   labelKey: string
   fallback: string
   params?: Record<string, string>
-  icon: CardMenuIcon
+  icon?: CardMenuIcon
   group: number
   disabled?: boolean
+  disabledReason?: string
   danger?: boolean
+  checked?: boolean
+  testid?: string
+  children?: CardMenuItem[]
 }
 
 export interface CardMenuContext {
   favorite: boolean
   sourceLabel: string | null
   hasHash: boolean
+  standalone: boolean
 }
 
-export function cardMenuContext(model: LoraModel, favorite: boolean): CardMenuContext {
+export function cardMenuContext(
+  model: LoraModel,
+  favorite: boolean,
+  standalone = false,
+): CardMenuContext {
   const target = getCivitaiTarget(model)
   return {
     favorite,
     sourceLabel: target?.label || null,
     hasHash: Boolean(model.sha256),
+    standalone,
   }
 }
 
-/** Shared right-click menu model; the Lead maps action ids to handlers. */
+function leaf(partial: Omit<CardMenuItem, 'group'> & { group: number }): CardMenuItem {
+  return { testid: `card-menu-${partial.id}`, ...partial }
+}
+
+/**
+ * Grouped card context menu (canvas board 16): groups keep classic action parity
+ * while submenus absorb long-tail copy and Send-to-workflow variants. Destructive
+ * items (exclude/delete) are added in the bulk/delete slice with danger styling.
+ */
 export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
+  const sendDisabled = ctx.standalone
   const items: CardMenuItem[] = [
-    {
-      id: 'open-details',
-      labelKey: 'webui.menu.openDetails',
-      fallback: 'Open details',
-      icon: 'details',
-      group: 0,
-    },
-    {
-      id: 'copy-syntax',
-      labelKey: 'modelCard.actions.copyLoRASyntax',
-      fallback: 'Copy LoRA syntax',
-      icon: 'copy',
-      group: 0,
-    },
-    {
+    leaf({ id: 'open-details', group: 0, labelKey: 'webui.menu.openDetails', fallback: 'Open details', icon: 'details' }),
+  ]
+  if (ctx.hasHash) {
+    items.push(
+      leaf({
+        id: 'open-example-images',
+        group: 0,
+        labelKey: 'webui.menu.openExampleImages',
+        fallback: 'Open example images',
+        icon: 'folder',
+      }),
+    )
+  }
+  items.push(
+    leaf({
       id: 'toggle-favorite',
+      group: 0,
       labelKey: ctx.favorite ? 'modelCard.actions.removeFromFavorites' : 'modelCard.actions.addToFavorites',
       fallback: ctx.favorite ? 'Remove from favorites' : 'Add to favorites',
       icon: 'star',
-      group: 1,
-    },
-  ]
+    }),
+  )
   if (ctx.sourceLabel) {
-    items.push({
-      id: 'open-source',
-      labelKey: 'modelCard.actions.viewOnSource',
-      fallback: 'View on {source}',
-      params: { source: ctx.sourceLabel },
-      icon: 'source',
-      group: 1,
-    })
+    items.push(
+      leaf({
+        id: 'open-source',
+        group: 0,
+        labelKey: 'modelCard.actions.viewOnSource',
+        fallback: 'View on {source}',
+        params: { source: ctx.sourceLabel },
+        icon: 'source',
+      }),
+    )
   }
+
   items.push(
+    leaf({ id: 'copy-syntax', group: 1, labelKey: 'modelCard.actions.copyLoRASyntax', fallback: 'Copy LoRA syntax', icon: 'copy' }),
     {
-      id: 'copy-path',
-      labelKey: 'webui.menu.copyFilePath',
-      fallback: 'Copy file path',
-      icon: 'path',
+      id: 'send-to-workflow',
+      group: 1,
+      labelKey: 'webui.menu.sendToComfyui',
+      fallback: 'Send to ComfyUI',
+      icon: 'send',
+      disabled: sendDisabled,
+      disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
+      testid: 'card-menu-send-to-workflow',
+      children: [
+        leaf({
+          id: 'send-append',
+          group: 0,
+          labelKey: 'webui.menu.sendAppend',
+          fallback: 'Append to workflow',
+          disabled: sendDisabled,
+        }),
+        leaf({
+          id: 'send-replace',
+          group: 0,
+          labelKey: 'webui.menu.sendReplace',
+          fallback: 'Replace in workflow',
+          disabled: sendDisabled,
+        }),
+      ],
+    },
+    leaf({
+      id: 'replace-preview',
+      group: 1,
+      labelKey: 'webui.menu.replacePreview',
+      fallback: 'Replace preview…',
+      icon: 'image',
+    }),
+    leaf({
+      id: 'set-rating',
+      group: 1,
+      labelKey: 'webui.menu.setContentRating',
+      fallback: 'Set content rating…',
+      icon: 'shield',
+    }),
+  )
+
+  items.push(
+    leaf({
+      id: 'refresh-metadata',
       group: 2,
-    },
-    {
-      id: 'copy-filename',
-      labelKey: 'webui.menu.copyFileName',
-      fallback: 'Copy file name',
-      icon: 'file',
+      labelKey: 'webui.menu.refreshMetadata',
+      fallback: 'Refresh metadata',
+      icon: 'refresh',
+    }),
+    leaf({
+      id: 'edit-precision',
       group: 2,
-    },
-    {
-      id: 'copy-hash',
-      labelKey: 'modals.model.actions.copyHash',
-      fallback: 'Copy hash',
-      icon: 'hash',
-      group: 2,
-      disabled: !ctx.hasHash,
-    },
-    {
-      id: 'edit-classic',
-      labelKey: 'webui.menu.editClassic',
-      fallback: 'Edit metadata (classic UI)',
-      icon: 'edit',
-      group: 3,
-    },
-    {
-      id: 'open-classic',
-      labelKey: 'webui.menu.openClassicLibrary',
-      fallback: 'Open classic library',
-      icon: 'external',
-      group: 3,
-    },
+      labelKey: 'webui.card.editQuantization',
+      fallback: 'Edit precision…',
+      icon: 'gauge',
+    }),
+  )
+
+  items.push({
+    id: 'copy-info',
+    group: 3,
+    labelKey: 'webui.menu.copyFileInfo',
+    fallback: 'Copy file info',
+    icon: 'copy',
+    testid: 'card-menu-copy-info',
+    children: [
+      leaf({ id: 'copy-path', group: 0, labelKey: 'webui.menu.copyFilePath', fallback: 'Copy file path', icon: 'path' }),
+      leaf({ id: 'copy-filename', group: 0, labelKey: 'webui.menu.copyFileName', fallback: 'Copy file name', icon: 'file' }),
+      leaf({
+        id: 'copy-hash',
+        group: 0,
+        labelKey: 'webui.menu.copySha256',
+        fallback: 'Copy SHA256',
+        icon: 'hash',
+        disabled: !ctx.hasHash,
+      }),
+    ],
+  })
+
+  items.push(
+    leaf({ id: 'edit-classic', group: 4, labelKey: 'webui.menu.editClassic', fallback: 'Edit metadata (classic UI)', icon: 'edit' }),
+    leaf({ id: 'open-classic', group: 4, labelKey: 'webui.library.openClassic', fallback: 'Open classic UI', icon: 'external' }),
   )
   return items
 }

@@ -41,6 +41,9 @@ export const LORA_ENDPOINTS = {
   importExampleImages: '/api/lm/import-example-images',
   deleteExampleImage: '/api/lm/delete-example-image',
   exampleNsfwLevel: '/api/lm/example-images/set-nsfw-level',
+  fetchCivitai: '/api/lm/loras/fetch-civitai',
+  activeFilters: '/api/lm/loras/active-filters',
+  openExampleImagesFolder: '/api/lm/open-example-images-folder',
 } as const
 
 export const GENERAL_ENDPOINTS = {
@@ -83,6 +86,28 @@ export function buildLoraListQuery(params: LoraListParams): URLSearchParams {
     query.set('search_tags', String(params.search_tags ?? SEARCH_FLAGS.search_tags))
     query.set('search_creator', String(params.search_creator ?? SEARCH_FLAGS.search_creator))
     query.set('search_trigger_words', String(params.search_trigger_words ?? SEARCH_FLAGS.search_trigger_words))
+  }
+
+  const appendAll = (key: string, values?: string[]) => {
+    if (!Array.isArray(values)) return
+    for (const value of values) {
+      if (typeof value === 'string' && value.trim()) query.append(key, value.trim())
+    }
+  }
+  appendAll('base_model', params.base_model)
+  appendAll('model_type', params.model_type)
+  appendAll('tag_include', params.tag_include)
+  appendAll('tag_exclude', params.tag_exclude)
+  if (params.tag_include?.length && params.tag_logic) query.set('tag_logic', params.tag_logic)
+  appendAll('auto_tag_include', params.auto_tag_include)
+  appendAll('auto_tag_exclude', params.auto_tag_exclude)
+  appendAll('license_permission', params.license_permission)
+  if (typeof params.credit_required === 'boolean') query.set('credit_required', String(params.credit_required))
+  if (typeof params.allow_selling_generated_content === 'boolean') {
+    query.set('allow_selling_generated_content', String(params.allow_selling_generated_content))
+  }
+  if (params.civitai_model_id !== undefined && params.civitai_model_id !== null && params.civitai_model_id !== '') {
+    query.set('civitai_model_id', String(params.civitai_model_id))
   }
   return query
 }
@@ -288,12 +313,82 @@ export async function scanLoras(
 
 export async function saveModelMetadata(
   filePath: string,
-  patch: Partial<Pick<LoraModel, 'favorite' | 'notes' | 'tags' | 'usage_tips'>> & Record<string, unknown>,
+  patch:
+    Partial<
+      Pick<
+        LoraModel,
+        | 'favorite'
+        | 'notes'
+        | 'tags'
+        | 'usage_tips'
+        | 'base_model'
+        | 'model_name'
+        | 'preview_nsfw_level'
+        | 'quantization'
+        | 'skip_metadata_refresh'
+      >
+    > & Record<string, unknown>,
   client: HttpClient = defaultHttp,
 ): Promise<SaveMetadataResponse> {
   return client.post<SaveMetadataResponse>(LORA_ENDPOINTS.saveMetadata, {
     body: { file_path: filePath, ...patch },
   })
+}
+
+/** Refresh one model's CivitAI metadata by hash/path (`fetch-civitai`). */
+export async function fetchModelMetadataRefresh(
+  filePath: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; error?: string; [key: string]: unknown }> {
+  const data = await client.post<{ success?: boolean; error?: string }>(LORA_ENDPOINTS.fetchCivitai, {
+    body: { file_path: filePath },
+  })
+  if (!data || data.success === false) throw new Error(data?.error || 'Could not refresh model metadata')
+  return data
+}
+
+export interface OpenExampleFolderResponse {
+  success?: boolean
+  mode?: string
+  path?: string
+  uri?: string
+  error?: string
+}
+
+/** Open example-images folder per classic `example_images_open_mode`. */
+export async function openExampleImagesFolder(
+  modelHash: string,
+  client: HttpClient = defaultHttp,
+): Promise<OpenExampleFolderResponse> {
+  const data = await client.post<OpenExampleFolderResponse>(LORA_ENDPOINTS.openExampleImagesFolder, {
+    body: { model_hash: modelHash },
+  })
+  if (!data || data.success === false) throw new Error(data?.error || 'Example images folder could not be opened')
+  return data
+}
+
+export interface ActiveFiltersMirror {
+  activeFolder: string | null
+  recursiveSearch: boolean
+  filters: Record<string, unknown> | null
+}
+
+/** Mirror active filters so ComfyUI LoRA autocomplete follows SPA browsing. */
+export async function pushLoraActiveFilters(
+  payload: ActiveFiltersMirror,
+  client: HttpClient = defaultHttp,
+): Promise<void> {
+  await client.put(LORA_ENDPOINTS.activeFilters, { body: payload })
+}
+
+/** Partial settings update (`POST /api/lm/settings`). */
+export async function saveAppSettings(
+  patch: Record<string, unknown>,
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; error?: string; [key: string]: unknown }> {
+  const data = await client.post<{ success?: boolean; error?: string }>(GENERAL_ENDPOINTS.settings, { body: patch })
+  if (!data || data.success === false) throw new Error(data?.error || 'Could not save setting')
+  return data
 }
 
 /** Build the folder tree with counts from the LoRA folder index. */
@@ -324,7 +419,7 @@ export function folderAncestors(path: string): string[] {
   return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join('/'))
 }
 
-export const DEFAULT_SORT: SortValue = 'date:desc'
+export const DEFAULT_SORT: SortValue = 'name:asc'
 
 const SORT_VALUES: SortValue[] = [
   'name:asc',
@@ -347,6 +442,7 @@ const SORT_VALUES: SortValue[] = [
 /** Normalize legacy sort strings ("name", "date") and reject unknown values. */
 export function normalizeSort(raw: string | null | undefined): SortValue {
   if (!raw) return DEFAULT_SORT
+  if (raw === 'random' || raw.startsWith('random:')) return raw as SortValue
   const mapped =
     raw === 'name'
       ? 'name:asc'

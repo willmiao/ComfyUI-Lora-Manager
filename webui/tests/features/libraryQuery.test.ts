@@ -27,6 +27,8 @@ describe('readLibraryFilters', () => {
       sort: 'name:asc',
       favoritesOnly: true,
       updatesOnly: true,
+      recursive: true,
+      baseModels: [],
     })
   })
 
@@ -34,9 +36,11 @@ describe('readLibraryFilters', () => {
     expect(readLibraryFilters({ sort: 'bogus' })).toEqual({
       folder: '',
       search: '',
-      sort: 'date:desc',
+      sort: 'name:asc',
       favoritesOnly: false,
       updatesOnly: false,
+      recursive: true,
+      baseModels: [],
     })
   })
 
@@ -110,22 +114,22 @@ describe('createInitialLibraryQuery', () => {
   })
 
   it('uses defaults when preferences are absent and preserves preview flag', () => {
-    expect(createInitialLibraryQuery({ ui: 'next' })).toEqual({ ui: 'next', sort: 'date:desc' })
-    expect(createInitialLibraryQuery({})).toEqual({ sort: 'date:desc' })
+    expect(createInitialLibraryQuery({ ui: 'next' })).toEqual({ ui: 'next', sort: 'name:asc' })
+    expect(createInitialLibraryQuery({})).toEqual({ sort: 'name:asc' })
   })
 
   it('preserves unknown params such as ?model= when seeding a library entry', () => {
     expect(createInitialLibraryQuery({ ui: 'next', model: '/models/a.safetensors' })).toEqual({
       ui: 'next',
       model: '/models/a.safetensors',
-      sort: 'date:desc',
+      sort: 'name:asc',
     })
   })
 
   it('normalizes a stale/invalid stored sort and blank folder', () => {
     localStorage.setItem('lora_manager_loras_activeFolder', '')
     localStorage.setItem('lora_manager_loras_sort', 'nope')
-    expect(createInitialLibraryQuery({})).toEqual({ sort: 'date:desc' })
+    expect(createInitialLibraryQuery({})).toEqual({ sort: 'name:asc' })
   })
 
   it('reads legacy unprefixed keys when the prefixed key is missing', () => {

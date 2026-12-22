@@ -27,7 +27,7 @@ export interface LoraModel {
   civitai?: CivitaiInfo | null
   auto_tags?: string[]
   version_count?: number | null
-  quantization?: string
+  quantization?: string | null
   quantization_source?: string | null
   source_platform?: string
   source_url?: string
@@ -157,6 +157,7 @@ export type SortValue =
   | 'versions_count:desc'
   | 'versions_count:asc'
   | 'random'
+  | `random:${string}`
 
 export interface LoraListParams {
   page?: number
@@ -174,6 +175,17 @@ export interface LoraListParams {
   search_tags?: boolean
   search_creator?: boolean
   search_trigger_words?: boolean
+  base_model?: string[]
+  model_type?: string[]
+  tag_include?: string[]
+  tag_exclude?: string[]
+  tag_logic?: 'any' | 'all'
+  auto_tag_include?: string[]
+  auto_tag_exclude?: string[]
+  credit_required?: boolean
+  allow_selling_generated_content?: boolean
+  license_permission?: string[]
+  civitai_model_id?: string | number
 }
 
 export interface CivitaiImage {

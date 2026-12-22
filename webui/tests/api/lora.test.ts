@@ -19,6 +19,32 @@ describe('buildLoraListQuery', () => {
     expect(query.has('search')).toBe(false)
   })
 
+  it('appends repeated multi-value filter params for filters/presets/VLM', () => {
+    const query = buildLoraListQuery({
+      recursive: false,
+      folder: '',
+      base_model: ['FLUX.1 D', 'Pony'],
+      tag_include: ['anime'],
+      tag_exclude: ['nsfw'],
+      tag_logic: 'all',
+      auto_tag_include: ['I2V'],
+      license_permission: ['merges:exclude'],
+      credit_required: false,
+      civitai_model_id: 667004,
+    })
+    expect(query.get('recursive')).toBe('false')
+    expect(query.get('folder')).toBe('')
+    expect(query.getAll('base_model')).toEqual(['FLUX.1 D', 'Pony'])
+    expect(query.getAll('tag_include')).toEqual(['anime'])
+    expect(query.getAll('tag_exclude')).toEqual(['nsfw'])
+    expect(query.get('tag_logic')).toBe('all')
+    expect(query.getAll('auto_tag_include')).toEqual(['I2V'])
+    expect(query.getAll('license_permission')).toEqual(['merges:exclude'])
+    expect(query.get('credit_required')).toBe('false')
+    expect(query.get('civitai_model_id')).toBe('667004')
+    expect(normalizeSort('random:12345')).toBe('random:12345')
+  })
+
   it('caps page size and passes folder, filters and sort', () => {
     const query = buildLoraListQuery({
       page: 3,
@@ -118,7 +144,7 @@ describe('normalizeSort', () => {
     expect(normalizeSort('size')).toBe('size:desc')
     expect(normalizeSort('usage:asc')).toBe('usage:asc')
     expect(normalizeSort('published:desc')).toBe('published:desc')
-    expect(normalizeSort('nonsense')).toBe('date:desc')
-    expect(normalizeSort(null)).toBe('date:desc')
+    expect(normalizeSort('nonsense')).toBe('name:asc')
+    expect(normalizeSort(null)).toBe('name:asc')
   })
 })

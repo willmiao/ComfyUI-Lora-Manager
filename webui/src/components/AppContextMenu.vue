@@ -1,0 +1,486 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
+import { Check, ChevronRight } from '@lucide/vue'
+import { t } from '@/i18n'
+import type { ContextMenuActionItem } from './contextMenuTypes'
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    x: number
+    y: number
+    items: ContextMenuActionItem[]
+    title?: string
+    testIdPrefix?: string
+    menuTestId?: string
+    width?: number
+  }>(),
+  {
+    title: '',
+    testIdPrefix: 'ctx-menu',
+    menuTestId: '',
+    width: 244,
+  },
+)
+
+const emit = defineEmits<{
+  select: [id: string]
+  close: []
+
+}>()
+
+const MENU_ITEM_HEIGHT = 36
+const SEPARATOR_HEIGHT = 9
+const CHROME_HEIGHT = 14
+const TITLE_HEIGHT = 30
+const FLYOUT_WIDTH = 232
+const VIEWPORT_MARGIN = 8
+const ITEM_SELECTOR = '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])'
+
+const menuEl = ref<HTMLElement | null>(null)
+const flyoutEl = ref<HTMLElement | null>(null)
+const measuredHeight = ref(0)
+const flyoutMeasuredHeight = ref(0)
+const openParentId = ref<string | null>(null)
+const parentButtonEl = ref<HTMLElement | null>(null)
+const flyoutPosition = ref<{ left: number; top: number }>({ left: 8, top: 8 })
+
+let returnFocus: HTMLElement | null = null
+
+const activeParent = computed(
+  () => props.items.find((item) => item.id === openParentId.value) ?? null,
+)
+const submenuItems = computed(() => activeParent.value?.children ?? [])
+
+function hasChildren(item: ContextMenuActionItem): boolean {
+  return Boolean(item.children && item.children.length)
+}
+
+function hasGroupSeparator(index: number): boolean {
+  if (index <= 0) return false
+  return (props.items[index]?.group ?? 0) !== (props.items[index - 1]?.group ?? 0)
+}
+
+const position = computed(() => {
+  const estimated =
+    props.items.length * MENU_ITEM_HEIGHT +
+    props.items.filter((_, index) => hasGroupSeparator(index)).length * SEPARATOR_HEIGHT +
+    (props.title ? TITLE_HEIGHT : 0) +
+    CHROME_HEIGHT
+  if (typeof window === 'undefined') {
+    return { left: `${props.x}px`, top: `${props.y}px`, width: `${props.width}px` }
+  }
+  const height = measuredHeight.value || estimated
+  const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - props.width - VIEWPORT_MARGIN)
+  const maxTop = Math.max(VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN)
+  return {
+    left: `${Math.max(VIEWPORT_MARGIN, Math.min(props.x, maxLeft))}px`,
+    top: `${Math.max(VIEWPORT_MARGIN, Math.min(props.y, maxTop))}px`,
+    width: `${props.width}px`,
+  }
+})
+
+const flyoutStyle = computed(() => ({
+  left: `${flyoutPosition.value.left}px`,
+  top: `${flyoutPosition.value.top}px`,
+  width: `${FLYOUT_WIDTH}px`,
+}))
+
+function iconComponent(icon: unknown): Component | null {
+  return icon ? (icon as Component) : null
+}
+
+function rightHint(item: ContextMenuActionItem): string {
+  if (item.disabled && item.disabledReason) return item.disabledReason
+  return item.hint || ''
+}
+
+function itemTestId(item: ContextMenuActionItem): string {
+  return item.testid || `${props.testIdPrefix}-${item.id}`
+}
+
+function updateFlyoutPosition(anchor: HTMLElement): void {
+  if (typeof window === 'undefined') return
+  const rect = anchor.getBoundingClientRect()
+  const estimated = submenuItems.value.length * MENU_ITEM_HEIGHT + CHROME_HEIGHT
+  const height = flyoutMeasuredHeight.value || estimated
+  const rightLeft = rect.right + 2
+  const left =
+    rightLeft + FLYOUT_WIDTH <= window.innerWidth - VIEWPORT_MARGIN
+      ? rightLeft
+      : Math.max(VIEWPORT_MARGIN, rect.left - FLYOUT_WIDTH - 2)
+  const top = Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(rect.top - 5, window.innerHeight - height - VIEWPORT_MARGIN),
+  )
+  flyoutPosition.value = { left, top }
+}
+
+function mainEnabledItems(): HTMLButtonElement[] {
+  return [...(menuEl.value?.querySelectorAll<HTMLButtonElement>(ITEM_SELECTOR) || [])]
+}
+
+function flyoutEnabledItems(): HTMLButtonElement[] {
+  return [...(flyoutEl.value?.querySelectorAll<HTMLButtonElement>(ITEM_SELECTOR) || [])]
+}
+
+function openSubmenu(item: ContextMenuActionItem, button: HTMLElement, focusFirstChild = false): void {
+  if (item.disabled || !hasChildren(item)) return
+  openParentId.value = item.id
+  parentButtonEl.value = button
+  flyoutMeasuredHeight.value = 0
+  updateFlyoutPosition(button)
+  void nextTick(() => {
+    if (openParentId.value !== item.id) return
+    updateFlyoutPosition(button)
+    flyoutMeasuredHeight.value = flyoutEl.value?.offsetHeight || 0
+    if (focusFirstChild) flyoutEnabledItems()[0]?.focus()
+  })
+}
+
+function closeSubmenu(restoreParentFocus = false): void {
+  const fallbackParentId = openParentId.value
+  openParentId.value = null
+  const anchor = parentButtonEl.value
+  void nextTick(() => {
+    if (restoreParentFocus) {
+      const target =
+        anchor?.isConnected
+          ? anchor
+          : mainEnabledItems().find(
+              (el) => el.dataset.testid === `${props.testIdPrefix}-${fallbackParentId ?? ''}`,
+            ) || null
+      target?.focus()
+    }
+    if (!restoreParentFocus || openParentId.value === null) parentButtonEl.value = null
+  })
+}
+
+function toggleSubmenu(item: ContextMenuActionItem, button: HTMLElement): void {
+  if (openParentId.value === item.id) closeSubmenu(false)
+  else openSubmenu(item, button, false)
+}
+
+function chooseLeaf(item: ContextMenuActionItem): void {
+  if (item.disabled || hasChildren(item)) return
+  emit('select', item.id)
+  emit('close')
+}
+
+function onItemClick(item: ContextMenuActionItem, event: MouseEvent): void {
+  if (item.disabled) return
+  const button = event.currentTarget as HTMLElement
+  if (hasChildren(item)) {
+    // Hover already opens the submenu on pointerenter; a click on the parent
+    // must keep it open (idempotent), never toggle it shut.
+    openSubmenu(item, button, false)
+    return
+  }
+  chooseLeaf(item)
+}
+
+function onItemEnterKey(item: ContextMenuActionItem, event: KeyboardEvent): void {
+  if (item.disabled) return
+  const button = event.currentTarget as HTMLElement
+  if (hasChildren(item)) {
+    openSubmenu(item, button, true)
+    return
+  }
+  chooseLeaf(item)
+}
+
+function onItemHover(item: ContextMenuActionItem, event: PointerEvent): void {
+  if (item.disabled) return
+  if (hasChildren(item)) {
+    openSubmenu(item, event.currentTarget as HTMLElement, false)
+  } else if (openParentId.value !== null) {
+    closeSubmenu(false)
+  }
+}
+
+function moveInList(list: HTMLButtonElement[], delta: number): void {
+  if (!list.length) return
+  const current = list.indexOf(document.activeElement as HTMLButtonElement)
+  const next = current < 0 ? 0 : (current + delta + list.length) % list.length
+  list[next]?.focus()
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!props.open) return
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (openParentId.value !== null) closeSubmenu(true)
+    else emit('close')
+    return
+  }
+
+  const active = document.activeElement
+  const inFlyout = Boolean(flyoutEl.value && active instanceof Node && flyoutEl.value.contains(active))
+
+  if (event.key === 'ArrowRight' && !inFlyout) {
+    const currentItem = props.items.find(
+      (item) => itemTestId(item) === (active as HTMLElement | null)?.dataset?.testid,
+    )
+    if (currentItem && hasChildren(currentItem) && !currentItem.disabled) {
+      event.preventDefault()
+      event.stopPropagation()
+      openSubmenu(currentItem, active as HTMLElement, true)
+    }
+    return
+  }
+
+  if (event.key === 'ArrowLeft' && inFlyout) {
+    event.preventDefault()
+    event.stopPropagation()
+    closeSubmenu(true)
+    return
+  }
+
+  if (
+    event.key !== 'ArrowDown' &&
+    event.key !== 'ArrowUp' &&
+    event.key !== 'Home' &&
+    event.key !== 'End' &&
+    event.key !== 'Tab'
+  ) {
+    return
+  }
+
+  const list = inFlyout ? flyoutEnabledItems() : mainEnabledItems()
+  if (!list.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.key === 'Home') list[0]?.focus()
+  else if (event.key === 'End') list[list.length - 1]?.focus()
+  else if (event.key === 'Tab') moveInList(list, event.shiftKey ? -1 : 1)
+  else moveInList(list, event.key === 'ArrowDown' ? 1 : -1)
+}
+
+function onBackdropPointerDown(event: PointerEvent): void {
+  if (event.target !== event.currentTarget) return
+  event.stopPropagation()
+  emit('close')
+}
+
+function onBackdropContextMenu(event: MouseEvent): void {
+  event.preventDefault()
+  if (event.target !== event.currentTarget) return
+  emit('close')
+}
+
+function onViewportResize(): void {
+  if (props.open) emit('close')
+}
+
+function onScroll(event: Event): void {
+  if (!props.open) return
+  if (
+    event.target instanceof Node &&
+    (menuEl.value?.contains(event.target) || flyoutEl.value?.contains(event.target))
+  ) {
+    return
+  }
+  emit('close')
+}
+
+watch(
+  () => props.open,
+  (open, wasOpen) => {
+    if (open) {
+      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      openParentId.value = null
+      parentButtonEl.value = null
+      measuredHeight.value = 0
+      void nextTick(() => {
+        if (!props.open) return
+        measuredHeight.value = menuEl.value?.offsetHeight || 0
+        mainEnabledItems()[0]?.focus()
+      })
+    } else if (wasOpen) {
+      openParentId.value = null
+      parentButtonEl.value = null
+      measuredHeight.value = 0
+      const target = returnFocus
+      returnFocus = null
+      void nextTick(() => {
+        if (target?.isConnected) target.focus({ preventScroll: true })
+      })
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('resize', onViewportResize)
+  window.addEventListener('scroll', onScroll, true)
+  if (props.open) {
+    void nextTick(() => {
+      measuredHeight.value = menuEl.value?.offsetHeight || 0
+    })
+  }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown, true)
+  window.removeEventListener('resize', onViewportResize)
+  window.removeEventListener('scroll', onScroll, true)
+  if (props.open && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+  returnFocus = null
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-[84]"
+      data-testid="context-menu-backdrop"
+      @pointerdown="onBackdropPointerDown"
+      @contextmenu="onBackdropContextMenu"
+    >
+      <div
+        ref="menuEl"
+        role="menu"
+        :aria-label="title || t('webui.menu.title', {}, 'Context menu')"
+        class="fixed z-[85] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        :style="position"
+        :data-testid="menuTestId || 'context-menu'"
+        @pointerdown.stop
+        @contextmenu.prevent.stop
+      >
+        <div
+          v-if="title"
+          class="flex items-center gap-2 px-2.5 pb-1.5 pt-1"
+          :data-testid="`${testIdPrefix}-title`"
+        >
+          <span class="size-1.5 flex-none rounded-full bg-accent" aria-hidden="true" />
+          <span class="truncate lm-t-micro font-semibold uppercase tracking-wider text-accent">{{ title }}</span>
+        </div>
+
+        <template v-for="(item, index) in items" :key="item.id">
+          <div
+            v-if="hasGroupSeparator(index)"
+            class="my-1 h-px bg-line"
+            role="separator"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'"
+            :aria-checked="item.checked !== undefined ? (item.checked ? 'true' : 'false') : undefined"
+            :aria-haspopup="hasChildren(item) ? 'menu' : undefined"
+            :aria-expanded="hasChildren(item) ? (openParentId === item.id ? 'true' : 'false') : undefined"
+            class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left lm-t-sm transition-colors outline-none focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :class="[
+              item.danger
+                ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
+                : 'text-ink-soft hover:bg-hover',
+              openParentId === item.id ? 'bg-hover text-ink-strong' : '',
+            ]"
+            :disabled="item.disabled"
+            :aria-disabled="item.disabled ? 'true' : undefined"
+            :title="item.disabled && item.disabledReason ? item.disabledReason : undefined"
+            :data-testid="itemTestId(item)"
+            @click.stop="onItemClick(item, $event)"
+            @keydown.enter.stop.prevent="onItemEnterKey(item, $event)"
+            @pointerenter="onItemHover(item, $event)"
+          >
+            <Check
+              v-if="item.checked"
+              :size="14"
+              :stroke-width="2"
+              class="flex-none text-accent"
+              aria-hidden="true"
+            />
+            <span
+              v-else-if="item.checked === false"
+              class="size-[14px] flex-none"
+              aria-hidden="true"
+            />
+            <component
+              :is="iconComponent(item.icon)"
+              v-if="iconComponent(item.icon)"
+              :size="14"
+              :stroke-width="1.7"
+              class="flex-none"
+              :class="item.danger ? 'text-danger' : 'text-subtle'"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+            <span
+              v-if="rightHint(item)"
+              class="ml-2 shrink-0 truncate lm-t-micro text-subtle"
+            >{{ rightHint(item) }}</span>
+            <ChevronRight
+              v-if="hasChildren(item)"
+              :size="13"
+              :stroke-width="1.9"
+              class="flex-none text-subtle"
+              aria-hidden="true"
+            />
+          </button>
+        </template>
+      </div>
+
+      <div
+        v-if="openParentId !== null && activeParent && submenuItems.length"
+        ref="flyoutEl"
+        role="menu"
+        :aria-label="activeParent.label"
+        class="fixed z-[87] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        :style="flyoutStyle"
+        data-testid="context-menu-flyout"
+        @pointerdown.stop
+        @contextmenu.prevent.stop
+      >
+        <template v-for="(child, childIndex) in submenuItems" :key="child.id">
+          <div
+            v-if="childIndex > 0 && (child.group ?? 0) !== (submenuItems[childIndex - 1]?.group ?? 0)"
+            class="my-1 h-px bg-line"
+            role="separator"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            :role="child.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'"
+            :aria-checked="child.checked !== undefined ? (child.checked ? 'true' : 'false') : undefined"
+            class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left lm-t-sm transition-colors outline-none focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            :class="child.danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink-soft hover:bg-hover'"
+            :disabled="child.disabled"
+            :aria-disabled="child.disabled ? 'true' : undefined"
+            :title="child.disabled && child.disabledReason ? child.disabledReason : undefined"
+            :data-testid="itemTestId(child)"
+            @click.stop="onItemClick(child, $event)"
+            @keydown.enter.stop.prevent="onItemEnterKey(child, $event)"
+          >
+            <Check
+              v-if="child.checked"
+              :size="14"
+              :stroke-width="2"
+              class="flex-none text-accent"
+              aria-hidden="true"
+            />
+            <span
+              v-else-if="child.checked === false"
+              class="size-[14px] flex-none"
+              aria-hidden="true"
+            />
+            <component
+              :is="iconComponent(child.icon)"
+              v-if="iconComponent(child.icon)"
+              :size="14"
+              :stroke-width="1.7"
+              class="flex-none text-subtle"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
+            <span v-if="rightHint(child)" class="ml-2 shrink-0 truncate lm-t-micro text-subtle">{{ rightHint(child) }}</span>
+          </button>
+        </template>
+      </div>
+    </div>
+  </Teleport>
+</template>

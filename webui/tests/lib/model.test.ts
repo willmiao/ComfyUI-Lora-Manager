@@ -9,7 +9,7 @@ import {
   loraPath,
 } from '@/lib/model'
 import { formatCount, formatFileSize } from '@/lib/format'
-import { buildLoraSyntax, parseUsageTips } from '@/lib/syntax'
+import { buildLoraCopyText, buildLoraSyntax, parseUsageTips } from '@/lib/syntax'
 
 function makeModel(overrides: Partial<LoraModel> = {}): LoraModel {
   return {
@@ -95,17 +95,41 @@ describe('formatting', () => {
 })
 
 describe('LoRA syntax', () => {
-  it('defaults to legacy basename syntax with strength 1', () => {
-    expect(buildLoraSyntax(makeModel(), {})).toBe('<lora:friendly_model_v1:1>')
+  it('defaults to folder path unless lora_syntax_format is explicitly legacy (D1)', () => {
+    expect(buildLoraSyntax(makeModel(), {})).toBe('<lora:Flux.1 D/style/friendly_model_v1:1>')
     expect(buildLoraSyntax(makeModel(), { lora_syntax_format: 'path' })).toBe(
       '<lora:Flux.1 D/style/friendly_model_v1:1>',
     )
+    expect(buildLoraSyntax(makeModel(), { lora_syntax_format: 'legacy' })).toBe('<lora:friendly_model_v1:1>')
   })
 
   it('uses usage tips for strength and clip strength', () => {
     const model = makeModel({ usage_tips: JSON.stringify({ strength: 0.8, clip_strength: 0.5 }) })
-    expect(buildLoraSyntax(model, {})).toBe('<lora:friendly_model_v1:0.8:0.5>')
-    expect(buildLoraSyntax(makeModel({ usage_tips: '{"strength":"0.7"}' }), {})).toBe('<lora:friendly_model_v1:0.7>')
+    expect(buildLoraSyntax(model, {})).toBe('<lora:Flux.1 D/style/friendly_model_v1:0.8:0.5>')
+    expect(buildLoraSyntax(makeModel({ usage_tips: '{"strength":"0.7"}' }), {})).toBe('<lora:Flux.1 D/style/friendly_model_v1:0.7>')
+  })
+
+  it('appends single or multiple trigger-word groups with legacy separators when enabled', () => {
+    const single = buildLoraCopyText(
+      makeModel({ civitai: { trainedWords: [' elden ring, fantasy , ' ] } } as never),
+      { include_trigger_words: true },
+    )
+    expect(single.text).toBe('<lora:Flux.1 D/style/friendly_model_v1:1>, elden ring, fantasy')
+    expect(single.messageKey).toBe('uiHelpers.lora.syntaxCopiedWithTriggerWords')
+
+    const multi = buildLoraCopyText(
+      makeModel({ civitai: { trainedWords: ['elden ring, gold', 'painting, oil', ''] } } as never),
+      { include_trigger_words: true },
+    )
+    expect(multi.text).toBe(
+      `<lora:Flux.1 D/style/friendly_model_v1:1>, elden ring, gold\n${'-'.repeat(17)}\npainting, oil`,
+    )
+    expect(multi.messageKey).toBe('uiHelpers.lora.syntaxCopiedWithTriggerWordGroups')
+
+    const off = buildLoraCopyText(makeModel({ civitai: { trainedWords: ['a'] } } as never), { include_trigger_words: false })
+    expect(off.text).not.toContain('a,')
+    const none = buildLoraCopyText(makeModel({ civitai: { trainedWords: [] } } as never), { include_trigger_words: true })
+    expect(none.messageKey).toBe('uiHelpers.lora.syntaxCopiedNoTriggerWords')
   })
 
   it('parses usage tips defensively', () => {

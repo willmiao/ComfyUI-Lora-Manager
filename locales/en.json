@@ -3662,7 +3662,11 @@
       "noResultsTitle": "No LoRAs match this search",
       "noResultsBody": "Try a different name, clear the search, or turn off the favorites and updates filters.",
       "clearFilters": "Clear all",
-      "backToRoot": "Back to LoRA root"
+      "backToRoot": "Back to LoRA root",
+      "baseModelChip": "Base",
+      "directFilesOnly": "Direct files only",
+      "rootFilesOnly": "Root files only",
+      "sortShuffleGroup": "Shuffle"
     },
     "bulk": {
       "toolbar": "Bulk actions",
@@ -3681,7 +3685,12 @@
       "editMetadata": "Edit metadata",
       "select": "Select {name}",
       "deselect": "Deselect {name}",
-      "openDetails": "{name} — open details"
+      "openDetails": "{name} — open details",
+      "dropPreview": "Drop to replace preview",
+      "editQuantization": "Edit precision / quantization",
+      "quantSaved": "Precision updated",
+      "reblur": "Hide sensitive content again",
+      "sendHint": "Send to ComfyUI (Click: Append, Shift+Click: Replace)"
     },
     "menu": {
       "title": "Model actions",
@@ -3689,7 +3698,18 @@
       "copyFilePath": "Copy file path",
       "copyFileName": "Copy file name",
       "editClassic": "Edit metadata (classic UI)",
-      "openClassicLibrary": "Open classic library"
+      "openClassicLibrary": "Open classic library",
+      "copyFileInfo": "Copy file info",
+      "copySha256": "Copy SHA256",
+      "metadataRefreshFailed": "Could not refresh metadata",
+      "metadataRefreshed": "Metadata refreshed from CivitAI",
+      "openExampleImages": "Open example images",
+      "refreshMetadata": "Refresh metadata",
+      "replacePreview": "Replace preview…",
+      "sendAppend": "Append to workflow",
+      "sendReplace": "Replace in workflow",
+      "sendToComfyui": "Send to ComfyUI",
+      "setContentRating": "Set content rating…"
     },
     "detail": {
       "add": "Add",
@@ -3832,6 +3852,31 @@
       "versionsHint": "Version history is loaded from CivitAI.",
       "viewerLabel": "Media viewer",
       "viewPreview": "View preview"
+    },
+    "common": {
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "quantization": {
+      "label": "Precision / Quantization",
+      "manualBadge": "MANUAL OVERRIDE",
+      "manualHint": "Manual overrides are protected from automatic quantization detection until you Reset to Auto.",
+      "resetAuto": "Reset to Auto",
+      "setting": "Setting…"
+    },
+    "workflow": {
+      "appendLora": "Append LoRA",
+      "noTargetNodes": "No matching nodes on canvas",
+      "replaceLora": "Replace LoRA",
+      "selectTargetNode": "Select target node",
+      "sendToAll": "Send to All",
+      "unavailableStandalone": "Unavailable in standalone mode — use Copy syntax"
+    },
+    "sidebar": {
+      "includeSubfolders": "Include subfolders",
+      "listView": "List view (flat paths)",
+      "treeView": "Tree view",
+      "viewOptions": "Folder view options"
     }
   }
 }

@@ -11,6 +11,7 @@ import {
   HeartPulse,
   LoaderCircle,
   RefreshCw,
+  SlidersHorizontal,
   TriangleAlert,
 } from '@lucide/vue'
 import {
@@ -25,10 +26,11 @@ import { runtime } from '@/runtime/adapter'
 import { formatCount, formatFileSize } from '@/lib/format'
 import { t } from '@/i18n'
 import { useLibraryRouteState } from '@/features/library/libraryQuery'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
-const { filters, setFolder } = useLibraryRouteState()
+const { filters, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
 const ui = useUiStore()
 const queryClient = useQueryClient()
@@ -50,7 +52,43 @@ const tree = computed<FolderNode[]>(() => buildFolderTree(folderQuery.data.value
 const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
 const overview = computed(() => overviewQuery.data.value?.data)
 
-const expanded = ref<Set<string>>(new Set())
+const EXPANDED_STORAGE_KEY = 'loras_expandedNodes'
+const DISPLAY_MODE_STORAGE_KEY = 'loras_displayMode'
+
+function readStoredExpanded(): Set<string> {
+  const raw = readStorage(EXPANDED_STORAGE_KEY)
+  if (!raw) return new Set<string>()
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return new Set(Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [])
+  } catch {
+    return new Set<string>()
+  }
+}
+
+const expanded = ref<Set<string>>(readStoredExpanded())
+const viewMode = ref<'tree' | 'list'>(
+  readStorage(DISPLAY_MODE_STORAGE_KEY) === 'list' ? 'list' : 'tree',
+)
+const viewOptionsOpen = ref(false)
+
+watch(
+  expanded,
+  (value) => writeStorage(EXPANDED_STORAGE_KEY, JSON.stringify([...value])),
+  { deep: true },
+)
+
+function setViewMode(mode: 'tree' | 'list'): void {
+  viewMode.value = mode
+  writeStorage(DISPLAY_MODE_STORAGE_KEY, mode)
+  // Classic list view forces non-recursive folder filtering.
+  if (mode === 'list' && filters.value.recursive !== false) void setRecursive(false)
+}
+
+function toggleViewRecursive(): void {
+  if (viewMode.value === 'list') return
+  void setRecursive(filters.value.recursive === false)
+}
 
 interface FlatFolder {
   node: FolderNode
@@ -60,6 +98,17 @@ interface FlatFolder {
 }
 
 const flatFolders = computed<FlatFolder[]>(() => {
+  if (viewMode.value === 'list') {
+    const all: FlatFolder[] = []
+    const walkAll = (nodes: FolderNode[]) => {
+      for (const node of nodes) {
+        all.push({ node, depth: 0, hasChildren: false, isExpanded: false })
+        if (node.children.length) walkAll(node.children)
+      }
+    }
+    walkAll(tree.value)
+    return all.sort((a, b) => a.node.path.localeCompare(b.node.path))
+  }
   const out: FlatFolder[] = []
   const walk = (nodes: FolderNode[], depth: number) => {
     for (const node of nodes) {
@@ -150,16 +199,77 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
       <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
         {{ t('sidebar.foldersTitle', {}, 'FOLDERS') }}
       </span>
-      <button
-        type="button"
-        class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
-        :disabled="expanded.size === 0"
-        :aria-label="t('sidebar.collapseAll', {}, 'Collapse all folders')"
-        :title="t('sidebar.collapseAll', {}, 'Collapse all folders')"
-        @click="collapseAll"
-      >
-        <ChevronsDownUp :size="14" :stroke-width="1.8" aria-hidden="true" />
-      </button>
+      <div class="flex items-center gap-1">
+        <div class="relative">
+          <button
+            type="button"
+            class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+            :class="viewOptionsOpen ? 'bg-hover text-ink' : ''"
+            :aria-label="t('webui.sidebar.viewOptions', {}, 'Folder view options')"
+            :title="t('webui.sidebar.viewOptions', {}, 'Folder view options')"
+            aria-haspopup="menu"
+            :aria-expanded="viewOptionsOpen ? 'true' : 'false'"
+            data-testid="sidebar-view-options"
+            @click="viewOptionsOpen = !viewOptionsOpen"
+          >
+            <SlidersHorizontal :size="13" :stroke-width="1.8" aria-hidden="true" />
+          </button>
+          <div
+            v-if="viewOptionsOpen"
+            class="absolute right-0 top-[30px] z-[60] w-[224px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+            role="menu"
+            data-testid="sidebar-view-options-menu"
+            @keydown.esc.stop="viewOptionsOpen = false"
+          >
+            <button
+              type="button"
+              role="menuitemradio"
+              :aria-checked="viewMode === 'tree'"
+              class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft hover:bg-hover"
+              data-testid="view-mode-tree"
+              @click="setViewMode('tree')"
+            >
+              <span class="w-3 text-accent">{{ viewMode === 'tree' ? '●' : '' }}</span>
+              {{ t('webui.sidebar.treeView', {}, 'Tree view') }}
+            </button>
+            <button
+              type="button"
+              role="menuitemradio"
+              :aria-checked="viewMode === 'list'"
+              class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft hover:bg-hover"
+              data-testid="view-mode-list"
+              @click="setViewMode('list')"
+            >
+              <span class="w-3 text-accent">{{ viewMode === 'list' ? '●' : '' }}</span>
+              {{ t('webui.sidebar.listView', {}, 'List view (flat paths)') }}
+            </button>
+            <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              :aria-checked="filters.recursive ? 'true' : 'false'"
+              :disabled="viewMode === 'list'"
+              class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft hover:bg-hover disabled:opacity-40"
+              data-testid="toggle-recursive"
+              @click="toggleViewRecursive"
+            >
+              <input type="checkbox" class="pointer-events-none size-3 accent-[var(--lm-accent)]" :checked="filters.recursive && viewMode !== 'list'" tabindex="-1" aria-hidden="true" />
+              {{ t('webui.sidebar.includeSubfolders', {}, 'Include subfolders') }}
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+          :disabled="expanded.size === 0 || viewMode === 'list'"
+          :aria-label="t('sidebar.collapseAll', {}, 'Collapse all folders')"
+          :title="t('sidebar.collapseAll', {}, 'Collapse all folders')"
+          @click="collapseAll"
+        >
+          <ChevronsDownUp :size="14" :stroke-width="1.8" aria-hidden="true" />
+        </button>
+      </div>
+      <div v-if="viewOptionsOpen" class="fixed inset-0 z-40" aria-hidden="true" @click="viewOptionsOpen = false" />
     </div>
 
     <!-- Root -->
@@ -244,7 +354,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
               :class="filters.folder === item.node.path ? 'text-accent' : 'text-faint group-hover:text-subtle'"
               aria-hidden="true"
             />
-            <span class="min-w-0 flex-1 truncate">{{ item.node.name }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ viewMode === 'list' ? item.node.path : item.node.name }}</span>
             <span
               class="flex-none pr-1 font-mono lm-t-micro tabular-nums"
               :class="filters.folder === item.node.path ? 'text-accent' : 'text-faint'"

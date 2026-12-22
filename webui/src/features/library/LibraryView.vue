@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import {
   ArrowUpDown,
   Check,
@@ -35,13 +35,32 @@ import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
 import BulkActionBar from './components/BulkActionBar.vue'
 import ModelContextMenu from './components/ModelContextMenu.vue'
+import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
+import QuantizationPopover from './components/QuantizationPopover.vue'
+import ModelRatingPopover from './components/ModelRatingPopover.vue'
 import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
 import FolderPicker from '@/app/FolderPicker.vue'
-import { saveModelMetadata, scanLoras } from '@/api/lora'
-import type { LoraModel, SortValue } from '@/api/types'
+import {
+  fetchModelMetadataRefresh,
+  openExampleImagesFolder,
+  pushLoraActiveFilters,
+  replacePreview,
+  saveModelMetadata,
+  scanLoras,
+} from '@/api/lora'
+import type { LoraModel, ModelListResponse, SortValue } from '@/api/types'
+import {
+  addNodeClassExclusion,
+  fetchWorkflowRegistry,
+  filterLoraTargetNodes,
+  updateLoraCode,
+  WorkflowBridgeError,
+  type LoraTargetNode,
+  type NodeReference,
+} from '@/api/workflow'
 import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
-import { buildLoraSyntax } from '@/lib/syntax'
+import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
 import { formatCount } from '@/lib/format'
 import { openLegacy, openLegacyDetail, exitPreviewUrl, legacyUrlFor } from '@/runtime/bridge'
@@ -66,7 +85,8 @@ const ui = useUiStore()
 const selection = useSelectionStore()
 const toast = useToastStore()
 
-const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly } = useLibraryRouteState()
+const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
+  useLibraryRouteState()
 const { listQuery, models, total, loadedCount, hasNextPage, updatesCount } = useLibraryData(filters)
 
 const scrollEl = ref<HTMLElement | null>(null)
@@ -215,14 +235,36 @@ async function copyWithToast(value: string, message: string): Promise<void> {
 
 function onCardMenuSelect(id: CardMenuActionId): void {
   const model = cardMenuModel.value
+  const menuPos = cardMenu.value ? { x: cardMenu.value.x, y: cardMenu.value.y } : undefined
   closeCardMenu()
   if (!model) return
   switch (id) {
     case 'open-details':
       openDetail(model)
       break
+    case 'open-example-images':
+      void onOpenExampleImagesFolder(model)
+      break
     case 'copy-syntax':
       void onCopySyntax(model)
+      break
+    case 'send-append':
+      void sendModelsToWorkflow([model], 'append', menuPos)
+      break
+    case 'send-replace':
+      void sendModelsToWorkflow([model], 'replace', menuPos)
+      break
+    case 'replace-preview':
+      triggerReplacePreview(model)
+      break
+    case 'set-rating':
+      openModelRating(model, menuPos)
+      break
+    case 'refresh-metadata':
+      void onRefreshModelMetadata(model)
+      break
+    case 'edit-precision':
+      openQuantization(model, menuPos)
       break
     case 'toggle-favorite':
       onToggleFavorite(model)
@@ -250,6 +292,334 @@ function onCardMenuSelect(id: CardMenuActionId): void {
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * S1 workflow send, model rating, quantization and preview replacement
+ * ------------------------------------------------------------------------- */
+
+function patchModelInListCache(filePath: string, patch: Partial<LoraModel>): void {
+  queryClient.setQueriesData<InfiniteData<ModelListResponse>>({ queryKey: ['loras', 'list'] }, (old) => {
+    if (!old || !Array.isArray(old.pages)) return old
+    return {
+      ...old,
+      pages: old.pages.map((page) => ({
+        ...page,
+        items: Array.isArray(page.items)
+          ? page.items.map((item) => (item.file_path === filePath ? { ...item, ...patch } : item))
+          : page.items,
+      })),
+    }
+  })
+}
+
+const previewFileInput = ref<HTMLInputElement | null>(null)
+const previewUploadTarget = ref<LoraModel | null>(null)
+const previewUploadBusy = ref(false)
+
+function triggerReplacePreview(model: LoraModel): void {
+  if (previewUploadBusy.value) return
+  previewUploadTarget.value = model
+  const input = previewFileInput.value
+  if (!input) return
+  input.value = ''
+  input.click()
+}
+
+function onPreviewFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  const model = previewUploadTarget.value
+  input.value = ''
+  previewUploadTarget.value = null
+  if (file && model) void uploadCardPreview(model, file)
+}
+
+async function uploadCardPreview(model: LoraModel, file: File): Promise<void> {
+  if (previewUploadBusy.value) return
+  const isAllowed = file.type.startsWith('image/') || file.type === 'video/mp4'
+  if (!isAllowed) {
+    toast.error(
+      t('toast.api.previewDropInvalid', { name: file.name }, `Only images or MP4 videos can be used as a preview (${file.name}).`),
+    )
+    return
+  }
+  previewUploadBusy.value = true
+  try {
+    const result = await replacePreview(
+      model.file_path,
+      file,
+      model.preview_nsfw_level ?? 0,
+      file.name,
+      undefined,
+      { type: 'upload' },
+    )
+    const cacheBusted = result.preview_url
+      ? `${result.preview_url}${result.preview_url.includes('?') ? '&' : '?'}t=${Date.now()}`
+      : undefined
+    if (cacheBusted) patchModelInListCache(model.file_path, { preview_url: cacheBusted })
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
+  } catch (error) {
+    toast.error(
+      t(
+        'webui.detail.setPreviewFailed',
+        { message: (error as Error)?.message || '' },
+        `Failed to set preview: ${(error as Error)?.message || ''}`,
+      ),
+    )
+  } finally {
+    previewUploadBusy.value = false
+  }
+}
+
+function onDropPreview(model: LoraModel, file: File): void {
+  void uploadCardPreview(model, file)
+}
+
+async function onOpenExampleImagesFolder(model: LoraModel): Promise<void> {
+  if (!model.sha256) {
+    toast.warning(t('webui.detail.ratingNeedsHash', {}, 'Model hash is not ready yet.'))
+    return
+  }
+  try {
+    const result = await openExampleImagesFolder(model.sha256)
+    if (result.mode === 'clipboard' && result.path) {
+      await copyWithToast(result.path, t('uiHelpers.exampleImages.copiedPath', {}, 'Example images path copied to clipboard'))
+      return
+    }
+    if (result.mode === 'uri' && result.uri) {
+      if (result.uri.startsWith('http://') || result.uri.startsWith('https://')) {
+        window.open(result.uri, '_blank', 'noopener,noreferrer')
+      } else {
+        await copyWithToast(result.uri, t('uiHelpers.exampleImages.copiedUri', {}, 'Example images URI copied to clipboard'))
+      }
+      return
+    }
+    toast.success(t('uiHelpers.exampleImages.opened', {}, 'Opened example images folder'))
+  } catch (error) {
+    toast.error((error as Error)?.message || t('uiHelpers.exampleImages.failedToOpen', {}, 'Could not open example images folder'))
+  }
+}
+
+const quantPop = reactive<{ open: boolean; x: number; y: number; model: LoraModel | null; busy: boolean }>({
+  open: false,
+  x: 0,
+  y: 0,
+  model: null,
+  busy: false,
+})
+
+function openQuantization(model: LoraModel, pos?: { x: number; y: number }): void {
+  quantPop.model = model
+  quantPop.x = pos?.x ?? 220
+  quantPop.y = pos?.y ?? 120
+  quantPop.open = true
+}
+
+async function onQuantSave(value: string | null): Promise<void> {
+  const model = quantPop.model
+  quantPop.open = false
+  if (!model || quantPop.busy) return
+  quantPop.busy = true
+  try {
+    const result = await saveModelMetadata(model.file_path, { quantization: value })
+    const nextQuant =
+      (typeof result.quantization === 'string' && result.quantization) || (value === null ? '' : value)
+    const nextSource =
+      typeof result.quantization_source === 'string' || result.quantization_source === null
+        ? result.quantization_source
+        : nextQuant
+          ? 'manual'
+          : null
+    patchModelInListCache(model.file_path, { quantization: nextQuant, quantization_source: nextSource })
+    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    toast.success(t('webui.card.quantSaved', {}, 'Precision updated'))
+  } catch (error) {
+    toast.error((error as Error)?.message || t('modelCard.favorites.updateFailed', {}, 'Could not save change'))
+  } finally {
+    quantPop.busy = false
+  }
+}
+
+const ratingPop = reactive<{ open: boolean; x: number; y: number; model: LoraModel | null; busy: boolean }>({
+  open: false,
+  x: 0,
+  y: 0,
+  model: null,
+  busy: false,
+})
+
+function openModelRating(model: LoraModel, pos?: { x: number; y: number }): void {
+  ratingPop.model = model
+  ratingPop.x = pos?.x ?? 220
+  ratingPop.y = pos?.y ?? 120
+  ratingPop.open = true
+}
+
+async function onModelRatingSelect(level: number): Promise<void> {
+  const model = ratingPop.model
+  ratingPop.open = false
+  if (!model || ratingPop.busy) return
+  ratingPop.busy = true
+  try {
+    await saveModelMetadata(model.file_path, { preview_nsfw_level: level })
+    patchModelInListCache(model.file_path, { preview_nsfw_level: level })
+    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    toast.success(t('toast.contextMenu.contentRatingSet', { level: String(level) }, 'Content rating updated'))
+  } catch (error) {
+    toast.error((error as Error)?.message || t('toast.contextMenu.contentRatingFailed', { message: '' }, 'Failed to set content rating'))
+  } finally {
+    ratingPop.busy = false
+  }
+}
+
+async function onRefreshModelMetadata(model: LoraModel): Promise<void> {
+  try {
+    await fetchModelMetadataRefresh(model.file_path)
+    await queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    toast.success(t('webui.menu.metadataRefreshed', {}, 'Metadata refreshed from CivitAI'))
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}, 'Could not refresh metadata'))
+  }
+}
+
+const sendSelector = reactive<{
+  open: boolean
+  x: number
+  y: number
+  mode: 'append' | 'replace'
+  models: LoraModel[]
+  nodes: LoraTargetNode[]
+}>({ open: false, x: 0, y: 0, mode: 'append', models: [], nodes: [] })
+
+function onSendToWorkflowFromCard(model: LoraModel, modifiers?: { shiftKey?: boolean }): void {
+  void sendModelsToWorkflow([model], modifiers?.shiftKey ? 'replace' : 'append')
+}
+
+function isStandaloneRegistryError(error: unknown): boolean {
+  if (error instanceof WorkflowBridgeError && error.kind === 'standalone') return true
+  const message = (error as { message?: string })?.message || ''
+  return message.includes('Standalone Mode Active')
+}
+
+async function sendModelsToWorkflow(
+  models: LoraModel[],
+  mode: 'append' | 'replace',
+  pos?: { x: number; y: number },
+  onSuccess?: () => void,
+): Promise<void> {
+  if (!models.length) return
+  if (ui.settings.standalone_mode) {
+    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    return
+  }
+  try {
+    const nodesMap = await fetchWorkflowRegistry()
+    const targets = filterLoraTargetNodes(nodesMap, ui.settings)
+    if (!targets.length) {
+      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
+      return
+    }
+    if (targets.length === 1) {
+      const ok = await performLoraSend(models, mode, targets)
+      if (ok) onSuccess?.()
+      return
+    }
+    sendSelector.open = true
+    sendSelector.x = pos?.x ?? Math.max(12, window.innerWidth / 2 - 160)
+    sendSelector.y = pos?.y ?? 120
+    sendSelector.mode = mode
+    sendSelector.models = [...models]
+    sendSelector.nodes = targets
+    sendSuccessCallback.value = onSuccess || null
+  } catch (error) {
+    if (isStandaloneRegistryError(error)) {
+      toast.warning(t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'))
+    } else if (error instanceof WorkflowBridgeError && error.kind === 'empty') {
+      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
+    } else {
+      toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
+    }
+  }
+}
+
+const sendSuccessCallback = ref<(() => void) | null>(null)
+
+async function performLoraSend(
+  models: LoraModel[],
+  mode: 'append' | 'replace',
+  candidates: LoraTargetNode[],
+  keys?: string[],
+): Promise<boolean> {
+  const selectedRefs: NodeReference[] = (
+    keys ? candidates.filter((candidate) => keys.includes(candidate.key)) : candidates
+  ).map((candidate) => candidate.ref)
+  if (!selectedRefs.length) return false
+  const syntax = models.map((model) => buildLoraSyntax(model, ui.settings)).join(', ')
+  try {
+    await updateLoraCode({ lora_code: syntax, mode, node_ids: selectedRefs })
+    toast.success(
+      mode === 'replace'
+        ? t('uiHelpers.workflow.loraReplaced', {}, 'LoRA replaced in workflow')
+        : t('uiHelpers.workflow.loraAdded', {}, 'LoRA added to workflow'),
+    )
+    return true
+  } catch (error) {
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.loraFailedToSend', {}, 'Failed to send LoRA to workflow'))
+    return false
+  }
+}
+
+async function onNodeSelectorSelect(keys: string[]): Promise<void> {
+  const models = sendSelector.models
+  const mode = sendSelector.mode
+  const nodes = sendSelector.nodes
+  const onSuccess = sendSuccessCallback.value
+  sendSelector.open = false
+  sendSuccessCallback.value = null
+  const ok = await performLoraSend(models, mode, nodes, keys)
+  if (ok) onSuccess?.()
+}
+
+async function onNodeSelectorExclude(comfyClass: string): Promise<void> {
+  try {
+    const updated = await addNodeClassExclusion(comfyClass, ui.settings)
+    ui.settings.send_to_workflow_exclusions = updated
+    sendSelector.nodes = sendSelector.nodes.filter((node) => node.comfyClass !== comfyClass)
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    if (!sendSelector.nodes.length) {
+      sendSelector.open = false
+      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not save node exclusion')
+  }
+}
+
+/* Mirror active filters for ComfyUI autocomplete (debounced, best-effort). */
+let activeFiltersTimer: ReturnType<typeof setTimeout> | null = null
+watch(
+  () => [filters.value.folder, filters.value.recursive, filters.value.search, filters.value.baseModels] as const,
+  () => {
+    if (activeFiltersTimer) clearTimeout(activeFiltersTimer)
+    activeFiltersTimer = setTimeout(() => {
+      activeFiltersTimer = null
+      void pushLoraActiveFilters({
+        activeFolder: filters.value.folder || null,
+        recursiveSearch: filters.value.recursive !== false,
+        filters: {
+          ...(filters.value.search.trim() ? { search: filters.value.search.trim() } : {}),
+          ...(filters.value.baseModels.length ? { baseModel: [...filters.value.baseModels] } : {}),
+        },
+      }).catch(() => {
+        // Best-effort mirror; older backends without the route simply ignore.
+      })
+    }, 300)
+  },
+  { immediate: true },
+)
+
 const filterChips = computed(() => {
   const chips: { key: string; label: string; clear: () => void }[] = []
   if (filters.value.search.trim()) {
@@ -259,11 +629,30 @@ const filterChips = computed(() => {
       clear: () => void setSearchOnly(''),
     })
   }
+  for (const baseModel of filters.value.baseModels) {
+    chips.push({
+      key: `base:${baseModel}`,
+      label: `${t('webui.library.baseModelChip', {}, 'Base')}: ${baseModel}`,
+      clear: () => void setBaseModels(filters.value.baseModels.filter((item) => item !== baseModel)),
+    })
+  }
+  if (filters.value.recursive === false) {
+    chips.push({
+      key: 'recursive-off',
+      label: t('webui.library.directFilesOnly', {}, 'Direct files only'),
+      clear: () => void setRecursive(true),
+    })
+  }
   return chips
 })
 
 const hasNarrowingFilter = computed(
-  () => Boolean(filters.value.search.trim()) || filters.value.favoritesOnly || filters.value.updatesOnly,
+  () =>
+    Boolean(filters.value.search.trim()) ||
+    filters.value.favoritesOnly ||
+    filters.value.updatesOnly ||
+    filters.value.baseModels.length > 0 ||
+    filters.value.recursive === false,
 )
 const countLabel = computed(() => {
   const locale = i18nState.locale === 'en' ? 'en-US' : i18nState.locale
@@ -344,6 +733,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('hashchange', consumeLegacyModelHash)
   if (searchTimer) clearTimeout(searchTimer)
+  if (activeFiltersTimer) clearTimeout(activeFiltersTimer)
 })
 
 watch(detailPath, () => {
@@ -406,8 +796,9 @@ function refresh(fullRebuild = false): void {
 // ---------------------------------------------------------------------------
 async function onCopySyntax(model: LoraModel): Promise<void> {
   try {
-    await copyText(buildLoraSyntax(model, ui.settings))
-    toast.success(t('uiHelpers.lora.syntaxCopied', {}, 'LoRA syntax copied to clipboard'))
+    const copy = buildLoraCopyText(model, ui.settings)
+    await copyText(copy.text)
+    toast.success(t(copy.messageKey, {}, copy.fallbackMessage))
   } catch {
     toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
   }
@@ -618,17 +1009,29 @@ const sortGroups: SortGroup[] = [
       { value: 'versions_count:asc', labelKey: 'loras.controls.sort.versionsCountAsc', fallback: 'Fewest versions first' },
     ],
   },
+  {
+    titleKey: 'webui.library.sortShuffleGroup',
+    fallback: 'Shuffle',
+    options: [{ value: 'random', labelKey: 'loras.controls.sort.random', fallback: 'Random' }],
+  },
 ]
 
 const flatSortOptions = sortGroups.flatMap((group) => group.options)
 
 const currentSortLabel = computed(() => {
+  if (String(filters.value.sort).startsWith('random')) {
+    return t('loras.controls.sort.random', {}, 'Random')
+  }
   const found = flatSortOptions.find((option) => option.value === filters.value.sort)
   return found ? t(found.labelKey, {}, found.fallback) : filters.value.sort
 })
 
 function onSortSelect(value: unknown): void {
   if (typeof value !== 'string') return
+  if (value === 'random') {
+    void setSort(`random:${Date.now()}`)
+    return
+  }
   void setSort(value as SortValue)
 }
 
@@ -688,6 +1091,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     refresh(false)
   } else if (key === 'd') {
     event.preventDefault()
+    // Native Download Wizard arrives in S5; until then open classic download UI.
     openLegacy('/loras')
   }
 }
@@ -706,9 +1110,10 @@ function onRetry(): void {
 }
 
 function clearFilters(): void {
-  // Keep the current folder: the breadcrumb / empty-state root button owns
-  // folder navigation, while this clears search, favorites and updates.
-  void update({ search: '', favoritesOnly: false, updatesOnly: false }, { push: true })
+  void update(
+    { search: '', favoritesOnly: false, updatesOnly: false, baseModels: [], recursive: true },
+    { push: true },
+  )
 }
 </script>
 
@@ -895,7 +1300,11 @@ function clearFilters(): void {
               :class="filters.folder === '' ? 'text-ink-soft' : 'text-muted hover:text-ink'"
               @click="selectFolder('')"
             >
-              {{ t('webui.library.allFolders', {}, 'All folders') }}
+              {{
+                filters.recursive === false
+                  ? t('webui.library.rootFilesOnly', {}, 'Root files only')
+                  : t('webui.library.allFolders', {}, 'All folders')
+              }}
             </button>
             <template v-for="crumb in breadcrumbs" :key="crumb.path">
               <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
@@ -1175,6 +1584,9 @@ function clearFilters(): void {
               @open-source="onOpenSource"
               @copy-syntax="onCopySyntax"
               @edit="onEdit"
+              @send-to-workflow="onSendToWorkflowFromCard"
+              @edit-quant="openQuantization"
+              @drop-preview="onDropPreview"
             />
           </section>
 
@@ -1228,8 +1640,45 @@ function clearFilters(): void {
       :y="cardMenu?.y ?? 0"
       :model="cardMenuModel"
       :favorite="cardMenuFavorite"
+      :standalone="Boolean(ui.settings.standalone_mode)"
       @select="onCardMenuSelect"
       @close="closeCardMenu"
+    />
+
+    <input
+      ref="previewFileInput"
+      type="file"
+      accept="image/*,image/webp,video/mp4"
+      class="hidden"
+      data-testid="card-preview-file-input"
+      @change="onPreviewFileChange"
+    />
+    <NodeSelectorPopover
+      :open="sendSelector.open"
+      :x="sendSelector.x"
+      :y="sendSelector.y"
+      :mode="sendSelector.mode"
+      :nodes="sendSelector.nodes"
+      @select="onNodeSelectorSelect"
+      @exclude-class="onNodeSelectorExclude"
+      @close="sendSelector.open = false"
+    />
+    <QuantizationPopover
+      :open="quantPop.open"
+      :x="quantPop.x"
+      :y="quantPop.y"
+      :model="quantPop.model"
+      :busy="quantPop.busy"
+      @save="onQuantSave"
+      @close="quantPop.open = false"
+    />
+    <ModelRatingPopover
+      :open="ratingPop.open"
+      :x="ratingPop.x"
+      :y="ratingPop.y"
+      :current-level="ratingPop.model?.preview_nsfw_level ?? null"
+      @select="onModelRatingSelect"
+      @close="ratingPop.open = false"
     />
 
     <ModelDetailSheet
