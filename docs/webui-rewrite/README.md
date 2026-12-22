@@ -3,7 +3,10 @@
 The design source of truth is the Open Artifacts canvas **LoRA Manager WebUI
 重设计 · 工作台方案** (`artifacts/lora-manager-webui-重设计-工作台方案/`), and
 the legacy parity contract is [contracts.md](./contracts.md). This file tracks
-what the current branch implements and what remains on the classic UI.
+what the current branch implements and what remains on the classic UI. The
+full `/loras` single-page gap matrix, backend/WS contracts, bridge candidates and
+phased completion plan are in [loras-parity.md](./loras-parity.md) (proposed for
+review; boards 16–27 on canvas page `screens` illustrate the P0/P1 surfaces).
 
 ## Integration
 
