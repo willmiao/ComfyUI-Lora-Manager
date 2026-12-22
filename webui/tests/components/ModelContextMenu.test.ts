@@ -55,11 +55,11 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(byTestId('card-menu-open-details')?.textContent).toContain('Open details')
     expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Add to favorites')
     expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
-    expect(byTestId('card-menu-edit-classic')?.textContent).toContain('Edit metadata')
+    expect(byTestId('card-menu-delete')?.textContent).toContain('Delete model')
     expect(byTestId('card-menu-send-to-workflow')).not.toBeNull()
     expect(byTestId('card-menu-copy-info')).not.toBeNull()
     expect(byTestId('card-menu-copy-path')).toBeNull()
-    expect(menu.querySelectorAll('[role="separator"]').length).toBe(5)
+    expect(menu.querySelectorAll('[role="separator"]').length).toBe(4)
   })
 
   it('reflects favorite state and disables submenu hash copy when hash missing', async () => {
@@ -117,7 +117,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-example-images')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
-    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-classic')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-delete')
   })
 
   it('restores focus to the previously focused element after closing', async () => {

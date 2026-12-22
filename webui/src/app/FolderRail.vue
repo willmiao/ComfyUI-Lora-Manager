@@ -526,7 +526,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
     </button>
 
     <!-- Folder tree -->
-    <div class="mt-2 min-h-0 flex-1 overflow-y-auto pr-0.5">
+    <div class="folder-tree-scroll mt-2 min-h-0 flex-1 overflow-y-auto pr-0.5">
       <div v-if="folderQuery.isPending.value" class="flex flex-col gap-1.5 px-2 py-1" aria-hidden="true">
         <div v-for="index in 9" :key="index" class="lm-skeleton h-[22px] rounded-md" :style="{ width: `${78 - (index % 3) * 12}%` }" />
       </div>
@@ -758,6 +758,9 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
 </template>
 
 <style scoped>
+.folder-tree-scroll {
+  scrollbar-gutter: stable;
+}
 .folder-rail {
   min-height: 0;
 }

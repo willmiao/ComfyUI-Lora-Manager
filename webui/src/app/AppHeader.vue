@@ -355,7 +355,7 @@ function legacyTitle(label: string, fallback: string): string {
           </PopoverPortal>
         </PopoverRoot>
         <button
-          v-if="isLibrary"
+          v-if="isLibrary && !ui.excludedModeActive"
           type="button"
           class="relative grid size-[28px] flex-none place-items-center rounded-md border transition-colors hover:bg-hover hover:text-ink"
           :class="ui.filterPanelOpen || headerFilterCount > 0 ? 'border-accent-border bg-accent-soft text-accent' : 'border-transparent text-subtle'"

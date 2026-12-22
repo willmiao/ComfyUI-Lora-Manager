@@ -80,7 +80,7 @@ function choose(path: string): void {
       <PopoverTrigger as-child>
         <button
           type="button"
-          class="flex h-8 max-w-[200px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
+          class="flex h-8 w-[148px] max-w-[200px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
           :aria-label="t('webui.library.folders', {}, 'Folders')"
         >
           <Folder :size="13" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />

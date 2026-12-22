@@ -1013,17 +1013,29 @@ export async function setVersionUpdateIgnored(
 
 export async function fetchExcludedLoras(
   page = 1,
-  pageSize = 60,
+  pageSize = 100,
+  search = '',
+  sortBy: SortValue = 'name:asc',
   client: HttpClient = defaultHttp,
-): Promise<{ items: LoraModel[]; total: number }> {
-  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) })
-  const data = await client.get<{ items?: LoraModel[]; models?: LoraModel[]; total?: number } | LoraModel[]>(
+): Promise<{ items: LoraModel[]; total: number; total_pages: number; page: number }> {
+  const query = new URLSearchParams({
+    page: String(Math.max(1, page)),
+    page_size: String(Math.min(100, Math.max(1, pageSize))),
+    sort_by: sortBy || 'name:asc',
+  })
+  if (search.trim()) query.set('search', search.trim())
+  const data = await client.get<{ items?: LoraModel[]; models?: LoraModel[]; total?: number; total_pages?: number; page?: number } | LoraModel[]>(
     '/api/lm/loras/excluded',
     { query },
   )
-  if (Array.isArray(data)) return { items: data, total: data.length }
+  if (Array.isArray(data)) return { items: data, total: data.length, total_pages: 1, page: 1 }
   const items = data.items || data.models || []
-  return { items, total: typeof data.total === 'number' ? data.total : items.length }
+  return {
+    items,
+    total: typeof data.total === 'number' ? data.total : items.length,
+    total_pages: typeof data.total_pages === 'number' && data.total_pages > 0 ? data.total_pages : 1,
+    page: data.page || page,
+  }
 }
 
 export interface ResolveFolderCandidate {

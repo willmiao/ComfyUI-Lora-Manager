@@ -505,7 +505,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(qExists('detail-copy-path')).toBe(true)
     expect(qExists('detail-copy-file-name')).toBe(true)
     expect(qExists('detail-copy-sha')).toBe(true)
-    expect(qExists('detail-open-classic')).toBe(true)
+    expect(qExists('detail-open-classic')).toBe(false)
 
     await click(q('detail-copy-path'))
     expect(clipboard.copyText).toHaveBeenLastCalledWith(DETAIL_PATH)
@@ -528,7 +528,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(toast.items.filter((item) => item.message === 'SHA256 hash copied to clipboard.')).toHaveLength(2)
   })
 
-  it('opens native edit drawer from pencil and emits open-classic from More menu with the file path', async () => {
+  it('opens native edit drawer from pencil without any classic bridge buttons', async () => {
     const { wrapper } = await mountReady()
 
     await click(q('detail-edit'))
@@ -539,8 +539,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(qExists('edit-metadata-drawer')).toBe(false)
 
     await click(q('detail-more'))
-    await click(q('detail-open-classic'))
-    expect(wrapper.emitted('open-classic')).toEqual([[DETAIL_PATH]])
+    expect(qExists('detail-open-classic')).toBe(false)
   })
 
   it('closes the more menu on outside click and Escape without closing the dialog', async () => {
@@ -1035,8 +1034,7 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(textOf(q('detail-error-message'))).toContain('LoRA not found in the local library')
     expect(qExists('detail-retry')).toBe(true)
 
-    await click(q('detail-open-classic'))
-    expect(wrapper.emitted('open-classic')).toEqual([[DETAIL_PATH]])
+    expect(qExists('detail-open-classic')).toBe(false)
 
     await click(q('detail-retry'))
     await settle()

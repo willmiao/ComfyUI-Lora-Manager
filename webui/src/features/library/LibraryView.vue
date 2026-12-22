@@ -20,6 +20,8 @@ import {
   TriangleAlert,
   WifiOff,
   X,
+  Search,
+  EyeOff,
 } from '@lucide/vue'
 import {
   DropdownMenuContent,
@@ -114,7 +116,6 @@ import { copyText } from '@/lib/clipboard'
 import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
 import { formatCount } from '@/lib/format'
-import { openLegacy, openLegacyDetail, exitPreviewUrl, legacyUrlFor } from '@/runtime/bridge'
 import { filterKey, useLibraryRouteState } from './libraryQuery'
 import { activeFilterCount, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -244,14 +245,6 @@ function onDetailToggleFavorite(filePath: string, next: boolean): void {
   setFavorite(filePath, next)
 }
 
-function onDetailEditClassic(filePath: string): void {
-  openLegacyDetail(filePath, { newTab: true })
-}
-
-function onDetailOpenClassic(filePath: string): void {
-  openLegacyDetail(filePath, { newTab: true })
-}
-
 function consumeLegacyModelHash(): void {
   if (typeof window === 'undefined') return
   const decoded = decodeLegacyModelHash(window.location.hash)
@@ -265,9 +258,11 @@ function consumeLegacyModelHash(): void {
 // Right-click card menu
 // ---------------------------------------------------------------------------
 const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
-const cardMenuModel = computed(() =>
-  cardMenu.value ? modelByPath.value.get(cardMenu.value.filePath) || null : null,
-)
+const cardMenuModel = computed(() => {
+  const fp = cardMenu.value?.filePath
+  if (!fp) return null
+  return modelByPath.value.get(fp) || excludedItems.value.find((m) => m.file_path === fp) || null
+})
 const cardMenuFavorite = computed(() => {
   const model = cardMenuModel.value
   if (!model) return false
@@ -288,7 +283,7 @@ function onGridContextMenu(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
   const card = target?.closest<HTMLElement>('[data-file-path]')
   const filePath = card?.dataset.filePath
-  if (selection.bulkMode) {
+  if (selection.bulkMode && !excludedMode.value) {
     // Classic: right-click on selected card opens Bulk menu; on unselected card opens none.
     if (!filePath || !selection.isSelected(filePath)) return
     event.preventDefault()
@@ -296,7 +291,9 @@ function onGridContextMenu(event: MouseEvent): void {
     bulkMenu.value = { x: event.clientX, y: event.clientY }
     return
   }
-  if (!filePath || !modelByPath.value.has(filePath)) return
+  if (!filePath) return
+  const known = modelByPath.value.has(filePath) || (excludedMode.value && excludedItems.value.some((m) => m.file_path === filePath))
+  if (!known) return
   event.preventDefault()
   closeBulkMenu()
   cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
@@ -361,9 +358,6 @@ function onCardMenuSelect(id: CardMenuActionId): void {
         void copyWithToast(model.sha256, t('webui.detail.hashCopied', {}, 'SHA256 hash copied to clipboard.'))
       }
       break
-    case 'edit-classic':
-      onEdit(model)
-      break
     case 'move-model':
       openMoveDialog([model.file_path])
       break
@@ -381,8 +375,8 @@ function onCardMenuSelect(id: CardMenuActionId): void {
     case 'delete':
       openConfirmDialog('delete', [model])
       break
-    case 'open-classic':
-      openLegacy('/loras', { newTab: true })
+    case 'restore':
+      void restoreExcludedModel(model)
       break
   }
 }
@@ -883,32 +877,61 @@ async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
 
 /* Excluded view: keeps URL/query intact so Back restores exact prior browsing state. */
 const excludedMode = ref(false)
+const excludedSearchDraft = ref('')
+const excludedSearch = ref('')
+const excludedSort = ref<SortValue>('name:asc')
+const excludedPage = ref(1)
+let excludedSearchTimer: ReturnType<typeof setTimeout> | null = null
+const excludedSessionBulkSnapshot = ref(false)
 const excludedQuery = useQuery({
-  queryKey: ['loras', 'excluded-list'],
-  queryFn: () => fetchExcludedLoras(1, 500),
+  queryKey: computed(() => ['loras', 'excluded-list', excludedSearch.value, excludedSort.value, excludedPage.value]),
+  queryFn: () => fetchExcludedLoras(excludedPage.value, 100, excludedSearch.value, excludedSort.value),
   enabled: excludedMode,
   staleTime: 10_000,
+  placeholderData: (prev) => prev,
 })
 const excludedItems = computed<LoraModel[]>(() => excludedQuery.data.value?.items || [])
 const excludedTotal = computed(() => excludedQuery.data.value?.total ?? excludedItems.value.length)
+const excludedTotalPages = computed(() => Math.max(1, excludedQuery.data.value?.total_pages || 1))
+
+watch(excludedSearchDraft, (val) => {
+  if (excludedSearchTimer) clearTimeout(excludedSearchTimer)
+  excludedSearchTimer = setTimeout(() => {
+    excludedSearch.value = val
+    excludedPage.value = 1
+  }, 250)
+})
+watch(excludedSort, () => { excludedPage.value = 1 })
+onBeforeUnmount(() => { if (excludedSearchTimer) clearTimeout(excludedSearchTimer) })
+
 const excludedMenu = ref<{ x: number; y: number; model: LoraModel } | null>(null)
 const excludedMenuItems = computed<ContextMenuActionItem[]>(() => [
   { id: 'restore-excluded', label: t('webui.excluded.restore', {}, 'Restore to library'), group: 0, testid: 'card-menu-restore', disabled: false },
 ])
 
 function enterExcludedView(): void {
+  excludedSessionBulkSnapshot.value = selection.bulkMode
   if (selection.bulkMode) selection.exitBulk()
   ui.filterPanelOpen = false
+  excludedPage.value = 1
   closeCardMenu()
   closeBulkMenu()
   excludedMenu.value = null
   excludedMode.value = true
+  ui.excludedModeActive = true
 }
 
 function exitExcludedView(): void {
   excludedMode.value = false
+  ui.excludedModeActive = false
   excludedMenu.value = null
+  closeCardMenu()
+  if (excludedSessionBulkSnapshot.value && !selection.bulkMode) selection.enterBulk()
+  excludedSessionBulkSnapshot.value = false
 }
+
+watch(excludedMode, (v) => { ui.excludedModeActive = v })
+onBeforeUnmount(() => { ui.excludedModeActive = false })
 
 const restoringExcludedPath = ref<string | null>(null)
 
@@ -1052,6 +1075,10 @@ watch(
 )
 onMounted(() => window.addEventListener('keydown', onLocalDialogKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onLocalDialogKeydown, true))
+
+function openExampleSettingsPage(): void {
+  window.open('/loras?ui=legacy&open=settings', '_blank', 'noopener')
+}
 
 function openDownloadWizard(): void {
   downloadWizardState.openWithUrls('', filters.value.folder || '')
@@ -1416,9 +1443,9 @@ function onOpenSource(model: LoraModel): void {
 }
 
 function onEdit(model: LoraModel): void {
-  // Metadata editing stays on the classic info sheet for now; the bridge keeps
-  // the preview cookie and opens it in a separate tab.
-  openLegacyDetail(model.file_path, { newTab: true })
+  // Native detail + auto-open Edit drawer (no classic bridge).
+  ui.pendingEditPath = model.file_path
+  pushDetail(model.file_path, 'push')
 }
 
 function onActivate(model: LoraModel, modifiers?: { shiftKey?: boolean }): void {
@@ -2198,8 +2225,6 @@ function onSortSelect(value: unknown): void {
 // ---------------------------------------------------------------------------
 // Header actions / keyboard shortcuts
 // ---------------------------------------------------------------------------
-const legacyHref = computed(() => legacyUrlFor('/loras'))
-const leavePreviewHref = computed(() => exitPreviewUrl())
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -2380,6 +2405,7 @@ function clearFilters(): void {
             </div>
 
             <button
+              v-if="!excludedMode"
               type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 lm-t-sm font-medium transition-colors"
               :class="
@@ -2400,6 +2426,7 @@ function clearFilters(): void {
             </button>
 
             <button
+              v-if="!excludedMode"
               type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
               :title="t('webui.fetchAll.tooltip', {}, 'Fetch all CivitAI metadata')"
@@ -2412,6 +2439,7 @@ function clearFilters(): void {
             </button>
 
             <button
+              v-if="!excludedMode"
               type="button"
               class="flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
               :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
@@ -2508,25 +2536,6 @@ function clearFilters(): void {
                       class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                     >
                       {{ t('webui.menu.findDuplicates', {}, 'Find duplicates (classic)') }}
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator class="my-1 h-px bg-line" />
-                  <DropdownMenuItem as-child>
-                    <a
-                      :href="legacyHref"
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    >
-                      <CircleHelp :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                      {{ t('webui.library.openClassic', {}, 'Open classic UI') }}
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem as-child>
-                    <a
-                      :href="leavePreviewHref"
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    >
-                      <X :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                      {{ t('webui.library.leavePreview', {}, 'Leave preview (classic UI)') }}
                     </a>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -2764,12 +2773,15 @@ function clearFilters(): void {
           </button>
         </div>
 
-        <!-- S6 Native Excluded models view (board 27) -->
+        <!-- Excluded models view: full classic parity on normal ModelCard + search/sort/context menu (board 27) -->
         <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface px-4 py-3" data-testid="excluded-banner">
-            <div>
-              <h2 class="text-sm font-semibold text-ink">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h2>
-              <p class="text-xs text-muted">{{ excludedTotal }} {{ t('webui.excluded.hiddenCountLabel', {}, 'models hidden from the library') }}</p>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface px-4 py-3" data-testid="excluded-banner">
+            <div class="flex items-center gap-2.5">
+              <EyeOff :size="15" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
+              <div>
+                <h2 class="text-sm font-semibold text-ink">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h2>
+                <p class="text-xs text-muted">{{ excludedTotal }} {{ t('webui.excluded.hiddenCountLabel', {}, 'models hidden from the library') }}</p>
+              </div>
             </div>
             <button
               type="button"
@@ -2777,37 +2789,109 @@ function clearFilters(): void {
               data-testid="excluded-back"
               @click="exitExcludedView"
             >
-              ← {{ t('webui.excluded.back', {}, 'Back to library') }}
+              ← {{ t('common.actions.back', {}, 'Back') }}
             </button>
           </div>
-          <div v-if="excludedQuery.isPending.value" class="py-10 text-center text-xs text-muted">Loading…</div>
-          <div v-else-if="!excludedItems.length" class="rounded-xl border border-dashed border-line-strong py-12 text-center text-xs text-muted" data-testid="excluded-empty">
-            {{ t('webui.excluded.empty', {}, 'No excluded models.') }}
-          </div>
-          <section v-else class="library-grid" aria-label="Excluded models" data-testid="excluded-grid">
-            <article
-              v-for="m in excludedItems"
-              :key="m.file_path"
-              class="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
-              :data-file-path="m.file_path"
-              data-testid="excluded-card"
-              @contextmenu.prevent.stop="excludedMenu = { x: $event.clientX, y: $event.clientY, model: m }"
+
+          <!-- Excluded-scoped search & sort (independent of library URL state, classic parity) -->
+          <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="excluded-controls">
+            <div class="flex h-8 min-w-[220px] max-w-[360px] flex-1 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5">
+              <Search :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+              <input
+                v-model="excludedSearchDraft"
+                type="search"
+                class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-subtle"
+                :placeholder="t('webui.excluded.searchPlaceholder', {}, 'Search excluded models…')"
+                data-testid="excluded-search-input"
+              />
+              <button
+                v-if="excludedSearchDraft"
+                type="button"
+                class="grid size-4 place-items-center rounded text-subtle hover:text-ink"
+                :aria-label="t('header.search.clear', {}, 'Clear search')"
+                @click="excludedSearchDraft = ''"
+              >×</button>
+            </div>
+            <select
+              v-model="excludedSort"
+              class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft outline-none hover:bg-hover"
+              :aria-label="t('webui.excluded.sortLabel', {}, 'Sort excluded models')"
+              data-testid="excluded-sort-select"
             >
-              <div class="relative aspect-[4/5] bg-ground">
-                <img v-if="m.preview_url" :src="runtime.mediaUrl(m.preview_url)" :alt="m.model_name || m.file_name" class="size-full object-cover" loading="lazy" />
-              </div>
-              <div class="flex items-center justify-between gap-2 p-2.5">
-                <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink" :title="m.file_name">{{ m.model_name || m.file_name }}</span>
+              <option value="name:asc">A - Z</option>
+              <option value="name:desc">Z - A</option>
+              <option value="date:desc">{{ t('webui.sort.newestFirst', {}, 'Newest first') }}</option>
+              <option value="date:asc">{{ t('webui.sort.oldestFirst', {}, 'Oldest first') }}</option>
+            </select>
+            <button
+              type="button"
+              class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 text-xs text-ink-soft hover:bg-hover disabled:opacity-50"
+              :disabled="excludedQuery.isFetching.value"
+              data-testid="excluded-refresh"
+              @click="excludedQuery.refetch()"
+            >
+              <RefreshCw :size="13" :stroke-width="1.8" :class="{ 'animate-spin': excludedQuery.isFetching.value }" aria-hidden="true" />
+              <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
+            </button>
+          </div>
+
+          <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">Loading…</div>
+          <div v-else-if="!excludedItems.length" class="rounded-xl border border-dashed border-line-strong py-12 text-center text-xs text-muted" data-testid="excluded-empty">
+            {{ t('webui.excluded.empty', {}, 'No excluded models match this view.') }}
+          </div>
+          <template v-else>
+            <section class="library-grid" aria-label="Excluded models" data-testid="excluded-grid" @contextmenu="onGridContextMenu">
+              <div
+                v-for="(model, index) in excludedItems"
+                :key="model.file_path"
+                class="flex flex-col gap-1.5"
+                data-testid="excluded-card"
+                :data-file-path="model.file_path"
+              >
+                <ModelCard
+                  :model="model"
+                  :settings="ui.settings"
+                  :bulk-mode="false"
+                  :selected="false"
+                  :favorite-pending="pendingFavorites.has(model.file_path)"
+                  :eager="index < 10"
+                  :group-by-model="false"
+                  @activate="onActivate"
+                  @toggle-favorite="onToggleFavorite"
+                  @open-source="onOpenSource"
+                  @copy-syntax="onCopySyntax"
+                  @edit="onEdit"
+                  @send-to-workflow="onSendToWorkflowFromCard"
+                  @edit-quant="openQuantization"
+                  @drop-preview="onDropPreview"
+                />
                 <button
                   type="button"
-                  class="h-7 shrink-0 rounded-md border border-accent-border bg-accent-soft px-2 text-[11px] font-semibold text-accent hover:opacity-90"
-                  data-testid="excluded-restore"
+                  class="h-7 w-full rounded-md border border-line-strong bg-surface text-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
                   :disabled="Boolean(restoringExcludedPath)"
-                  @click="restoreExcludedModel(m)"
-                >{{ t('webui.excluded.restore', {}, 'Restore') }}</button>
+                  data-testid="excluded-restore"
+                  @click.stop="restoreExcludedModel(model)"
+                >{{ t('loras.contextMenu.restoreModel', {}, 'Restore model') }}</button>
               </div>
-            </article>
-          </section>
+            </section>
+            <div v-if="excludedTotalPages > 1" class="mt-6 flex items-center justify-center gap-3 text-xs text-muted" data-testid="excluded-pager">
+              <button
+                type="button"
+                class="h-8 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft hover:bg-hover disabled:opacity-40"
+                :disabled="excludedPage <= 1 || excludedQuery.isFetching.value"
+                data-testid="excluded-prev"
+                @click="excludedPage = Math.max(1, excludedPage - 1)"
+              >← {{ t('common.actions.previous', {}, 'Previous') }}</button>
+              <span class="font-mono text-xs tabular-nums">{{ excludedPage }} / {{ excludedTotalPages }}</span>
+              <button
+                type="button"
+                class="h-8 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink-soft hover:bg-hover disabled:opacity-40"
+                :disabled="excludedPage >= excludedTotalPages || excludedQuery.isFetching.value"
+                data-testid="excluded-next"
+                @click="excludedPage = Math.min(excludedTotalPages, excludedPage + 1)"
+              >{{ t('common.actions.next', {}, 'Next') }} →</button>
+            </div>
+          </template>
         </div>
 
         <!-- Initial load -->
@@ -2889,20 +2973,12 @@ function clearFilters(): void {
               <House :size="12" :stroke-width="1.8" aria-hidden="true" />
               {{ t('webui.library.backToRoot', {}, 'Back to LoRA root') }}
             </button>
-            <a
-              v-if="!hasNarrowingFilter && !filters.folder"
-              :href="legacyHref"
-              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-            >
-              <CircleHelp :size="12" :stroke-width="1.8" aria-hidden="true" />
-              {{ t('webui.library.openClassic', {}, 'Open classic UI') }}
-            </a>
           </div>
         </div>
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode" class="library-grid mt-[18px] transition-opacity duration-200" :class="{ 'opacity-60': listQuery.isPlaceholderData.value }" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
+          <section v-show="!excludedMode" class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -3063,6 +3139,7 @@ function clearFilters(): void {
       :y="cardMenu?.y ?? 0"
       :model="cardMenuModel"
       :favorite="cardMenuFavorite"
+      :excluded="excludedMode"
       :standalone="Boolean(ui.settings.standalone_mode)"
       @select="onCardMenuSelect"
       @close="closeCardMenu"
@@ -3159,7 +3236,7 @@ function clearFilters(): void {
       :example-images-path="String(ui.settings.example_images_path || '') || null"
       @close="footerImportState.open = false"
       @imported="footerImportState.open = false"
-      @open-settings="openLegacy('/loras', { newTab: false })"
+      @open-settings="openExampleSettingsPage"
     />
 
     <LinkSourceDialog
@@ -3219,8 +3296,6 @@ function clearFilters(): void {
       :has-next="detailHasNext"
       @close="closeDetail"
       @toggle-favorite="onDetailToggleFavorite"
-      @edit-classic="onDetailEditClassic"
-      @open-classic="onDetailOpenClassic"
       @prev="onDetailPrev"
       @next="onDetailNext"
       @path-changed="onDetailPathChanged"
@@ -3230,6 +3305,9 @@ function clearFilters(): void {
 </template>
 
 <style scoped>
+[data-testid="library-scroll-area"] {
+  scrollbar-gutter: stable;
+}
 .lm-top-load-bar {
   animation: lm-top-slide 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

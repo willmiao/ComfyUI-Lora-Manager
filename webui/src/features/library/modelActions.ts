@@ -23,8 +23,6 @@ export type CardMenuActionId =
   | 'copy-path'
   | 'copy-filename'
   | 'copy-hash'
-  | 'edit-classic'
-  | 'open-classic'
 
 export type CardMenuIcon =
   | 'details'
@@ -246,9 +244,5 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     danger: true,
   })
 
-  items.push(
-    leaf({ id: 'edit-classic', group: 5, labelKey: 'webui.menu.editClassic', fallback: 'Edit metadata (classic UI)', icon: 'edit' }),
-    leaf({ id: 'open-classic', group: 5, labelKey: 'webui.library.openClassic', fallback: 'Open classic UI', icon: 'external' }),
-  )
   return items
 }

@@ -4251,7 +4251,9 @@
             "bannerTitle": "[TODO: Translate] Excluded models",
             "hiddenCountLabel": "[TODO: Translate] models hidden from the library",
             "back": "[TODO: Translate] Back to library",
-            "empty": "[TODO: Translate] No excluded models."
+            "empty": "[TODO: Translate] No excluded models.",
+            "searchPlaceholder": "[TODO: Translate] Search excluded models…",
+            "sortLabel": "[TODO: Translate] Sort excluded models"
         },
         "updates": {
             "showUpdates": "[TODO: Translate] Show updates",

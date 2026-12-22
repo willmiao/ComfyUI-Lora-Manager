@@ -4251,7 +4251,9 @@
       "bannerTitle": "Excluded models",
       "hiddenCountLabel": "models hidden from the library",
       "back": "Back to library",
-      "empty": "No excluded models."
+      "empty": "No excluded models.",
+      "searchPlaceholder": "Search excluded models…",
+      "sortLabel": "Sort excluded models"
     },
     "updates": {
       "showUpdates": "Show updates",

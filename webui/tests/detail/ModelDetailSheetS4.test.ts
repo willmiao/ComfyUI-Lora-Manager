@@ -220,3 +220,23 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     expect(document.body.querySelector('[data-testid="lightbox-send-image"]')).toBeNull()
   })
 })
+
+describe('pendingEditPath auto-open bridge', () => {
+  it('opens native Edit drawer automatically when ui.pendingEditPath matches open detail', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useUiStore().pendingEditPath = FILE
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
+    clients.push(queryClient)
+    const w = mount(ModelDetailSheet, {
+      props: { open: true, filePath: FILE, initialModel: makeListModel(), settings: makeSettings() },
+      global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] },
+      attachTo: document.body,
+    })
+    wrappers.push(w)
+    await settle()
+    expect(useUiStore().pendingEditPath).toBe('')
+    expect(document.body.querySelector('[data-testid="edit-metadata-drawer"]')).not.toBeNull()
+    useUiStore().pendingEditPath = ''
+  })
+})

@@ -157,8 +157,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   close: []
   'toggle-favorite': [filePath: string, next: boolean]
-  'edit-classic': [filePath: string]
-  'open-classic': [filePath: string]
   prev: []
   next: []
   'path-changed': [newFilePath: string]
@@ -1495,6 +1493,7 @@ function openEditMetadataDrawer(): void {
   }
 }
 
+
 async function refreshAfterMetadataChange(filePath: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['lora', 'detail', filePath] }),
@@ -1765,15 +1764,6 @@ watch(
   },
 )
 
-function onEditClassic(): void {
-  if (!targetFilePath.value) return
-  emit('edit-classic', targetFilePath.value)
-}
-
-function onOpenClassic(): void {
-  if (!targetFilePath.value) return
-  emit('open-classic', targetFilePath.value)
-}
 
 function onPrevious(): void {
   if (!props.hasPrev) return
@@ -2083,10 +2073,16 @@ async function onMenuCopyHash(): Promise<void> {
   await copyHash()
 }
 
-function onMenuOpenClassic(): void {
-  closeMenu(true)
-  onOpenClassic()
-}
+watch(
+  [() => props.open, () => props.filePath, () => detail.value],
+  ([isOpen]) => {
+    if (isOpen && detail.value && ui.pendingEditPath && props.filePath === ui.pendingEditPath) {
+      ui.pendingEditPath = ''
+      openEditMetadataDrawer()
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -2836,16 +2832,6 @@ function onMenuOpenClassic(): void {
                         <RefreshCw v-else :size="12" :stroke-width="1.9" aria-hidden="true" />
                         {{ t('common.actions.retry', {}, 'Retry') }}
                       </button>
-                      <button
-                        type="button"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
-                        :disabled="!targetFilePath"
-                        data-testid="detail-open-classic"
-                        @click="onOpenClassic"
-                      >
-                        <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
-                        {{ t('webui.detail.openInClassic', {}, 'Open in classic UI') }}
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -3075,17 +3061,6 @@ function onMenuOpenClassic(): void {
                     >
                       <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
                       {{ t('webui.detail.copyHash', {}, 'Copy SHA256') }}
-                    </button>
-                    <div class="my-1 h-px bg-line" role="separator" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                      data-testid="detail-open-classic"
-                      @click="onMenuOpenClassic"
-                    >
-                      <ExternalLink :size="13" :stroke-width="1.7" aria-hidden="true" />
-                      {{ t('webui.detail.openInClassic', {}, 'Open in classic UI') }}
                     </button>
                   </div>
                 </div>

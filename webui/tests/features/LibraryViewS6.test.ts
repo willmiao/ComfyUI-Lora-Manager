@@ -100,17 +100,55 @@ afterEach(() => {
 })
 
 describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model', () => {
-  it('opens native Excluded view and Back restores prior library without unexcluding', async () => {
+  it('opens native Excluded view with ModelCard fallback & full menu, Back restores prior state', async () => {
+    api.fetchExcludedLoras.mockResolvedValue({ items: [{ ...MODEL, preview_url: '' }], total: 1, total_pages: 1, page: 1 })
     await mountLib()
     await openMoreAndClick('more-excluded-models')
     expect(document.body.querySelector('[data-testid="excluded-view"]')).not.toBeNull()
     expect(document.body.querySelectorAll('[data-testid="excluded-card"]')).toHaveLength(1)
     expect(api.fetchExcludedLoras).toHaveBeenCalled()
 
+    const cardEl = document.body.querySelector<HTMLElement>('[data-testid="excluded-grid"] [data-testid="model-card"]')!
+    expect(cardEl).not.toBeNull()
+    const img = cardEl.querySelector<HTMLImageElement>('[data-testid="card-image"]')!
+    expect(img).not.toBeNull()
+    expect(img.getAttribute('src')).toBeTruthy()
+    expect(document.body.querySelector('[data-testid="toolbar-download"]')).toBeNull()
+
+    // Right-click swaps exclude item for Restore model in full card context menu.
+    cardEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle(15)
+    expect(document.body.querySelector('[data-testid="card-context-menu"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="card-menu-restore"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="card-menu-exclude"]')).toBeNull()
+    // Close context menu via Escape so Back button is unobstructed
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle(15)
+
     bodyQ('excluded-back').click()
     await settle(15)
     expect(document.body.querySelector('[data-testid="excluded-view"]')).toBeNull()
     expect(api.setModelExcluded).not.toHaveBeenCalled()
+  })
+
+  it('Excluded search and sort pass query params and reset to page 1', async () => {
+    api.fetchExcludedLoras.mockResolvedValue({ items: [MODEL], total: 1, total_pages: 1, page: 1 })
+    await mountLib()
+    await openMoreAndClick('more-excluded-models')
+    api.fetchExcludedLoras.mockClear()
+
+    const input = bodyQ<HTMLInputElement>('excluded-search-input')
+    input.value = 'melkor'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle(320)
+    expect(api.fetchExcludedLoras).toHaveBeenCalledWith(1, 100, 'melkor', 'name:asc')
+
+    api.fetchExcludedLoras.mockClear()
+    const sel = bodyQ<HTMLSelectElement>('excluded-sort-select')
+    sel.value = 'name:desc'
+    sel.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle(30)
+    expect(api.fetchExcludedLoras).toHaveBeenCalledWith(1, 100, 'melkor', 'name:desc')
   })
 
   it('restoring from Excluded view calls unexclude and exits back to prior library', async () => {
