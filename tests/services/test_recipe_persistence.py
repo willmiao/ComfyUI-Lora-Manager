@@ -338,3 +338,35 @@ async def test_bulk_delete_merge_failure_falls_back_to_batch_ids(
     assert not json_a.exists()
     assert not json_b.exists()
     assert scanner.bulk_removed == ["ra", "rb"]
+
+
+@pytest.mark.parametrize(
+    ("cached_sub_type", "expected_sub_type"),
+    [
+        ("diffusion_model", "diffusion_model"),
+        ("checkpoint", "checkpoint"),
+        (None, "checkpoint"),
+    ],
+)
+async def test_build_widget_checkpoint_entry_preserves_sub_type(
+    cached_sub_type, expected_sub_type
+) -> None:
+    checkpoint_info = {
+        "file_name": "krea2",
+        "sha256": "ABC123",
+        "base_model": "Krea",
+        "file_path": "/models/unet/krea2.safetensors",
+    }
+    if cached_sub_type is not None:
+        checkpoint_info["sub_type"] = cached_sub_type
+
+    class _Scanner:
+        async def get_local_checkpoint(self, _name):
+            return checkpoint_info
+
+    entry = await _make_service()._build_widget_checkpoint_entry(
+        _Scanner(), "krea2.safetensors"
+    )
+    assert entry is not None
+    assert entry["type"] == "checkpoint"
+    assert entry["sub_type"] == expected_sub_type
