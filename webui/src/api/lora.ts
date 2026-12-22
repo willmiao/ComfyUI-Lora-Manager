@@ -1,9 +1,13 @@
 import type {
+  CivitaiVersion,
   CollectionOverviewResponse,
   FolderIndexResponse,
   FolderNode,
   InitStatusResponse,
+  LoraDetailMetadata,
+  LoraDetailsResponse,
   LoraListParams,
+  LoraMetadataResponse,
   LoraModel,
   ModelListResponse,
   SaveMetadataResponse,
@@ -22,6 +26,8 @@ export const LORA_ENDPOINTS = {
   scan: '/api/lm/loras/scan',
   saveMetadata: '/api/lm/loras/save-metadata',
   details: '/api/lm/loras/details',
+  metadata: '/api/lm/loras/metadata',
+  civitaiVersions: '/api/lm/loras/civitai/versions',
 } as const
 
 export const GENERAL_ENDPOINTS = {
@@ -79,6 +85,41 @@ export async function fetchLoras(
 
 export async function fetchFolderIndex(client: HttpClient = defaultHttp): Promise<FolderIndexResponse> {
   return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex)
+}
+
+export async function fetchLoraDetails(
+  nameOrPath: string,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<LoraDetailsResponse> {
+  const query = new URLSearchParams({ name: nameOrPath })
+  return client.get<LoraDetailsResponse>(LORA_ENDPOINTS.details, { query, signal })
+}
+
+/** Full CivitAI metadata for one file; used when the cache entry needs a refresh. */
+export async function fetchLoraMetadata(
+  filePath: string,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<LoraMetadataResponse> {
+  const query = new URLSearchParams({ file_path: filePath })
+  return client.get<LoraMetadataResponse>(LORA_ENDPOINTS.metadata, { query, signal })
+}
+
+/** CivitAI versions for a model. The legacy endpoint returns a bare array. */
+export async function fetchCivitaiVersions(
+  modelId: number | string,
+  client: HttpClient = defaultHttp,
+  signal?: AbortSignal,
+): Promise<CivitaiVersion[]> {
+  const data = await client.get<CivitaiVersion[] | { success?: boolean; error?: string }>(
+    `${LORA_ENDPOINTS.civitaiVersions}/${encodeURIComponent(String(modelId))}`,
+    { signal },
+  )
+  if (!Array.isArray(data)) {
+    throw new Error((data && typeof data === 'object' && data.error) || 'Could not load CivitAI versions')
+  }
+  return data
 }
 
 export async function fetchSettings(client: HttpClient = defaultHttp): Promise<SettingsResponse> {

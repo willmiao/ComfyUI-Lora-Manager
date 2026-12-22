@@ -1,0 +1,992 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
+import {
+  DETAIL_PATH,
+  FALLBACK_PREVIEW,
+  makeDetailMetadata,
+  makeListModel,
+  makeSettings,
+  makeVersions,
+} from './sheetFixtures'
+import { resetI18n } from '../components/fixtures'
+import type { AppSettings, LoraDetailsResponse, LoraModel } from '@/api/types'
+import { useToastStore } from '@/stores/toasts'
+
+const api = vi.hoisted(() => ({
+  fetchLoraDetails: vi.fn(),
+  fetchCivitaiVersions: vi.fn(),
+}))
+
+const clipboard = vi.hoisted(() => ({
+  copyText: vi.fn(),
+}))
+
+vi.mock('@/api/lora', () => api)
+vi.mock('@/lib/clipboard', () => clipboard)
+
+interface SheetProps {
+  open?: boolean
+  filePath?: string | null
+  initialModel?: LoraModel | null
+  favorite?: boolean
+  favoritePending?: boolean
+  settings?: AppSettings
+  hasPrev?: boolean
+  hasNext?: boolean
+}
+
+interface Deferred<T> {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (reason?: unknown) => void
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+const wrappers: VueWrapper[] = []
+const queryClients: QueryClient[] = []
+const toasts: Pinia[] = []
+
+function mountSheet(props: SheetProps = {}) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity },
+      mutations: { retry: 0 },
+    },
+  })
+  queryClients.push(queryClient)
+  const wrapper = mount(ModelDetailSheet, {
+    props: {
+      open: true,
+      filePath: DETAIL_PATH,
+      initialModel: makeListModel(),
+      settings: makeSettings(),
+      ...props,
+    },
+    global: {
+      plugins: [pinia, [VueQueryPlugin, { queryClient }]],
+    },
+    attachTo: document.body,
+  })
+  wrappers.push(wrapper)
+  toasts.push(pinia)
+  return { wrapper, pinia, queryClient, toast: useToastStore(pinia) }
+}
+
+async function mountReady(detailOverrides: Record<string, unknown> = {}, props: SheetProps = {}) {
+  api.fetchLoraDetails.mockResolvedValue({ success: true, metadata: makeDetailMetadata(detailOverrides) })
+  const mounted = mountSheet({ filePath: DETAIL_PATH, initialModel: makeListModel(), ...props })
+  await settle()
+  return mounted
+}
+
+async function settle(): Promise<void> {
+  await flushPromises()
+  await nextTick()
+  await flushPromises()
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const element = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!element) {
+    throw new Error(`Missing [data-testid="${testId}"]. Body excerpt: ${document.body.innerHTML.slice(0, 600)}`)
+  }
+  return element
+}
+
+function qa(testId: string): HTMLElement[] {
+  return Array.from(document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`))
+}
+
+function qExists(testId: string): boolean {
+  return Boolean(document.body.querySelector(`[data-testid="${testId}"]`))
+}
+
+function textOf(element: Element): string {
+  return (element.textContent || '').replace(/\s+/g, ' ').trim()
+}
+
+async function click(element: Element): Promise<void> {
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await nextTick()
+  await flushPromises()
+  await nextTick()
+}
+
+function dispatchKey(target: EventTarget, key: string, init: KeyboardEventInit = {}): void {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
+}
+
+function toastMessages(toast: ReturnType<typeof useToastStore>): string[] {
+  return toast.items.map((item) => item.message)
+}
+
+beforeEach(() => {
+  resetI18n()
+  api.fetchLoraDetails.mockReset()
+  api.fetchCivitaiVersions.mockReset()
+  clipboard.copyText.mockReset()
+  clipboard.copyText.mockResolvedValue(undefined)
+  delete (window as unknown as { __detailXss?: boolean }).__detailXss
+})
+
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) {
+    try {
+      wrapper.unmount()
+    } catch {
+      /* already detached */
+    }
+  }
+  for (const client of queryClients.splice(0)) client.clear()
+  for (const pinia of toasts.splice(0)) {
+    try {
+      useToastStore(pinia).clearAll()
+    } catch {
+      /* ignore */
+    }
+  }
+  document.body.innerHTML = ''
+  resetI18n()
+  vi.restoreAllMocks()
+})
+
+describe('ModelDetailSheet — overview with initial model and details', () => {
+  it('renders the title, tags, trigger words, usage tips, notes, descriptions and creator', async () => {
+    const { wrapper } = await mountReady({ update_available: true }, { favorite: true })
+
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(qExists('detail-loading')).toBe(false)
+    expect(api.fetchLoraDetails.mock.calls[0][0]).toBe(DETAIL_PATH)
+
+    const title = q('detail-title')
+    expect(textOf(title)).toBe('Elden Ring - Yoshitaka Amano')
+    expect(title.tagName).toBe('H1')
+    expect(title.classList.contains('lm-t-h1')).toBe(true)
+
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(dialog?.getAttribute('aria-labelledby')).toBe(title.id)
+
+    // Breadcrumb comes from the subtype badge + base model.
+    expect(textOf(q('detail-breadcrumb'))).toContain('LORA')
+    expect(textOf(q('detail-breadcrumb'))).toContain('FLUX.1 D')
+
+    // Creator row: avatar, name, updated date and update chip.
+    expect(q('detail-creator-name').textContent?.trim()).toBe('Alicient')
+    expect(q('detail-creator-avatar').getAttribute('src')).toBe('https://image.civitai.com/avatar.jpeg')
+    expect(q('detail-updated').textContent?.trim()).toMatch(/^Updated /)
+    expect(q('detail-update-chip').textContent?.trim()).toBe('Update')
+    expect(q('detail-update-chip').getAttribute('title')).toBe('Update available')
+
+    // Tags: base chip + first 12 tags.
+    expect(textOf(q('detail-base-chip'))).toBe('FLUX.1 D')
+    expect(qa('detail-tag').map((tag) => tag.textContent?.trim())).toEqual(['style', 'fantasy', 'painting'])
+
+    // Trigger words.
+    expect(qa('detail-trigger-word').map((word) => textOf(word))).toEqual(['elden ring style', 'yoshitaka amano'])
+    expect(textOf(q('detail-trigger-words-card'))).toContain('Click any word to copy it.')
+
+    // Usage tips.
+    const tips = qa('detail-usage-tip').map((tip) => textOf(tip))
+    expect(tips.some((tip) => tip.includes('0.8'))).toBe(true)
+    expect(tips.some((tip) => tip.includes('0.5'))).toBe(true)
+    expect(tips.some((tip) => tip.includes('CLIP SKIP 2'))).toBe(true)
+
+    // Notes.
+    expect(textOf(q('detail-notes'))).toContain('Works best around 0.8 weight')
+
+    // Sanitized descriptions: markup survives, scripts are stripped.
+    const description = q('detail-description')
+    expect(description.innerHTML).toContain('Version notes')
+    expect(description.innerHTML).toContain('<strong>bold</strong>')
+    expect(description.innerHTML.toLowerCase()).not.toContain('<script')
+    expect(document.body.innerHTML).not.toContain('__detailXss')
+    expect((window as unknown as { __detailXss?: boolean }).__detailXss).toBeUndefined()
+    expect(textOf(q('detail-model-description'))).toContain('Model notes')
+    expect(textOf(q('detail-model-description'))).toContain('Full model description.')
+
+    // Favorite uses the effective parent override.
+    const favorite = q('detail-favorite')
+    expect(favorite.getAttribute('aria-pressed')).toBe('true')
+    expect(favorite.getAttribute('aria-label')).toBe('Remove from favorites')
+    expect(favorite.classList.contains('text-gold')).toBe(true)
+    expect(favorite.querySelector('svg')?.getAttribute('fill')).toBe('currentColor')
+
+    // Source link targets CivitAI in a new tab.
+    const source = q('detail-source-link')
+    expect(source.tagName).toBe('A')
+    expect(source.getAttribute('href')).toBe('https://civitai.com/models/667004?modelVersionId=746484')
+    expect(source.getAttribute('target')).toBe('_blank')
+    expect(source.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(textOf(source)).toContain('View on CivitAI')
+  })
+
+  it('renders file info, shortened hashes, ids and the status footer', async () => {
+    await mountReady()
+
+    expect(textOf(q('detail-meta-file'))).toBe('elden_style.safetensors')
+    expect(q('detail-meta-file').getAttribute('title')).toBe('elden_style.safetensors')
+    expect(textOf(q('detail-meta-size'))).toBe('18.4 MB')
+    expect(textOf(q('detail-meta-location'))).toBe('/models/loras/Flux.1 D/style/')
+    expect(q('detail-meta-location').getAttribute('title')).toBe('/models/loras/Flux.1 D/style/')
+    expect(textOf(q('detail-meta-base'))).toBe('Flux.1 D')
+
+    const sha = q('detail-meta-sha')
+    expect(textOf(sha)).toBe('c660c4c553…8024f9')
+    expect(sha.getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
+    expect(qExists('detail-copy-hash')).toBe(true)
+
+    expect(textOf(q('detail-meta-version-id'))).toBe('746484')
+    expect(textOf(q('detail-meta-model-id'))).toBe('667004')
+    expect(textOf(q('detail-id-footer'))).toBe('MODEL ID 667004 · VERSION ID 746484')
+    expect(textOf(q('detail-in-library'))).toBe('In library · Flux.1 D')
+    expect(q('detail-footer').querySelector('.bg-success')).not.toBeNull()
+  })
+
+  it('honours the model_name_display preference for the title', async () => {
+    await mountReady({}, { settings: makeSettings({ model_name_display: 'file_name' }) })
+    expect(textOf(q('detail-title'))).toBe('elden_style.safetensors')
+  })
+
+  it('falls back to the creator initial when there is no avatar image', async () => {
+    const base = makeDetailMetadata()
+    const civitai = { ...(base.civitai || {}), creator: { username: 'Alicient' } }
+    await mountReady({ civitai })
+
+    expect(textOf(q('detail-creator-name'))).toBe('Alicient')
+    expect(textOf(q('detail-creator-avatar'))).toBe('A')
+    expect(q('detail-creator-avatar').tagName).toBe('SPAN')
+  })
+
+  it('shows initial list data immediately while details load, then enriches it', async () => {
+    const deferred = createDeferred<LoraDetailsResponse>()
+    api.fetchLoraDetails.mockReturnValue(deferred.promise)
+    const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: makeListModel() })
+    await settle()
+
+    // List data paints immediately: no skeleton, only the list tags, no examples tab yet.
+    expect(qExists('detail-loading')).toBe(false)
+    expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
+    expect(qExists('detail-tab-examples')).toBe(false)
+    expect(qa('detail-tag').map((tag) => textOf(tag))).toEqual(['style'])
+    expect(textOf(q('detail-meta-size'))).toBe('18.4 MB')
+
+    deferred.resolve({ success: true, metadata: makeDetailMetadata() })
+    await settle()
+
+    expect(qExists('detail-tab-examples')).toBe(true)
+    expect(qa('detail-trigger-word')).toHaveLength(2)
+    expect(qa('detail-tag')).toHaveLength(3)
+    expect(qExists('detail-warning')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('shows only image examples and reports their count on the tab', async () => {
+    await mountReady()
+
+    expect(textOf(q('detail-tab-examples'))).toContain('Examples')
+    const count = q('detail-tab-examples').querySelector('[data-testid="detail-tab-count"]')
+    expect(textOf(count as Element)).toBe('2')
+    expect(qExists('detail-tab-versions')).toBe(true)
+    expect(qa('detail-example-image')).toHaveLength(0)
+  })
+
+  it('caps tags at 12 and appends a +N chip', async () => {
+    const tags = Array.from({ length: 15 }, (_, index) => `tag-${index + 1}`)
+    await mountReady({ tags })
+
+    expect(qa('detail-tag').map((tag) => textOf(tag))).toEqual(tags.slice(0, 12))
+    const more = q('detail-tags-more')
+    expect(textOf(more)).toBe('+3')
+    expect(more.getAttribute('title')).toBe('tag-13, tag-14, tag-15')
+  })
+
+  it('renders muted empty states and hides Examples/Versions when unsupported', async () => {
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: makeDetailMetadata({
+        civitai: null,
+        tags: [],
+        notes: '',
+        description: '',
+        modelDescription: '',
+        usage_tips: {},
+        sha256: '',
+        preview_url: null,
+        preview_nsfw_level: 0,
+      }),
+    })
+    const { wrapper } = mountSheet({
+      filePath: DETAIL_PATH,
+      initialModel: makeListModel({ civitai: null, tags: [], preview_url: null, update_available: false }),
+    })
+    await settle()
+
+    expect(qExists('detail-tab-overview')).toBe(true)
+    expect(qExists('detail-tab-examples')).toBe(false)
+    expect(qExists('detail-tab-versions')).toBe(false)
+    expect(api.fetchCivitaiVersions).not.toHaveBeenCalled()
+    expect(qExists('detail-source-link')).toBe(false)
+
+    expect(textOf(q('detail-no-trigger-words'))).toBe('No trigger word needed')
+    expect((q('detail-copy-all-trigger-words') as HTMLButtonElement).disabled).toBe(true)
+    expect(textOf(q('detail-no-usage-tips'))).toBe('No usage tips saved')
+    expect(qExists('detail-notes')).toBe(false)
+    expect(textOf(q('detail-no-description'))).toBe('No model description available')
+    expect(qExists('detail-description')).toBe(false)
+    expect(qExists('detail-model-description')).toBe(false)
+
+    // No examples → no gallery, no thumbs, no count, and the gallery button is disabled.
+    expect(qExists('detail-showcase-thumbs')).toBe(false)
+    expect(qExists('detail-examples-count')).toBe(false)
+    const gallery = q<HTMLButtonElement>('detail-gallery-open')
+    expect(gallery.disabled).toBe(true)
+    await click(gallery)
+    expect(qExists('detail-examples')).toBe(false)
+    expect(q('detail-tab-overview').getAttribute('aria-selected')).toBe('true')
+
+    // Missing preview falls back to the placeholder and missing ids show a dash.
+    expect(q('detail-hero-image').getAttribute('src')).toBe(FALLBACK_PREVIEW)
+    expect(q('detail-hero-image').getAttribute('data-fallback')).toBe('true')
+    expect(textOf(q('detail-meta-sha'))).toBe('—')
+    expect(qExists('detail-copy-hash')).toBe(false)
+    expect(textOf(q('detail-meta-version-id'))).toBe('—')
+    expect(textOf(q('detail-meta-model-id'))).toBe('—')
+    expect(qExists('detail-id-footer')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+})
+
+describe('ModelDetailSheet — actions and emits', () => {
+  it('emits toggle-favorite with the target path and the next state', async () => {
+    const { wrapper } = await mountReady({}, { favorite: undefined, initialModel: makeListModel({ favorite: true }) })
+
+    const favorite = q('detail-favorite')
+    expect(favorite.getAttribute('aria-pressed')).toBe('true')
+    expect(favorite.getAttribute('aria-label')).toBe('Remove from favorites')
+
+    await click(favorite)
+    expect(wrapper.emitted('toggle-favorite')).toEqual([[DETAIL_PATH, false]])
+
+    // An explicit parent override wins over the normalized cached value.
+    await wrapper.setProps({ favorite: false })
+    await settle()
+    const unfavorited = q('detail-favorite')
+    expect(unfavorited.getAttribute('aria-pressed')).toBe('false')
+    expect(unfavorited.getAttribute('aria-label')).toBe('Add to favorites')
+    expect(unfavorited.classList.contains('text-gold')).toBe(false)
+
+    await click(unfavorited)
+    expect(wrapper.emitted('toggle-favorite')).toEqual([
+      [DETAIL_PATH, false],
+      [DETAIL_PATH, true],
+    ])
+  })
+
+  it('disables the favorite button while pending and never emits', async () => {
+    const { wrapper } = await mountReady({}, { favorite: false, favoritePending: true })
+
+    const favorite = q<HTMLButtonElement>('detail-favorite')
+    expect(favorite.disabled).toBe(true)
+    expect(favorite.getAttribute('aria-pressed')).toBe('false')
+    expect(favorite.getAttribute('aria-busy')).toBe('true')
+    expect(favorite.querySelector('svg')).not.toBeNull()
+
+    await click(favorite)
+    expect(wrapper.emitted('toggle-favorite')).toBeUndefined()
+
+    await wrapper.setProps({ favoritePending: false })
+    await settle()
+    await click(q('detail-favorite'))
+    expect(wrapper.emitted('toggle-favorite')).toEqual([[DETAIL_PATH, true]])
+  })
+
+  it('copies the LoRA syntax with saved usage tips and toasts success', async () => {
+    const { toast } = await mountReady({}, { settings: makeSettings({ lora_syntax_format: 'legacy' }) })
+
+    await click(q('detail-copy-syntax'))
+    expect(clipboard.copyText).toHaveBeenCalledWith('<lora:elden_style.safetensors:0.8:0.5>')
+    expect(toastMessages(toast)).toContain('LoRA syntax copied to clipboard')
+    expect(toast.items.at(-1)?.kind).toBe('success')
+  })
+
+  it('honours the full-path syntax setting', async () => {
+    await mountReady({}, { settings: makeSettings({ lora_syntax_format: 'full' }) })
+
+    await click(q('detail-copy-syntax'))
+    expect(clipboard.copyText).toHaveBeenCalledWith('<lora:Flux.1 D/style/elden_style.safetensors:0.8:0.5>')
+  })
+
+  it('copies a trigger word, copies all trigger words and reports clipboard failures', async () => {
+    const { toast } = await mountReady()
+
+    await click(qa('detail-trigger-word')[0])
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style')
+    expect(toastMessages(toast)).toContain('elden ring style copied')
+
+    await click(q('detail-copy-all-trigger-words'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style, yoshitaka amano')
+    expect(toastMessages(toast)).toContain('2 trigger words copied')
+
+    clipboard.copyText.mockRejectedValueOnce(new Error('denied'))
+    await click(q('detail-copy-syntax'))
+    expect(toast.items.at(-1)).toMatchObject({ kind: 'error', message: 'Could not copy to clipboard.' })
+  })
+
+  it('copies file path, file name and SHA256 from the more menu plus the inline hash button', async () => {
+    const { toast } = await mountReady()
+
+    await click(q('detail-more'))
+    expect(qExists('detail-more-menu')).toBe(true)
+    expect(q('detail-more').getAttribute('aria-expanded')).toBe('true')
+    expect(qExists('detail-copy-path')).toBe(true)
+    expect(qExists('detail-copy-file-name')).toBe(true)
+    expect(qExists('detail-copy-sha')).toBe(true)
+    expect(qExists('detail-open-classic')).toBe(true)
+
+    await click(q('detail-copy-path'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith(DETAIL_PATH)
+    expect(toastMessages(toast)).toContain('File path copied to clipboard.')
+    expect(qExists('detail-more-menu')).toBe(false)
+    expect(q('detail-more').getAttribute('aria-expanded')).toBe('false')
+
+    await click(q('detail-more'))
+    await click(q('detail-copy-file-name'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('elden_style.safetensors')
+    expect(toastMessages(toast)).toContain('File name copied to clipboard.')
+
+    await click(q('detail-more'))
+    await click(q('detail-copy-sha'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('c660c4c5530123456789abcdef8024f9')
+    expect(toastMessages(toast)).toContain('SHA256 hash copied to clipboard.')
+
+    await click(q('detail-copy-hash'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('c660c4c5530123456789abcdef8024f9')
+    expect(toast.items.filter((item) => item.message === 'SHA256 hash copied to clipboard.')).toHaveLength(2)
+  })
+
+  it('emits edit-classic and open-classic with the file path', async () => {
+    const { wrapper } = await mountReady()
+
+    await click(q('detail-edit'))
+    expect(wrapper.emitted('edit-classic')).toEqual([[DETAIL_PATH]])
+
+    await click(q('detail-more'))
+    await click(q('detail-open-classic'))
+    expect(wrapper.emitted('open-classic')).toEqual([[DETAIL_PATH]])
+  })
+
+  it('closes the more menu on outside click and Escape without closing the dialog', async () => {
+    const { wrapper } = await mountReady()
+
+    await click(q('detail-more'))
+    expect(qExists('detail-more-menu')).toBe(true)
+    dispatchKey(document, 'Escape')
+    await settle()
+    expect(qExists('detail-more-menu')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(qExists('detail-sheet')).toBe(true)
+
+    await click(q('detail-more'))
+    expect(qExists('detail-more-menu')).toBe(true)
+    await click(q('detail-title'))
+    expect(qExists('detail-more-menu')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('emits close from the close button, focuses it on open and honors prev/next availability', async () => {
+    const { wrapper } = await mountReady({}, { hasPrev: false, hasNext: false })
+
+    expect(document.activeElement).toBe(q('detail-close'))
+    expect(document.body.style.overflow).toBe('hidden')
+
+    const prev = q<HTMLButtonElement>('detail-prev')
+    const next = q<HTMLButtonElement>('detail-next')
+    expect(prev.disabled).toBe(true)
+    expect(next.disabled).toBe(true)
+    await click(prev)
+    await click(next)
+    expect(wrapper.emitted('prev')).toBeUndefined()
+    expect(wrapper.emitted('next')).toBeUndefined()
+
+    await wrapper.setProps({ hasPrev: true, hasNext: true })
+    await settle()
+    expect((q<HTMLButtonElement>('detail-prev')).disabled).toBe(false)
+    expect((q<HTMLButtonElement>('detail-next')).disabled).toBe(false)
+
+    await click(q('detail-prev'))
+    await click(q('detail-next'))
+    expect(wrapper.emitted('prev')).toEqual([[]])
+    expect(wrapper.emitted('next')).toEqual([[]])
+
+    await click(q('detail-close'))
+    expect(wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('emits close on Escape (window dispatch through the dialog and document dispatch)', async () => {
+    const first = await mountReady()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(first.wrapper.emitted('close')).toEqual([[]])
+    first.wrapper.unmount()
+
+    const second = await mountReady()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await settle()
+    expect(second.wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('emits close when the overlay is pressed', async () => {
+    const first = await mountReady()
+    // Non-bubbling pointerdown, as a scripted backdrop event may be dispatched.
+    q('detail-overlay').dispatchEvent(new Event('pointerdown', { cancelable: true }))
+    await settle()
+    expect(first.wrapper.emitted('close')).toEqual([[]])
+    first.wrapper.unmount()
+    document.body.innerHTML = ''
+
+    const { wrapper } = await mountReady()
+    const overlay = q('detail-overlay')
+    overlay.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }))
+    await settle()
+    expect(wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('emits close on a scripted overlay click without double-emitting for pointerdown + click', async () => {
+    const first = await mountReady()
+    q('detail-overlay').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await settle()
+    expect(first.wrapper.emitted('close')).toEqual([[]])
+    first.wrapper.unmount()
+    document.body.innerHTML = ''
+
+    const second = await mountReady()
+    const overlay = q('detail-overlay')
+    overlay.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }))
+    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await settle()
+    expect(second.wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('does not render or fetch while closed', async () => {
+    api.fetchLoraDetails.mockResolvedValue({ success: true, metadata: makeDetailMetadata() })
+    const { wrapper } = mountSheet({ open: false, filePath: DETAIL_PATH, initialModel: makeListModel() })
+    await settle()
+
+    expect(qExists('detail-sheet')).toBe(false)
+    expect(api.fetchLoraDetails).not.toHaveBeenCalled()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(document.body.style.overflow).toBe('')
+  })
+})
+
+describe('ModelDetailSheet — tabs, examples and NSFW', () => {
+  it('switches tabs, opens the gallery, renders only image examples and loads versions lazily', async () => {
+    api.fetchCivitaiVersions.mockResolvedValue(makeVersions())
+    const { wrapper } = await mountReady()
+
+    expect(qExists('detail-overview')).toBe(true)
+    expect(qExists('detail-examples')).toBe(false)
+    expect(api.fetchCivitaiVersions).not.toHaveBeenCalled()
+
+    // The gallery button switches to Examples.
+    await click(q('detail-gallery-open'))
+    expect(qExists('detail-examples')).toBe(true)
+    expect(qExists('detail-overview')).toBe(false)
+    expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+    expect(q('detail-tab-overview').getAttribute('aria-selected')).toBe('false')
+
+    const tiles = qa('detail-example-image')
+    expect(tiles).toHaveLength(2)
+    expect(tiles.every((tile) => tile.tagName === 'A')).toBe(true)
+    expect(tiles[0].getAttribute('href')).toBe('https://image.civitai.com/1.jpeg')
+    expect(tiles[0].getAttribute('target')).toBe('_blank')
+    expect(tiles[0].getAttribute('rel')).toBe('noopener noreferrer')
+    expect(tiles[1].getAttribute('href')).toBe('https://image.civitai.com/3.jpeg')
+    const images = tiles.map((tile) => tile.querySelector('img') as HTMLImageElement)
+    expect(images.every((image) => image.getAttribute('loading') === 'lazy')).toBe(true)
+    expect(images.every((image) => image.getAttribute('src')?.startsWith('https://image.civitai.com/'))).toBe(true)
+    expect(q('detail-examples-grid').classList.contains('min-[1600px]:grid-cols-3')).toBe(true)
+    expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+
+    // Versions are fetched only once the tab is active.
+    await click(q('detail-tab-versions'))
+    await settle()
+    expect(qExists('detail-versions')).toBe(true)
+    expect(api.fetchCivitaiVersions).toHaveBeenCalledTimes(1)
+    expect(api.fetchCivitaiVersions.mock.calls[0][0]).toBe(667004)
+    expect(qa('detail-version-row')).toHaveLength(2)
+    expect(qExists('detail-examples')).toBe(false)
+
+    // Arrow keys move between tabs.
+    await click(q('detail-tab-overview'))
+    await settle()
+    const overviewTab = q('detail-tab-overview')
+    overviewTab.focus()
+    dispatchKey(overviewTab, 'ArrowRight')
+    await settle()
+    expect(qExists('detail-examples')).toBe(true)
+    expect(document.activeElement).toBe(q('detail-tab-examples'))
+    expect(qExists('detail-overview')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('opens Examples from the showcase thumbnails and resets the tab after closing', async () => {
+    const { wrapper } = await mountReady()
+
+    expect(qa('detail-showcase-thumb')).toHaveLength(2)
+    await click(qa('detail-showcase-thumb')[0])
+    expect(qExists('detail-examples')).toBe(true)
+    expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+
+    // Closing and reopening resets the tab back to Overview.
+    await wrapper.setProps({ open: false })
+    await settle()
+    expect(qExists('detail-sheet')).toBe(false)
+    await wrapper.setProps({ open: true, filePath: DETAIL_PATH, initialModel: makeListModel() })
+    await settle()
+    expect(qExists('detail-overview')).toBe(true)
+    expect(qExists('detail-examples')).toBe(false)
+  })
+
+  it('resets to Overview and resets media reveal when switching models while open', async () => {
+    const { wrapper } = await mountReady({ preview_nsfw_level: 8 })
+
+    await click(q('detail-tab-examples'))
+    await settle()
+    expect(qExists('detail-examples')).toBe(true)
+    await click(q('detail-nsfw-show'))
+    expect(qExists('detail-nsfw-overlay')).toBe(false)
+
+    const nextPath = '/models/loras/SDXL/next_model.safetensors'
+    const base = makeDetailMetadata()
+    const nextDetail = makeDetailMetadata({
+      file_path: nextPath,
+      file_name: 'next_model.safetensors',
+      model_name: 'Next Model',
+      folder: 'SDXL',
+      base_model: 'SDXL 1.0',
+      preview_url: '/loras_static/images/next.jpg',
+      preview_nsfw_level: 8,
+      civitai: { ...(base.civitai || {}), images: base.civitai?.images },
+    })
+    api.fetchLoraDetails.mockResolvedValue({ success: true, metadata: nextDetail })
+    await wrapper.setProps({
+      filePath: nextPath,
+      initialModel: makeListModel({
+        file_path: nextPath,
+        file_name: 'next_model.safetensors',
+        model_name: 'Next Model',
+        folder: 'SDXL',
+        base_model: 'SDXL 1.0',
+        preview_url: '/loras_static/images/next.jpg',
+        preview_nsfw_level: 8,
+      }),
+    })
+    await settle()
+
+    expect(api.fetchLoraDetails.mock.calls.at(-1)?.[0]).toBe(nextPath)
+    expect(textOf(q('detail-title'))).toBe('Next Model')
+    expect(qExists('detail-overview')).toBe(true)
+    expect(qExists('detail-examples')).toBe(false)
+    expect(q('detail-tab-overview').getAttribute('aria-selected')).toBe('true')
+    expect(qExists('detail-nsfw-overlay')).toBe(true)
+    expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/next.jpg')
+  })
+
+  it('reveals a blurred hero preview and resets the reveal when reopened', async () => {
+    const { wrapper } = await mountReady({ preview_nsfw_level: 8 })
+
+    expect(qExists('detail-nsfw-overlay')).toBe(true)
+    expect(textOf(q('detail-nsfw-overlay'))).toContain('X-rated Content')
+    const reveal = q('detail-nsfw-show')
+    expect(textOf(reveal)).toBe('Show')
+
+    const hero = q('detail-hero-image')
+    expect(hero.classList.contains('is-blurred')).toBe(true)
+    expect(hero.getAttribute('data-blurred')).toBe('true')
+    expect(hero.style.getPropertyValue('--lm-blur-px')).toBe('8px')
+
+    await click(reveal)
+    expect(qExists('detail-nsfw-overlay')).toBe(false)
+    const revealedHero = q('detail-hero-image')
+    expect(revealedHero.classList.contains('is-blurred')).toBe(false)
+    expect(revealedHero.getAttribute('data-blurred')).toBeNull()
+
+    // Reopen: transient reveal state must reset.
+    await wrapper.setProps({ open: false })
+    await settle()
+    await wrapper.setProps({ open: true, filePath: DETAIL_PATH, initialModel: makeListModel() })
+    await settle()
+    expect(qExists('detail-nsfw-overlay')).toBe(true)
+    expect(q('detail-hero-image').classList.contains('is-blurred')).toBe(true)
+  })
+
+  it('does not blur when mature-content blur is disabled', async () => {
+    await mountReady({ preview_nsfw_level: 16 }, { settings: makeSettings({ blur_mature_content: false }) })
+
+    expect(qExists('detail-nsfw-overlay')).toBe(false)
+    expect(q('detail-hero-image').classList.contains('is-blurred')).toBe(false)
+    expect(q('detail-hero-image').getAttribute('data-blurred')).toBeNull()
+  })
+
+  it('blurs mature example tiles and reveals them from the Examples tab', async () => {
+    await mountReady()
+
+    await click(q('detail-gallery-open'))
+    await settle()
+    const tiles = qa('detail-example-image')
+    expect(tiles).toHaveLength(2)
+    expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+    expect(tiles[1].querySelector('img')?.classList.contains('is-blurred')).toBe(true)
+    expect(qa('detail-example-nsfw-overlay')).toHaveLength(1)
+    expect(textOf(q('detail-example-nsfw-overlay'))).toContain('X-rated Content')
+
+    await click(q('detail-example-nsfw-show'))
+    expect(qa('detail-example-nsfw-overlay')).toHaveLength(0)
+    expect(tiles[1].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+    expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+  })
+
+  it('blurs mature side thumbnails and reveals them without leaving Overview', async () => {
+    await mountReady()
+
+    // Side thumbnails: the 8-rated example is blurred, the safe one is not.
+    expect(qa('detail-showcase-thumb')).toHaveLength(2)
+    const thumbShow = q('detail-showcase-thumb-show')
+    expect(textOf(thumbShow)).toBe('Show')
+    const thumbs = Array.from(q('detail-showcase-thumbs').querySelectorAll<HTMLImageElement>('img'))
+    expect(thumbs[0].classList.contains('is-blurred')).toBe(false)
+    expect(thumbs[1].classList.contains('is-blurred')).toBe(true)
+
+    await click(thumbShow)
+    // Revealing the thumbnail does not switch tabs.
+    expect(qExists('detail-overview')).toBe(true)
+    expect(qExists('detail-showcase-thumb-show')).toBe(false)
+    expect(qExists('detail-showcase-thumbs')).toBe(true)
+
+    // The reveal is shared with the Examples tab.
+    await click(q('detail-tab-examples'))
+    await settle()
+    const tiles = qa('detail-example-image')
+    expect(tiles).toHaveLength(2)
+    expect(tiles[0].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+    expect(tiles[1].querySelector('img')?.classList.contains('is-blurred')).toBe(false)
+    expect(qa('detail-example-nsfw-overlay')).toHaveLength(0)
+  })
+
+  it('renders a video preview, respects autoplay and falls back to the placeholder on error', async () => {
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: makeDetailMetadata({ preview_url: '/loras_static/videos/elden.mp4' }),
+    })
+    const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: makeListModel() })
+    await settle()
+
+    const video = q<HTMLVideoElement>('detail-hero-video')
+    expect(video.tagName).toBe('VIDEO')
+    expect(qExists('detail-hero-image')).toBe(false)
+    expect(video.getAttribute('src')).toBe('/loras_static/videos/elden.mp4')
+    expect(video.hasAttribute('controls')).toBe(true)
+    expect(video.hasAttribute('loop')).toBe(true)
+    expect(video.hasAttribute('playsinline')).toBe(true)
+    expect(video.muted || video.hasAttribute('muted')).toBe(true)
+    expect(video.autoplay || video.hasAttribute('autoplay')).toBe(false)
+
+    video.dispatchEvent(new Event('error'))
+    await settle()
+    expect(qExists('detail-hero-video')).toBe(false)
+    const fallback = q('detail-hero-image')
+    expect(fallback.getAttribute('src')).toBe(FALLBACK_PREVIEW)
+    expect(fallback.getAttribute('data-fallback')).toBe('true')
+
+    await wrapper.setProps({ settings: makeSettings({ autoplay_video_previews: true }) })
+    await settle()
+    // The failed video stays on the fallback; a fresh mount exercises autoplay.
+    wrapper.unmount()
+    document.body.innerHTML = ''
+    const auto = mountSheet({
+      filePath: DETAIL_PATH,
+      initialModel: makeListModel({ preview_url: '/loras_static/videos/elden.mp4' }),
+      settings: makeSettings({ autoplay_video_previews: true }),
+    })
+    await settle()
+    const autoplayVideo = q<HTMLVideoElement>('detail-hero-video')
+    expect(autoplayVideo.autoplay || autoplayVideo.hasAttribute('autoplay')).toBe(true)
+    expect(auto.wrapper.emitted('close')).toBeUndefined()
+  })
+})
+
+describe('ModelDetailSheet — deep links, errors and versions', () => {
+  it('shows a loading skeleton for a deep link, keeps close available, then renders content', async () => {
+    const deferred = createDeferred<LoraDetailsResponse>()
+    api.fetchLoraDetails.mockReturnValue(deferred.promise)
+    const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: null })
+    await settle()
+
+    expect(qExists('detail-loading')).toBe(true)
+    expect(qExists('detail-title')).toBe(false)
+    expect(qExists('detail-showcase-skeleton')).toBe(true)
+    expect(document.activeElement).toBe(q('detail-close'))
+
+    await click(q('detail-close'))
+    expect(wrapper.emitted('close')).toEqual([[]])
+
+    deferred.resolve({ success: true, metadata: makeDetailMetadata() })
+    await settle()
+
+    expect(qExists('detail-loading')).toBe(false)
+    expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
+    expect(qExists('detail-tab-examples')).toBe(true)
+  })
+
+  it('shows an error panel with Retry and Open in classic UI for a failed deep link', async () => {
+    api.fetchLoraDetails.mockRejectedValueOnce(new Error('LoRA not found in the local library'))
+    api.fetchLoraDetails.mockResolvedValueOnce({ success: true, metadata: makeDetailMetadata() })
+    const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: null })
+    await settle()
+
+    expect(qExists('detail-error')).toBe(true)
+    expect(qExists('detail-loading')).toBe(false)
+    expect(qExists('detail-title')).toBe(false)
+    expect(textOf(q('detail-error'))).toContain('Could not load model details')
+    expect(textOf(q('detail-error-message'))).toContain('LoRA not found in the local library')
+    expect(qExists('detail-retry')).toBe(true)
+
+    await click(q('detail-open-classic'))
+    expect(wrapper.emitted('open-classic')).toEqual([[DETAIL_PATH]])
+
+    await click(q('detail-retry'))
+    await settle()
+    expect(api.fetchLoraDetails).toHaveBeenCalledTimes(2)
+    expect(qExists('detail-error')).toBe(false)
+    expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
+  })
+
+  it('uses the raw favorite state for deep links and emits the next state', async () => {
+    api.fetchLoraDetails.mockResolvedValue({ success: true, metadata: makeDetailMetadata({ favorite: true }) })
+    const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: null })
+    await settle()
+
+    const favorite = q('detail-favorite')
+    expect(favorite.getAttribute('aria-pressed')).toBe('true')
+    expect(favorite.getAttribute('aria-label')).toBe('Remove from favorites')
+
+    await click(favorite)
+    expect(wrapper.emitted('toggle-favorite')).toEqual([[DETAIL_PATH, false]])
+  })
+
+  it('keeps initial model content and shows a warning when the details refresh fails', async () => {
+    api.fetchLoraDetails.mockRejectedValueOnce(new Error('Network offline'))
+    api.fetchLoraDetails.mockResolvedValueOnce({ success: true, metadata: makeDetailMetadata() })
+    const { wrapper } = mountSheet({ filePath: DETAIL_PATH, initialModel: makeListModel() })
+    await settle()
+
+    expect(qExists('detail-error')).toBe(false)
+    expect(qExists('detail-loading')).toBe(false)
+    expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
+    expect(qExists('detail-warning')).toBe(true)
+    expect(textOf(q('detail-warning'))).toContain('Could not refresh details')
+    expect(qExists('detail-tab-examples')).toBe(false)
+
+    await click(q('detail-retry'))
+    await settle()
+    expect(qExists('detail-warning')).toBe(false)
+    expect(qExists('detail-tab-examples')).toBe(true)
+    expect(qa('detail-trigger-word')).toHaveLength(2)
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('lazy-loads versions: skeleton, rows, current badge, stats and CivitAI links', async () => {
+    const deferred = createDeferred<ReturnType<typeof makeVersions>>()
+    api.fetchCivitaiVersions.mockReturnValue(deferred.promise)
+    await mountReady()
+
+    expect(api.fetchCivitaiVersions).not.toHaveBeenCalled()
+    await click(q('detail-tab-versions'))
+    await nextTick()
+    expect(qExists('detail-versions-loading')).toBe(true)
+    expect(qa('detail-version-row')).toHaveLength(0)
+
+    deferred.resolve(makeVersions())
+    await settle()
+
+    expect(qExists('detail-versions-loading')).toBe(false)
+    const rows = qa('detail-version-row')
+    expect(rows).toHaveLength(2)
+
+    expect(textOf(rows[0])).toContain('V1')
+    expect(textOf(rows[0])).toContain('Flux.1 D')
+    expect(textOf(rows[0])).toContain('12,345')
+    expect(rows[0].querySelector('[data-testid="detail-version-current"]')).not.toBeNull()
+    expect(rows[1].querySelector('[data-testid="detail-version-current"]')).toBeNull()
+    expect(textOf(rows[1])).toContain('Untitled Version')
+    expect(textOf(rows[1])).toContain('SDXL 1.0')
+    expect(textOf(rows[1])).toContain('42')
+    expect(rows[1].querySelector('[data-testid="detail-version-current"]')).toBeNull()
+
+    const links = qa('detail-version-link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://civitai.com/models/667004?modelVersionId=746484',
+      'https://civitai.com/models/667004?modelVersionId=800000',
+    ])
+    expect(links.every((link) => link.getAttribute('target') === '_blank')).toBe(true)
+    expect(links.every((link) => link.getAttribute('rel') === 'noopener noreferrer')).toBe(true)
+
+    // Versions tab count reflects the loaded list.
+    const versionsTab = q('detail-tab-versions')
+    expect(textOf(versionsTab.querySelector('[data-testid="detail-tab-count"]') as Element)).toBe('2')
+  })
+
+  it('shows a versions error with retry and a CivitAI link, then recovers', async () => {
+    api.fetchCivitaiVersions.mockRejectedValueOnce(new Error('CivitAI API key missing'))
+    api.fetchCivitaiVersions.mockResolvedValueOnce(makeVersions())
+    await mountReady()
+
+    await click(q('detail-tab-versions'))
+    await settle()
+
+    expect(qExists('detail-versions-error')).toBe(true)
+    expect(textOf(q('detail-versions-error'))).toContain('Failed to load versions.')
+    expect(textOf(q('detail-versions-error-message'))).toContain('CivitAI API key missing')
+    const civitaiLink = q('detail-versions-civitai-link')
+    expect(civitaiLink.getAttribute('href')).toBe('https://civitai.com/models/667004')
+    expect(civitaiLink.getAttribute('target')).toBe('_blank')
+    expect(civitaiLink.getAttribute('rel')).toBe('noopener noreferrer')
+
+    await click(q('detail-versions-retry'))
+    await settle()
+    expect(api.fetchCivitaiVersions).toHaveBeenCalledTimes(2)
+    expect(qExists('detail-versions-error')).toBe(false)
+    expect(qa('detail-version-row')).toHaveLength(2)
+  })
+
+  it('shows an empty state when CivitAI returns no versions', async () => {
+    api.fetchCivitaiVersions.mockResolvedValue([])
+    await mountReady()
+
+    await click(q('detail-tab-versions'))
+    await settle()
+
+    expect(qExists('detail-versions-error')).toBe(false)
+    expect(qExists('detail-versions-empty')).toBe(true)
+    expect(textOf(q('detail-versions-empty'))).toContain('No version history available')
+    expect(qa('detail-version-row')).toHaveLength(0)
+  })
+})

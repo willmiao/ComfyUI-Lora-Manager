@@ -43,13 +43,18 @@ what the current branch implements and what remains on the classic UI.
 | Favorite toggle (card + bulk) | Done | `/save-metadata`; optimistic override; revert on failure; favorites-only view refetches |
 | Bulk selection (click, Shift range, Ctrl/Cmd+A, Esc, bar) | Done | Bar shows working Favorite/More/Exit; tags/move/delete disabled for now |
 | URL state (`folder`, `q`, `sort`, `fav`, `updates`) | Done | Folder/sort/filters push history; search replaces to avoid per-keystroke history; legacy prefs seeded on bare entry |
-| Copy syntax / open source / card detail bridge | Done | Copy uses legacy syntax + usage tips; card click/edit opens classic detail in a new tab via `ui=legacy` |
+| Copy syntax / open source / card actions | Done | Copy uses legacy syntax + usage tips; source opens CivitAI/Hugging Face; edit metadata and legacy detail remain bridged to classic |
+| Model detail focus view (`?model=`) | Done | Full-sheet focus view over the dimmed library: showcase + inspector, Overview / Examples / Versions, trigger-word copy, usage tips, notes, file info, sanitized descriptions, favorite, copy syntax/path/name/SHA, source link, edit/open-classic bridge |
+| Detail deep links + navigation | Done | `?model=<file_path>`; legacy `#model=` is converted to `?model=` (query state + preview cookie preserved, hash stripped); prev/next follow loaded order; Esc/overlay/close restore library state; browser back works; deep-linked models outside the loaded page still load and favorite correctly |
+| Right-click card menu | Done | Open details, copy syntax, favorite, view source, copy path/file name/hash, edit metadata (classic), open classic library; full keyboard navigation, focus trap and viewport clamping; native menu is left in bulk mode |
+| CivitAI examples / versions | Done | Examples use 450px CDN derivatives in the gallery (240px for showcase thumbs; original opens in a new tab) with NSFW reveal; versions load lazily from `/civitai/versions/<modelId>` with current badge, downloads, retry/empty/error |
 | Refresh / rebuild cache | Done | Classic Refresh + chevron menu; invalidates list, folders, stats |
 | Status popover + Rescan + Disk totals | Done | `/stats/collection-overview`; Doctor link bridges to classic |
 | Display density (`display_density`) | Done | `default` = 2K-calibrated (275px cards at 2560), `medium` = 258px, `compact` = previous 230px; content caps 2080/1960/1760px; wired from `/api/lm/settings` |
 | Card-info density, hover preview cycling, grouped-mode card treatment | **Pending** | `group_by_model` is sent to the API; hover cycling and card-info display are not applied yet |
-| Model detail sheet, context menu, advanced filter inspector, presets | **Legacy bridge** | Card/edit/detail links; filter and right-click remain classic |
-| Bulk tags / move / delete | **Classic UI** | Bar renders disabled placeholders; selection is not transferred to classic |
+| Advanced filter inspector, saved presets | **Pending** | Base model / tags / license / model types / tag logic / presets; filter state still limited to `folder`, `q`, `sort`, `fav`, `updates` |
+| Metadata editing, Send to ComfyUI, downloads, delete | **Classic UI** | Edit (card pencil, detail pencil, context menu) opens the classic info sheet in a new tab; detail is read-only apart from favorite and clipboard actions |
+| Bulk right-click menu, bulk tags / move / delete | **Classic UI** | Right-click uses the browser menu in bulk mode; bar renders disabled placeholders; selection is not transferred to classic |
 | Download wizard, Settings/Help/Notifications in SPA | **Legacy bridge** | Header links + Download open classic without ending the preview |
 | Recipes / Checkpoints / Embeddings / Other / Workflows / Wildcards / Statistics | **Legacy pages** | Nav links go to classic pages; search + shell hidden there |
 | New `webui.*` translations | Pending | English fallbacks work; keys synced as TODO placeholders |
@@ -57,16 +62,21 @@ what the current branch implements and what remains on the classic UI.
 
 ## Verification
 
-- `cd webui && npm run typecheck && npm test` — 135 tests (runtime adapter, API
-  query builder, folder tree, model/meta formatting, NSFW, syntax, i18n,
-  selection store, URL state, UI store + density normalization, card/skeleton/bulk-bar components).
-- `pytest tests/middleware/test_request_security.py tests/routes/test_webui_next.py tests/routes/test_lora_manager_lifecycle.py tests/routes/test_lora_routes.py tests/standalone/test_standalone_server.py tests/i18n/test_i18n.py tests/i18n/test_sync_translation_keys.py -q` — **119 passed** (includes 11 new request-security cases).
+- `cd webui && npm run typecheck && npm test` — **209 tests across 20 files**
+  (runtime adapter, APIs + detail/version clients, folder tree, formatting,
+  description sanitizer, NSFW, syntax, media thumbnails, i18n, selection, URL
+  state + detail deep-link helpers, UI store + density, card/skeleton/bulk
+  bar, context menu, detail normalizer, detail sheet).
+- `pytest tests/middleware/test_request_security.py tests/routes/test_webui_next.py tests/routes/test_lora_manager_lifecycle.py tests/routes/test_lora_routes.py tests/standalone/test_standalone_server.py tests/i18n/test_i18n.py tests/i18n/test_sync_translation_keys.py -q` — **119 passed** (includes 11 request-security cases; unchanged by this slice).
 - Manual E2E against a sandbox standalone server (`--settings-path
-  /tmp/lm-webui-sandbox/settings`, 3 copied LoRAs): shell + cookie, search,
-  nested folder selection, favorite toggle + API round-trip, bulk selection,
-  refresh, light/dark themes, legacy detail popup keeping the preview cookie,
-  and `?ui=exit` persistent opt-out. Real-library visual pass used the dev
-  server proxied read-only to a live instance (939 LoRAs).
+  /tmp/lm-webui-sandbox/settings`, 3 copied LoRAs) on the production build:
+  shell + cookie, card click → focus sheet, body scroll lock, prev/next,
+  Esc/overlay/close URL cleanup, `?ui=next` cookie preserved after legacy
+  hash deep links, favorite toggle + API round-trip from detail and from a
+  deep-linked model **outside** the loaded folder, context-menu copy path and
+  Open details, legacy detail popup from card edit. Real-library visual pass
+  used the dev server proxied read-only to a live instance (939 LoRAs, 17
+  versions on the sampled model, 10 CivitAI examples).
 - 2K calibration verified at 2560×1440 @100% against the live 939-model library:
   default cards 275×372 (cover 275×344, 7 columns, grid starts x=384), 1920
   cards 259px (6 columns), 1440 cards 218px (5 columns); density modes measured
@@ -74,8 +84,17 @@ what the current branch implements and what remains on the classic UI.
   1440/1366/1280/1241/1240/1024/900/768/640/390; light/dark themes, menus,
   overlays, folder picker and mobile layouts checked. Card scrim Option B
   re-checked on bright/dark covers at 2560×1440 after the change.
-- Build budget observed: entry JS ~360 KB raw / ~115 KB gzip, CSS ~52 KB raw /
-  ~12 KB gzip (budget: 180 KB JS gzip, 40 KB CSS gzip). Fonts are self-hosted.
+- Detail focus sheet checked at 2560×1440 in dark and light themes (1400×880
+  sheet, 44/56 showcase/inspector split; screenshots kept in `/tmp` during the
+  pass), at 390×844 (374×828 sheet, no horizontal overflow, reachable fixed
+  close, stacked showcase → inspector), and with a mocked NSFW level 8 (hero
+  and example blur overlays + Show reveal). Example thumbnails measured at
+  450px/240px CDN derivatives (~114 KB vs ~5.3 MB originals); all 10 gallery
+  images loaded within ~1.2 s.
+- Build budget observed after this slice: entry JS **436.1 KB raw / 134.8 KB
+  gzip**, CSS **64.4 KB raw / 14.8 KB gzip** (budget: 180 KB JS gzip, 40 KB CSS
+  gzip). Detail sheet, Reka Dialog and version/examples UI account for the
+  increase; fonts are self-hosted.
 
 ## Wide-screen calibration (2K at 100%)
 
@@ -118,14 +137,48 @@ fixes the scale:
   badges are 24–26px with 10–10.5px labels, hover pills 26–28px, meta star hit
   area 22–24px, and card title weight is 600 with the on-art shadow.
 
+## Model detail & right-click actions (slice 2)
+
+- **Deep-link contract.** `?model=<absolute file_path>` is the SPA URL; legacy
+  `#model=<encodeURIComponent(file_path)>` links are converted on mount while
+  preserving `folder` / `q` / `sort` / `ui` and the preview cookie; the hash is
+  stripped. Closing or pressing browser back removes `model` and keeps the
+  library scroll/filter state. Prev/next follows the currently loaded list
+  order; a deep-linked model that is not in the loaded page still renders from
+  `/details` and can be favorited (the parent tracks the override).
+- **Data.** The list item paints immediately; `/api/lm/loras/details?name=`
+  enriches it with the raw cache entry (description/model description,
+  full CivitAI model/images/creator, trained words, size, SHA256, modified,
+  source URLs). `/api/lm/loras/civitai/versions/<modelId>` is requested only
+  when the Versions tab opens; load/empty/error + retry are inline and never
+  block Overview. Description HTML is sanitized with the legacy allowlist
+  (`webui/src/lib/descriptionHtml.ts`, tested) before `v-html`.
+- **Actions.** Copy LoRA syntax (legacy syntax + usage tips settings), click a
+  trigger word to copy, copy all trigger words, copy path/name/SHA256, source
+  link, favorite (optimistic, reverts on error, same `/save-metadata` call as
+  cards), edit metadata / open in classic (new tab via `ui=legacy`), and
+  prev/next. Examples use 450px CivitAI derivatives (240px showcase thumbs);
+  anchors open the original. Versions are read-only and link to CivitAI.
+- **Right-click menu.** Shares the same actions: Open details, Copy LoRA
+  syntax, favorite, view source (when known), copy path/name/SHA256, edit
+  metadata (classic), open classic library. Custom accessible menu (focus on
+  open, Arrow/Home/End/Tab, Esc, backdrop, viewport clamping, closes on
+  scroll/resize); card menu is omitted in bulk mode. The detail sheet is a
+  Reka Dialog (focus trap, Esc, overlay, body scroll lock) with content at
+  `z-[89]` so toasts (`z-[90]`) remain above it.
+- **Still classic.** Metadata editing (tags/notes/trigger words/source), Send
+  to ComfyUI, downloads, delete/exclude and bulk actions stay on the classic
+  UI; the detail sheet is read-only apart from favorite + clipboard. No tag
+  editing in-sheet yet; `Add tag` / notes editing are candidates for the next
+  pass. Bulk right-click keeps the browser menu.
+
 ## Next slices
 
-1. Model detail sheet (metadata, trigger words/usage, examples, versions,
-   CivitAI actions) + right-click/action registry; replace card legacy bridge.
-2. Advanced filter inspector (base model, tags, license, model types, presets)
-   and migration of the filter state into the URL contract.
-3. Remaining collection adapters over the shared CollectionView; then Recipes,
+1. Advanced filter inspector (base model, tags, license, model types, presets)
+   and migration of the filter state into the URL contract; filter facets
+   from `/base-models`, `/top-tags`, `/search-tags`, `/model-types`.
+2. Remaining collection adapters over the shared CollectionView; then Recipes,
    Statistics, Settings/Doctor/Downloads/Help.
-4. Bulk tag/move/delete with confirm + undo, selection transfer or in-SPA flows.
-5. Virtualized grid + WebSocket progress center; i18n translation pass for the
+3. Bulk tag/move/delete with confirm + undo, selection transfer or in-SPA flows.
+4. Virtualized grid + WebSocket progress center; i18n translation pass for the
    new keys; default-on switch and legacy cleanup.

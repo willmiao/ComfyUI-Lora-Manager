@@ -5,7 +5,7 @@ Vue 3 + TypeScript + Vite SPA. It builds to `../static/webui/` and is served by
 the existing aiohttp server through `py/routes/webui_next.py`; it is **not** a
 Node production runtime and does not touch `web/` or `vue-widgets/`.
 
-## Status — first migration slice
+## Status — LoRA Library + detail focus view
 
 Implemented and verified against the live API and a sandbox library:
 
@@ -30,17 +30,39 @@ Implemented and verified against the live API and a sandbox library:
 - Bulk mode: `B` / Bulk button, click + Shift-click range selection, checkbox,
   selected ring, `Ctrl/Cmd+A` select-all-loaded, floating action bar with
   working **Favorite**, select-all and clear controls, `Esc` to exit.
-- Legacy bridge: detail sheets, Download, settings/help/notifications and all
-  not-yet-migrated nav pages open the classic UI without leaving the preview
-  (no cookie clearing). “Leave preview” in the More menu clears the preview
-  cookie persistently (`?ui=exit`).
+- **Model detail focus view**: clicking a card opens an in-page sheet over the
+  dimmed library (`?model=<absolute file_path>`; legacy `#model=` links are
+  converted and the hash stripped). Left showcase = local preview or video,
+  two example thumbs, “The Look” excerpt, Open gallery and “Generated with …”.
+  Right inspector = subtitle/base breadcrumb, title, creator + updated date,
+  tags, quick actions (Copy LoRA syntax, View on CivitAI, favorite, edit
+  metadata, More menu), and Overview / Examples / Versions tabs. Overview
+  shows click-to-copy trigger words, usage tips, notes, file info (name, size,
+  location, base model, SHA256, model/version IDs), sanitized version and
+  model descriptions and library status. Examples use 450px CivitAI CDN
+  derivatives in the gallery (240px for showcase thumbs; the original opens in
+  a new tab) with NSFW blur/reveal; Versions load lazily from CivitAI with
+  current badge, downloads, retry and empty/error states. Favorite writes
+  through `/save-metadata`; prev/next follows the loaded list order; Esc,
+  overlay click and browser back restore the library state. Edit metadata and
+  Open in classic UI bridge to the classic info sheet in a new tab.
+- **Right-click card menu**: Open details, Copy LoRA syntax, favorite, view
+  source, copy path / file name / SHA256, edit metadata (classic) and open
+  classic library. Accessible keyboard navigation (Arrow/Home/End/Tab), focus
+  on open, Esc/backdrop close, viewport clamping and scroll/resize dismissal.
+  Kept on the native browser menu in bulk mode.
+- Legacy bridge: metadata editing, Send to ComfyUI, Download,
+  settings/help/notifications and all not-yet-migrated nav pages open the
+  classic UI without leaving the preview (no cookie clearing). “Leave preview”
+  in the More menu clears the preview cookie persistently (`?ui=exit`).
 
 Still on the classic UI for this slice (tracked in
-`docs/webui-rewrite/README.md`): full model detail sheet, advanced filter
-inspector and saved presets, right-click menu, bulk tags/move/delete, download
-wizard in-page, hover preview cycling, card-info display preferences,
-grouped-mode card treatment, translations for new `webui.*` strings, and the remaining pages (Recipes, Checkpoints, Embeddings, Other, Workflows,
-Wildcards, Statistics, Settings/Doctor/Help).
+`docs/webui-rewrite/README.md`): advanced filter inspector and saved presets,
+metadata editing (tags/notes/source), Send to ComfyUI, bulk tags/move/delete,
+bulk right-click menu, download wizard in-page, hover preview cycling,
+card-info display preferences, grouped-mode card treatment, translations for
+new `webui.*` strings, and the remaining pages (Recipes, Checkpoints,
+Embeddings, Other, Workflows, Wildcards, Statistics, Settings/Doctor/Help).
 
 ## Run it
 
@@ -95,7 +117,9 @@ webui/src/
   api/           HTTP client (no direct fetch in features), types, LoRA endpoints
   i18n/          legacy `/locales/<locale>.json` loader (nested keys, TODO fallback)
   stores/        Pinia: UI prefs, bulk selection, toasts
-  features/library/  LoRA Library view, URL-state composable, data/query hooks, cards
+  features/library/  LoRA Library view, URL-state composable, data/query hooks,
+                     cards, right-click action menu, deep-link helpers
+  features/detail/   Model detail focus sheet + list/raw detail normalizer
   app/           AppHeader, FolderRail, FolderPicker (narrow viewports)
   components/    ToastHost and shared UI
   router/        Vue Router history mode + library URL-state seeding
@@ -104,8 +128,13 @@ webui/src/
 ```
 
 Data flow rules: server data lives in TanStack Vue Query; URL is the source of
-truth for library state (`folder`, `q`, `sort`, `fav`, `updates`) and is seeded
-once from the legacy `lora_manager_loras_activeFolder` / `loras_sort` keys;
-theme and search-field preferences reuse the legacy localStorage keys. Features
-never call `fetch` directly and never patch globals; the runtime adapter
-prefixes API, media, locale and WebSocket URLs for subpath mounts.
+truth for library state (`folder`, `q`, `sort`, `fav`, `updates`) plus the
+open detail (`model=<file_path>`), and is seeded once from the legacy
+`lora_manager_loras_activeFolder` / `loras_sort` keys; theme and search-field
+preferences reuse the legacy localStorage keys. Detail data merges the list
+item (instant paint) with the `/details` raw cache entry; versions use
+`/civitai/versions/<modelId>` only when the tab opens. Features never call
+`fetch` directly and never patch globals; the runtime adapter prefixes API,
+media, locale and WebSocket URLs for subpath mounts. CivitAI example URLs are
+rewritten to CDN width derivatives (`lib/media.ts`) for gallery tiles only;
+the original URL remains the link target.

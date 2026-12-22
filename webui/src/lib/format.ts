@@ -36,3 +36,11 @@ export function clampText(value: string, max = 120): string {
   if (value.length <= max) return value
   return `${value.slice(0, max - 1).trimEnd()}…`
 }
+
+/** Format an ISO-8601 CivitAI timestamp as a short date (e.g. "Nov 10, 2026"). */
+export function formatIsoDate(value: string | null | undefined): string {
+  if (!value || typeof value !== 'string') return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}

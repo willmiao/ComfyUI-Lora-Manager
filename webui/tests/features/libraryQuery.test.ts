@@ -114,6 +114,14 @@ describe('createInitialLibraryQuery', () => {
     expect(createInitialLibraryQuery({})).toEqual({ sort: 'date:desc' })
   })
 
+  it('preserves unknown params such as ?model= when seeding a library entry', () => {
+    expect(createInitialLibraryQuery({ ui: 'next', model: '/models/a.safetensors' })).toEqual({
+      ui: 'next',
+      model: '/models/a.safetensors',
+      sort: 'date:desc',
+    })
+  })
+
   it('normalizes a stale/invalid stored sort and blank folder', () => {
     localStorage.setItem('lora_manager_loras_activeFolder', '')
     localStorage.setItem('lora_manager_loras_sort', 'nope')

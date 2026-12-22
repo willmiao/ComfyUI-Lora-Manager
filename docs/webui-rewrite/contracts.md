@@ -130,12 +130,13 @@ interface StatsOverviewResponse { success: boolean; data: CollectionOverview }
 | Folder navigation tree/list, root, recursive, empty-folder visibility, persisted folder/expanded state | `/unified-folder-tree`, `/folders`, `/folder-index`, `/resolve-folder` | **P0** browse; folder CRUD/context menu **P1** |
 | Card grid: data, preview fallback, NSFW blur/toggle, hover/density, favorites star save, CivitAI link, infinite scroll | list + `save-metadata` | **P0** |
 | Search UX: Ctrl/Cmd+F, Esc, options persistence, at-least-one guard | search over list | **P0** |
-| Detail modal: card click + `#model=` deep link, full metadata, offline/partial banner | `/details`, `/metadata` | **P0** open; in-modal edits **P1** |
+| Detail modal: card click + `#model=` deep link, full metadata, offline/partial banner | `/details`, `/metadata` | **P0** open; in-modal edits **P1** — open implemented in-page (§8); reads stay read-only |
+| Detail versions / examples | `/civitai/versions/<modelId>`, `/details` (`civitai.images`, `model`) | **P1** — implemented (§8) |
 | Refresh (`R`) incremental scan, full rebuild, progress + cancel | `GET /scan`, WS, `POST /cancel-task`; `/roots` | **P0**; per-root/folder scope **P1** |
 | Filter panel: base model, tags/auto-tags, license/permissions, model types, tag logic | list facets + `/base-models`, `/top-tags`, `/search-tags`, `/model-types` | **P1** |
 | Group by model + version-count link + grouped sort pref | list `group_by_model`, `loras_sort_grouped` | **P1** |
 | Bulk mode: B/Ctrl+A/Esc/Shift-range, bulk menu actions, mutations | list + bulk endpoints + `save-metadata` | **P1** |
-| Per-card context menu + hover destructive/move/preview actions | card menu | **P1** |
+| Per-card context menu + hover destructive/move/preview actions | card menu | **P1** — read-only/clipboard/navigation menu implemented (§8); destructive actions still classic |
 | Download dialog (`D`) | `/api/lm/download-model`, source endpoints, WS | **P1** |
 | Excluded view (banner, restore snapshot) | `/excluded`, `exclude/unexclude` | **P1** |
 | Fetch metadata / check updates / update badge | `fetch-all-civitai`, `/updates/*` | **P1** |
@@ -155,3 +156,72 @@ interface StatsOverviewResponse { success: boolean; data: CollectionOverview }
 9. **`folder=''` + `recursive=false`.** Live proof: `?recursive=false&folder=` → total **2** (root-level models); `?recursive=false` (folder omitted) → **939**. `webui/src/api/lora.ts` now sends `folder=""` whenever root is active with `recursive=false` (legacy sends `folder` whenever `activeFolder !== null`).
 10. **Shortcut list.** Legacy: Ctrl/Cmd+F (focus/select search), R (refresh incremental), D (download dialog), B (toggle bulk), Ctrl/Cmd+A (bulk + select loaded), Esc (clear search when input focused; close modal/filter panel; cancel inline folder edits; exit bulk), Shift+click (bulk range from anchor), card click (modal / bulk toggle), right-click (card menu / bulk menu / global menu per context). R/D/B do not fire while typing or with a modal open. Alphabet bar Alt+letter/#/@/C (see §3) is intentionally excluded from the new scope.
 11. **Preview gate vs SPA.** At audit time the live process predated `webui_next.py` and still returned the legacy 242 KB page for `/loras?ui=next`; the implementation on this branch serves the SPA shell for `/loras` and leaves `/loras/recipes` legacy. Also `templates/loras.html:8` `init_check_url` points at nonexistent `/api/loras/list` (dead block) — use `/api/lm/...`.
+
+## 8. Slice 2 — detail focus view, deep links, right-click menu
+
+Implemented in `webui/src/features/detail/`, `webui/src/features/library/detailLink.ts`,
+`webui/src/features/library/modelActions.ts`, `ModelContextMenu.vue` and wired in
+`LibraryView.vue`. Legacy UI and APIs are unchanged.
+
+### URLs
+
+| Entry | Effect |
+| --- | --- |
+| `/loras?model=<absolute file_path>` | Opens the focus sheet on load and on history navigation. Other query params (`folder`, `q`, `sort`, `fav`, `updates`, `ui`) are preserved. |
+| `/loras#model=<encodeURIComponent(abs path)>` | Legacy deep link. On mount the hash is stripped (`history.replaceState`) and replaced with `?model=` via `router.replace`, preserving query + preview cookie. |
+| Close / Esc / overlay / browser back | Removes `model` with `router.replace`; folder/search/sort and scroll position are untouched. |
+| Prev / Next | `router.replace` to the adjacent `file_path` in the loaded list order; disabled at the ends or when the open model is not in the loaded page. |
+
+### APIs used
+
+- `GET /api/lm/loras/details?name=<file_path>` → `{ success, metadata, use_new_license_icons? }`.
+  Raw cache entry supplies `description`, `modelDescription`, `notes`, `usage_tips`,
+  `size`, `modified`, `sha256`, `preview_url`, source/HF fields and the full
+  `civitai` object (`model`, `creator`, `images`, `trainedWords`, timestamps).
+  The raw entry omits `sub_type` and `usage_count`; those come from the list
+  item. The list item paints immediately while details load; deep links show a
+  skeleton.
+- `GET /api/lm/loras/civitai/versions/<modelId>` → bare array of versions
+  (`id`, `name`, `baseModel`, `publishedAt`, `stats.downloadCount`, …). Called
+  lazily when Versions opens; non-array/error bodies are surfaced inline with a
+  retry. Current badge compares `version.id` with `metadata.civitai.id`.
+- `POST /api/lm/loras/save-metadata` (`{ file_path, favorite }`) — same favorite
+  mutation as cards; optimistic override, toast, revert on failure; favorites-only
+  view refetches its list when unfavoriting.
+- No fetch for `civitai.images`: example URLs are rewritten for display only:
+  `/original=true/<id>.<ext>` → `/width=450/<id>.<ext>` (gallery) or
+  `/width=240/<id>.<ext>` (showcase thumbs) on `image.civitai.com`; anchor
+  `href` stays the original URL. Non-CivitAI URLs pass through unchanged.
+- `description` / `modelDescription` HTML is sanitized with the legacy allowlist
+  (`lib/descriptionHtml.ts`): strips script/style/iframe/object/embed/form/svg
+  and related tags, `on*` attributes, non-colour inline styles, `srcset`/
+  `poster`/`background`, unsafe `href`/`src` schemes and `/api/lm*` image srcs;
+  forces links to `target="_blank" rel="noopener noreferrer nofollow"`.
+- No new backend endpoints or middleware. Send to ComfyUI, metadata editing,
+  downloads, delete/exclude and note/tag edits remain classic-UI only.
+
+### Right-click menu contract
+
+`buildCardMenuItems` (`modelActions.ts`) defines the ordered groups:
+
+1. Open details · Copy LoRA syntax
+2. Favorite/unfavorite · View on `<source>` (from `getCivitaiTarget`: CivitAI →
+   `source_url` → `hf_url`; omitted when none)
+3. Copy file path · Copy file name · Copy SHA256 (disabled without `sha256`)
+4. Edit metadata (classic UI; opens legacy `#model=` sheet in a new tab) ·
+   Open classic library (`/loras?ui=legacy` in a new tab)
+
+The card root exposes `data-file-path`; the grid handles `contextmenu` only
+when not in bulk mode. Menu behavior: focus first item on open, ArrowUp/Down/
+Home/End/Tab cycling, Esc/backdrop/scroll/resize close, focus returned to the
+previously focused element on close, 240px width clamped to the viewport,
+right-click on a card never activates it. `delete` and bulk-only actions are intentionally absent.
+
+### i18n
+
+Adds 42 `webui.detail.*` and 6 `webui.menu.*` keys to `locales/en.json` and
+syncs `[TODO: Translate]` placeholders to the other locales. Reused legacy keys:
+`modals.model.*` (metadata, tabs, trigger words, usage tips, versions badges,
+description empty), `modelCard.actions.*`, `modelCard.badges.update`,
+`modelCard.nsfw.*`, `uiHelpers.lora.syntaxCopied`,
+`webui.library.clipboardFailed`, `common.actions.retry`.

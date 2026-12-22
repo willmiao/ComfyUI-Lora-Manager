@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import {
   ArrowUpDown,
@@ -33,21 +34,34 @@ import {
 import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
 import BulkActionBar from './components/BulkActionBar.vue'
+import ModelContextMenu from './components/ModelContextMenu.vue'
+import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
 import FolderPicker from '@/app/FolderPicker.vue'
 import { saveModelMetadata, scanLoras } from '@/api/lora'
 import type { LoraModel, SortValue } from '@/api/types'
 import { getCivitaiTarget } from '@/lib/model'
+import { copyText } from '@/lib/clipboard'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
 import { formatCount } from '@/lib/format'
 import { openLegacy, openLegacyDetail, exitPreviewUrl, legacyUrlFor } from '@/runtime/bridge'
 import { useLibraryRouteState } from './libraryQuery'
+import {
+  adjacentModelPath,
+  decodeLegacyModelHash,
+  queryWithDetailModel,
+  queryWithoutDetailModel,
+  readDetailModelQuery,
+} from './detailLink'
+import type { CardMenuActionId } from './modelActions'
 import { searchOptionsKey, useLibraryData } from './useLibraryData'
 import { useSelectionStore } from '@/stores/selection'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
 const queryClient = useQueryClient()
+const route = useRoute()
+const router = useRouter()
 const ui = useUiStore()
 const selection = useSelectionStore()
 const toast = useToastStore()
@@ -79,6 +93,162 @@ const modelByPath = computed(() => {
   for (const model of displayModels.value) map.set(model.file_path, model)
   return map
 })
+
+// ---------------------------------------------------------------------------
+// Model detail focus view + deep links (`?model=` and legacy `#model=`)
+// ---------------------------------------------------------------------------
+const detailPath = computed(() => readDetailModelQuery(route.query))
+const detailModel = computed(() => (detailPath.value ? modelByPath.value.get(detailPath.value) || null : null))
+const detailIndex = computed(() =>
+  detailPath.value ? displayModels.value.findIndex((model) => model.file_path === detailPath.value) : -1,
+)
+const detailHasPrev = computed(() => detailIndex.value > 0)
+const detailHasNext = computed(
+  () => detailIndex.value >= 0 && detailIndex.value < displayModels.value.length - 1,
+)
+const detailFavorite = computed(() => {
+  if (!detailPath.value) return false
+  const override = favoriteOverrides[detailPath.value]
+  if (override !== undefined) return override
+  return Boolean(detailModel.value?.favorite)
+})
+const detailFavoritePending = computed(() => (detailPath.value ? pendingFavorites.has(detailPath.value) : false))
+// Pass the effective favorite while the model is in the grid OR an override
+// exists (a deep-linked model can be favorited before it is in the loaded list).
+const detailFavoriteProp = computed<boolean | undefined>(() => {
+  if (detailModel.value) return detailFavorite.value
+  if (detailPath.value && favoriteOverrides[detailPath.value] !== undefined) return detailFavorite.value
+  return undefined
+})
+
+function closeDetail(): void {
+  if (!detailPath.value) return
+  void router.replace({ path: route.path, query: queryWithoutDetailModel(route.query), hash: '' })
+}
+
+function pushDetail(filePath: string, mode: 'push' | 'replace' = 'push'): void {
+  if (!filePath) return
+  closeCardMenu()
+  const location = { path: route.path, query: queryWithDetailModel(route.query, filePath), hash: '' }
+  if (mode === 'push') void router.push(location)
+  else void router.replace(location)
+}
+
+function openDetail(target: LoraModel | string): void {
+  pushDetail(typeof target === 'string' ? target : target.file_path, 'push')
+}
+
+function onDetailPrev(): void {
+  const path = adjacentModelPath(
+    displayModels.value.map((model) => model.file_path),
+    detailPath.value,
+    'prev',
+  )
+  if (path) pushDetail(path, 'replace')
+}
+
+function onDetailNext(): void {
+  const path = adjacentModelPath(
+    displayModels.value.map((model) => model.file_path),
+    detailPath.value,
+    'next',
+  )
+  if (path) pushDetail(path, 'replace')
+}
+
+function onDetailToggleFavorite(filePath: string, next: boolean): void {
+  setFavorite(filePath, next)
+}
+
+function onDetailEditClassic(filePath: string): void {
+  openLegacyDetail(filePath, { newTab: true })
+}
+
+function onDetailOpenClassic(filePath: string): void {
+  openLegacyDetail(filePath, { newTab: true })
+}
+
+function consumeLegacyModelHash(): void {
+  if (typeof window === 'undefined') return
+  const decoded = decodeLegacyModelHash(window.location.hash)
+  if (!decoded) return
+  // Strip the legacy hash without losing `?ui=next` or library query state.
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`)
+  if (detailPath.value !== decoded) pushDetail(decoded, 'replace')
+}
+
+// ---------------------------------------------------------------------------
+// Right-click card menu
+// ---------------------------------------------------------------------------
+const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
+const cardMenuModel = computed(() =>
+  cardMenu.value ? modelByPath.value.get(cardMenu.value.filePath) || null : null,
+)
+const cardMenuFavorite = computed(() => {
+  const model = cardMenuModel.value
+  if (!model) return false
+  return favoriteOverrides[model.file_path] ?? Boolean(model.favorite)
+})
+
+function closeCardMenu(): void {
+  cardMenu.value = null
+}
+
+function onGridContextMenu(event: MouseEvent): void {
+  if (selection.bulkMode) return
+  const target = event.target as HTMLElement | null
+  const card = target?.closest<HTMLElement>('[data-file-path]')
+  const filePath = card?.dataset.filePath
+  if (!filePath || !modelByPath.value.has(filePath)) return
+  event.preventDefault()
+  cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
+}
+
+async function copyWithToast(value: string, message: string): Promise<void> {
+  try {
+    await copyText(value)
+    toast.success(message)
+  } catch {
+    toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+  }
+}
+
+function onCardMenuSelect(id: CardMenuActionId): void {
+  const model = cardMenuModel.value
+  closeCardMenu()
+  if (!model) return
+  switch (id) {
+    case 'open-details':
+      openDetail(model)
+      break
+    case 'copy-syntax':
+      void onCopySyntax(model)
+      break
+    case 'toggle-favorite':
+      onToggleFavorite(model)
+      break
+    case 'open-source':
+      onOpenSource(model)
+      break
+    case 'copy-path':
+      void copyWithToast(model.file_path, t('webui.detail.pathCopied', {}, 'File path copied to clipboard.'))
+      break
+    case 'copy-filename':
+      void copyWithToast(model.file_name, t('webui.detail.fileNameCopied', {}, 'File name copied to clipboard.'))
+      break
+    case 'copy-hash':
+      if (model.sha256) {
+        void copyWithToast(model.sha256, t('webui.detail.hashCopied', {}, 'SHA256 hash copied to clipboard.'))
+      }
+      break
+    case 'edit-classic':
+      onEdit(model)
+      break
+    case 'open-classic':
+      openLegacy('/loras', { newTab: true })
+      break
+  }
+}
 
 const filterChips = computed(() => {
   const chips: { key: string; label: string; clear: () => void }[] = []
@@ -164,13 +334,20 @@ onMounted(() => {
   )
   if (sentinelEl.value) observer.observe(sentinelEl.value)
   window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('hashchange', consumeLegacyModelHash)
+  consumeLegacyModelHash()
 })
 
 onBeforeUnmount(() => {
   observer?.disconnect()
   observer = null
   window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('hashchange', consumeLegacyModelHash)
   if (searchTimer) clearTimeout(searchTimer)
+})
+
+watch(detailPath, () => {
+  closeCardMenu()
 })
 
 watch(sentinelEl, (element, previous) => {
@@ -227,25 +404,6 @@ function refresh(fullRebuild = false): void {
 // ---------------------------------------------------------------------------
 // Card actions
 // ---------------------------------------------------------------------------
-async function copyText(value: string): Promise<void> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value)
-    } else {
-      const area = document.createElement('textarea')
-      area.value = value
-      area.style.position = 'fixed'
-      area.style.opacity = '0'
-      document.body.appendChild(area)
-      area.select()
-      document.execCommand('copy')
-      area.remove()
-    }
-  } catch {
-    throw new Error('Clipboard unavailable')
-  }
-}
-
 async function onCopySyntax(model: LoraModel): Promise<void> {
   try {
     await copyText(buildLoraSyntax(model, ui.settings))
@@ -265,8 +423,8 @@ function onOpenSource(model: LoraModel): void {
 }
 
 function onEdit(model: LoraModel): void {
-  // Full detail is still a classic-UI surface; the bridge keeps the preview
-  // cookie and opens the legacy info sheet in a separate tab.
+  // Metadata editing stays on the classic info sheet for now; the bridge keeps
+  // the preview cookie and opens it in a separate tab.
   openLegacyDetail(model.file_path, { newTab: true })
 }
 
@@ -279,7 +437,7 @@ function onActivate(model: LoraModel, modifiers?: { shiftKey?: boolean }): void 
     )
     return
   }
-  openLegacyDetail(model.file_path, { newTab: true })
+  openDetail(model)
 }
 
 // ---------------------------------------------------------------------------
@@ -311,6 +469,14 @@ const favoriteMutation = useMutation({
     pendingFavorites.delete(model.file_path)
   },
 })
+
+function setFavorite(filePath: string, next: boolean): void {
+  if (pendingFavorites.has(filePath)) return
+  const model =
+    modelByPath.value.get(filePath) ||
+    ({ file_path: filePath, model_name: '', file_name: '', favorite: favoriteOverrides[filePath] ?? false } as LoraModel)
+  favoriteMutation.mutate({ model, next })
+}
 
 function onToggleFavorite(model: LoraModel): void {
   if (pendingFavorites.has(model.file_path)) return
@@ -491,6 +657,8 @@ function exitBulk(): void {
 }
 
 function onGlobalKeydown(event: KeyboardEvent): void {
+  // The focus sheet and the right-click menu own keyboard handling while open.
+  if (detailPath.value || cardMenu.value) return
   if (event.defaultPrevented || isTypingTarget(event.target) || hasOpenOverlay(event.target)) return
 
   const key = event.key.toLowerCase()
@@ -992,7 +1160,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid">
+          <section class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -1052,6 +1220,33 @@ function clearFilters(): void {
       @favorite="onBulkFavorite"
       @more="onBulkMore"
       @exit="exitBulk"
+    />
+
+    <ModelContextMenu
+      :open="Boolean(cardMenu)"
+      :x="cardMenu?.x ?? 0"
+      :y="cardMenu?.y ?? 0"
+      :model="cardMenuModel"
+      :favorite="cardMenuFavorite"
+      @select="onCardMenuSelect"
+      @close="closeCardMenu"
+    />
+
+    <ModelDetailSheet
+      :open="Boolean(detailPath)"
+      :file-path="detailPath"
+      :initial-model="detailModel"
+      :favorite="detailFavoriteProp"
+      :favorite-pending="detailFavoritePending"
+      :settings="ui.settings"
+      :has-prev="detailHasPrev"
+      :has-next="detailHasNext"
+      @close="closeDetail"
+      @toggle-favorite="onDetailToggleFavorite"
+      @edit-classic="onDetailEditClassic"
+      @open-classic="onDetailOpenClassic"
+      @prev="onDetailPrev"
+      @next="onDetailNext"
     />
   </div>
 </template>

@@ -2,20 +2,6 @@
 
 export type LoraSubtype = 'lora' | 'locon' | 'dora' | (string & {})
 
-export interface CivitaiCreator {
-  username?: string
-  [key: string]: unknown
-}
-
-export interface CivitaiInfo {
-  id?: number
-  modelId?: number
-  model_id?: number
-  name?: string
-  creator?: CivitaiCreator
-  [key: string]: unknown
-}
-
 export interface LoraModel {
   model_name: string
   file_name: string
@@ -186,4 +172,111 @@ export interface LoraListParams {
   search_tags?: boolean
   search_creator?: boolean
   search_trigger_words?: boolean
+}
+
+export interface CivitaiImage {
+  url: string
+  nsfwLevel?: number
+  width?: number
+  height?: number
+  type?: string
+  hash?: string
+  meta?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+export interface CivitaiCreator {
+  username?: string
+  image?: string
+  [key: string]: unknown
+}
+
+export interface CivitaiInfo {
+  id?: number
+  modelId?: number
+  model_id?: number
+  name?: string
+  baseModel?: string
+  description?: string
+  trainedWords?: string[]
+  images?: CivitaiImage[]
+  creator?: CivitaiCreator
+  createdAt?: string
+  updatedAt?: string
+  publishedAt?: string
+  model?: {
+    name?: string
+    type?: string
+    description?: string
+    tags?: string[]
+    [key: string]: unknown
+  }
+  [key: string]: unknown
+}
+
+export interface LoraDetailMetadata {
+  model_name?: string
+  file_name?: string
+  file_path?: string
+  folder?: string
+  base_model?: string | null
+  tags?: string[]
+  sha256?: string
+  hash_status?: string
+  preview_url?: string | null
+  preview_nsfw_level?: number | null
+  favorite?: boolean
+  update_available?: boolean
+  notes?: string
+  usage_tips?: string | Record<string, unknown>
+  size?: number
+  modified?: number
+  sub_type?: LoraSubtype | null
+  quantization?: string
+  source_platform?: string
+  source_url?: string
+  source_model_id?: string
+  source_version_id?: string
+  hf_url?: string
+  autov3?: string
+  exclude?: boolean
+  skip_metadata_refresh?: boolean
+  description?: string
+  modelDescription?: string
+  license_flags?: number
+  civitai?: CivitaiInfo | null
+  [key: string]: unknown
+}
+
+export interface LoraDetailsResponse {
+  success: boolean
+  metadata: LoraDetailMetadata
+  use_new_license_icons?: boolean
+}
+
+export interface LoraMetadataResponse {
+  success: boolean
+  metadata: Record<string, unknown> | null
+  partial?: boolean
+  offline?: boolean
+}
+
+export interface CivitaiVersion {
+  id: number
+  modelId?: number
+  name?: string
+  baseModel?: string
+  createdAt?: string
+  publishedAt?: string
+  updatedAt?: string
+  description?: string
+  trainedWords?: string[]
+  nsfwLevel?: number
+  stats?: {
+    downloadCount?: number
+    thumbsUpCount?: number
+    [key: string]: unknown
+  }
+  files?: Array<Record<string, unknown>>
+  [key: string]: unknown
 }
