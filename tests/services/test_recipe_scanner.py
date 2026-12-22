@@ -5656,3 +5656,110 @@ def test_sync_init_reports_error_broadcast(
     assert messages[0]["status"] == "started"
     assert messages[-1]["status"] == "error"
     assert messages[-1]["error"] == "boom"
+
+
+async def test_enrich_checkpoint_entry_backfills_missing_sub_type(tmp_path: Path):
+    resolver_paths: list[str] = []
+
+    def _resolve_sub_type(file_path):
+        resolver_paths.append(file_path)
+        return "diffusion_model" if "/unet/" in file_path else "checkpoint"
+
+    fake_cp_scanner = SimpleNamespace(
+        has_hash=lambda _h: True,
+        get_path_by_hash=lambda _h: "/models/unet/krea.safetensors",
+        get_preview_url_by_hash=lambda _h: "",
+        resolve_sub_type_for_path=_resolve_sub_type,
+        _cache=SimpleNamespace(version_index={}),
+    )
+    scanner, _, _ = _make_rematch_scanner([], [], tmp_path)
+    scanner._checkpoint_scanner = fake_cp_scanner  # pyright: ignore[reportAttributeAccessIssue]
+
+    legacy_entry = scanner._enrich_checkpoint_entry({"hash": "abc", "name": "krea"})
+    assert legacy_entry["sub_type"] == "diffusion_model"
+
+    explicit_entry = scanner._enrich_checkpoint_entry(
+        {"hash": "abc", "name": "krea", "sub_type": "checkpoint"}
+    )
+    assert explicit_entry["sub_type"] == "checkpoint"
+    assert len(resolver_paths) == 1
+
+
+async def test_enrich_checkpoint_entry_skips_sub_type_when_not_in_library(tmp_path: Path):
+    fake_cp_scanner = SimpleNamespace(
+        has_hash=lambda _h: False,
+        get_path_by_hash=lambda _h: None,
+        get_preview_url_by_hash=lambda _h: "",
+        resolve_sub_type_for_path=lambda _p: "diffusion_model",
+        _cache=SimpleNamespace(version_index={}),
+    )
+    scanner, _, _ = _make_rematch_scanner([], [], tmp_path)
+    scanner._checkpoint_scanner = fake_cp_scanner  # pyright: ignore[reportAttributeAccessIssue]
+
+    enriched = scanner._enrich_checkpoint_entry({"hash": "missing"})
+    assert enriched["inLibrary"] is False
+    assert "sub_type" not in enriched
+
+
+async def test_enrich_checkpoint_entry_version_fallback_sub_type(tmp_path: Path):
+    version_item = {
+        "file_path": "/models/unet/krea.safetensors",
+        "sub_type": "diffusion_model",
+        "sha256": "abc",
+    }
+    fake_cp_scanner = SimpleNamespace(
+        has_hash=lambda _h: False,
+        get_path_by_hash=lambda _h: None,
+        get_preview_url_by_hash=lambda _h: "",
+        resolve_sub_type_for_path=lambda _p: None,
+        _cache=SimpleNamespace(version_index={99: version_item}),
+    )
+    scanner, _, _ = _make_rematch_scanner([], [], tmp_path)
+    scanner._checkpoint_scanner = fake_cp_scanner  # pyright: ignore[reportAttributeAccessIssue]
+
+    enriched = scanner._enrich_checkpoint_entry({"modelVersionId": 99})
+    assert enriched["sub_type"] == "diffusion_model"
+
+
+async def test_write_rematch_checkpoint_entry_refreshes_sub_type(tmp_path: Path):
+    scanner, _, _ = _make_rematch_scanner([], [], tmp_path)
+    original_entry = {
+        "hash": "oldhash",
+        "file_name": "old.safetensors",
+        "sub_type": "checkpoint",
+        "modelVersionId": 1,
+    }
+    entry = dict(original_entry)
+    item = _civitai_checkpoint_item(
+        sha256="d" * 64,
+        version_id=333,
+        name="krea-v1",
+        model_name="Krea 2",
+        file_name="krea.safetensors",
+    )
+    item["sub_type"] = "diffusion_model"
+
+    scanner._write_rematch_checkpoint_entry(entry, item)
+
+    assert entry["sub_type"] == "diffusion_model"
+    assert entry["reconnectSnapshot"] == original_entry
+
+    sparse_entry = {"hash": "oldhash", "file_name": "old.safetensors"}
+    scanner._write_rematch_checkpoint_entry(sparse_entry, item)
+    assert sparse_entry["sub_type"] == "diffusion_model"
+    assert "sub_type" not in sparse_entry["reconnectSnapshot"]
+
+
+def test_populate_checkpoint_from_local_copies_sub_type():
+    from py.recipes.base import RecipeMetadataParser
+
+    checkpoint = {"name": "krea", "type": "checkpoint"}
+    RecipeMetadataParser.populate_checkpoint_from_local(
+        checkpoint,
+        {
+            "file_path": "/models/unet/krea.safetensors",
+            "file_name": "krea",
+            "sub_type": "diffusion_model",
+        },
+    )
+    assert checkpoint["sub_type"] == "diffusion_model"

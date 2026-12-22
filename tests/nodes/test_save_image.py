@@ -608,7 +608,17 @@ def test_save_image_as_recipe_writes_recipe_without_async_scanner_calls(
                     }
                 ]
             )
-            self._checkpoint_scanner = _ModelScanner([])
+            self._checkpoint_scanner = _ModelScanner(
+                [
+                    {
+                        "file_name": "model",
+                        "sub_type": "diffusion_model",
+                        "sha256": "DEF456",
+                        "base_model": "Flux.1 D",
+                        "file_path": "/models/unet/model.safetensors",
+                    }
+                ]
+            )
             self.fts_updates = []
 
         def _update_folder_metadata(self, cache):
@@ -647,6 +657,8 @@ def test_save_image_as_recipe_writes_recipe_without_async_scanner_calls(
     assert recipe["loras"][0]["hash"] == "abc123"
     assert recipe["loras"][0]["modelVersionId"] == 456
     assert recipe["gen_params"] == {"prompt": "prompt text", "seed": 123}
+    assert recipe["checkpoint"]["type"] == "checkpoint"
+    assert recipe["checkpoint"]["sub_type"] == "diffusion_model"
     assert scanner._json_path_map[recipe["id"]] == os.path.normpath(str(recipe_files[0]))
     assert scanner.fts_updates == [(recipe["id"], "add")]
 
@@ -890,3 +902,30 @@ def test_recipe_builder_excludes_lbw():
     assert matches == [("demo", 0.8)]
     assert loras[0]["strength"] == 0.8
     assert "lbw" not in loras[0]
+
+
+def test_build_recipe_checkpoint_sub_type_fallbacks():
+    from types import SimpleNamespace
+
+    scanner = SimpleNamespace(_checkpoint_scanner=None)
+
+    for cached_sub_type, expected in (
+        ("diffusion_model", "diffusion_model"),
+        ("checkpoint", "checkpoint"),
+        (None, "checkpoint"),
+    ):
+        model = {
+            "file_name": "krea2",
+            "sha256": "ABC",
+            "file_path": "/models/krea2.safetensors",
+        }
+        if cached_sub_type is not None:
+            model["sub_type"] = cached_sub_type
+        node_lookup = SimpleNamespace(
+            _get_cached_model_by_name=lambda _s, _n, m=model: m
+        )
+        entry = SaveImageLM._build_recipe_checkpoint(
+            node_lookup, scanner, "krea2.safetensors"
+        )
+        assert entry["type"] == "checkpoint"
+        assert entry["sub_type"] == expected

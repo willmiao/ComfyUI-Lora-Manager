@@ -95,6 +95,9 @@ class RecipeMetadataParser(ABC):
         checkpoint['baseModel'] = local_checkpoint.get('base_model') or ''
         checkpoint['existsLocally'] = True
         checkpoint['isDeleted'] = False
+        sub_type = local_checkpoint.get('sub_type')
+        if sub_type in VALID_CHECKPOINT_SUB_TYPES:
+            checkpoint['sub_type'] = sub_type
 
         preview_url = local_checkpoint.get('preview_url')
         if preview_url:

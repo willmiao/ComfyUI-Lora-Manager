@@ -1480,7 +1480,9 @@ class RecipeScanner:
         name/version/id/type/baseModel/file_name/hash; widget-style entries
         additionally carry modelName/modelVersionName. Keys are only updated
         when they already exist on the entry (or written fresh for the
-        identifier key when neither identifier form exists).
+        identifier key when neither identifier form exists). ``sub_type`` is
+        refreshed whenever the matched item carries a valid value so loader
+        selection follows the newly matched model.
         """
         # Snapshot the pre-rematch state so the association can be restored
         # later (undo), mirroring the manual reconnect flow. Never nest
@@ -1500,6 +1502,10 @@ class RecipeScanner:
 
         if item.get("file_name"):
             entry["file_name"] = item["file_name"]
+
+        item_sub_type = item.get("sub_type")
+        if item_sub_type in VALID_CHECKPOINT_SUB_TYPES:
+            entry["sub_type"] = item_sub_type
 
         civitai = item.get("civitai")
         civ_name = civitai.get("name") if isinstance(civitai, dict) else None
@@ -3400,6 +3406,27 @@ class RecipeScanner:
             else:
                 checkpoint.setdefault("inLibrary", False)
 
+            if (
+                not checkpoint.get("sub_type")
+                and checkpoint.get("inLibrary")
+                and checkpoint.get("localPath")
+            ):
+                resolver = getattr(
+                    self._checkpoint_scanner, "resolve_sub_type_for_path", None
+                )
+                resolved_sub_type = (
+                    resolver(checkpoint["localPath"]) if callable(resolver) else None
+                )
+                if (
+                    resolved_sub_type not in VALID_CHECKPOINT_SUB_TYPES
+                    and version_entry
+                ):
+                    candidate = version_entry.get("sub_type")
+                    if candidate in VALID_CHECKPOINT_SUB_TYPES:
+                        resolved_sub_type = candidate
+                if resolved_sub_type in VALID_CHECKPOINT_SUB_TYPES:
+                    checkpoint["sub_type"] = resolved_sub_type
+
             if checkpoint.get("preview_url"):
                 checkpoint["preview_url"] = self._normalize_preview_url(
                     checkpoint["preview_url"]
@@ -4340,8 +4367,8 @@ class RecipeScanner:
         then the matched local checkpoint is written back following the same
         pinned key set as ``_write_rematch_checkpoint_entry``. ``file_name``
         keeps the user-entered ``target_name`` (the same convention as the
-        LoRA reconnect), while hash/name/version/baseModel/identifier are
-        refreshed from the local item. The fingerprint is untouched — it is
+        LoRA reconnect), while hash/name/version/baseModel/identifier/sub_type
+        are refreshed from the local item. The fingerprint is untouched — it is
         computed over LoRAs only.
 
         Returns:
@@ -4384,7 +4411,7 @@ class RecipeScanner:
 
                 self._write_rematch_checkpoint_entry(checkpoint, target_checkpoint)
 
-                # The write-back only refreshes keys the entry already has;
+                # The write-back only refreshes existing keys (plus sub_type);
                 # a manual reconnect must also backfill the display keys so a
                 # sparse parser-style entry renders properly after the swap.
                 if not checkpoint.get("name") and target_checkpoint.get("model_name"):
