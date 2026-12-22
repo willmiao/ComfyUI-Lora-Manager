@@ -746,3 +746,47 @@ export async function fetchLoraModelTypes(
   })
   return Array.isArray(data?.model_types) ? data.model_types.filter((t) => t && typeof t.type === 'string') : []
 }
+
+export async function renameModelFile(
+  filePath: string,
+  newFileNameStem: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; new_file_path?: string; new_preview_path?: string; error?: string }> {
+  const data = await client.post<{ success?: boolean; new_file_path?: string; new_preview_path?: string; error?: string }>(
+    '/api/lm/loras/rename',
+    { body: { file_path: filePath, new_file_name: newFileNameStem } },
+  )
+  assertOk(data, 'Could not rename model file')
+  if (!data.new_file_path) throw new Error('Rename response did not include new_file_path')
+  return data
+}
+
+export async function relinkModelCivitai(
+  filePath: string,
+  input: { modelId: number; modelVersionId?: number | null; source?: 'civarchive' },
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  const body: Record<string, unknown> = {
+    file_path: filePath,
+    model_id: input.modelId,
+    model_version_id: input.modelVersionId ?? null,
+  }
+  if (input.source === 'civarchive') body.source = 'civarchive'
+  return assertOk(
+    await client.post<Record<string, unknown>>('/api/lm/loras/relink-civitai', { body }),
+    'Could not relink model to CivitAI',
+  )
+}
+
+export async function setModelSourceUrl(
+  filePath: string,
+  sourceUrl: string,
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return assertOk(
+    await client.post<Record<string, unknown>>('/api/lm/set-hf-url', {
+      body: { file_path: filePath, source_url: sourceUrl },
+    }),
+    'Could not link model source URL',
+  )
+}

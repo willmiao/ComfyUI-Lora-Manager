@@ -35,9 +35,14 @@ import {
 } from 'reka-ui'
 import {
   deleteExampleImage,
+  fetchBaseModels,
   fetchCivitaiVersions,
   fetchExampleImageFiles,
   fetchLoraDetails,
+  relinkModelCivitai,
+  renameModelFile,
+  saveModelMetadata,
+  setModelSourceUrl,
   fetchMediaBlob,
   replacePreview,
   setExampleNsfwLevel,
@@ -75,6 +80,21 @@ import { openLegacy } from '@/runtime/bridge'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
+import { useUiStore } from '@/stores/ui'
+import EditMetadataDrawer from './components/EditMetadataDrawer.vue'
+import LinkSourceDialog from './components/LinkSourceDialog.vue'
+import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
+import { editorStateFromDetail } from './editMetadata'
+import type { LinkInputResult } from './linkSource'
+import {
+  addNodeClassExclusion,
+  fetchWorkflowRegistry,
+  resolveImageSendTargetKeys,
+  sendImageToWorkflow,
+  type ImageSourceInput,
+  type LoraTargetNode,
+  type NodeReference,
+} from '@/api/workflow'
 
 /**
  * LoRA Model Detail focus sheet (Studio Console).
@@ -140,9 +160,11 @@ const emit = defineEmits<{
   'open-classic': [filePath: string]
   prev: []
   next: []
+  'path-changed': [newFilePath: string]
 }>()
 
 const toast = useToastStore()
+const ui = useUiStore()
 const queryClient = useQueryClient()
 
 /* ---------------------------------------------------------------------------
@@ -682,7 +704,14 @@ const showcasePositionLabel = computed(
 const activeGridKey = computed(() => activeExample.value?.key ?? effectivePreviewSourceKey.value)
 const previewBusy = computed(() => Boolean(previewBusyKey.value))
 const childOverlayOpen = computed(
-  () => importOpen.value || exampleMenu.open || Boolean(deleteTarget.value) || lightboxOpen.value,
+  () =>
+    importOpen.value ||
+    exampleMenu.open ||
+    Boolean(deleteTarget.value) ||
+    lightboxOpen.value ||
+    editDrawerOpen.value ||
+    linkDialog.open ||
+    imageSendSelector.open,
 )
 
 function pad2(value: number): string {
@@ -1418,6 +1447,276 @@ function onToggleFavorite(): void {
   emit('toggle-favorite', targetFilePath.value, !effectiveFavorite.value)
 }
 
+/* ---------------------------------------------------------------------------
+ * S4: Native Edit Metadata drawer, rename, link dialogs and Lightbox image send
+ * ------------------------------------------------------------------------- */
+const editDrawerOpen = ref(false)
+const editBusy = ref(false)
+const renameBusy = ref(false)
+const editServerError = ref('')
+const baseModelSuggestions = ref<string[]>([])
+const editDrawerInitial = computed(() => (detail.value ? editorStateFromDetail(detail.value) : null))
+
+function openEditMetadataDrawer(): void {
+  if (!targetFilePath.value) return
+  closeMenu()
+  editServerError.value = ''
+  editDrawerOpen.value = true
+  if (!baseModelSuggestions.value.length) {
+    void fetchBaseModels()
+      .then((list) => { baseModelSuggestions.value = list.map((item) => item.name) })
+      .catch(() => {})
+  }
+}
+
+async function refreshAfterMetadataChange(filePath: string): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['lora', 'detail', filePath] }),
+    queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
+  ])
+}
+
+async function onEditDrawerSave(patch: Record<string, unknown>): Promise<void> {
+  const fp = targetFilePath.value
+  if (!fp || editBusy.value) return
+  editBusy.value = true
+  editServerError.value = ''
+  try {
+    await saveModelMetadata(fp, patch)
+    await refreshAfterMetadataChange(fp)
+    editDrawerOpen.value = false
+    toast.success(t('webui.metadata.saved', {}, 'Metadata saved'))
+  } catch (error) {
+    editServerError.value = (error as Error)?.message || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
+  } finally {
+    editBusy.value = false
+  }
+}
+
+async function onEditDrawerRename(stem: string): Promise<void> {
+  const fp = targetFilePath.value
+  if (!fp || renameBusy.value) return
+  renameBusy.value = true
+  editServerError.value = ''
+  try {
+    const res = await renameModelFile(fp, stem)
+    const nextPath = String(res.new_file_path || '')
+    editDrawerOpen.value = false
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    if (nextPath) {
+      emit('path-changed', nextPath)
+    }
+    toast.success(t('webui.metadata.renamed', {}, 'Model file renamed'))
+  } catch (error) {
+    editServerError.value = (error as Error)?.message || t('webui.metadata.renameFailed', {}, 'Could not rename model file')
+  } finally {
+    renameBusy.value = false
+  }
+}
+
+const linkDialog = reactive({ open: false, mode: 'civitai' as 'civitai' | 'source', busy: false, error: '' })
+
+function openLinkDialog(kind: 'civitai' | 'source'): void {
+  linkDialog.mode = kind
+  linkDialog.error = ''
+  linkDialog.busy = false
+  linkDialog.open = true
+}
+
+async function onLinkDialogSubmit(result: LinkInputResult): Promise<void> {
+  if (!result.ok || linkDialog.busy) return
+  const fp = targetFilePath.value
+  if (!fp) return
+  linkDialog.busy = true
+  linkDialog.error = ''
+  try {
+    if (result.kind === 'civitai') {
+      await relinkModelCivitai(fp, {
+        modelId: result.modelId,
+        modelVersionId: result.modelVersionId,
+        source: result.source,
+      })
+      toast.success(t('webui.metadata.relinked', {}, 'Model relinked to CivitAI'))
+    } else {
+      await setModelSourceUrl(fp, result.sourceUrl)
+      toast.success(t('webui.metadata.sourceLinked', {}, 'Model source URL linked'))
+    }
+    linkDialog.open = false
+    await refreshAfterMetadataChange(fp)
+  } catch (error) {
+    linkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {}, 'Could not link model source')
+  } finally {
+    linkDialog.busy = false
+  }
+}
+
+/* Lightbox Send image (image-capable workflow nodes; marked precedence). */
+const imageSendBusy = ref(false)
+const imageSendSelector = reactive({
+  open: false,
+  x: 0,
+  y: 0,
+  keys: [] as string[],
+  source: null as ImageSourceInput | null,
+})
+const imageRegistryNodes = ref<Record<string, import('@/api/workflow').WorkflowNode>>({})
+
+const imageSelectorNodes = computed<LoraTargetNode[]>(() =>
+  imageSendSelector.keys
+    .map((key) => {
+      const node = imageRegistryNodes.value[key]
+      if (!node) return null
+      const id = node.id !== undefined && node.id !== null ? node.id : key
+      const graphId = typeof node.graph_id === 'string' && node.graph_id ? node.graph_id : null
+      return {
+        key,
+        ref: { node_id: id, graph_id: graphId } as NodeReference,
+        id,
+        title: node.title || node.comfy_class || String(id),
+        graphName: node.graph_name || '',
+        comfyClass: node.comfy_class || node.type || '',
+        bgcolor: node.bgcolor || '',
+        graph_id: graphId,
+      } as LoraTargetNode
+    })
+    .filter((node): node is LoraTargetNode => Boolean(node)),
+)
+
+function absoluteMediaUrl(url: string): string {
+  const resolved = runtime.mediaUrl(url || '')
+  try {
+    return new URL(resolved, window.location.origin).href
+  } catch {
+    return resolved
+  }
+}
+
+function imageSourceForKey(key: string): ImageSourceInput | null {
+  const item = showcaseItems.value.find((entry) => entry.key === key)
+  if (!item) return null
+  if (item.kind === 'preview') {
+    const rawPreview = String(rawDetails.value?.preview_url || '')
+    if (rawPreview && rawPreview.startsWith('/') && !rawPreview.startsWith('/example_images_static') && !rawPreview.startsWith('/api/')) {
+      return { path: rawPreview }
+    }
+    const url = detail.value?.previewUrl || previewSrc.value || ''
+    return url ? { url: absoluteMediaUrl(url) } : null
+  }
+  const ex = item.example
+  if (!ex || ex.isVideo) return null
+  if (ex.localUrl) return { url: absoluteMediaUrl(ex.localUrl) }
+  const url = ex.remoteUrl || ex.url
+  return url ? { url: absoluteMediaUrl(url) } : null
+}
+
+async function performImageSend(source: ImageSourceInput, nodeIds: NodeReference[]): Promise<boolean> {
+  imageSendBusy.value = true
+  try {
+    await sendImageToWorkflow(source, nodeIds)
+    toast.success(t('uiHelpers.workflow.imageSent', {}, 'Image sent to workflow'))
+    return true
+  } catch (error) {
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.imageSendFailed', { message: '' }, 'Failed to send image to workflow'))
+    return false
+  } finally {
+    imageSendBusy.value = false
+  }
+}
+
+async function onLightboxSendImage(key: string): Promise<void> {
+  if (props.settings.standalone_mode || ui.settings.standalone_mode) {
+    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    return
+  }
+  if (imageSendBusy.value) return
+  const source = imageSourceForKey(key)
+  if (!source) {
+    toast.warning(t('uiHelpers.workflow.imageSourceMissing', {}, 'No image source provided'))
+    return
+  }
+  try {
+    const nodesMap = await fetchWorkflowRegistry()
+    const resolved = resolveImageSendTargetKeys(nodesMap)
+    if (resolved.error || !resolved.keys.length) {
+      toast.warning(resolved.error || t('uiHelpers.workflow.noImageTargets', {}, 'No compatible image targets in the workflow'))
+      return
+    }
+    imageRegistryNodes.value = nodesMap || {}
+    if (resolved.keys.length === 1) {
+      const nodes = imageSelectorNodesFromKeys(resolved.keys)
+      const refs = nodes.map((n) => n.ref)
+      await performImageSend(source, refs)
+      return
+    }
+    imageSendSelector.source = source
+    imageSendSelector.keys = [...resolved.keys]
+    imageSendSelector.x = Math.max(8, Math.floor(window.innerWidth / 2 - 160))
+    imageSendSelector.y = 88
+    imageSendSelector.open = true
+  } catch (error) {
+    const msg = (error as Error)?.message || ''
+    if (msg.includes('Standalone Mode Active')) {
+      toast.warning(t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'))
+    } else {
+      toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
+    }
+  }
+}
+
+function imageSelectorNodesFromKeys(keys: string[]): LoraTargetNode[] {
+  return keys
+    .map((key) => {
+      const node = imageRegistryNodes.value[key]
+      if (!node) return null
+      const id = node.id !== undefined && node.id !== null ? node.id : key
+      const graphId = typeof node.graph_id === 'string' && node.graph_id ? node.graph_id : null
+      return {
+        key,
+        ref: { node_id: id, graph_id: graphId },
+        id,
+        title: node.title || node.comfy_class || String(id),
+        graphName: node.graph_name || '',
+        comfyClass: node.comfy_class || node.type || '',
+        bgcolor: node.bgcolor || '',
+        graph_id: graphId,
+      }
+    })
+    .filter((node): node is LoraTargetNode => Boolean(node))
+}
+
+async function onImageNodeSelect(keys: string[]): Promise<void> {
+  const source = imageSendSelector.source
+  const refs = imageSelectorNodesFromKeys(keys).map((n) => n.ref)
+  imageSendSelector.open = false
+  imageSendSelector.source = null
+  if (!source || !refs.length) return
+  await performImageSend(source, refs)
+}
+
+async function onImageNodeExclude(comfyClass: string): Promise<void> {
+  try {
+    const updated = await addNodeClassExclusion(comfyClass, ui.settings)
+    ui.settings.send_to_workflow_exclusions = updated
+    imageSendSelector.keys = imageSendSelector.keys.filter((key) => {
+      const node = imageRegistryNodes.value[key]
+      return (node?.comfy_class || node?.type || '') !== comfyClass
+    })
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    if (!imageSendSelector.keys.length) imageSendSelector.open = false
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not save node exclusion')
+  }
+}
+
+watch(
+  () => props.filePath,
+  () => {
+    editDrawerOpen.value = false
+    linkDialog.open = false
+    imageSendSelector.open = false
+  },
+)
+
 function onEditClassic(): void {
   if (!targetFilePath.value) return
   emit('edit-classic', targetFilePath.value)
@@ -1612,10 +1911,32 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     ) {
       return
     }
-    if (!stageHasPrev.value && !stageHasNext.value) return
+    const targetEl = target as HTMLElement | null
+    const inStage = Boolean(
+      targetEl &&
+        (targetEl.closest?.('[data-testid="detail-hero"], [data-testid="detail-showcase-thumbs"]') ||
+          (stageEl.value && document.activeElement && stageEl.value.contains(document.activeElement))),
+    )
+    if (inStage) {
+      // D3: focus on stage/filmstrip -> media prev/next.
+      if (!stageHasPrev.value && !stageHasNext.value) return
+      event.preventDefault()
+      event.stopPropagation()
+      stepShowcase(event.key === 'ArrowLeft' ? -1 : 1)
+      return
+    }
+    // D3: focus outside stage -> previous/next model in library list.
+    if (event.key === 'ArrowLeft') {
+      if (!props.hasPrev) return
+      event.preventDefault()
+      event.stopPropagation()
+      emit('prev')
+      return
+    }
+    if (!props.hasNext) return
     event.preventDefault()
     event.stopPropagation()
-    stepShowcase(event.key === 'ArrowLeft' ? -1 : 1)
+    emit('next')
     return
   }
   if (event.key !== 'Escape') return
@@ -2615,7 +2936,7 @@ function onMenuOpenClassic(): void {
                   :title="t('webui.detail.editInClassic', {}, 'Edit metadata')"
                   :disabled="!targetFilePath"
                   data-testid="detail-edit"
-                  @click="onEditClassic"
+                  @click="openEditMetadataDrawer"
                 >
                   <Pencil :size="15" :stroke-width="1.6" aria-hidden="true" />
                 </button>
@@ -3389,6 +3710,19 @@ function onMenuOpenClassic(): void {
               </div>
             </template>
           </div>
+          <EditMetadataDrawer
+            v-if="open && detail"
+            :open="editDrawerOpen"
+            :busy="editBusy"
+            :rename-busy="renameBusy"
+            :server-error="editServerError"
+            :initial="editDrawerInitial"
+            :base-models="baseModelSuggestions"
+            @save="onEditDrawerSave"
+            @rename="onEditDrawerRename"
+            @close="editDrawerOpen = false"
+            @open-link="openLinkDialog"
+          />
         </section>
       </DialogContent>
     </DialogPortal>
@@ -3430,9 +3764,33 @@ function onMenuOpenClassic(): void {
     :open="lightboxOpen"
     :items="lightboxItems"
     :active-key="lightboxKey"
+    :can-send-to-workflow="!props.settings.standalone_mode && !ui.settings.standalone_mode && !imageSendBusy"
     @close="lightboxOpen = false"
     @select="onLightboxSelect"
     @reveal="revealByKey"
+    @send-image="onLightboxSendImage"
+  />
+  <LinkSourceDialog
+    :open="linkDialog.open"
+    :mode="linkDialog.mode"
+    :busy="linkDialog.busy"
+    :server-error="linkDialog.error"
+    :model-name="detail?.modelName || ''"
+    @submit="onLinkDialogSubmit"
+    @close="linkDialog.open = false"
+  />
+  <NodeSelectorPopover
+    :open="imageSendSelector.open"
+    :x="imageSendSelector.x"
+    :y="imageSendSelector.y"
+    mode="append"
+    action-label="Send image"
+    :elevated="true"
+    :nodes="imageSelectorNodes"
+    :can-send-all="imageSelectorNodes.length > 1"
+    @select="onImageNodeSelect"
+    @exclude-class="onImageNodeExclude"
+    @close="imageSendSelector.open = false"
   />
 </template>
 

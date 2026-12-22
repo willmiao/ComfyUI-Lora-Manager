@@ -10,6 +10,7 @@ import {
   CircleHelp,
   Copy,
   Download,
+  Upload,
   Ellipsis,
   House,
   LoaderCircle,
@@ -46,6 +47,9 @@ import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
 const ModelDetailSheet = defineAsyncComponent(
   () => import('@/features/detail/ModelDetailSheet.vue'),
+)
+const ExampleImportDialog = defineAsyncComponent(
+  () => import('@/features/detail/components/ExampleImportDialog.vue'),
 )
 import FolderPicker from '@/app/FolderPicker.vue'
 import {
@@ -742,6 +746,71 @@ function writePreferenceSafe(key: string, value: string): void {
   writeStorage(key, value)
 }
 
+/* S4 model_card_footer_action: example_images (has-example-images -> folder or choice) vs replace_preview. */
+const footerChoice = reactive<{ open: boolean; model: LoraModel | null; busy: boolean }>({ open: false, model: null, busy: false })
+const footerImportState = reactive<{ open: boolean; model: LoraModel | null }>({ open: false, model: null })
+
+const canDownloadChoice = computed(() => {
+  const m = footerChoice.model as (LoraModel & { images?: unknown[] }) | null
+  if (!m) return false
+  if (Array.isArray(m.images) && m.images.length > 0) return true
+  return Boolean(m.civitai?.modelId || m.civitai?.model_id || m.civitai?.id)
+})
+
+async function onCardFooterAction(model: LoraModel): Promise<void> {
+  if (ui.settings.model_card_footer_action === 'replace_preview') {
+    triggerReplacePreview(model)
+    return
+  }
+  try {
+    const res = await fetch(`/api/lm/has-example-images?model_hash=${encodeURIComponent(model.sha256 || '')}`)
+    const data = (await res.json()) as { has_images?: boolean }
+    if (data.has_images) {
+      await openExampleImagesFolder(model.sha256 || '')
+      return
+    }
+  } catch {
+    // Fall through to example access choice dialog when check fails.
+  }
+  footerChoice.model = model
+  footerChoice.busy = false
+  footerChoice.open = true
+}
+
+async function onFooterDownloadExamples(): Promise<void> {
+  const model = footerChoice.model
+  if (!model || footerChoice.busy) return
+  if (!String(ui.settings.example_images_path || '').trim()) {
+    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    return
+  }
+  footerChoice.busy = true
+  try {
+    await startExampleImagesDownload(model.sha256 ? [model.sha256] : [], false)
+    footerChoice.open = false
+    toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not start example images download')
+  } finally {
+    footerChoice.busy = false
+  }
+}
+
+function onFooterImportExamples(): void {
+  const model = footerChoice.model
+  footerChoice.open = false
+  if (!model) return
+  footerImportState.model = model
+  footerImportState.open = true
+}
+
+function onDetailPathChanged(newFilePath: string): void {
+  if (!newFilePath) return
+  pushDetail(newFilePath, 'replace')
+  void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', newFilePath] })
+  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+}
+
 function onOpenVersions(model: LoraModel): void {
   const info = (model.civitai || {}) as { modelId?: unknown; model_id?: unknown }
   const rawId = info.modelId ?? info.model_id
@@ -1170,7 +1239,9 @@ function isBulkOverlayOpen(): boolean {
       bulkRatingPop.open ||
       quantPop.open ||
       ratingPop.open ||
-      sendSelector.open,
+      sendSelector.open ||
+      footerChoice.open ||
+      footerImportState.open,
   )
 }
 
@@ -2390,6 +2461,7 @@ function clearFilters(): void {
               :eager="index < 10"
               :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
               @open-versions="onOpenVersions"
+              @footer-action="onCardFooterAction"
               @activate="onActivate"
               @toggle-favorite="onToggleFavorite"
               @open-source="onOpenSource"
@@ -2578,6 +2650,64 @@ function clearFilters(): void {
       @close="ratingPop.open = false"
     />
 
+    <Teleport to="body">
+      <div
+        v-if="footerChoice.open"
+        class="fixed inset-0 z-[110] grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]"
+        data-testid="example-access-overlay"
+        @pointerdown.self="footerChoice.open = false"
+      >
+        <div
+          class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
+          role="dialog"
+          aria-modal="true"
+          data-testid="example-access-dialog"
+        >
+          <h2 class="text-base font-semibold">{{ t('modals.exampleAccess.title', {}, 'Example images') }}</h2>
+          <p class="mt-1.5 text-xs text-muted">{{ t('modals.exampleAccess.message', {}, 'Example images have not been downloaded for this model yet. Choose how to add them.') }}</p>
+          <div class="mt-4 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              class="flex flex-col items-start gap-1.5 rounded-xl border border-line-strong bg-surface-2 p-3 text-left transition-colors hover:border-accent-border hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
+              :disabled="footerChoice.busy || !canDownloadChoice"
+              data-testid="example-access-download"
+              @click="onFooterDownloadExamples"
+            >
+              <Download :size="16" class="text-accent" aria-hidden="true" />
+              <span class="text-xs font-semibold">{{ t('modals.exampleAccess.downloadOption.title', {}, 'Download from CivitAI') }}</span>
+            </button>
+            <button
+              type="button"
+              class="flex flex-col items-start gap-1.5 rounded-xl border border-line-strong bg-surface-2 p-3 text-left transition-colors hover:border-accent-border hover:bg-accent-soft"
+              data-testid="example-access-import"
+              @click="onFooterImportExamples"
+            >
+              <Upload :size="16" class="text-accent" aria-hidden="true" />
+              <span class="text-xs font-semibold">{{ t('modals.exampleAccess.importOption.title', {}, 'Import from computer') }}</span>
+            </button>
+          </div>
+          <div class="mt-4 flex justify-end">
+            <button
+              type="button"
+              class="h-8 rounded-lg border border-line px-3 text-xs text-ink-soft hover:bg-hover"
+              data-testid="example-access-cancel"
+              @click="footerChoice.open = false"
+            >{{ t('common.cancel', {}, 'Cancel') }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+    <ExampleImportDialog
+      v-if="footerImportState.open"
+      :open="footerImportState.open"
+      :model-hash="footerImportState.model?.sha256 || null"
+      :model-path="footerImportState.model?.file_path || null"
+      :example-images-path="String(ui.settings.example_images_path || '') || null"
+      @close="footerImportState.open = false"
+      @imported="footerImportState.open = false"
+      @open-settings="openLegacy('/loras', { newTab: false })"
+    />
+
     <ModelDetailSheet
       v-if="Boolean(detailPath)"
       :open="Boolean(detailPath)"
@@ -2594,6 +2724,7 @@ function clearFilters(): void {
       @open-classic="onDetailOpenClassic"
       @prev="onDetailPrev"
       @next="onDetailNext"
+      @path-changed="onDetailPathChanged"
     />
   </div>
 </template>

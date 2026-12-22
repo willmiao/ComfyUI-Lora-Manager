@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Send, X } from '@lucide/vue'
 import { t } from '@/i18n'
 
 interface LightboxItem {
@@ -16,16 +16,21 @@ interface LightboxItem {
   originalHref?: string
 }
 
-const props = defineProps<{
-  open: boolean
-  items: LightboxItem[]
-  activeKey: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    items: LightboxItem[]
+    activeKey: string
+    canSendToWorkflow?: boolean
+  }>(),
+  { canSendToWorkflow: false },
+)
 
 const emit = defineEmits<{
   close: []
   select: [key: string]
   reveal: [key: string]
+  'send-image': [key: string]
 }>()
 
 const closeButton = ref<HTMLButtonElement | null>(null)
@@ -168,6 +173,17 @@ onBeforeUnmount(() => {
           <span class="shrink-0 tabular-nums" data-testid="detail-lightbox-count">{{ positionLabel }}</span>
         </div>
         <div class="flex shrink-0 items-center gap-2">
+          <button
+            v-if="canSendToWorkflow && activeItem && !activeItem.isVideo"
+            type="button"
+            class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 lm-t-micro text-white/85 transition-colors hover:bg-white/10"
+            :title="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
+            data-testid="lightbox-send-image"
+            @click.stop="emit('send-image', activeItem.key)"
+          >
+            <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ t('webui.workflow.sendToWorkflow', {}, 'Send to workflow') }}</span>
+          </button>
           <a
             v-if="activeItem?.originalHref"
             :href="activeItem.originalHref"

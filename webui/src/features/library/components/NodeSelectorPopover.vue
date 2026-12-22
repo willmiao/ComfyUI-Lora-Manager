@@ -21,9 +21,13 @@ const props = withDefaults(
     mode: 'append' | 'replace'
     nodes: NodeSelectorItem[]
     canSendAll?: boolean
+    elevated?: boolean
+    actionLabel?: string
   }>(),
   {
     canSendAll: true,
+    elevated: false,
+    actionLabel: '',
   },
 )
 
@@ -41,9 +45,11 @@ const popoverEl = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
 
 const modeLabel = computed(() =>
-  props.mode === 'append'
-    ? t('webui.workflow.appendLora', {}, 'Append LoRA')
-    : t('webui.workflow.replaceLora', {}, 'Replace LoRA'),
+  props.actionLabel
+    ? props.actionLabel
+    : props.mode === 'append'
+      ? t('webui.workflow.appendLora', {}, 'Append LoRA')
+      : t('webui.workflow.replaceLora', {}, 'Replace LoRA'),
 )
 
 const position = computed(() => {
@@ -167,7 +173,8 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <template v-if="open">
       <div
-        class="fixed inset-0 z-[94]"
+        class="fixed inset-0"
+        :class="elevated ? 'z-[139]' : 'z-[94]'"
         aria-hidden="true"
         data-testid="node-selector-backdrop"
         @pointerdown="onBackdropPointerDown"
@@ -177,7 +184,8 @@ onBeforeUnmount(() => {
         ref="popoverEl"
         role="dialog"
         :aria-label="modeLabel"
-        class="fixed z-[95] max-h-[calc(100vh-16px)] w-[320px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-2 shadow-[var(--lm-menu-shadow)]"
+        class="fixed max-h-[calc(100vh-16px)] w-[320px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-2 shadow-[var(--lm-menu-shadow)]"
+        :class="elevated ? 'z-[140]' : 'z-[95]'"
         :style="position"
         data-testid="node-selector"
         @pointerdown.stop

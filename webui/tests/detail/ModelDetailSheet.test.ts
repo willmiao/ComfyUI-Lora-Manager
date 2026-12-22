@@ -26,6 +26,11 @@ const api = vi.hoisted(() => ({
   setExampleNsfwLevel: vi.fn(),
   deleteExampleImage: vi.fn(),
   importExampleImages: vi.fn(),
+  fetchBaseModels: vi.fn().mockResolvedValue([]),
+  saveModelMetadata: vi.fn().mockResolvedValue({ success: true }),
+  renameModelFile: vi.fn().mockResolvedValue({ success: true }),
+  relinkModelCivitai: vi.fn().mockResolvedValue({ success: true }),
+  setModelSourceUrl: vi.fn().mockResolvedValue({ success: true }),
 }))
 
 const clipboard = vi.hoisted(() => ({
@@ -521,11 +526,15 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(toast.items.filter((item) => item.message === 'SHA256 hash copied to clipboard.')).toHaveLength(2)
   })
 
-  it('emits edit-classic and open-classic with the file path', async () => {
+  it('opens native edit drawer from pencil and emits open-classic from More menu with the file path', async () => {
     const { wrapper } = await mountReady()
 
     await click(q('detail-edit'))
-    expect(wrapper.emitted('edit-classic')).toEqual([[DETAIL_PATH]])
+    expect(qExists('edit-metadata-drawer')).toBe(true)
+    expect(wrapper.emitted('edit-classic')).toBeUndefined()
+    await click(q('meta-drawer-close'))
+    await settle()
+    expect(qExists('edit-metadata-drawer')).toBe(false)
 
     await click(q('detail-more'))
     await click(q('detail-open-classic'))

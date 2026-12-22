@@ -298,14 +298,60 @@ export async function addNodeClassExclusion(
   return updated
 }
 
+export interface ImageSourceInput {
+  url?: string
+  path?: string
+}
+
+/** Classic image target rules (uiHelpers.js:1430-1495): marked targets win over auto targets. */
+export function resolveImageSendTargetKeys(nodesMap: Record<string, WorkflowNode> | undefined): {
+  keys: string[]
+  error?: string
+} {
+  const nodes = nodesMap && typeof nodesMap === 'object' ? nodesMap : {}
+  const isTargetable = (node: WorkflowNode): boolean => {
+    if (!isNodeEnabled(node)) return false
+    const cap = node.capabilities
+    if (!cap || cap.has_image_widget !== true) return false
+    const folder = cap['image_folder']
+    if (folder && folder !== 'input') return false
+    if (cap['image_widget_connected'] === true) return false
+    return true
+  }
+  const entries = Object.entries(nodes)
+  const markedEntries = entries.filter(([, node]) => node && node.marker_role === 'send_image_target')
+  const markedImageEntries = markedEntries.filter(([, node]) => {
+    const cap = node.capabilities
+    return Boolean(cap && typeof cap === 'object' && cap.has_image_widget === true)
+  })
+  let keys: string[]
+  if (markedImageEntries.length > 0) {
+    const usableMarked = markedImageEntries.filter(([, node]) => isTargetable(node)).map(([k]) => k)
+    if (!usableMarked.length) {
+      return { keys: [], error: 'The node marked as image target cannot receive images (connected input or non-input folder).' }
+    }
+    keys = usableMarked
+  } else {
+    keys = entries
+      .filter(([, node]) => isTargetable(node))
+      .map(([k]) => k)
+  }
+  if (!keys.length) {
+    return { keys: [], error: 'No compatible image targets in the workflow. Mark a Load Image node as Send Image Target in ComfyUI.' }
+  }
+  return { keys }
+}
+
 export async function sendImageToWorkflow(
-  source: string,
+  source: string | ImageSourceInput,
   nodeIds: NodeReference[],
   client: HttpClient = defaultHttp,
 ): Promise<{ success: boolean; [key: string]: unknown }> {
+  const sourcePayload: ImageSourceInput =
+    typeof source === 'string' ? (source.startsWith('/') && !source.startsWith('/example_images_static') && !source.startsWith('/api/') ? { path: source } : { url: source }) : source
   const response = await client.post<{ success: boolean; error?: string; [key: string]: unknown }>(
     '/api/lm/send-image-to-workflow',
-    { body: { source, node_ids: nodeIds } },
+    { body: { source: sourcePayload, node_ids: nodeIds } },
   )
   if (!response || response.success === false) {
     throw new Error(response?.error || 'Could not send image to workflow')

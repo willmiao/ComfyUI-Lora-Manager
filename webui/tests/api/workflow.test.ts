@@ -362,9 +362,14 @@ describe('LoRA workflow mutations', () => {
   it('sendImageToWorkflow posts source and node_ids and throws on failure', async () => {
     const post = vi.fn().mockResolvedValue({ success: true })
     const nodeIds = [{ node_id: 7, graph_id: 'g2' }]
-    await sendImageToWorkflow('/tmp/img.png', nodeIds, mockClient({ post }))
+    await sendImageToWorkflow('https://img.example.com/x.png', nodeIds, mockClient({ post }))
     expect(post).toHaveBeenCalledWith('/api/lm/send-image-to-workflow', {
-      body: { source: '/tmp/img.png', node_ids: nodeIds },
+      body: { source: { url: 'https://img.example.com/x.png' }, node_ids: nodeIds },
+    })
+
+    await sendImageToWorkflow('/tmp/img.png', nodeIds, mockClient({ post }))
+    expect(post).toHaveBeenLastCalledWith('/api/lm/send-image-to-workflow', {
+      body: { source: { path: '/tmp/img.png' }, node_ids: nodeIds },
     })
 
     const postFail = vi.fn().mockResolvedValue({ success: false, error: 'No target' })

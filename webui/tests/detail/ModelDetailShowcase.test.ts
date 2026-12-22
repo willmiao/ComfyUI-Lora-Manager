@@ -26,6 +26,11 @@ const api = vi.hoisted(() => ({
   setExampleNsfwLevel: vi.fn(),
   deleteExampleImage: vi.fn(),
   importExampleImages: vi.fn(),
+  fetchBaseModels: vi.fn().mockResolvedValue([]),
+  saveModelMetadata: vi.fn().mockResolvedValue({ success: true }),
+  renameModelFile: vi.fn().mockResolvedValue({ success: true }),
+  relinkModelCivitai: vi.fn().mockResolvedValue({ success: true }),
+  setModelSourceUrl: vi.fn().mockResolvedValue({ success: true }),
 }))
 const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }))
 const bridge = vi.hoisted(() => ({ openLegacy: vi.fn(), openLegacyDetail: vi.fn() }))
@@ -63,6 +68,8 @@ function mountSheet(props: {
   filePath?: string | null
   initialModel?: LoraModel | null
   settings?: AppSettings
+  hasPrev?: boolean
+  hasNext?: boolean
 } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -1000,13 +1007,26 @@ describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', ()
     expect(document.body.querySelector('.lm-stage-backdrop')).not.toBeNull()
   })
 
-  it('steps the stage with ArrowLeft/ArrowRight outside inputs but preserves tablist arrow navigation', async () => {
-    await mountReady(buildMetadata())
+  it('D3 splits ArrowLeft/Right by context: body steps models, stage focus steps media, tablist keeps roving tabs', async () => {
+    const { wrapper } = await mountReady(buildMetadata(), { hasPrev: true, hasNext: true })
 
+    // Focus outside stage (document.body): prev/next model events emitted, stage untouched.
+    document.body.focus()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
     await settle()
+    expect(wrapper.emitted('next')).toHaveLength(1)
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('prev')).toHaveLength(1)
+
+    // Focus inside stage: ArrowLeft/Right step media.
+    q('detail-hero').setAttribute('tabindex', '0')
+    q('detail-hero').focus()
+    q('detail-hero').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await settle()
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    q('detail-hero').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
     await settle()
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
 
