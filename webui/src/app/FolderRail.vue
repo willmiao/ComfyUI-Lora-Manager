@@ -339,17 +339,27 @@ async function submitFolderInline(): Promise<void> {
   }
 }
 
+const folderActionBusyKey = ref('')
+
 async function runFolderScan(rel: string): Promise<void> {
+  if (folderActionBusyKey.value) return
+  const busyKey = 'scan:' + rel
+  folderActionBusyKey.value = busyKey
   try {
     await scanLoras({ fullRebuild: false, folder: rel || null })
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
     toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not scan folder')
+  } finally {
+    if (folderActionBusyKey.value === busyKey) folderActionBusyKey.value = ''
   }
 }
 
 async function runFolderCheckUpdates(rel: string): Promise<void> {
+  if (folderActionBusyKey.value) return
+  const busyKey = 'updates:' + rel
+  folderActionBusyKey.value = busyKey
   try {
     const res = await refreshLoraUpdates({ folder_path: rel })
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
@@ -366,6 +376,8 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
     }
   } catch (error) {
     toast.error((error as Error)?.message || 'Folder update check failed')
+  } finally {
+    if (folderActionBusyKey.value === busyKey) folderActionBusyKey.value = ''
   }
 }
 
@@ -533,7 +545,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
           {{ t('sidebar.foldersFailed', {}, 'Folders unavailable') }}
         </div>
-        <button
+        <button :disabled="folderQuery.isFetching.value"
           type="button"
           class="mt-2 flex items-center gap-1.5 lm-t-sm font-medium text-accent hover:text-accent-strong"
           @click="folderQuery.refetch()"

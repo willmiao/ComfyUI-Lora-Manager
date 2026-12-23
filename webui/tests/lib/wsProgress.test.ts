@@ -505,7 +505,7 @@ describe('formatMegabytes and classifyDownloadProgress', () => {
     })
 
     expect(classifyDownloadProgress({ status: 'cancelled', progress: 30 })?.status).toBe('cancelled')
-    expect(classifyDownloadProgress({ status: 'skipped' })?.status).toBe('cancelled')
+    expect(classifyDownloadProgress({ status: 'skipped' })?.status).toBe('skipped')
     expect(classifyDownloadProgress({ status: 'paused', progress: 60 })).toMatchObject({
       status: 'paused',
       progress: 60,

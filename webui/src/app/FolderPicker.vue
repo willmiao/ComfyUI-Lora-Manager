@@ -84,7 +84,7 @@ function choose(path: string): void {
           :aria-label="t('webui.library.folders', {}, 'Folders')"
         >
           <Folder :size="13" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
-          <span class="min-w-0 truncate">{{ triggerLabel }}</span>
+          <span class="min-w-0 truncate" :title="triggerLabel">{{ triggerLabel }}</span>
           <ChevronDown :size="11" :stroke-width="2" class="flex-none text-subtle" aria-hidden="true" />
         </button>
       </PopoverTrigger>

@@ -27,7 +27,7 @@ export interface ClassifiedProgress {
 
 export interface DownloadProgressInfo {
   progress: number | null
-  status: ProgressStatus
+  status: ProgressStatus | 'skipped'
   bytesLabel?: string
   detail?: string
 }
@@ -218,8 +218,11 @@ export function classifyDownloadProgress(msg: unknown): DownloadProgressInfo | n
     case 'metadata':
       return { status: 'running', progress: 100, detail: 'Indexing metadata…' }
     case 'cancelled':
-    case 'skipped':
       return { status: 'cancelled', progress, ...(detail !== undefined ? { detail } : {}) }
+    case 'skipped': {
+      const skipDetail = typeof msg.message === 'string' ? msg.message : detail
+      return { status: 'skipped', progress, ...(skipDetail !== undefined ? { detail: skipDetail } : {}) }
+    }
     case 'paused':
       return { status: 'paused', progress, ...(detail !== undefined ? { detail } : {}) }
     case 'completed':

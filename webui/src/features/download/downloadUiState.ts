@@ -8,6 +8,8 @@ export interface BatchDownloadResultItem {
   cancelled: boolean
   error?: string
   earlyAccess?: boolean
+  sourceUrl?: string
+  skipped?: boolean
   /** Original job spec so Retry failed can re-run without wizard state. */
   retryJob: DownloadJobSpec
 }
@@ -18,6 +20,7 @@ export interface DownloadJobSpec {
   endpoint: 'civitai' | 'source'
   body: Record<string, unknown>
   earlyAccessUrl?: string
+  sourceUrl?: string
 }
 
 export interface BatchDownloadSummary {
@@ -25,6 +28,7 @@ export interface BatchDownloadSummary {
   succeeded: number
   failed: number
   cancelled: number
+  skipped?: number
   results: BatchDownloadResultItem[]
 }
 
@@ -33,22 +37,38 @@ export const downloadWizardState = reactive({
   open: false,
   initialUrls: '',
   initialFolder: '',
-  autoAdvance: '' as '' | 'review' | 'files',
-  openWithUrls(urls: string, folder = '') {
+  autoAdvance: '' as '' | 'review' | 'files' | 'destination',
+  skipFileStep: false as boolean,
+  initialModelName: '' as string,
+  openWithUrls(urls: string, folder = '', target?: 'review' | 'files' | 'destination') {
     this.initialUrls = urls
     this.initialFolder = folder
-    this.autoAdvance = ''
+    this.autoAdvance = target || ''
+    this.skipFileStep = false
+    this.initialModelName = ''
     this.open = true
   },
-  openForVersion(url: string, folder = '', target: 'review' | 'files' = 'review') {
+  openForVersion(url: string, folder = '', target: 'review' | 'files' | 'destination' = 'review', modelName = '') {
     this.initialUrls = url
     this.initialFolder = folder
     this.autoAdvance = target
+    this.skipFileStep = false
+    this.initialModelName = modelName
+    this.open = true
+  },
+  openMultiVersions(urls: string | string[], folder = '', modelName = '') {
+    this.initialUrls = Array.isArray(urls) ? urls.join('\n') : urls
+    this.initialFolder = folder
+    this.autoAdvance = 'destination'
+    this.skipFileStep = true
+    this.initialModelName = modelName
     this.open = true
   },
   close() {
     this.open = false
     this.autoAdvance = ''
+    this.skipFileStep = false
+    this.initialModelName = ''
   },
 })
 

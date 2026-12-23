@@ -21,7 +21,8 @@ export interface ParsedDownloadBatch {
 const CIVITAI_DOWNLOAD_HOSTS = new Set(['civitai.com', 'civitai.red', 'civitai.green'])
 const CIVARCHIVE_HOSTS = new Set(['civitaiarchive.com', 'civarchive.com'])
 const HF_HOSTS = new Set(['huggingface.co', 'www.huggingface.co', 'hf.co'])
-const MS_HOSTS = new Set(['modelscope.cn', 'www.modelscope.cn', 'modelscope.ai', 'www.modelscope.ai'])
+const MODELSCOPE_CN_HOSTS = new Set(['modelscope.cn', 'modelscope.com'])
+const MODELSCOPE_AI_HOSTS = new Set(['modelscope.ai'])
 
 export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: ParsedDownloadUrl } | { ok: false; error: string } {
   const trimmed = (rawUrl || '').trim()
@@ -33,7 +34,7 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     return { ok: false, error: 'Not a valid URL' }
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'URL must use http(s)' }
-  const host = u.hostname.toLowerCase()
+  const host = u.hostname.toLowerCase().replace(/^www\./, '')
 
   // CivitAI direct download links /api/download/models/<versionId> (classic parseDownloadUrl).
   if (CIVITAI_DOWNLOAD_HOSTS.has(host)) {
@@ -101,18 +102,28 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     }
   }
 
-  if (MS_HOSTS.has(host)) {
+  if (MODELSCOPE_CN_HOSTS.has(host) || MODELSCOPE_AI_HOSTS.has(host)) {
+    const platform = MODELSCOPE_AI_HOSTS.has(host) ? 'modelscope-ai' : 'modelscope'
     const segs = u.pathname.split('/').filter(Boolean).map((s) => decodeURIComponent(s))
-    const start = segs[0] === 'models' ? 1 : 0
-    if (segs.length - start < 2) return { ok: false, error: 'Expected ModelScope URL like https://modelscope.cn/models/owner/repo' }
+    let rest = segs[0]?.toLowerCase() === 'models' ? segs.slice(1) : segs
+    if (rest.length < 2) return { ok: false, error: 'Expected ModelScope URL like https://modelscope.cn/models/owner/repo' }
+    const repo = `${rest[0]}/${rest[1]}`
+    rest = rest.slice(2)
+    let revision = 'master'
+    let preselectFilename: string | undefined
+    if (rest[0] && ['tree', 'blob', 'resolve'].includes(rest[0])) {
+      revision = rest[1] || 'master'
+      if (rest.slice(2).length > 0) preselectFilename = rest.slice(2).join('/')
+    }
     return {
       ok: true,
       value: {
         rawUrl: trimmed,
         family: 'external',
-        platform: 'modelscope',
-        repo: `${segs[start]}/${segs[start + 1]}`,
-        revision: '',
+        platform,
+        repo,
+        revision,
+        ...(preselectFilename ? { preselectFilename } : {}),
       },
     }
   }
@@ -123,18 +134,27 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
 /** Splits whitespace/newlines, dedupes, and enforces single source-family per batch. */
 export function parseDownloadBatchUrls(text: string): ParsedDownloadBatch {
   const tokens = (text || '')
-    .split(/[\s,]+/)
+    .split(/\s+/)
     .map((t) => t.trim())
     .filter(Boolean)
   const seen = new Set<string>()
   const items: ParsedDownloadUrl[] = []
   const errors: Array<{ line: string; error: string }> = []
   for (const token of tokens) {
-    if (seen.has(token)) continue
-    seen.add(token)
     const parsed = classifyAndParseDownloadUrl(token)
-    if (parsed.ok) items.push(parsed.value)
-    else errors.push({ line: token, error: parsed.error })
+    if (parsed.ok) {
+      const v = parsed.value
+      const key = v.family === 'civitai'
+        ? `civ:${v.modelId || ''}:${v.modelVersionId || ''}:${v.fileId || ''}:${v.source || ''}`
+        : `ext:${v.platform}:${v.repo}:${v.revision || ''}:${v.preselectFilename || ''}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      items.push(v)
+    } else {
+      if (seen.has(`err:${token}`)) continue
+      seen.add(`err:${token}`)
+      errors.push({ line: token, error: parsed.error })
+    }
   }
   const families = new Set(items.map((i) => i.family))
   if (families.size > 1) {
@@ -188,6 +208,7 @@ export interface WizardVersion {
   earlyAccessEndsAt?: string | null
   usageControl?: string
   files?: VersionFile[]
+  downloadedFiles?: Array<{ fileId?: string | number; fileName?: string; filePath?: string }>
   modelTags?: string[]
   type?: string
   [key: string]: unknown
@@ -233,8 +254,12 @@ export function versionBadges(version: WizardVersion): VersionBadge[] {
 
 export function needsFileStepForVersion(version: WizardVersion, linkedFileId?: string | null): boolean {
   const files = filterWeightFiles(version)
-  if (linkedFileId) return false
-  return files.length > 1 || files.some((f) => fileRoutingGroup(f) === 'diffusion')
+  if (!files.length) return false
+  if (linkedFileId) {
+    const linked = files.find((f) => String(f.id) === String(linkedFileId))
+    return Boolean(linked && isFileAlreadyInLibrary(version, linked))
+  }
+  return files.length > 1
 }
 
 export function resolveLinkedFile(
@@ -258,6 +283,135 @@ export function resolveLinkedFile(
 export function defaultFileForVersion(version: WizardVersion): VersionFile | null {
   const weights = filterWeightFiles(version)
   return weights.find((f) => f.primary) || weights[0] || null
+}
+
+/* ---------- Multi-file & multi-version pure selection helpers (classic #1058 rules) ---------- */
+
+export function downloadedFileIdsForVersion(version: WizardVersion): Set<string> {
+  const raw = version.downloadedFiles
+  const list = Array.isArray(raw) ? (raw as Array<{ fileId?: string | number } | string | number>) : []
+  const out = new Set<string>()
+  for (const entry of list) {
+    if (entry !== null && typeof entry === 'object') {
+      if (entry.fileId !== undefined && entry.fileId !== null) out.add(String(entry.fileId))
+    } else if (entry !== undefined && entry !== null) {
+      out.add(String(entry))
+    }
+  }
+  return out
+}
+
+export function isFileAlreadyInLibrary(version: WizardVersion, file: VersionFile): boolean {
+  return downloadedFileIdsForVersion(version).has(String(file.id))
+}
+
+/** Weight files not yet downloaded on this machine (classic _getRemainingFiles). */
+export function remainingWeightFiles(version: WizardVersion): VersionFile[] {
+  const ids = downloadedFileIdsForVersion(version)
+  return filterWeightFiles(version).filter((f) => !ids.has(String(f.id)))
+}
+
+/** Default primary remaining file (prefers not-downloaded primary file). */
+export function defaultPrimaryRemainingFile(version: WizardVersion): VersionFile | null {
+  const rem = remainingWeightFiles(version)
+  return rem.find((f) => f.primary) || rem[0] || defaultFileForVersion(version)
+}
+
+/** Primary remaining file preselected on entering File step (always in one routing group). */
+export function defaultSelectedFileIdsForVersion(version: WizardVersion): Array<string | number> {
+  const primary = defaultPrimaryRemainingFile(version)
+  if (!primary) return []
+  return primary.id !== undefined && primary.id !== null ? [primary.id] : []
+}
+
+/** Active routing group locked by current checked files (null when selection empty). */
+export function activeRoutingGroupForSelection(
+  version: WizardVersion,
+  selectedFileIds: Array<string | number>,
+): 'model' | 'diffusion' | null {
+  const selected = new Set(selectedFileIds.map((x) => String(x)))
+  for (const f of filterWeightFiles(version)) {
+    if (selected.has(String(f.id))) return fileRoutingGroup(f)
+  }
+  return null
+}
+
+/** Classic checkbox disabled rule: downloaded files disabled; unchecked files of other routing group disabled. */
+export function isFileCheckboxDisabled(
+  version: WizardVersion,
+  file: VersionFile,
+  selectedFileIds: Array<string | number>,
+): boolean {
+  if (isFileAlreadyInLibrary(version, file)) return true
+  const activeGroup = activeRoutingGroupForSelection(version, selectedFileIds)
+  if (!activeGroup) return false
+  const alreadySelected = selectedFileIds.some((id) => String(id) === String(file.id))
+  if (alreadySelected) return false
+  return fileRoutingGroup(file) !== activeGroup
+}
+
+/** Toggle one file checkbox; returns IDs ordered by version.files so download order is deterministic. */
+export function toggleFileSelectionIds(
+  version: WizardVersion,
+  currentIds: Array<string | number>,
+  file: VersionFile,
+): Array<string | number> {
+  if (file.id === undefined || file.id === null) return currentIds
+  const key = String(file.id)
+  const already = currentIds.some((id) => String(id) === key)
+  if (already) {
+    return currentIds.filter((id) => String(id) !== key)
+  }
+  if (isFileCheckboxDisabled(version, file, currentIds)) return currentIds
+  const nextSet = new Set([...currentIds.map(String), key])
+  return filterWeightFiles(version)
+    .filter((f) => nextSet.has(String(f.id)))
+    .map((f) => f.id as string | number)
+}
+
+/** Version selectable in batch multi-version pickers (On-site Only excluded; in-library with 0 remaining files excluded). */
+export function isVersionSelectableForBatch(version: WizardVersion): boolean {
+  if (!isDownloadAllowedVersion(version)) return false
+  const weights = filterWeightFiles(version)
+  if (version.existsLocally) {
+    const hasDownloadedMeta = Array.isArray(version.downloadedFiles)
+    if (hasDownloadedMeta && weights.length > 0) return remainingWeightFiles(version).length > 0
+    // In-library and no per-file metadata -> not selectable for batch
+    return false
+  }
+  return weights.length > 0 || Array.isArray(version.files) === false
+}
+
+/** Versions selected on an item (multi-select order follows version list order). */
+export function selectedVersionsForItem(item: {
+  versions: WizardVersion[]
+  selectedVersionIds?: number[]
+  selectedVersionId: number | null
+}): WizardVersion[] {
+  const ids = item.selectedVersionIds
+  if (Array.isArray(ids) && ids.length > 0) {
+    const set = new Set(ids.map(Number))
+    const found = item.versions.filter((v) => set.has(Number(v.id)))
+    if (found.length) return found
+  }
+  const one = item.versions.find((v) => Number(v.id) === Number(item.selectedVersionId)) || item.versions[0]
+  return one ? [one] : []
+}
+
+/** Toggle a version checkbox in multi-version mode; keeps at least 1 selected per enabled item. */
+export function toggleVersionSelectionIds(
+  versions: WizardVersion[],
+  currentIds: number[],
+  version: WizardVersion,
+): number[] {
+  if (!isVersionSelectableForBatch(version)) return currentIds
+  const exists = currentIds.some((id) => Number(id) === Number(version.id))
+  if (exists) {
+    if (currentIds.length <= 1) return currentIds
+    return currentIds.filter((id) => Number(id) !== Number(version.id))
+  }
+  const next = new Set([...currentIds.map(Number), Number(version.id)])
+  return versions.map((v) => Number(v.id)).filter((id) => next.has(id))
 }
 
 /* ---------- Destination & payload builders ---------- */
@@ -294,12 +448,20 @@ export function buildCivitaiDownloadBody(opts: {
     body.model_version_id = Number(opts.modelVersionId)
   }
   if (opts.file) {
+    const meta = (opts.file.metadata || {}) as Record<string, unknown>
     const fp: Record<string, unknown> = {
       id: opts.file.id,
       type: opts.file.type || 'Model',
       isPrimary: Boolean(opts.file.primary),
     }
-    if (opts.file.format) fp.format = opts.file.format
+    const name = opts.file.name || (meta.name as string | undefined)
+    const format = opts.file.format || (meta.format as string | undefined)
+    const size = meta.size as string | undefined
+    const precision = meta.fp as string | undefined
+    if (name) fp.name = name
+    if (format) fp.format = format
+    if (size) fp.size = size
+    if (precision) fp.fp = precision
     body.file_params = fp
   }
   body.use_default_paths = Boolean(opts.destination.useDefaultPath)

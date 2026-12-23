@@ -1,23 +1,105 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { X } from '@lucide/vue'
-import { batchSummaryState, type BatchDownloadResultItem, type DownloadJobSpec } from '@/features/download/downloadUiState'
+import { batchSummaryState, type BatchDownloadResultItem } from '@/features/download/downloadUiState'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
+import { useToastStore } from '@/stores/toasts'
 import { t } from '@/i18n'
 
+const toast = useToastStore()
+
 const failedItems = computed(() =>
-  (batchSummaryState.summary?.results || []).filter((r) => !r.ok && !r.cancelled),
+  (batchSummaryState.summary?.results || []).filter((r) => !r.ok && !r.cancelled && !r.skipped),
 )
 
+const cancelledItems = computed(() => {
+  const s = batchSummaryState.summary
+  if (!s || !s.cancelled) return []
+  return (s.results || []).filter((r) => r.cancelled && !r.skipped)
+})
+
+const listItems = computed(() => [...failedItems.value, ...cancelledItems.value])
+
+const retryTargets = computed(() =>
+  (batchSummaryState.summary?.results || []).filter((r) => ((!r.ok && !r.cancelled) || r.cancelled) && !r.skipped),
+)
+
+const retryLabel = computed(() => {
+  const count = retryTargets.value.length
+  if ((batchSummaryState.summary?.cancelled || 0) > 0) {
+    return t('webui.download.summary.retryUnfinished', { count }, 'Retry unfinished ({count})')
+  }
+  return t('webui.download.summary.retryFailed', { count }, 'Retry failed ({count})')
+})
+
 function statusLabel(r: BatchDownloadResultItem): string {
+  if (r.skipped) return t('webui.download.summary.statusSkipped', {}, 'Skipped')
   if (r.cancelled) return t('webui.download.summary.statusCancelled', {}, 'Cancelled')
   if (r.ok) return t('webui.download.summary.statusDone', {}, 'Done')
   return t('webui.download.summary.statusFailed', {}, 'Failed')
 }
 
 function retryFailed(): void {
-  const retry = failedItems.value.map((r) => r.retryJob)
+  if (batchSummaryState.running) return
+  const retry = retryTargets.value.map((r) => r.retryJob)
+  if (!retry.length) return
+  batchSummaryState.close()
   void runBatchDownloadJobs(retry)
+}
+
+function eaLinkHref(r: BatchDownloadResultItem): string {
+  if (r.sourceUrl) return r.sourceUrl
+  if (r.retryJob.sourceUrl) return r.retryJob.sourceUrl
+  if (r.retryJob.earlyAccessUrl) return r.retryJob.earlyAccessUrl
+  const mid = r.retryJob.body?.model_id
+  const vid = r.retryJob.body?.model_version_id
+  if (mid) return `https://civitai.com/models/${mid}${vid ? `?modelVersionId=${vid}` : ''}`
+  return 'https://civitai.com'
+}
+
+function buildReport(): string {
+  const s = batchSummaryState.summary
+  if (!s) return ''
+  const lines = [
+    'Download Batch Report',
+    `Date: ${new Date().toLocaleString()}`,
+    `Total: ${s.total}`,
+    `Succeeded: ${s.succeeded}`,
+    `Failed: ${s.failed}`,
+    `Skipped: ${s.skipped || 0}`,
+    `Cancelled: ${s.cancelled}`,
+  ]
+  const nonOk = (s.results || []).filter((r) => !r.ok)
+  nonOk.forEach((r, idx) => {
+    const reason = r.error || (r.cancelled ? 'Cancelled' : 'Failed')
+    lines.push(`${idx + 1}. ${r.label} — ${reason}`)
+    const url = r.sourceUrl || r.retryJob.sourceUrl
+    if (url) lines.push(`URL: ${url}`)
+  })
+  return lines.join('\n')
+}
+
+async function copyReport(): Promise<void> {
+  const text = buildReport()
+  if (!text) return
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      const copied = typeof document.execCommand === 'function' ? document.execCommand('copy') : false
+      document.body.removeChild(ta)
+      if (!copied) throw new Error('copy failed')
+    }
+    toast.success('Report copied to clipboard')
+  } catch {
+    toast.error('Failed to copy report')
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -46,14 +128,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
 })
-function eaLinkHref(r: { retryJob: DownloadJobSpec }): string {
-  if (r.retryJob.earlyAccessUrl) return r.retryJob.earlyAccessUrl
-  const mid = r.retryJob.body?.model_id
-  const vid = r.retryJob.body?.model_version_id
-  if (mid) return `https://civitai.com/models/${mid}${vid ? `?modelVersionId=${vid}` : ''}`
-  return 'https://civitai.com'
-}
-
 </script>
 
 <template>
@@ -93,38 +167,65 @@ function eaLinkHref(r: { retryJob: DownloadJobSpec }): string {
             <span data-testid="dl-summary-failed" class="text-danger">
               {{ t('webui.download.summary.failedCount', { count: batchSummaryState.summary.failed }, '{count} failed') }}
             </span>
+            <span v-if="batchSummaryState.summary.skipped" data-testid="dl-summary-skipped" class="text-ink-soft">
+              {{ t('webui.download.summary.skippedCount', { count: batchSummaryState.summary.skipped }, '{count} skipped') }}
+            </span>
             <span data-testid="dl-summary-cancelled" class="text-ink-soft">
               {{ t('webui.download.summary.cancelledCount', { count: batchSummaryState.summary.cancelled }, '{count} cancelled') }}
+            </span>
+            <span data-testid="dl-summary-total" class="text-ink-soft">
+              {{ t('webui.download.summary.totalCount', { count: batchSummaryState.summary.total }, '{count} total') }}
             </span>
           </div>
 
           <ul class="mt-4 space-y-2">
             <li
-              v-for="r in batchSummaryState.summary.results"
+              v-for="r in listItems"
               :key="r.key + r.label"
               data-testid="dl-summary-item"
-              class="rounded-xl border border-line p-3"
+              :data-status="r.cancelled ? 'cancelled' : r.skipped ? 'skipped' : r.ok ? 'completed' : 'error'"
+              :class="['rounded-xl border border-line p-3', r.cancelled ? 'opacity-65' : '']"
             >
-              <div class="flex items-start justify-between gap-2">
-                <span class="text-sm font-medium text-ink-strong">{{ r.label }}</span>
-                <span class="shrink-0 rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">{{ statusLabel(r) }}</span>
+              <div data-testid="batch-summary-failure-row">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-sm font-medium" :class="r.cancelled ? 'text-ink-soft' : 'text-ink-strong'">{{ r.label }}</span>
+                  <span class="shrink-0 rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">{{ statusLabel(r) }}</span>
+                </div>
+                <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">{{ r.error }}</p>
+                <a
+                  v-if="r.earlyAccess"
+                  :href="eaLinkHref(r)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="dl-summary-ea-link"
+                  class="mt-2 inline-block text-xs font-medium text-accent hover:underline"
+                >
+                  {{ t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') }}
+                </a>
+                <a
+                  v-else-if="r.sourceUrl || r.retryJob.sourceUrl || r.retryJob.earlyAccessUrl"
+                  :href="eaLinkHref(r)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="batch-summary-source-link"
+                  class="mt-2 inline-block text-xs font-medium text-accent hover:underline"
+                >
+                  {{ r.earlyAccess ? t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') : t('webui.download.summary.openSource', {}, 'Open source') }}
+                </a>
               </div>
-              <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">{{ r.error }}</p>
-              <a
-                v-if="r.earlyAccess"
-                :href="eaLinkHref(r)"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="dl-summary-ea-link"
-                class="mt-2 inline-block text-xs font-medium text-accent hover:underline"
-              >
-                {{ t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') }}
-              </a>
             </li>
           </ul>
         </div>
 
-        <div class="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+          <button
+            type="button"
+            data-testid="batch-summary-copy"
+            class="mr-auto rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+            @click="void copyReport()"
+          >
+            {{ t('webui.download.summary.copyReport', {}, 'Copy report') }}
+          </button>
           <button
             type="button"
             data-testid="dl-summary-close-bottom"
@@ -136,11 +237,11 @@ function eaLinkHref(r: { retryJob: DownloadJobSpec }): string {
           <button
             type="button"
             data-testid="dl-summary-retry-failed"
-            :disabled="!failedItems.length || batchSummaryState.running"
+            :disabled="!retryTargets.length || batchSummaryState.running"
             class="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
             @click="retryFailed"
           >
-            {{ t('webui.download.summary.retryFailed', { count: failedItems.length }, 'Retry failed ({count})') }}
+            {{ retryLabel }}
           </button>
         </div>
       </div>

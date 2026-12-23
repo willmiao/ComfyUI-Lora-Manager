@@ -6,7 +6,7 @@ import { defaultOpenDownloadProgress, runSequentialDownloadBatch } from './downl
 import { batchSummaryState, downloadWizardState, type BatchDownloadSummary, type DownloadJobSpec } from './downloadUiState'
 
 /** Shared singleton batch runner for DownloadWizard, BatchSummary retry and TaskCenter retry. */
-export async function runBatchDownloadJobs(jobs: DownloadJobSpec[]): Promise<BatchDownloadSummary | null> {
+export async function runBatchDownloadJobs(jobs: DownloadJobSpec[], opts?: { silent?: boolean }): Promise<BatchDownloadSummary | null> {
   if (!jobs.length || batchSummaryState.running) return null
   const taskStore = useTaskStore()
   const toast = useToastStore()
@@ -27,7 +27,7 @@ export async function runBatchDownloadJobs(jobs: DownloadJobSpec[]): Promise<Bat
         const snap = await fetchDownloadProgressSnapshot(downloadId)
         return snap && snap.success !== false ? { ...snap, status: (snap.status as string) || 'progress' } : null
       },
-      onItemFailed: (taskId, job) => {
+      onRetryable: (taskId, job) => {
         taskStore.registerRetryHandler(taskId, async () => {
           if (batchSummaryState.running) {
             toast.info('A download batch is already running — retry once it finishes.')
@@ -38,10 +38,25 @@ export async function runBatchDownloadJobs(jobs: DownloadJobSpec[]): Promise<Bat
       },
     })
 
-    batchSummaryState.openSummary(summary)
-    toast[summary.failed > 0 ? 'warning' : 'success'](
-      `Download batch finished: ${summary.succeeded} succeeded${summary.failed ? `, ${summary.failed} failed` : ''}${summary.cancelled ? `, ${summary.cancelled} cancelled` : ''}`,
-    )
+    const skippedCount = summary.skipped || 0
+    if (summary.failed > 0) {
+      const msg = `Download batch finished: ${summary.succeeded} succeeded, ${summary.failed} failed${skippedCount ? `, ${skippedCount} skipped` : ''}${summary.cancelled ? `, ${summary.cancelled} cancelled` : ''}`
+      if (opts?.silent) {
+        toast.error(msg)
+      } else {
+        batchSummaryState.openSummary(summary)
+        toast.warning(msg)
+      }
+    } else {
+      batchSummaryState.close()
+      if (summary.cancelled > 0) {
+        toast.info(`Download stopped: ${summary.succeeded} completed, ${summary.cancelled} cancelled`)
+      } else if (skippedCount > 0) {
+        toast.info(`Downloads finished: ${summary.succeeded} downloaded, ${skippedCount} skipped`)
+      } else {
+        toast.success(`All ${summary.succeeded} download(s) completed`)
+      }
+    }
     return summary
   } finally {
     batchSummaryState.running = false

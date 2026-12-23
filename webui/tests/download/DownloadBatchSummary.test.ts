@@ -95,7 +95,7 @@ describe('DownloadBatchSummaryDialog', () => {
     expect(q('dl-summary-failed').textContent).toContain('2 failed')
     expect(q('dl-summary-cancelled').textContent).toContain('1 cancelled')
 
-    expect(qAll('dl-summary-item')).toHaveLength(4)
+    expect(qAll('dl-summary-item')).toHaveLength(3)
     const errors = qAll('dl-summary-error')
     expect(errors).toHaveLength(2)
     expect(errors[0]?.textContent).toContain('HTTP 500')
@@ -107,21 +107,23 @@ describe('DownloadBatchSummaryDialog', () => {
     expect(eaLinks[0]?.getAttribute('target')).toBe('_blank')
   })
 
-  it('retries only failed retryJob items (including early access failures) and disables while running', async () => {
+  it('retries failed and cancelled retryJob items and disables while running', async () => {
     await mountDialog(sampleSummary())
 
     const retryBtn = q<HTMLButtonElement>('dl-summary-retry-failed')
     expect(retryBtn.disabled).toBe(false)
-    expect(retryBtn.textContent).toContain('Retry failed (2)')
+    expect(retryBtn.textContent).toContain('Retry unfinished (3)')
 
     retryBtn.click()
     await settle()
 
     expect(runBatchDownloadJobs).toHaveBeenCalledTimes(1)
     const retried = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
-    expect(retried).toHaveLength(2)
-    expect(retried.map((j) => j.key)).toEqual(['2', '3'])
+    expect(retried).toHaveLength(3)
+    expect(retried.map((j) => j.key)).toEqual(['2', '3', '4'])
+    expect(batchSummaryState.open).toBe(false)
 
+    batchSummaryState.openSummary(sampleSummary())
     batchSummaryState.running = true
     await nextTick()
     expect(q<HTMLButtonElement>('dl-summary-retry-failed').disabled).toBe(true)

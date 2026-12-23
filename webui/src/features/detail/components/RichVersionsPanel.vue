@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RefreshCw } from '@lucide/vue'
+import { Check, RefreshCw } from '@lucide/vue'
 import {
   collectBatchIds,
   deleteModelByPath,
@@ -33,7 +33,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'open-version-wizard': [version: UpdateVersionItem, target: 'review' | 'files']
+  'open-version-wizard': [version: UpdateVersionItem, target: 'review' | 'files' | 'destination']
+  'download-versions-batch': [versionIds: number[]]
   'view-local-versions': []
   'deleted-local': [filePath: string]
 }>()
@@ -43,6 +44,8 @@ const taskStore = useTaskStore()
 const queryClient = useQueryClient()
 
 const filterMode = ref<'same-base' | 'all'>('all')
+const selectMode = ref(false)
+const selectedIds = ref<number[]>([])
 const record = ref<UpdateVersionRecord | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -83,6 +86,8 @@ watch(
     record.value = null
     error.value = ''
     deleteTarget.value = null
+    selectMode.value = false
+    selectedIds.value = []
     void load(false)
   },
   { immediate: true },
@@ -137,18 +142,55 @@ function onCancelInline(st: InlineVersionDownloadState): void {
   if (st.taskId) void taskStore.cancelTask(st.taskId)
 }
 
-
 function badgeClass(kind: string): string {
   switch (kind) {
     case 'library':
-      return 'bg-accent-soft text-accent'
+      return 'lm-badge lm-badge-library'
     case 'ea':
-      return 'bg-amber/15 text-amber'
+      return 'lm-badge lm-badge-ea'
     case 'paid':
-      return 'bg-gold/15 text-gold'
+      return 'lm-badge lm-badge-paid'
     default:
-      return 'bg-surface-2 text-ink-soft'
+      return 'lm-badge lm-badge-muted'
   }
+}
+
+function civitaiVersionUrl(v: UpdateVersionItem): string {
+  return `https://civitai.com/models/${props.modelId}?modelVersionId=${v.versionId}`
+}
+
+function eaBuzz(v: UpdateVersionItem): number {
+  const buzz = Number((v as UpdateVersionItem & { priceBuzz?: number }).priceBuzz || 0)
+  return Number.isFinite(buzz) ? buzz : 0
+}
+
+function isRowSelectableForBatch(v: UpdateVersionItem): boolean {
+  return versionDownloadMode(v) !== 'hidden'
+}
+
+function toggleSelectMode(): void {
+  selectMode.value = !selectMode.value
+  if (!selectMode.value) selectedIds.value = []
+}
+
+function toggleSelectVersion(v: UpdateVersionItem): void {
+  if (!isRowSelectableForBatch(v)) return
+  if (selectedIds.value.includes(v.versionId)) {
+    selectedIds.value = selectedIds.value.filter((id) => id !== v.versionId)
+  } else {
+    selectedIds.value = [...selectedIds.value, v.versionId]
+  }
+}
+
+function selectAllVersions(): void {
+  selectedIds.value = filtered.value.filter(isRowSelectableForBatch).map((v) => v.versionId)
+}
+
+function downloadSelectedVersions(): void {
+  if (!selectedIds.value.length) return
+  emit('download-versions-batch', [...selectedIds.value])
+  selectMode.value = false
+  selectedIds.value = []
 }
 
 async function toggleIgnoreModel(): Promise<void> {
@@ -277,6 +319,16 @@ watch(() => batchSummaryState.summary, (s) => {
           <button
             type="button"
             class="inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
+            :class="selectMode ? 'border-accent-border text-accent' : ''"
+            :aria-pressed="selectMode"
+            data-testid="versions-select-toggle"
+            @click="toggleSelectMode"
+          >
+            {{ selectMode ? t('webui.detail.versions.exitSelection', {}, 'Exit selection') : t('webui.detail.versions.selectVersions', {}, 'Select versions') }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
             :disabled="modelId == null"
             :title="t('webui.detail.versions.viewLocalTooltip', {}, 'Filter library to local versions of this model')"
             data-testid="versions-view-local"
@@ -334,17 +386,50 @@ watch(() => batchSummaryState.summary, (s) => {
         <p v-if="!filtered.length" class="py-4 text-center text-sm text-muted">
           {{ t('webui.detail.versions.empty', {}, 'No versions match this filter.') }}
         </p>
+        <div
+          v-if="selectMode"
+          class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2/60 p-2 text-xs"
+          data-testid="versions-multi-bar"
+        >
+          <span class="font-medium">{{ selectedIds.length }} {{ t('webui.detail.versions.selectedLabel', {}, 'selected') }}</span>
+          <button
+            type="button"
+            class="font-medium text-accent hover:underline"
+            data-testid="versions-select-all"
+            @click="selectAllVersions"
+          >{{ t('webui.detail.versions.selectAll', {}, 'Select all') }}</button>
+          <button
+            type="button"
+            class="ml-auto inline-flex h-7 items-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-white disabled:pointer-events-none disabled:opacity-45"
+            :disabled="selectedIds.length === 0"
+            data-testid="versions-download-selected"
+            @click="downloadSelectedVersions"
+          >{{ t('webui.detail.versions.downloadSelected', {}, 'Download selected') }} ({{ selectedIds.length }})</button>
+        </div>
         <ul class="space-y-2.5" data-testid="rich-versions-list">
           <li
             v-for="v in filtered"
             :key="v.versionId"
             class="rounded-xl border p-3"
-            :class="v.versionId === currentVersionId ? 'border-accent-border bg-accent-soft/40' : 'border-line bg-surface'"
+            :class="[
+              v.versionId === currentVersionId ? 'border-accent-border bg-accent-soft/40' : 'border-line bg-surface',
+              v.isInLibrary ? 'lm-row-in-library' : '',
+            ]"
             :data-version-id="v.versionId"
             :data-current="v.versionId === currentVersionId ? 'true' : 'false'"
             data-testid="rich-version-row"
           >
             <div class="flex items-start gap-3">
+              <input
+                v-if="selectMode"
+                type="checkbox"
+                class="mt-1 size-4 flex-none accent-current"
+                data-testid="version-select-checkbox"
+                :data-version-id="v.versionId"
+                :checked="selectedIds.includes(v.versionId)"
+                :disabled="!isRowSelectableForBatch(v)"
+                @change="toggleSelectVersion(v)"
+              >
               <img
                 v-if="v.previewUrl"
                 :src="v.previewUrl"
@@ -353,36 +438,35 @@ watch(() => batchSummaryState.summary, (s) => {
                 loading="lazy"
               >
               <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-sm font-semibold text-ink-strong">{{ v.name }}</span>
                   <span
                     v-if="v.versionId === currentVersionId"
-                    class="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent"
+                    class="lm-badge lm-badge-current"
                   >
                     {{ t('webui.detail.versions.current', {}, 'Current') }}
+                  </span>
+                  <span
+                    v-for="b in richVersionBadges(v)"
+                    :key="b.kind"
+                    :data-testid="'rich-badge-' + b.kind"
+                    :class="badgeClass(b.kind)"
+                  >
+                    <Check v-if="b.kind === 'library'" :size="11" :stroke-width="2.6" aria-hidden="true" />
+                    <span>{{ b.label }}</span>
                   </span>
                 </div>
                 <p class="mt-0.5 text-xs text-muted">
                   <span>{{ v.baseModel }}</span>
                   <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
                   <span v-if="formatSize(v.sizeBytes)"> · {{ formatSize(v.sizeBytes) }}</span>
+                  <span
+                    v-if="v.isEarlyAccess && !v.isInLibrary && eaBuzz(v) > 0"
+                    data-testid="version-buzz-price"
+                    class="text-[11px] font-medium text-amber"
+                  > · {{ eaBuzz(v) }} Buzz</span>
                 </p>
               </div>
-            </div>
-
-            <div v-if="richVersionBadges(v).length" class="mt-2 flex flex-wrap items-center gap-1.5">
-              <span
-                v-for="b in richVersionBadges(v)"
-                :key="b.kind"
-                :data-testid="'rich-badge-' + b.kind"
-                class="rounded px-1.5 py-0.5 text-[10px] font-mono font-semibold"
-                :class="badgeClass(b.kind)"
-              >
-                {{ b.label }}
-              </span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 pt-1">
             </div>
 
             <!-- Direct inline download progress (embedded right in the version row) -->
@@ -400,7 +484,7 @@ watch(() => batchSummaryState.summary, (s) => {
                   >{{ inlineFor(v)?.canCancel === false ? t('webui.download.cancelling', {}, 'Cancelling…') : t('webui.tasks.cancel', {}, 'Cancel') }}</button>
                 </div>
               </div>
-              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-ground">
                 <div
                   class="h-full rounded-full bg-accent transition-[width] duration-200"
                   :class="{ 'w-full animate-pulse': inlineFor(v)?.progress === null }"
@@ -428,7 +512,7 @@ watch(() => batchSummaryState.summary, (s) => {
               </div>
 
               <!-- Single-file not in library: direct inline Download + secondary To folder… wizard entry -->
-              <template v-if="!showInlineProgress(v) && versionDownloadMode(v) === 'direct'">
+              <template v-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'direct'">
                 <button
                   type="button"
                   class="inline-flex h-7 items-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-white disabled:pointer-events-none disabled:opacity-45"
@@ -442,20 +526,37 @@ watch(() => batchSummaryState.summary, (s) => {
                   :data-version-id="v.versionId"
                   data-testid="version-download-to-folder"
                   :title="t('webui.download.customFolderHint', {}, 'Open download wizard to pick destination folder')"
-                  @click="emit('open-version-wizard', v, 'review')"
+                  @click="emit('open-version-wizard', v, 'destination')"
                 >{{ t('webui.download.toFolder', {}, 'To folder…') }}</button>
+                <a
+                  v-if="v.isEarlyAccess && !v.isInLibrary"
+                  :href="civitaiVersionUrl(v)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex h-7 items-center text-xs font-medium text-amber hover:underline"
+                  data-testid="version-ea-unlock-link"
+                >{{ t('webui.download.unlockOnCivitai', {}, 'Unlock on CivitAI') }}</a>
               </template>
 
               <!-- Multi-file: N files secondary outline entry into wizard File step (also for in-library multi-file) -->
               <button
-                v-else-if="!showInlineProgress(v) && versionDownloadMode(v) === 'files'"
+                v-else-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'files'"
                 type="button"
                 class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
                 :data-mode="'files'"
                 :data-version-id="v.versionId"
                 data-testid="version-download"
+                :title="v.isInLibrary ? t('webui.detail.versions.filesPartialHint', {}, 'Some variants are already local — choose remaining files to download') : t('webui.detail.versions.filesChooseHint', {}, 'Choose file variants to download')"
                 @click="emit('open-version-wizard', v, 'files')"
               >{{ v.fileCount }} {{ t('webui.download.filesLabel', {}, 'files') }}</button>
+              <a
+                v-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'hidden' && !v.isInLibrary"
+                :href="civitaiVersionUrl(v)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
+                data-testid="version-open-civitai"
+              >{{ t('webui.detail.versions.openOnCivitai', {}, 'Open on CivitAI') }}</a>
               <button
                 v-if="v.isInLibrary && v.filePath"
                 type="button"
@@ -470,7 +571,7 @@ watch(() => batchSummaryState.summary, (s) => {
               <button
                 type="button"
                 class="inline-flex h-7 items-center rounded-lg border border-line px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
-                :disabled="busyAction"
+                :disabled="busyAction || isInlineBusyForRow(v)"
                 :data-version-id="v.versionId"
                 :data-ignored="v.shouldIgnore ? 'true' : 'false'"
                 data-testid="version-ignore"
@@ -498,3 +599,9 @@ watch(() => batchSummaryState.summary, (s) => {
     />
   </div>
 </template>
+
+<style scoped>
+.lm-row-in-library {
+  box-shadow: inset 3px 0 0 var(--lm-success);
+}
+</style>

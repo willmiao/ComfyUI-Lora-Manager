@@ -1548,12 +1548,22 @@ function openLinkDialog(kind: 'civitai' | 'source'): void {
   linkDialog.open = true
 }
 
-function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 'files' = 'review'): void {
+function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 'files' | 'destination' = 'review'): void {
   const modelId = detail.value?.modelId
   if (!modelId) return
   const url = `https://civitai.com/models/${modelId}?modelVersionId=${version.versionId}`
   const folder = detail.value?.folder || ''
-  downloadWizardState.openForVersion(url, folder, target)
+  const modelName = detail.value?.modelName || detail.value?.title || ''
+  downloadWizardState.openForVersion(url, folder, target, modelName)
+}
+
+function onRichVersionsBatchDownload(versionIds: number[]): void {
+  const modelId = detail.value?.modelId
+  if (!modelId || !versionIds.length) return
+  const urls = versionIds.map((id) => `https://civitai.com/models/${modelId}?modelVersionId=${id}`)
+  const folder = detail.value?.folder || ''
+  const modelName = detail.value?.modelName || detail.value?.title || ''
+  downloadWizardState.openMultiVersions(urls, folder, modelName)
 }
 
 async function onRichVersionDeleted(filePath: string): Promise<void> {
@@ -3626,6 +3636,7 @@ watch(
                   :current-version-id="detail?.versionId ?? null"
                   :base-model="detail?.baseModel || ''"
                   @open-version-wizard="onRichVersionOpenWizard"
+                  @download-versions-batch="onRichVersionsBatchDownload"
                   @view-local-versions="emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: detail?.baseModel || '' })"
                   @deleted-local="onRichVersionDeleted"
                 />

@@ -268,6 +268,28 @@ fixes the scale:
 
 ## Next slices
 
-1. Global classic/new UI master switch (user-owned) and native Settings panel if desired.
-2. Remaining collection adapters over the shared CollectionView; then Recipes,
-   Statistics and remaining classic-only utility pages.
+1. Global classic/new UI master switch (user-owned) and native Settings/Doctor/Help panel if desired.
+2. Remaining collection adapters over the shared CollectionView (Checkpoints / Embeddings /
+   Other share most LoRAs primitives); then Recipes, Workflows/Wildcards and Statistics.
+
+## S8 — Download & version-state parity and automated sweep
+
+- Multi-file checkbox multi-select (`selectedFileIds` / `filesByVersion`) with classic routing-group
+  lock (`Model` vs `Diffusion` UNet group), per-file `In library` disable via `downloadedFiles`,
+  preselect primary remaining file, and fan-out into multiple sequential jobs with filenames in labels.
+- Multi-version batch download: wizard Review version checkboxes (plus click-card single-select,
+  Select-all-available skipping fully-local versions) and detail Versions `Select versions` toggle ->
+  `Download selected` into `downloadWizardState.openMultiVersions` landing directly on Destination.
+- Fixed audit P0 bugs: WS `status:'skipped'` no longer maps to `cancelled`/aborts remaining queue;
+  HTTP `{success:true, skipped:true}` and `already exists in` classify as `skipped` (summary `skipped` count)
+  instead of fake `Downloaded` or fake failure; Batch Summary only opens on failures (full success toast,
+  cancel info toast), Copy report and per-failure source links, Cancelled items retryable; `file_params`
+  now sends `metadata.format`, `metadata.size`, `metadata.fp` and `name`; `use_default_path_loras` persisted
+  and `initialFolder` honoured; `prepareDestination` epoch race guard; Next ignores `event.detail > 1`
+  double-click skip; URL parser strips `www.`, splits on whitespace (not commas), canonical dedup, parses
+  `modelscope.ai` as `modelscope-ai` and `/resolve/<rev>/<file>`; direct `/api/download/models/<vid>` enriched
+  via model version list; `To folder…` opens directly on Destination.
+- Visual/accessibility: shared `.lm-badge*` WCAG AA classes (verified in browser light & dark via canvas
+  pixel contrast readback: light 5.41–6.59, dark 8.67–10.02), `In library` green ✓ badge + left green stripe,
+  compact Versions title-row badges, On-site CivitAI link, EA Buzz price + unlock link, dynamic clickable
+  stepper, Review unchecked card visual state & collapse, FolderPicker tooltip.

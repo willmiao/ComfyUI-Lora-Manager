@@ -74,10 +74,15 @@ export const useTaskStore = defineStore('tasks', () => {
       clearTimeout(timer)
       timers.delete(id)
     }
+    cancelHandlers.delete(id)
+    pauseHandlers.delete(id)
+    // History entries remain retryable via retryTask's history lookup (see tasksHistory.test.ts).
+    if (!history.value.some((entry) => entry.id === id)) retryHandlers.delete(id)
     items.value = items.value.filter((task) => task.id !== id)
   }
 
   function clearCompleted(): void {
+    const historyIds = new Set(history.value.map((entry) => entry.id))
     for (const task of items.value) {
       if (!FINISHED_STATUSES.has(task.status)) continue
       const timer = timers.get(task.id)
@@ -85,6 +90,9 @@ export const useTaskStore = defineStore('tasks', () => {
         clearTimeout(timer)
         timers.delete(task.id)
       }
+      cancelHandlers.delete(task.id)
+      pauseHandlers.delete(task.id)
+      if (!historyIds.has(task.id)) retryHandlers.delete(task.id)
     }
     items.value = items.value.filter((task) => !FINISHED_STATUSES.has(task.status))
   }

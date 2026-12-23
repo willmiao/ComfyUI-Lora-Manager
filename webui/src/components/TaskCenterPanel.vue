@@ -184,7 +184,7 @@ function openWizardFromTaskCenter(): void {
               v-if="taskStore.hasRetryHandler(entry.id)"
               type="button"
               :disabled="batchSummaryState.running"
-          data-testid="task-center-retry"
+              data-testid="task-center-retry"
               class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
               @click="void taskStore.retryTask(entry.id, entry)"
             >

@@ -15,7 +15,7 @@ export interface InlineVersionDownloadState {
   versionId: number
   modelId: number
   taskId: string | null
-  status: 'running' | 'completed' | 'error' | 'cancelled'
+  status: 'running' | 'completed' | 'error' | 'cancelled' | 'skipped'
   progress: number | null
   bytesLabel: string
   detail: string
@@ -70,6 +70,7 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
     label: opts.version.name || `Version ${opts.version.versionId}`,
     endpoint: 'civitai',
     earlyAccessUrl: `https://civitai.com/models/${opts.modelId}?modelVersionId=${opts.version.versionId}`,
+    sourceUrl: `https://civitai.com/models/${opts.modelId}?modelVersionId=${opts.version.versionId}`,
     body: buildCivitaiDownloadBody({
       modelId: opts.modelId,
       modelVersionId: opts.version.versionId,
@@ -88,8 +89,10 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
     bytesLabel: '',
     detail: 'Starting download…',
     canCancel: true,
+    earlyAccess: false,
     earlyAccessUrl: job.earlyAccessUrl!,
   }) as InlineVersionDownloadState
+  entry.earlyAccess = false
   inlineVersionDownloads[key] = entry
 
   const realStore = useTaskStore()
@@ -134,16 +137,19 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
     },
   })
 
-  if (entry.status === 'running') {
+  const r = summary.results[0]
+  if (r?.skipped) {
+    entry.status = 'skipped'
+    if (!entry.detail || entry.detail === 'Downloaded') entry.detail = 'Skipped by download rule'
+  } else if (entry.status === 'running') {
     // Fallback settle status if runner settled without extra patch
-    const r = summary.results[0]
     entry.status = r?.ok ? 'completed' : r?.cancelled ? 'cancelled' : 'error'
   }
-  if (entry.status === 'error' && summary.results[0]?.earlyAccess) entry.earlyAccess = true
+  entry.earlyAccess = Boolean(entry.status === 'error' && r?.earlyAccess)
 
   await opts.onSettled?.(summary)
 
-  const delay = entry.status === 'completed' ? 2000 : entry.status === 'cancelled' ? 1200 : 0
+  const delay = entry.status === 'completed' ? 2000 : entry.status === 'cancelled' || entry.status === 'skipped' ? 1200 : 0
   if (delay > 0) {
     setTimeout(() => {
       if (inlineVersionDownloads[key] === entry) delete inlineVersionDownloads[key]

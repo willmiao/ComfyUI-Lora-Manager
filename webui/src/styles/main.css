@@ -402,3 +402,42 @@
 .lm-t-badge { font-size: var(--lm-fs-badge); }
 .lm-t-update { font-size: var(--lm-fs-update); }
 .lm-t-kbd { font-size: var(--lm-fs-kbd); }
+
+/* Shared status badges (WCAG AA contrast verified in light & dark themes) */
+.lm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.lm-badge-library {
+  color: color-mix(in srgb, var(--lm-success) 66%, var(--lm-ink-strong));
+  background: color-mix(in srgb, var(--lm-success) 15%, var(--lm-surface));
+  border-color: color-mix(in srgb, var(--lm-success) 38%, transparent);
+}
+.lm-badge-ea {
+  color: color-mix(in srgb, var(--lm-amber) 62%, var(--lm-ink-strong));
+  background: color-mix(in srgb, var(--lm-amber) 15%, var(--lm-surface));
+  border-color: color-mix(in srgb, var(--lm-amber) 38%, transparent);
+}
+.lm-badge-paid {
+  color: color-mix(in srgb, var(--lm-gold) 58%, var(--lm-ink-strong));
+  background: color-mix(in srgb, var(--lm-gold) 15%, var(--lm-surface));
+  border-color: color-mix(in srgb, var(--lm-gold) 38%, transparent);
+}
+.lm-badge-current {
+  color: color-mix(in srgb, var(--lm-accent) 78%, var(--lm-ink-strong));
+  background: color-mix(in srgb, var(--lm-accent) 13%, var(--lm-surface));
+  border-color: color-mix(in srgb, var(--lm-accent) 28%, transparent);
+}
+.lm-badge-muted {
+  color: var(--lm-ink-soft);
+  background: var(--lm-surface-2);
+  border-color: var(--lm-line);
+}

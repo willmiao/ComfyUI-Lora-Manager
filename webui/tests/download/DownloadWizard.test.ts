@@ -222,8 +222,10 @@ describe('DownloadWizard', () => {
     expect(bySelector('[data-file-id="21"]').getAttribute('aria-pressed')).toBe('true')
     expect(maybe('dl-root-select')).toBeNull()
 
+    // Multi-select: clicking 22 ADDS it to the preselected primary file 21.
     ;(bySelector('[data-file-id="22"]') as HTMLButtonElement).click()
     await nextTick()
+    expect(bySelector('[data-file-id="21"]').getAttribute('aria-pressed')).toBe('true')
     expect(bySelector('[data-file-id="22"]').getAttribute('aria-pressed')).toBe('true')
     expect(qAll('dl-file-group')[0]?.textContent).toContain('Model')
 
@@ -233,21 +235,21 @@ describe('DownloadWizard', () => {
 
     clickTestId('dl-next') // Destination -> Summary
     await settle()
-    expect(qAll('dl-confirm-item')).toHaveLength(1)
+    expect(qAll('dl-confirm-item')).toHaveLength(2)
 
     clickTestId('dl-start-downloads')
     await settle()
 
     expect(runBatchDownloadJobs).toHaveBeenCalledTimes(1)
     const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
-    expect(jobs).toHaveLength(1)
+    expect(jobs).toHaveLength(2)
     expect(jobs[0]!.endpoint).toBe('civitai')
+    expect(jobs.map((j) => (j.body.file_params as { id: number }).id)).toEqual([21, 22])
     expect(jobs[0]!.body).toMatchObject({
       model_id: 42,
       model_version_id: 200,
       model_root: '/models/loras',
       relative_path: '',
-      file_params: expect.objectContaining({ id: 22 }),
     })
     expect(downloadWizardState.open).toBe(false)
   })

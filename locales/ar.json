@@ -4120,7 +4120,16 @@
                 "unignoreVersion": "[TODO: Translate] Unignore version",
                 "ignoreVersion": "[TODO: Translate] Ignore version",
                 "finalizing": "[TODO: Translate] Updating library…",
-                "downloading": "[TODO: Translate] Downloading…"
+                "downloading": "[TODO: Translate] Downloading…",
+                "inLibrary": "[TODO: Translate] In library",
+                "exitSelection": "[TODO: Translate] Exit selection",
+                "selectVersions": "[TODO: Translate] Select versions",
+                "selectedLabel": "[TODO: Translate] selected",
+                "selectAll": "[TODO: Translate] Select all",
+                "downloadSelected": "[TODO: Translate] Download selected",
+                "filesPartialHint": "[TODO: Translate] Some variants are already local — choose remaining files to download",
+                "filesChooseHint": "[TODO: Translate] Choose file variants to download",
+                "openOnCivitai": "[TODO: Translate] Open on CivitAI"
             },
             "stageLoading": "[TODO: Translate] Loading media…"
         },
@@ -4186,7 +4195,24 @@
             "failed": "[TODO: Translate] Could not fetch metadata from CivitAI",
             "tooltip": "[TODO: Translate] Fetch all CivitAI metadata",
             "button": "[TODO: Translate] Fetch",
-            "menuItem": "[TODO: Translate] Fetch all CivitAI metadata"
+            "menuItem": "[TODO: Translate] Fetch all CivitAI metadata",
+            "cancelledInfo": "[TODO: Translate] Metadata fetch cancelled — partial results in report",
+            "rateLimitedInfo": "[TODO: Translate] CivitAI rate limit reached — partial results in report",
+            "alreadyRunning": "[TODO: Translate] Bulk metadata fetch is already running",
+            "rateLimitedTitle": "[TODO: Translate] Metadata fetch paused — rate limit",
+            "cancelledTitle": "[TODO: Translate] Metadata fetch cancelled",
+            "reportTitle": "[TODO: Translate] Metadata fetch report",
+            "rateLimitedHint": "[TODO: Translate] CivitAI rate limit reached. Remaining items were deferred — retry later.",
+            "cancelledHint": "[TODO: Translate] The operation was stopped before all items finished.",
+            "reportCopied": "[TODO: Translate] Report copied to clipboard",
+            "csvDownloadStarted": "[TODO: Translate] CSV download started",
+            "statUpdated": "[TODO: Translate] Updated",
+            "statFailed": "[TODO: Translate] Failed",
+            "statSkipped": "[TODO: Translate] Skipped",
+            "statTotalScanned": "[TODO: Translate] Total scanned",
+            "statDuration": "[TODO: Translate] Duration",
+            "noFailures": "[TODO: Translate] No failures recorded.",
+            "copyReport": "[TODO: Translate] Copy report"
         },
         "examples": {
             "forceStarted": "[TODO: Translate] Forced example images sync started — progress in Tasks",
@@ -4224,7 +4250,36 @@
                 "back": "[TODO: Translate] Back",
                 "reviewSummary": "[TODO: Translate] Review summary",
                 "next": "[TODO: Translate] Next",
-                "downloadCount": "[TODO: Translate] Download {count} item(s)"
+                "downloadCount": "[TODO: Translate] Download {count} item(s)",
+                "modelFallback": "[TODO: Translate] Model",
+                "versionsSelected": "[TODO: Translate] versions selected",
+                "onSiteOnlyNext": "[TODO: Translate] On-site only",
+                "alreadyInLibraryNext": "[TODO: Translate] Already in library",
+                "nothingToDownload": "[TODO: Translate] Nothing to download",
+                "downloadOneFile": "[TODO: Translate] Download 1 file",
+                "groupDiffusionHint": "[TODO: Translate] Diffusion / UNet group selected — Model group variants are locked for this batch",
+                "groupModelHint": "[TODO: Translate] Model group selected — Diffusion / UNet variants are locked for this batch",
+                "otherDisabledHint": "[TODO: Translate] Other models routing is disabled — enable it in Settings or choose a custom folder.",
+                "skippedLinesTitle": "[TODO: Translate] Some lines were skipped (valid URLs continue below):",
+                "versionMultiHint": "[TODO: Translate] Click a version card to select just that version, or tick checkboxes to download multiple versions together. Multi-version uses each version’s primary remaining file.",
+                "includeLabel": "[TODO: Translate] Include",
+                "onlyFirstVersion": "[TODO: Translate] Keep first only",
+                "selectAllVersions": "[TODO: Translate] Select all available",
+                "collapseVersions": "[TODO: Translate] Collapse list",
+                "changeVersions": "[TODO: Translate] Change version(s)",
+                "toggleVersionMulti": "[TODO: Translate] Toggle in batch selection",
+                "alreadyLocalCheckbox": "[TODO: Translate] Already in library",
+                "fileMultiHint": "[TODO: Translate] Select one or more file variants to download them sequentially in one batch. Files already in your library are pre-checked off and disabled.",
+                "filesSelectedCount": "[TODO: Translate] files selected",
+                "selectAllInGroup": "[TODO: Translate] Select all remaining in group",
+                "pickFromTree": "[TODO: Translate] Browse existing folders",
+                "rootFolderShort": "[TODO: Translate] Root folder",
+                "emptyFolderTree": "[TODO: Translate] No subfolders yet — type a new subfolder above",
+                "newFolderPlaceholder": "[TODO: Translate] New folder name (created inside current subfolder)",
+                "creatingFolder": "[TODO: Translate] Creating…",
+                "matchedRuleLabel": "[TODO: Translate] Matched rule",
+                "resolvingRouting": "[TODO: Translate] Checking route…",
+                "filesTotalSuffix": "[TODO: Translate] file(s) in sequential queue"
             },
             "summary": {
                 "statusCancelled": "[TODO: Translate] Cancelled",
@@ -4236,7 +4291,13 @@
                 "failedCount": "[TODO: Translate] {count} failed",
                 "cancelledCount": "[TODO: Translate] {count} cancelled",
                 "buyOrUnlock": "[TODO: Translate] Buy or unlock on CivitAI",
-                "retryFailed": "[TODO: Translate] Retry failed ({count})"
+                "retryFailed": "[TODO: Translate] Retry failed ({count})",
+                "retryUnfinished": "[TODO: Translate] Retry unfinished ({count})",
+                "statusSkipped": "[TODO: Translate] Skipped",
+                "skippedCount": "[TODO: Translate] {count} skipped",
+                "totalCount": "[TODO: Translate] {count} total",
+                "openSource": "[TODO: Translate] Open source",
+                "copyReport": "[TODO: Translate] Copy report"
             },
             "cancelling": "[TODO: Translate] Cancelling…",
             "unlockOnCivitai": "[TODO: Translate] Unlock on CivitAI",
@@ -4329,6 +4390,15 @@
             "cancel": "[TODO: Translate] Cancel",
             "movingToDelete": "[TODO: Translate] Moving to staged delete…",
             "confirmDelete": "[TODO: Translate] Delete marked duplicates"
+        },
+        "cleanupExamples": {
+            "none": "[TODO: Translate] No orphaned example image folders to clean",
+            "error": "[TODO: Translate] Could not clean example image folders",
+            "busy": "[TODO: Translate] Cleaning example folders…",
+            "menuItem": "[TODO: Translate] Clean up example folders"
+        },
+        "move": {
+            "folderCreated": "[TODO: Translate] Folder created"
         }
     }
 }

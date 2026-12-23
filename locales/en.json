@@ -4120,7 +4120,16 @@
         "unignoreVersion": "Unignore version",
         "ignoreVersion": "Ignore version",
         "finalizing": "Updating library…",
-        "downloading": "Downloading…"
+        "downloading": "Downloading…",
+        "inLibrary": "In library",
+        "exitSelection": "Exit selection",
+        "selectVersions": "Select versions",
+        "selectedLabel": "selected",
+        "selectAll": "Select all",
+        "downloadSelected": "Download selected",
+        "filesPartialHint": "Some variants are already local — choose remaining files to download",
+        "filesChooseHint": "Choose file variants to download",
+        "openOnCivitai": "Open on CivitAI"
       },
       "stageLoading": "Loading media…"
     },
@@ -4186,7 +4195,24 @@
       "failed": "Could not fetch metadata from CivitAI",
       "tooltip": "Fetch all CivitAI metadata",
       "button": "Fetch",
-      "menuItem": "Fetch all CivitAI metadata"
+      "menuItem": "Fetch all CivitAI metadata",
+      "cancelledInfo": "Metadata fetch cancelled — partial results in report",
+      "rateLimitedInfo": "CivitAI rate limit reached — partial results in report",
+      "alreadyRunning": "Bulk metadata fetch is already running",
+      "rateLimitedTitle": "Metadata fetch paused — rate limit",
+      "cancelledTitle": "Metadata fetch cancelled",
+      "reportTitle": "Metadata fetch report",
+      "rateLimitedHint": "CivitAI rate limit reached. Remaining items were deferred — retry later.",
+      "cancelledHint": "The operation was stopped before all items finished.",
+      "reportCopied": "Report copied to clipboard",
+      "csvDownloadStarted": "CSV download started",
+      "statUpdated": "Updated",
+      "statFailed": "Failed",
+      "statSkipped": "Skipped",
+      "statTotalScanned": "Total scanned",
+      "statDuration": "Duration",
+      "noFailures": "No failures recorded.",
+      "copyReport": "Copy report"
     },
     "examples": {
       "forceStarted": "Forced example images sync started — progress in Tasks",
@@ -4224,7 +4250,36 @@
         "back": "Back",
         "reviewSummary": "Review summary",
         "next": "Next",
-        "downloadCount": "Download {count} item(s)"
+        "downloadCount": "Download {count} item(s)",
+        "modelFallback": "Model",
+        "versionsSelected": "versions selected",
+        "onSiteOnlyNext": "On-site only",
+        "alreadyInLibraryNext": "Already in library",
+        "nothingToDownload": "Nothing to download",
+        "downloadOneFile": "Download 1 file",
+        "groupDiffusionHint": "Diffusion / UNet group selected — Model group variants are locked for this batch",
+        "groupModelHint": "Model group selected — Diffusion / UNet variants are locked for this batch",
+        "otherDisabledHint": "Other models routing is disabled — enable it in Settings or choose a custom folder.",
+        "skippedLinesTitle": "Some lines were skipped (valid URLs continue below):",
+        "versionMultiHint": "Click a version card to select just that version, or tick checkboxes to download multiple versions together. Multi-version uses each version’s primary remaining file.",
+        "includeLabel": "Include",
+        "onlyFirstVersion": "Keep first only",
+        "selectAllVersions": "Select all available",
+        "collapseVersions": "Collapse list",
+        "changeVersions": "Change version(s)",
+        "toggleVersionMulti": "Toggle in batch selection",
+        "alreadyLocalCheckbox": "Already in library",
+        "fileMultiHint": "Select one or more file variants to download them sequentially in one batch. Files already in your library are pre-checked off and disabled.",
+        "filesSelectedCount": "files selected",
+        "selectAllInGroup": "Select all remaining in group",
+        "pickFromTree": "Browse existing folders",
+        "rootFolderShort": "Root folder",
+        "emptyFolderTree": "No subfolders yet — type a new subfolder above",
+        "newFolderPlaceholder": "New folder name (created inside current subfolder)",
+        "creatingFolder": "Creating…",
+        "matchedRuleLabel": "Matched rule",
+        "resolvingRouting": "Checking route…",
+        "filesTotalSuffix": "file(s) in sequential queue"
       },
       "summary": {
         "statusCancelled": "Cancelled",
@@ -4236,7 +4291,13 @@
         "failedCount": "{count} failed",
         "cancelledCount": "{count} cancelled",
         "buyOrUnlock": "Buy or unlock on CivitAI",
-        "retryFailed": "Retry failed ({count})"
+        "retryFailed": "Retry failed ({count})",
+        "retryUnfinished": "Retry unfinished ({count})",
+        "statusSkipped": "Skipped",
+        "skippedCount": "{count} skipped",
+        "totalCount": "{count} total",
+        "openSource": "Open source",
+        "copyReport": "Copy report"
       },
       "cancelling": "Cancelling…",
       "unlockOnCivitai": "Unlock on CivitAI",
@@ -4329,6 +4390,15 @@
       "cancel": "Cancel",
       "movingToDelete": "Moving to staged delete…",
       "confirmDelete": "Delete marked duplicates"
+    },
+    "cleanupExamples": {
+      "none": "No orphaned example image folders to clean",
+      "error": "Could not clean example image folders",
+      "busy": "Cleaning example folders…",
+      "menuItem": "Clean up example folders"
+    },
+    "move": {
+      "folderCreated": "Folder created"
     }
   }
 }

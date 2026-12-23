@@ -416,6 +416,25 @@ Pause/Resume + failure CSV polish: **P1 · S5**. Classic Update/Banner modal: **
 
 ## 9. Area G — Download wizard, example sync, updates, Versions & import/rematch
 
+> **Authoritative status override (S8 update, after implementation of S1–S8):** The `SPA today`
+> column in the Area G tables below was the **pre-implementation baseline** and is superseded
+> by this note. Native download wizard (multi-URL batch review with per-item version selection,
+> multi-select versions in Review, checkbox multi-file selection with routing-group lock and
+> per-file `In library` disable backed by `downloadedFiles`, shared Destination with folder
+> tree browsing + `+ New folder` + persisted `use_default_path_loras` + epoch race guard), sequential
+> in-tab download runner with Task Dock cards (Cancel stops current and remaining batch, honest
+> `Cancelling…` state), non-modal full-success info/success toasts (summary modal opens only on
+> failures, Retry unfinished for failed+cancelled, Copy report and per-failure source links),
+> global metadata fetch summary modal (Copy report + classic-format Download CSV on failures),
+> global example sync Task cards with Pause/Resume/Stop, `D` shortcut for the wizard, and the
+> enriched detail Versions tab (`In library` green ✓ badge + left green stripe, WCAG AA badge
+> contrast, multi-select version batch download, inline single-file download with row progress,
+> `N files` File step, Delete local, Ignore) are **all implemented and native** (no classic bridges).
+> Remaining non-parity items intentionally not treated as built-in: server-side SQLite download
+> queue execution (backend has no runner — in-tab runner per D6), and global right-click background
+> menu on empty grid (global actions such as `Clean up example folders` live in the toolbar More menu).
+
+
 ### Download from URL (`download_modal.html`, `DownloadManager.js`)
 
 Entry points: toolbar Download + `D` key (`D` in SPA currently navigates away to

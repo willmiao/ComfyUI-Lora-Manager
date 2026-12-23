@@ -38,6 +38,8 @@ import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
 import BulkActionBar from './components/BulkActionBar.vue'
 import ModelContextMenu from './components/ModelContextMenu.vue'
+import MetadataFetchSummaryModal from './components/MetadataFetchSummaryModal.vue'
+import { normalizeFetchSummary, type MetadataFetchSummaryData } from './metadataFetchReport'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import BulkTagsDialog from './components/BulkTagsDialog.vue'
 import MoveModelDialog from './components/MoveModelDialog.vue'
@@ -87,7 +89,7 @@ import {
   fetchExcludedLoras,
   type UpdateVersionItem,
   fetchAllCivitaiMetadata,
-  buildMetadataFailureCsv,
+  cleanupExampleImageFolders,
   undoDeleteBatch,
   type BaseModelOption,
 } from '@/api/lora'
@@ -1153,17 +1155,10 @@ watch(
   },
 )
 
-function downloadFailureCsvFile(csv: string): void {
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `civitai-metadata-failures-${new Date().toISOString().slice(0, 10)}.csv`
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+
+const fetchSummaryOpen = ref(false)
+const fetchSummaryData = ref<MetadataFetchSummaryData | null>(null)
+const cleanupFoldersBusy = ref(false)
 
 async function onFetchAllMetadata(): Promise<void> {
   if (fetchAllBusy.value) return
@@ -1172,27 +1167,54 @@ async function onFetchAllMetadata(): Promise<void> {
   try {
     const res = await fetchAllCivitaiMetadata()
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
-    const failures = Array.isArray(res.failures) ? res.failures : []
-    const summaryMsg = res.message || `${res.updated ?? 0} / ${res.total ?? 0} updated`
-    if (failures.length || (res.failure_count || 0) > 0) {
-      toast.warning(t('webui.fetchAll.doneWithFailures', { count: failures.length }, `${summaryMsg}`), {
-        duration: 30000,
-        ...(failures.length
-          ? { actionLabel: t('webui.fetchAll.downloadCsv', {}, 'Download CSV'), onAction: () => downloadFailureCsvFile(buildMetadataFailureCsv(failures)) }
-          : {}),
-      })
+    const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
+    fetchSummaryData.value = summary
+    if (summary.failedCount > 0 || summary.cancelled || summary.rateLimited) {
+      fetchSummaryOpen.value = true
+      if (summary.cancelled) toast.info(t('webui.fetchAll.cancelledInfo', {}, 'Metadata fetch cancelled — partial results in report'))
+      else if (summary.rateLimited) toast.warning(t('webui.fetchAll.rateLimitedInfo', {}, 'CivitAI rate limit reached — partial results in report'))
+      else toast.warning(t('webui.fetchAll.failuresInReport', { count: summary.failedCount }, `${summary.failedCount} item(s) failed — details in report`))
     } else {
-      toast.success(summaryMsg)
+      fetchSummaryOpen.value = false
+      toast.success(res.message || t('webui.fetchAll.allUpdated', { count: summary.succeeded }, `${summary.succeeded} item(s) updated`))
     }
   } catch (error) {
     const msg = (error as Error)?.message || ''
-    if (/abort|timeout|timed out/i.test(msg)) {
+    if (/already running/i.test(msg)) {
+      toast.info(t('webui.fetchAll.alreadyRunning', {}, 'Bulk metadata fetch is already running'))
+    } else if (/abort|timeout|timed out/i.test(msg)) {
       toast.info(t('webui.fetchAll.continuesInTasks', {}, 'Metadata fetch continues on the server — track progress in Tasks'))
     } else {
       toast.error(msg || t('webui.fetchAll.failed', {}, 'Could not fetch metadata from CivitAI'))
     }
   } finally {
     fetchAllBusy.value = false
+  }
+}
+
+async function onCleanupExampleFolders(): Promise<void> {
+  if (cleanupFoldersBusy.value) return
+  cleanupFoldersBusy.value = true
+  try {
+    const r = await cleanupExampleImageFolders()
+    const moved = Number(r.moved_total || 0)
+    const failures = Number(r.move_failures || 0)
+    if (r.success || r.partial_success) {
+      if (moved > 0) {
+        toast.success(t('webui.cleanupExamples.done', { count: moved }, `Cleaned ${moved} orphaned example image folder(s)`))
+      } else {
+        toast.info(t('webui.cleanupExamples.none', {}, 'No orphaned example image folders to clean'))
+      }
+      if (r.partial_success) {
+        toast.warning(t('webui.cleanupExamples.partial', { count: failures }, `Partial cleanup — ${failures} folder(s) could not be moved`))
+      }
+    } else {
+      toast.error(String(r.error || 'Could not clean example image folders'))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.cleanupExamples.error', {}, 'Could not clean example image folders'))
+  } finally {
+    cleanupFoldersBusy.value = false
   }
 }
 
@@ -2363,6 +2385,7 @@ async function copyViewLink(): Promise<void> {
 }
 
 function onRetry(): void {
+  if (listQuery.isFetching.value) return
   void listQuery.refetch()
 }
 
@@ -2533,6 +2556,14 @@ function clearFilters(): void {
                   >
                     <Copy :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                     {{ t('webui.library.copyViewLink', {}, 'Copy view link') }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink disabled:opacity-50"
+                    :disabled="cleanupFoldersBusy"
+                    data-testid="more-cleanup-example-folders"
+                    @select="onCleanupExampleFolders"
+                  >
+                    {{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}, 'Cleaning example folders…') : t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders') }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
@@ -3362,6 +3393,7 @@ function clearFilters(): void {
       @path-changed="onDetailPathChanged"
       @view-local-versions="onDetailViewLocalVersions"
     />
+      <MetadataFetchSummaryModal :open="fetchSummaryOpen" :summary="fetchSummaryData" @close="fetchSummaryOpen = false" />
   </div>
 </template>
 

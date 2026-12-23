@@ -25,6 +25,7 @@ import type {
 import type { HttpClient } from './http'
 import { http as defaultHttp } from './http'
 import { runtime } from '../runtime/adapter'
+import { buildMetadataFailureCsvText, normalizeFetchSummary } from '../features/library/metadataFetchReport'
 
 export const LORA_ENDPOINTS = {
   list: '/api/lm/loras/list',
@@ -923,10 +924,14 @@ export async function fetchAllCivitaiMetadata(
 }
 
 export function buildMetadataFailureCsv(failures: Array<{ name?: string; error?: string }>): string {
-  const escapeCell = (value: string): string => `"${(value || '').replace(/"/g, '""')}"`
-  const header = 'name,error'
-  const rows = (failures || []).map((item) => `${escapeCell(String(item.name || ''))},${escapeCell(String(item.error || ''))}`)
-  return [header, ...rows].join('\n')
+  const list = Array.isArray(failures) ? failures : []
+  return buildMetadataFailureCsvText(
+    normalizeFetchSummary({
+      success: true,
+      failures: list,
+      failure_count: list.length,
+    }),
+  )
 }
 
 /* S6 Updates versions, ignore flags, excluded view, folder ops and auto-organize */
@@ -1159,4 +1164,10 @@ export async function verifyDuplicateHashes(
   })
   if (!data || data.success === false) throw new Error(data?.error || 'Hash verification failed')
   return data
+}
+
+export async function cleanupExampleImageFolders(
+  client: HttpClient = defaultHttp,
+): Promise<Record<string, unknown>> {
+  return client.post<Record<string, unknown>>('/api/lm/cleanup-example-image-folders', { body: {} })
 }
