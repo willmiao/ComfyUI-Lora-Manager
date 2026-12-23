@@ -84,3 +84,50 @@ export function hasCivitaiData(model: LoraModel): boolean {
   const info = model.civitai as Record<string, unknown> | null | undefined
   return Boolean(info && (info.modelId ?? info.model_id ?? info.id))
 }
+
+export interface ModelMetaParts {
+  base: string
+  /** Display version after stripping leading base-name tokens (empty if fully redundant). */
+  version: string
+  /** Original full version string for tooltip. */
+  versionFull: string
+  size: string
+  /** Full un-deduped BASE · VERSION · SIZE string for tooltip. */
+  fullText: string
+}
+
+/**
+ * Strip leading whole tokens of `version` that repeat leading tokens of `base` (never cuts mid-word).
+ * Examples:
+ *   ('MOSS IMAGE', 'MOSS-Base-Distill-4step') -> 'Base-Distill-4step'
+ *   ('Flux.1 D', 'Flux.1 D v5.0') -> 'v5.0'
+ *   ('Illustrious', 'Illustrious') -> ''
+ *   ('Pony', 'PonyDiffusionXL') -> unchanged (no whole-token boundary match)
+ */
+export function stripRedundantVersionPrefix(base: string, version: string): string {
+  const bTokens = (base.toLowerCase().match(/[a-z0-9]+/g) || [])
+  const matches = [...version.matchAll(/[a-z0-9]+/gi)]
+  if (!bTokens.length || !matches.length) return version.trim()
+
+  let common = 0
+  while (common < bTokens.length && common < matches.length && matches[common]![0].toLowerCase() === bTokens[common]) {
+    common++
+  }
+  if (common === 0) return version.trim()
+  if (common >= matches.length) return '' // version is just base tokens repeated
+
+  const lastToken = matches[common - 1]!
+  const endOffset = (lastToken.index || 0) + lastToken[0].length
+  return version.slice(endOffset).replace(/^[\s\-_.:]+/, '').trim()
+}
+
+/** Structured 3-part meta for fixed-track layout so Base, Version and Size never truncate as one blob. */
+export function getModelMetaParts(model: LoraModel, settings?: AppSettings): ModelMetaParts {
+  const base = (model.base_model || 'Unknown').trim().toUpperCase() || 'UNKNOWN'
+  const versionFull = settings?.show_version_on_card !== false ? (getVersionName(model) || '').trim() : ''
+  const version = versionFull ? stripRedundantVersionPrefix(base, versionFull) : ''
+  const rawSize = formatFileSize(model.file_size)
+  const size = rawSize && rawSize !== '—' ? rawSize : ''
+  const fullText = [base, ...(versionFull ? [versionFull] : []), ...(size ? [size] : [])].join(' · ')
+  return { base, version, versionFull, size, fullText }
+}

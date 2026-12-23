@@ -67,29 +67,45 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(title.attributes('title')).toBe('readable_name.safetensors')
   })
 
-  it('computes the single-line meta row as BASE · VERSION · SIZE', () => {
+  it('renders three fixed tracks for BASE · VERSION · SIZE with full title tooltip', () => {
     const { wrapper } = mountCard()
     const meta = wrapper.get('[data-testid="card-meta"]')
-    expect(meta.text()).toBe('SDXL 1.0 · V2 · 156 MB')
+    expect(wrapper.get('[data-testid="card-meta-base"]').text()).toBe('SDXL 1.0')
+    expect(wrapper.get('[data-testid="card-meta-version"]').text()).toBe('V2')
+    expect(wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')
     expect(meta.attributes('title')).toBe('SDXL 1.0 · V2 · 156 MB')
-    expect(meta.classes()).toContain('truncate')
+    expect(wrapper.get('[data-testid="card-meta-base"]').classes()).toContain('max-w-[45%]')
+    expect(wrapper.get('[data-testid="card-meta-base"]').classes()).toContain('truncate')
+    expect(wrapper.get('[data-testid="card-meta-version"]').classes()).toContain('flex-1')
+    expect(wrapper.get('[data-testid="card-meta-size"]').classes()).toContain('shrink-0')
 
     const row = wrapper.get('[data-testid="card-meta-row"]')
     expect(row.classes()).toContain('lm-card-meta')
   })
 
-  it('drops version and size from the meta row when absent or hidden', () => {
+  it('drops version and size tracks when absent or hidden', () => {
     const hiddenVersion = mountCard({}, makeSettings({ show_version_on_card: false }))
-    expect(hiddenVersion.wrapper.get('[data-testid="card-meta"]').text()).toBe('SDXL 1.0 · 156 MB')
+    expect(hiddenVersion.wrapper.find('[data-testid="card-meta-version"]').exists()).toBe(false)
+    expect(hiddenVersion.wrapper.get('[data-testid="card-meta-base"]').text()).toBe('SDXL 1.0')
+    expect(hiddenVersion.wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')
 
     const noVersion = mountCard({ civitai: { modelId: 5 } })
-    expect(noVersion.wrapper.get('[data-testid="card-meta"]').text()).toBe('SDXL 1.0 · 156 MB')
+    expect(noVersion.wrapper.find('[data-testid="card-meta-version"]').exists()).toBe(false)
+    expect(noVersion.wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')
 
     const unknownBase = mountCard({ base_model: null })
-    expect(unknownBase.wrapper.get('[data-testid="card-meta"]').text()).toBe('UNKNOWN · V2 · 156 MB')
+    expect(unknownBase.wrapper.get('[data-testid="card-meta-base"]').text()).toBe('UNKNOWN')
 
     const noSize = mountCard({ file_size: 0 })
-    expect(noSize.wrapper.get('[data-testid="card-meta"]').text()).toBe('SDXL 1.0 · V2')
+    expect(noSize.wrapper.find('[data-testid="card-meta-size"]').exists()).toBe(false)
+    expect(noSize.wrapper.get('[data-testid="card-meta-version"]').text()).toBe('V2')
+  })
+
+  it('keeps footer action rendered in layout slot with hover-reveal class', () => {
+    const { wrapper } = mountCard()
+    const btn = wrapper.get('[data-testid="card-footer-action"]')
+    expect(btn.classes()).toContain('lm-card-footer-action')
+    expect(btn.classes()).toContain('size-5')
   })
 
   it('keeps the cover, gap and meta footprint identical regardless of title length', () => {

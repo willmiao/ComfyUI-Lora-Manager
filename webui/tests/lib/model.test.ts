@@ -4,6 +4,8 @@ import {
   getCivitaiTarget,
   getDisplayName,
   getModelMeta,
+  getModelMetaParts,
+  stripRedundantVersionPrefix,
   getSubtypeBadge,
   hasCivitaiData,
   loraPath,
@@ -136,5 +138,28 @@ describe('LoRA syntax', () => {
     expect(parseUsageTips('{bad json')).toEqual({})
     expect(parseUsageTips('')).toEqual({})
     expect(parseUsageTips({ strength: 1 })).toEqual({ strength: 1 })
+  })
+})
+
+describe('stripRedundantVersionPrefix & getModelMetaParts', () => {
+  it('strips repeated base leading tokens cleanly without cutting mid-word', () => {
+    expect(stripRedundantVersionPrefix('MOSS IMAGE', 'MOSS-Base-Distill-4step')).toBe('Base-Distill-4step')
+    expect(stripRedundantVersionPrefix('Flux.1 D', 'Flux.1 D v5.0')).toBe('v5.0')
+    expect(stripRedundantVersionPrefix('Illustrious', 'Illustrious')).toBe('')
+    expect(stripRedundantVersionPrefix('Pony', 'PonyDiffusionXL')).toBe('PonyDiffusionXL')
+    expect(stripRedundantVersionPrefix('SDXL 1.0', 'V2')).toBe('V2')
+  })
+
+  it('getModelMetaParts always exposes size and keeps full original version in tooltip fields', () => {
+    const parts = getModelMetaParts(makeModel({ base_model: 'MOSS IMAGE', file_size: 218 * 1048576, civitai: { name: 'MOSS-Base-Distill-4step-long-name' } }), {})
+    expect(parts.base).toBe('MOSS IMAGE')
+    expect(parts.version).toBe('Base-Distill-4step-long-name')
+    expect(parts.versionFull).toBe('MOSS-Base-Distill-4step-long-name')
+    expect(parts.size).toBe('218 MB')
+    expect(parts.fullText).toContain('MOSS-Base-Distill-4step-long-name')
+
+    const off = getModelMetaParts(makeModel(), { show_version_on_card: false })
+    expect(off.version).toBe('')
+    expect(off.size).not.toBe('')
   })
 })

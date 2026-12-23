@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, Copy, Eye, EyeOff, FolderOpen, Globe, Image as ImageIcon, Pencil, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
-import { getCivitaiTarget, getDisplayName, getModelMeta, getSubtypeBadge } from '@/lib/model'
+import { getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge } from '@/lib/model'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
@@ -68,7 +68,8 @@ const emit = defineEmits<{
  * ------------------------------------------------------------------------- */
 
 const title = computed(() => getDisplayName(props.model, props.settings))
-const metaText = computed(() => getModelMeta(props.model, props.settings))
+const metaParts = computed(() => getModelMetaParts(props.model, props.settings))
+const metaText = computed(() => metaParts.value.fullText)
 const subtype = computed(() => getSubtypeBadge(props.model.sub_type))
 const isDiffusion = computed(() => {
   const raw = (props.model.sub_type || '').toLowerCase()
@@ -781,7 +782,7 @@ onBeforeUnmount(stopCycle)
 
     <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
     <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
-      <div class="flex min-w-0 items-center gap-1.5">
+      <div class="flex min-w-0 flex-1 items-center gap-1.5">
         <button
           v-if="showVersionsLink"
           type="button"
@@ -800,11 +801,21 @@ onBeforeUnmount(stopCycle)
           data-testid="card-quant-badge"
           @click="onQuantClick"
         >{{ model.quantization }}</button>
-        <span
-          class="lm-card-meta-text min-w-0 truncate font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
-          :title="metaText"
+        <div
+          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
+          :title="metaParts.fullText"
           data-testid="card-meta"
-        >{{ metaText }}</span>
+        >
+          <span class="max-w-[45%] shrink truncate" :title="metaParts.base" data-testid="card-meta-base">{{ metaParts.base }}</span>
+          <template v-if="metaParts.version">
+            <span class="shrink-0 opacity-50" aria-hidden="true">·</span>
+            <span class="min-w-0 flex-1 truncate" :title="metaParts.versionFull" data-testid="card-meta-version">{{ metaParts.version }}</span>
+          </template>
+          <template v-if="metaParts.size">
+            <span v-if="metaParts.version" class="shrink-0 opacity-50" aria-hidden="true">·</span>
+            <span class="shrink-0 tabular-nums" :class="{ 'ml-auto': !metaParts.version }" data-testid="card-meta-size">{{ metaParts.size }}</span>
+          </template>
+        </div>
         </template>
       </div>
       <button
@@ -824,7 +835,7 @@ onBeforeUnmount(stopCycle)
       <button
         v-if="!bulkMode"
         type="button"
-        class="ml-auto grid size-5 flex-none place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
+        class="lm-card-footer-action ml-auto grid size-5 flex-none place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
         :title="footerActionTitle"
         :aria-label="footerActionTitle"
         data-testid="card-footer-action"
@@ -931,6 +942,26 @@ onBeforeUnmount(stopCycle)
 
 .lm-model-card.is-selected .lm-card-cover {
   border-color: var(--lm-accent);
+}
+
+/* Footer action slot stays reserved (no meta width reflow on hover); icon fades in on card hover or keyboard focus. */
+.lm-card-footer-action {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.lm-model-card:hover .lm-card-footer-action,
+.lm-card-footer-action:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .lm-card-footer-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .lm-card-pill-btn:hover:not(:disabled) {
