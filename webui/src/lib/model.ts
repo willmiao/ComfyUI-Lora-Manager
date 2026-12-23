@@ -42,8 +42,16 @@ export function getVersionName(model: LoraModel): string {
  * preference turns it off or when the metadata has no version name.
  */
 export function getModelMeta(model: LoraModel, settings?: AppSettings): string {
-  const parts = getModelMetaParts(model, settings)
-  return [parts.base, ...(parts.version ? [parts.version] : []), ...(parts.size ? [parts.size] : [])].join(' · ')
+  const parts: string[] = []
+  const base = (model.base_model || 'Unknown').trim().toUpperCase()
+  parts.push(base)
+  if (settings?.show_version_on_card !== false) {
+    const version = getVersionName(model)
+    if (version) parts.push(version)
+  }
+  const size = formatFileSize(model.file_size)
+  if (size && size !== '—') parts.push(size)
+  return parts.join(' · ')
 }
 
 export function folderOf(model: Pick<LoraModel, 'folder'>): string {
@@ -113,35 +121,11 @@ export function stripRedundantVersionPrefix(base: string, version: string): stri
   return version.slice(endOffset).replace(/^[\s\-_.:]+/, '').trim()
 }
 
-/**
- * Remove a trailing `[Base]` / `(Base)` annotation when it only repeats the
- * BASE track (e.g. `v1.0 [Illustrious]` with base `Illustrious`).
- */
-export function stripRedundantVersionSuffix(base: string, version: string): string {
-  const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const baseKey = compact(base)
-  if (!baseKey) return version.trim()
-  let out = version.trim()
-  let changed = true
-  while (changed) {
-    changed = false
-    const match = out.match(/\s*(\[([^\]]+)\]|\(([^)]+)\))\s*$/)
-    if (!match) break
-    const tag = (match[2] ?? match[3] ?? '').trim()
-    if (compact(tag) === baseKey) {
-      out = out.slice(0, match.index).trim()
-      changed = true
-    }
-  }
-  return out
-}
-
 /** Structured 3-part meta for fixed-track layout so Base, Version and Size never truncate as one blob. */
 export function getModelMetaParts(model: LoraModel, settings?: AppSettings): ModelMetaParts {
   const base = (model.base_model || 'Unknown').trim().toUpperCase() || 'UNKNOWN'
   const versionFull = settings?.show_version_on_card !== false ? (getVersionName(model) || '').trim() : ''
-  const strippedPrefix = versionFull ? stripRedundantVersionPrefix(base, versionFull) : ''
-  const version = stripRedundantVersionSuffix(base, strippedPrefix)
+  const version = versionFull ? stripRedundantVersionPrefix(base, versionFull) : ''
   const rawSize = formatFileSize(model.file_size)
   const size = rawSize && rawSize !== '—' ? rawSize : ''
   const fullText = [base, ...(versionFull ? [versionFull] : []), ...(size ? [size] : [])].join(' · ')

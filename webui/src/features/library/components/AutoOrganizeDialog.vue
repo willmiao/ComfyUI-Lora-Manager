@@ -23,7 +23,7 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CheckCircle2, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
+import { ArrowRight, CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { autoOrganizeLoras } from '@/api/lora'
 import { buildMoveViewRows, dirOf, filenameTokens, type MoveViewRow } from '../autoOrganizePreview'
@@ -207,6 +207,7 @@ function matchesSearch(fields: string[]): boolean {
 
 const moveTable = computed(() => buildMoveViewRows(moves.value))
 const baseDirLabel = computed(() => moveTable.value.baseDir || '/')
+const targetExampleDir = computed(() => moveTable.value.rows[0]?.targetDir || '')
 const rawTemplateLabel = computed(() => {
   const summary = preview.value?.summary as Record<string, unknown> | undefined
   const tpl = typeof summary?.path_template === 'string' ? summary.path_template : ''
@@ -495,7 +496,7 @@ async function runApply(): Promise<void> {
         aria-modal="true"
         aria-labelledby="auto-organize-title"
         tabindex="-1"
-        class="flex h-[min(908px,calc(100dvh-48px))] w-[min(1240px,calc(100vw-32px))] flex-col overflow-hidden rounded-[14px] border border-line-strong bg-sheet text-ink shadow-[var(--lm-shadow)] outline-none"
+        class="flex max-h-[90vh] w-[min(920px,calc(100vw-32px))] flex-col overflow-hidden rounded-[14px] border border-line-strong bg-sheet text-ink shadow-[var(--lm-shadow)] outline-none"
         data-testid="auto-organize-dialog"
       >
         <!-- Header -->
@@ -521,7 +522,7 @@ async function runApply(): Promise<void> {
         </header>
 
         <!-- Body -->
-        <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-4">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <!-- Apply or general error banner (always unique testid auto-organize-error) -->
           <div
             v-if="errorMsg"
@@ -664,10 +665,18 @@ async function runApply(): Promise<void> {
                 </div>
               </div>
 
-              <div v-if="filterTab === 'moves'" class="flex flex-wrap items-center text-xs text-muted">
-                <div class="flex min-w-0 flex-wrap items-center gap-1.5" :title="baseDirLabel" data-testid="auto-organize-rule">
+              <div v-if="filterTab === 'moves'" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-muted">
+                <div class="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="auto-organize-rule">
                   <span>{{ tAo('organizingWith', {}, 'Organizing with:') }}</span>
                   <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink">{{ rawTemplateLabel }}</code>
+                  <template v-if="targetExampleDir && targetExampleDir !== './'">
+                    <span class="text-faint" aria-hidden="true">→</span>
+                    <span class="font-mono text-[11.5px] text-ink-soft">{{ targetExampleDir }}/</span>
+                  </template>
+                </div>
+                <div class="flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px]" :title="baseDirLabel" data-testid="auto-organize-base-dir">
+                  <FolderOpen :size="13" class="flex-none text-muted" aria-hidden="true" />
+                  <span class="truncate font-mono">{{ baseDirLabel }}</span>
                 </div>
               </div>
 
@@ -689,40 +698,37 @@ async function runApply(): Promise<void> {
               </p>
 
               <!-- 3-column comparison table: Filename · From dir → To dir (root prefix deduplicated) -->
-              <div v-else-if="filterTab === 'moves'" class="flex min-h-[240px] flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface" data-testid="auto-organize-preview-list">
-                <div class="grid shrink-0 grid-cols-[35%_32%_33%] border-b border-line bg-surface-2/60 px-[18px] py-2.5 text-xs font-medium text-muted">
+              <div v-else-if="filterTab === 'moves'" class="overflow-hidden rounded-xl border border-line bg-surface" data-testid="auto-organize-preview-list">
+                <div class="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line bg-surface-2/60 px-3.5 py-2 text-xs font-medium text-muted">
                   <span>{{ t('modals.model.metadata.fileName', {}, 'File name') }}</span>
                   <span>{{ tAo('from', {}, 'From') }}</span>
                   <span>{{ tAo('to', {}, 'To') }}</span>
                 </div>
-                <ul class="m-0 min-h-0 flex-1 divide-y divide-line overflow-y-auto p-0">
+                <ul class="m-0 divide-y divide-line p-0">
                   <li
                     v-for="r in visibleMoveRows.slice(0, 300)"
                     :key="r.key"
                     data-testid="auto-organize-move-row"
-                    class="grid grid-cols-[35%_32%_33%] items-center px-[18px] py-3.5 transition-colors hover:bg-hover/50"
+                    class="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3 px-3.5 py-2.5 transition-colors hover:bg-hover/50"
                   >
                     <div class="min-w-0">
-                      <div class="break-words font-mono text-xs font-semibold leading-snug text-ink" :title="r.fullFileName" data-testid="auto-organize-file-name">
+                      <div class="break-words text-xs font-semibold leading-snug text-ink" :title="r.fullFrom">
                         <template v-for="(tok, ti) in filenameTokens(r.fileName)" :key="ti"><span>{{ tok }}</span><wbr v-if="ti < filenameTokens(r.fileName).length - 1"></template>
                       </div>
                       <p v-if="r.modelSubtitle" class="mb-0 mt-0.5 truncate text-[11.5px] leading-snug text-muted" :title="r.modelSubtitle">{{ r.modelSubtitle }}</p>
                     </div>
                     <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullFrom)">
                       <span class="inline-flex flex-wrap items-center">
-                        <span v-if="r.sharedPrefix" class="text-subtle">{{ r.sharedPrefix }}</span>
-                        <template v-for="(seg, si) in r.fromDisplaySegs" :key="si">
-                          <span :class="seg.changed ? 'rounded bg-amber/15 px-1 font-medium text-amber' : 'text-ink-soft'" :data-changed="seg.changed ? 'true' : 'false'">{{ seg.label }}</span><span v-if="si < r.fromDisplaySegs.length - 1" class="text-faint" aria-hidden="true">/</span>
-                        </template>
+                        <template v-for="(seg, si) in r.currentSegs" :key="si"><span class="text-ink-soft">{{ seg }}</span><span v-if="si < r.currentSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
                       </span>
                     </div>
                     <div class="min-w-0 text-xs leading-relaxed" :title="r.fullTo" data-testid="auto-organize-move-to">
-                      <span class="inline-flex flex-wrap items-center">
-                        <span v-if="r.sharedPrefix" class="text-subtle">{{ r.sharedPrefix }}</span>
-                        <template v-for="(seg, si) in r.toDisplaySegs" :key="si">
-                          <span :class="seg.changed ? 'rounded bg-accent/15 px-1 font-medium text-accent' : 'text-ink'" :data-changed="seg.changed ? 'true' : 'false'">{{ seg.label }}</span><span v-if="si < r.toDisplaySegs.length - 1" class="text-faint" aria-hidden="true">/</span>
-                        </template>
-                      </span>
+                      <div class="flex items-start gap-1.5">
+                        <ArrowRight :size="13" class="mt-0.5 flex-none text-accent" aria-hidden="true" />
+                        <span class="inline-flex flex-wrap items-center">
+                          <template v-for="(seg, si) in r.targetSegs" :key="si"><span class="font-medium text-ink">{{ seg }}</span><span v-if="si < r.targetSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                        </span>
+                      </div>
                     </div>
                   </li>
                 </ul>

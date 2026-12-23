@@ -810,7 +810,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(qa('detail-example-tile')).toHaveLength(3)
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
-    expect(qExists('detail-the-look')).toBe(false)
+    expect(qExists('detail-the-look')).toBe(true)
 
     // A reload still pointing at the deleted custom id also stays Local preview.
     first.wrapper.unmount()
@@ -1000,21 +1000,21 @@ describe('ModelDetailSheet — overlay keyboard and pointer isolation', () => {
 })
 
 describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', () => {
-  it('uses a fixed context slot and contain stage by default, with persistent Fit/Fill and safe backdrop', async () => {
+  it('uses a fixed context slot and cover stage by default, with persistent Fit/Fill and safe backdrop', async () => {
     await mountReady(buildMetadata())
 
     const contextSlot = q('detail-context-slot')
     expect(contextSlot.className).toContain('lg:h-[216px]')
     const previewHero = q('detail-hero-image')
-    expect(previewHero.classList.contains('is-contain')).toBe(true)
+    expect(previewHero.classList.contains('is-fill')).toBe(true)
     expect(document.body.querySelector('.lm-stage-backdrop')).not.toBeNull()
 
     await click(q('detail-stage-fit'))
-    expect(q('detail-hero-image').classList.contains('is-fill')).toBe(true)
-    expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('cover')
-    await click(q('detail-stage-fit'))
     expect(q('detail-hero-image').classList.contains('is-contain')).toBe(true)
     expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('contain')
+    await click(q('detail-stage-fit'))
+    expect(q('detail-hero-image').classList.contains('is-fill')).toBe(true)
+    expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('cover')
 
     // Select an NSFW-blurred example: fixed context slot stays, ambient backdrop is suppressed.
     await click(qAExampleThumb('civitai:2'))

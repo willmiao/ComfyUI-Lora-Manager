@@ -223,16 +223,16 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     const title = q('detail-title')
     expect(textOf(title)).toBe('Elden Ring - Yoshitaka Amano')
     expect(title.tagName).toBe('H1')
-    expect(title.classList.contains('font-semibold')).toBe(true)
+    expect(title.classList.contains('lm-t-h1')).toBe(true)
 
     const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
     expect(dialog?.getAttribute('aria-labelledby')).toBe(title.id)
 
-    // Breadcrumb stays a quiet model-type marker; Base model lives in context rows.
+    // Breadcrumb comes from the subtype badge + base model.
     expect(textOf(q('detail-breadcrumb'))).toContain('LORA')
-    expect(textOf(q('detail-breadcrumb'))).not.toContain('FLUX.1 D')
+    expect(textOf(q('detail-breadcrumb'))).toContain('FLUX.1 D')
 
     // Creator row: avatar, name, updated date and update chip.
     expect(q('detail-creator-name').textContent?.trim()).toBe('Alicient')
@@ -242,13 +242,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(q('detail-update-chip').getAttribute('title')).toBe('Update available')
 
     // Tags: base chip + first 12 tags.
-    expect(textOf(q('detail-base-chip'))).toBe('Flux.1 D')
-    expect(q('detail-tags').contains(q('detail-base-chip'))).toBe(false)
+    expect(textOf(q('detail-base-chip'))).toBe('FLUX.1 D')
     expect(qa('detail-tag').map((tag) => tag.textContent?.trim())).toEqual(['style', 'fantasy', 'painting'])
 
     // Trigger words.
     expect(qa('detail-trigger-word').map((word) => textOf(word))).toEqual(['elden ring style', 'yoshitaka amano'])
-    expect(textOf(q('detail-trigger-words-card'))).not.toContain('Click any word to copy it.')
+    expect(textOf(q('detail-trigger-words-card'))).toContain('Click any word to copy it.')
 
     // Usage tips.
     const tips = qa('detail-usage-tip').map((tip) => textOf(tip))
@@ -268,12 +267,8 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(description.innerHTML.toLowerCase()).not.toContain('<script')
     expect(document.body.innerHTML).not.toContain('__detailXss')
     expect((window as unknown as { __detailXss?: boolean }).__detailXss).toBeUndefined()
-    // Long model-level description moves to its own tab, out of Overview.
-    expect(qExists('detail-model-description')).toBe(false)
-    await click(q('detail-tab-description'))
     expect(textOf(q('detail-model-description'))).toContain('Model notes')
     expect(textOf(q('detail-model-description'))).toContain('Full model description.')
-    await click(q('detail-tab-overview'))
 
     // Favorite uses the effective parent override.
     const favorite = q('detail-favorite')
@@ -291,36 +286,44 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(textOf(source)).toContain('View on CivitAI')
   })
 
-  it('renders filename stem, compact context rows and copyable secondary hashes/IDs without redundant footer', async () => {
+  it('renders file info, shortened hashes, ids and the status footer', async () => {
     await mountReady()
 
-    expect(textOf(q('detail-meta-file'))).toBe('elden_style')
-    expect(q('detail-meta-file').getAttribute('title')).toBe('elden_style')
+    expect(textOf(q('detail-meta-file'))).toBe('elden_style.safetensors')
+    expect(q('detail-meta-file').getAttribute('title')).toBe('elden_style.safetensors')
     expect(textOf(q('detail-meta-size'))).toBe('18.4 MB')
     expect(textOf(q('detail-meta-location'))).toBe('/models/loras/Flux.1 D/style/')
     expect(q('detail-meta-location').getAttribute('title')).toBe('/models/loras/Flux.1 D/style/')
     expect(textOf(q('detail-meta-base'))).toBe('Flux.1 D')
-    expect(textOf(q('detail-file-info'))).not.toContain('.safetensors')
 
-    expect(textOf(q('detail-meta-sha'))).toBe('c660c4c553…8024f9')
+    const sha = q('detail-meta-sha')
+    expect(textOf(sha)).toBe('c660c4c553…8024f9')
+    expect(sha.getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
+    expect(qExists('detail-copy-hash')).toBe(true)
+
     expect(textOf(q('detail-meta-version-id'))).toBe('746484')
     expect(textOf(q('detail-meta-model-id'))).toBe('667004')
+    // 6-cell grid (Model ID moved to the footer next to status indicator).
+    expect(q('detail-file-info').querySelectorAll('dt')).toHaveLength(6)
+    for (const dt of Array.from(q('detail-file-info').querySelectorAll('dt'))) {
+      expect(dt.classList.contains('font-mono')).toBe(false)
+      expect(dt.classList.contains('uppercase')).toBe(false)
+    }
     expect(q('detail-id-footer').contains(q('detail-meta-model-id'))).toBe(true)
-    expect(qExists('detail-in-library')).toBe(false)
-    expect(qExists('detail-generated-with')).toBe(false)
-    expect(qExists('detail-hash-footer')).toBe(true)
-
+    expect(textOf(q('detail-id-footer'))).toBe('MODEL ID 667004')
+    expect(textOf(q('detail-in-library'))).toBe('In library · Flux.1 D')
+    expect(q('detail-footer').querySelector('.bg-success')).not.toBeNull()
+    // Shell & showcase geometry stay fixed across tabs.
     const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.className).toContain('lg:w-[min(1264px,calc(100vw-64px))]')
-    expect(dialog.className).toContain('lg:h-[min(884px,calc(100vh-48px))]')
+    expect(dialog.className).toContain('lg:h-[min(828px,calc(100vh-64px))]')
     expect(q('detail-sheet').className).toContain('bg-sheet')
     expect(q('detail-showcase').className).toContain('lg:w-[580px]')
   })
 
-  it('keeps the H1 on model_name even when card model_name_display prefers file_name', async () => {
+  it('honours the model_name_display preference for the title', async () => {
     await mountReady({}, { settings: makeSettings({ model_name_display: 'file_name' }) })
-    expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
-    expect(textOf(q('detail-meta-file'))).toBe('elden_style')
+    expect(textOf(q('detail-title'))).toBe('elden_style.safetensors')
   })
 
   it('falls back to the creator initial when there is no avatar image', async () => {
@@ -368,14 +371,14 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qa('detail-example-image')).toHaveLength(0)
   })
 
-  it('caps tags at 6 on a single compact row and appends a +N chip', async () => {
+  it('caps tags at 12 and appends a +N chip', async () => {
     const tags = Array.from({ length: 15 }, (_, index) => `tag-${index + 1}`)
     await mountReady({ tags })
 
-    expect(qa('detail-tag').map((tag) => textOf(tag))).toEqual(tags.slice(0, 6))
+    expect(qa('detail-tag').map((tag) => textOf(tag))).toEqual(tags.slice(0, 12))
     const more = q('detail-tags-more')
-    expect(textOf(more)).toBe('+9')
-    expect(more.getAttribute('title')).toBe(tags.slice(6).join(', '))
+    expect(textOf(more)).toBe('+3')
+    expect(more.getAttribute('title')).toBe('tag-13, tag-14, tag-15')
   })
 
   it('renders muted empty states and an empty Examples gallery when unsupported', async () => {
@@ -407,21 +410,19 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
 
     expect(textOf(q('detail-no-trigger-words'))).toBe('No trigger word needed')
     expect((q('detail-copy-all-trigger-words') as HTMLButtonElement).disabled).toBe(true)
-    expect(textOf(q('detail-no-usage-tips'))).toBe('Not set')
+    expect(textOf(q('detail-no-usage-tips'))).toBe('No usage tips')
     expect(qExists('detail-usage-tips-add')).toBe(true)
     expect(qExists('detail-notes')).toBe(true)
-    expect(q('detail-notes-edit').querySelector('svg')).not.toBeNull()
+    expect(textOf(q('detail-notes-edit'))).toBe('Add note')
+    expect(textOf(q('detail-no-description'))).toBe('No model description available')
     expect(qExists('detail-description')).toBe(false)
     expect(qExists('detail-model-description')).toBe(false)
-    await click(q('detail-tab-description'))
-    expect(textOf(q('detail-no-description'))).toBe('No model description available')
-    await click(q('detail-tab-overview'))
 
     // No examples → the showcase keeps the preview stage but hides the
     // filmstrip, add tile, count caption and empty-state explanation.
     expect(qExists('detail-showcase-thumbs')).toBe(false)
     expect(qExists('detail-showcase-add')).toBe(false)
-    expect(qExists('detail-preview-source')).toBe(false)
+    expect(qExists('detail-showcase-caption')).toBe(false)
     expect(qExists('detail-examples-count')).toBe(false)
     const gallery = q<HTMLButtonElement>('detail-gallery-open')
     expect(gallery.disabled).toBe(false)
@@ -441,7 +442,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-copy-hash')).toBe(false)
     expect(textOf(q('detail-meta-version-id'))).toBe('—')
     expect(textOf(q('detail-meta-model-id'))).toBe('—')
-    expect(textOf(q('detail-id-footer'))).toContain('—')
+    expect(textOf(q('detail-id-footer'))).toBe('MODEL ID —')
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 })
@@ -490,104 +491,100 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(wrapper.emitted('toggle-favorite')).toEqual([[DETAIL_PATH, true]])
   })
 
-  it('omits Copy syntax, full Edit metadata and redundant More menu from the detail action bar', async () => {
-    await mountReady()
-    expect(qExists('detail-copy-syntax')).toBe(false)
-    expect(qExists('detail-edit')).toBe(false)
-    expect(qExists('detail-more')).toBe(false)
-    expect(q('detail-actions').contains(q('detail-delete-model'))).toBe(true)
-    expect(q('detail-delete-model').parentElement?.classList.contains('ml-auto')).toBe(true)
+  it('copies the LoRA syntax with saved usage tips and toasts success', async () => {
+    const { toast } = await mountReady({}, { settings: makeSettings({ lora_syntax_format: 'legacy' }) })
+
+    await click(q('detail-copy-syntax'))
+    expect(clipboard.copyText).toHaveBeenCalledWith('<lora:elden_style.safetensors:0.8:0.5>')
+    expect(toastMessages(toast)).toContain('LoRA syntax copied to clipboard')
+    expect(toast.items.at(-1)?.kind).toBe('success')
   })
 
-  it('copies location, trigger words and each hash/ID directly from their field rows', async () => {
+  it('honours the full-path syntax setting', async () => {
+    await mountReady({}, { settings: makeSettings({ lora_syntax_format: 'full' }) })
+
+    await click(q('detail-copy-syntax'))
+    expect(clipboard.copyText).toHaveBeenCalledWith('<lora:Flux.1 D/style/elden_style.safetensors:0.8:0.5>')
+  })
+
+  it('copies a trigger word, copies all trigger words and reports clipboard failures', async () => {
     const { toast } = await mountReady()
 
-    await click(q('detail-trigger-word'))
+    await click(qa('detail-trigger-word')[0])
     expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style')
+    expect(toastMessages(toast)).toContain('elden ring style copied')
+
     await click(q('detail-copy-all-trigger-words'))
     expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style, yoshitaka amano')
-
-    await click(q('detail-copy-location'))
-    expect(clipboard.copyText).toHaveBeenLastCalledWith(q('detail-meta-location').getAttribute('title'))
-    await click(q('detail-copy-hash'))
-    expect(clipboard.copyText).toHaveBeenLastCalledWith('c660c4c5530123456789abcdef8024f9')
-    await click(q('detail-copy-model-id'))
-    expect(clipboard.copyText).toHaveBeenLastCalledWith('667004')
-    await click(q('detail-copy-version-id'))
-    expect(clipboard.copyText).toHaveBeenLastCalledWith('746484')
+    expect(toastMessages(toast)).toContain('2 trigger words copied')
 
     clipboard.copyText.mockRejectedValueOnce(new Error('denied'))
-    await click(q('detail-copy-hash'))
+    await click(q('detail-copy-syntax'))
     expect(toast.items.at(-1)).toMatchObject({ kind: 'error', message: 'Could not copy to clipboard.' })
   })
 
-  it('edits Model name and Version name in place with field-only payloads and Escape isolation', async () => {
+  it('copies file path, file name and SHA256 from the more menu plus the inline hash button', async () => {
+    const { toast } = await mountReady()
+
+    await click(q('detail-more'))
+    expect(qExists('detail-more-menu')).toBe(true)
+    expect(q('detail-more').getAttribute('aria-expanded')).toBe('true')
+    expect(qExists('detail-copy-path')).toBe(true)
+    expect(qExists('detail-copy-file-name')).toBe(true)
+    expect(qExists('detail-copy-sha')).toBe(true)
+    expect(qExists('detail-open-classic')).toBe(false)
+
+    await click(q('detail-copy-path'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith(DETAIL_PATH)
+    expect(toastMessages(toast)).toContain('File path copied to clipboard.')
+    expect(qExists('detail-more-menu')).toBe(false)
+    expect(q('detail-more').getAttribute('aria-expanded')).toBe('false')
+
+    await click(q('detail-more'))
+    await click(q('detail-copy-file-name'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('elden_style.safetensors')
+    expect(toastMessages(toast)).toContain('File name copied to clipboard.')
+
+    await click(q('detail-more'))
+    await click(q('detail-copy-sha'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('c660c4c5530123456789abcdef8024f9')
+    expect(toastMessages(toast)).toContain('SHA256 hash copied to clipboard.')
+
+    await click(q('detail-copy-hash'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('c660c4c5530123456789abcdef8024f9')
+    expect(toast.items.filter((item) => item.message === 'SHA256 hash copied to clipboard.')).toHaveLength(2)
+  })
+
+  it('opens native edit drawer from pencil without any classic bridge buttons', async () => {
     const { wrapper } = await mountReady()
-    await click(q('detail-edit-model-name'))
-    const nameInput = q<HTMLInputElement>('detail-model-name-input')
-    nameInput.value = 'Only Model Name Changed'
-    nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+
+    await click(q('detail-edit'))
+    expect(qExists('edit-metadata-modal')).toBe(true)
+    expect(wrapper.emitted('edit-classic')).toBeUndefined()
+    await click(q('meta-modal-close'))
     await settle()
-    await click(q('detail-model-name-save'))
-    expect(api.saveModelMetadata).toHaveBeenCalledWith(DETAIL_PATH, { model_name: 'Only Model Name Changed' })
     expect(qExists('edit-metadata-modal')).toBe(false)
 
-    await click(q('detail-edit-version-name'))
-    const versionInput = q<HTMLInputElement>('detail-version-input')
-    versionInput.value = 'Cancelled version'
-    versionInput.dispatchEvent(new Event('input', { bubbles: true }))
-    versionInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await click(q('detail-more'))
+    expect(qExists('detail-open-classic')).toBe(false)
+  })
+
+  it('closes the more menu on outside click and Escape without closing the dialog', async () => {
+    const { wrapper } = await mountReady()
+
+    await click(q('detail-more'))
+    expect(qExists('detail-more-menu')).toBe(true)
+    dispatchKey(document, 'Escape')
     await settle()
-    expect(qExists('detail-version-input')).toBe(false)
-    expect(qExists('detail-sheet')).toBe(true)
+    expect(qExists('detail-more-menu')).toBe(false)
     expect(wrapper.emitted('close')).toBeUndefined()
-  })
+    expect(qExists('detail-sheet')).toBe(true)
 
-  it('edits Trigger Words in place with bounded chip display and comma-separated payload', async () => {
-    await mountReady()
-    await click(q('detail-edit-triggers'))
-    const input = q<HTMLTextAreaElement>('detail-triggers-input')
-    input.value = 'new trigger one, second trigger, new trigger one'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    await settle()
-    await click(q('detail-triggers-save'))
-    expect(api.saveModelMetadata).toHaveBeenCalledWith(DETAIL_PATH, {
-      civitai: { trainedWords: ['new trigger one', 'second trigger'] },
-    })
-  })
-
-  it('edits Usage Tips directly with numeric validation and preserves non-preset keys', async () => {
-    await mountReady()
-    await click(q('detail-usage-tips-add'))
-    expect(qExists('edit-metadata-modal')).toBe(false)
-    const strength = q<HTMLInputElement>('detail-usage-strength')
-    strength.value = 'not-a-number'
-    strength.dispatchEvent(new Event('input', { bubbles: true }))
-    await settle()
-    await click(q('detail-usage-save'))
-    expect(api.saveModelMetadata).not.toHaveBeenCalled()
-    expect(textOf(q('detail-inline-error'))).toContain('must be a number')
-
-    strength.value = '0.65'
-    strength.dispatchEvent(new Event('input', { bubbles: true }))
-    await settle()
-    await click(q('detail-usage-save'))
-    const patch = api.saveModelMetadata.mock.calls.at(-1)?.[1] as { usage_tips: string }
-    expect(JSON.parse(patch.usage_tips)).toMatchObject({ strength: 0.65 })
-  })
-
-  it('renames file stem inline through the dedicated rename endpoint without extension in input', async () => {
-    const { wrapper } = await mountReady()
-    api.renameModelFile.mockResolvedValueOnce({ success: true, new_file_path: '/models/loras/Flux.1 D/style/renamed_inline.safetensors' })
-    await click(q('detail-edit-file-name'))
-    const input = q<HTMLInputElement>('detail-file-name-input')
-    expect(input.value).toBe('elden_style')
-    input.value = 'renamed_inline_stem'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    await settle()
-    await click(q('detail-file-name-save'))
-    expect(api.renameModelFile).toHaveBeenCalledWith(DETAIL_PATH, 'renamed_inline_stem')
-    expect(wrapper.emitted('path-changed')).toEqual([['/models/loras/Flux.1 D/style/renamed_inline.safetensors']])
+    await click(q('detail-more'))
+    expect(qExists('detail-more-menu')).toBe(true)
+    await click(q('detail-title'))
+    expect(qExists('detail-more-menu')).toBe(false)
+    expect(wrapper.emitted('close')).toBeUndefined()
   })
 
   it('emits close from the close button, focuses it on open and honors prev/next availability', async () => {
@@ -756,7 +753,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(textOf(q('detail-stage-badge'))).toBe('PREVIEW')
     expect(q('detail-stage-badge').querySelector('svg')).not.toBeNull()
     expect(q('detail-stage-badge').classList.contains('rounded-[7px]')).toBe(true)
-    expect(qExists('detail-the-look')).toBe(false)
+    expect(qExists('detail-the-look')).toBe(true)
     expect(qExists('detail-example-meta')).toBe(false)
     expect((q<HTMLButtonElement>('detail-stage-prev')).disabled).toBe(true)
     expect((q<HTMLButtonElement>('detail-stage-next')).disabled).toBe(false)
@@ -1178,25 +1175,18 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
 })
 
 describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () => {
-  it('opens inline tag and Usage Tips editors from their own controls instead of the full modal', async () => {
+  it('opens Edit metadata drawer from Add tag and keeps detail-add-tag with empty tags', async () => {
     await mountReady({ tags: [] }, { initialModel: makeListModel({ tags: [] }) })
     expect(qa('detail-tag')).toHaveLength(0)
     expect(qExists('detail-base-chip')).toBe(true)
     await click(q('detail-add-tag'))
-    expect(qExists('detail-tags-editor')).toBe(true)
-    expect(qExists('edit-metadata-modal')).toBe(false)
-    await click(q('detail-tag-input'))
-    const input = q<HTMLInputElement>('detail-tag-input')
-    input.value = 'brandtag'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(qExists('edit-metadata-modal')).toBe(true)
+    await click(q('meta-modal-close'))
     await settle()
-    await click(q('detail-tags-save'))
-    expect(api.saveModelMetadata).toHaveBeenCalledWith(DETAIL_PATH, { tags: ['brandtag'] })
+    expect(qExists('edit-metadata-modal')).toBe(false)
 
     await click(q('detail-usage-tips-add'))
-    expect(qExists('detail-usage-editor')).toBe(true)
-    expect(qExists('edit-metadata-modal')).toBe(false)
+    expect(qExists('edit-metadata-modal')).toBe(true)
   })
 
   it('appends the real file extension when file_name is an extensionless stem', async () => {
@@ -1205,8 +1195,7 @@ describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () 
       { file_path: path, file_name: 'custom_style' },
       { filePath: path, initialModel: makeListModel({ file_path: path, file_name: 'custom_style' }) },
     )
-    expect(textOf(q('detail-meta-file'))).toBe('custom_style')
-    expect(q('detail-meta-file').getAttribute('title')).toBe('custom_style')
+    expect(textOf(q('detail-meta-file'))).toBe('custom_style.gguf')
   })
 
   it('edits Notes inline, saves immediately and cancels Escape without closing the sheet', async () => {
@@ -1252,9 +1241,7 @@ describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () 
   it('confirms Delete model via ModelConfirmDialog, closes sheet and supports 20s Undo', async () => {
     const { wrapper, toast } = await mountReady()
     const deleteBtn = q('detail-delete-model')
-    expect(deleteBtn.classList.contains('bg-danger/10')).toBe(false)
-    expect(deleteBtn.parentElement?.classList.contains('ml-auto')).toBe(true)
-    expect(qExists('detail-license-icons') ? q('detail-license-icons').nextElementSibling === deleteBtn : true).toBe(true)
+    expect(deleteBtn.className).toContain('ml-auto')
     await click(deleteBtn)
     expect(qExists('model-confirm-dialog')).toBe(true)
 

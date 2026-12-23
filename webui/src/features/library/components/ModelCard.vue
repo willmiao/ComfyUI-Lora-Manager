@@ -756,20 +756,13 @@ onBeforeUnmount(stopCycle)
         </div>
       </template>
 
-      <!-- Normal controls: badge/update stay top-right (same slot as Bulk); hover actions sit below. -->
+      <!-- Normal controls: badge/update top-left, hover action pill top-right -->
       <template v-else>
         <div
           v-if="showSubtype || model.update_available"
-          class="lm-card-status-badges absolute right-[9px] top-[10px] z-40 flex items-center gap-1.5"
-          data-slot="top-right"
+          class="absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5"
+          data-slot="top-left"
         >
-          <span
-            v-if="model.update_available"
-            class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
-            :title="updateTitle"
-            :aria-label="updateTitle"
-            data-testid="card-update-chip"
-          >{{ updateLabel }}</span>
           <span
             v-if="showSubtype"
             class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
@@ -781,10 +774,17 @@ onBeforeUnmount(stopCycle)
             :title="subtype.full"
             data-testid="card-type-badge"
           >{{ subtype.badge }}</span>
+          <span
+            v-if="model.update_available"
+            class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+            :title="updateTitle"
+            :aria-label="updateTitle"
+            data-testid="card-update-chip"
+          >{{ updateLabel }}</span>
         </div>
 
         <div
-          class="lm-card-hover-pill absolute left-[8px] top-[42px] z-40 flex items-center gap-px rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] p-[3px] backdrop-blur-[10px]"
+          class="lm-card-hover-pill absolute right-[8px] top-[8px] z-40 flex items-center gap-px rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] p-[3px] backdrop-blur-[10px]"
           data-testid="card-hover-pill"
           @click.stop
         >
@@ -987,13 +987,6 @@ onBeforeUnmount(stopCycle)
 .lm-card-meta-fav {
   width: var(--lm-card-star);
   height: var(--lm-card-star);
-}
-
-@media (hover: none), (any-pointer: coarse) {
-  .lm-card-status-badges {
-    right: auto !important;
-    left: 9px;
-  }
 }
 
 .lm-card-nsfw {

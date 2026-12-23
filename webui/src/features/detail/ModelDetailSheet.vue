@@ -41,7 +41,6 @@ import {
   fetchExampleImageFiles,
   fetchLoraDetails,
   deleteModelByPath,
-  renameModelFile,
   saveModelMetadata,
   fetchMediaBlob,
   replacePreview,
@@ -65,21 +64,6 @@ import {
   type ModelDetailExample,
 } from './modelDetail'
 import { exampleToPreviewSource, resolvePreviewSourceKey } from './previewSource'
-import { sanitizeDescriptionHtml } from '@/lib/descriptionHtml'
-import {
-  MAX_MODEL_NAME_LENGTH,
-  normalizeTags,
-  stripModelExtension,
-  validateFileStem,
-} from './editMetadata'
-import { buildLicenseIcons } from './licenseIcons'
-import {
-  buildUsageTipsFromDraft,
-  compactLocation,
-  parseTriggerDraft,
-  usageDraftFromTips,
-  type UsageDraftValues,
-} from './inlineEdit'
 import ExampleActionsMenu from './components/ExampleActionsMenu.vue'
 import ExampleDeleteDialog from './components/ExampleDeleteDialog.vue'
 import ExampleImportDialog from './components/ExampleImportDialog.vue'
@@ -124,12 +108,11 @@ import {
  * the raw cache entry arrives.
  */
 
-type DetailTab = 'overview' | 'examples' | 'versions' | 'description'
+type DetailTab = 'overview' | 'examples' | 'versions'
 
 interface UsageTipChip {
   key: string
   label: string
-  value: string
   title: string
 }
 
@@ -139,7 +122,7 @@ interface DetailTabItem {
   count?: number
 }
 
-const MAX_VISIBLE_TAGS = 6
+const MAX_VISIBLE_TAGS = 12
 const STAGE_FIT_STORAGE_KEY = 'detail_stage_fit'
 const KNOWN_USAGE_TIP_KEYS = [
   'strength',
@@ -295,10 +278,6 @@ const availableTabs = computed<DetailTabItem[]>(() => {
       label: t('modals.model.tabs.versions', {}, 'Versions'),
     })
   }
-  tabs.push({
-    key: 'description',
-    label: t('modals.model.tabs.description', {}, 'Model Description'),
-  })
   return tabs
 })
 
@@ -355,9 +334,6 @@ function resetTransientState(): void {
   creatorImageFailed.value = false
   revealedExamples.value = new Set<string>()
   overlayDismissed = false
-  triggersExpanded.value = false
-  aboutExpanded.value = false
-  cancelInlineEdit()
   closeMenu()
   resetShowcaseState()
   if (inspectorEl.value) inspectorEl.value.scrollTop = 0
@@ -373,12 +349,9 @@ const subtypeBadge = computed(() => getSubtypeBadge(detail.value?.subtype))
 const baseLabel = computed(() => detail.value?.baseModel || t('modals.model.metadata.unknown', {}, 'Unknown'))
 const baseLabelUpper = computed(() => baseLabel.value.toUpperCase())
 
-const narrowTagViewport = ref(false)
-let narrowTagMql: MediaQueryList | null = null
-const visibleTagLimit = computed(() => (narrowTagViewport.value ? 3 : MAX_VISIBLE_TAGS))
-const visibleTags = computed(() => detail.value?.tags.slice(0, visibleTagLimit.value) ?? [])
-const hiddenTagCount = computed(() => Math.max(0, (detail.value?.tags.length ?? 0) - visibleTagLimit.value))
-const hiddenTagTitles = computed(() => (detail.value?.tags.slice(visibleTagLimit.value) ?? []).join(', '))
+const visibleTags = computed(() => detail.value?.tags.slice(0, MAX_VISIBLE_TAGS) ?? [])
+const hiddenTagCount = computed(() => Math.max(0, (detail.value?.tags.length ?? 0) - MAX_VISIBLE_TAGS))
+const hiddenTagTitles = computed(() => (detail.value?.tags.slice(MAX_VISIBLE_TAGS) ?? []).join(', '))
 
 const creatorInitial = computed(() => (detail.value?.creatorName || '').trim().charAt(0).toUpperCase())
 
@@ -434,7 +407,7 @@ const usageTipChips = computed<UsageTipChip[]>(() => {
     seen.add(key)
     const value = formatTipValue(raw)
     const base = t(labelKey, {}, fallbackLabel)
-    chips.push({ key, label: base, value, title: `${base}: ${value}` })
+    chips.push({ key, label: `${base} ${value}`, title: `${base}: ${value}` })
   }
   const clip = tips.clip_strength ?? tips.clipStrength
   add('strength', tips.strength, 'modals.model.usageTips.strength', 'Strength')
@@ -457,7 +430,7 @@ const usageTipChips = computed<UsageTipChip[]>(() => {
       ...(hasMin ? [`${minLabel}: ${minText}`] : []),
       ...(hasMax ? [`${maxLabel}: ${maxText}`] : []),
     ].join(' · ')
-      chips.push({ key: 'strength_min_max', label: t('modals.model.usageTips.strengthRange', {}, 'Strength range'), value: label, title })
+    chips.push({ key: 'strength_min_max', label, title })
   }
   add('strength_range', tips.strength_range, 'modals.model.usageTips.strengthRange', 'Strength Range')
   add('clip_strength', clip, 'modals.model.usageTips.clipStrength', 'Clip Strength')
@@ -613,7 +586,7 @@ const stageMediaFailed = ref(false)
 const previewBusyKey = ref('')
 const ratingBusyKey = ref('')
 const stageFit = ref<'contain' | 'cover'>(
-  readStorage(STAGE_FIT_STORAGE_KEY) === 'cover' ? 'cover' : 'contain',
+  readStorage(STAGE_FIT_STORAGE_KEY) === 'contain' ? 'contain' : 'cover',
 )
 const lightboxOpen = ref(false)
 const lightboxKey = ref('preview')
@@ -1592,284 +1565,46 @@ async function onRichVersionDeleted(filePath: string): Promise<void> {
   }
 }
 
-/* Task-focused inline field editing: one field at a time, field-scoped payload. */
-type InlineField =
-  | 'modelName'
-  | 'versionName'
-  | 'fileName'
-  | 'baseModel'
-  | 'tags'
-  | 'triggers'
-  | 'usage'
-  | 'notes'
-  | 'modelDescription'
-
-const activeInlineEdit = ref<InlineField | null>(null)
-const inlineDraft = ref('')
-const inlineBusy = ref(false)
-const inlineError = ref('')
-const tagDrafts = ref<string[]>([])
-const tagInputDraft = ref('')
-const usageDraft = reactive<UsageDraftValues>({
-  strength: '',
-  clipStrength: '',
-  range: '',
-  clipSkip: '',
-})
-const baseModelOptions = ref<string[]>([])
-const triggersExpanded = ref(false)
-const aboutExpanded = ref(false)
-const richEditorEl = ref<HTMLElement | null>(null)
-let richEditorInitialHtml = ''
-let inlineReturnFocus: HTMLElement | null = null
-const copiedKey = ref('')
-let copiedTimer: ReturnType<typeof setTimeout> | null = null
-
-const notesEditing = computed(() => activeInlineEdit.value === 'notes')
-const notesBusy = computed(() => inlineBusy.value)
-const notesError = computed(() => inlineError.value)
-
-const detailTitleFallback = computed(() => detail.value?.modelName || detail.value?.title || '')
-const headingModelName = computed(() => {
-  const current = detail.value
-  if (!current) return ''
-  return current.modelName || stripModelExtension(current.fileName) || current.title
-})
-const displayFileStem = computed(() => {
-  const current = detail.value?.fileName || ''
-  const fallback = targetFilePath.value.split(/[\\/]/).pop() || ''
-  return stripModelExtension(current || fallback)
-})
-const fileExtension = computed(() => {
-  const name = targetFilePath.value.split(/[\\/]/).pop() || ''
-  const idx = name.lastIndexOf('.')
-  return idx > 0 ? name.slice(idx) : '.safetensors'
-})
-const compactLocationLabel = computed(() => compactLocation(detail.value?.location || ''))
-const licenseIcons = computed(() =>
-  buildLicenseIcons(
-    detail.value?.licenseModel,
-    props.settings?.use_new_license_icons !== false,
-    (key, params, fallback) => t(key, params, fallback),
-  ),
-)
-const triggerCanExpand = computed(() => {
-  const words = detail.value?.triggerWords || []
-  return words.length > 6 || words.join(', ').length > 140
-})
-const aboutNeedsExpand = computed(() => (detail.value?.descriptionText.length || 0) > 190)
-
-function licenseIconStyle(icon: string): Record<string, string> {
-  return {
-    '--license-icon-image': `url('${runtime.assetUrl(`/loras_static/images/tabler/${icon}`)}')`,
-  }
-}
-
-async function copyInlineValue(key: string, value: string): Promise<void> {
-  if (!value) return
-  const ok = await copyValue(value, t('toast.api.copiedToClipboard', {}, 'Copied to clipboard'))
-  if (!ok) return
-  copiedKey.value = key
-  if (copiedTimer) clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => {
-    if (copiedKey.value === key) copiedKey.value = ''
-  }, 1600)
-}
+/* Inline Notes editing on Overview (saves `{ notes }` immediately). */
+const notesEditing = ref(false)
+const notesDraft = ref('')
+const notesBusy = ref(false)
+const notesError = ref('')
+const notesInputEl = ref<HTMLTextAreaElement | null>(null)
 
 function startNotesEdit(): void {
-  startInlineEdit('notes')
+  if (!detail.value || notesBusy.value) return
+  notesDraft.value = detail.value.notes || ''
+  notesError.value = ''
+  notesEditing.value = true
+  void nextTick(() => notesInputEl.value?.focus())
 }
 
 function cancelNotesEdit(): void {
-  cancelInlineEdit()
+  if (notesBusy.value) return
+  notesEditing.value = false
+  notesDraft.value = ''
+  notesError.value = ''
 }
 
 async function saveNotes(): Promise<void> {
-  await saveInlineEdit()
-}
-
-function startInlineEdit(field: InlineField, trigger?: EventTarget | null): void {
-  const current = detail.value
-  if (!current || inlineBusy.value) return
-  inlineReturnFocus =
-    trigger instanceof HTMLElement
-      ? trigger
-      : document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null
-  inlineError.value = ''
-  activeInlineEdit.value = field
-  switch (field) {
-    case 'modelName':
-      inlineDraft.value = current.modelName || headingModelName.value
-      break
-    case 'versionName':
-      inlineDraft.value = current.versionName || ''
-      break
-    case 'fileName':
-      inlineDraft.value = displayFileStem.value
-      break
-    case 'baseModel':
-      inlineDraft.value = current.baseModel || ''
-      baseModelOptions.value = current.baseModel ? [current.baseModel] : []
-      void fetchBaseModels()
-        .then((items) => {
-          const names = items
-            .map((item) => (typeof item === 'string' ? item : String((item as { name?: unknown }).name || '')))
-            .filter(Boolean)
-          baseModelOptions.value = Array.from(new Set([...names, ...(inlineDraft.value ? [inlineDraft.value] : [])]))
-        })
-        .catch(() => {})
-      break
-    case 'tags':
-      tagDrafts.value = [...current.tags]
-      tagInputDraft.value = ''
-      break
-    case 'triggers':
-      inlineDraft.value = current.triggerWords.join('\n')
-      break
-    case 'usage':
-      Object.assign(usageDraft, usageDraftFromTips(current.usageTips))
-      break
-    case 'notes':
-      inlineDraft.value = current.notes || ''
-      break
-    case 'modelDescription':
-      richEditorInitialHtml = current.modelDescriptionHtml || ''
-      break
-  }
-  void nextTick(() => {
-    if (field === 'modelDescription') {
-      if (richEditorEl.value) richEditorEl.value.innerHTML = richEditorInitialHtml
-      richEditorEl.value?.focus()
-      return
-    }
-    const input = inspectorEl.value?.querySelector<HTMLElement>('[data-inline-input="true"]')
-    input?.focus()
-    if (input instanceof HTMLInputElement) input.select()
-  })
-}
-
-function cancelInlineEdit(): void {
-  if (inlineBusy.value) return
-  activeInlineEdit.value = null
-  inlineDraft.value = ''
-  inlineError.value = ''
-  tagDrafts.value = []
-  tagInputDraft.value = ''
-  const target = inlineReturnFocus
-  inlineReturnFocus = null
-  void nextTick(() => target?.focus({ preventScroll: true }))
-}
-
-function setRichEditorRef(el: unknown): void {
-  richEditorEl.value = el instanceof HTMLElement ? el : null
-}
-
-function addTagDrafts(raw: string): void {
-  const pieces = raw.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
-  tagDrafts.value = normalizeTags([...tagDrafts.value, ...pieces])
-  tagInputDraft.value = ''
-}
-
-function removeTagDraft(tag: string): void {
-  tagDrafts.value = tagDrafts.value.filter((item) => item !== tag)
-}
-
-function onTagDraftKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    addTagDrafts(tagInputDraft.value)
-  } else if (event.key === 'Backspace' && !tagInputDraft.value && tagDrafts.value.length) {
-    tagDrafts.value = tagDrafts.value.slice(0, -1)
-  }
-}
-
-async function saveInlineEdit(): Promise<void> {
-  const field = activeInlineEdit.value
-  const current = detail.value
   const fp = targetFilePath.value
-  if (!field || !current || !fp || inlineBusy.value) return
-  inlineError.value = ''
-  let patch: Record<string, unknown> = {}
-  let renamedPath = ''
-
-  if (field === 'modelName') {
-    const value = inlineDraft.value.trim()
-    if (!value) {
-      inlineError.value = t('webui.detail.modelNameRequired', {}, 'Model name is required.')
-      return
-    }
-    if (value.length > MAX_MODEL_NAME_LENGTH) {
-      inlineError.value = t('webui.detail.modelNameTooLong', { max: MAX_MODEL_NAME_LENGTH }, `Model name must be ${MAX_MODEL_NAME_LENGTH} characters or fewer.`)
-      return
-    }
-    patch = { model_name: value }
-  } else if (field === 'versionName') {
-    const value = inlineDraft.value.trim()
-    if (!value) {
-      inlineError.value = t('webui.detail.versionNameRequired', {}, 'Version name cannot be empty.')
-      return
-    }
-    patch = { civitai: { name: value } }
-  } else if (field === 'fileName') {
-    const stem = stripModelExtension(inlineDraft.value.trim())
-    const stemError = validateFileStem(stem)
-    if (stemError) {
-      inlineError.value = stemError
-      return
-    }
-  } else if (field === 'baseModel') {
-    patch = { base_model: inlineDraft.value.trim() }
-  } else if (field === 'tags') {
-    if (tagInputDraft.value.trim()) addTagDrafts(tagInputDraft.value)
-    patch = { tags: [...tagDrafts.value] }
-  } else if (field === 'triggers') {
-    const parsed = parseTriggerDraft(inlineDraft.value)
-    if (parsed.error) {
-      inlineError.value = parsed.error
-      return
-    }
-    patch = { civitai: { trainedWords: parsed.words } }
-  } else if (field === 'usage') {
-    const result = buildUsageTipsFromDraft(current.usageTips, usageDraft)
-    if (result.error || !result.tips) {
-      inlineError.value = result.error || 'Invalid usage tips.'
-      return
-    }
-    patch = { usage_tips: JSON.stringify(result.tips) }
-  } else if (field === 'notes') {
-    patch = { notes: inlineDraft.value }
-  } else if (field === 'modelDescription') {
-    const html = sanitizeDescriptionHtml(richEditorEl.value?.innerHTML || '')
-    patch = { modelDescription: html }
-  }
-
-  inlineBusy.value = true
+  if (!fp || notesBusy.value) return
+  notesBusy.value = true
+  notesError.value = ''
   try {
-    if (field === 'fileName') {
-      const res = await renameModelFile(fp, stripModelExtension(inlineDraft.value.trim()))
-      renamedPath = res.new_file_path || fp
-    } else {
-      const res = await saveModelMetadata(fp, patch)
-      if (res && (res as { success?: boolean }).success === false) {
-        throw new Error(String((res as { error?: string }).error || 'Save failed'))
-      }
-    }
-    activeInlineEdit.value = null
-    inlineDraft.value = ''
-    inlineReturnFocus = null
+    await saveModelMetadata(fp, { notes: notesDraft.value })
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
+      queryClient.invalidateQueries({ queryKey: ['lora', 'detail', fp] }),
       queryClient.invalidateQueries({ queryKey: ['loras'] }),
     ])
-    if (renamedPath && renamedPath !== fp) emit('path-changed', renamedPath)
+    notesEditing.value = false
     toast.success(t('webui.metadata.saved', {}, 'Metadata saved'))
   } catch (error) {
-    inlineError.value =
+    notesError.value =
       (error as Error)?.message || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
   } finally {
-    inlineBusy.value = false
+    notesBusy.value = false
   }
 }
 
@@ -2250,10 +1985,9 @@ watch(
     modelSendSelector.open = false
     modelDelete.open = false
     modelDelete.error = ''
-    activeInlineEdit.value = null
-    inlineBusy.value = false
-    inlineDraft.value = ''
-    inlineError.value = ''
+    notesEditing.value = false
+    notesDraft.value = ''
+    notesError.value = ''
   },
 )
 
@@ -2499,10 +2233,10 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   // underneath them.
   if (childOverlayOpen.value || hasExternalModalOpen()) return
   // Inline Notes editor consumes Escape before the sheet-level close handler.
-  if (activeInlineEdit.value) {
+  if (notesEditing.value) {
     event.preventDefault()
     event.stopPropagation()
-    cancelInlineEdit()
+    cancelNotesEdit()
     return
   }
   // Intercept Escape in the capture phase so the menu closes first and the
@@ -2548,10 +2282,10 @@ watch(menuOpen, (isOpen) => {
 function onWindowKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented || event.key !== 'Escape') return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
-  if (activeInlineEdit.value) {
+  if (notesEditing.value) {
     event.preventDefault()
     event.stopPropagation()
-    cancelInlineEdit()
+    cancelNotesEdit()
     return
   }
   event.preventDefault()
@@ -2565,16 +2299,7 @@ function onWindowKeydown(event: KeyboardEvent): void {
 
 onMounted(() => {
   document.addEventListener('keydown', onDocumentKeydown, true)
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    narrowTagMql = window.matchMedia('(max-width: 639px)')
-    narrowTagViewport.value = narrowTagMql.matches
-    narrowTagMql.addEventListener?.('change', onNarrowTagViewportChange)
-  }
 })
-
-function onNarrowTagViewportChange(event: MediaQueryListEvent): void {
-  narrowTagViewport.value = event.matches
-}
 
 watch(
   () => props.open,
@@ -2588,7 +2313,6 @@ onBeforeUnmount(() => {
   unbindOutsideListeners()
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('keydown', onWindowKeydown, true)
-  narrowTagMql?.removeEventListener?.('change', onNarrowTagViewportChange)
   unlockBodyScroll()
 })
 
@@ -2613,8 +2337,8 @@ async function onMenuCopyHash(): Promise<void> {
   await copyHash()
 }
 
-  watch(
-    [() => props.open, () => props.filePath, () => detail.value, () => ui.pendingEditPath],
+watch(
+  [() => props.open, () => props.filePath, () => detail.value],
   ([isOpen]) => {
     if (isOpen && detail.value && ui.pendingEditPath && props.filePath === ui.pendingEditPath) {
       ui.pendingEditPath = ''
@@ -2637,7 +2361,7 @@ async function onMenuCopyHash(): Promise<void> {
         @click="onOverlayClick"
       />
       <DialogContent
-        class="lm-detail-dialog fixed left-0 top-0 z-[89] h-[100dvh] w-screen focus:outline-none sm:bottom-4 sm:left-4 sm:right-4 sm:top-4 sm:h-auto sm:w-auto lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:h-[min(884px,calc(100vh-48px))] lg:w-[min(1264px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2"
+        class="lm-detail-dialog fixed left-0 top-0 z-[89] h-[100dvh] w-screen focus:outline-none sm:bottom-4 sm:left-4 sm:right-4 sm:top-4 sm:h-auto sm:w-auto lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:h-[min(828px,calc(100vh-64px))] lg:w-[min(1264px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2"
         aria-modal="true"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
@@ -2659,6 +2383,10 @@ async function onMenuCopyHash(): Promise<void> {
                 {{ t('webui.detail.showcase', {}, 'Showcase') }}
               </span>
               <div v-if="detail" class="flex min-w-0 items-center gap-2.5">
+                <span
+                  class="truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-faint max-lg:hidden"
+                  data-testid="detail-showcase-model"
+                >{{ baseLabelUpper }}</span>
                 <span
                   class="shrink-0 font-mono lm-t-micro tabular-nums tracking-[0.06em] text-subtle"
                   data-testid="detail-stage-count"
@@ -2961,23 +2689,33 @@ async function onMenuCopyHash(): Promise<void> {
                 </button>
               </div>
 
-              <div v-if="hasExamples && previewUsesLabel" :class="activeExample ? 'mt-1 flex min-h-[18px] shrink-0 items-center justify-end' : 'sr-only'">
+              <div
+                v-if="hasExamples"
+                class="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:h-4 lg:flex-nowrap lg:overflow-hidden"
+                data-testid="detail-showcase-caption"
+              >
+                <span
+                  class="truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
+                  data-testid="detail-examples-count"
+                >{{ examplesCountLabel }}</span>
                 <button
-                  v-if="activeExample && previewSourceExample"
+                  v-if="previewSourceExample"
                   type="button"
-                  class="truncate rounded text-xs text-subtle transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  class="ml-auto inline-flex min-w-0 shrink-0 items-center rounded font-sans text-xs text-subtle transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   :title="t('webui.detail.selectExample', { index: exampleOrdinal(previewSourceExample) }, `View example ${exampleOrdinal(previewSourceExample)}`)"
                   data-testid="detail-preview-source"
                   @click="selectShowcaseKey('preview')"
                 >{{ previewUsesLabel }}</button>
-                <span v-else data-testid="detail-preview-source">{{ previewUsesLabel }}</span>
-                <span class="sr-only" data-testid="detail-examples-count">{{ examplesCountLabel }}</span>
+                <span
+                  v-else-if="previewUsesLabel"
+                  class="ml-auto min-w-0 truncate font-sans text-xs text-faint"
+                  data-testid="detail-preview-source"
+                >{{ previewUsesLabel }}</span>
               </div>
 
               <!-- Context: fixed-height slot on desktop so the stage above never reflows -->
               <div
                 class="lm-detail-context mt-3 lg:h-[216px] lg:shrink-0 lg:overflow-y-auto lg:pr-1"
-                :class="activeExample ? '' : 'max-lg:mt-0 max-lg:h-0 max-lg:overflow-hidden'"
                 data-testid="detail-context-slot"
               >
               <div
@@ -3151,9 +2889,31 @@ async function onMenuCopyHash(): Promise<void> {
                 </div>
               </div>
 
+              <div
+                v-else-if="detail.descriptionText"
+                class="border-t border-line pt-3.5"
+                data-testid="detail-the-look"
+              >
+                <div class="font-sans text-xs font-semibold text-muted">
+                  {{ t('webui.detail.theLook', {}, 'THE LOOK') }}
+                </div>
+                <p
+                  class="clamp-3 mt-2 max-w-[462px] lm-t-xs leading-[1.65] text-muted"
+                  :title="detail.descriptionText"
+                >{{ detail.descriptionText }}</p>
+              </div>
+              <div
+                v-else
+                class="border-t border-line pt-3.5"
+                data-testid="detail-preview-context"
+              >
+                <span class="font-sans text-xs font-medium text-subtle">
+                  {{ previewUsesLabel || t('webui.detail.localPreview', {}, 'Local preview') }}
+                </span>
+              </div>
               </div>
 
-              <div class="mt-2 flex shrink-0 items-center justify-between gap-3 pt-1 lg:mt-auto lg:pt-2">
+              <div class="mt-4 flex shrink-0 items-center justify-between gap-3 pt-2 lg:mt-auto">
                 <button
                   type="button"
                   class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-[30px]"
@@ -3167,7 +2927,11 @@ async function onMenuCopyHash(): Promise<void> {
                       : t('webui.detail.allExamples', {}, 'All examples')
                   }}
                 </button>
-                <span class="font-mono text-[11px] text-subtle" data-testid="detail-stage-nav-hint">← / →</span>
+                <span
+                  class="min-w-0 truncate text-right lm-t-micro text-subtle"
+                  :title="t('webui.detail.generatedWith', { model: baseLabel }, `Generated with ${baseLabel}`)"
+                  data-testid="detail-generated-with"
+                >{{ t('webui.detail.generatedWith', { model: baseLabel }, `Generated with ${baseLabel}`) }}</span>
               </div>
             </template>
           </div>
@@ -3186,6 +2950,9 @@ async function onMenuCopyHash(): Promise<void> {
                 data-testid="detail-breadcrumb"
               >
                 <span class="text-accent">{{ subtypeBadge.badge }}</span>
+                <span class="sr-only">/</span>
+                <ChevronRight :size="10" :stroke-width="2" class="shrink-0 text-faint" aria-hidden="true" />
+                <span class="truncate">{{ baseLabelUpper }}</span>
               </div>
               <div v-else class="flex items-center gap-1.5" aria-hidden="true">
                 <span class="lm-skeleton h-2.5 w-24 rounded" />
@@ -3229,40 +2996,16 @@ async function onMenuCopyHash(): Promise<void> {
               </div>
             </div>
 
-            <!-- Dialog title: human model name first; filename lives in context rows. -->
-            <div v-if="detail" class="mt-2.5 min-w-0" data-testid="detail-heading-block">
-              <div v-if="activeInlineEdit !== 'modelName'" class="flex min-w-0 items-center gap-1.5">
-                <DialogTitle as="h1" class="min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
-                <button
-                  type="button"
-                  class="lm-field-edit-btn"
-                  :aria-label="t('webui.detail.editModelName', {}, 'Edit model name')"
-                  :title="t('webui.detail.editModelName', {}, 'Edit model name')"
-                  data-testid="detail-edit-model-name"
-                  @click="startInlineEdit('modelName', $event.currentTarget)"
-                >
-                  <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
-                </button>
-              </div>
-              <template v-else>
-                <DialogTitle as="h1" class="sr-only">{{ detailTitleFallback }}</DialogTitle>
-                <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <input
-                    v-model="inlineDraft"
-                    type="text"
-                    class="h-9 min-w-[180px] max-w-full flex-1 rounded-lg border border-accent bg-ground px-2.5 text-sm font-semibold text-ink focus:outline-none"
-                    :aria-label="t('modals.model.metadata.modelName', {}, 'Model name')"
-                    data-inline-input="true"
-                    data-testid="detail-model-name-input"
-                    @keydown.enter.prevent="saveInlineEdit"
-                  >
-                  <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                  <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                </div>
-                <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-              </template>
-            </div>
-            <DialogTitle v-else as="h1" class="sr-only">{{ t('webui.detail.title', {}, 'Model details') }}</DialogTitle>
+            <!-- Dialog title: always present for Reka's screen-reader contract. -->
+            <DialogTitle
+              as="h1"
+              :class="
+                detail
+                  ? 'mt-3 text-balance lm-t-h1 font-semibold leading-[1.15] tracking-[-0.035em] text-ink-strong'
+                  : 'sr-only'
+              "
+              :data-testid="detail ? 'detail-title' : undefined"
+            >{{ detail ? detail.title : t('webui.detail.title', {}, 'Model details') }}</DialogTitle>
 
             <DialogDescription class="sr-only">
               {{ t('webui.detail.dialogDescription', {}, 'Model details, examples, versions and file information.') }}
@@ -3383,146 +3126,96 @@ async function onMenuCopyHash(): Promise<void> {
                 </button>
               </div>
 
-              <!-- Identity controls: single location for creator/version meta, tags and primary actions. -->
+              <!-- Creator row -->
               <div
-                v-if="activeInlineEdit === 'versionName'"
-                class="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5"
-                data-testid="detail-version-inline-editor"
+                v-if="hasCreatorRow"
+                class="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+                data-testid="detail-creator-row"
               >
-                <span class="text-xs font-medium text-subtle">{{ t('webui.detail.versionLabel', {}, 'Version') }}</span>
-                <input
-                  v-model="inlineDraft"
-                  type="text"
-                  class="h-8 min-w-[140px] flex-1 rounded-lg border border-accent bg-ground px-2.5 text-xs font-medium text-ink focus:outline-none"
-                  :aria-label="t('modals.model.metadata.versionName', {}, 'Version name')"
-                  data-inline-input="true"
-                  data-testid="detail-version-input"
-                  @keydown.enter.prevent="saveInlineEdit"
-                >
-                <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-version-save" @click="saveInlineEdit">
-                  {{ inlineBusy ? t('webui.detail.saving', {}, 'Saving…') : t('common.actions.save', {}, 'Save') }}
-                </button>
-                <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-version-cancel" @click="cancelInlineEdit">
-                  {{ t('common.actions.cancel', {}, 'Cancel') }}
-                </button>
+                <template v-if="detail.creatorName">
+                  <img
+                    v-if="detail.creatorImage && !creatorImageFailed"
+                    :src="detail.creatorImage"
+                    alt=""
+                    class="size-5 shrink-0 rounded-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                    data-testid="detail-creator-avatar"
+                    @error="creatorImageFailed = true"
+                  />
+                  <span
+                    v-else
+                    class="grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft font-mono lm-t-micro font-semibold uppercase text-accent"
+                    aria-hidden="true"
+                    data-testid="detail-creator-avatar"
+                  >{{ creatorInitial }}</span>
+                  <span class="min-w-0 truncate lm-t-xs font-medium text-ink-soft" data-testid="detail-creator-name">
+                    {{ detail.creatorName }}
+                  </span>
+                </template>
+                <span
+                  v-if="detail.creatorName && updatedLabel"
+                  class="size-[3px] shrink-0 rounded-full bg-line-bright"
+                  aria-hidden="true"
+                />
+                <span v-if="updatedLabel" class="lm-t-meta text-subtle" data-testid="detail-updated">
+                  {{ updatedLabel }}
+                </span>
+                <span
+                  v-if="detail.updateAvailable"
+                  class="inline-flex h-5 items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+                  :title="t('modelCard.badges.updateAvailable', {}, 'Update available')"
+                  :aria-label="t('modelCard.badges.updateAvailable', {}, 'Update available')"
+                  data-testid="detail-update-chip"
+                >{{ t('modelCard.badges.update', {}, 'Update') }}</span>
               </div>
-              <div v-else class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="detail-version-row">
-                <span class="text-xs text-subtle">{{ t('webui.detail.versionLabel', {}, 'Version') }}</span>
-                <span class="min-w-0 truncate text-[13px] font-medium text-ink" :title="detail.versionName || undefined" data-testid="detail-version-name">{{ detail.versionName || '—' }}</span>
+
+              <!-- Tags row -->
+              <div
+                class="mt-2.5 flex flex-wrap items-center gap-1.5"
+                data-testid="detail-tags"
+              >
+                <span
+                  v-if="detail.baseModel"
+                  class="inline-flex h-6 max-w-full items-center rounded-md border border-accent-border bg-accent-soft px-2 font-mono lm-t-micro font-medium tracking-[0.03em] text-accent"
+                  :title="detail.baseModel"
+                  data-testid="detail-base-chip"
+                >{{ baseLabelUpper }}</span>
+                <span
+                  v-for="tag in visibleTags"
+                  :key="tag"
+                  class="inline-flex h-6 max-w-[240px] items-center rounded-md border border-line-strong bg-surface-2 px-2 lm-t-meta text-ink-soft"
+                  :title="tag"
+                  data-testid="detail-tag"
+                >{{ tag }}</span>
+                <span
+                  v-if="hiddenTagCount > 0"
+                  class="inline-flex h-6 items-center rounded-md border border-line-strong bg-ground px-2 font-mono lm-t-micro text-subtle"
+                  :title="hiddenTagTitles"
+                  data-testid="detail-tags-more"
+                >+{{ hiddenTagCount }}</span>
                 <button
                   type="button"
-                  class="lm-field-edit-btn"
-                  :aria-label="t('webui.detail.editVersionName', {}, 'Edit version name')"
-                  :title="t('webui.detail.editVersionName', {}, 'Edit version name')"
-                  data-testid="detail-edit-version-name"
-                  @click="startInlineEdit('versionName', $event.currentTarget)"
+                  class="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  :aria-label="t('webui.detail.addTag', {}, 'Add tag')"
+                  data-testid="detail-add-tag"
+                  @click="openEditMetadataDrawer('tags')"
                 >
-                  <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                  <span>{{ t('webui.detail.addTag', {}, 'Add tag') }}</span>
                 </button>
-
-                <div v-if="detail.creatorName || updatedLabel || detail.updateAvailable" class="ml-auto flex min-w-0 items-center gap-1.5" data-testid="detail-creator-row">
-                  <template v-if="detail.creatorName">
-                    <img
-                      v-if="detail.creatorImage && !creatorImageFailed"
-                      :src="detail.creatorImage"
-                      alt=""
-                      class="size-[18px] shrink-0 rounded-full object-cover"
-                      loading="lazy"
-                      decoding="async"
-                      data-testid="detail-creator-avatar"
-                      @error="creatorImageFailed = true"
-                    >
-                      <span v-else class="grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
-                      <span class="min-w-0 max-w-[140px] truncate text-xs font-medium text-ink-soft" :title="detail.creatorName" data-testid="detail-creator-name">{{ detail.creatorName }}</span>
-                  </template>
-                  <template v-if="updatedLabel">
-                    <span v-if="detail.creatorName" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
-                    <span class="text-xs text-subtle" data-testid="detail-updated">{{ updatedLabel }}</span>
-                  </template>
-                  <span
-                    v-if="detail.updateAvailable"
-                    class="inline-flex h-5 items-center rounded-[5px] bg-amber/20 px-[7px] font-mono lm-t-micro font-semibold uppercase text-amber"
-                    :title="t('modelCard.badges.updateAvailable', {}, 'Update available')"
-                    data-testid="detail-update-chip"
-                  >{{ t('modelCard.badges.update', {}, 'Update') }}</span>
-                </div>
               </div>
 
-              <div class="mt-2 min-w-0" data-testid="detail-tags">
-              <div class="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
-                  <span
-                    v-for="tag in visibleTags"
-                    :key="tag"
-                  class="inline-flex h-6 min-w-0 max-w-[160px] shrink items-center truncate rounded-md bg-surface-2 px-2 text-xs text-ink-soft"
-                    :title="tag"
-                    data-testid="detail-tag"
-                  >{{ tag }}</span>
-                  <span
-                    v-if="hiddenTagCount > 0"
-                  class="inline-flex h-6 shrink-0 items-center rounded-md bg-surface-2 px-1.5 font-mono text-[11px] text-subtle"
-                    :title="hiddenTagTitles"
-                    data-testid="detail-tags-more"
-                  >+{{ hiddenTagCount }}</span>
-                  <button
-                    type="button"
-                  class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :aria-label="t('webui.detail.addTag', {}, 'Add tag')"
-                    data-testid="detail-add-tag"
-                    @click="startInlineEdit('tags', $event.currentTarget)"
-                  >
-                    <Plus :size="11" :stroke-width="2" aria-hidden="true" />
-                    <span>{{ t('webui.detail.addTag', {}, 'Add tag') }}</span>
-                  </button>
-                  <button
-                    v-if="detail.tags.length"
-                    type="button"
-                    class="lm-field-edit-btn"
-                    :aria-label="t('webui.detail.editTags', {}, 'Edit tags')"
-                    :title="t('webui.detail.editTags', {}, 'Edit tags')"
-                    data-testid="detail-edit-tags"
-                    @click="startInlineEdit('tags', $event.currentTarget)"
-                  >
-                    <Pencil :size="11" :stroke-width="1.8" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div v-if="activeInlineEdit === 'tags'" class="mt-2 rounded-lg border border-line bg-surface p-2.5" data-testid="detail-tags-editor">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span
-                      v-for="tag in tagDrafts"
-                      :key="tag"
-                      class="inline-flex h-6 items-center gap-1 rounded-md bg-accent-soft px-2 text-xs text-ink"
-                    >
-                      {{ tag }}
-                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-danger" :aria-label="`Remove tag ${tag}`" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
-                        <X :size="11" aria-hidden="true" />
-                      </button>
-                    </span>
-                    <input
-                      v-model="tagInputDraft"
-                      type="text"
-                      class="h-7 min-w-[130px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-xs text-ink focus:border-accent focus:outline-none"
-                      :placeholder="t('webui.detail.metaModal.addTagPlaceholder', {}, 'Add tag…')"
-                      :aria-label="t('webui.detail.tagsLabel', {}, 'Tags')"
-                      data-inline-input="true"
-                      data-testid="detail-tag-input"
-                      @keydown="onTagDraftKeydown"
-                    >
-                  </div>
-                  <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                  <div class="mt-2 flex justify-end gap-1.5">
-                    <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-tags-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Primary actions on the left; License permissions + neutral Delete anchored right. -->
-              <div class="mt-2.5 flex flex-wrap items-center gap-1.5 pb-1" data-testid="detail-actions">
+              <!-- Actions -->
+              <div class="mt-3 flex flex-wrap items-center gap-1.5" data-testid="detail-actions">
                 <button
                   type="button"
-                  class="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                  :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax') : sendToWorkflowLabel"
+                  class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  :title="
+                    isWorkflowStandalone
+                      ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
+                      : sendToWorkflowLabel
+                  "
                   :aria-busy="modelSendBusy ? 'true' : undefined"
                   data-testid="detail-send-workflow"
                   @click="onSendModelToWorkflow($event)"
@@ -3536,7 +3229,7 @@ async function onMenuCopyHash(): Promise<void> {
                   :href="detail.civitaiUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex h-[36px] items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-transparent px-2.5 lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                   :title="sourceLinkLabel"
                   data-testid="detail-source-link"
                 >
@@ -3546,52 +3239,127 @@ async function onMenuCopyHash(): Promise<void> {
 
                 <button
                   type="button"
-                  class="grid size-[36px] place-items-center rounded-lg border border-line-strong bg-transparent transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45"
+                  class="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
                   :class="effectiveFavorite ? 'text-gold' : 'text-ink-soft'"
                   :aria-label="favoriteLabel"
                   :title="favoriteLabel"
                   :aria-pressed="effectiveFavorite ? 'true' : 'false'"
                   :aria-busy="favoritePending ? 'true' : undefined"
-                  :disabled="favoritePending"
+                  :disabled="favoritePending || !targetFilePath"
                   data-testid="detail-favorite"
                   @click="onToggleFavorite"
                 >
-                  <Star :size="15" :stroke-width="1.7" :fill="effectiveFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+                  <LoaderCircle
+                    v-if="favoritePending"
+                    :size="15"
+                    :stroke-width="1.8"
+                    class="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <Star
+                    v-else
+                    :size="15"
+                    :stroke-width="1.7"
+                    :fill="effectiveFavorite ? 'currentColor' : 'none'"
+                    aria-hidden="true"
+                  />
                 </button>
 
-                <div class="ml-auto flex items-center gap-2">
-                  <div
-                    v-if="licenseIcons.length"
-                    class="flex items-center gap-1.5"
-                    role="group"
-                    :aria-label="t('modals.model.license.restrictionsLabel', {}, 'License permissions')"
-                    data-testid="detail-license-icons"
-                  >
-                    <span
-                      v-for="item in licenseIcons"
-                      :key="item.key"
-                      tabindex="0"
-                      role="img"
-                      class="lm-license-icon"
-                      :class="item.tone || 'classic'"
-                      :aria-label="item.label"
-                      :title="item.label"
-                      :style="licenseIconStyle(item.icon)"
-                      data-testid="detail-license-icon"
-                    />
-                  </div>
+                <button
+                  type="button"
+                  class="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  :aria-label="copySyntaxLabel"
+                  :title="copySyntaxLabel"
+                  data-testid="detail-copy-syntax"
+                  @click="onCopySyntax"
+                >
+                  <Copy :size="15" :stroke-width="1.7" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-transparent px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                  :title="editMetadataLabel"
+                  :disabled="!targetFilePath"
+                  data-testid="detail-edit"
+                  @click="openEditMetadataDrawer"
+                >
+                  <Pencil :size="14" :stroke-width="1.6" aria-hidden="true" />
+                  <span>{{ editMetadataLabel }}</span>
+                </button>
+
+                <div ref="moreRoot" class="relative">
                   <button
+                    ref="moreTrigger"
                     type="button"
-                    class="grid size-[36px] place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:border-danger/45 hover:bg-danger/10 hover:text-danger focus-visible:border-danger/45 focus-visible:text-danger focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
-                    :aria-label="deleteModelLabel"
-                    :title="deleteModelLabel"
-                    :disabled="!targetFilePath"
-                    data-testid="detail-delete-model"
-                    @click="openModelDeleteDialog"
+                    class="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                    aria-haspopup="menu"
+                    :aria-expanded="menuOpen ? 'true' : 'false'"
+                    :aria-label="t('webui.detail.moreActions', {}, 'More actions')"
+                    :title="t('webui.detail.moreActions', {}, 'More actions')"
+                    data-testid="detail-more"
+                    @click.stop="toggleMenu"
+                    @keydown="onMenuTriggerKeydown"
                   >
-                    <Trash2 :size="15" :stroke-width="1.6" aria-hidden="true" />
+                    <Ellipsis :size="16" :stroke-width="1.7" aria-hidden="true" />
                   </button>
+
+                  <div
+                    v-if="menuOpen"
+                    ref="moreMenu"
+                    role="menu"
+                    class="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[196px] rounded-xl border border-line-strong bg-surface p-1 shadow-[var(--lm-shadow)]"
+                    data-testid="detail-more-menu"
+                    :aria-label="t('webui.detail.moreActions', {}, 'More actions')"
+                    @click.stop
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                      :disabled="!targetFilePath"
+                      data-testid="detail-copy-path"
+                      @click="onMenuCopyPath"
+                    >
+                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      {{ t('webui.detail.copyPath', {}, 'Copy file path') }}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                      :disabled="!detail.fileName"
+                      data-testid="detail-copy-file-name"
+                      @click="onMenuCopyFileName"
+                    >
+                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      {{ t('webui.detail.copyFileName', {}, 'Copy file name') }}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                      :disabled="!detail.sha256"
+                      data-testid="detail-copy-sha"
+                      @click="onMenuCopyHash"
+                    >
+                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      {{ t('webui.detail.copyHash', {}, 'Copy SHA256') }}
+                    </button>
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  class="ml-auto grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-danger/35 bg-danger/10 text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-45"
+                  :aria-label="deleteModelLabel"
+                  :title="deleteModelLabel"
+                  :disabled="!targetFilePath"
+                  data-testid="detail-delete-model"
+                  @click="openModelDeleteDialog"
+                >
+                  <Trash2 :size="15" :stroke-width="1.6" aria-hidden="true" />
+                </button>
               </div>
 
               <!-- Tabs -->
@@ -3636,92 +3404,22 @@ async function onMenuCopyHash(): Promise<void> {
                 id="detail-panel-overview"
                 role="tabpanel"
                 aria-labelledby="detail-tab-overview"
-                class="mt-3 flex flex-1 flex-col gap-2"
+                class="mt-3 flex flex-1 flex-col gap-3"
                 data-testid="detail-overview"
               >
-                <!-- File & base context: 3 compact full-width rows, never a 6-cell grid. -->
-                <section class="lm-overview-section py-1.5" data-testid="detail-file-info">
-                  <div v-if="activeInlineEdit !== 'fileName'" class="lm-context-row">
-                    <span class="lm-context-label">{{ t('modals.model.metadata.fileName', {}, 'File name') }}</span>
-                    <div class="flex min-w-0 flex-1 items-center justify-between gap-3">
-                      <span class="truncate font-mono text-xs font-medium text-ink" :title="displayFileStem" data-testid="detail-meta-file">{{ displayFileStem || '—' }}</span>
-                      <span class="shrink-0 font-mono text-xs tabular-nums text-muted" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
-                    </div>
-                    <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.renameFile', {}, 'Rename file')" :title="t('webui.detail.renameFile', {}, 'Rename file')" data-testid="detail-edit-file-name" @click="startInlineEdit('fileName', $event.currentTarget)">
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div v-else class="py-1.5">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <label for="detail-file-stem-input" class="sr-only">{{ t('webui.detail.renameFile', {}, 'Rename file') }}</label>
-                      <input id="detail-file-stem-input" v-model="inlineDraft" type="text" class="lm-inline-input min-w-[140px] flex-1 font-mono" data-inline-input="true" data-testid="detail-file-name-input" @keydown.enter.prevent="saveInlineEdit">
-                      <span class="font-mono text-xs text-subtle">{{ fileExtension }}</span>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-file-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                    </div>
-                    <p class="mt-1.5 text-[11px] text-muted">{{ t('webui.detail.renameOnDiskHint', {}, 'Renames the file on disk; workflows referencing the old filename may need updating.') }}</p>
-                    <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                  </div>
-
-                  <div class="lm-context-row">
-                    <span class="lm-context-label">{{ t('modals.model.metadata.location', {}, 'Location') }}</span>
-                    <span class="truncate font-mono text-xs text-ink-soft" :title="detail.location" data-testid="detail-meta-location">{{ compactLocationLabel }}</span>
-                    <button
-                      type="button"
-                      class="lm-field-edit-btn"
-                      :class="{ 'text-success': copiedKey === 'location' }"
-                      :aria-label="t('webui.detail.copyLocation', {}, 'Copy location')"
-                      :title="copiedKey === 'location' ? t('toast.api.copiedToClipboard', {}, 'Copied to clipboard') : t('webui.detail.copyLocation', {}, 'Copy location')"
-                      data-testid="detail-copy-location"
-                      @click="copyInlineValue('location', detail.location)"
-                    >
-                      <Check v-if="copiedKey === 'location'" :size="13" :stroke-width="2.2" aria-hidden="true" />
-                      <Copy v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <div v-if="activeInlineEdit !== 'baseModel'" class="lm-context-row">
-                    <span class="lm-context-label">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</span>
-                    <div class="min-w-0">
-                      <span class="inline-flex h-6 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-xs font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
-                        <span class="truncate" data-testid="detail-meta-base">{{ baseLabel }}</span>
-                      </span>
-                    </div>
-                    <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.changeBaseModel', {}, 'Change base model')" :title="t('webui.detail.changeBaseModel', {}, 'Change base model')" data-testid="detail-edit-base-model" @click="startInlineEdit('baseModel', $event.currentTarget)">
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div v-else class="py-1.5">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <label for="detail-base-model-select" class="sr-only">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</label>
-                      <select id="detail-base-model-select" v-model="inlineDraft" class="lm-inline-input min-w-[150px] flex-1" data-inline-input="true" data-testid="detail-base-input">
-                        <option v-if="inlineDraft && !baseModelOptions.includes(inlineDraft)" :value="inlineDraft">{{ inlineDraft }}</option>
-                        <option v-for="option in baseModelOptions" :key="option" :value="option">{{ option }}</option>
-                      </select>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                    </div>
-                    <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                  </div>
-                </section>
-
-                <!-- Trigger Words: core workflow content, full-width and capped at two lines by default. -->
-                <section class="lm-overview-section" data-testid="detail-trigger-words-card">
-                  <div class="flex min-h-8 flex-wrap items-center gap-1.5">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.triggerWords.label', {}, 'Trigger Words') }}</h2>
-                    <span v-if="detail.triggerWords.length" class="font-mono text-[11px] text-muted">{{ detail.triggerWords.length }}</span>
-                    <div class="ml-auto flex items-center gap-0.5">
-                      <button
-                        v-if="triggerCanExpand && activeInlineEdit !== 'triggers'"
-                        type="button"
-                        class="rounded-md px-1.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
-                        :aria-expanded="triggersExpanded ? 'true' : 'false'"
-                        data-testid="detail-triggers-expand"
-                        @click="triggersExpanded = !triggersExpanded"
-                      >{{ triggersExpanded ? t('webui.detail.collapse', {}, 'Collapse') : t('webui.detail.expandAll', {}, '+ Expand all') }}</button>
+                <div class="grid grid-cols-2 gap-3">
+                  <!-- Trigger words -->
+                  <section
+                    class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
+                    data-testid="detail-trigger-words-card"
+                  >
+                    <div class="flex min-h-[22px] items-center justify-between gap-2">
+                      <h2 class="font-sans text-xs font-semibold text-muted">
+                        {{ t('modals.model.triggerWords.label', {}, 'Trigger Words') }}
+                      </h2>
                       <button
                         type="button"
-                        class="lm-field-edit-btn"
+                        class="grid h-6 w-6 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                         :aria-label="t('webui.detail.copyAllTriggerWords', {}, 'Copy all trigger words')"
                         :title="t('webui.detail.copyAllTriggerWords', {}, 'Copy all trigger words')"
                         :disabled="detail.triggerWords.length === 0"
@@ -3730,196 +3428,255 @@ async function onMenuCopyHash(): Promise<void> {
                       >
                         <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        class="lm-field-edit-btn"
-                        :aria-label="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')"
-                        :title="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')"
-                        data-testid="detail-edit-triggers"
-                        @click="activeInlineEdit === 'triggers' ? cancelInlineEdit() : startInlineEdit('triggers', $event.currentTarget)"
-                      >
-                        <X v-if="activeInlineEdit === 'triggers'" :size="13" aria-hidden="true" />
-                        <Pencil v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
-                      </button>
                     </div>
-                  </div>
-
-                  <template v-if="activeInlineEdit === 'triggers'">
-                    <textarea
-                      v-model="inlineDraft"
-                      rows="3"
-                      class="lm-inline-textarea mt-1 max-h-[120px] font-mono"
-                      :aria-label="t('modals.model.triggerWords.label', {}, 'Trigger Words')"
-                      data-inline-input="true"
-                      data-testid="detail-triggers-input"
-                    />
-                    <p class="mt-1 text-[11px] text-subtle">{{ t('webui.detail.triggerCommaHint', {}, 'Separate trigger phrases with commas. The editor scrolls internally.') }}</p>
-                    <p v-if="inlineError" role="alert" class="mt-1 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                    <div class="mt-2 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-triggers-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                    </div>
-                  </template>
-                  <template v-else>
-                    <div
-                      v-if="detail.triggerWords.length"
-                      class="mt-1.5 flex flex-wrap content-start gap-1.5 transition-[max-height]"
-                      :class="triggersExpanded ? 'max-h-[120px] overflow-y-auto pr-1' : 'max-h-[62px] overflow-hidden'"
-                      data-testid="detail-trigger-list"
-                    >
+                    <div v-if="detail.triggerWords.length" class="mt-2 flex flex-wrap gap-1.5">
                       <button
                         v-for="word in detail.triggerWords"
                         :key="word"
                         type="button"
-                        class="inline-flex h-[28px] max-w-full items-center overflow-hidden rounded-md border border-line bg-ground px-2 font-mono text-xs text-ink-soft transition-colors hover:border-accent-border hover:text-ink"
-                        :title="word"
+                        class="inline-flex h-6 max-w-full items-center overflow-hidden rounded-md border border-line-strong bg-ground px-1.5 font-mono lm-t-micro text-ink-soft transition-colors hover:border-accent-border hover:text-ink"
+                        :title="t('modals.model.triggerWords.copyOrEditWord', {}, 'Click to copy')"
                         data-testid="detail-trigger-word"
                         @click="onCopyTriggerWord(word)"
                       >
                         <span class="truncate">{{ word }}</span>
                       </button>
                     </div>
-                    <p v-else class="mt-1 text-xs text-subtle" data-testid="detail-no-trigger-words">{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}, 'No trigger word needed') }}</p>
-                  </template>
-                </section>
+                    <p
+                      v-else
+                      class="mt-2 lm-t-meta text-subtle"
+                      data-testid="detail-no-trigger-words"
+                    >{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}, 'No trigger word needed') }}</p>
+                    <p
+                      v-if="detail.triggerWords.length"
+                      class="mt-1.5 font-sans text-[11px] text-subtle"
+                    >{{ t('webui.detail.triggerWordsHint', {}, 'Click any word to copy it.') }}</p>
+                  </section>
 
-                <!-- Usage Tips: compact strip, edited locally without indirect Add-parameter flow. -->
-                <section class="lm-overview-section" data-testid="detail-usage-tips-card">
-                  <div class="flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h2 class="shrink-0 font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}</h2>
-                    <div v-if="activeInlineEdit !== 'usage'" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                      <template v-if="usageTipChips.length">
-          <span v-for="chip in usageTipChips" :key="chip.key" class="inline-flex items-baseline gap-1.5 text-xs" :title="chip.title" data-testid="detail-usage-tip">
-            <span class="text-muted">{{ chip.label }}</span>{{ ' ' }}
-            <span class="font-mono font-medium text-ink">{{ chip.value }}</span>
-          </span>
-                      </template>
-        <span v-else class="text-xs text-subtle" data-testid="detail-no-usage-tips">{{ t('webui.detail.notSet', {}, 'Not set') }}</span>
+                  <!-- Usage tips -->
+                  <section
+                    class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
+                    data-testid="detail-usage-tips-card"
+                  >
+                    <div class="flex min-h-[22px] items-center justify-between gap-2">
+                      <h2 class="font-sans text-xs font-semibold text-muted">
+                        {{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}
+                      </h2>
+                      <button
+                        type="button"
+                        class="inline-flex h-6 items-center rounded-md border border-line-strong bg-surface-2 px-2 font-sans text-[11.5px] font-medium text-accent transition-colors hover:border-accent-border hover:bg-accent-soft"
+                        :title="t('modals.model.usageTips.addPresetParameter', {}, 'Add preset parameter...')"
+                        data-testid="detail-usage-tips-add"
+                        @click="openEditMetadataDrawer('usage')"
+                      >+ {{ t('modals.model.usageTips.add', {}, 'Add') }}</button>
                     </div>
-                    <button
-                      type="button"
-                      class="lm-field-edit-btn ml-auto"
-                      :aria-label="t('webui.detail.editUsageTips', {}, 'Edit usage tips')"
-                      :title="t('webui.detail.editUsageTips', {}, 'Edit usage tips')"
-                      data-testid="detail-usage-tips-add"
-                      @click="activeInlineEdit === 'usage' ? cancelInlineEdit() : startInlineEdit('usage', $event.currentTarget)"
-                    >
-                      <X v-if="activeInlineEdit === 'usage'" :size="13" aria-hidden="true" />
-                      <Pencil v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
-                    </button>
-                  </div>
+                    <div v-if="usageTipChips.length" class="mt-2 flex flex-wrap gap-1.5">
+                      <span
+                        v-for="chip in usageTipChips"
+                        :key="chip.key"
+                        class="inline-flex h-[22px] max-w-full items-center rounded-[5px] border border-accent-border bg-accent-soft px-1.5 font-mono lm-t-micro text-accent"
+                        :title="chip.title"
+                        data-testid="detail-usage-tip"
+                      >{{ chip.label }}</span>
+                    </div>
+                    <p
+                      v-else
+                      class="mt-2 font-sans text-xs text-subtle"
+                      data-testid="detail-no-usage-tips"
+                    >{{ t('webui.detail.noUsageTipsShort', {}, 'No usage tips') }}</p>
+                  </section>
+                </div>
 
-                  <div v-if="activeInlineEdit === 'usage'" class="mt-2 border-t border-line pt-2.5" data-testid="detail-usage-editor">
-                    <div class="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
-                      <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.strength', {}, 'Strength') }}</span>
-                        <input v-model="usageDraft.strength" type="text" inputmode="decimal" class="lm-inline-input mt-1 font-mono" data-inline-input="true" data-testid="detail-usage-strength">
-                      </label>
-                      <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.clipStrength', {}, 'Clip strength') }}</span>
-                        <input v-model="usageDraft.clipStrength" type="text" inputmode="decimal" class="lm-inline-input mt-1 font-mono" data-testid="detail-usage-clip">
-                      </label>
-                      <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.strengthRange', {}, 'Range') }}</span>
-                        <input v-model="usageDraft.range" type="text" placeholder="0.6-1.0" class="lm-inline-input mt-1 font-mono" data-testid="detail-usage-range">
-                      </label>
-                      <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.clipSkip', {}, 'Clip skip') }}</span>
-                        <input v-model="usageDraft.clipSkip" type="text" inputmode="numeric" class="lm-inline-input mt-1 font-mono" data-testid="detail-usage-clip-skip">
-                      </label>
-                    </div>
-                    <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                    <div class="mt-2.5 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-usage-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                    </div>
-                  </div>
-                </section>
-
-                <!-- Notes -->
-                <section class="lm-overview-section" data-testid="detail-notes">
-                  <div class="flex min-h-8 items-center justify-between gap-2">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.notes', {}, 'Notes') }}</h2>
+                <!-- Notes (always visible; inline edit + immediate save) -->
+                <section class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3" data-testid="detail-notes">
+                  <div class="flex min-h-[22px] items-center justify-between gap-2">
+                    <h2 class="font-sans text-xs font-semibold text-muted">
+                      {{ t('webui.detail.notes', {}, 'Notes') }}
+                    </h2>
                     <button
                       v-if="!notesEditing"
                       type="button"
-                      class="lm-field-edit-btn"
-                      :aria-label="t('webui.detail.editNotes', {}, 'Edit notes')"
-                      :title="t('webui.detail.editNotes', {}, 'Edit notes')"
+                      class="inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
                       data-testid="detail-notes-edit"
                       @click="startNotesEdit"
-                    >
-                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
-                    </button>
+                    >{{
+                      detail.notes.trim()
+                        ? t('settings.downloadSkipBaseModels.actions.edit', {}, 'Edit')
+                        : t('webui.detail.addNote', {}, 'Add note')
+                    }}</button>
                   </div>
                   <template v-if="notesEditing">
                     <textarea
-                      v-model="inlineDraft"
-                      rows="2"
-                      class="lm-inline-textarea mt-1 max-h-[120px]"
+                      ref="notesInputEl"
+                      v-model="notesDraft"
+                      rows="3"
                       :placeholder="t('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...')"
-                      :aria-label="t('webui.detail.notes', {}, 'Notes')"
-                      data-inline-input="true"
+                      class="mt-2 w-full resize-y rounded-lg border border-line-strong bg-ground px-2.5 py-2 font-sans text-xs leading-relaxed text-ink focus:border-accent focus:outline-none"
                       data-testid="detail-notes-input"
-                      @keydown.meta.enter.prevent="saveNotes"
-                      @keydown.ctrl.enter.prevent="saveNotes"
+                      @keydown.escape.stop.prevent="cancelNotesEdit"
                     />
-                    <p v-if="notesError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-notes-error">{{ notesError }}</p>
-                    <div class="mt-2 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="notesBusy" data-testid="detail-notes-cancel" @click="cancelNotesEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="notesBusy" data-testid="detail-notes-save" @click="saveNotes">{{ t('common.actions.save', {}, 'Save') }}</button>
+                    <p
+                      v-if="notesError"
+                      role="alert"
+                      class="mt-1.5 font-sans text-xs text-danger"
+                      data-testid="detail-notes-error"
+                    >{{ notesError }}</p>
+                    <div class="mt-2 flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-transparent px-2.5 font-sans text-xs font-medium text-ink-soft transition-colors hover:bg-hover disabled:opacity-45"
+                        :disabled="notesBusy"
+                        data-testid="detail-notes-cancel"
+                        @click="cancelNotesEdit"
+                      >{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                      <button
+                        type="button"
+                        class="inline-flex h-7 items-center rounded-lg bg-accent px-2.5 font-sans text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-60"
+                        :disabled="notesBusy"
+                        :aria-busy="notesBusy ? 'true' : undefined"
+                        data-testid="detail-notes-save"
+                        @click="saveNotes"
+                      >{{ t('common.actions.save', {}, 'Save') }}</button>
                     </div>
                   </template>
-                  <p v-else-if="detail.notes" class="mt-1 whitespace-pre-wrap text-xs leading-[1.55] text-ink-soft line-clamp-3" data-testid="detail-notes-text">{{ detail.notes }}</p>
-                  <button v-else type="button" class="mt-0.5 text-left text-xs text-subtle transition-colors hover:text-accent" data-testid="detail-notes-empty" @click="startNotesEdit">{{ t('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...') }}</button>
+                  <p
+                    v-else-if="detail.notes.trim()"
+                    class="mt-1.5 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-ink-soft"
+                    data-testid="detail-notes-text"
+                  >{{ detail.notes }}</p>
+                  <p
+                    v-else
+                    class="mt-1.5 font-sans text-xs text-subtle"
+                    data-testid="detail-notes-empty"
+                  >{{ t('webui.detail.noNotes', {}, 'No notes yet') }}</p>
                 </section>
 
-                <!-- About this version: clean formatted reading surface; omitted when empty. -->
-                <section v-if="detail.descriptionHtml" class="lm-overview-section" data-testid="detail-description-card">
-                  <div class="flex min-h-7 items-center justify-between gap-2">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.aboutThisVersion', {}, 'About this version') }}</h2>
-                    <button v-if="aboutNeedsExpand" type="button" class="rounded-md px-1.5 py-1 text-xs font-medium text-accent hover:bg-accent-soft" :aria-expanded="aboutExpanded ? 'true' : 'false'" data-testid="detail-description-expand" @click="aboutExpanded = !aboutExpanded">
-                      {{ aboutExpanded ? t('webui.detail.collapse', {}, 'Collapse') : t('webui.detail.showMore', {}, 'Show more') }}
-                    </button>
-                  </div>
+                <!-- File info: strictly 6 cells, no orphan hole -->
+                <section class="overflow-hidden rounded-xl border border-line" data-testid="detail-file-info">
+                  <dl class="grid grid-cols-2 gap-px bg-line">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
+                        {{ t('modals.model.metadata.fileName', {}, 'File Name') }}
+                      </dt>
+                      <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
+                        <span class="block truncate font-mono lm-t-meta" :title="displayFileName" data-testid="detail-meta-file">
+                          {{ displayFileName || '—' }}
+                        </span>
+                      </dd>
+                    </div>
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
+                        {{ t('modals.model.metadata.size', {}, 'Size') }}
+                      </dt>
+                      <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
+                        <span class="font-mono" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
+                      </dd>
+                    </div>
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
+                        {{ t('modals.model.metadata.location', {}, 'Location') }}
+                      </dt>
+                      <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
+                        <span class="block truncate font-mono lm-t-micro" :title="detail.location" data-testid="detail-meta-location">
+                          {{ detail.location || '—' }}
+                        </span>
+                      </dd>
+                    </div>
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
+                        {{ t('modals.model.metadata.baseModel', {}, 'Base Model') }}
+                      </dt>
+                      <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
+                        <span class="block truncate" :title="baseLabel" data-testid="detail-meta-base">
+                          {{ baseLabel }}
+                        </span>
+                      </dd>
+                    </div>
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
+                        {{ t('webui.detail.sha256', {}, 'SHA256') }}
+                      </dt>
+                      <dd class="mt-1 flex min-w-0 items-center gap-1.5">
+                        <span
+                          class="min-w-0 truncate font-mono lm-t-micro text-ink-soft"
+                          :title="detail.sha256 || undefined"
+                          data-testid="detail-meta-sha"
+                        >{{ shaShort }}</span>
+                        <button
+                          v-if="detail.sha256"
+                          type="button"
+                          class="grid h-5 w-5 shrink-0 place-items-center rounded text-subtle transition-colors hover:bg-hover hover:text-ink"
+                          :aria-label="t('webui.detail.copyHash', {}, 'Copy SHA256')"
+                          :title="t('webui.detail.copyHash', {}, 'Copy SHA256')"
+                          data-testid="detail-copy-hash"
+                          @click="copyHash"
+                        >
+                          <Copy :size="11" :stroke-width="1.7" aria-hidden="true" />
+                        </button>
+                      </dd>
+                    </div>
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
+                        {{ t('modals.model.metadata.civitaiVersionId', {}, 'Version ID') }}
+                      </dt>
+                      <dd class="mt-1 min-w-0 font-mono lm-t-meta text-ink-soft">
+                        <span data-testid="detail-meta-version-id">{{ detail.versionId ?? '—' }}</span>
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <!-- Descriptions -->
+                <section
+                  v-if="detail.descriptionHtml"
+                  class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
+                  data-testid="detail-description-card"
+                >
+                  <h2 class="font-sans text-xs font-semibold text-muted">
+                    {{ t('modals.model.metadata.aboutThisVersion', {}, 'About this version') }}
+                  </h2>
                   <div
-                    class="lm-detail-description lm-overview-description mt-1"
-                    :class="{ 'is-clamped': !aboutExpanded && aboutNeedsExpand }"
+                    class="lm-detail-description mt-1.5"
                     data-testid="detail-description"
                     v-html="detail.descriptionHtml"
                   />
                 </section>
+                <section
+                  v-if="showModelDescription"
+                  class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
+                  data-testid="detail-model-description-card"
+                >
+                  <h2 class="font-sans text-xs font-semibold text-muted">
+                    {{ t('modals.model.tabs.description', {}, 'Model Description') }}
+                  </h2>
+                  <div
+                    class="lm-detail-description mt-1.5"
+                    data-testid="detail-model-description"
+                    v-html="detail.modelDescriptionHtml"
+                  />
+                </section>
+                <div
+                  v-if="!detail.descriptionHtml && !detail.modelDescriptionHtml"
+                  class="rounded-xl border border-dashed border-line-strong bg-surface px-3.5 py-3 font-sans text-xs text-subtle"
+                  data-testid="detail-no-description"
+                >{{ t('modals.model.description.noDescription', {}, 'No model description available') }}</div>
 
-                <!-- Secondary identifiers: quiet 2×2 footnote, each value independently copyable. -->
-                <div class="lm-hash-grid" aria-label="Hashes and IDs" data-testid="detail-hash-footer">
-                  <div class="lm-hash-item" data-testid="detail-hash-sha-row">
-                    <span class="lm-hash-label">SHA256</span>
-                    <span class="lm-hash-value" :title="detail.sha256 || undefined" data-testid="detail-meta-sha">{{ shaShort }}</span>
-                    <button v-if="detail.sha256" type="button" class="lm-field-edit-btn" :class="{ 'text-success': copiedKey === 'sha' }" :aria-label="t('webui.detail.copyHash', {}, 'Copy SHA256')" :title="t('webui.detail.copyHash', {}, 'Copy SHA256')" data-testid="detail-copy-hash" @click="copyInlineValue('sha', detail.sha256)">
-                      <Check v-if="copiedKey === 'sha'" :size="12" aria-hidden="true" /><Copy v-else :size="11" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div class="lm-hash-item">
-                    <span class="lm-hash-label">AutoV3</span>
-                    <span class="lm-hash-value" data-testid="detail-meta-autov3">{{ detail.autov3 || '—' }}</span>
-                    <button v-if="detail.autov3" type="button" class="lm-field-edit-btn" :class="{ 'text-success': copiedKey === 'auto' }" :aria-label="t('webui.detail.copyAutoV3', {}, 'Copy AutoV3 hash')" :title="t('webui.detail.copyAutoV3', {}, 'Copy AutoV3 hash')" data-testid="detail-copy-autov3" @click="copyInlineValue('auto', detail.autov3)">
-                      <Check v-if="copiedKey === 'auto'" :size="12" aria-hidden="true" /><Copy v-else :size="11" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div class="lm-hash-item" data-testid="detail-id-footer">
-                    <span class="lm-hash-label">Model ID</span>
-                    <span class="lm-hash-value" data-testid="detail-meta-model-id">{{ detail.modelId ?? '—' }}</span>
-                    <button v-if="detail.modelId !== null" type="button" class="lm-field-edit-btn" :class="{ 'text-success': copiedKey === 'mid' }" :aria-label="t('webui.detail.copyModelId', {}, 'Copy Model ID')" :title="t('webui.detail.copyModelId', {}, 'Copy Model ID')" data-testid="detail-copy-model-id" @click="copyInlineValue('mid', String(detail.modelId))">
-                      <Check v-if="copiedKey === 'mid'" :size="12" aria-hidden="true" /><Copy v-else :size="11" aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div class="lm-hash-item">
-                    <span class="lm-hash-label">Version ID</span>
-                    <span class="lm-hash-value" data-testid="detail-meta-version-id">{{ detail.versionId ?? '—' }}</span>
-                    <button v-if="detail.versionId !== null" type="button" class="lm-field-edit-btn" :class="{ 'text-success': copiedKey === 'vid' }" :aria-label="t('webui.detail.copyVersionId', {}, 'Copy Version ID')" :title="t('webui.detail.copyVersionId', {}, 'Copy Version ID')" data-testid="detail-copy-version-id" @click="copyInlineValue('vid', String(detail.versionId))">
-                      <Check v-if="copiedKey === 'vid'" :size="12" aria-hidden="true" /><Copy v-else :size="11" aria-hidden="true" />
-                    </button>
-                  </div>
+                <!-- Status footer -->
+                <div
+                  class="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-line pt-2.5"
+                  data-testid="detail-footer"
+                >
+                  <span
+                    class="font-mono lm-t-micro text-subtle"
+                    data-testid="detail-id-footer"
+                  >{{ modelIdFooterLabel }} <span data-testid="detail-meta-model-id">{{ detail.modelId ?? '—' }}</span></span>
+                  <span
+                    class="ml-auto flex items-center gap-1.5 font-sans text-xs text-subtle"
+                    data-testid="detail-in-library"
+                  >
+                    <span class="size-[5px] rounded-full bg-success" aria-hidden="true" />
+                    {{ inLibraryLabel }}
+                  </span>
                 </div>
               </div>
 
@@ -4226,42 +3983,6 @@ async function onMenuCopyHash(): Promise<void> {
                   @deleted-local="onRichVersionDeleted"
                 />
               </div>
-
-<!-- Model Description -->
-              <div
-                v-if="activeTab === 'description'"
-                id="detail-panel-description"
-                role="tabpanel"
-                aria-labelledby="detail-tab-description"
-                class="mt-3 flex flex-1 flex-col"
-                data-testid="detail-model-description-panel"
-              >
-                <div class="flex min-h-8 items-center justify-between gap-2">
-                  <h2 class="font-sans text-xs font-semibold text-muted">{{ t('modals.model.tabs.description', {}, 'Model Description') }}</h2>
-                  <button
-                    v-if="activeInlineEdit !== 'modelDescription'"
-                    type="button"
-                    class="lm-field-edit-btn"
-                    :aria-label="t('webui.detail.editModelDescription', {}, 'Edit model description')"
-                    :title="t('webui.detail.editModelDescription', {}, 'Edit model description')"
-                    data-testid="detail-edit-model-description"
-                    @click="startInlineEdit('modelDescription', $event.currentTarget)"
-                  >
-                    <Pencil :size="12" aria-hidden="true" />
-                  </button>
-                </div>
-                <template v-if="activeInlineEdit === 'modelDescription'">
-                  <div :ref="setRichEditorRef" contenteditable="true" role="textbox" aria-multiline="true" class="lm-detail-description lm-rich-inline-editor mt-2" data-testid="detail-model-description-input" />
-                  <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                  <div class="mt-3 flex justify-end gap-1.5">
-                    <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-description-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                  </div>
-                </template>
-                <div v-else-if="detail.modelDescriptionHtml" class="lm-detail-description mt-2" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
-                <p v-else class="mt-2 text-xs text-subtle" data-testid="detail-no-description">{{ t('modals.model.description.noDescription', {}, 'No model description available') }}</p>
-              </div>
-
             </template>
           </div>
           <EditMetadataModal
@@ -4597,176 +4318,6 @@ video.lm-detail-media {
   background: var(--lm-ground);
   color: var(--lm-ink);
   font-weight: 600;
-}
-
-
-/* Task-first overview: compact grouped surfaces, inline field editors, quiet ID footnote. */
-.lm-overview-section {
-  min-width: 0;
-  border: 1px solid var(--lm-line);
-  border-radius: 11px;
-  background: var(--lm-surface);
-  padding: 7px 12px 9px;
-}
-.lm-context-row {
-  display: flex;
-  min-height: 34px;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-.lm-context-label {
-  width: 72px;
-  flex: none;
-  font-size: 12px;
-  color: var(--lm-muted);
-}
-.lm-field-edit-btn {
-  display: inline-flex;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  color: var(--lm-subtle);
-  transition: background-color 140ms ease, color 140ms ease;
-}
-.lm-field-edit-btn:hover:not(:disabled),
-.lm-field-edit-btn:focus-visible {
-  background: var(--lm-hover);
-  color: var(--lm-ink);
-  outline: none;
-}
-.lm-field-edit-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.35;
-}
-.lm-inline-input,
-.lm-inline-textarea {
-  border: 1px solid var(--lm-accent);
-  border-radius: 7px;
-  background: var(--lm-ground);
-  color: var(--lm-ink);
-  font-size: 12.5px;
-  line-height: 1.45;
-  padding: 5px 9px;
-  outline: none;
-}
-.lm-inline-textarea {
-  width: 100%;
-  resize: vertical;
-  overflow-y: auto;
-}
-.lm-inline-save-btn,
-.lm-inline-cancel-btn {
-  display: inline-flex;
-  height: 32px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.lm-inline-save-btn {
-  background: var(--lm-accent);
-  color: var(--lm-accent-ink);
-}
-.lm-inline-cancel-btn {
-  border: 1px solid var(--lm-line-strong);
-  color: var(--lm-ink-soft);
-}
-.lm-inline-save-btn:disabled,
-.lm-inline-cancel-btn:disabled {
-  opacity: 0.55;
-}
-.lm-hash-grid {
-  display: grid;
-  grid-template-columns: 1.28fr 1fr;
-  align-items: center;
-  row-gap: 2px;
-  column-gap: 16px;
-  padding: 3px 3px 0;
-}
-.lm-hash-item {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 6px;
-}
-.lm-hash-label {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--lm-subtle);
-}
-.lm-hash-value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--lm-muted);
-}
-.lm-license-icon {
-  display: inline-block;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: 6px;
-  background-color: var(--lm-subtle);
-  -webkit-mask: var(--license-icon-image) center / 18px 18px no-repeat;
-  mask: var(--license-icon-image) center / 18px 18px no-repeat;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-}
-.lm-license-icon.allowed {
-  background-color: var(--lm-success);
-}
-.lm-license-icon.denied {
-  background-color: var(--lm-danger);
-}
-.lm-license-icon:focus-visible {
-  outline-color: var(--lm-accent);
-}
-.lm-overview-description.is-clamped {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-.lm-rich-inline-editor {
-  min-height: 140px;
-  max-height: 320px;
-  overflow-y: auto;
-  border: 1px solid var(--lm-accent);
-  border-radius: 9px;
-  background: var(--lm-ground);
-  padding: 10px 12px;
-  outline: none;
-}
-.lm-detail-description {
-  overflow-wrap: anywhere;
-}
-.lm-detail-description :deep(p) {
-  margin: 0 0 0.55em;
-}
-.lm-detail-description :deep(p:last-child) {
-  margin-bottom: 0;
-}
-.lm-detail-description :deep(a) {
-  color: var(--lm-accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-@media (max-width: 639px) {
-  .lm-hash-grid { grid-template-columns: 1fr; }
-  .lm-context-label { width: 64px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -122,7 +122,6 @@ export interface ModelDetailData {
   hfUrl: string
   autov3: string
   fromCivitai: boolean
-  licenseModel?: Record<string, unknown> | null
 }
 
 function uniqueStrings(values: unknown): string[] {
@@ -414,6 +413,5 @@ export function normalizeModelDetail(
     hfUrl: String(detail.hf_url || list.hf_url || ''),
     autov3: String(detail.autov3 || list.autov3 || ''),
     fromCivitai: Boolean(detail.from_civitai ?? list.from_civitai ?? false),
-    licenseModel: model && Object.keys(model).length > 0 ? (model as Record<string, unknown>) : null,
   }
 }
