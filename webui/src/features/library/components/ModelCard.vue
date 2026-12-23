@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Copy, Eye, EyeOff, FolderOpen, Globe, Image as ImageIcon, Pencil, Send, Star } from '@lucide/vue'
+import { Check, Copy, Eye, EyeOff, Globe, Pencil, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge } from '@/lib/model'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
@@ -60,7 +60,6 @@ const emit = defineEmits<{
   'edit-quant': [model: LoraModel, pos: { x: number; y: number }]
   'drop-preview': [model: LoraModel, file: File]
   'open-versions': [model: LoraModel]
-  'footer-action': [model: LoraModel]
 }>()
 
 /* ---------------------------------------------------------------------------
@@ -336,18 +335,6 @@ const versionsLinkLabel = computed(() => {
   const count = Number(props.model.version_count || 0)
   return t('webui.card.versionsCount', { count }, `${count} versions`)
 })
-
-const isReplaceFooter = computed(() => props.settings?.model_card_footer_action === 'replace_preview')
-const footerActionTitle = computed(() =>
-  isReplaceFooter.value
-    ? t('modelCard.actions.replacePreview', {}, 'Replace Preview')
-    : t('modelCard.actions.openExampleImages', {}, 'Open Example Images Folder'),
-)
-
-function onFooterActionClick(event: MouseEvent): void {
-  event.stopPropagation()
-  emit('footer-action', props.model)
-}
 
 function onVersionsClick(event: MouseEvent): void {
   event.stopPropagation()
@@ -832,19 +819,7 @@ onBeforeUnmount(stopCycle)
       >
         <Star :size="13" fill="currentColor" :stroke-width="0" aria-hidden="true" />
       </button>
-      <button
-        v-if="!bulkMode"
-        type="button"
-        class="lm-card-footer-action ml-auto grid size-5 flex-none place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
-        :title="footerActionTitle"
-        :aria-label="footerActionTitle"
-        data-testid="card-footer-action"
-        @click="onFooterActionClick"
-      >
-        <ImageIcon v-if="isReplaceFooter" :size="13" :stroke-width="1.7" aria-hidden="true" />
-        <FolderOpen v-else :size="13" :stroke-width="1.7" aria-hidden="true" />
-      </button>
-    </div>
+          </div>
   </article>
 </template>
 
@@ -942,26 +917,6 @@ onBeforeUnmount(stopCycle)
 
 .lm-model-card.is-selected .lm-card-cover {
   border-color: var(--lm-accent);
-}
-
-/* Footer action slot stays reserved (no meta width reflow on hover); icon fades in on card hover or keyboard focus. */
-.lm-card-footer-action {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease;
-}
-
-.lm-model-card:hover .lm-card-footer-action,
-.lm-card-footer-action:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .lm-card-footer-action {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 .lm-card-pill-btn:hover:not(:disabled) {

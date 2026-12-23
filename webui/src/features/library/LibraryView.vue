@@ -319,7 +319,7 @@ function onCardMenuSelect(id: CardMenuActionId): void {
       openDetail(model)
       break
     case 'open-example-images':
-      void onOpenExampleImagesFolder(model)
+      void onOpenExampleImagesSmart(model)
       break
     case 'copy-syntax':
       void onCopySyntax(model)
@@ -782,24 +782,24 @@ const canDownloadChoice = computed(() => {
   return Boolean(m.civitai?.modelId || m.civitai?.model_id || m.civitai?.id)
 })
 
-async function onCardFooterAction(model: LoraModel): Promise<void> {
-  if (ui.settings.model_card_footer_action === 'replace_preview') {
-    triggerReplacePreview(model)
-    return
-  }
-  try {
-    const res = await fetch(`/api/lm/has-example-images?model_hash=${encodeURIComponent(model.sha256 || '')}`)
-    const data = (await res.json()) as { has_images?: boolean }
-    if (data.has_images) {
-      await openExampleImagesFolder(model.sha256 || '')
-      return
+async function onOpenExampleImagesSmart(model: LoraModel): Promise<void> {
+  // Context-menu "Open example images": open folder directly when local images exist,
+  // otherwise offer Download / Import choice instead of failing on an empty folder.
+  if (model.sha256) {
+    try {
+      const res = await fetch(`/api/lm/has-example-images?model_hash=${encodeURIComponent(model.sha256)}`)
+      const data = (await res.json()) as { has_images?: boolean } | null
+      if (data && data.has_images === false) {
+        footerChoice.model = model
+        footerChoice.busy = false
+        footerChoice.open = true
+        return
+      }
+    } catch {
+      // Network check unavailable — fall through to backend open handler below.
     }
-  } catch {
-    // Fall through to example access choice dialog when check fails.
   }
-  footerChoice.model = model
-  footerChoice.busy = false
-  footerChoice.open = true
+  await onOpenExampleImagesFolder(model)
 }
 
 async function onFooterDownloadExamples(): Promise<void> {
@@ -3052,7 +3052,6 @@ function clearFilters(): void {
               :eager="index < 10"
               :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
               @open-versions="onOpenVersions"
-              @footer-action="onCardFooterAction"
               @activate="onActivate"
               @toggle-favorite="onToggleFavorite"
               @open-source="onOpenSource"

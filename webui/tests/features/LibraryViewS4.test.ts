@@ -75,11 +75,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('S4 card footer model_card_footer_action', () => {
-  it('default example_images opens choice dialog when model has no local examples, then Download starts download', async () => {
-    await mountLib()
-    document.body.querySelector<HTMLElement>('[data-testid="card-footer-action"]')!.click()
+describe('Card menu example-images & replace-preview actions (no bottom footer button)', () => {
+  async function clickCardMenuItem(testId: string): Promise<void> {
+    const card = document.body.querySelector<HTMLElement>('[data-testid="model-card"]')!
+    expect(card.querySelector('[data-testid="card-footer-action"]')).toBeNull()
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
     await settle(20)
+    const item = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+    expect(item, `menu item ${testId}`).not.toBeNull()
+    item!.click()
+    await settle(30)
+  }
+
+  it('Open example images shows choice dialog when model has no local examples, then Download starts download', async () => {
+    await mountLib()
+    await clickCardMenuItem('card-menu-open-example-images')
     const dialog = document.body.querySelector('[data-testid="example-access-dialog"]')
     expect(dialog).not.toBeNull()
     expect(api.openExampleImagesFolder).not.toHaveBeenCalled()
@@ -89,25 +99,23 @@ describe('S4 card footer model_card_footer_action', () => {
     expect(document.body.querySelector('[data-testid="example-access-dialog"]')).toBeNull()
   })
 
-  it('opens example folder directly when has-example-images reports images', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({ has_images: true }) }))
+  it('Open example images opens folder directly when has-example-images reports images', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ has_images: true }) }))
     await mountLib()
-    document.body.querySelector<HTMLElement>('[data-testid="card-footer-action"]')!.click()
+    await clickCardMenuItem('card-menu-open-example-images')
     await settle(20)
     expect(api.openExampleImagesFolder).toHaveBeenCalledWith('f'.repeat(64))
     expect(document.body.querySelector('[data-testid="example-access-dialog"]')).toBeNull()
   })
 
-  it('replace_preview footer action triggers local preview file input instead of dialog', async () => {
+  it('Replace preview… menu item triggers local preview file input', async () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     try {
       await mountLib({ model_card_footer_action: 'replace_preview' })
-      document.body.querySelector<HTMLElement>('[data-testid="card-footer-action"]')!.click()
-      await settle(10)
+      await clickCardMenuItem('card-menu-replace-preview')
       expect(clickSpy).toHaveBeenCalled()
       expect(document.body.querySelector('[data-testid="example-access-dialog"]')).toBeNull()
     } finally {
       clickSpy.mockRestore()
     }
-  })
-})
+  })})

@@ -101,11 +101,10 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(noSize.wrapper.get('[data-testid="card-meta-version"]').text()).toBe('V2')
   })
 
-  it('keeps footer action rendered in layout slot with hover-reveal class', () => {
+  it('renders no bottom-right footer action button so meta row is pure text', () => {
     const { wrapper } = mountCard()
-    const btn = wrapper.get('[data-testid="card-footer-action"]')
-    expect(btn.classes()).toContain('lm-card-footer-action')
-    expect(btn.classes()).toContain('size-5')
+    expect(wrapper.find('[data-testid="card-footer-action"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="card-meta-row"]').classes()).toContain('lm-card-meta')
   })
 
   it('keeps the cover, gap and meta footprint identical regardless of title length', () => {
