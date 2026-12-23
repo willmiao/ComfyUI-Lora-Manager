@@ -2,7 +2,9 @@
 
 import json
 import logging
-from typing import Dict, Any, Optional, List
+import math
+from collections import defaultdict, deque
+from typing import Any, Deque, Dict, List, Optional
 from ..base import RecipeMetadataParser
 from ...services.metadata_service import get_default_metadata_provider
 
@@ -21,6 +23,8 @@ class SuiImageParamsParser(RecipeMetadataParser):
             "model": "...",
             "seed": ...,
             "steps": ...,
+            "loras": ["...", ...],
+            "loraweights": ["0.8", ...],
             ...
         },
         "sui_models": [
@@ -38,6 +42,23 @@ class SuiImageParamsParser(RecipeMetadataParser):
             return isinstance(data, dict) and 'sui_image_params' in data
         except (json.JSONDecodeError, TypeError):
             return False
+
+    @staticmethod
+    def _get_lora_weights(params: Dict[str, Any]) -> Dict[str, Deque[float]]:
+        """Queue the weights of each LoRA name, since SwarmUI can stack the same LoRA"""
+        names = params.get('loras')
+        weights = params.get('loraweights')
+        if not isinstance(names, list) or not isinstance(weights, list):
+            return {}
+
+        result: Dict[str, Deque[float]] = defaultdict(deque)
+        for name, weight in zip(names, weights):
+            try:
+                value = float(weight)
+            except (TypeError, ValueError):
+                value = 1.0
+            result[str(name).replace('.safetensors', '')].append(value if math.isfinite(value) else 1.0)
+        return result
 
     async def parse_metadata(self, user_comment: str, recipe_scanner=None, civitai_client=None) -> Dict[str, Any]:
         """Parse metadata from SuiImage metadata format"""
@@ -85,6 +106,8 @@ class SuiImageParamsParser(RecipeMetadataParser):
             loras: List[Dict[str, Any]] = []
             checkpoint: Optional[Dict[str, Any]] = None
 
+            lora_weights = self._get_lora_weights(params)
+
             for model in models:
                 model_name = model.get('name', '')
                 param_type = model.get('param', '')
@@ -97,13 +120,14 @@ class SuiImageParamsParser(RecipeMetadataParser):
                 is_lora = 'lora' in model_name.lower() or param_type.lower().startswith('lora')
 
                 if is_lora:
+                    weights = lora_weights.get(clean_name)
                     lora_entry = {
                         'id': 0,
                         'modelId': 0,
                         'name': clean_name,
                         'version': '',
                         'type': 'lora',
-                        'weight': 1.0,
+                        'weight': weights.popleft() if weights else 1.0,
                         'existsLocally': False,
                         'localPath': None,
                         'file_name': model_name,
