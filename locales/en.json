@@ -4339,7 +4339,8 @@
       "renameTitle": "Rename folder",
       "newTitle": "New folder",
       "namePlaceholder": "Folder name",
-      "createBtn": "Create"
+      "createBtn": "Create",
+      "dropToMoveHint": "Move {count} model(s) — drop on a folder"
     },
     "duplicates": {
       "loadFailed": "Could not load duplicates",

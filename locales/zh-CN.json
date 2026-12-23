@@ -4339,7 +4339,8 @@
             "renameTitle": "[TODO: Translate] Rename folder",
             "newTitle": "[TODO: Translate] New folder",
             "namePlaceholder": "[TODO: Translate] Folder name",
-            "createBtn": "[TODO: Translate] Create"
+            "createBtn": "[TODO: Translate] Create",
+            "dropToMoveHint": "[TODO: Translate] Move {count} model(s) — drop on a folder"
         },
         "duplicates": {
             "loadFailed": "[TODO: Translate] Could not load duplicates",

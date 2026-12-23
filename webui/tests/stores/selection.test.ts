@@ -53,6 +53,17 @@ describe('selection store', () => {
     expect(store.anchor).toBe(IDS[0])
   })
 
+  it('shift-click on the anchor itself narrows to just the anchor instead of toggling it off', () => {
+    const store = useSelectionStore()
+    store.enterBulk()
+    store.activate(IDS[1], IDS)
+    store.activate(IDS[3], IDS, true)
+    expect(store.selected).toEqual(IDS.slice(1, 4))
+    expect(store.activate(IDS[1], IDS, true)).toBe('range')
+    expect(store.selected).toEqual([IDS[1]])
+    expect(store.anchor).toBe(IDS[1])
+  })
+
   it('works when the shift target precedes the anchor', () => {
     const store = useSelectionStore()
     store.enterBulk()

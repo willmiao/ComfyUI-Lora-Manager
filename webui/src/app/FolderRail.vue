@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
+  FolderInput,
   House,
   Folder,
   FolderOpen,
@@ -27,6 +28,8 @@ import {
   fetchLoraRoots,
   findFolder,
   folderAncestors,
+  moveModelToFolder,
+  moveModelsToFolderBulk,
   refreshLoraUpdates,
   renameModelFolder,
   resolveFolderOnDisk,
@@ -50,6 +53,15 @@ import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
+import { useSelectionStore } from '@/stores/selection'
+import { useRoute, useRouter } from 'vue-router'
+import { queryWithDetailModel, readDetailModelQuery } from '@/features/library/detailLink'
+import {
+  cardDragSession,
+  endCardDragSession,
+  partitionPathsForTargetDir,
+  resolveDropDestinationAbs,
+} from '@/features/library/cardDragMove'
 
 const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
@@ -390,6 +402,298 @@ function selectFolder(path: string): void {
   void setFolder(path)
 }
 
+/* ---------------------------------------------------------------------------
+ * Drag model cards onto folders to move them on disk (single & bulk).
+ * Classic parity: custom drop highlight, 600ms hover expand on collapsed
+ * folders with children, edge auto-scroll inside the tree scroll container,
+ * snapshot before first await (dragend resets session during flight).
+ * ------------------------------------------------------------------------- */
+const DRAG_HOVER_EXPAND_DELAY_MS = 600
+const SIDEBAR_AUTOSCROLL_ZONE_PX = 48
+const SIDEBAR_AUTOSCROLL_SPEED_PX = 12
+
+const route = useRoute()
+const router = useRouter()
+const selection = useSelectionStore()
+
+const railRootEl = ref<HTMLElement | null>(null)
+const folderScrollEl = ref<HTMLElement | null>(null)
+const dropTargetRel = ref<string | null>(null)
+const folderMoveBusy = ref(false)
+
+let dragExpandTimer: ReturnType<typeof setTimeout> | null = null
+let dragExpandPath: string | null = null
+let autoScrollFrame: number | null = null
+let autoScrollDirection = 0
+
+function folderRelFromEventTarget(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null
+  const el = target.closest('[data-drop-folder-rel]')
+  if (!el || (railRootEl.value && !railRootEl.value.contains(el))) return null
+  return el.getAttribute('data-drop-folder-rel')
+}
+
+function cancelDragExpandTimer(): void {
+  if (dragExpandTimer) clearTimeout(dragExpandTimer)
+  dragExpandTimer = null
+  dragExpandPath = null
+}
+
+function stopRailAutoScroll(): void {
+  autoScrollDirection = 0
+  if (autoScrollFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(autoScrollFrame)
+  }
+  autoScrollFrame = null
+}
+
+function resetFolderDragVisuals(): void {
+  dropTargetRel.value = null
+  cancelDragExpandTimer()
+  stopRailAutoScroll()
+}
+
+function ensureRailAutoScrollLoop(): void {
+  if (autoScrollFrame !== null || typeof requestAnimationFrame !== 'function') return
+  const step = () => {
+    autoScrollFrame = null
+    if (!cardDragSession.active) {
+      stopRailAutoScroll()
+      return
+    }
+    if (autoScrollDirection !== 0 && folderScrollEl.value) {
+      folderScrollEl.value.scrollTop += autoScrollDirection * SIDEBAR_AUTOSCROLL_SPEED_PX
+    }
+    autoScrollFrame = requestAnimationFrame(step)
+  }
+  autoScrollFrame = requestAnimationFrame(step)
+}
+
+function updateAutoScrollDirection(clientY: number): void {
+  const container = folderScrollEl.value
+  if (!container) {
+    autoScrollDirection = 0
+    return
+  }
+  const rect = container.getBoundingClientRect()
+  if (rect.height <= 0) {
+    autoScrollDirection = 0
+    return
+  }
+  if (clientY < rect.top + SIDEBAR_AUTOSCROLL_ZONE_PX) autoScrollDirection = -1
+  else if (clientY > rect.bottom - SIDEBAR_AUTOSCROLL_ZONE_PX) autoScrollDirection = 1
+  else autoScrollDirection = 0
+}
+
+function scheduleHoverExpand(rel: string): void {
+  if (dragExpandPath === rel && dragExpandTimer) return
+  cancelDragExpandTimer()
+  if (viewMode.value !== 'tree' || !rel || !cardDragSession.active) return
+  const item = flatFolders.value.find((entry) => entry.node.path === rel)
+  if (!item || !item.hasChildren || item.isExpanded) return
+
+  dragExpandPath = rel
+  dragExpandTimer = setTimeout(() => {
+    dragExpandTimer = null
+    dragExpandPath = null
+    if (!cardDragSession.active || dropTargetRel.value !== rel) return
+    const stillCollapsed = flatFolders.value.find((entry) => entry.node.path === rel)
+    if (!stillCollapsed || !stillCollapsed.hasChildren || stillCollapsed.isExpanded) return
+    const next = new Set(expanded.value)
+    next.add(rel)
+    expanded.value = next
+  }, DRAG_HOVER_EXPAND_DELAY_MS)
+}
+
+function isCardDragEvent(event: DragEvent): boolean {
+  return cardDragSession.active && cardDragSession.paths.length > 0 && !folderMoveBusy.value
+}
+
+function onRailDragEnter(event: DragEvent): void {
+  if (!isCardDragEvent(event)) return
+  event.preventDefault()
+  ensureRailAutoScrollLoop()
+}
+
+function onRailDragOver(event: DragEvent): void {
+  if (!isCardDragEvent(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+
+  const rel = folderRelFromEventTarget(event.target)
+  if (rel !== null) {
+    if (dropTargetRel.value !== rel) dropTargetRel.value = rel
+    scheduleHoverExpand(rel)
+    ensureRailAutoScrollLoop()
+  } else if (dropTargetRel.value !== null) {
+    dropTargetRel.value = null
+    cancelDragExpandTimer()
+  }
+  updateAutoScrollDirection(event.clientY)
+}
+
+function onRailDragLeave(event: DragEvent): void {
+  if (!cardDragSession.active) return
+  const aside = railRootEl.value
+  if (!aside) return
+  // HTML5 dragleave frequently reports relatedTarget=null; never treat that as
+  // leaving the sidebar when the pointer is still inside the rail bounds.
+  const rect = aside.getBoundingClientRect()
+  const insideAside =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom
+  const relatedInside =
+    event.relatedTarget instanceof Node && aside.contains(event.relatedTarget)
+  if (!insideAside && !relatedInside) {
+    resetFolderDragVisuals()
+    return
+  }
+  const scrollEl = folderScrollEl.value
+  if (scrollEl) {
+    const sr = scrollEl.getBoundingClientRect()
+    const insideScroll =
+      event.clientX >= sr.left &&
+      event.clientX <= sr.right &&
+      event.clientY >= sr.top &&
+      event.clientY <= sr.bottom
+    if (!insideScroll && !relatedInside) autoScrollDirection = 0
+  }
+}
+
+function onRailDrop(event: DragEvent): void {
+  if (!cardDragSession.active || !cardDragSession.paths.length) return
+  const rel = folderRelFromEventTarget(event.target)
+  if (rel === null) return
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  // Snapshot before clearing: `dragend` fires immediately after `drop` and
+  // resets the shared session while the async move is still awaiting roots.
+  const targetRel = rel
+  const pathsSnapshot = [...cardDragSession.paths]
+  const fromBulkSnapshot = cardDragSession.fromBulk
+
+  endCardDragSession()
+  resetFolderDragVisuals()
+  void performFolderDrop(targetRel, pathsSnapshot, fromBulkSnapshot)
+}
+
+watch(
+  () => cardDragSession.active,
+  (active) => {
+    if (!active) resetFolderDragVisuals()
+  },
+)
+onBeforeUnmount(() => {
+  resetFolderDragVisuals()
+})
+
+async function performFolderDrop(targetRel: string, paths: string[], fromBulk: boolean): Promise<void> {
+  if (folderMoveBusy.value || !paths.length) return
+  folderMoveBusy.value = true
+  try {
+    let roots: string[] = []
+    try {
+      const rootsRes = await fetchLoraRoots()
+      roots = Array.isArray(rootsRes.roots) ? rootsRes.roots : []
+    } catch {
+      roots = []
+    }
+    if (!roots.length && ui.settings.default_lora_root) {
+      roots = [String(ui.settings.default_lora_root)]
+    }
+
+    let candidates: Array<{ folder_path?: string; root?: string }> | undefined
+    if (targetRel) {
+      try {
+        const resolved = await resolveFolderOnDisk(targetRel)
+        if (resolved?.success !== false && Array.isArray(resolved?.candidates)) {
+          candidates = resolved.candidates
+        }
+      } catch {
+        candidates = undefined
+      }
+    }
+
+    const destination = resolveDropDestinationAbs(targetRel, paths[0]!, roots, candidates)
+    if (!destination) {
+      toast.error(t('sidebar.dragDrop.unableToResolveRoot', {}, 'Unable to determine destination path for move.'))
+      return
+    }
+
+    const { toMove } = partitionPathsForTargetDir(paths, destination)
+    if (!toMove.length) {
+      toast.info(
+        t('toast.api.allAlreadyInFolder', { type: 'LoRA' }, 'All selected models are already in the target folder'),
+      )
+      return
+    }
+
+    const movedPairs: Array<{ oldPath: string; newPath: string }> = []
+    const failedItems: Array<{ path: string; message: string }> = []
+
+    if (toMove.length === 1) {
+      const res = await moveModelToFolder(toMove[0]!, destination, false)
+      movedPairs.push({ oldPath: toMove[0]!, newPath: res.new_file_path || toMove[0]! })
+    } else {
+      const summary = await moveModelsToFolderBulk(toMove, destination, false)
+      for (const item of summary.results) {
+        const original = item.original_file_path || ''
+        if (item.success && original) movedPairs.push({ oldPath: original, newPath: item.new_file_path || original })
+        else if (original) failedItems.push({ path: original, message: String(item.message || '') })
+      }
+    }
+
+    if (movedPairs.length > 0) {
+      if (fromBulk) selection.exitBulk()
+      else for (const pair of movedPairs) selection.removeSelected(pair.oldPath)
+
+      // Keep an open detail sheet pointed at the model's new path.
+      const openDetailPath = readDetailModelQuery(route.query)
+      const detailMove = movedPairs.find((pair) => pair.oldPath === openDetailPath)
+      if (detailMove) {
+        await router
+          .replace({ path: route.path, query: queryWithDetailModel(route.query, detailMove.newPath), hash: '' })
+          .catch(() => {})
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['loras'] }),
+        queryClient.invalidateQueries({ queryKey: ['stats'] }),
+      ])
+    }
+
+    if (movedPairs.length > 0 && failedItems.length === 0) {
+      if (movedPairs.length === 1) {
+        toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
+      } else {
+        toast.success(
+          t('webui.bulk.movedMany', { count: movedPairs.length }, `${movedPairs.length} models moved`),
+        )
+      }
+    } else if (movedPairs.length > 0 && failedItems.length > 0) {
+      const firstName = failedItems[0]!.path.split('/').pop() || ''
+      toast.warning(
+        t(
+          'webui.bulk.movePartial',
+          { ok: movedPairs.length, fail: failedItems.length, name: firstName },
+          `${movedPairs.length} moved, ${failedItems.length} failed (${firstName})`,
+        ),
+      )
+    } else {
+      const reason = failedItems[0]?.message
+      toast.error(reason || t('webui.bulk.moveFailed', {}, 'Move failed'))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.bulk.moveFailed', {}, 'Move failed'))
+  } finally {
+    folderMoveBusy.value = false
+  }
+}
+
 const rescanMutation = useMutation({
   mutationFn: () => scanLoras({ fullRebuild: false }),
   onSuccess: async () => {
@@ -425,7 +729,17 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
 </script>
 
 <template>
-  <aside class="folder-rail flex h-full min-h-0 w-[232px] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]" aria-label="Folders">
+  <aside
+    ref="railRootEl"
+    class="folder-rail flex h-full min-h-0 w-[232px] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]"
+    :class="{ 'is-card-drag-active': cardDragSession.active }"
+    aria-label="Folders"
+    data-testid="folder-rail"
+    @dragenter="onRailDragEnter"
+    @dragover="onRailDragOver"
+    @dragleave="onRailDragLeave"
+    @drop="onRailDrop"
+  >
     <div class="flex flex-none items-center justify-between px-1.5 pb-3">
       <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
         {{ t('sidebar.foldersTitle', {}, 'FOLDERS') }}
@@ -517,12 +831,16 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
     <button
       type="button"
       class="flex h-[34px] flex-none items-center gap-2 rounded-lg px-2 text-left lm-t-rail-root font-semibold transition-colors"
-      :class="
+      :class="[
         filters.folder === ''
           ? 'bg-accent-soft text-ink-strong'
-          : 'text-muted hover:bg-hover hover:text-ink'
-      "
+          : 'text-muted hover:bg-hover hover:text-ink',
+        dropTargetRel === '' ? 'is-drop-target bg-accent-soft' : '',
+      ]"
       :aria-current="filters.folder === '' ? 'page' : undefined"
+      data-drop-folder-rel=""
+      data-testid="folder-root-row"
+      :data-drop-target="dropTargetRel === '' ? 'true' : undefined"
       @click="selectFolder('')"
     >
       <House :size="15" :stroke-width="1.7" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
@@ -535,7 +853,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
     </button>
 
     <!-- Folder tree -->
-    <div class="folder-tree-scroll mt-2 min-h-0 flex-1 overflow-y-auto pr-0.5">
+    <div ref="folderScrollEl" class="folder-tree-scroll mt-2 min-h-0 flex-1 overflow-y-auto pr-0.5">
       <div v-if="folderQuery.isPending.value" class="flex flex-col gap-1.5 px-2 py-1" aria-hidden="true">
         <div v-for="index in 9" :key="index" class="lm-skeleton h-[22px] rounded-md" :style="{ width: `${78 - (index % 3) * 12}%` }" />
       </div>
@@ -564,9 +882,14 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           v-for="item in flatFolders"
           :key="item.node.path"
           class="group flex h-[29px] items-center rounded-[7px] pr-1 transition-colors"
-          :class="filters.folder === item.node.path ? 'bg-accent-soft' : 'hover:bg-hover'"
+          :class="[
+            filters.folder === item.node.path ? 'bg-accent-soft' : 'hover:bg-hover',
+            dropTargetRel === item.node.path ? 'is-drop-target bg-accent-soft' : '',
+          ]"
           role="treeitem"
           :data-folder-rel="item.node.path"
+          :data-drop-folder-rel="item.node.path"
+          :data-drop-target="dropTargetRel === item.node.path ? 'true' : undefined"
           :aria-expanded="item.hasChildren ? item.isExpanded : undefined"
           @contextmenu="onFolderRowContextMenu($event, item.node.path)"
           :aria-selected="filters.folder === item.node.path"
@@ -605,6 +928,17 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           </button>
         </div>
       </div>
+    </div>
+
+    <div
+      v-if="cardDragSession.active"
+      class="mt-2 flex flex-none items-center gap-1.5 rounded-lg border border-accent-border bg-surface px-2 py-1.5 lm-t-xs font-medium text-accent shadow-sm"
+      data-testid="folder-drag-hint"
+    >
+      <FolderInput :size="13" :stroke-width="1.9" class="flex-none" aria-hidden="true" />
+      <span class="min-w-0 flex-1 leading-snug">
+        {{ t('webui.folder.dropToMoveHint', { count: cardDragSession.paths.length }, `Move ${cardDragSession.paths.length} model(s) — drop on a folder`) }}
+      </span>
     </div>
 
     <!-- Status + details -->
@@ -757,6 +1091,14 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
 }
 .folder-rail {
   min-height: 0;
+}
+
+.folder-rail [data-drop-folder-rel] {
+  transition: box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.folder-rail .is-drop-target {
+  box-shadow: inset 0 0 0 1.5px var(--lm-accent);
 }
 
 @media (max-width: 1119px) {

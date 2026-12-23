@@ -8,6 +8,13 @@ import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
+import {
+  MODEL_CARD_DRAG_MIME_TYPE,
+  applyCardDragImage,
+  beginCardDragSession,
+  endCardDragSession,
+  resolveCardDragPaths,
+} from '@/features/library/cardDragMove'
 
 /**
  * Studio Console model card.
@@ -38,6 +45,8 @@ const props = withDefaults(
     groupByModel?: boolean
     showSubtype?: boolean
     showFavorite?: boolean
+    draggableCard?: boolean
+    bulkSelectedPaths?: string[]
   }>(),
   {
     bulkMode: false,
@@ -47,6 +56,8 @@ const props = withDefaults(
     groupByModel: undefined,
     showSubtype: true,
     showFavorite: true,
+    draggableCard: true,
+    bulkSelectedPaths: () => [],
   },
 )
 
@@ -191,10 +202,30 @@ function revealNsfw(event?: Event): void {
 
 function emitActivate(event?: Event): void {
   const shiftKey = event instanceof MouseEvent ? event.shiftKey : false
+  if (shiftKey || props.bulkMode) clearNativeTextSelection()
   emit('activate', props.model, { shiftKey })
 }
 
+function clearNativeTextSelection(): void {
+  try {
+    window.getSelection?.()?.removeAllRanges()
+  } catch {
+    // Selection API may be unavailable in non-browser environments.
+  }
+}
+
+function onCardMouseDown(event: MouseEvent): void {
+  if (event.button !== 0) return
+  const target = event.target as Element | null
+  if (target?.closest('input, textarea, [contenteditable="true"]')) return
+  // Shift-click on cards is a range-selection gesture, never a native text
+  // selection gesture (matches classic BulkManager/ModelCard behavior).
+  if (event.shiftKey) event.preventDefault()
+  if (props.bulkMode || event.shiftKey) clearNativeTextSelection()
+}
+
 function onCardClick(event: MouseEvent): void {
+  if (event.shiftKey) event.preventDefault()
   // Clicks that originate inside an interactive control must never toggle or
   // open the card, even if a control forgot to stop propagation itself.
   const target = event.target
@@ -217,6 +248,44 @@ function onCardKeydown(event: KeyboardEvent): void {
 function onCheckboxClick(event: MouseEvent): void {
   event.stopPropagation()
   emitActivate(event)
+}
+
+/* Drag to a sidebar folder to move on disk (single or bulk selection). */
+const cardDragging = ref(false)
+
+function onCardDragStart(event: DragEvent): void {
+  if (!props.draggableCard) {
+    event.preventDefault()
+    return
+  }
+  const dt = event.dataTransfer
+  if (!dt) return
+
+  const { paths, fromBulk } = resolveCardDragPaths(
+    props.model.file_path,
+    props.bulkMode,
+    props.bulkSelectedPaths,
+  )
+  dt.effectAllowed = 'move'
+  try {
+    dt.setData(MODEL_CARD_DRAG_MIME_TYPE, paths.join(','))
+    dt.setData('text/plain', paths.join(','))
+  } catch {
+    // Some test environments provide a partial DataTransfer stub.
+  }
+
+  cardDragging.value = true
+  beginCardDragSession(paths, fromBulk)
+  applyCardDragImage(dt, {
+    name: title.value,
+    thumbUrl: blurActive.value ? '' : imageSrc.value,
+    count: paths.length,
+  })
+}
+
+function onCardDragEnd(): void {
+  cardDragging.value = false
+  endCardDragSession()
 }
 
 function onFavoriteClick(event?: Event): void {
@@ -284,7 +353,7 @@ function onCardMouseLeave(): void {
 }
 
 /* External image / MP4 drop onto cover to replace preview. */
-const INTERNAL_CARD_DRAG_MIME = 'application/x-lora-manager-model-card'
+const INTERNAL_CARD_DRAG_MIME = MODEL_CARD_DRAG_MIME_TYPE
 const previewDragOver = ref(false)
 let previewDragDepth = 0
 
@@ -483,8 +552,9 @@ onBeforeUnmount(stopCycle)
 
 <template>
   <article
-    class="lm-model-card model-card group relative flex min-w-0 cursor-pointer flex-col gap-[6px]"
-    :class="{ 'is-selected': bulkMode && selected }"
+    class="lm-model-card model-card group relative flex min-w-0 cursor-pointer flex-col gap-[6px] select-none"
+    :class="{ 'is-selected': bulkMode && selected, 'is-dragging': cardDragging }"
+    :draggable="draggableCard"
     role="button"
     tabindex="0"
     :aria-label="cardAriaLabel"
@@ -494,11 +564,15 @@ onBeforeUnmount(stopCycle)
     :data-file-path="model.file_path"
     :data-bulk-mode="bulkMode ? 'true' : 'false'"
     :data-selected="bulkMode && selected ? 'true' : 'false'"
+    :data-dragging="cardDragging ? 'true' : undefined"
     :data-update-available="model.update_available ? 'true' : undefined"
+    @mousedown="onCardMouseDown"
     @click="onCardClick"
     @keydown="onCardKeydown"
     @mouseenter="onCardMouseEnter"
     @mouseleave="onCardMouseLeave"
+    @dragstart="onCardDragStart"
+    @dragend="onCardDragEnd"
   >
     <!-- 4:5 cover -->
     <div
@@ -824,6 +898,17 @@ onBeforeUnmount(stopCycle)
 </template>
 
 <style scoped>
+/* Never select card text/badges during click, Shift+click or drag gestures. */
+.lm-model-card,
+.lm-model-card * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lm-model-card.is-dragging .lm-card-cover {
+  opacity: 0.45;
+}
+
 .lm-card-cover {
   transition: border-color 160ms ease;
 }

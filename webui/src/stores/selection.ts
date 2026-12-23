@@ -56,7 +56,9 @@ export const useSelectionStore = defineStore('selection', () => {
     const anchorIndex = anchor.value !== null ? orderedIds.indexOf(anchor.value) : -1
     const targetIndex = orderedIds.indexOf(filePath)
 
-    if (shiftKey && anchor.value !== null && anchorIndex !== -1 && targetIndex !== -1 && anchor.value !== filePath) {
+    // Shift-click on the anchor itself narrows the range to just the anchor
+    // (classic `selectRangeFromAnchor`), rather than toggling it off.
+    if (shiftKey && anchor.value !== null && anchorIndex !== -1 && targetIndex !== -1) {
       const start = Math.min(anchorIndex, targetIndex)
       const end = Math.max(anchorIndex, targetIndex)
       // A shift-click replaces the selection with the new range derived from
