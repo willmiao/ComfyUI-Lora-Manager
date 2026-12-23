@@ -149,7 +149,7 @@ class TestSuiImageParamsParser:
         }
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("weights", [None, [], ["abc"], [None]])
+    @pytest.mark.parametrize("weights", [None, [], ["abc"], [None], ["NaN"], ["inf"]])
     async def test_parse_metadata_defaults_unusable_lora_weight(self, weights):
         """Test that missing or invalid weights fall back to 1.0."""
         metadata = {
@@ -161,6 +161,25 @@ class TestSuiImageParamsParser:
         result = await self.parser.parse_metadata(json.dumps(metadata))
 
         assert [lora['weight'] for lora in result['loras']] == [1.0]
+
+    @pytest.mark.asyncio
+    async def test_parse_metadata_keeps_weights_of_stacked_loras(self):
+        """Test that each copy of a stacked LoRA keeps its own weight."""
+        metadata = {
+            "sui_image_params": {
+                "loras": ["ink", "detail", "ink", "ink"],
+                "loraweights": ["0.6", "0.9", "abc", "0.2"]
+            },
+            "sui_models": [
+                {"name": "ink.safetensors", "param": "loras"},
+                {"name": "ink.safetensors", "param": "loras"},
+                {"name": "ink.safetensors", "param": "loras"},
+                {"name": "detail.safetensors", "param": "loras"}
+            ]
+        }
+        result = await self.parser.parse_metadata(json.dumps(metadata))
+
+        assert [lora['weight'] for lora in result['loras']] == [0.6, 1.0, 0.2, 0.9]
 
     @pytest.mark.asyncio
     async def test_parse_metadata_handles_lora_in_name(self):
