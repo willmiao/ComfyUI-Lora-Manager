@@ -141,31 +141,29 @@ function hasCounters(task: TaskEntry): boolean {
               </div>
             </div>
 
-            <div class="mt-1.5">
-              <div v-if="hasProgress(task)" class="flex items-center justify-between font-mono text-[11px] text-muted">
-                <span>{{ task.status === 'running' ? t('webui.tasks.running', {}, 'Running') : task.status }}</span>
-                <span data-testid="task-progress-text">{{ Math.round(task.progress ?? 0) }}%</span>
+            <div v-if="task.status === 'running' || task.status === 'paused'" class="mt-1.5">
+              <div class="flex items-center justify-between font-mono text-[11px] text-muted">
+                <span>{{ task.status === 'paused' ? t('webui.tasks.paused', {}, 'Paused') : t('webui.tasks.running', {}, 'Running') }}</span>
+                <span v-if="hasProgress(task)" data-testid="task-progress-text">{{ Math.round(task.progress ?? 0) }}%</span>
               </div>
-              <div v-else class="lm-t-meta text-muted">
-                {{ t('webui.tasks.running', {}, 'Running…') }}
-              </div>
-
-              <div v-if="hasProgress(task)" class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
+              <div class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
                 <div
+                  v-if="hasProgress(task)"
                   class="h-full rounded-full bg-accent transition-all"
                   :style="{ width: progressWidth(task) }"
                   data-testid="task-progress-bar"
                 />
+                <div v-else class="h-full w-2/5 rounded-full bg-accent animate-pulse" data-testid="task-progress-indeterminate" />
               </div>
-              <div v-else class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
-                <div class="h-full w-2/5 rounded-full bg-accent animate-pulse" data-testid="task-progress-indeterminate" />
-              </div>
+            </div>
+            <div v-else class="mt-1.5 text-xs font-medium" :class="task.status === 'error' ? 'text-danger' : task.status === 'completed' ? 'text-success' : 'text-muted'" data-testid="task-finished-status">
+              {{ task.status === 'completed' ? t('webui.tasks.statusCompleted', {}, 'Completed') : task.status === 'error' ? t('webui.tasks.statusFailed', {}, 'Failed') : t('webui.tasks.statusCancelled', {}, 'Cancelled') }}
             </div>
 
             <p v-if="task.currentLabel" class="mt-1 truncate lm-t-meta text-muted" :title="task.currentLabel">
               {{ task.currentLabel }}
             </p>
-            <p v-if="task.detail" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
+            <p v-if="task.detail && task.detail !== task.errorText" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
             <p v-if="hasCounters(task)" class="mt-0.5 font-mono text-[11px] text-muted">
               OK {{ task.counters?.ok ?? 0 }} · Fail {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · Skip {{ task.counters.skip }}</template>
             </p>

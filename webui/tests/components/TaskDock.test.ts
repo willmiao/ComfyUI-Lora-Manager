@@ -152,3 +152,22 @@ describe('TaskDock', () => {
     expect(document.body.querySelector('[data-testid="task-dock"]')).not.toBeNull()
   })
 })
+
+describe('TaskDock finished status honesty', () => {
+  it('renders Failed status without pulsing progress bar and never duplicates identical detail/errorText', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useTaskStore()
+    store.upsert({ id: 'err1', kind: 'download', title: 'Model A', status: 'error', progress: null, detail: 'Boom failed', errorText: 'Boom failed', canCancel: false, createdAt: Date.now() })
+    const w = mount(TaskDock, { global: { plugins: [pinia] } })
+    wrappers.push(w)
+    await nextTick()
+    const cards = document.querySelectorAll('[data-testid="task-card"]')
+    const card = cards[cards.length - 1]!
+    expect(card.querySelector('[data-testid="task-finished-status"]')?.textContent?.trim()).toBe('Failed')
+    expect(card.querySelector('[data-testid="task-progress-indeterminate"]')).toBeNull()
+    expect(card.querySelector('[data-testid="task-progress-bar"]')).toBeNull()
+    const occurrences = (card.textContent || '').split('Boom failed').length - 1
+    expect(occurrences).toBe(1)
+  })
+})
