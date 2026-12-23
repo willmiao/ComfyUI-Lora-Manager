@@ -24,3 +24,17 @@ describe('bulk menu items', () => {
     expect(mixed).toContain('bulk-resume-refresh')
   })
 })
+
+describe('bulk menu favorite parity (replaces removed floating BulkActionBar Favorite button)', () => {
+  it('includes bulk-favorite item with custom label and disabled while busy', () => {
+    const items = buildBulkMenuItems({ count: 2, standalone: false, favoriteLabel: 'Remove from Favorites', favoriteBusy: false })
+    const fav = items.find((i) => i.id === 'bulk-favorite')!
+    expect(fav.label).toBe('Remove from Favorites')
+    expect(fav.testid).toBe('bulk-menu-bulk-favorite')
+    expect(fav.disabled).toBe(false)
+
+    const busyItems = buildBulkMenuItems({ count: 2, standalone: false, favoriteBusy: true })
+    expect(busyItems.find((i) => i.id === 'bulk-favorite')?.disabled).toBe(true)
+    expect(buildBulkMenuItems({ count: 0, standalone: false }).find((i) => i.id === 'bulk-favorite')?.disabled).toBe(true)
+  })
+})

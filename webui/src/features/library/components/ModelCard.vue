@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Copy, Eye, EyeOff, Globe, Pencil, Send, Star } from '@lucide/vue'
+import { Check, Copy, Eye, EyeOff, Globe, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge } from '@/lib/model'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
@@ -66,7 +66,6 @@ const emit = defineEmits<{
   'toggle-favorite': [model: LoraModel]
   'open-source': [model: LoraModel]
   'copy-syntax': [model: LoraModel]
-  edit: [model: LoraModel]
   'send-to-workflow': [model: LoraModel, modifiers: ModelCardModifiers]
   'edit-quant': [model: LoraModel, pos: { x: number; y: number }]
   'drop-preview': [model: LoraModel, file: File]
@@ -110,7 +109,6 @@ const copyLabel = computed(() => {
   return t('modelCard.actions.copyLoRASyntax', {}, 'Copy LoRA Syntax')
 })
 
-const editLabel = computed(() => t('webui.card.editMetadata', {}, 'Edit metadata'))
 const sendLabel = computed(() =>
   props.settings?.standalone_mode
     ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
@@ -320,12 +318,6 @@ function onCopySyntax(event?: Event): void {
   event?.stopPropagation()
   if (event) blurOnMouseClick(event)
   emit('copy-syntax', props.model)
-}
-
-function onEdit(event?: Event): void {
-  event?.stopPropagation()
-  if (event) blurOnMouseClick(event)
-  emit('edit', props.model)
 }
 
 function onSendClick(event: MouseEvent): void {
@@ -835,16 +827,6 @@ onBeforeUnmount(stopCycle)
             @click="onCopySyntax"
           >
             <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-            :aria-label="editLabel"
-            :title="editLabel"
-            data-testid="card-edit"
-            @click="onEdit"
-          >
-            <Pencil :size="14" :stroke-width="1.7" aria-hidden="true" />
           </button>
           <button
             v-if="nsfwBlurred"

@@ -2,12 +2,10 @@
 import { watch } from 'vue'
 import { ChevronDown, ListTodo, X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
-import { useSelectionStore } from '@/stores/selection'
 import { useUiStore } from '@/stores/ui'
 import { t } from '@/i18n'
 
 const store = useTaskStore()
-const selection = useSelectionStore()
 const uiStore = useUiStore()
 
 // Collapse expanded cards once when detail modal opens so stacked bottom-right cards never
@@ -42,8 +40,7 @@ function hasCounters(task: TaskEntry): boolean {
   <Teleport to="body">
     <div
       v-if="store.items.length"
-      class="pointer-events-none fixed right-5 z-[135] w-[360px] max-w-[calc(100vw-24px)]"
-      :class="selection.bulkMode ? 'bottom-[78px]' : 'bottom-5'"
+      class="pointer-events-none fixed bottom-5 right-5 z-[135] w-[360px] max-w-[calc(100vw-24px)]"
       data-testid="task-dock-root"
     >
       <button

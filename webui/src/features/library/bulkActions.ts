@@ -7,11 +7,14 @@ export interface BulkMenuState {
   skipCount?: number
   /** Total selected items for which skip_metadata_refresh is known. */
   knownSkipCount?: number
+  /** Label for bulk favorite toggle (Set as Favorite / Remove from Favorites). */
+  favoriteLabel?: string
+  favoriteBusy?: boolean
 }
 
 /**
- * Shared items for the Bulk right-click menu (selected cards) and the Bulk bar's
- * `More ▴` popover. Action ids are handled by `LibraryView`.
+ * Shared items for the Bulk right-click menu (selected cards) and the bulk-mode
+ * toolbar's "Bulk Operations" dropdown. Action ids are handled by `LibraryView`.
  */
 export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params: Record<string, unknown> | undefined, fallback: string) => string = (_k, _p, fb) => fb): ContextMenuActionItem[] {
   const disabled = state.count <= 0
@@ -46,8 +49,14 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
     }),
   ]
 
+  const favoriteLabel = state.favoriteLabel || t('loras.bulkOperations.setFavorite', undefined, 'Set as Favorite')
   const items: ContextMenuActionItem[] = [
     item('bulk-tags', 'webui.bulk.addTags', 'Add tags…', 0),
+    item('bulk-favorite', 'loras.bulkOperations.setFavorite', favoriteLabel, 0, {
+      label: favoriteLabel,
+      disabled: disabled || Boolean(state.favoriteBusy),
+      testid: 'bulk-menu-bulk-favorite',
+    }),
     item('bulk-move', 'common.actions.move', 'Move to folder…', 0),
     item('bulk-base-model', 'webui.bulk.setBaseModel', 'Set base model…', 0),
     item('bulk-rating', 'webui.bulk.setRating', 'Set content rating…', 0),

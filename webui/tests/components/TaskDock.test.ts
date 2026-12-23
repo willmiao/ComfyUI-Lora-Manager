@@ -133,10 +133,11 @@ describe('TaskDock', () => {
     expect(root.className).toContain('right-5')
     expect(root.className).toContain('z-[135]')
 
+    // No floating bulk bar anymore — dock stays anchored at bottom-5.
     selection.bulkMode = true
     await settle()
-    expect(root.className).toContain('bottom-[78px]')
-    expect(root.className).not.toContain('bottom-5')
+    expect(root.className).toContain('bottom-5')
+    expect(root.className).not.toContain('bottom-[78px]')
 
     q('task-dock-collapse').click()
     await settle()

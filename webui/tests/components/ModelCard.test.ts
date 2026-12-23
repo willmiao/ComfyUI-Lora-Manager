@@ -227,9 +227,7 @@ describe('ModelCard — activation and keyboard', () => {
   it('does not treat Enter/Space on a nested control as card activation', async () => {
     const { wrapper } = mountCard()
     await wrapper.get('[data-testid="card-favorite"]').trigger('keydown', { key: 'Enter' })
-    await wrapper.get('[data-testid="card-edit"]').trigger('keydown', { key: ' ' })
     expect(wrapper.emitted('activate')).toBeUndefined()
-    expect(wrapper.emitted('edit')).toBeUndefined()
   })
 
   it('ignores unrelated keys on the card root', async () => {
@@ -308,7 +306,7 @@ describe('ModelCard — bulk mode', () => {
   })
 })
 
-describe('ModelCard — favorite, source, copy, edit actions', () => {
+describe('ModelCard — favorite, source, copy actions', () => {
   it('renders the meta favorite star only when favorite && !bulkMode && showFavorite', () => {
     const fav = mountCard({ favorite: true }).wrapper
     const star = fav.get('[data-testid="card-meta-favorite"]')
@@ -350,9 +348,10 @@ describe('ModelCard — favorite, source, copy, edit actions', () => {
     // The rest of the pill remains available.
     expect(hidden.find('[data-testid="card-open-source"]').exists()).toBe(true)
     expect(hidden.find('[data-testid="card-copy-syntax"]').exists()).toBe(true)
-    expect(hidden.find('[data-testid="card-edit"]').exists()).toBe(true)
+    expect(hidden.find('[data-testid="card-edit"]').exists()).toBe(false)
 
     const shown = mountCard({ favorite: false }).wrapper
+    expect(shown.find('[data-testid="card-edit"]').exists()).toBe(false)
     expect(shown.find('[data-testid="card-favorite"]').exists()).toBe(true)
     expect(shown.get('[data-testid="card-favorite"]').attributes('aria-pressed')).toBe('false')
   })
@@ -403,7 +402,7 @@ describe('ModelCard — favorite, source, copy, edit actions', () => {
     expect(other.wrapper.get('[data-testid="card-open-source"]').attributes('title')).toBe('View on GitHub')
   })
 
-  it('emits copy-syntax and edit and stops propagation', async () => {
+  it('emits copy-syntax and stops propagation', async () => {
     const { wrapper, model } = mountCard()
     const parentClick = spyOnMountParent(wrapper)
 
@@ -411,11 +410,6 @@ describe('ModelCard — favorite, source, copy, edit actions', () => {
     expect(copy.attributes('title')).toBe('Copy LoRA Syntax')
     await copy.trigger('click')
     expect(wrapper.emitted('copy-syntax')).toEqual([[model]])
-
-    const edit = wrapper.get('[data-testid="card-edit"]')
-    expect(edit.attributes('title')).toBe('Edit metadata')
-    await edit.trigger('click')
-    expect(wrapper.emitted('edit')).toEqual([[model]])
 
     expect(wrapper.emitted('activate')).toBeUndefined()
     expect(parentClick).not.toHaveBeenCalled()

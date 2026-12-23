@@ -37,7 +37,6 @@ import {
 } from 'reka-ui'
 import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
-import BulkActionBar from './components/BulkActionBar.vue'
 import ModelContextMenu from './components/ModelContextMenu.vue'
 import MetadataFetchSummaryModal from './components/MetadataFetchSummaryModal.vue'
 import { normalizeFetchSummary, type MetadataFetchSummaryData } from './metadataFetchReport'
@@ -1156,7 +1155,6 @@ watch(
   },
 )
 
-
 const fetchSummaryOpen = ref(false)
 const fetchSummaryData = ref<MetadataFetchSummaryData | null>(null)
 const cleanupFoldersBusy = ref(false)
@@ -1524,12 +1522,6 @@ function onOpenSource(model: LoraModel): void {
   window.open(target.url, '_blank', 'noopener,noreferrer')
 }
 
-function onEdit(model: LoraModel): void {
-  // Native detail + auto-open Edit drawer (no classic bridge).
-  ui.pendingEditPath = model.file_path
-  pushDetail(model.file_path, 'push')
-}
-
 function onActivate(model: LoraModel, modifiers?: { shiftKey?: boolean }): void {
   if (selection.bulkMode) {
     selection.activate(
@@ -1594,7 +1586,7 @@ const selectedAllFavorited = computed(
 const bulkFavoriteLabel = computed(() =>
   selectedAllFavorited.value
     ? t('loras.bulkOperations.unfavorite', {}, 'Unfavorite')
-    : t('webui.bulk.favorite', {}, 'Favorite'),
+    : t('loras.bulkOperations.setFavorite', {}, 'Set as Favorite'),
 )
 
 async function onBulkFavorite(): Promise<void> {
@@ -1653,13 +1645,13 @@ function selectAllLoaded(): void {
   )
 }
 
-function onBulkMore(): void {
-  const trigger = document.querySelector<HTMLElement>('[data-testid="bulk-more"]')
+function openBulkActionsMenu(event: MouseEvent): void {
+  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
   const rect = trigger?.getBoundingClientRect()
   closeCardMenu()
   bulkMenu.value = {
-    x: rect ? Math.max(8, rect.right - 252) : window.innerWidth / 2,
-    y: rect ? Math.max(60, rect.top - 380) : 120,
+    x: rect ? rect.left : window.innerWidth / 2,
+    y: rect ? rect.bottom + 6 : 120,
   }
 }
 
@@ -1691,6 +1683,8 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() =>
       standalone: Boolean(ui.settings.standalone_mode),
       skipCount: selectedSkipCounts.value.skip,
       knownSkipCount: selectedSkipCounts.value.known,
+      favoriteLabel: bulkFavoriteLabel.value,
+      favoriteBusy: bulkFavoriteBusy.value,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
   ),
@@ -1728,6 +1722,9 @@ function onBulkMenuSelect(id: string): void {
   switch (id) {
     case 'bulk-tags':
       openBulkTagsDialog()
+      break
+    case 'bulk-favorite':
+      void onBulkFavorite()
       break
     case 'bulk-move':
       openMoveDialog([...selection.selected])
@@ -2838,13 +2835,29 @@ function clearFilters(): void {
             </button>
           </div>
 
-          <div v-else class="flex flex-wrap items-center gap-2 lm-t-meta text-subtle">
-            <span>{{ t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee') }}</span>
+          <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
+            <span class="flex items-center gap-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
+              <span class="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" />
+              <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`) }}</span>
+            </span>
+            <button
+              type="button"
+              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              :aria-label="t('loras.controls.bulk.title', {}, 'Bulk Operations')"
+              aria-haspopup="menu"
+              :aria-expanded="bulkMenu ? 'true' : 'false'"
+              data-testid="bulk-actions-trigger"
+              @click="openBulkActionsMenu"
+            >
+              <span>{{ t('loras.controls.bulk.title', {}, 'Bulk Operations') }}</span>
+              <ChevronDown :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+            </button>
             <button
               type="button"
               class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
               :disabled="displayModels.length === 0 || allLoadedSelected"
               :title="allLoadedSelected ? 'All loaded models are selected' : 'Select all loaded models'"
+              data-testid="bulk-select-all"
               @click="selectAllLoaded"
             >
               <Check :size="12" :stroke-width="1.8" aria-hidden="true" />
@@ -2854,10 +2867,12 @@ function clearFilters(): void {
               v-if="selection.count > 0"
               type="button"
               class="flex h-[28px] items-center rounded-[7px] px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+              data-testid="bulk-clear-selection-top"
               @click="selection.clear()"
             >
               {{ t('loras.bulkOperations.clear', {}, 'Clear Selection') }}
             </button>
+            <span class="hidden lm-t-xs xl:inline">{{ t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee') }}</span>
           </div>
         </div>
 
@@ -3005,8 +3020,7 @@ function clearFilters(): void {
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
                   @copy-syntax="onCopySyntax"
-                  @edit="onEdit"
-                  @send-to-workflow="onSendToWorkflowFromCard"
+                                    @send-to-workflow="onSendToWorkflowFromCard"
                   @edit-quant="openQuantization"
                   @drop-preview="onDropPreview"
                 />
@@ -3140,8 +3154,7 @@ function clearFilters(): void {
               @toggle-favorite="onToggleFavorite"
               @open-source="onOpenSource"
               @copy-syntax="onCopySyntax"
-              @edit="onEdit"
-              @send-to-workflow="onSendToWorkflowFromCard"
+                            @send-to-workflow="onSendToWorkflowFromCard"
               @edit-quant="openQuantization"
               @drop-preview="onDropPreview"
             />
@@ -3193,24 +3206,6 @@ function clearFilters(): void {
       }"
       data-testid="marquee-box"
       aria-hidden="true"
-    />
-
-    <!-- Floating bulk bar -->
-    <BulkActionBar
-      v-if="selection.bulkMode && !excludedMode"
-      :count="selection.count"
-      :loaded-count="loadedCount"
-      :all-loaded-selected="allLoadedSelected"
-      :busy="bulkFavoriteBusy"
-      :favorite-busy="bulkFavoriteBusy"
-      :favorite-label="bulkFavoriteLabel"
-      :disabled-actions="[]"
-      @favorite="onBulkFavorite"
-      @tags="openBulkTagsDialog"
-      @move="openMoveDialog([...selection.selected])"
-      @delete="openBulkDeleteConfirm"
-      @more="onBulkMore"
-      @exit="exitBulk"
     />
 
     <AppContextMenu

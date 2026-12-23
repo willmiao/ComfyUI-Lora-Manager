@@ -2,10 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { CheckCircle2, Info, TriangleAlert, X, XCircle } from '@lucide/vue'
 import { useToastStore, type ToastItem } from '@/stores/toasts'
-import { useSelectionStore } from '@/stores/selection'
 
 const toasts = useToastStore()
-const selection = useSelectionStore()
 
 const iconFor = {
   success: CheckCircle2,
@@ -55,8 +53,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div
-      class="pointer-events-none fixed left-1/2 z-[136] flex w-[min(420px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2 transition-[bottom] duration-150"
-      :class="selection.bulkMode ? 'bottom-[78px]' : 'bottom-5'"
+      class="pointer-events-none fixed bottom-5 left-1/2 z-[136] flex w-[min(420px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2"
       role="region"
       aria-label="Notifications"
       aria-live="polite"
