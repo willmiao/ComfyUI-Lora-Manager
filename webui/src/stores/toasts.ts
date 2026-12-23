@@ -9,6 +9,11 @@ export interface ToastItem {
   kind: ToastKind
   actionLabel?: string
   onAction?: () => void | Promise<void>
+  /** Auto-dismiss lifetime in ms; 0 keeps the toast until dismissed manually. */
+  duration: number
+  remainingMs: number
+  expiresAt: number
+  paused: boolean
 }
 
 export const useToastStore = defineStore('toasts', () => {
@@ -16,13 +21,25 @@ export const useToastStore = defineStore('toasts', () => {
   let nextId = 1
   const timers = new Map<number, ReturnType<typeof setTimeout>>()
 
-  function dismiss(id: number): void {
-    items.value = items.value.filter((item) => item.id !== id)
+  function clearTimer(id: number): void {
     const timer = timers.get(id)
     if (timer) {
       clearTimeout(timer)
       timers.delete(id)
     }
+  }
+
+  function dismiss(id: number): void {
+    clearTimer(id)
+    items.value = items.value.filter((item) => item.id !== id)
+  }
+
+  function schedule(id: number, delayMs: number): void {
+    clearTimer(id)
+    timers.set(
+      id,
+      setTimeout(() => dismiss(id), Math.max(0, delayMs)),
+    )
   }
 
   function push(
@@ -32,14 +49,34 @@ export const useToastStore = defineStore('toasts', () => {
     options: { actionLabel?: string; onAction?: () => void | Promise<void> } = {},
   ): number {
     const id = nextId++
-    items.value = [...items.value, { id, message, kind, ...options }]
-    if (duration > 0) {
-      timers.set(
-        id,
-        setTimeout(() => dismiss(id), duration),
-      )
-    }
+    const ms = Math.max(0, duration)
+    items.value = [
+      ...items.value,
+      { id, message, kind, ...options, duration: ms, remainingMs: ms, expiresAt: Date.now() + ms, paused: false },
+    ]
+    if (ms > 0) schedule(id, ms)
     return id
+  }
+
+  /** Freeze the auto-dismiss countdown (e.g. while the pointer is over the toast). */
+  function pause(id: number): void {
+    const item = items.value.find((entry) => entry.id === id)
+    if (!item || item.paused || item.duration <= 0) return
+    item.remainingMs = Math.max(0, item.expiresAt - Date.now())
+    item.paused = true
+    clearTimer(id)
+  }
+
+  function resume(id: number): void {
+    const item = items.value.find((entry) => entry.id === id)
+    if (!item || !item.paused) return
+    item.paused = false
+    if (item.remainingMs <= 0) {
+      dismiss(id)
+      return
+    }
+    item.expiresAt = Date.now() + item.remainingMs
+    schedule(id, item.remainingMs)
   }
 
   function success(
@@ -76,5 +113,5 @@ export const useToastStore = defineStore('toasts', () => {
     items.value = []
   }
 
-  return { items, push, success, error, warning, info, dismiss, clearAll }
+  return { items, push, success, error, warning, info, dismiss, pause, resume, clearAll }
 })

@@ -3698,13 +3698,6 @@
       "bulkTagsReplace": "Replace tags",
       "bulkTagsSuggestions": "Suggestions",
       "bulkTagsTitle": "Edit tags",
-      "confirmBulkDeleteBody": "Files are staged for deletion. You have 20 seconds to Undo after confirming.",
-      "confirmDeleteAccept": "Delete model",
-      "confirmDeleteBody": "The file is staged for deletion first. You have a 20-second Undo window to restore it.",
-      "confirmDeleteTitle": "Delete this LoRA?",
-      "confirmExcludeAccept": "Exclude model",
-      "confirmExcludeBody": "The file stays on disk and can be restored anytime from Manage excluded models.",
-      "confirmExcludeTitle": "Exclude this model from library?",
       "confirmWorking": "Working…",
       "moveCollapseFolder": "Collapse folder",
       "moveCreateFolder": "Create",
@@ -3727,9 +3720,6 @@
       "baseModelSubtitle": "Apply to {count} selected model(s)",
       "bulkTagsReplaceWarning": "Replaces all existing tags on {count} selected models",
       "confirmBulkCount": "{count} models will be deleted",
-      "confirmBulkDeleteAccept": "Delete {count} models",
-      "confirmBulkDeleteTitle": "Delete {count} LoRAs?",
-      "confirmSizeFreed": "Frees {size}",
       "groupByModel": "Group by model",
       "groupToggleFailed": "Could not update grouping setting",
       "moveSubmitMany": "Move {count} items",
@@ -3760,8 +3750,7 @@
         "applyAction": "Apply moves",
         "applying": "Moving…",
         "confirmApply": "Confirm move"
-      },
-      "confirmDeleteBodyWithSidecars": "Deletes the model file and its metadata/preview sidecars from your library (staged in trash). You have 20 seconds to Undo."
+      }
     },
     "bulk": {
       "toolbar": "Bulk actions",

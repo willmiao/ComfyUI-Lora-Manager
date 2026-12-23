@@ -36,55 +36,67 @@ const cancelButton = ref<HTMLButtonElement | null>(null)
 const acceptButton = ref<HTMLButtonElement | null>(null)
 
 let returnFocus: HTMLElement | null = null
+let returnFocusVisible = false
 let lastOverlayPointerDownAt = 0
 
 const isExclude = computed(() => props.kind === 'exclude')
 const isBulk = computed(() => props.kind === 'bulk-delete')
 
+// Reuse the classic UI's already-translated modal strings so every locale keeps
+// its translations instead of falling back to new [TODO: Translate] English keys.
 const titleText = computed(() => {
   if (props.kind === 'bulk-delete') {
-    return t('webui.library.confirmBulkDeleteTitle', { count: props.count }, `Delete ${props.count} LoRAs?`)
+    return t('modals.bulkDelete.title', {}, 'Delete Multiple Models')
   }
   if (props.kind === 'exclude') {
-    return t('webui.library.confirmExcludeTitle', {}, 'Exclude this model from library?')
+    return t('modals.excludeModel.title', {}, 'Exclude Model')
   }
-  return t('webui.library.confirmDeleteTitle', {}, 'Delete this LoRA?')
+  return t('modals.deleteModel.title', {}, 'Delete Model')
 })
 
 const bodyText = computed(() => {
   if (props.kind === 'bulk-delete') {
     return t(
-      'webui.library.confirmBulkDeleteBody',
+      'modals.bulkDelete.message',
       {},
-      'Files are staged for deletion. You have 20 seconds to Undo after confirming.',
+      'Are you sure you want to delete all selected models and their associated files?',
     )
   }
   if (props.kind === 'exclude') {
     return t(
-      'webui.library.confirmExcludeBody',
+      'modals.excludeModel.message',
       {},
-      'The file stays on disk and can be restored anytime from Manage excluded models.',
+      "Are you sure you want to exclude this model? Excluded models won't appear in searches or model lists.",
     )
   }
-  return t(
-    'webui.library.confirmDeleteBodyWithSidecars',
-    {},
-    'Deletes the model file and its metadata/preview sidecars from your library (staged in trash). You have 20 seconds to Undo.',
-  )
+  return t('modals.deleteModel.message', {}, 'Are you sure you want to delete this model and all associated files?')
+})
+
+const warningText = computed(() => {
+  if (isExclude.value) return ''
+  return t('modals.deleteModel.recoverableWarning', {}, 'This will permanently delete the file after 20 seconds unless you undo.')
 })
 
 const acceptLabel = computed(() => {
   if (props.kind === 'bulk-delete') {
-    return t('webui.library.confirmBulkDeleteAccept', { count: props.count }, `Delete ${props.count} models`)
+    return t('modals.bulkDelete.action', {}, 'Delete All')
   }
-  if (props.kind === 'exclude') return t('webui.library.confirmExcludeAccept', {}, 'Exclude model')
-  return t('modals.model.versions.actions.delete', {}, 'Delete')
+  if (props.kind === 'exclude') return t('modals.exclude.confirm', {}, 'Exclude')
+  return t('common.actions.delete', {}, 'Delete')
 })
 
 const sizeLabel = computed(() => {
   if (props.sizeBytes === null || props.sizeBytes === undefined || !Number.isFinite(props.sizeBytes)) return ''
   return `${(props.sizeBytes / 1048576).toFixed(1)} MB`
 })
+
+const sizeFreedText = computed(() =>
+  sizeLabel.value ? t('modals.deleteModel.freesSpace', { size: sizeLabel.value }, `Frees ${sizeLabel.value}`) : '',
+)
+
+// Directory segments let us offer soft wrap points after each "/" so a long
+// path wraps at folder boundaries instead of splitting filenames mid-word.
+const pathSegments = computed(() => (props.filePath ? props.filePath.split('/') : []))
 
 function focusCancel(): void {
   void nextTick(() => {
@@ -97,13 +109,15 @@ watch(
   (open, wasOpen) => {
     if (open && !wasOpen) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       focusCancel()
     } else if (!open && wasOpen) {
       const target = returnFocus
+      const visible = returnFocusVisible
       returnFocus = null
       void nextTick(() => {
         if (target?.isConnected && document.activeElement === document.body) {
-          target.focus({ preventScroll: true })
+          target.focus({ preventScroll: true, focusVisible: visible })
         }
       })
     }
@@ -184,71 +198,74 @@ onBeforeUnmount(() => {
         aria-labelledby="model-confirm-title"
         aria-describedby="model-confirm-body"
         :aria-busy="busy ? 'true' : undefined"
-        class="w-[min(440px,calc(100vw-24px))] max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-5 shadow-[var(--lm-shadow)]"
+        class="w-[min(480px,calc(100vw-24px))] max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-5 shadow-[var(--lm-shadow)]"
         data-testid="model-confirm-dialog"
         @pointerdown.stop
         @click.stop
       >
-        <div class="flex items-start gap-3">
+        <div class="flex items-center gap-3">
           <span
-            class="grid size-9 shrink-0 place-items-center rounded-lg border"
+            class="grid size-10 shrink-0 place-items-center rounded-xl border"
             :class="isExclude
               ? 'border-amber/40 bg-amber/10 text-amber'
               : 'border-danger/40 bg-danger/10 text-danger'"
             aria-hidden="true"
           >
-            <EyeOff v-if="isExclude" :size="16" :stroke-width="1.7" />
-            <Trash2 v-else :size="16" :stroke-width="1.7" />
+            <EyeOff v-if="isExclude" :size="18" :stroke-width="1.7" />
+            <Trash2 v-else :size="18" :stroke-width="1.7" />
           </span>
+          <h2 id="model-confirm-title" class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong">
+            {{ titleText }}
+          </h2>
+        </div>
+
+        <div
+          v-if="!isBulk && (modelName || filePath || sizeLabel)"
+          class="mt-4 flex items-center gap-3 rounded-xl border border-line bg-surface-2 p-3"
+          data-testid="model-confirm-info"
+        >
+          <img
+            v-if="previewUrl"
+            :src="previewUrl"
+            alt=""
+            class="size-14 shrink-0 rounded-lg border border-line object-cover"
+          >
           <div class="min-w-0 flex-1">
-            <h2 id="model-confirm-title" class="lm-t-sm font-semibold tracking-[-0.01em] text-ink-strong">
-              {{ titleText }}
-            </h2>
-
-            <div class="mt-2 flex items-start gap-3">
-              <img
-                v-if="previewUrl"
-                :src="previewUrl"
-                alt=""
-                class="size-14 shrink-0 rounded-lg border border-line object-cover"
-              >
-              <div class="min-w-0 flex-1">
-                <p v-if="modelName" class="break-words lm-t-xs font-medium text-ink-soft">{{ modelName }}</p>
-                <p v-if="filePath && kind === 'delete'" class="mt-0.5 break-all font-mono text-[11px] text-muted">
-                  {{ filePath }}
-                </p>
-                <p v-if="sizeLabel && kind === 'delete'" class="mt-1 font-mono text-[11px] text-muted">
-                  {{ t('webui.library.confirmSizeFreed', { size: sizeLabel }, `Frees ${sizeLabel}`) }}
-                </p>
-              </div>
-            </div>
-
-            <p
-              v-if="isBulk"
-              class="mt-2.5 lm-t-xs font-semibold text-ink-strong"
-              data-testid="model-confirm-count"
-            >
-              {{ t('webui.library.confirmBulkCount', { count }, `${count} models will be deleted`) }}
+            <p v-if="modelName" class="break-words lm-t-sm font-semibold text-ink">{{ modelName }}</p>
+            <p v-if="filePath" class="mt-1 break-words font-mono text-[11.5px] leading-relaxed text-muted" :title="filePath">
+              <template v-for="(segment, index) in pathSegments" :key="index"><span v-if="index > 0">/<wbr></span>{{ segment }}</template>
             </p>
-
-            <p id="model-confirm-body" class="mt-1.5 lm-t-xs leading-[1.6] text-muted">{{ bodyText }}</p>
+            <p v-if="kind === 'delete' && sizeFreedText" class="mt-1 font-mono text-[11.5px] tabular-nums text-muted">
+              {{ sizeFreedText }}
+            </p>
           </div>
         </div>
 
         <p
+          v-if="isBulk"
+          class="mt-4 rounded-xl border border-line bg-surface-2 px-3 py-2.5 lm-t-sm font-semibold text-ink-strong"
+          data-testid="model-confirm-count"
+        >
+          {{ t('webui.library.confirmBulkCount', { count }, `${count} models will be deleted`) }}
+        </p>
+
+        <p id="model-confirm-body" class="mt-4 lm-t-base leading-[1.6] text-ink-soft">{{ bodyText }}</p>
+        <p v-if="warningText" class="mt-2 lm-t-xs leading-[1.55] text-muted">{{ warningText }}</p>
+
+        <p
           v-if="error"
           role="alert"
-          class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-2 lm-t-meta leading-relaxed text-danger"
+          class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-xs leading-relaxed text-danger"
           data-testid="model-confirm-error"
         >
           {{ error }}
         </p>
 
-        <div class="mt-4 flex items-center justify-end gap-2">
+        <div class="mt-5 flex items-center justify-end gap-2">
           <button
             ref="cancelButton"
             type="button"
-            class="inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="model-confirm-cancel"
             @click="onCancel"
@@ -258,7 +275,7 @@ onBeforeUnmount(() => {
           <button
             ref="acceptButton"
             type="button"
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 lm-t-meta font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
+            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
             :class="isExclude
               ? 'border border-amber/40 bg-amber/10 text-amber hover:bg-amber/20'
               : 'bg-[#b6535c] text-white shadow-[0_2px_8px_rgba(182,83,92,0.28)] hover:bg-[#9f414b]'"
@@ -267,7 +284,7 @@ onBeforeUnmount(() => {
             data-testid="model-confirm-accept"
             @click="onConfirm"
           >
-            <LoaderCircle v-if="busy" :size="13" :stroke-width="1.9" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy" :size="14" :stroke-width="1.9" class="animate-spin" aria-hidden="true" />
             {{ busy ? t('webui.library.confirmWorking', {}, 'Working…') : acceptLabel }}
           </button>
         </div>

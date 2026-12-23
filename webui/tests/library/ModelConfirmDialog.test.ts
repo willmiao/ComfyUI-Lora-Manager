@@ -52,12 +52,13 @@ describe('ModelConfirmDialog', () => {
 
     expect(q('model-confirm-dialog').getAttribute('role')).toBe('alertdialog')
     expect(q('model-confirm-dialog').getAttribute('aria-modal')).toBe('true')
-    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete this LoRA?')
+    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete Model')
     expect(q('model-confirm-dialog').textContent).toContain('Dream LoRA')
     expect(q('model-confirm-dialog').textContent).toContain('/models/loras/dream.safetensors')
     expect(q('model-confirm-dialog').textContent).toContain('20.0 MB')
-    expect(q('model-confirm-dialog').textContent).toContain('20')
-    expect(q('model-confirm-dialog').textContent).toContain('Undo')
+    expect(document.body.querySelector('#model-confirm-body')?.textContent).toContain('all associated files')
+    expect(q('model-confirm-dialog').textContent).toContain('20 seconds')
+    expect(q('model-confirm-dialog').textContent).toContain('undo')
     expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete')
 
     q('model-confirm-accept').click()
@@ -66,25 +67,32 @@ describe('ModelConfirmDialog', () => {
     expect(wrapper.emitted('cancel')).toBeUndefined()
   })
 
+  it('offers directory-boundary soft breaks in long paths', async () => {
+    mountDialog({
+      modelName: 'RDBT',
+      filePath: '/home/miao/ComfyUI/models/loras/Flux.2 Klein 9B/character/rdbt_lora.safetensors',
+    })
+    await settle()
+    expect(q('model-confirm-info').querySelectorAll('wbr').length).toBe(8)
+  })
+
   it('renders bulk-delete count emphasis and exclude copy with amber styling', async () => {
     mountDialog({ kind: 'bulk-delete', count: 7 })
     await settle()
-    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete 7 LoRAs?')
+    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete Multiple Models')
     expect(q('model-confirm-count').textContent?.trim()).toBe('7 models will be deleted')
-    expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete 7 models')
+    expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete All')
 
     wrappers.splice(0).forEach((w) => w.unmount())
     document.body.innerHTML = ''
 
     const exclude = mountDialog({ kind: 'exclude' })
     await settle()
-    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe(
-      'Exclude this model from library?',
-    )
-    expect(q('model-confirm-dialog').textContent).toContain('stays on disk')
-    expect(q('model-confirm-dialog').textContent).toContain('Manage excluded models')
+    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Exclude Model')
+    expect(q('model-confirm-dialog').textContent).toContain("Excluded models won't appear in searches or model lists.")
+    expect(q('model-confirm-dialog').textContent).not.toContain('permanently delete')
     const accept = q('model-confirm-accept')
-    expect(accept.textContent?.trim()).toBe('Exclude model')
+    expect(accept.textContent?.trim()).toBe('Exclude')
     expect(accept.className).not.toContain('bg-[#b6535c]')
     expect(accept.className).toContain('amber')
 

@@ -3698,13 +3698,6 @@
             "bulkTagsReplace": "[TODO: Translate] Replace tags",
             "bulkTagsSuggestions": "[TODO: Translate] Suggestions",
             "bulkTagsTitle": "[TODO: Translate] Edit tags",
-            "confirmBulkDeleteBody": "[TODO: Translate] Files are staged for deletion. You have 20 seconds to Undo after confirming.",
-            "confirmDeleteAccept": "[TODO: Translate] Delete model",
-            "confirmDeleteBody": "[TODO: Translate] The file is staged for deletion first. You have a 20-second Undo window to restore it.",
-            "confirmDeleteTitle": "[TODO: Translate] Delete this LoRA?",
-            "confirmExcludeAccept": "[TODO: Translate] Exclude model",
-            "confirmExcludeBody": "[TODO: Translate] The file stays on disk and can be restored anytime from Manage excluded models.",
-            "confirmExcludeTitle": "[TODO: Translate] Exclude this model from library?",
             "confirmWorking": "[TODO: Translate] Working…",
             "moveCollapseFolder": "[TODO: Translate] Collapse folder",
             "moveCreateFolder": "[TODO: Translate] Create",
@@ -3727,9 +3720,6 @@
             "baseModelSubtitle": "[TODO: Translate] Apply to {count} selected model(s)",
             "bulkTagsReplaceWarning": "[TODO: Translate] Replaces all existing tags on {count} selected models",
             "confirmBulkCount": "[TODO: Translate] {count} models will be deleted",
-            "confirmBulkDeleteAccept": "[TODO: Translate] Delete {count} models",
-            "confirmBulkDeleteTitle": "[TODO: Translate] Delete {count} LoRAs?",
-            "confirmSizeFreed": "[TODO: Translate] Frees {size}",
             "groupByModel": "[TODO: Translate] Group by model",
             "groupToggleFailed": "[TODO: Translate] Could not update grouping setting",
             "moveSubmitMany": "[TODO: Translate] Move {count} items",
@@ -3760,8 +3750,7 @@
                 "applyAction": "[TODO: Translate] Apply moves",
                 "applying": "[TODO: Translate] Moving…",
                 "confirmApply": "[TODO: Translate] Confirm move"
-            },
-            "confirmDeleteBodyWithSidecars": "[TODO: Translate] Deletes the model file and its metadata/preview sidecars from your library (staged in trash). You have 20 seconds to Undo."
+            }
         },
         "bulk": {
             "toolbar": "[TODO: Translate] Bulk actions",

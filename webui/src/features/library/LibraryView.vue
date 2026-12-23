@@ -2055,20 +2055,28 @@ async function onConfirmAction(): Promise<void> {
     if (kind === 'bulk-delete') selection.exitBulk()
 
     if (batchIds.length) {
+      // Reuse classic toast.undo.* strings (already translated) and give the
+      // 20s backend undo window a visible countdown + progress bar in ToastHost.
+      const deletedName =
+        confirmState.targets[0]?.model_name ||
+        confirmState.targets[0]?.file_name ||
+        paths[0]?.split('/').pop() ||
+        ''
       toast.info(
         kind === 'bulk-delete'
-          ? t('webui.bulk.deletedToastCount', { count: paths.length }, `${paths.length} models deleted`)
-          : t('webui.bulk.deletedOneToast', {}, 'Model deleted'),
+          ? t('toast.undo.deletedBulk', { count: paths.length }, `Deleted ${paths.length} item(s)`)
+          : t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`),
         {
           duration: 20000,
-          actionLabel: t('webui.bulk.undo', {}, 'Undo'),
+          actionLabel: t('toast.undo.action', {}, 'Undo'),
           onAction: async () => {
             try {
               for (const batchId of batchIds) await undoDeleteBatch(batchId)
               await queryClient.invalidateQueries({ queryKey: ['loras'] })
-              toast.success(t('webui.bulk.undoRestored', {}, 'Restored deleted models'))
+              toast.success(t('toast.undo.restored', {}, 'Item restored'))
             } catch (error) {
-              toast.error((error as Error)?.message || 'Could not undo delete')
+              const message = (error as Error)?.message || ''
+              toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
             }
           },
         },
