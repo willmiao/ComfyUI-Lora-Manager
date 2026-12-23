@@ -6,15 +6,26 @@ export interface MoveLike {
 
 export interface MoveViewRow {
   key: string
+  /** Display filename stem without `.safetensors` (matches filename management in the UI). */
   fileName: string
+  fileExtension: string
+  fullFileName: string
   /** Model display title (subtitle); empty when identical to the filename stem. */
   modelSubtitle: string
   currentDir: string
   currentSegs: string[]
   targetDir: string
   targetSegs: string[]
+  sharedPrefix: string
+  fromDisplaySegs: PathSegmentView[]
+  toDisplaySegs: PathSegmentView[]
   fullFrom: string
   fullTo: string
+}
+
+export interface PathSegmentView {
+  label: string
+  changed: boolean
 }
 
 export function normalizeSlashes(path: string): string {
@@ -87,26 +98,80 @@ function stemOf(fileName: string): string {
   return idx > 0 ? fileName.slice(0, idx) : fileName
 }
 
+function extensionOf(fileName: string): string {
+  const stem = stemOf(fileName)
+  return stem === fileName ? '' : fileName.slice(stem.length)
+}
+
+/** LCS keeps unchanged folder segments neutral and highlights only actual changes. */
+function diffDirSegments(fromSegs: string[], toSegs: string[]): {
+  from: PathSegmentView[]
+  to: PathSegmentView[]
+} {
+  const rows = fromSegs.length + 1
+  const cols = toSegs.length + 1
+  const dp = Array.from({ length: rows }, () => Array<number>(cols).fill(0))
+  for (let i = fromSegs.length - 1; i >= 0; i--) {
+    for (let j = toSegs.length - 1; j >= 0; j--) {
+      dp[i]![j] = fromSegs[i] === toSegs[j]
+        ? dp[i + 1]![j + 1]! + 1
+        : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!)
+    }
+  }
+  const matchedFrom = new Set<number>()
+  const matchedTo = new Set<number>()
+  let i = 0
+  let j = 0
+  while (i < fromSegs.length && j < toSegs.length) {
+    if (fromSegs[i] === toSegs[j]) {
+      matchedFrom.add(i)
+      matchedTo.add(j)
+      i++
+      j++
+    } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
+      i++
+    } else {
+      j++
+    }
+  }
+  return {
+    from: fromSegs.map((label, idx) => ({ label, changed: !matchedFrom.has(idx) })),
+    to: toSegs.map((label, idx) => ({ label, changed: !matchedTo.has(idx) })),
+  }
+}
+
 /** Convert planned_moves into a filename-first 3-column comparison view model with deduplicated root prefix. */
 export function buildMoveViewRows(moves: MoveLike[]): { baseDir: string; rows: MoveViewRow[] } {
   const baseDir = commonBaseDir(moves.flatMap((m) => [m.from || '', m.to || '']).filter(Boolean))
+  const baseParts = baseDir.replace(/\\/g, '/').split('/').filter(Boolean)
+  const sharedPrefix = baseParts.length ? `…/${baseParts[baseParts.length - 1]}/` : ''
   const rows = moves.map((m, idx) => {
     const fullFrom = m.from || ''
     const fullTo = m.to || ''
-    const fileName = fileNameOf(fullFrom || fullTo) || m.model || 'file'
+    const fullFileName = fileNameOf(fullFrom || fullTo) || m.model || 'file'
+    const fileName = stemOf(fullFileName)
+    const fileExtension = extensionOf(fullFileName)
     const rawModel = (m.model || '').trim()
     const modelSubtitle =
-      rawModel && rawModel !== fileName && rawModel !== stemOf(fileName) ? rawModel : ''
+      rawModel && rawModel !== fileName && rawModel !== fullFileName ? rawModel : ''
     const currentDir = relativeDirLabel(dirOf(fullFrom), baseDir)
     const targetDir = relativeDirLabel(dirOf(fullTo), baseDir)
+    const rawCurrentSegs = segmentsOfRel(currentDir).filter((seg) => seg !== '.' && seg !== './')
+    const rawTargetSegs = segmentsOfRel(targetDir).filter((seg) => seg !== '.' && seg !== './')
+    const diff = diffDirSegments(rawCurrentSegs, rawTargetSegs)
     return {
       key: `${idx}-${fileName}-${fullTo}`,
       fileName,
+      fileExtension,
+      fullFileName,
       modelSubtitle,
       currentDir,
       currentSegs: segmentsOfRel(currentDir),
       targetDir,
       targetSegs: segmentsOfRel(targetDir),
+      sharedPrefix,
+      fromDisplaySegs: diff.from.length ? diff.from : (!sharedPrefix ? [{ label: './', changed: false }] : []),
+      toDisplaySegs: diff.to.length ? diff.to : (!sharedPrefix ? [{ label: './', changed: false }] : []),
       fullFrom,
       fullTo,
     }

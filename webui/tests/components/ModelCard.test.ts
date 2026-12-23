@@ -83,6 +83,16 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(row.classes()).toContain('lm-card-meta')
   })
 
+  it('removes a redundant bracketed base tag after version while keeping BASE · VERSION · SIZE', () => {
+    const { wrapper } = mountCard({
+      base_model: 'Illustrious',
+      civitai: { modelId: 5, name: 'v1.0 [Illustrious]' },
+    })
+    expect(wrapper.get('[data-testid="card-meta-base"]').text()).toBe('ILLUSTRIOUS')
+    expect(wrapper.get('[data-testid="card-meta-version"]').text()).toBe('v1.0')
+    expect(wrapper.get('[data-testid="card-meta"]').text()).not.toContain('[Illustrious]')
+  })
+
   it('drops version and size tracks when absent or hidden', () => {
     const hiddenVersion = mountCard({}, makeSettings({ show_version_on_card: false }))
     expect(hiddenVersion.wrapper.find('[data-testid="card-meta-version"]').exists()).toBe(false)
@@ -123,12 +133,12 @@ describe('ModelCard — overlay title and fixed meta', () => {
 })
 
 describe('ModelCard — subtype badge and update chip', () => {
-  it('shows the subtype badge at top-left with the full name as tooltip', () => {
+  it('shows the subtype badge at top-right with the full name as tooltip', () => {
     const { wrapper } = mountCard()
     const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(badge.text()).toBe('LORA')
     expect(badge.attributes('title')).toBe('LoRA')
-    expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(badge.element.closest('[data-slot="top-right"]')).not.toBeNull()
     expect(badge.classes()).toContain('bg-[var(--lm-glass)]')
   })
 
@@ -152,15 +162,15 @@ describe('ModelCard — subtype badge and update chip', () => {
     expect(hidden.find('[data-testid="card-update-chip"]').exists()).toBe(true)
   })
 
-  it('renders the UPDATE chip beside the badge at top-left in normal mode', () => {
+  it('renders the UPDATE chip beside the badge at top-right in normal mode', () => {
     const { wrapper } = mountCard({ update_available: true })
     const chip = wrapper.get('[data-testid="card-update-chip"]')
     expect(chip.text().toUpperCase()).toBe('UPDATE')
     expect(chip.attributes('title')).toBe('Update available')
     expect(chip.classes()).toContain('uppercase')
-    expect(chip.element.closest('[data-slot="top-left"]')).not.toBeNull()
-    expect(wrapper.get('[data-testid="card-type-badge"]').element.closest('[data-slot="top-left"]')).not.toBeNull()
-    expect(wrapper.find('[data-slot="top-right"]').exists()).toBe(false)
+    expect(chip.element.closest('[data-slot="top-right"]')).not.toBeNull()
+    expect(wrapper.get('[data-testid="card-type-badge"]').element.closest('[data-slot="top-right"]')).not.toBeNull()
+    expect(wrapper.get('[data-testid="card-hover-pill"]').classes()).toContain('top-[42px]')
   })
 
   it('renders the UPDATE chip beside the badge at top-right in bulk mode', () => {

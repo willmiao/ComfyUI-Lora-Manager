@@ -132,9 +132,10 @@ afterEach(() => {
 })
 
 describe('ModelDetailSheet S4 native metadata, rename, link and image send', () => {
-  it('opens Edit Metadata modal from header button, saves notes & tag via saveModelMetadata and closes', async () => {
+  it('opens Edit Metadata modal through context bridge, saves notes & tag via saveModelMetadata and closes', async () => {
     await mountSheet()
-    await click(q('detail-edit'))
+    useUiStore().pendingEditPath = FILE
+    await settle()
     expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).not.toBeNull()
 
     const notes = q<HTMLTextAreaElement>('meta-notes-input')
@@ -160,7 +161,8 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
   it('keeps Edit Metadata modal open and shows persistent footer error when Save fails', async () => {
     api.saveModelMetadata.mockRejectedValueOnce(new Error('Disk full'))
     await mountSheet()
-    await click(q('detail-edit'))
+    useUiStore().pendingEditPath = FILE
+    await settle()
     const notes = q<HTMLTextAreaElement>('meta-notes-input')
     notes.value = 'will fail'
     notes.dispatchEvent(new Event('input', { bubbles: true }))
@@ -172,7 +174,8 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
 
   it('renames file stem on Save (extension locked to real extension) and emits path-changed with new_file_path', async () => {
     const w = await mountSheet()
-    await click(q('detail-edit'))
+    useUiStore().pendingEditPath = FILE
+    await settle()
     expect(document.body.querySelector('[data-testid="meta-file-ext"]')?.textContent).toContain('.safetensors')
     const input = q<HTMLInputElement>('meta-input-file-stem')
     input.value = 'renamed_stem'
@@ -187,7 +190,8 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
 
   it('opens inline relink panel inside the single modal dialog without stacking a second modal', async () => {
     await mountSheet()
-    await click(q('detail-edit'))
+    useUiStore().pendingEditPath = FILE
+    await settle()
     await click(q('meta-open-relink'))
     const panel = document.body.querySelector('[data-testid="meta-link-inline-panel"]')
     expect(panel).not.toBeNull()

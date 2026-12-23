@@ -2644,7 +2644,7 @@ function clearFilters(): void {
     :data-card-info="ui.settings.card_info_display || 'always'"
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
-    <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
+    <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" style="scrollbar-gutter: stable" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
       <div v-if="listQuery.isFetching.value" class="pointer-events-none sticky top-0 z-20 -mt-[2px] h-[2px] overflow-hidden bg-accent/15" data-testid="library-fetch-progress"><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
@@ -2658,7 +2658,7 @@ function clearFilters(): void {
               class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap font-mono lm-t-meta uppercase tabular-nums tracking-[0.08em]"
               :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
               data-testid="library-count"
-            ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
+            ><span class="inline-block min-w-[2.5ch] text-right tabular-nums" data-testid="library-count-number">{{ countNumberLabel }}</span>{{ ' ' }}<span>{{ countUnitLabel }}</span></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
@@ -3071,7 +3071,20 @@ function clearFilters(): void {
             >
               {{ t('loras.bulkOperations.clear', {}, 'Clear Selection') }}
             </button>
-            <span class="hidden lm-t-xs xl:inline">{{ t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee') }}</span>
+            <span class="group relative ml-auto hidden sm:inline-flex">
+              <button
+                type="button"
+                class="grid size-7 place-items-center rounded-full border border-line text-muted transition-colors hover:border-line-strong hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-label="t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee')"
+                data-testid="bulk-shortcut-help"
+              >
+                <CircleHelp :size="14" :stroke-width="1.8" aria-hidden="true" />
+              </button>
+              <span
+                role="tooltip"
+                class="pointer-events-none absolute right-0 top-[calc(100%+6px)] z-50 hidden w-64 rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs leading-relaxed text-ink-soft shadow-[var(--lm-menu-shadow)] group-hover:block group-focus-within:block"
+              >{{ t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee') }}</span>
+            </span>
           </div>
         </div>
 

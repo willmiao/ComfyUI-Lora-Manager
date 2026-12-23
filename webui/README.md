@@ -28,36 +28,28 @@ Implemented and verified against the live API and a sandbox library:
   per-card reveal, video previews, fallback image, single-line
   `BASE · VERSION · SIZE` meta row outside the cover, favorite toggle.
 - Bulk mode: `B` / Bulk button, click + Shift-click range selection, checkbox,
-  selected ring, `Ctrl/Cmd+A` select-all-loaded, floating action bar with
-  working **Favorite**, select-all and clear controls, `Esc` to exit.
-- **Model detail focus view**: clicking a card opens an in-page sheet over the
+  selected ring, `Ctrl/Cmd+A` select-all-loaded, top bulk strip with
+  working action menu (including Favorite), select-all, clear and a `?` shortcut tooltip, plus
+  `Esc` to exit.
+- **Model detail focus view** (opens over the
   dimmed library (`?model=<absolute file_path>`; legacy `#model=` links are
-  converted and the hash stripped). Left showcase = one stage + filmstrip:
-  Preview is a fixed first slot; all examples stay in original order in the
-  filmstrip and grid, and the preview-source example carries a `PREVIEW` badge
-  (`Preview uses Example NN` caption button jumps to it; legacy previews match
-  via the blur-aware selection rule + `preview_nsfw_level` check, never blind
-  `images[0]`). CivitAI images/videos, custom imports and local example files
-  (`image_<index>`, `custom_<id>`) share the filmstrip below it. Stage
-  prev/next arrows, source badges, shared NSFW blur/reveal, “The Look” excerpt,
-  All examples / Back to overview and “Generated with …”. Selecting an example
-  swaps “The Look” for its generation metadata (steps, sampler, CFG, seed,
-  size, clip skip, model, prompt/negative with copy), `Set as preview`,
-  content rating, overflow menu and original/CivitAI link.
-  Right inspector = subtitle/base breadcrumb, title, creator + updated date,
-  tags, quick actions (Copy LoRA syntax, View on CivitAI, favorite, edit
-  metadata, More menu), and Overview / Examples / Versions tabs. Overview
-  shows click-to-copy trigger words, usage tips, notes, file info (name, size,
-  location, base model, SHA256, model/version IDs), sanitized version and
-  model descriptions and library status. The Examples tab is always present:
-  All / CivitAI / Custom filters with counts, a 2/3-column management grid with
-  `PREVIEW` / `CIVITAI` / `CUSTOM` badges, selection ring/check, per-tile
-  overflow menu and NSFW reveal, empty/filter-empty states, and
-  `Import examples`. Versions load lazily from CivitAI with current badge,
-  downloads, retry and empty/error states. Favorite writes through
-  `/save-metadata`; prev/next follows the loaded list order; Esc, overlay click
-  and browser back restore the library state. Edit metadata and Open in classic
-  UI bridge to the classic info sheet in a new tab.
+  converted and the hash stripped). Left showcase = one fixed stage + filmstrip:
+  Preview is a fixed first slot; the preview-source example carries a `PREVIEW`
+  badge; stage defaults to Fit (`contain`, persisted Fit/Fill toggle respected).
+  The preview stage defaults cleanly without a stripped-HTML description block;
+  selecting an example shows its generation metadata, `Set as preview`, rating,
+  overflow menu and source link. Right inspector = model `model_name` H1 with inline
+  pencil, inline version name, creator/update meta, compact tags + inline tag editor,
+  and primary actions (Send, View on CivitAI, Favorite) on the left with legacy
+  License permission icons + neutral icon-only Delete anchored right. Tabs are
+  Overview / Examples / Versions / Model Description. Overview order: 3-row file
+  stem/size, location (copy) and Base model context → Trigger Words (2-line cap,
+  bounded expand, newline-per-phrase inline editor) → compact Usage Tips strip →
+  Notes inline editor → formatted About this version (only when present) → quiet
+  copyable SHA256 / AutoV3 / Model ID / Version ID footnote. Field edits save only
+  their own API patch and Escape cancels only the active editor. Full Edit Metadata
+  remains reachable from the card context bridge / `ui.pendingEditPath`.
+  See `docs/webui-rewrite/task-first-ux.md`.
 - **Showcase actions**: set an example as preview (remote
   `set-preview-from-url`, local/custom bytes via multipart `replace-preview`),
   set example content rating (PG/PG13/R/X/XXX → 1/2/4/8/16; custom uses the
