@@ -21,6 +21,8 @@ class SuiImageParamsParser(RecipeMetadataParser):
             "model": "...",
             "seed": ...,
             "steps": ...,
+            "loras": ["...", ...],
+            "loraweights": ["0.8", ...],
             ...
         },
         "sui_models": [
@@ -38,6 +40,22 @@ class SuiImageParamsParser(RecipeMetadataParser):
             return isinstance(data, dict) and 'sui_image_params' in data
         except (json.JSONDecodeError, TypeError):
             return False
+
+    @staticmethod
+    def _get_lora_weights(params: Dict[str, Any]) -> Dict[str, float]:
+        """Map LoRA names to weights from the parallel loras/loraweights lists"""
+        names = params.get('loras')
+        weights = params.get('loraweights')
+        if not isinstance(names, list) or not isinstance(weights, list):
+            return {}
+
+        result: Dict[str, float] = {}
+        for name, weight in zip(names, weights):
+            try:
+                result[str(name).replace('.safetensors', '')] = float(weight)
+            except (TypeError, ValueError):
+                continue
+        return result
 
     async def parse_metadata(self, user_comment: str, recipe_scanner=None, civitai_client=None) -> Dict[str, Any]:
         """Parse metadata from SuiImage metadata format"""
@@ -85,6 +103,8 @@ class SuiImageParamsParser(RecipeMetadataParser):
             loras: List[Dict[str, Any]] = []
             checkpoint: Optional[Dict[str, Any]] = None
 
+            lora_weights = self._get_lora_weights(params)
+
             for model in models:
                 model_name = model.get('name', '')
                 param_type = model.get('param', '')
@@ -103,7 +123,7 @@ class SuiImageParamsParser(RecipeMetadataParser):
                         'name': clean_name,
                         'version': '',
                         'type': 'lora',
-                        'weight': 1.0,
+                        'weight': lora_weights.get(clean_name, 1.0),
                         'existsLocally': False,
                         'localPath': None,
                         'file_name': model_name,
