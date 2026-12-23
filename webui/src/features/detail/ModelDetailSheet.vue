@@ -1903,6 +1903,27 @@ function onOpenAutoFocus(event: Event): void {
   void nextTick(() => closeButton.value?.focus())
 }
 
+// Capture the pre-open focus target during setup (before openAutoFocus moves
+// focus to the close button). Only restore :focus-visible when that target had
+// keyboard-visible focus: pressing Esc switches browser focus modality to
+// keyboard, so Reka's default plain .focus() would draw a focus ring even for
+// a card originally clicked with the mouse.
+const returnFocusEl =
+  typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+    ? document.activeElement
+    : null
+const returnFocusVisible = Boolean(returnFocusEl?.matches(':focus-visible'))
+
+function onCloseAutoFocus(event: Event): void {
+  event.preventDefault()
+  if (!returnFocusEl || !returnFocusEl.isConnected || returnFocusEl === document.body) return
+  const target = event.target
+  const active = document.activeElement
+  // Do not steal focus if the user already moved it outside the closing sheet.
+  if (active && active !== document.body && target instanceof HTMLElement && !target.contains(active)) return
+  returnFocusEl.focus({ preventScroll: true, focusVisible: returnFocusVisible })
+}
+
 /* ---------------------------------------------------------------------------
  * More actions menu (small, self-contained popover inside the sheet)
  * ------------------------------------------------------------------------- */
@@ -2110,6 +2131,7 @@ watch(
         class="lm-detail-dialog fixed left-1/2 top-1/2 z-[89] h-[min(880px,calc(100vh-48px))] w-[min(1400px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 focus:outline-none max-lg:bottom-2 max-lg:left-2 max-lg:right-2 max-lg:top-2 max-lg:h-auto max-lg:w-auto max-lg:translate-x-0 max-lg:translate-y-0"
         aria-modal="true"
         @open-auto-focus="onOpenAutoFocus"
+        @close-auto-focus="onCloseAutoFocus"
         @interact-outside="onDialogInteractOutside"
         @escape-key-down="onDialogEscapeKeyDown"
       >

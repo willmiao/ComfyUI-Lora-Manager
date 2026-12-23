@@ -1142,3 +1142,34 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     expect(qa('rich-version-row')).toHaveLength(0)
   })
 })
+
+describe('ModelDetailSheet — close focus restoration', () => {
+  it('returns focus on close with focusVisible false after mouse-open and true after keyboard-open', async () => {
+    api.fetchLoraDetails.mockResolvedValue({ success: true, metadata: makeDetailMetadata() })
+    const opener = document.createElement('div')
+    opener.tabIndex = 0
+    document.body.appendChild(opener)
+    opener.focus()
+    const matchesSpy = vi.spyOn(opener, 'matches').mockImplementation((selector) => selector === ':focus-visible' ? false : false)
+    const focusSpy = vi.spyOn(opener, 'focus')
+
+    const mouseOpened = mountSheet({ open: true })
+    await settle()
+    focusSpy.mockClear()
+    mouseOpened.wrapper.unmount()
+    await settle()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false })
+
+    matchesSpy.mockImplementation((selector) => selector === ':focus-visible')
+    opener.focus()
+    const keyboardOpened = mountSheet({ open: true })
+    await settle()
+    focusSpy.mockClear()
+    keyboardOpened.wrapper.unmount()
+    await settle()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: true })
+
+    matchesSpy.mockRestore()
+    opener.remove()
+  })
+})

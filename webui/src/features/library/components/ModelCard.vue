@@ -224,6 +224,18 @@ function onCardMouseDown(event: MouseEvent): void {
   if (props.bulkMode || event.shiftKey) clearNativeTextSelection()
 }
 
+/**
+ * Drop focus left behind by a mouse click (event.detail > 0) so a later key press
+ * (such as Esc closing a dialog or popover) cannot flip it to :focus-visible and
+ * leave a focus ring or the hover action pill stuck on the card. Keyboard and
+ * assistive-technology activation (detail === 0) keep focus for navigation.
+ */
+function blurOnMouseClick(event: Event): void {
+  if (event instanceof MouseEvent && event.detail > 0 && event.currentTarget instanceof HTMLElement) {
+    event.currentTarget.blur()
+  }
+}
+
 function onCardClick(event: MouseEvent): void {
   if (event.shiftKey) event.preventDefault()
   // Clicks that originate inside an interactive control must never toggle or
@@ -232,6 +244,7 @@ function onCardClick(event: MouseEvent): void {
   if (target instanceof Element && target.closest('button, a, input, select, textarea, [data-card-control]')) {
     return
   }
+  blurOnMouseClick(event)
   emitActivate(event)
 }
 
@@ -247,6 +260,7 @@ function onCardKeydown(event: KeyboardEvent): void {
 
 function onCheckboxClick(event: MouseEvent): void {
   event.stopPropagation()
+  blurOnMouseClick(event)
   emitActivate(event)
 }
 
@@ -291,33 +305,39 @@ function onCardDragEnd(): void {
 function onFavoriteClick(event?: Event): void {
   event?.stopPropagation()
   if (props.favoritePending) return
+  if (event) blurOnMouseClick(event)
   emit('toggle-favorite', props.model)
 }
 
 function onOpenSource(event?: Event): void {
   event?.stopPropagation()
   if (!sourceAvailable.value) return
+  if (event) blurOnMouseClick(event)
   emit('open-source', props.model)
 }
 
 function onCopySyntax(event?: Event): void {
   event?.stopPropagation()
+  if (event) blurOnMouseClick(event)
   emit('copy-syntax', props.model)
 }
 
 function onEdit(event?: Event): void {
   event?.stopPropagation()
+  if (event) blurOnMouseClick(event)
   emit('edit', props.model)
 }
 
 function onSendClick(event: MouseEvent): void {
   event.stopPropagation()
   if (sendDisabled.value) return
+  blurOnMouseClick(event)
   emit('send-to-workflow', props.model, { shiftKey: event.shiftKey })
 }
 
 function onQuantClick(event: MouseEvent): void {
   event.stopPropagation()
+  blurOnMouseClick(event)
   emit('edit-quant', props.model, { x: event.clientX, y: event.clientY })
 }
 
@@ -407,6 +427,7 @@ const versionsLinkLabel = computed(() => {
 
 function onVersionsClick(event: MouseEvent): void {
   event.stopPropagation()
+  blurOnMouseClick(event)
   emit('open-versions', props.model)
 }
 

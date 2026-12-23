@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
@@ -186,6 +186,36 @@ describe('NodeSelectorPopover', () => {
     await settle()
     expect(exists('node-selector')).toBe(false)
     expect(document.activeElement).toBe(trigger)
+    trigger.remove()
+  })
+
+  it('restores focus without :focus-visible for mouse-opened triggers and keeps it for keyboard-opened ones', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const focusSpy = vi.spyOn(trigger, 'focus')
+    const matchesSpy = vi.spyOn(trigger, 'matches').mockImplementation(() => false)
+
+    const wrapper = mountPopover({ open: false })
+    await settle()
+    await wrapper.setProps({ open: true })
+    await settle()
+    focusSpy.mockClear()
+
+    await wrapper.setProps({ open: false })
+    await settle()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false })
+
+    matchesSpy.mockImplementation((selector: string) => selector === ':focus-visible')
+    trigger.focus()
+    await wrapper.setProps({ open: true })
+    await settle()
+    focusSpy.mockClear()
+    await wrapper.setProps({ open: false })
+    await settle()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: true })
+
+    wrapper.unmount()
     trigger.remove()
   })
 })

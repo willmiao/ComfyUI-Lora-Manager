@@ -627,3 +627,41 @@ describe('ModelCard — i18n integration', () => {
     expect(wrapper.get('[data-testid="card-favorite"]').attributes('aria-label')).toBe('Favourite')
   })
 })
+
+describe('ModelCard — mouse vs keyboard focus retention', () => {
+  it('drops mouse focus on card click so Esc cannot turn on the card focus ring', async () => {
+    const { wrapper } = mountCard()
+    // Mount attached so blur() updates document.activeElement like a browser.
+    document.body.appendChild(wrapper.element)
+    const cardEl = wrapper.get('[data-testid="model-card"]').element as HTMLElement
+    cardEl.focus()
+    expect(document.activeElement).toBe(cardEl)
+
+    await wrapper.get('[data-testid="model-card"]').trigger('click', { detail: 1 })
+    expect(document.activeElement).not.toBe(cardEl)
+    expect(wrapper.emitted('activate')).toHaveLength(1)
+
+    // Keyboard activation (detail 0) keeps card focus for continued navigation.
+    cardEl.focus()
+    await wrapper.get('[data-testid="model-card"]').trigger('click', { detail: 0 })
+    expect(document.activeElement).toBe(cardEl)
+    wrapper.unmount()
+  })
+
+  it('blurs card-send on mouse click before emitting send-to-workflow, but keeps keyboard focus', async () => {
+    const { wrapper } = mountCard()
+    document.body.appendChild(wrapper.element)
+    const send = wrapper.get('[data-testid="card-send"]')
+    const sendEl = send.element as HTMLButtonElement
+
+    sendEl.focus()
+    await send.trigger('click', { detail: 1 })
+    expect(document.activeElement).not.toBe(sendEl)
+    expect(wrapper.emitted('send-to-workflow')).toHaveLength(1)
+
+    sendEl.focus()
+    await send.trigger('click', { detail: 0 })
+    expect(document.activeElement).toBe(sendEl)
+    wrapper.unmount()
+  })
+})

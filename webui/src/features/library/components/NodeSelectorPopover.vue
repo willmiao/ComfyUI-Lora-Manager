@@ -43,6 +43,7 @@ const ACTION_SELECTOR = '[data-node-action="true"]:not([disabled])'
 
 const popoverEl = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
+let returnFocusVisible = false
 
 const modeLabel = computed(() =>
   props.actionLabel
@@ -139,15 +140,19 @@ watch(
   (open, wasOpen) => {
     if (open) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      // Esc sets browser focus modality to keyboard; only keep :focus-visible on
+      // restore when the trigger had it before opening (keyboard activation).
+      returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       void nextTick(() => {
         if (!props.open) return
         actionButtons()[0]?.focus()
       })
     } else if (wasOpen) {
       const target = returnFocus
+      const visible = returnFocusVisible
       returnFocus = null
       void nextTick(() => {
-        if (target?.isConnected) target.focus({ preventScroll: true })
+        if (target?.isConnected) target.focus({ preventScroll: true, focusVisible: visible })
       })
     }
   },
@@ -164,7 +169,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
   window.removeEventListener('resize', onViewportChange)
   window.removeEventListener('scroll', onWindowScroll, true)
-  if (props.open && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+  if (props.open && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true, focusVisible: returnFocusVisible })
   returnFocus = null
 })
 </script>
