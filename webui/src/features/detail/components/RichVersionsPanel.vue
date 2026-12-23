@@ -252,7 +252,7 @@ async function confirmDelete(): Promise<void> {
     const res = await deleteModelByPath(path)
     const batchIds = collectBatchIds(res)
     deleteTarget.value = null
-    toast.info(t('webui.detail.versions.deletedStaged', {}, 'Local file deleted — staged for 20s undo'), {
+    toast.info(t('webui.detail.versions.deletedStagedAll', {}, 'Removed from library — model file and sidecars staged for 20s undo'), {
       duration: 20000,
       actionLabel: t('common.actions.undo', {}, 'Undo'),
       onAction: async () => {
@@ -413,7 +413,6 @@ watch(() => batchSummaryState.summary, (s) => {
             class="rounded-xl border p-3"
             :class="[
               v.versionId === currentVersionId ? 'border-accent-border bg-accent-soft/40' : 'border-line bg-surface',
-              v.isInLibrary ? 'lm-row-in-library' : '',
             ]"
             :data-version-id="v.versionId"
             :data-current="v.versionId === currentVersionId ? 'true' : 'false'"
@@ -563,10 +562,11 @@ watch(() => batchSummaryState.summary, (s) => {
                 class="inline-flex h-7 items-center rounded-lg border border-line px-2.5 text-xs font-medium text-danger hover:bg-hover"
                 :data-version-id="v.versionId"
                 data-testid="version-delete-local"
+                :title="t('webui.detail.versions.deleteWithSidecarsHint', {}, 'Delete model file and its metadata/preview sidecars from your library (20s undo)')"
                 :disabled="isInlineBusyForRow(v)"
                 @click="openDelete(v)"
               >
-                {{ t('webui.detail.versions.deleteLocal', {}, 'Delete local file') }}
+                {{ t('modals.model.versions.actions.delete', {}, 'Delete') }}
               </button>
               <button
                 type="button"
@@ -600,8 +600,4 @@ watch(() => batchSummaryState.summary, (s) => {
   </div>
 </template>
 
-<style scoped>
-.lm-row-in-library {
-  box-shadow: inset 3px 0 0 var(--lm-success);
-}
-</style>
+

@@ -58,7 +58,7 @@ describe('ModelConfirmDialog', () => {
     expect(q('model-confirm-dialog').textContent).toContain('20.0 MB')
     expect(q('model-confirm-dialog').textContent).toContain('20')
     expect(q('model-confirm-dialog').textContent).toContain('Undo')
-    expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete model')
+    expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete')
 
     q('model-confirm-accept').click()
     await settle()

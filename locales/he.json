@@ -3760,7 +3760,8 @@
                 "applyAction": "[TODO: Translate] Apply moves",
                 "applying": "[TODO: Translate] Moving…",
                 "confirmApply": "[TODO: Translate] Confirm move"
-            }
+            },
+            "confirmDeleteBodyWithSidecars": "[TODO: Translate] Deletes the model file and its metadata/preview sidecars from your library (staged in trash). You have 20 seconds to Undo."
         },
         "bulk": {
             "toolbar": "[TODO: Translate] Bulk actions",
@@ -4129,7 +4130,9 @@
                 "downloadSelected": "[TODO: Translate] Download selected",
                 "filesPartialHint": "[TODO: Translate] Some variants are already local — choose remaining files to download",
                 "filesChooseHint": "[TODO: Translate] Choose file variants to download",
-                "openOnCivitai": "[TODO: Translate] Open on CivitAI"
+                "openOnCivitai": "[TODO: Translate] Open on CivitAI",
+                "deletedStagedAll": "[TODO: Translate] Removed from library — model file and sidecars staged for 20s undo",
+                "deleteWithSidecarsHint": "[TODO: Translate] Delete model file and its metadata/preview sidecars from your library (20s undo)"
             },
             "stageLoading": "[TODO: Translate] Loading media…"
         },
@@ -4186,7 +4189,8 @@
             "noHistory": "[TODO: Translate] No recent task history",
             "retry": "[TODO: Translate] Retry",
             "classicQueue": "[TODO: Translate] Classic download queue",
-            "appUpdates": "[TODO: Translate] App updates"
+            "appUpdates": "[TODO: Translate] App updates",
+            "paused": "[TODO: Translate] Paused"
         },
         "fetchAll": {
             "started": "[TODO: Translate] Fetching all CivitAI metadata — progress appears in Tasks",

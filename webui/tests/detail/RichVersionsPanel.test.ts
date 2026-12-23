@@ -184,7 +184,7 @@ describe('RichVersionsPanel', () => {
     expect(wrapper.emitted('view-local-versions')).toHaveLength(1)
   })
 
-  it('hides Download on in-library single-file versions and shows In library + Delete local file', async () => {
+  it('hides Download on in-library single-file versions and shows In library + Delete', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [
         makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
@@ -317,9 +317,11 @@ describe('RichVersionsPanel', () => {
     }))
     const wrapper = await mountPanel()
     const rows = wrapper.findAll('[data-testid="rich-version-row"]')
-    expect(rows[0]!.classes()).toContain('lm-row-in-library')
-    expect(rows[1]!.classes()).toContain('lm-row-in-library')
-    expect(rows[2]!.classes()).not.toContain('lm-row-in-library')
+    expect(rows[0]!.classes()).not.toContain('lm-row-in-library')
+    expect(rows[1]!.classes()).not.toContain('lm-row-in-library')
+    expect(rows[0]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
+    expect(rows[1]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
+    expect(rows[2]!.find('[data-testid="rich-badge-library"]').exists()).toBe(false)
 
     const libBadge = rows[0]!.get('[data-testid="rich-badge-library"]')
     expect(libBadge.classes()).toContain('lm-badge')

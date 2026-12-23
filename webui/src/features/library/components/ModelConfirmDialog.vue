@@ -67,9 +67,9 @@ const bodyText = computed(() => {
     )
   }
   return t(
-    'webui.library.confirmDeleteBody',
+    'webui.library.confirmDeleteBodyWithSidecars',
     {},
-    'The file is staged for deletion first. You have a 20-second Undo window to restore it.',
+    'Deletes the model file and its metadata/preview sidecars from your library (staged in trash). You have 20 seconds to Undo.',
   )
 })
 
@@ -78,7 +78,7 @@ const acceptLabel = computed(() => {
     return t('webui.library.confirmBulkDeleteAccept', { count: props.count }, `Delete ${props.count} models`)
   }
   if (props.kind === 'exclude') return t('webui.library.confirmExcludeAccept', {}, 'Exclude model')
-  return t('webui.library.confirmDeleteAccept', {}, 'Delete model')
+  return t('modals.model.versions.actions.delete', {}, 'Delete')
 })
 
 const sizeLabel = computed(() => {

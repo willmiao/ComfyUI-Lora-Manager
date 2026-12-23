@@ -3760,7 +3760,8 @@
         "applyAction": "Apply moves",
         "applying": "Moving…",
         "confirmApply": "Confirm move"
-      }
+      },
+      "confirmDeleteBodyWithSidecars": "Deletes the model file and its metadata/preview sidecars from your library (staged in trash). You have 20 seconds to Undo."
     },
     "bulk": {
       "toolbar": "Bulk actions",
@@ -4129,7 +4130,9 @@
         "downloadSelected": "Download selected",
         "filesPartialHint": "Some variants are already local — choose remaining files to download",
         "filesChooseHint": "Choose file variants to download",
-        "openOnCivitai": "Open on CivitAI"
+        "openOnCivitai": "Open on CivitAI",
+        "deletedStagedAll": "Removed from library — model file and sidecars staged for 20s undo",
+        "deleteWithSidecarsHint": "Delete model file and its metadata/preview sidecars from your library (20s undo)"
       },
       "stageLoading": "Loading media…"
     },
@@ -4186,7 +4189,8 @@
       "noHistory": "No recent task history",
       "retry": "Retry",
       "classicQueue": "Classic download queue",
-      "appUpdates": "App updates"
+      "appUpdates": "App updates",
+      "paused": "Paused"
     },
     "fetchAll": {
       "started": "Fetching all CivitAI metadata — progress appears in Tasks",
