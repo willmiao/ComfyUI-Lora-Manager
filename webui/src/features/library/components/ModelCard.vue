@@ -905,15 +905,28 @@ onBeforeUnmount(stopCycle)
   transition: opacity 140ms ease;
 }
 
-.lm-model-card:hover .lm-card-hover-pill,
-.lm-model-card:focus-within .lm-card-hover-pill {
+/* Hover shows on pointer hover or real keyboard Tab INTO pill buttons — never just
+   programmatic card focus restored after Esc closes the detail modal. */
+.lm-model-card:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-hover-pill,
+.lm-model-card:has(.lm-card-hover-pill button:focus-visible) .lm-card-hover-pill {
   opacity: 1;
   pointer-events: auto;
 }
 
-.lm-model-card:hover .lm-card-cover,
-.lm-model-card:focus-visible .lm-card-cover {
+/* Override global [tabindex]:focus-visible outline on the outer article so keyboard focus
+   rings only the cover frame (not the whole card including the bottom meta row). */
+.lm-model-card:focus-visible {
+  outline: none;
+}
+
+.lm-model-card:hover .lm-card-cover {
   border-color: var(--lm-media-border-hover);
+}
+
+.lm-model-card:focus-visible .lm-card-cover {
+  outline: 2px solid var(--lm-focus);
+  outline-offset: 2px;
+  border-color: var(--lm-accent);
 }
 
 .lm-model-card.is-selected .lm-card-cover {
