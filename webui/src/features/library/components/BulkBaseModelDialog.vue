@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
             <Layers :size="16" :stroke-width="1.8" />
           </span>
           <div>
-            <h2 id="base-model-title" class="lm-t-sm font-semibold text-ink-strong">
+            <h2 id="base-model-title" class="lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.library.baseModelTitle', {}, 'Set base model') }}
             </h2>
             <p class="lm-t-meta text-muted">
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
             ref="searchEl"
             v-model="query"
             type="text"
-            class="w-full bg-transparent lm-t-xs text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
+            class="w-full bg-transparent lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
             :placeholder="t('webui.library.baseModelSearchPlaceholder', {}, 'Search or enter base model…')"
             :disabled="busy"
             data-testid="base-model-search"
@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
         <div class="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-lg border border-line-strong px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="base-model-cancel"
             @click="onCancel"
@@ -205,13 +205,13 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy || !query.trim()"
             data-testid="base-model-submit"
             @click="onSubmit"
           >
             <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
-            {{ busy ? t('webui.library.baseModelSaving', {}, 'Working…') : t('webui.library.baseModelSave', {}, 'Save') }}
+            {{ busy ? t('webui.library.baseModelSaving', {}, 'Working…') : t('common.actions.save', {}, 'Save') }}
           </button>
         </div>
       </div>

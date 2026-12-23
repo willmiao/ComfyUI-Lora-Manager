@@ -46,6 +46,7 @@ const parentButtonEl = ref<HTMLElement | null>(null)
 const flyoutPosition = ref<{ left: number; top: number }>({ left: 8, top: 8 })
 
 let returnFocus: HTMLElement | null = null
+let returnFocusVisible = false
 let actionChosen = false
 
 const activeParent = computed(
@@ -292,6 +293,9 @@ watch(
   (open, wasOpen) => {
     if (open) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      // Esc switches browser modality to keyboard; preserve :focus-visible on
+      // restore only when the opener itself had keyboard focus visibility.
+      returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       actionChosen = false
       openParentId.value = null
       parentButtonEl.value = null
@@ -306,11 +310,12 @@ watch(
       parentButtonEl.value = null
       measuredHeight.value = 0
       const target = returnFocus
+      const visible = returnFocusVisible
       returnFocus = null
       const restoreTarget = actionChosen ? null : target
       actionChosen = false
       void nextTick(() => {
-        if (restoreTarget?.isConnected) restoreTarget.focus({ preventScroll: true })
+        if (restoreTarget?.isConnected) restoreTarget.focus({ preventScroll: true, focusVisible: visible })
       })
     }
   },
@@ -332,7 +337,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
   window.removeEventListener('resize', onViewportResize)
   window.removeEventListener('scroll', onScroll, true)
-  if (props.open && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+  if (props.open && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true, focusVisible: returnFocusVisible })
   returnFocus = null
 })
 </script>

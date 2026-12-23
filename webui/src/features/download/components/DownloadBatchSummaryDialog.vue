@@ -29,14 +29,14 @@ const retryLabel = computed(() => {
   if ((batchSummaryState.summary?.cancelled || 0) > 0) {
     return t('webui.download.summary.retryUnfinished', { count }, 'Retry unfinished ({count})')
   }
-  return t('webui.download.summary.retryFailed', { count }, 'Retry failed ({count})')
+  return t('modals.downloadBatchSummary.retryFailed', { count }, 'Retry Failed ({count})')
 })
 
 function statusLabel(r: BatchDownloadResultItem): string {
-  if (r.skipped) return t('webui.download.summary.statusSkipped', {}, 'Skipped')
+  if (r.skipped) return t('recipes.batchImport.skipped', {}, 'Skipped')
   if (r.cancelled) return t('webui.download.summary.statusCancelled', {}, 'Cancelled')
   if (r.ok) return t('webui.download.summary.statusDone', {}, 'Done')
-  return t('webui.download.summary.statusFailed', {}, 'Failed')
+  return t('modals.downloadBatchSummary.statFailed', {}, 'Failed')
 }
 
 function retryFailed(): void {
@@ -96,15 +96,17 @@ async function copyReport(): Promise<void> {
       document.body.removeChild(ta)
       if (!copied) throw new Error('copy failed')
     }
-    toast.success('Report copied to clipboard')
+    toast.success(t('uiHelpers.clipboard.copied', {}, 'Copied to clipboard'))
   } catch {
-    toast.error('Failed to copy report')
+    toast.error(t('uiHelpers.clipboard.copyFailed', {}, 'Copy failed'))
   }
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented) return
   if (event.key === 'Escape' && batchSummaryState.open && batchSummaryState.summary) {
-    event.stopPropagation()
+    event.preventDefault()
+    event.stopImmediatePropagation()
     batchSummaryState.close()
   }
   if (event.key === 'Tab' && batchSummaryState.open) {
@@ -145,13 +147,13 @@ onBeforeUnmount(() => {
         class="flex max-h-[85vh] w-[560px] max-w-full flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface text-ink shadow-[var(--lm-menu-shadow)]"
       >
         <div class="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 class="text-base font-semibold text-ink-strong">
+          <h2 class="lm-t-h2 font-semibold text-ink-strong">
             {{ t('webui.download.summary.title', {}, 'Download summary') }}
           </h2>
           <button
             type="button"
             class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
-            :aria-label="t('webui.download.summary.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {}, 'Close')"
             data-testid="dl-summary-close"
             @click="batchSummaryState.close()"
           >
@@ -221,24 +223,24 @@ onBeforeUnmount(() => {
           <button
             type="button"
             data-testid="batch-summary-copy"
-            class="mr-auto rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+            class="mr-auto rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
             @click="void copyReport()"
           >
-            {{ t('webui.download.summary.copyReport', {}, 'Copy report') }}
+            {{ t('modals.downloadBatchSummary.copyReport', {}, 'Copy Report') }}
           </button>
           <button
             type="button"
             data-testid="dl-summary-close-bottom"
-            class="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+            class="rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
             @click="batchSummaryState.close()"
           >
-            {{ t('webui.download.summary.close', {}, 'Close') }}
+            {{ t('common.actions.close', {}, 'Close') }}
           </button>
           <button
             type="button"
             data-testid="dl-summary-retry-failed"
             :disabled="!retryTargets.length || batchSummaryState.running"
-            class="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+            class="rounded-lg bg-accent h-9 px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
             @click="retryFailed"
           >
             {{ retryLabel }}

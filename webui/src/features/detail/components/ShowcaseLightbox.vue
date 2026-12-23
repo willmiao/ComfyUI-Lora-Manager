@@ -37,6 +37,7 @@ const emit = defineEmits<{
 const closeButton = ref<HTMLButtonElement | null>(null)
 const dialogEl = ref<HTMLElement | null>(null)
 let previouslyFocused: HTMLElement | null = null
+let previouslyFocusVisible = false
 
 const activeIndex = computed(() => {
   const index = props.items.findIndex((item) => item.key === props.activeKey)
@@ -129,8 +130,10 @@ function onKeydown(event: KeyboardEvent): void {
 
 function restoreFocus(): void {
   const target = previouslyFocused
+  const visible = previouslyFocusVisible
   previouslyFocused = null
-  if (target && target.isConnected) target.focus()
+  previouslyFocusVisible = false
+  if (target && target.isConnected) target.focus({ preventScroll: true, focusVisible: visible })
 }
 
 watch(
@@ -138,6 +141,7 @@ watch(
   (open, wasOpen) => {
     if (open) {
       previouslyFocused = (document.activeElement as HTMLElement | null) ?? null
+      previouslyFocusVisible = Boolean(previouslyFocused?.matches(':focus-visible'))
       window.addEventListener('keydown', onKeydown, true)
       void nextTick(() => closeButton.value?.focus())
     } else if (wasOpen) {

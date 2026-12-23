@@ -22,7 +22,10 @@
       "menu": "Menu",
       "remove": "Remove",
       "change": "Change",
-      "retry": "Retry"
+      "retry": "Retry",
+      "previous": "Previous",
+      "reset": "Reset",
+      "done": "Done"
     },
     "status": {
       "loading": "Loading...",
@@ -323,7 +326,8 @@
       "availabilityMissing": "Has missing",
       "availabilityDeleted": "Has deleted",
       "workflow": "Workflow",
-      "hasWorkflow": "Has Workflow"
+      "hasWorkflow": "Has Workflow",
+      "saveCurrentPreset": "+ Save current"
     },
     "theme": {
       "toggle": "Toggle theme",
@@ -346,7 +350,8 @@
     "actions": {
       "checkUpdates": "Check Updates",
       "notifications": "Notifications",
-      "support": "Support"
+      "support": "Support",
+      "tasks": "Tasks and downloads"
     }
   },
   "settings": {
@@ -3354,7 +3359,9 @@
       "deleted": "Preset \"{name}\" deleted",
       "applied": "Preset \"{name}\" applied",
       "overwritten": "Preset \"{name}\" overwritten",
-      "restored": "Default presets restored"
+      "restored": "Default presets restored",
+      "saveFailed": "Could not save preset",
+      "deleteFailed": "Could not delete preset"
     },
     "error": {
       "presetNameEmpty": "Preset name cannot be empty",
@@ -4205,7 +4212,12 @@
       "statTotalScanned": "Total scanned",
       "statDuration": "Duration",
       "noFailures": "No failures recorded.",
-      "copyReport": "Copy report"
+      "copyReport": "Copy report",
+      "failuresInReport": "{count} item(s) failed — details in report",
+      "allUpdated": "{count} item(s) updated",
+      "reportSubtitle": "{succeeded} updated, {failed} failed, {skipped} skipped — {total} scanned",
+      "offlineHint": "{offline} offline skipped, {remaining} not processed",
+      "allSucceeded": "All {count} items updated successfully"
     },
     "examples": {
       "forceStarted": "Forced example images sync started — progress in Tasks",
@@ -4272,7 +4284,10 @@
         "creatingFolder": "Creating…",
         "matchedRuleLabel": "Matched rule",
         "resolvingRouting": "Checking route…",
-        "filesTotalSuffix": "file(s) in sequential queue"
+        "filesTotalSuffix": "file(s) in sequential queue",
+        "downloadNFiles": "Download {count} files",
+        "omittedFilesNote": "{count} non-weight file(s) (e.g. VAE / training data) omitted from weight selection",
+        "defaultRulesNote": "(default rules)"
       },
       "summary": {
         "statusCancelled": "Cancelled",
@@ -4297,7 +4312,10 @@
       "customFolderHint": "Open download wizard to pick destination folder",
       "toFolder": "To folder…",
       "filesLabel": "files",
-      "openWizard": "Download models…"
+      "openWizard": "Download models…",
+      "batchAlreadyRunning": "A download batch is already running — retry once it finishes.",
+      "batchStoppedSummary": "Download stopped: {succeeded} completed, {cancelled} cancelled",
+      "batchFinishedSkippedSummary": "Downloads finished: {succeeded} downloaded, {skipped} skipped"
     },
     "excluded": {
       "restore": "Restore to library",
@@ -4316,7 +4334,8 @@
       "checkAll": "Check updates for all",
       "confirmTitle": "Check updates for all models?",
       "confirmBody": "Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
-      "confirmAccept": "Check updates"
+      "confirmAccept": "Check updates",
+      "checkDone": "{count} update(s) available"
     },
     "autoOrganize": {
       "title": "Auto-organize…"
@@ -4329,7 +4348,9 @@
       "newTitle": "New folder",
       "namePlaceholder": "Folder name",
       "createBtn": "Create",
-      "dropToMoveHint": "Move {count} model(s) — drop on a folder"
+      "dropToMoveHint": "Move {count} model(s) — drop on a folder",
+      "scanned": "Scanned folder: {name}",
+      "updatesChecked": "Checked updates in folder: {count} update(s)"
     },
     "duplicates": {
       "loadFailed": "Could not load duplicates",
@@ -4389,7 +4410,9 @@
       "none": "No orphaned example image folders to clean",
       "error": "Could not clean example image folders",
       "busy": "Cleaning example folders…",
-      "menuItem": "Clean up example folders"
+      "menuItem": "Clean up example folders",
+      "done": "Cleaned {count} orphaned example image folder(s)",
+      "partial": "Partial cleanup — {count} folder(s) could not be moved"
     },
     "move": {
       "folderCreated": "Folder created"

@@ -49,8 +49,12 @@ const modeLabel = computed(() =>
   props.actionLabel
     ? props.actionLabel
     : props.mode === 'append'
-      ? t('webui.workflow.appendLora', {}, 'Append LoRA')
-      : t('webui.workflow.replaceLora', {}, 'Replace LoRA'),
+      ? t('uiHelpers.nodeSelector.append', {}, 'Append')
+      : t('uiHelpers.nodeSelector.replace', {}, 'Replace'),
+)
+
+const excludeLabel = computed(() =>
+  t('uiHelpers.nodeSelector.excludeNodeType', {}, 'Never suggest this node type'),
 )
 
 const position = computed(() => {
@@ -201,7 +205,7 @@ onBeforeUnmount(() => {
             {{ modeLabel }}
           </div>
           <div class="mt-0.5 lm-t-xs text-subtle">
-            {{ t('webui.workflow.selectTargetNode', {}, 'Select target node') }}
+            {{ t('uiHelpers.nodeSelector.selectTargetNode', {}, 'Select target node') }}
           </div>
         </div>
 
@@ -237,8 +241,8 @@ onBeforeUnmount(() => {
               class="grid size-7 flex-none place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-surface hover:text-danger focus-visible:bg-hover focus-visible:text-danger"
               data-testid="node-selector-exclude"
               :data-class="node.comfyClass"
-              :aria-label="'Never suggest ' + node.comfyClass"
-              :title="'Never suggest ' + node.comfyClass"
+              :aria-label="excludeLabel"
+              :title="excludeLabel"
               @click.stop="onExclude(node)"
             >
               <EyeOff :size="13" :stroke-width="1.7" aria-hidden="true" />
@@ -260,7 +264,7 @@ onBeforeUnmount(() => {
             @click="sendToAll"
           >
             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
-            <span>{{ t('webui.workflow.sendToAll', { count: nodes.length }, 'Send to All') }}</span>
+            <span>{{ t('uiHelpers.nodeSelector.sendToAll', {}, 'Send to All') }}</span>
           </button>
         </div>
       </div>

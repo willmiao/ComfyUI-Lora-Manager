@@ -207,14 +207,14 @@ onBeforeUnmount(() => {
             <span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
               <Tags :size="16" :stroke-width="1.8" />
             </span>
-            <h2 id="bulk-tags-title" class="lm-t-sm font-semibold text-ink-strong">
+            <h2 id="bulk-tags-title" class="lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.library.bulkTagsTitle', {}, 'Edit tags') }}
             </h2>
           </div>
           <button
             type="button"
             class="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
-            :aria-label="t('webui.library.bulkTagsClose', {}, 'Close')"
+            :aria-label="t('common.actions.close', {}, 'Close')"
             :disabled="busy"
             data-testid="bulk-tags-close"
             @click="onCancel"
@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
         <p
           v-if="mode === 'replace'"
           role="alert"
-          class="mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-meta leading-relaxed text-danger"
+          class="mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-sm leading-relaxed text-danger"
           data-testid="bulk-tags-replace-warning"
         >
           <TriangleAlert :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
         </p>
 
         <div class="mt-4">
-          <label for="bulk-tags-input-el" class="mb-1.5 block lm-t-meta font-medium text-muted">
+          <label for="bulk-tags-input-el" class="mb-1.5 block lm-t-xs font-medium text-muted">
             {{ t('webui.library.bulkTagsLabel', {}, 'Tags (press Enter or comma to add)') }}
           </label>
           <div class="rounded-xl border border-line-strong bg-surface-2 p-2 focus-within:border-accent-border">
@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
               ref="inputEl"
               v-model="draft"
               type="text"
-              class="w-full bg-transparent px-1 py-1 font-mono lm-t-xs text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
+              class="w-full bg-transparent px-1 py-1 font-mono lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
               :placeholder="t('webui.library.bulkTagsPlaceholder', {}, 'Add tag…')"
               :disabled="busy"
               data-testid="bulk-tags-input"
@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="inline-flex h-8 items-center rounded-lg border border-line-strong px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
               :disabled="busy"
               data-testid="bulk-tags-cancel"
               @click="onCancel"
@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
               :disabled="!canSubmit"
               :aria-busy="busy ? 'true' : undefined"
               data-testid="bulk-tags-submit"

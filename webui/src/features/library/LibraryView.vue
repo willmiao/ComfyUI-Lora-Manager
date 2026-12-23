@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import {
@@ -476,14 +477,14 @@ async function onOpenExampleImagesFolder(model: LoraModel): Promise<void> {
   try {
     const result = await openExampleImagesFolder(model.sha256)
     if (result.mode === 'clipboard' && result.path) {
-      await copyWithToast(result.path, t('uiHelpers.exampleImages.copiedPath', {}, 'Example images path copied to clipboard'))
+      await copyWithToast(result.path, t('uiHelpers.exampleImages.copiedPath', { path: result.path }, 'Path copied to clipboard: {{path}}'))
       return
     }
     if (result.mode === 'uri' && result.uri) {
       if (result.uri.startsWith('http://') || result.uri.startsWith('https://')) {
         window.open(result.uri, '_blank', 'noopener,noreferrer')
       } else {
-        await copyWithToast(result.uri, t('uiHelpers.exampleImages.copiedUri', {}, 'Example images URI copied to clipboard'))
+        await copyWithToast(result.uri, t('uiHelpers.exampleImages.copiedUri', { uri: result.uri }, 'Link copied to clipboard: {{uri}}'))
       }
       return
     }
@@ -737,7 +738,7 @@ const modelTypeQuickLabel = computed(() => {
   if (selected.length === 1) {
     return subtypeQuickOptions.value.find((o) => o.value === selected[0])?.label || selected[0]
   }
-  return t('webui.library.nTypes', { count: selected.length }, `${selected.length} types`)
+  return t('loras.controls.modelType.multiple', { count: selected.length }, `${selected.length} types`)
 })
 
 function toggleQuickModelType(type: string): void {
@@ -2314,6 +2315,33 @@ function onSortSelect(value: unknown): void {
 // ---------------------------------------------------------------------------
 // Header actions / keyboard shortcuts
 // ---------------------------------------------------------------------------
+
+// Prevent mouse-opened toolbar dropdowns from showing a focus ring after Esc
+// restores focus to their trigger (Reka uses plain .focus()).
+const {
+  triggerEl: refreshMenuTriggerEl,
+  onTriggerKeydown: onRefreshMenuTriggerKeydown,
+  onTriggerPointerdown: onRefreshMenuTriggerPointerdown,
+  onCloseAutoFocus: onRefreshMenuCloseAutoFocus,
+} = useTriggerFocusRestore()
+const {
+  triggerEl: moreMenuTriggerEl,
+  onTriggerKeydown: onMoreMenuTriggerKeydown,
+  onTriggerPointerdown: onMoreMenuTriggerPointerdown,
+  onCloseAutoFocus: onMoreMenuCloseAutoFocus,
+} = useTriggerFocusRestore()
+const {
+  triggerEl: modelTypeMenuTriggerEl,
+  onTriggerKeydown: onModelTypeMenuTriggerKeydown,
+  onTriggerPointerdown: onModelTypeMenuTriggerPointerdown,
+  onCloseAutoFocus: onModelTypeMenuCloseAutoFocus,
+} = useTriggerFocusRestore()
+const {
+  triggerEl: sortMenuTriggerEl,
+  onTriggerKeydown: onSortMenuTriggerKeydown,
+  onTriggerPointerdown: onSortMenuTriggerPointerdown,
+  onCloseAutoFocus: onSortMenuCloseAutoFocus,
+} = useTriggerFocusRestore()
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -2454,11 +2482,14 @@ function clearFilters(): void {
               <DropdownMenuRoot>
                 <DropdownMenuTrigger as-child>
                   <button
+                    ref="refreshMenuTriggerEl"
                     type="button"
-                    class="grid h-[34px] w-[27px] place-items-center rounded-r-[9px] border border-line-strong bg-transparent text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
+                    @keydown="onRefreshMenuTriggerKeydown"
+                    @pointerdown="onRefreshMenuTriggerPointerdown"
+                    class="grid h-[34px] w-[27px] place-items-center rounded-r-[9px] border border-line-strong bg-transparent text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
                     :disabled="refreshMutation.isPending.value"
                     :aria-label="t('webui.library.refreshOptions', {}, 'Refresh options')"
-                    title="Refresh options"
+                    :title="t('webui.library.refreshOptions', {}, 'Refresh options')"
                   >
                     <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
                   </button>
@@ -2469,6 +2500,7 @@ function clearFilters(): void {
                     :side-offset="8"
                     :collision-padding="10"
                     class="z-[70] min-w-[228px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+                    @close-auto-focus="onRefreshMenuCloseAutoFocus"
                   >
                     <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                       {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
@@ -2483,7 +2515,7 @@ function clearFilters(): void {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                      title="Reload all model details from metadata files—use if the library looks out of date."
+                      :title="t('loras.controls.refresh.fullTooltip', {}, 'Reload all model details from metadata files—use if the library looks out of date or after manual edits.')"
                       @select="refresh(true)"
                     >
                       <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
@@ -2543,10 +2575,13 @@ function clearFilters(): void {
             <DropdownMenuRoot>
               <DropdownMenuTrigger as-child>
                 <button
+                  ref="moreMenuTriggerEl"
                   type="button"
-                  class="grid size-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-muted transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover"
+                  @keydown="onMoreMenuTriggerKeydown"
+                  @pointerdown="onMoreMenuTriggerPointerdown"
+                  class="grid size-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                   :aria-label="t('webui.library.moreActions', {}, 'More actions')"
-                  title="More actions"
+                  :title="t('webui.library.moreActions', {}, 'More actions')"
                 >
                   <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
                 </button>
@@ -2557,6 +2592,7 @@ function clearFilters(): void {
                   :side-offset="8"
                   :collision-padding="10"
                   class="z-[70] min-w-[204px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+                  @close-auto-focus="onMoreMenuCloseAutoFocus"
                 >
                   <DropdownMenuItem
                     class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
@@ -2684,8 +2720,11 @@ function clearFilters(): void {
             <DropdownMenuRoot v-if="subtypeQuickOptions.length > 1">
               <DropdownMenuTrigger as-child>
                 <button
+                  ref="modelTypeMenuTriggerEl"
                   type="button"
-                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover"
+                  @keydown="onModelTypeMenuTriggerKeydown"
+                  @pointerdown="onModelTypeMenuTriggerPointerdown"
+                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                   data-testid="toolbar-model-type"
                 >
                   <span>{{ modelTypeQuickLabel }}</span>
@@ -2693,7 +2732,7 @@ function clearFilters(): void {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[160px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]">
+                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[160px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
                   <DropdownMenuItem
                     v-for="option in subtypeQuickOptions"
                     :key="option.value"
@@ -2710,8 +2749,11 @@ function clearFilters(): void {
             <DropdownMenuRoot>
               <DropdownMenuTrigger as-child>
                 <button
+                  ref="sortMenuTriggerEl"
                   type="button"
-                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover"
+                  @keydown="onSortMenuTriggerKeydown"
+                  @pointerdown="onSortMenuTriggerPointerdown"
+                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                   :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
                 >
                   <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
@@ -2725,6 +2767,7 @@ function clearFilters(): void {
                   :side-offset="8"
                   :collision-padding="10"
                   class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+                  @close-auto-focus="onSortMenuCloseAutoFocus"
                 >
                   <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                     {{ t('webui.library.sortBy', {}, 'SORT BY') }}
@@ -2909,7 +2952,7 @@ function clearFilters(): void {
                 v-if="excludedSearchDraft"
                 type="button"
                 class="grid size-4 place-items-center rounded text-subtle hover:text-ink"
-                :aria-label="t('header.search.clear', {}, 'Clear search')"
+                :aria-label="t('settings.search.clear', {}, 'Clear search')"
                 @click="excludedSearchDraft = ''"
               >×</button>
             </div>
@@ -2936,7 +2979,7 @@ function clearFilters(): void {
             </button>
           </div>
 
-          <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">Loading…</div>
+          <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">{{ t('common.status.loading', {}, 'Loading...') }}</div>
           <div v-else-if="!excludedItems.length" class="rounded-xl border border-dashed border-line-strong py-12 text-center text-xs text-muted" data-testid="excluded-empty">
             {{ t('webui.excluded.empty', {}, 'No excluded models match this view.') }}
           </div>
@@ -3230,7 +3273,7 @@ function clearFilters(): void {
       :x="bulkRatingPop.x"
       :y="bulkRatingPop.y"
       :current-level="null"
-      :subtitle="t('webui.bulk.multipleValues', {}, 'Multiple values')"
+      :subtitle="t('modals.contentRating.multiple', {}, 'Multiple values')"
       @select="onBulkRatingSelect"
       @close="bulkRatingPop.open = false"
     />
@@ -3296,8 +3339,8 @@ function clearFilters(): void {
           aria-modal="true"
           data-testid="example-access-dialog"
         >
-          <h2 class="text-base font-semibold">{{ t('modals.exampleAccess.title', {}, 'Example images') }}</h2>
-          <p class="mt-1.5 text-xs text-muted">{{ t('modals.exampleAccess.message', {}, 'Example images have not been downloaded for this model yet. Choose how to add them.') }}</p>
+          <h2 class="lm-t-h2 font-semibold">{{ t('modals.exampleAccess.title', {}, 'Example images') }}</h2>
+          <p class="mt-1.5 lm-t-base leading-relaxed text-muted">{{ t('modals.exampleAccess.message', {}, 'Example images have not been downloaded for this model yet. Choose how to add them.') }}</p>
           <div class="mt-4 grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -3307,7 +3350,7 @@ function clearFilters(): void {
               @click="onFooterDownloadExamples"
             >
               <Download :size="16" class="text-accent" aria-hidden="true" />
-              <span class="text-xs font-semibold">{{ t('modals.exampleAccess.downloadOption.title', {}, 'Download from CivitAI') }}</span>
+              <span class="lm-t-sm font-semibold">{{ t('modals.exampleAccess.downloadOption.title', {}, 'Download from CivitAI') }}</span>
             </button>
             <button
               type="button"
@@ -3316,13 +3359,13 @@ function clearFilters(): void {
               @click="onFooterImportExamples"
             >
               <Upload :size="16" class="text-accent" aria-hidden="true" />
-              <span class="text-xs font-semibold">{{ t('modals.exampleAccess.importOption.title', {}, 'Import from computer') }}</span>
+              <span class="lm-t-sm font-semibold">{{ t('modals.exampleAccess.importOption.title', {}, 'Import from computer') }}</span>
             </button>
           </div>
           <div class="mt-4 flex justify-end">
             <button
               type="button"
-              class="h-8 rounded-lg border border-line px-3 text-xs text-ink-soft hover:bg-hover"
+              class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover"
               data-testid="example-access-cancel"
               @click="footerChoice.open = false"
             >{{ t('common.cancel', {}, 'Cancel') }}</button>
@@ -3376,11 +3419,11 @@ function clearFilters(): void {
         @pointerdown.self="checkUpdatesConfirmOpen = false"
       >
         <div role="dialog" aria-modal="true" class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]" data-testid="check-updates-confirm-dialog">
-          <h3 class="text-sm font-semibold">{{ t('webui.updates.confirmTitle', {}, 'Check updates for all models?') }}</h3>
-          <p class="mt-2 text-xs leading-relaxed text-muted">{{ t('webui.updates.confirmBody', {}, 'Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.') }}</p>
+          <h3 class="lm-t-h2 font-semibold">{{ t('webui.updates.confirmTitle', {}, 'Check updates for all models?') }}</h3>
+          <p class="mt-2 lm-t-base leading-relaxed text-muted">{{ t('webui.updates.confirmBody', {}, 'Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.') }}</p>
           <div class="mt-4 flex justify-end gap-2">
-            <button type="button" class="h-8 rounded-lg border border-line px-3 text-xs text-ink-soft hover:bg-hover" data-testid="check-updates-confirm-cancel" @click="checkUpdatesConfirmOpen = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
-            <button type="button" class="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink hover:bg-accent-strong" data-testid="check-updates-confirm-accept" @click="onCheckUpdatesFirstRunConfirm">{{ t('webui.updates.confirmAccept', {}, 'Check updates') }}</button>
+            <button type="button" class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover" data-testid="check-updates-confirm-cancel" @click="checkUpdatesConfirmOpen = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
+            <button type="button" class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:bg-accent-strong" data-testid="check-updates-confirm-accept" @click="onCheckUpdatesFirstRunConfirm">{{ t('loras.controls.updates.check', {}, 'Check updates') }}</button>
           </div>
         </div>
       </div>
@@ -3508,7 +3551,7 @@ function clearFilters(): void {
   transition: opacity 150ms ease;
 }
 .library-shell[data-card-info='hover'] :deep(.group:hover .lm-card-meta),
-.library-shell[data-card-info='hover'] :deep(.group:focus-within .lm-card-meta) {
+.library-shell[data-card-info='hover'] :deep(.group:has(:focus-visible) .lm-card-meta) {
   opacity: 1;
 }
 </style>

@@ -2,6 +2,7 @@ import { startCivitaiDownload, startExternalSourceDownload, cancelDownloadById, 
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { runtime } from '@/runtime/adapter'
+import { t } from '@/i18n'
 import { defaultOpenDownloadProgress, runSequentialDownloadBatch } from './downloadRunner'
 import { batchSummaryState, downloadWizardState, type BatchDownloadSummary, type DownloadJobSpec } from './downloadUiState'
 
@@ -30,7 +31,7 @@ export async function runBatchDownloadJobs(jobs: DownloadJobSpec[], opts?: { sil
       onRetryable: (taskId, job) => {
         taskStore.registerRetryHandler(taskId, async () => {
           if (batchSummaryState.running) {
-            toast.info('A download batch is already running — retry once it finishes.')
+            toast.info(t('webui.download.batchAlreadyRunning', {}, 'A download batch is already running — retry once it finishes.'))
             return
           }
           await runBatchDownloadJobs([job])
@@ -50,11 +51,11 @@ export async function runBatchDownloadJobs(jobs: DownloadJobSpec[], opts?: { sil
     } else {
       batchSummaryState.close()
       if (summary.cancelled > 0) {
-        toast.info(`Download stopped: ${summary.succeeded} completed, ${summary.cancelled} cancelled`)
+        toast.info(t('webui.download.batchStoppedSummary', { succeeded: summary.succeeded, cancelled: summary.cancelled }, `Download stopped: ${summary.succeeded} completed, ${summary.cancelled} cancelled`))
       } else if (skippedCount > 0) {
-        toast.info(`Downloads finished: ${summary.succeeded} downloaded, ${skippedCount} skipped`)
+        toast.info(t('webui.download.batchFinishedSkippedSummary', { succeeded: summary.succeeded, skipped: skippedCount }, `Downloads finished: ${summary.succeeded} downloaded, ${skippedCount} skipped`))
       } else {
-        toast.success(`All ${summary.succeeded} download(s) completed`)
+        toast.success(t('modals.downloadBatchSummary.successMessage', { count: summary.succeeded }, 'All {count} models downloaded successfully'))
       }
     }
     return summary

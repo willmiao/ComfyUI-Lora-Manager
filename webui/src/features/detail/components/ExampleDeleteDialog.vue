@@ -40,6 +40,7 @@ const cancelButton = ref<HTMLButtonElement | null>(null)
 const confirmButton = ref<HTMLButtonElement | null>(null)
 
 let returnFocus: HTMLElement | null = null
+let returnFocusVisible = false
 let overlayDismissed = false
 
 const displayName = computed(() => (props.exampleName || '').trim())
@@ -78,23 +79,31 @@ function focusCancel(): void {
   })
 }
 
+function restoreFocus(): void {
+  const target = returnFocus
+  const visible = returnFocusVisible
+  returnFocus = null
+  returnFocusVisible = false
+  if (!target?.isConnected) return
+  void nextTick(() => {
+    if (!target.isConnected) return
+    // If the parent already moved focus while closing, leave it there.
+    const active = document.activeElement
+    if (active && active !== document.body && active !== document.documentElement) return
+    target.focus({ preventScroll: true, focusVisible: visible })
+  })
+}
+
 watch(
   () => props.open,
   (open, wasOpen) => {
     overlayDismissed = false
     if (open) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       focusCancel()
     } else if (wasOpen) {
-      const target = returnFocus
-      returnFocus = null
-      void nextTick(() => {
-        if (!target?.isConnected) return
-        // If the parent already moved focus while closing, leave it there.
-        const active = document.activeElement
-        if (active && active !== document.body && active !== document.documentElement) return
-        target.focus({ preventScroll: true })
-      })
+      restoreFocus()
     }
   },
   { immediate: true },
@@ -163,6 +172,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
+  restoreFocus()
 })
 </script>
 
@@ -188,35 +198,33 @@ onBeforeUnmount(() => {
         @pointerdown.stop
         @click.stop
       >
-        <div class="flex items-start gap-3">
+        <div class="flex items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-lg border border-danger/40 bg-danger/10 text-danger"
+            class="grid size-10 shrink-0 place-items-center rounded-xl border border-danger/40 bg-danger/10 text-danger"
             aria-hidden="true"
           >
-            <Trash2 :size="15" :stroke-width="1.7" />
+            <Trash2 :size="18" :stroke-width="1.7" />
           </span>
-          <div class="min-w-0 flex-1">
-            <h2
-              id="example-delete-title"
-              class="lm-t-sm font-semibold tracking-[-0.01em] text-ink-strong"
-              data-testid="example-delete-title"
-            >
-              {{ t('webui.detail.deleteTitle', {}, 'Delete this custom example?') }}
-            </h2>
-            <p
-              id="example-delete-body"
-              class="mt-1.5 break-words lm-t-xs leading-[1.6] text-muted"
-              data-testid="example-delete-body"
-            >
-              <template v-if="bodySegments"
-                ><span>{{ bodySegments.before }}</span
-                ><span class="break-all font-mono lm-t-meta text-ink-soft">{{ bodySegments.name }}</span
-                ><span>{{ bodySegments.after }}</span></template
-              >
-              <template v-else>{{ bodyText }}</template>
-            </p>
-          </div>
+          <h2
+            id="example-delete-title"
+            class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong"
+            data-testid="example-delete-title"
+          >
+            {{ t('webui.detail.deleteTitle', {}, 'Delete this custom example?') }}
+          </h2>
         </div>
+        <p
+          id="example-delete-body"
+          class="mt-4 break-words lm-t-base leading-[1.6] text-ink"
+          data-testid="example-delete-body"
+        >
+          <template v-if="bodySegments"
+            ><span>{{ bodySegments.before }}</span
+            ><strong class="break-words font-mono lm-t-xs font-semibold text-ink-soft">{{ bodySegments.name }}</strong
+            ><span>{{ bodySegments.after }}</span></template
+          >
+          <template v-else>{{ bodyText }}</template>
+        </p>
 
         <p
           v-if="error"
@@ -231,17 +239,17 @@ onBeforeUnmount(() => {
           <button
             ref="cancelButton"
             type="button"
-            class="inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="example-delete-cancel"
             @click="onCancel"
           >
-            {{ t('webui.detail.deleteCancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}, 'Cancel') }}
           </button>
           <button
             ref="confirmButton"
             type="button"
-            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[#b6535c] px-3 lm-t-meta font-semibold text-white shadow-[0_2px_8px_rgba(182,83,92,0.28)] transition-colors hover:bg-[#9f414b] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
+            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#b6535c] px-3.5 lm-t-sm font-semibold text-white shadow-[0_2px_8px_rgba(182,83,92,0.28)] transition-colors hover:bg-[#9f414b] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
             :disabled="busy"
             :aria-busy="busy ? 'true' : undefined"
             data-testid="example-delete-confirm"

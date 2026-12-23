@@ -7,6 +7,7 @@ import { buildFolderTree, fetchFolderIndex } from '@/api/lora'
 import type { FolderNode } from '@/api/types'
 import { formatCount } from '@/lib/format'
 import { i18nState, t } from '@/i18n'
+import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useLibraryRouteState } from '@/features/library/libraryQuery'
 
 /**
@@ -72,6 +73,12 @@ function choose(path: string): void {
   open.value = false
   filterText.value = ''
 }
+const {
+  triggerEl: pickerTriggerEl,
+  onTriggerKeydown: onPickerTriggerKeydown,
+  onTriggerPointerdown: onPickerTriggerPointerdown,
+  onCloseAutoFocus: onPickerCloseAutoFocus,
+} = useTriggerFocusRestore()
 </script>
 
 <template>
@@ -79,8 +86,11 @@ function choose(path: string): void {
     <PopoverRoot v-model:open="open">
       <PopoverTrigger as-child>
         <button
+          ref="pickerTriggerEl"
           type="button"
-          class="flex h-8 w-[148px] max-w-[200px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
+          @keydown="onPickerTriggerKeydown"
+          @pointerdown="onPickerTriggerPointerdown"
+          class="flex h-8 w-[148px] max-w-[200px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
           :aria-label="t('webui.library.folders', {}, 'Folders')"
         >
           <Folder :size="13" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
@@ -89,7 +99,7 @@ function choose(path: string): void {
         </button>
       </PopoverTrigger>
       <PopoverPortal>
-        <PopoverContent
+        <PopoverContent @close-auto-focus="onPickerCloseAutoFocus"
           side="bottom"
           align="start"
           :side-offset="8"

@@ -151,15 +151,15 @@ onBeforeUnmount(() => {
               <Download v-else :size="17" :stroke-width="1.8" />
             </span>
             <div class="min-w-0">
-              <h2 class="m-0 text-base font-semibold tracking-[-0.01em] text-ink-strong">{{ titleText }}</h2>
-              <p class="mt-1 text-xs leading-relaxed text-muted" data-testid="fetch-summary-subtitle">{{ subtitleText }}</p>
+              <h2 class="m-0 lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong">{{ titleText }}</h2>
+              <p class="mt-1 lm-t-xs leading-relaxed text-muted" data-testid="fetch-summary-subtitle">{{ subtitleText }}</p>
             </div>
           </div>
           <button
             type="button"
             class="grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition-colors hover:bg-hover hover:text-ink"
             data-testid="fetch-summary-x"
-            aria-label="Close"
+            :aria-label="t('common.actions.close', {}, 'Close')"
             @click="emit('close')"
           >
             <X :size="16" :stroke-width="1.9" aria-hidden="true" />
@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-updated">{{ summary.succeeded }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('webui.fetchAll.statFailed', {}, 'Failed') }}</div>
+            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('modals.metadataFetchSummary.statFailed', {}, 'Failed') }}</div>
             <div
               class="mt-0.5 font-mono text-lg font-semibold tabular-nums"
               :class="summary.failedCount > 0 ? 'text-danger' : 'text-ink'"
@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
             >{{ summary.failedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('webui.fetchAll.statSkipped', {}, 'Skipped') }}</div>
+            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('modals.metadataFetchSummary.statSkipped', {}, 'Skipped') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-skipped">{{ summary.skippedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-total">{{ summary.total || summary.processed }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('webui.fetchAll.statDuration', {}, 'Duration') }}</div>
+            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('modals.metadataFetchSummary.statDuration', {}, 'Duration') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-duration">{{ Math.round(summary.elapsedSeconds) }}s</div>
           </div>
         </div>
@@ -239,16 +239,16 @@ onBeforeUnmount(() => {
             @click="onDownloadCsv"
           >
             <Download :size="13" :stroke-width="1.8" aria-hidden="true" />
-            {{ t('webui.fetchAll.downloadCsv', {}, 'Download CSV') }}
+            {{ t('modals.metadataFetchSummary.downloadCsv', {}, 'Download CSV') }}
           </button>
           <button
             ref="closeBtnRef"
             type="button"
-            class="h-8 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+            class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
             data-testid="fetch-summary-close"
             @click="emit('close')"
           >
-            {{ t('common.close', {}, 'Close') }}
+            {{ t('common.actions.close', {}, 'Close') }}
           </button>
         </div>
       </div>

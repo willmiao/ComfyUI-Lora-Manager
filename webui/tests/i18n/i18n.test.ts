@@ -52,6 +52,20 @@ describe('t', () => {
     expect(t('header.greeting', {})).toBe('Hello {name}')
   })
 
+  it('interpolates both {{param}} and {param} placeholders and leaves unknown ones intact', () => {
+    setI18nMessagesForTests('zh-CN', {
+      uiHelpers: {
+        exampleImages: {
+          copiedPath: '路径已复制到剪贴板：{{path}}',
+          single: '{path} copied ({extra})',
+        },
+      },
+    })
+    expect(t('uiHelpers.exampleImages.copiedPath', { path: '/loras/a' })).toBe('路径已复制到剪贴板：/loras/a')
+    expect(t('uiHelpers.exampleImages.copiedPath', {})).toBe('路径已复制到剪贴板：{{path}}')
+    expect(t('uiHelpers.exampleImages.single', { path: '/a' })).toBe('/a copied ({extra})')
+  })
+
   it('falls back to English, then the supplied fallback, then the key', () => {
     setI18nMessagesForTests('zh-CN', { header: { navigation: { loras: 'LoRA 模型' } } }, {
       header: { navigation: { loras: 'LoRAs', recipes: 'Recipes' } },

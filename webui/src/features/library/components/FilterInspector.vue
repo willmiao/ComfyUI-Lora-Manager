@@ -44,15 +44,15 @@ const toast = useToastStore()
 const CHIP_BASE = 'rounded-md border px-2 py-1 text-xs font-medium transition-colors'
 
 const PRIMARY_LICENSE_ITEMS = [
-  { key: 'noCredit', label: 'No credit required' },
-  { key: 'allowSelling', label: 'Allow selling generated content' },
+  { key: 'noCredit', labelKey: 'header.filter.noCreditRequired', fallback: 'No Credit Required' },
+  { key: 'allowSelling', labelKey: 'header.filter.allowSellingGeneratedContent', fallback: 'Allow Selling' },
 ] as const
 
-const ADVANCED_LICENSE_LABELS: Record<string, string> = {
-  sellModel: 'Sell model',
-  genServices: 'Use in gen services',
-  merges: 'Allow merges',
-  mergeRelicense: 'Merge relicense',
+const ADVANCED_LICENSE_LABELS: Record<string, { labelKey: string; fallback: string }> = {
+  sellModel: { labelKey: 'header.filter.sellModel', fallback: 'Sell Model' },
+  genServices: { labelKey: 'header.filter.generationServices', fallback: 'Generation Services' },
+  merges: { labelKey: 'header.filter.createMerges', fallback: 'Create Merges' },
+  mergeRelicense: { labelKey: 'header.filter.mergeRelicense', fallback: 'Different Merge Permissions' },
 }
 
 const MODEL_TYPE_LABELS: Record<string, string> = {
@@ -338,9 +338,9 @@ async function submitPresetSave(): Promise<void> {
     overwriteConfirmed.value = false
     activePreset.value = name
     writeStorage('loras_active_preset', name)
-    toast.success(t('filter.presets.saved', { name }, `Preset "${name}" saved`))
+    toast.success(t('toast.presets.created', { name }, `Preset "${name}" created`))
   } catch (error) {
-    toast.error(t('filter.presets.saveFailed', {}, 'Could not save preset'))
+    toast.error(t('toast.presets.saveFailed', {}, 'Could not save preset'))
   }
 }
 
@@ -369,20 +369,27 @@ async function deletePreset(name: string): Promise<void> {
     ui.settings.filter_presets = nextSetting
     if (activePreset.value === name) clearActivePreset()
     deleteConfirmName.value = ''
-    toast.success(t('filter.presets.deleted', { name }, `Preset "${name}" deleted`))
+    toast.success(t('toast.presets.deleted', { name }, `Preset "${name}" deleted`))
   } catch {
-    toast.error(t('filter.presets.deleteFailed', {}, 'Could not delete preset'))
+    toast.error(t('toast.presets.deleteFailed', {}, 'Could not delete preset'))
   }
 }
 
 // Escape handling
 function onWindowKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented) return
-  if (document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return
+  const hasVisibleModal = Array.from(
+    document.querySelectorAll<HTMLElement>('[aria-modal="true"], [role="alertdialog"]'),
+  ).some((el) => !el.hidden && el.getClientRects().length > 0)
+  if (hasVisibleModal) return
   if (presetInputOpen.value) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
     closePresetInput()
     return
   }
+  event.preventDefault()
+  event.stopImmediatePropagation()
   emit('close')
 }
 
@@ -427,7 +434,7 @@ onBeforeUnmount(() => {
   >
     <header class="flex flex-none items-center justify-between gap-2 border-b border-line px-4 py-3.5">
       <div class="flex items-center gap-2">
-        <h2 class="text-sm font-semibold text-ink">{{ t('header.filter.title', {}, 'Filters') }}</h2>
+        <h2 class="lm-t-h2 font-semibold text-ink">{{ t('header.filter.title', {}, 'Filter Models') }}</h2>
         <span
           data-testid="filter-inspector-count"
           class="rounded-full bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink-soft"
@@ -440,12 +447,12 @@ onBeforeUnmount(() => {
           class="text-xs font-medium text-ink-soft hover:text-accent"
           @click="clearAllFilters"
         >
-          {{ t('common.reset', {}, 'Reset') }}
+          {{ t('common.actions.reset', {}, 'Reset') }}
         </button>
         <button
           type="button"
           data-testid="filter-inspector-close"
-          :aria-label="t('common.close', {}, 'Close')"
+          :aria-label="t('common.actions.close', {}, 'Close')"
           class="rounded p-1 text-ink-soft hover:bg-hover hover:text-ink"
           @click="emit('close')"
         >
@@ -458,7 +465,7 @@ onBeforeUnmount(() => {
       <!-- 1. Saved presets -->
       <section data-testid="filter-presets-section" class="space-y-2">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {{ t('filter.presets.title', {}, 'Saved presets') }}
+          {{ t('header.filter.presets', {}, 'Presets') }}
         </h3>
         <div v-if="presets.length" class="flex flex-wrap gap-1.5">
           <div
@@ -483,7 +490,7 @@ onBeforeUnmount(() => {
               data-testid="filter-preset-delete"
               :data-name="p.name"
               :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
-              :aria-label="t('filter.presets.deleteAria', { name: p.name }, `Delete preset ${p.name}`)"
+              :aria-label="t('header.filter.presetDeleteTooltip', {}, 'Delete preset')"
               class="px-1.5 py-1 text-xs transition-colors"
               :class="deleteConfirmName === p.name ? 'text-danger' : 'text-ink-soft hover:text-danger'"
               @click.stop="onPresetDeleteClick(p.name)"
@@ -501,7 +508,7 @@ onBeforeUnmount(() => {
             class="rounded-md border border-line bg-surface-2 px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
             @click="openPresetInput"
           >
-            {{ t('filter.presets.saveCurrent', {}, '+ Save current') }}
+            {{ t('header.filter.saveCurrentPreset', {}, '+ Save current') }}
           </button>
         </div>
         <div v-else class="space-y-1.5 rounded-md border border-line bg-surface-2 p-2">
@@ -511,7 +518,7 @@ onBeforeUnmount(() => {
             type="text"
             data-testid="filter-preset-name-input"
             maxlength="30"
-            :placeholder="t('filter.presets.namePlaceholder', {}, 'Preset name')"
+            :placeholder="t('header.filter.presetNamePlaceholder', {}, 'Preset name...')"
             class="w-full rounded border border-line bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-accent"
             @keydown.enter="submitPresetSave"
             @keydown.esc.stop="closePresetInput"
@@ -526,7 +533,7 @@ onBeforeUnmount(() => {
               class="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-ink hover:opacity-90"
               @click="submitPresetSave"
             >
-              {{ t('common.save', {}, 'Save') }}
+              {{ t('common.actions.save', {}, 'Save') }}
             </button>
             <button
               type="button"
@@ -543,13 +550,13 @@ onBeforeUnmount(() => {
       <!-- 2. Base model -->
       <section class="space-y-2">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {{ t('filter.baseModel.title', {}, 'Base model') }}
+          {{ t('header.filter.baseModel', {}, 'Base Model') }}
         </h3>
         <input
           v-model="baseQuery"
           type="search"
           data-testid="filter-base-search"
-          :placeholder="t('filter.baseModel.searchPlaceholder', {}, 'Search base models…')"
+          :placeholder="t('header.filter.baseModelSearchPlaceholder', {}, 'Search base models...')"
           class="w-full rounded-md border border-line bg-surface-2 px-2 py-1 text-xs text-ink outline-none focus:border-accent"
         />
         <div class="flex flex-wrap gap-1.5">
@@ -574,7 +581,7 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-              {{ t('filter.tags.title', {}, 'Tags') }}
+              {{ t('header.filter.modelTags', {}, 'Tags') }}
             </h3>
             <span class="font-mono text-[11px] text-ink-soft">
               {{ filters.tagInclude.length }}/{{ filters.tagExclude.length }}
@@ -589,7 +596,7 @@ onBeforeUnmount(() => {
               :class="filters.tagLogic === 'any' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-soft'"
               @click="applyManual({ tagLogic: 'any' })"
             >
-              {{ t('filter.tags.any', {}, 'Any') }}
+              {{ t('header.filter.any', {}, 'Any') }}
             </button>
             <button
               type="button"
@@ -599,7 +606,7 @@ onBeforeUnmount(() => {
               :class="filters.tagLogic === 'all' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-soft'"
               @click="applyManual({ tagLogic: 'all' })"
             >
-              {{ t('filter.tags.all', {}, 'All') }}
+              {{ t('header.filter.all', {}, 'All') }}
             </button>
           </div>
         </div>
@@ -608,7 +615,7 @@ onBeforeUnmount(() => {
           v-model="tagQuery"
           type="search"
           data-testid="filter-tag-search"
-          :placeholder="t('filter.tags.searchPlaceholder', {}, 'Search tags…')"
+          :placeholder="t('header.filter.tagSearchPlaceholder', {}, 'Search tags...')"
           class="w-full rounded-md border border-line bg-surface-2 px-2 py-1 text-xs text-ink outline-none focus:border-accent"
         />
         <div class="flex flex-wrap gap-1.5">
@@ -641,7 +648,7 @@ onBeforeUnmount(() => {
       <section class="space-y-3">
         <div class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-            {{ t('filter.modelTypes.title', {}, 'Model types') }}
+            {{ t('header.filter.modelTypes', {}, 'Model Types') }}
           </h3>
           <div class="flex flex-wrap gap-1.5">
             <button
@@ -660,7 +667,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="space-y-2">
           <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-            {{ t('filter.autoTags.title', {}, 'Auto tags') }}
+            {{ t('header.filter.autoTags', {}, 'Auto Tags') }}
           </h3>
           <div class="flex flex-wrap gap-1.5">
             <button
@@ -682,7 +689,7 @@ onBeforeUnmount(() => {
       <!-- 5. License -->
       <section class="space-y-2">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {{ t('filter.license.title', {}, 'License') }}
+          {{ t('header.filter.license', {}, 'License') }}
         </h3>
         <div class="flex flex-wrap gap-1.5">
           <button
@@ -695,7 +702,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(licenseState(item.key))"
             @click="toggleLicense(item.key)"
           >
-            {{ t(`filter.license.${item.key}`, {}, item.label) }}
+            {{ t(item.labelKey, {}, item.fallback) }}
           </button>
         </div>
         <button
@@ -705,7 +712,7 @@ onBeforeUnmount(() => {
           class="flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink"
           @click="toggleMoreLicenses"
         >
-          <span>{{ t('filter.license.more', {}, 'More permissions') }}</span>
+          <span>{{ t('header.filter.morePermissions', {}, 'More Permissions') }}</span>
           <span
             v-if="advancedActiveCount > 0"
             data-testid="filter-license-more-count"
@@ -723,7 +730,7 @@ onBeforeUnmount(() => {
             :class="triChipClass(licenseState(key))"
             @click="toggleLicense(key)"
           >
-            {{ t(`filter.license.${key}`, {}, ADVANCED_LICENSE_LABELS[key]) }}
+            {{ t(ADVANCED_LICENSE_LABELS[key].labelKey, {}, ADVANCED_LICENSE_LABELS[key].fallback) }}
           </button>
         </div>
       </section>
@@ -733,10 +740,10 @@ onBeforeUnmount(() => {
       <button
         type="button"
         data-testid="filter-done"
-        class="w-full rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
+        class="w-full rounded-lg bg-accent px-3 py-2 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
         @click="emit('close')"
       >
-        {{ t('common.done', {}, 'Done') }}
+        {{ t('common.actions.done', {}, 'Done') }}
       </button>
     </footer>
   </aside>

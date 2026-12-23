@@ -125,7 +125,7 @@ function modelNameFromUrl(rawUrl: string, fallbackId?: string): string {
   } catch {
     // fall through
   }
-  return fallbackId ? `Model ${fallbackId}` : t('webui.download.wizard.modelFallback', {}, 'Model')
+  return fallbackId ? `Model ${fallbackId}` : t('settings.aiProvider.model', {}, 'Model')
 }
 
 function resolveModelTitle(item: ReviewItem, v: WizardVersion | undefined | null): string {
@@ -341,16 +341,19 @@ const nextLabel = computed(() => {
   }
   return step.value === 'destination'
     ? t('webui.download.wizard.reviewSummary', {}, 'Review summary')
-    : t('webui.download.wizard.next', {}, 'Next')
+    : t('common.actions.next', {}, 'Next')
 })
 
 const startButtonLabel = computed(() => {
   const n = finalJobs.value.length
-  const fallback = n === 1
+  return n === 1
     ? t('webui.download.wizard.downloadOneFile', {}, 'Download 1 file')
     : t('webui.download.wizard.downloadNFiles', { count: n }, `Download ${n} files`)
-  return t('webui.download.wizard.downloadFilesLabel', { count: n }, fallback)
 })
+
+function pathSegments(path: string): string[] {
+  return path.split('/')
+}
 
 const backDisabled = computed(() => step.value === 'urls')
 
@@ -891,13 +894,13 @@ onBeforeUnmount(() => {
         <!-- Header + Dynamic clickable stepper -->
         <div class="border-b border-line px-5 pb-4 pt-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-base font-semibold text-ink-strong">
+            <h2 class="lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.download.wizard.title', {}, 'Download models') }}
             </h2>
             <button
               type="button"
               class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
-              :aria-label="t('webui.download.wizard.close', {}, 'Close')"
+              :aria-label="t('common.actions.close', {}, 'Close')"
               data-testid="dl-close"
               @click="downloadWizardState.close()"
             >
@@ -936,7 +939,7 @@ onBeforeUnmount(() => {
               :placeholder="t('webui.download.wizard.urlPlaceholder', {}, 'https://civitai.com/models/… (one or more URLs)')"
               class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent-border"
             ></textarea>
-            <p class="text-xs text-ink-soft">
+            <p class="lm-t-sm text-ink-soft">
               {{
                 t(
                   'webui.download.wizard.urlHint',
@@ -1157,7 +1160,7 @@ onBeforeUnmount(() => {
                             {{ t('webui.download.wizard.groupDiffusion', {}, 'Diffusion') }}
                           </span>
                           <span v-else data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">
-                            {{ t('webui.download.wizard.groupModel', {}, 'Model') }}
+                            {{ t('settings.aiProvider.model', {}, 'Model') }}
                           </span>
                           <span v-if="fileMetaStr(f, 'size')" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileMetaStr(f, 'size') }}</span>
                           <span v-if="fileFormatLabel(f)" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileFormatLabel(f) }}</span>
@@ -1275,8 +1278,8 @@ onBeforeUnmount(() => {
                 <span v-if="destinationLoading" class="text-accent">{{ t('webui.download.wizard.resolvingRouting', {}, 'Checking route…') }}</span>
               </div>
               <div data-testid="dl-target-preview" class="rounded-lg border border-line bg-surface px-3 py-2">
-                <code class="block break-all text-xs font-medium text-ink-strong">{{ cleanTargetPath || t('webui.download.wizard.defaultPathLabel', {}, 'Default download path') }}</code>
-                <span v-if="destination.useDefaultPath" class="mt-1 inline-block text-[11px] text-muted">(default rules)</span>
+                <code class="block break-words lm-t-xs font-medium text-ink-strong"><template v-for="(seg, i) in pathSegments(cleanTargetPath || t('webui.download.wizard.defaultPathLabel', {}, 'Default download path'))" :key="i"><template v-if="i > 0">/<wbr /></template>{{ seg }}</template></code>
+                <span v-if="destination.useDefaultPath" class="mt-1 inline-block text-[11px] text-muted">{{ t('webui.download.wizard.defaultRulesNote', {}, '(default rules)') }}</span>
               </div>
             </div>
           </div>
@@ -1297,7 +1300,7 @@ onBeforeUnmount(() => {
                 class="rounded-xl border border-line p-3 text-sm"
               >
                 <div class="font-medium text-ink-strong">{{ j.label }}</div>
-                <div class="mt-1 break-all font-mono text-[11px] text-ink-soft">{{ jobTargetPreview() }}</div>
+                <div class="mt-1 break-words font-mono lm-t-xs text-ink-soft"><template v-for="(seg, i) in pathSegments(jobTargetPreview())" :key="i"><template v-if="i > 0">/<wbr /></template>{{ seg }}</template></div>
               </li>
             </ul>
           </div>
@@ -1311,27 +1314,27 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dl-back"
               :disabled="backDisabled"
-              class="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50"
+              class="rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink hover:bg-hover disabled:opacity-50"
               @click="handleBack"
             >
-              {{ t('webui.download.wizard.back', {}, 'Back') }}
+              {{ t('common.actions.back', {}, 'Back') }}
             </button>
           </div>
           <div class="flex items-center gap-2">
             <button
               type="button"
               data-testid="dl-cancel"
-              class="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+              class="rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
               @click="downloadWizardState.close()"
             >
-              {{ t('webui.download.wizard.close', {}, 'Close') }}
+              {{ t('common.actions.close', {}, 'Close') }}
             </button>
             <button
               v-if="step !== 'confirm'"
               type="button"
               data-testid="dl-next"
               :disabled="nextDisabled"
-              class="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+              class="rounded-lg bg-accent h-9 px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               @click="handleNext($event)"
             >
               {{ nextLabel }}
@@ -1341,7 +1344,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dl-start-downloads"
               :disabled="!finalJobs.length || batchSummaryState.running"
-              class="rounded-lg bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+              class="rounded-lg bg-accent h-9 px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               @click="startDownloads"
             >
               {{ startButtonLabel }}

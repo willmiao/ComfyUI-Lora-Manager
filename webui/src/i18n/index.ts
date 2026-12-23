@@ -78,7 +78,11 @@ function lookup(tree: MessageTree, key: string): unknown {
 
 function interpolate(template: string, params?: Record<string, unknown>): string {
   if (!params) return template
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+  // Some classic keys use i18next `{{param}}` (e.g. uiHelpers.exampleImages.copiedPath)
+  // while most use single-brace `{param}` — support both. Unknown placeholders
+  // are left intact (callers like ExampleDeleteDialog split on literal `{name}`).
+  return template.replace(/\{\{(\w+)\}\}|\{(\w+)\}/g, (match, doubleName: string | undefined, singleName: string | undefined) => {
+    const name = doubleName ?? singleName ?? ''
     const value = params[name]
     return value === undefined || value === null ? match : String(value)
   })

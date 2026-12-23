@@ -86,7 +86,7 @@ const items = computed(() => {
   if (!props.excluded) return mapped
   return mapped.map((item) =>
     item.id === 'exclude'
-      ? { ...item, id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore model'), testid: 'card-menu-restore', danger: false }
+      ? { ...item, id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore Model'), testid: 'card-menu-restore', danger: false }
       : item,
   )
 })

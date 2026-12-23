@@ -114,7 +114,7 @@ const editLabel = computed(() => t('webui.card.editMetadata', {}, 'Edit metadata
 const sendLabel = computed(() =>
   props.settings?.standalone_mode
     ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
-    : t('webui.card.sendHint', {}, 'Send to ComfyUI (Click: Append, Shift+Click: Replace)'),
+    : t('modelCard.actions.sendToWorkflow', {}, 'Send to ComfyUI (Click: Append, Shift+Click: Replace)'),
 )
 const sendDisabled = computed(() => Boolean(props.settings?.standalone_mode))
 const reblurLabel = computed(() => t('webui.card.reblur', {}, 'Hide sensitive content again'))
@@ -422,7 +422,7 @@ const showVersionsLink = computed(
 )
 const versionsLinkLabel = computed(() => {
   const count = Number(props.model.version_count || 0)
-  return t('webui.card.versionsCount', { count }, `${count} versions`)
+  return t('modelCard.footer.versionCount', { count }, `${count} versions`)
 })
 
 function onVersionsClick(event: MouseEvent): void {

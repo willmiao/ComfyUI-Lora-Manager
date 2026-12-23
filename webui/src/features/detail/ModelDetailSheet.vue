@@ -264,7 +264,7 @@ const hasVersions = computed(() => detail.value?.modelId != null)
 
 const availableTabs = computed<DetailTabItem[]>(() => {
   const tabs: DetailTabItem[] = [
-    { key: 'overview', label: t('webui.detail.overview', {}, 'Overview') },
+    { key: 'overview', label: t('statistics.tabs.overview', {}, 'Overview') },
     {
       key: 'examples',
       label: t('modals.model.tabs.examples', {}, 'Examples'),
@@ -897,7 +897,7 @@ const activeExampleParams = computed(() => {
   const rows: { key: string; label: string; value: string }[] = [
     { key: 'steps', label: t('webui.detail.paramSteps', {}, 'STEPS'), value: meta.steps },
     { key: 'sampler', label: t('webui.detail.paramSampler', {}, 'SAMPLER'), value: meta.sampler },
-    { key: 'cfg', label: t('webui.detail.paramCfg', {}, 'CFG'), value: meta.cfgScale },
+    { key: 'cfg', label: t('modals.model.samplingPresets.cfg', {}, 'CFG'), value: meta.cfgScale },
     { key: 'seed', label: t('webui.detail.paramSeed', {}, 'SEED'), value: meta.seed },
     { key: 'size', label: t('webui.detail.paramSize', {}, 'SIZE'), value: meta.size },
     { key: 'clipSkip', label: t('webui.detail.paramClipSkip', {}, 'CLIP SKIP'), value: meta.clipSkip },
@@ -1305,15 +1305,17 @@ function restoreExampleFocus(key: string | null): void {
     const trigger = key
       ? moreButtons.find((button) => button.getAttribute('data-example-key') === key)
       : null
+    // Suppress :focus-visible on programmatic restore (Esc/cancel sets keyboard
+     // modality); keyboard Tab/Arrow immediately re-enables visible focus.
     if (trigger) {
-      trigger.focus()
+      trigger.focus({ preventScroll: true, focusVisible: false })
       return
     }
     const fallback =
       document.querySelector<HTMLElement>('[data-testid="detail-example-tile"]') ||
       document.querySelector<HTMLElement>('[data-testid="detail-import-open"]') ||
       document.querySelector<HTMLElement>('[data-testid="detail-gallery-open"]')
-    fallback?.focus()
+    fallback?.focus({ preventScroll: true, focusVisible: false })
   })
 }
 
@@ -1933,7 +1935,10 @@ const moreRoot = ref<HTMLElement | null>(null)
 const moreTrigger = ref<HTMLButtonElement | null>(null)
 const moreMenu = ref<HTMLElement | null>(null)
 
+let moreMenuOpenedWithKeyboard = false
+
 function openMenu(focusFirst = false): void {
+  moreMenuOpenedWithKeyboard = focusFirst
   menuOpen.value = true
   if (focusFirst) {
     void nextTick(() => moreMenu.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus())
@@ -1943,7 +1948,7 @@ function openMenu(focusFirst = false): void {
 function closeMenu(returnFocus = false): void {
   if (!menuOpen.value) return
   menuOpen.value = false
-  if (returnFocus) void nextTick(() => moreTrigger.value?.focus())
+  if (returnFocus) void nextTick(() => moreTrigger.value?.focus({ preventScroll: true, focusVisible: moreMenuOpenedWithKeyboard }))
 }
 
 function toggleMenu(): void {
@@ -2459,7 +2464,7 @@ watch(
                   @click="openImportDialog"
                 >
                   <Plus :size="17" :stroke-width="1.8" aria-hidden="true" />
-                  <span class="font-mono lm-t-micro uppercase tracking-[0.06em]">{{ t('webui.detail.add', {}, 'Add') }}</span>
+                  <span class="font-mono lm-t-micro uppercase tracking-[0.06em]">{{ t('common.actions.add', {}, 'Add') }}</span>
                 </button>
               </div>
 
@@ -3182,7 +3187,7 @@ watch(
                       v-else
                       class="mt-2 lm-t-meta text-subtle"
                       data-testid="detail-no-trigger-words"
-                    >{{ t('webui.detail.noTriggerWords', {}, 'No trigger word needed') }}</p>
+                    >{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}, 'No trigger word needed') }}</p>
                     <p
                       v-if="detail.triggerWords.length"
                       class="mt-2 lm-t-micro text-subtle"
@@ -3388,7 +3393,7 @@ watch(
                       data-testid="detail-examples-filter-all"
                       @click="setExampleFilter('all')"
                     >
-                      {{ t('webui.detail.filterAll', {}, 'All') }}
+                      {{ t('header.filter.all', {}, 'All') }}
                       <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.all }}</span>
                     </button>
                     <button
@@ -3418,7 +3423,7 @@ watch(
                       data-testid="detail-examples-filter-custom"
                       @click="setExampleFilter('custom')"
                     >
-                      {{ t('webui.detail.sourceCustomTitle', {}, 'Custom') }}
+                      {{ t('modals.model.samplingPresets.custom', {}, 'Custom') }}
                       <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.custom }}</span>
                     </button>
                   </div>

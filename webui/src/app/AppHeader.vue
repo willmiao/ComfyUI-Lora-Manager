@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   BadgeCheck,
@@ -218,6 +219,18 @@ function onThemeSelect(value: unknown): void {
 // Legacy bridges for controls that are not migrated yet
 // ---------------------------------------------------------------------------
 
+const {
+  triggerEl: searchOptionsTriggerEl,
+  onTriggerKeydown: onSearchOptionsTriggerKeydown,
+  onTriggerPointerdown: onSearchOptionsTriggerPointerdown,
+  onCloseAutoFocus: onSearchOptionsCloseAutoFocus,
+} = useTriggerFocusRestore()
+const {
+  triggerEl: themeMenuTriggerEl,
+  onTriggerKeydown: onThemeMenuTriggerKeydown,
+  onTriggerPointerdown: onThemeMenuTriggerPointerdown,
+  onCloseAutoFocus: onThemeMenuCloseAutoFocus,
+} = useTriggerFocusRestore()
 </script>
 
 <template>
@@ -284,7 +297,7 @@ function onThemeSelect(value: unknown): void {
           v-if="queryText"
           type="button"
           class="ml-auto grid h-6 w-[42px] flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-          aria-label="Clear search"
+          :aria-label="t('settings.search.clear', {}, 'Clear search')"
           @click="clearSearch"
         >
           <X :size="13" :stroke-width="1.9" aria-hidden="true" />
@@ -296,9 +309,12 @@ function onThemeSelect(value: unknown): void {
 
         <PopoverRoot>
           <PopoverTrigger as-child>
-            <button
+              <button
+              ref="searchOptionsTriggerEl"
               type="button"
-              class="grid size-[26px] flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-accent-soft data-[state=open]:text-accent"
+              @keydown="onSearchOptionsTriggerKeydown"
+              @pointerdown="onSearchOptionsTriggerPointerdown"
+              class="grid size-[26px] flex-none place-items-center rounded-md text-subtle transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-accent-soft data-[state=open]:text-accent"
               :aria-label="t('header.search.options', {}, 'Search options')"
               :title="t('header.search.options', {}, 'Search options')"
             >
@@ -312,6 +328,7 @@ function onThemeSelect(value: unknown): void {
               :side-offset="8"
               :collision-padding="10"
               class="z-[70] w-[264px] rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
+              @close-auto-focus="onSearchOptionsCloseAutoFocus"
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
@@ -353,8 +370,8 @@ function onThemeSelect(value: unknown): void {
           type="button"
           class="relative grid size-[28px] flex-none place-items-center rounded-md border transition-colors hover:bg-hover hover:text-ink"
           :class="ui.filterPanelOpen || headerFilterCount > 0 ? 'border-accent-border bg-accent-soft text-accent' : 'border-transparent text-subtle'"
-          :aria-label="t('header.filters.title', {}, 'Filters')"
-          :title="t('header.filters.title', {}, 'Filters')"
+          :aria-label="t('header.filter.title', {}, 'Filter Models')"
+          :title="t('header.filter.title', {}, 'Filter Models')"
           aria-haspopup="true"
           :aria-expanded="ui.filterPanelOpen ? 'true' : 'false'"
           data-testid="header-filter-toggle"
@@ -374,8 +391,11 @@ function onThemeSelect(value: unknown): void {
         <DropdownMenuRoot>
           <DropdownMenuTrigger as-child>
             <button
+              ref="themeMenuTriggerEl"
               type="button"
-              class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
+              @keydown="onThemeMenuTriggerKeydown"
+              @pointerdown="onThemeMenuTriggerPointerdown"
+              class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
               :aria-label="t('header.theme.toggle', {}, 'Toggle theme')"
               :title="t('header.theme.toggle', {}, 'Appearance')"
             >
@@ -388,6 +408,7 @@ function onThemeSelect(value: unknown): void {
               :side-offset="8"
               :collision-padding="10"
               class="z-[70] min-w-[176px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+              @close-auto-focus="onThemeMenuCloseAutoFocus"
             >
               <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
                 {{ t('header.theme.appearance', {}, 'Appearance') }}

@@ -74,6 +74,7 @@ const targetPath = computed(() => {
   if (useDefaultPath.value) return base
   return cleanRel.value ? `${base}/${cleanRel.value}` : base
 })
+const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
 
 const flatFolders = computed<FlatFolder[]>(() => {
   const result: FlatFolder[] = []
@@ -160,7 +161,7 @@ function onCreateFolder(): void {
   if (props.busy || props.createBusy || useDefaultPath.value) return
   const name = newFolderDraft.value.trim()
   if (!name) {
-    newFolderError.value = t('webui.library.moveFolderNameRequired', {}, 'Enter a folder name')
+    newFolderError.value = t('settings.directoryPicker.nameRequired', {}, 'Enter a folder name')
     return
   }
   if (INVALID_FOLDER_CHARS.test(name) || name === '.' || name === '..') {
@@ -288,7 +289,7 @@ onBeforeUnmount(() => {
         @click.stop
       >
         <div class="flex items-center justify-between gap-3">
-          <h2 id="move-model-title" class="lm-t-sm font-semibold text-ink-strong">{{ titleText }}</h2>
+          <h2 id="move-model-title" class="lm-t-h2 font-semibold text-ink-strong">{{ titleText }}</h2>
           <button
             type="button"
             class="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
@@ -306,7 +307,7 @@ onBeforeUnmount(() => {
             <p class="lm-t-xs font-medium text-ink-strong">
               {{ t('webui.library.moveUseDefault', {}, 'Use default path') }}
             </p>
-            <p class="lm-t-meta text-muted">
+            <p class="lm-t-xs text-muted">
               {{ t('webui.library.moveUseDefaultHint', {}, 'Ignore subfolder and move to model root') }}
             </p>
           </div>
@@ -356,7 +357,7 @@ onBeforeUnmount(() => {
               @click="toggleNewFolder"
             >
               <FolderPlus :size="12" aria-hidden="true" />
-              {{ t('webui.library.moveNewFolder', {}, 'New folder') }}
+              {{ t('sidebar.createFolder', {}, 'New folder') }}
             </button>
           </div>
 
@@ -428,21 +429,21 @@ onBeforeUnmount(() => {
                 ref="newFolderInputEl"
                 v-model="newFolderDraft"
                 type="text"
-                class="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-mono lm-t-meta text-ink focus:border-accent-border focus:outline-none"
-                :placeholder="t('webui.library.moveNewFolderPlaceholder', {}, 'Folder name')"
+                class="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-mono lm-t-sm text-ink focus:border-accent-border focus:outline-none"
+                :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
                 :disabled="busy || createBusy"
                 data-testid="move-new-folder-input"
                 @keydown.enter.prevent="onCreateFolder"
               >
               <button
                 type="button"
-                class="inline-flex h-8 items-center gap-1 rounded-md bg-accent px-2.5 lm-t-meta font-semibold text-accent-ink disabled:opacity-45"
+                class="inline-flex h-9 items-center gap-1 rounded-md bg-accent px-3 lm-t-xs font-semibold text-accent-ink disabled:opacity-45"
                 :disabled="busy || createBusy"
                 data-testid="move-new-folder-create"
                 @click="onCreateFolder"
               >
                 <LoaderCircle v-if="createBusy" :size="12" class="animate-spin" aria-hidden="true" />
-                {{ t('webui.library.moveCreateFolder', {}, 'Create') }}
+                {{ t('settings.directoryPicker.create', {}, 'Create') }}
               </button>
             </div>
             <p
@@ -457,14 +458,14 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-4 rounded-lg bg-surface-2 px-3 py-2">
-          <span class="mr-2 lm-t-meta text-muted">{{ t('webui.library.moveTarget', {}, 'Destination') }}</span>
-          <code class="break-all font-mono text-[11px] text-ink-soft" data-testid="move-target-preview">{{ targetPath || '—' }}</code>
+          <span class="mb-0.5 block lm-t-xs text-muted">{{ t('webui.library.moveTarget', {}, 'Destination') }}</span>
+          <code class="block break-words font-mono lm-t-xs leading-relaxed text-ink-soft" data-testid="move-target-preview"><template v-for="(seg, i) in destPathSegments" :key="i"><span v-if="i > 0">/<wbr></span>{{ seg }}</template></code>
         </div>
 
         <div class="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-lg border border-line-strong px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="move-cancel"
             @click="onCancel"
@@ -473,13 +474,13 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy || !targetPath"
             data-testid="move-submit"
             @click="onSubmit"
           >
             <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
-            {{ count > 1 ? t('webui.library.moveSubmitMany', { count }, `Move ${count} items`) : t('webui.library.moveSubmitOne', {}, 'Move') }}
+            {{ count > 1 ? t('webui.library.moveSubmitMany', { count }, `Move ${count} items`) : t('common.actions.move', {}, 'Move') }}
           </button>
         </div>
       </div>

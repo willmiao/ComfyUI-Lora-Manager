@@ -99,8 +99,8 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       leaf({
         id: 'open-example-images',
         group: 0,
-        labelKey: 'webui.menu.openExampleImages',
-        fallback: 'Open example images',
+        labelKey: 'loras.contextMenu.openExamples',
+        fallback: 'Open Examples Folder',
         icon: 'folder',
       }),
     )
@@ -128,11 +128,11 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   }
 
   items.push(
-    leaf({ id: 'copy-syntax', group: 1, labelKey: 'modelCard.actions.copyLoRASyntax', fallback: 'Copy LoRA syntax', icon: 'copy' }),
+    leaf({ id: 'copy-syntax', group: 1, labelKey: 'loras.contextMenu.copySyntax', fallback: 'Copy LoRA Syntax', icon: 'copy' }),
     {
       id: 'send-to-workflow',
       group: 1,
-      labelKey: 'webui.menu.sendToComfyui',
+      labelKey: 'modals.model.actions.sendToWorkflow',
       fallback: 'Send to ComfyUI',
       icon: 'send',
       disabled: sendDisabled,
@@ -142,15 +142,15 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
         leaf({
           id: 'send-append',
           group: 0,
-          labelKey: 'webui.menu.sendAppend',
-          fallback: 'Append to workflow',
+          labelKey: 'loras.contextMenu.sendToWorkflowAppend',
+          fallback: 'Send to Workflow (Append)',
           disabled: sendDisabled,
         }),
         leaf({
           id: 'send-replace',
           group: 0,
-          labelKey: 'webui.menu.sendReplace',
-          fallback: 'Replace in workflow',
+          labelKey: 'loras.contextMenu.sendToWorkflowReplace',
+          fallback: 'Send to Workflow (Replace)',
           disabled: sendDisabled,
         }),
       ],
@@ -158,15 +158,15 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     leaf({
       id: 'replace-preview',
       group: 1,
-      labelKey: 'webui.menu.replacePreview',
-      fallback: 'Replace preview…',
+      labelKey: 'loras.contextMenu.replacePreview',
+      fallback: 'Replace Preview',
       icon: 'image',
     }),
     leaf({
       id: 'set-rating',
       group: 1,
-      labelKey: 'webui.menu.setContentRating',
-      fallback: 'Set content rating…',
+      labelKey: 'loras.contextMenu.setContentRating',
+      fallback: 'Set Content Rating',
       icon: 'shield',
     }),
   )
@@ -175,15 +175,15 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     leaf({
       id: 'refresh-metadata',
       group: 2,
-      labelKey: 'webui.menu.refreshMetadata',
-      fallback: 'Refresh metadata',
+      labelKey: 'loras.contextMenu.refreshMetadata',
+      fallback: 'Refresh CivitAI Data',
       icon: 'refresh',
     }),
     leaf({
       id: 'edit-precision',
       group: 2,
-      labelKey: 'webui.card.editQuantization',
-      fallback: 'Edit precision…',
+      labelKey: 'loras.contextMenu.editPrecision',
+      fallback: 'Edit Precision',
       icon: 'gauge',
     }),
   )
@@ -191,20 +191,20 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   items.push({
     id: 'link-model',
     group: 3,
-    labelKey: 'webui.menu.linkModel',
-    fallback: 'Link model',
+    labelKey: 'loras.contextMenu.linkModel',
+    fallback: 'Link Model',
     icon: 'link',
     testid: 'card-menu-link-model',
     children: [
-      leaf({ id: 'link-civitai', group: 0, labelKey: 'webui.menu.linkCivitai', fallback: 'Relink to CivitAI…' }),
-      leaf({ id: 'link-source', group: 0, labelKey: 'webui.menu.linkSourceUrl', fallback: 'Link model source URL…' }),
+      leaf({ id: 'link-civitai', group: 0, labelKey: 'loras.contextMenu.linkCivitai', fallback: 'Link to CivitAI' }),
+      leaf({ id: 'link-source', group: 0, labelKey: 'loras.contextMenu.linkModelSource', fallback: 'Link to Model Source' }),
     ],
   })
   items.push({
     id: 'move-model',
     group: 3,
-    labelKey: 'webui.menu.moveToFolder',
-    fallback: 'Move to folder…',
+    labelKey: 'loras.contextMenu.moveToFolder',
+    fallback: 'Move to Folder',
     icon: 'folder',
   })
   items.push({
@@ -231,15 +231,15 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   items.push({
     id: 'exclude',
     group: 4,
-    labelKey: 'webui.menu.excludeModel',
-    fallback: 'Exclude model',
+    labelKey: 'loras.contextMenu.excludeModel',
+    fallback: 'Exclude Model',
     icon: 'eyeOff',
   })
   items.push({
     id: 'delete',
     group: 4,
-    labelKey: 'webui.menu.deleteModel',
-    fallback: 'Delete model…',
+    labelKey: 'loras.contextMenu.deleteModel',
+    fallback: 'Delete Model',
     icon: 'trash',
     danger: true,
   })

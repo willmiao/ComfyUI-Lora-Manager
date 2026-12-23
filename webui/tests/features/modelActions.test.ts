@@ -61,4 +61,72 @@ describe('card context menu model', () => {
     ).toBe('huggingface')
     expect(cardMenuContext({ ...model, civitai: {} }, false).sourceLabel).toBeNull()
   })
+
+  it('reuses translated context menu label keys with matching English fallbacks', () => {
+    const items = buildCardMenuItems(cardMenuContext(model, false))
+    const flat = new Map<string, { labelKey: string; fallback: string }>()
+    for (const item of items) {
+      flat.set(item.id, { labelKey: item.labelKey, fallback: item.fallback })
+      for (const child of item.children || []) {
+        flat.set(child.id, { labelKey: child.labelKey, fallback: child.fallback })
+      }
+    }
+
+    expect(flat.get('open-example-images')).toEqual({
+      labelKey: 'loras.contextMenu.openExamples',
+      fallback: 'Open Examples Folder',
+    })
+    expect(flat.get('refresh-metadata')).toEqual({
+      labelKey: 'loras.contextMenu.refreshMetadata',
+      fallback: 'Refresh CivitAI Data',
+    })
+    expect(flat.get('replace-preview')).toEqual({
+      labelKey: 'loras.contextMenu.replacePreview',
+      fallback: 'Replace Preview',
+    })
+    expect(flat.get('send-to-workflow')).toEqual({
+      labelKey: 'modals.model.actions.sendToWorkflow',
+      fallback: 'Send to ComfyUI',
+    })
+    expect(flat.get('send-append')).toEqual({
+      labelKey: 'loras.contextMenu.sendToWorkflowAppend',
+      fallback: 'Send to Workflow (Append)',
+    })
+    expect(flat.get('send-replace')).toEqual({
+      labelKey: 'loras.contextMenu.sendToWorkflowReplace',
+      fallback: 'Send to Workflow (Replace)',
+    })
+    expect(flat.get('set-rating')).toEqual({
+      labelKey: 'loras.contextMenu.setContentRating',
+      fallback: 'Set Content Rating',
+    })
+    expect(flat.get('link-model')).toEqual({ labelKey: 'loras.contextMenu.linkModel', fallback: 'Link Model' })
+    expect(flat.get('link-civitai')).toEqual({
+      labelKey: 'loras.contextMenu.linkCivitai',
+      fallback: 'Link to CivitAI',
+    })
+    expect(flat.get('link-source')).toEqual({
+      labelKey: 'loras.contextMenu.linkModelSource',
+      fallback: 'Link to Model Source',
+    })
+    expect(flat.get('move-model')).toEqual({
+      labelKey: 'loras.contextMenu.moveToFolder',
+      fallback: 'Move to Folder',
+    })
+    expect(flat.get('exclude')).toEqual({ labelKey: 'loras.contextMenu.excludeModel', fallback: 'Exclude Model' })
+    expect(flat.get('delete')).toEqual({ labelKey: 'loras.contextMenu.deleteModel', fallback: 'Delete Model' })
+    expect(flat.get('copy-syntax')).toEqual({
+      labelKey: 'loras.contextMenu.copySyntax',
+      fallback: 'Copy LoRA Syntax',
+    })
+    expect(flat.get('edit-precision')).toEqual({
+      labelKey: 'loras.contextMenu.editPrecision',
+      fallback: 'Edit Precision',
+    })
+
+    // Copy file info leaves stay on their webui.menu.* keys (no exact translated equivalents).
+    expect(flat.get('copy-path')?.labelKey).toBe('webui.menu.copyFilePath')
+    expect(flat.get('copy-filename')?.labelKey).toBe('webui.menu.copyFileName')
+    expect(flat.get('copy-hash')?.labelKey).toBe('webui.menu.copySha256')
+  })
 })

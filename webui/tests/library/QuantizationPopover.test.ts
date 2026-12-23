@@ -140,6 +140,22 @@ describe('QuantizationPopover', () => {
     expect(q<HTMLButtonElement>('quant-reset-auto').disabled).toBe(true)
   })
 
+  it('uses translated keys for save/cancel/reset and compact readable typography', () => {
+    setI18nMessagesForTests('en', {
+      common: { actions: { save: 'Save now', cancel: 'Cancel now' } },
+      modelCard: { footer: { quantResetAuto: 'Auto reset' } },
+      webui: { common: { save: 'WRONG_SAVE', cancel: 'WRONG_CANCEL' }, quantization: { resetAuto: 'WRONG_RESET' } },
+    })
+    mountPopover()
+    expect(q('quant-save').textContent).toContain('Save now')
+    expect(q('quant-cancel').textContent).toContain('Cancel now')
+    expect(q('quant-reset-auto').textContent).toContain('Auto reset')
+    for (const id of ['quant-save', 'quant-cancel', 'quant-reset-auto']) {
+      expect(q(id).className).toContain('h-8')
+      expect(q(id).className).toContain('lm-t-xs')
+    }
+  })
+
   it('Escape closes with stopPropagation, backdrop closes, and focus is restored after close', async () => {
     const parentListener = vi.fn()
     document.addEventListener('keydown', parentListener, false)

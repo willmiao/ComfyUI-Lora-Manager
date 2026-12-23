@@ -715,6 +715,26 @@ describe('ExampleImportDialog — close paths, busy guard and focus', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  it('does not steal focus back from an external control focused before close', async () => {
+    const trigger = document.createElement('button')
+    trigger.type = 'button'
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const external = document.createElement('button')
+    external.type = 'button'
+    document.body.appendChild(external)
+
+    const wrapper = mountDialog()
+    await settle()
+    expect(document.activeElement).not.toBe(trigger)
+
+    external.focus()
+    await wrapper.setProps({ open: false })
+    await settle()
+    expect(document.activeElement).toBe(external)
+  })
+
   it('ignores an in-flight import after the dialog closes and reopens cleanly', async () => {
     const wrapper = mountDialog()
     await settle()

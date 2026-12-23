@@ -259,6 +259,29 @@ describe('EditMetadataDrawer', () => {
     expect(wrapper.emitted('close')).toHaveLength(3)
   })
 
+  it('Escape yields to open non-modal menus and already-prevented events', async () => {
+    const wrapper = mountDrawer()
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    menu.setAttribute('data-testid', 'example-actions-menu')
+    document.body.appendChild(menu)
+
+    expect(pressEscape()).toBe(true)
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    menu.remove()
+    const prevented = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    prevented.preventDefault()
+    window.dispatchEvent(prevented)
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    expect(pressEscape()).toBe(false)
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   it('renders serverError banner and validation hints that block save', async () => {
     const wrapper = mountDrawer({ serverError: 'Save failed: disk full' })
     expect(byTestId('meta-drawer-server-error').textContent).toContain('Save failed: disk full')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { autoOrganizeLoras, type AutoOrganizeResultDto } from '@/api/lora'
@@ -81,6 +81,21 @@ function closeDialog(): void {
   if (running.value) return
   emit('close')
 }
+
+function onKeydown(event: KeyboardEvent): void {
+  if (!props.open || event.key !== 'Escape') return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  closeDialog()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown, true)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown, true)
+})
 
 async function runPreview(): Promise<void> {
   if (running.value) return
@@ -165,7 +180,7 @@ async function runApply(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
     emit('applied', res)
     if (!failed) {
-      toast.success(res.message || t('webui.library.autoOrganize.toastSuccess', {}, 'Auto-organize complete'))
+      toast.success(res.message || t('loras.bulkOperations.autoOrganizeProgress.complete', {}, 'Auto-organize complete'))
       emit('close')
     } else {
       const detail = res.message || `${failed} failed`
@@ -206,8 +221,8 @@ async function runApply(): Promise<void> {
       >
         <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
-            <h2 class="text-base font-semibold text-ink-strong">
-              {{ t('webui.library.autoOrganize.title', {}, 'Auto-organize') }}
+            <h2 class="lm-t-h2 font-semibold text-ink-strong">
+              {{ t('settings.sections.autoOrganize', {}, 'Auto-organize') }}
             </h2>
             <p class="mt-0.5 text-xs text-muted" data-testid="auto-organize-scope">{{ scopeLabel }}</p>
           </div>
@@ -224,7 +239,7 @@ async function runApply(): Promise<void> {
         </div>
 
         <div class="flex-1 space-y-4 overflow-y-auto p-5">
-          <p class="text-xs text-muted">
+          <p class="lm-t-sm text-muted">
             {{
               t(
                 'webui.library.autoOrganize.explainer',
@@ -264,7 +279,7 @@ async function runApply(): Promise<void> {
           >
             <div class="rounded-lg bg-surface-2 px-3 py-2 text-xs font-medium text-ink" data-testid="auto-organize-summary">
               <div>{{ summaryText }}</div>
-              <div v-if="preview.message" class="mt-0.5 text-[11px] font-normal text-muted">{{ preview.message }}</div>
+              <div v-if="preview.message" class="mt-0.5 lm-t-xs font-normal text-muted">{{ preview.message }}</div>
             </div>
 
             <p
@@ -287,10 +302,13 @@ async function runApply(): Promise<void> {
                   class="px-3 py-2"
                 >
                   <div class="font-medium text-xs">{{ m.model }}</div>
-                  <div class="font-mono text-[11px] text-muted break-all">{{ m.from }} → {{ m.to }}</div>
+                  <div class="flex flex-col gap-0.5 break-words font-mono lm-t-xs leading-relaxed text-muted">
+                    <div>{{ m.from }}</div>
+                    <div>{{ m.to }}</div>
+                  </div>
                 </li>
               </ul>
-              <p v-if="moves.length > 200" class="text-[11px] text-muted">
+              <p v-if="moves.length > 200" class="lm-t-xs text-muted">
                 {{ t('webui.library.autoOrganize.truncated', { total: moves.length }, 'Showing first 200 of {total} moves') }}
               </p>
             </template>
@@ -298,7 +316,7 @@ async function runApply(): Promise<void> {
 
           <div
             v-if="confirmingApply"
-            class="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-ink"
+            class="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 lm-t-base text-ink"
             data-testid="auto-organize-confirm-banner"
           >
             <p>
@@ -313,7 +331,7 @@ async function runApply(): Promise<void> {
             <div class="mt-2 flex justify-end">
               <button
                 type="button"
-                class="rounded-md px-2 py-1 text-xs text-muted hover:bg-hover hover:text-ink"
+                class="rounded-md px-2.5 py-1.5 lm-t-xs text-muted hover:bg-hover hover:text-ink"
                 :disabled="running"
                 data-testid="auto-organize-confirm-cancel"
                 @click="confirmingApply = false"
@@ -327,7 +345,7 @@ async function runApply(): Promise<void> {
         <div class="flex items-center justify-between gap-2 border-t border-line p-4">
           <button
             type="button"
-            class="rounded-lg border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
+            class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
             :disabled="running"
             data-testid="auto-organize-cancel"
             @click="closeDialog"
@@ -338,7 +356,7 @@ async function runApply(): Promise<void> {
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="rounded-lg border border-line-strong px-3 py-1.5 text-xs font-medium text-ink hover:bg-hover disabled:opacity-45"
+              class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink hover:bg-hover disabled:opacity-45"
               :disabled="running"
               data-testid="auto-organize-preview"
               @click="runPreview"
@@ -353,7 +371,7 @@ async function runApply(): Promise<void> {
             <button
               v-if="!confirmingApply"
               type="button"
-              class="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-45"
+              class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-45"
               :disabled="running || !preview || moves.length === 0"
               data-testid="auto-organize-apply"
               @click="confirmingApply = true"
@@ -364,7 +382,7 @@ async function runApply(): Promise<void> {
             <button
               v-else
               type="button"
-              class="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-45"
+              class="h-9 rounded-lg bg-danger px-3.5 lm-t-sm font-semibold text-white hover:opacity-90 disabled:opacity-45"
               :disabled="running"
               data-testid="auto-organize-confirm-apply"
               @click="runApply"

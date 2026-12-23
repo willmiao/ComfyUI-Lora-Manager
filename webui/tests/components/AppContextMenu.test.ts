@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { Copy, Trash2 } from '@lucide/vue'
@@ -271,6 +271,60 @@ describe('AppContextMenu', () => {
     await settle()
     expect(exists('context-menu')).toBe(false)
     expect(document.activeElement).toBe(trigger)
+    trigger.remove()
+  })
+
+  it('restores focus without :focus-visible after Esc when opener was mouse-focused, and with it when keyboard-focused', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const focusSpy = vi.spyOn(trigger, 'focus')
+    const matchesSpy = vi.spyOn(trigger, 'matches').mockImplementation((selector) => {
+      return selector === ':focus-visible' ? false : HTMLElement.prototype.matches.call(trigger, selector)
+    })
+
+    const wrapper = mountMenu({ open: false })
+    await settle()
+    await wrapper.setProps({ open: true })
+    await settle()
+    press(window, 'Escape')
+    await wrapper.setProps({ open: false })
+    await settle()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false })
+
+    focusSpy.mockClear()
+    matchesSpy.mockImplementation((selector) => selector === ':focus-visible')
+    trigger.focus()
+    await wrapper.setProps({ open: true })
+    await settle()
+    focusSpy.mockClear()
+    press(window, 'Escape')
+    await wrapper.setProps({ open: false })
+    await settle()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: true })
+
+    matchesSpy.mockRestore()
+    focusSpy.mockRestore()
+    trigger.remove()
+  })
+
+  it('passes captured focusVisible state when unmounted while open', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    const focusSpy = vi.spyOn(trigger, 'focus')
+    const matchesSpy = vi.spyOn(trigger, 'matches').mockImplementation(() => false)
+
+    const wrapper = mountMenu({ open: false })
+    await settle()
+    await wrapper.setProps({ open: true })
+    await settle()
+    focusSpy.mockClear()
+    wrapper.unmount()
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false })
+
+    matchesSpy.mockRestore()
+    focusSpy.mockRestore()
     trigger.remove()
   })
   it('keeps hover-opened submenu open when pointer then clicks parent (regression)', async () => {

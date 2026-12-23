@@ -47,11 +47,12 @@ const urlInputEl = ref<HTMLInputElement | null>(null)
 const urlDraft = ref('')
 const errorMsg = ref('')
 let previousFocus: HTMLElement | null = null
+let previousFocusVisible = false
 
 const titleText = computed(() =>
   props.mode === 'civitai'
     ? t('webui.detail.linkCivitaiTitle', {}, 'Link to CivitAI / CivArchive')
-    : t('webui.detail.linkSourceTitle', {}, 'Link to Model Source'),
+    : t('loras.contextMenu.linkModelSource', {}, 'Link to Model Source'),
 )
 
 const placeholderText = computed(() =>
@@ -89,8 +90,10 @@ function onOverlayClick(): void {
 
 function restoreFocus(): void {
   const target = previousFocus
+  const visible = previousFocusVisible
   previousFocus = null
-  if (target && target.isConnected) target.focus({ preventScroll: true })
+  previousFocusVisible = false
+  if (target && target.isConnected) target.focus({ preventScroll: true, focusVisible: visible })
 }
 
 function trapFocus(event: KeyboardEvent): void {
@@ -138,6 +141,7 @@ watch(
     if (isOpen) {
       if (!wasOpen && typeof document !== 'undefined') {
         previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        previousFocusVisible = Boolean(previousFocus?.matches(':focus-visible'))
       }
       urlDraft.value = ''
       errorMsg.value = ''
@@ -185,7 +189,7 @@ onBeforeUnmount(() => {
             <p class="font-mono lm-t-micro uppercase tracking-[0.12em] text-accent">
               {{ mode === 'civitai' ? 'CIVITAI / CIVARCHIVE' : 'MODEL SOURCE' }}
             </p>
-            <h2 id="link-source-dialog-title" class="mt-1 text-base font-semibold text-ink">
+            <h2 id="link-source-dialog-title" class="mt-1 lm-t-h2 font-semibold text-ink">
               {{ titleText }}
             </h2>
             <p v-if="modelName" class="mt-0.5 truncate lm-t-meta text-subtle">{{ modelName }}</p>
@@ -206,7 +210,7 @@ onBeforeUnmount(() => {
           <div
             v-if="mode === 'civitai'"
             data-testid="link-relink-warning"
-            class="flex items-start gap-2.5 rounded-[10px] border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 lm-t-xs leading-relaxed text-amber-200"
+            class="flex items-start gap-2.5 rounded-[10px] border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 lm-t-sm leading-relaxed text-amber-200"
           >
             <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden="true" />
             <span>
@@ -266,7 +270,7 @@ onBeforeUnmount(() => {
             type="button"
             data-testid="link-source-cancel"
             :disabled="busy"
-            class="rounded-lg border border-line-strong px-3.5 py-2 lm-t-xs font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             @click="requestClose"
           >
             {{ t('webui.common.cancel', {}, 'Cancel') }}
@@ -275,7 +279,7 @@ onBeforeUnmount(() => {
             type="button"
             data-testid="link-source-submit"
             :disabled="busy || !urlDraft.trim()"
-            class="rounded-lg bg-accent px-4 py-2 lm-t-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             @click="onSubmit"
           >
             {{ submitText }}

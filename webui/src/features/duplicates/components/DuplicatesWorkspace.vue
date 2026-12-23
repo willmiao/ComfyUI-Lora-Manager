@@ -257,7 +257,7 @@ async function onConfirmDelete(): Promise<void> {
     if (batchIds.length > 0) {
       toast.info(stagedMessage, {
         duration: 20000,
-        actionLabel: t('webui.bulk.undo', {}, 'Undo'),
+        actionLabel: t('toast.undo.action', {}, 'Undo'),
         onAction: async () => {
           try {
             for (const id of batchIds) await undoDeleteBatch(id)
@@ -346,7 +346,7 @@ onBeforeUnmount(() => {
             class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
             @click="loadGroups()"
           >
-            {{ loading ? t('webui.duplicates.refreshing', {}, 'Refreshing…') : t('webui.duplicates.refresh', {}, 'Refresh') }}
+            {{ loading ? t('webui.duplicates.refreshing', {}, 'Refreshing…') : t('common.actions.refresh', {}, 'Refresh') }}
           </button>
           <button
             type="button"
@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
         class="inline-flex h-8 items-center rounded-lg border border-danger/30 bg-surface px-3 text-xs font-medium text-ink hover:bg-hover"
         @click="loadGroups()"
       >
-        {{ t('webui.duplicates.retry', {}, 'Retry') }}
+        {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
       </button>
     </div>
 
@@ -477,7 +477,7 @@ onBeforeUnmount(() => {
               class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-[11px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               @click="toggleIgnore(group.hash)"
             >
-              {{ ignoredHashes.includes(group.hash) ? t('webui.duplicates.unignore', {}, 'Unignore') : t('webui.duplicates.ignoreGroup', {}, 'Ignore group') }}
+              {{ ignoredHashes.includes(group.hash) ? t('modals.model.versions.actions.unignore', {}, 'Unignore') : t('webui.duplicates.ignoreGroup', {}, 'Ignore group') }}
             </button>
           </div>
         </div>
@@ -590,11 +590,11 @@ onBeforeUnmount(() => {
           class="flex max-h-[85vh] w-[640px] max-w-full flex-col rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
           data-testid="dup-confirm-dialog"
         >
-          <h3 class="text-base font-semibold text-ink">{{ t('webui.duplicates.confirmTitle', {}, 'Confirm duplicate cleanup') }}</h3>
-          <p class="mt-1.5 text-xs text-ink-soft">
+          <h3 class="lm-t-h2 font-semibold text-ink">{{ t('webui.duplicates.confirmTitle', {}, 'Confirm duplicate cleanup') }}</h3>
+          <p class="mt-1.5 lm-t-base text-ink-soft">
             {{ t('webui.duplicates.confirmSubtitle', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }, '{count} files will be staged for deletion ({bytes}). They stay recoverable via Undo for 20 seconds.') }}
           </p>
-          <p class="mt-2 rounded-lg border border-accent-border bg-accent-soft px-3 py-2 text-[11px] text-ink-soft">
+          <p class="mt-2 rounded-lg border border-accent-border bg-accent-soft px-3 py-2 lm-t-xs text-ink-soft">
             {{ t('webui.duplicates.confirmSafetyNote', {}, 'One file stays kept in every marked group; ignored groups and unmarked copies are left untouched.') }}
           </p>
 
@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
               v-for="p in cleanupSummary.markedPaths"
               :key="p"
               data-testid="dup-confirm-item"
-              class="px-3 py-2 font-mono text-[11px] break-all text-ink-soft"
+              class="break-words px-3 py-2 font-mono lm-t-xs leading-relaxed text-ink-soft"
             >{{ p }}</li>
           </ul>
 
@@ -614,16 +614,16 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dup-confirm-cancel"
               :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3.5 text-xs font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
+              class="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3.5 lm-t-sm font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
               @click="closeConfirm()"
             >
-              {{ t('webui.duplicates.cancel', {}, 'Cancel') }}
+              {{ t('common.actions.cancel', {}, 'Cancel') }}
             </button>
             <button
               type="button"
               data-testid="dup-confirm-accept"
               :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg bg-danger px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+              class="inline-flex h-9 items-center rounded-lg bg-danger px-3.5 lm-t-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
               @click="onConfirmDelete()"
             >
               {{ cleanupBusy ? t('webui.duplicates.movingToDelete', {}, 'Moving to staged delete…') : t('webui.duplicates.confirmDelete', {}, 'Delete marked duplicates') }}

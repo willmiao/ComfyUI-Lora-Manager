@@ -120,6 +120,54 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-scope').textContent?.trim()).toBe('1 selected model(s)')
   })
 
+  it('closes once on Escape with defaultPrevented and without emitting applied, and ignores when closed or busy', async () => {
+    const wrapper = mountDialog()
+    await settle()
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    window.dispatchEvent(escape)
+    await settle()
+    expect(escape.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('applied')).toBeUndefined()
+
+    await wrapper.setProps({ open: false })
+    await settle()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('does not close on Escape while a preview run is busy', async () => {
+    let resolvePreview!: (value: AutoOrganizeResultDto) => void
+    mockAutoOrganize.mockImplementationOnce(
+      () =>
+        new Promise<AutoOrganizeResultDto>((resolve) => {
+          resolvePreview = resolve
+        }),
+    )
+    const wrapper = mountDialog()
+    await settle()
+
+    clickTestId('auto-organize-preview')
+    await settle()
+    expect(q<HTMLButtonElement>('auto-organize-cancel').disabled).toBe(true)
+
+    const busyEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    window.dispatchEvent(busyEscape)
+    await settle()
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.emitted('applied')).toBeUndefined()
+
+    resolvePreview(samplePreview())
+    await settle()
+    expect(q<HTMLButtonElement>('auto-organize-cancel').disabled).toBe(false)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   it('runs dry-run preview and shows summary and planned move rows; apply enabled only with moves', async () => {
     mockAutoOrganize.mockResolvedValueOnce(samplePreview())
     const wrapper = mountDialog({ filePaths: ['/a.safetensors'] })

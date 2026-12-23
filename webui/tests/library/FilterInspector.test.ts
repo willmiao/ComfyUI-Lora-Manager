@@ -413,9 +413,17 @@ describe('FilterInspector', () => {
     const modal = document.createElement('div')
     modal.setAttribute('role', 'dialog')
     modal.setAttribute('aria-modal', 'true')
+    // Simulate a laid-out, visible modal (jsdom returns empty rects by default).
+    modal.getClientRects = () => [new DOMRect(0, 0, 100, 100)] as unknown as DOMRectList
     document.body.appendChild(modal)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     expect(closeSpy).toHaveBeenCalledTimes(3)
+
+    // A hidden modal (no client rects) must not permanently block Escape.
+    modal.getClientRects = () => [] as unknown as DOMRectList
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(closeSpy).toHaveBeenCalledTimes(4)
+    modal.getClientRects = () => [new DOMRect(0, 0, 100, 100)] as unknown as DOMRectList
     modal.remove()
 
     // Open preset input: Escape closes only the inline input row first.
@@ -425,6 +433,89 @@ describe('FilterInspector', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     await settle()
     expect(document.querySelector('[data-testid="filter-preset-name-input"]')).toBeNull()
-    expect(closeSpy).toHaveBeenCalledTimes(3)
+    expect(closeSpy).toHaveBeenCalledTimes(4)
+  })
+
+  it('Escape prevents default and stops window bubble listeners from also handling the same event', async () => {
+    await mountInspector()
+    const bubbleSpy = vi.fn()
+    window.addEventListener('keydown', bubbleSpy)
+    try {
+      // Preset input branch consumes Escape before any outer window listener.
+      await click(findByData('filter-tag-chip', 'tag', 'anime'))
+      await click(byTestId('filter-preset-save-open'))
+      const presetEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      window.dispatchEvent(presetEsc)
+      await settle()
+      expect(presetEsc.defaultPrevented).toBe(true)
+      expect(bubbleSpy).not.toHaveBeenCalled()
+      expect(closeSpy).not.toHaveBeenCalled()
+      expect(document.querySelector('[data-testid="filter-preset-name-input"]')).toBeNull()
+
+      // Closing the panel itself also consumes Escape once.
+      const panelEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      window.dispatchEvent(panelEsc)
+      expect(panelEsc.defaultPrevented).toBe(true)
+      expect(bubbleSpy).not.toHaveBeenCalled()
+      expect(closeSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', bubbleSpy)
+    }
+  })
+
+  it('renders labels from translated header.filter.* and common.actions.* keys', async () => {
+    setI18nMessagesForTests('zh-CN', {
+      header: {
+        filter: {
+          title: '筛选模型-ZH',
+          modelTags: '标签-ZH',
+          baseModel: '基础模型-ZH',
+          baseModelSearchPlaceholder: '搜索基础模型-ZH',
+          tagSearchPlaceholder: '搜索标签-ZH',
+          any: '任一-ZH',
+          all: '全部-ZH',
+          modelTypes: '模型类型-ZH',
+          autoTags: '自动标签-ZH',
+          license: '许可证-ZH',
+          morePermissions: '更多权限-ZH',
+          presets: '预设-ZH',
+          presetNamePlaceholder: '预设名称-ZH',
+          presetDeleteTooltip: '删除预设-ZH',
+          noCreditRequired: '无需署名-ZH',
+          allowSellingGeneratedContent: '允许销售-ZH',
+        },
+      },
+      common: {
+        actions: {
+          close: '关闭-ZH',
+          save: '保存-ZH',
+          reset: '重置-ZH',
+          done: '完成-ZH',
+        },
+      },
+    })
+    await mountInspector()
+
+    expect(document.body.querySelector('h2')?.textContent?.trim()).toBe('筛选模型-ZH')
+    expect(byTestId('filter-reset').textContent?.trim()).toBe('重置-ZH')
+    expect(byTestId('filter-inspector-close').getAttribute('aria-label')).toBe('关闭-ZH')
+    expect(byTestId('filter-done').textContent?.trim()).toBe('完成-ZH')
+    expect(byTestId('filter-presets-section').textContent).toContain('预设-ZH')
+    expect(byTestId('filter-preset-save-open').textContent?.trim()).toBe('+ Save current')
+
+    await click(findByData('filter-tag-chip', 'tag', 'anime'))
+    await click(byTestId('filter-preset-save-open'))
+    expect(byTestId<HTMLInputElement>('filter-preset-name-input').placeholder).toBe('预设名称-ZH')
+    expect(byTestId('filter-preset-save-confirm').textContent?.trim()).toBe('保存-ZH')
+
+    expect(byTestId<HTMLInputElement>('filter-base-search').placeholder).toBe('搜索基础模型-ZH')
+    expect(byTestId<HTMLInputElement>('filter-tag-search').placeholder).toBe('搜索标签-ZH')
+    expect(byTestId('filter-tag-logic-any').textContent?.trim()).toBe('任一-ZH')
+    expect(byTestId('filter-tag-logic-all').textContent?.trim()).toBe('全部-ZH')
+
+    const text = byTestId('filter-inspector').textContent || ''
+    for (const expected of ['标签-ZH', '基础模型-ZH', '模型类型-ZH', '自动标签-ZH', '许可证-ZH', '更多权限-ZH', '无需署名-ZH', '允许销售-ZH']) {
+      expect(text).toContain(expected)
+    }
   })
 })

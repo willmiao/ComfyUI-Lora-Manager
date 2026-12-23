@@ -74,8 +74,10 @@ describe('NodeSelectorPopover', () => {
     const pop = q('node-selector')
     expect(pop.className).toContain('z-[95]')
     expect(pop.className).toContain('w-[320px]')
-    expect(pop.textContent).toContain('Append LoRA')
+    expect(pop.textContent).toContain('Append')
+    expect(pop.textContent).not.toContain('Append LoRA')
     expect(pop.textContent).toContain('Select target node')
+    expect(pop.textContent).toContain('Send to All')
     expect(q('node-selector-backdrop').className).toContain('z-[94]')
 
     const items = qAll('node-selector-item')
@@ -91,11 +93,37 @@ describe('NodeSelectorPopover', () => {
     const excludes = qAll('node-selector-exclude')
     expect(excludes).toHaveLength(3)
     expect(excludes[0]!.dataset.class).toBe('LoraLoader')
-    expect(excludes[0]!.getAttribute('aria-label')).toBe('Never suggest LoraLoader')
+    expect(excludes[0]!.getAttribute('aria-label')).toBe('Never suggest this node type')
+    expect(excludes[0]!.getAttribute('title')).toBe('Never suggest this node type')
 
     await wrapper.setProps({ mode: 'replace' })
     await settle()
-    expect(q('node-selector').textContent).toContain('Replace LoRA')
+    expect(q('node-selector').textContent).toContain('Replace')
+    expect(q('node-selector').textContent).not.toContain('Replace LoRA')
+  })
+
+  it('prefers actionLabel override and resolves uiHelpers.nodeSelector messages when provided', async () => {
+    setI18nMessagesForTests('en', {
+      uiHelpers: {
+        nodeSelector: {
+          append: 'Append custom',
+          replace: 'Replace custom',
+          selectTargetNode: 'Choose node',
+          sendToAll: 'Send all nodes',
+          excludeNodeType: 'Exclude node type',
+        },
+      },
+    })
+    const wrapper = mountPopover({ actionLabel: 'Custom action' })
+    await settle()
+    expect(q('node-selector').textContent).toContain('Custom action')
+
+    await wrapper.setProps({ actionLabel: '', mode: 'replace' })
+    await settle()
+    expect(q('node-selector').textContent).toContain('Replace custom')
+    expect(q('node-selector').textContent).toContain('Choose node')
+    expect(q('node-selector').textContent).toContain('Send all nodes')
+    expect(qAll('node-selector-exclude')[0]!.getAttribute('aria-label')).toBe('Exclude node type')
   })
 
   it('emits select with single row key and closes on row click; Send to All emits all keys', async () => {

@@ -96,6 +96,7 @@ let nextRowId = 1
 let runToken = 0
 let disposed = false
 let previousFocus: HTMLElement | null = null
+let previousFocusVisible = false
 let backdropPointerAt = 0
 
 /* ---------------------------------------------------------------------------
@@ -128,7 +129,7 @@ const browseLabel = computed(() => t('webui.detail.importBrowse', {}, 'Browse fi
 const dropTitleLabel = computed(() =>
   t('webui.detail.importDropTitle', {}, 'Drop images or videos here'),
 )
-const dropOrLabel = computed(() => t('webui.detail.importDropOr', {}, 'or'))
+const dropOrLabel = computed(() => t('modals.model.showcase.or', {}, 'or'))
 const formatsLabel = computed(() =>
   t('webui.detail.importFormats', {}, 'JPG · PNG · WEBP · GIF · WEBM · MP4'),
 )
@@ -138,7 +139,7 @@ const changeSettingsLabel = computed(() =>
   t('webui.detail.importChangeSettings', {}, 'Change in Settings'),
 )
 const openSettingsLabel = computed(() =>
-  t('webui.detail.importBlockedSettings', {}, 'Open Settings'),
+  t('settings.civitaiHostBanner.openSettings', {}, 'Open Settings'),
 )
 const blockedTitle = computed(() =>
   blockedReason.value === 'model'
@@ -497,8 +498,22 @@ function focusInitial(): void {
 
 function restoreFocus(): void {
   const target = previousFocus
+  const visible = previousFocusVisible
   previousFocus = null
-  if (target && target.isConnected) target.focus({ preventScroll: true })
+  previousFocusVisible = false
+  if (!target || !target.isConnected) return
+  // Do not steal focus if the user already moved it to another control outside
+  // this dialog while closing.
+  const active = document.activeElement
+  if (
+    active &&
+    active !== document.body &&
+    active !== document.documentElement &&
+    !dialogEl.value?.contains(active)
+  ) {
+    return
+  }
+  target.focus({ preventScroll: true, focusVisible: visible })
 }
 
 function trapFocus(event: KeyboardEvent): void {
@@ -541,6 +556,7 @@ watch(
     if (isOpen) {
       if (!wasOpen) {
         previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        previousFocusVisible = Boolean(previousFocus?.matches(':focus-visible'))
         resetState()
       }
       void nextTick(() => {
@@ -603,7 +619,7 @@ onBeforeUnmount(() => {
             >
               {{ titleLabel }}
             </h2>
-            <p id="example-import-desc" class="mt-1 lm-t-meta leading-[1.55] text-subtle">
+            <p id="example-import-desc" class="mt-1 lm-t-sm leading-[1.55] text-subtle">
               {{ subtitleLabel }}
             </p>
           </div>
@@ -635,12 +651,12 @@ onBeforeUnmount(() => {
           />
           <div class="min-w-0 flex-1">
             <h3 class="lm-t-sm font-semibold text-ink-strong">{{ blockedTitle }}</h3>
-            <p class="mt-1 lm-t-meta leading-relaxed text-muted">{{ blockedBody }}</p>
+            <p class="mt-1 lm-t-sm leading-relaxed text-muted">{{ blockedBody }}</p>
             <div class="mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-testid="example-import-cancel"
-                class="inline-flex h-[32px] items-center rounded-[8px] border border-line-strong bg-transparent px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="inline-flex h-9 items-center rounded-[8px] border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 @click="requestClose"
               >
                 {{ blockedCancelLabel }}
@@ -649,7 +665,7 @@ onBeforeUnmount(() => {
                 v-if="blockedReason === 'destination'"
                 type="button"
                 data-testid="example-import-settings"
-                class="inline-flex h-[32px] items-center rounded-[8px] bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+                class="inline-flex h-9 items-center rounded-[8px] bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
                 @click="openSettings"
               >
                 {{ openSettingsLabel }}
@@ -688,7 +704,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="example-import-browse"
               :disabled="busy"
-              class="mt-1.5 inline-flex h-[30px] items-center justify-center rounded-lg border border-line-strong bg-surface px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-ink-soft"
+              class="mt-1.5 inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 lm-t-xs font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-ink-soft"
               @click="browse"
             >
               {{ browseLabel }}
@@ -816,7 +832,7 @@ onBeforeUnmount(() => {
             />
             <div class="min-w-0 flex-1">
               <p class="lm-t-meta font-medium text-ink">{{ errorSummaryHeading }}</p>
-              <ul class="mt-1 list-disc space-y-0.5 pl-4 lm-t-micro text-muted">
+              <ul class="mt-1 list-disc space-y-0.5 pl-4 lm-t-xs leading-relaxed text-muted">
                 <li
                   v-for="(message, index) in inlineErrors"
                   :key="`${index}-${message}`"
@@ -867,7 +883,7 @@ onBeforeUnmount(() => {
                 type="button"
                 data-testid="example-import-cancel"
                 :disabled="busy"
-                class="inline-flex h-[34px] items-center rounded-[9px] border border-line-strong bg-transparent px-3 lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                class="inline-flex h-9 items-center rounded-[9px] border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
                 @click="requestClose"
               >
                 {{ cancelLabel }}
@@ -877,7 +893,7 @@ onBeforeUnmount(() => {
                 data-testid="example-import-submit"
                 :disabled="!canSubmit"
                 :aria-busy="busy ? 'true' : undefined"
-                class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-accent"
+                class="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-accent"
                 @click="startImport"
               >
                 <LoaderCircle

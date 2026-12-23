@@ -80,7 +80,7 @@ describe('runBatchDownloadJobs S8 summary & toast rules', () => {
     expect(batchSummaryState.running).toBe(false)
     const toasts = useToastStore().items
     expect(toasts.map((t) => t.kind)).toEqual(['success'])
-    expect(toasts[0]?.message).toBe('All 1 download(s) completed')
+    expect(toasts[0]?.message).toBe('All 1 models downloaded successfully')
   })
 
   it('pure skip or pure cancel closes modal and shows info toast without summary dialog', async () => {
@@ -134,7 +134,7 @@ describe('runBatchDownloadJobs S8 summary & toast rules', () => {
     expect(store.hasRetryHandler(failedCard.id)).toBe(true)
     await store.retryTask(failedCard.id)
     expect(batchSummaryState.open).toBe(false)
-    expect(useToastStore().items.at(-1)).toMatchObject({ kind: 'success', message: 'All 1 download(s) completed' })
+    expect(useToastStore().items.at(-1)).toMatchObject({ kind: 'success', message: 'All 1 models downloaded successfully' })
   })
 })
 
@@ -214,7 +214,7 @@ describe('DownloadBatchSummaryDialog S8 rows, source links & copy report', () =>
     expect(text).toContain('1. Broken model — HTTP 500')
     expect(text).toContain('URL: https://civitai.com/models/77?modelVersionId=88')
     expect(text).not.toContain('Skipped model —')
-    expect(useToastStore().items.some((t) => t.kind === 'success' && t.message === 'Report copied to clipboard')).toBe(true)
+    expect(useToastStore().items.some((t) => t.kind === 'success' && t.message === 'Copied to clipboard')).toBe(true)
   })
 })
 

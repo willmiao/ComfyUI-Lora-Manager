@@ -132,6 +132,27 @@ describe('MoveModelDialog', () => {
     ])
   })
 
+  it('wraps destination preview at slash boundaries in a block-level code element', async () => {
+    const longRoot = '/data/loras/very/long/directory/path'
+    mountDialog({ roots: [longRoot], defaultRoot: longRoot })
+    await settle()
+    nodeButton('anime/style').click()
+    await settle()
+
+    const preview = q('move-target-preview')
+    expect(preview.tagName.toLowerCase()).toBe('code')
+    expect(preview.classList.contains('block')).toBe(true)
+    expect(preview.classList.contains('break-words')).toBe(true)
+    expect(preview.classList.contains('lm-t-xs')).toBe(true)
+    expect(preview.classList.contains('leading-relaxed')).toBe(true)
+    expect(preview.classList.contains('break-all')).toBe(false)
+    expect(preview.textContent?.trim()).toBe(`${longRoot}/anime/style`)
+
+    const expectedPath = `${longRoot}/anime/style`
+    const expectedBreaks = expectedPath.split('/').length - 1
+    expect(preview.querySelectorAll('wbr')).toHaveLength(expectedBreaks)
+  })
+
   it('validates new folder names and emits absolute paths without closing', async () => {
     const wrapper = mountDialog()
     await settle()

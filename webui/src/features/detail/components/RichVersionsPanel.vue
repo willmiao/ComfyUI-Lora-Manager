@@ -254,7 +254,7 @@ async function confirmDelete(): Promise<void> {
     deleteTarget.value = null
     toast.info(t('webui.detail.versions.deletedStagedAll', {}, 'Removed from library — model file and sidecars staged for 20s undo'), {
       duration: 20000,
-      actionLabel: t('common.actions.undo', {}, 'Undo'),
+      actionLabel: t('toast.undo.action', {}, 'Undo'),
       onAction: async () => {
         try {
           for (const id of batchIds) await undoDeleteBatch(id)
@@ -301,7 +301,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-filter-same-base"
             @click="filterMode = 'same-base'"
           >
-            {{ t('webui.detail.versions.sameBase', {}, 'Same base') }}
+            {{ t('modals.model.versions.filters.state.showSameBase', {}, 'Same base') }}
           </button>
           <button
             type="button"
@@ -311,7 +311,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-filter-all"
             @click="filterMode = 'all'"
           >
-            {{ t('webui.detail.versions.all', {}, 'All') }}
+            {{ t('header.filter.all', {}, 'All') }}
           </button>
         </div>
 
@@ -356,7 +356,7 @@ watch(() => batchSummaryState.summary, (s) => {
             @click="load(true)"
           >
             <RefreshCw :size="13" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
-            <span>{{ t('webui.detail.versions.refresh', {}, 'Refresh') }}</span>
+            <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
           </button>
         </div>
       </div>
@@ -377,7 +377,7 @@ watch(() => batchSummaryState.summary, (s) => {
           data-testid="rich-versions-retry"
           @click="load(false)"
         >
-          {{ t('webui.detail.versions.retry', {}, 'Retry') }}
+          {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
         </button>
       </div>
 
@@ -443,7 +443,7 @@ watch(() => batchSummaryState.summary, (s) => {
                     v-if="v.versionId === currentVersionId"
                     class="lm-badge lm-badge-current"
                   >
-                    {{ t('webui.detail.versions.current', {}, 'Current') }}
+                    {{ t('recipes.batchImport.current', {}, 'Current') }}
                   </span>
                   <span
                     v-for="b in richVersionBadges(v)"
@@ -547,7 +547,7 @@ watch(() => batchSummaryState.summary, (s) => {
                 data-testid="version-download"
                 :title="v.isInLibrary ? t('webui.detail.versions.filesPartialHint', {}, 'Some variants are already local — choose remaining files to download') : t('webui.detail.versions.filesChooseHint', {}, 'Choose file variants to download')"
                 @click="emit('open-version-wizard', v, 'files')"
-              >{{ v.fileCount }} {{ t('webui.download.filesLabel', {}, 'files') }}</button>
+              >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}, 'files') }}</button>
               <a
                 v-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'hidden' && !v.isInLibrary"
                 :href="civitaiVersionUrl(v)"
@@ -599,5 +599,4 @@ watch(() => batchSummaryState.summary, (s) => {
     />
   </div>
 </template>
-
 

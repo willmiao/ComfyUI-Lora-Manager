@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <p class="mt-2.5 lm-t-micro leading-relaxed text-subtle">
+        <p class="mt-2.5 lm-t-xs leading-relaxed text-subtle">
           {{
             t(
               'webui.quantization.manualHint',
@@ -207,31 +207,31 @@ onBeforeUnmount(() => {
         <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
           <button
             type="button"
-            class="rounded-lg px-2 py-1.5 lm-t-xs text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="h-8 rounded-lg px-3 lm-t-xs text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="quant-reset-auto"
             :disabled="busy"
             @click="onResetAuto"
           >
-            {{ t('webui.quantization.resetAuto', {}, 'Reset to Auto') }}
+            {{ t('modelCard.footer.quantResetAuto', {}, 'Reset to Auto') }}
           </button>
 
           <div class="flex items-center gap-1.5">
             <button
               type="button"
-              class="rounded-lg px-2.5 py-1.5 lm-t-xs text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
+              class="h-8 rounded-lg px-3 lm-t-xs text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
               data-testid="quant-cancel"
               @click="emit('close')"
             >
-              {{ t('webui.common.cancel', {}, 'Cancel') }}
+              {{ t('common.actions.cancel', {}, 'Cancel') }}
             </button>
             <button
               type="button"
-              class="rounded-lg bg-accent px-3 py-1.5 lm-t-xs font-semibold text-white transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
+              class="h-8 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-white transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
               data-testid="quant-save"
               :disabled="busy"
               @click="onSave"
             >
-              {{ busy ? t('webui.quantization.setting', {}, 'Setting…') : t('webui.common.save', {}, 'Save') }}
+              {{ busy ? t('webui.quantization.setting', {}, 'Setting…') : t('common.actions.save', {}, 'Save') }}
             </button>
           </div>
         </div>

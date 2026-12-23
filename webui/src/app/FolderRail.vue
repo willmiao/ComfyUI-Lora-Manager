@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   ChevronDown,
@@ -211,6 +212,13 @@ const folderInline = reactive({
   busy: false,
   error: '',
 })
+
+const folderInlinePath = computed(() =>
+  (folderInline.mode === 'rename' ? folderInline.oldRel : folderInline.parentRel) || '',
+)
+const folderInlinePathSegments = computed(() =>
+  folderInlinePath.value ? folderInlinePath.value.split('/') : [],
+)
 
 function onFolderInlineKeydown(event: KeyboardEvent): void {
   if (!folderInline.open || event.defaultPrevented) return
@@ -726,6 +734,12 @@ const statusLabel = computed(() => {
 })
 
 const formatCountLocalized = (value: number) => formatCount(value, ui.settings.language === 'en' ? 'en-US' : undefined)
+const {
+  triggerEl: detailsTriggerEl,
+  onTriggerKeydown: onDetailsTriggerKeydown,
+  onTriggerPointerdown: onDetailsTriggerPointerdown,
+  onCloseAutoFocus: onDetailsCloseAutoFocus,
+} = useTriggerFocusRestore()
 </script>
 
 <template>
@@ -748,8 +762,8 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
         <button
           type="button"
           class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="t('webui.folder.newRootFolder', {}, 'New folder')"
-          :title="t('webui.folder.newRootFolder', {}, 'New folder')"
+          :aria-label="t('sidebar.createFolder', {}, 'New folder')"
+          :title="t('sidebar.createFolder', {}, 'New folder')"
           data-testid="folder-new-root"
           @click="openNewFolderInline('')"
         >
@@ -785,7 +799,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
               @click="setViewMode('tree')"
             >
               <span class="w-3 text-accent">{{ viewMode === 'tree' ? '●' : '' }}</span>
-              {{ t('webui.sidebar.treeView', {}, 'Tree view') }}
+              {{ t('sidebar.treeView', {}, 'Tree view') }}
             </button>
             <button
               type="button"
@@ -809,7 +823,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
               @click="toggleViewRecursive"
             >
               <input type="checkbox" class="pointer-events-none size-3 accent-[var(--lm-accent)]" :checked="filters.recursive && viewMode !== 'list'" tabindex="-1" aria-hidden="true" />
-              {{ t('webui.sidebar.includeSubfolders', {}, 'Include subfolders') }}
+              {{ t('sidebar.recursiveOn', {}, 'Include subfolders') }}
             </button>
           </div>
         </div>
@@ -960,8 +974,11 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
       <PopoverRoot>
         <PopoverTrigger as-child>
           <button
+            ref="detailsTriggerEl"
             type="button"
-            class="mt-1 flex h-8 w-full items-center justify-between gap-2 rounded-md px-1 text-left text-muted transition-colors hover:bg-hover hover:text-ink"
+            @keydown="onDetailsTriggerKeydown"
+            @pointerdown="onDetailsTriggerPointerdown"
+            class="mt-1 flex h-8 w-full items-center justify-between gap-2 rounded-md px-1 text-left text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
             :aria-label="t('sidebar.libraryDetails.open', {}, 'Open library details')"
           >
             <span class="min-w-0 flex-1 truncate font-mono lm-t-micro tracking-[0.02em]">
@@ -976,7 +993,7 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           </button>
         </PopoverTrigger>
         <PopoverPortal>
-          <PopoverContent
+          <PopoverContent @close-auto-focus="onDetailsCloseAutoFocus"
             side="top"
             align="start"
             :side-offset="8"
@@ -1064,20 +1081,22 @@ const formatCountLocalized = (value: number) => formatCount(value, ui.settings.l
           class="w-[380px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
           data-testid="folder-inline-dialog"
         >
-          <h3 class="text-sm font-semibold">{{ folderInline.mode === 'rename' ? t('webui.folder.renameTitle', {}, 'Rename folder') : t('webui.folder.newTitle', {}, 'New folder') }}</h3>
-          <p v-if="folderInline.parentRel || folderInline.oldRel" class="mt-1 font-mono text-[11px] text-muted break-all">{{ folderInline.mode === 'rename' ? folderInline.oldRel : folderInline.parentRel }}</p>
+          <h3 class="lm-t-h2 font-semibold">{{ folderInline.mode === 'rename' ? t('sidebar.renameFolder', {}, 'Rename folder') : t('sidebar.createFolder', {}, 'New folder') }}</h3>
+          <p v-if="folderInlinePath" class="mt-1 break-words font-mono lm-t-xs leading-relaxed text-muted" :title="folderInlinePath">
+            <template v-for="(segment, index) in folderInlinePathSegments" :key="index"><span v-if="index > 0">/<wbr></span>{{ segment }}</template>
+          </p>
           <input
             v-model="folderInline.value"
             type="text"
-            class="mt-3 h-9 w-full rounded-lg border border-line-strong bg-ground px-2.5 text-xs text-ink outline-none focus:border-accent"
+            class="mt-3 h-9 w-full rounded-lg border border-line-strong bg-ground px-2.5 lm-t-sm text-ink outline-none focus:border-accent"
             data-testid="folder-inline-input"
-            :placeholder="t('webui.folder.namePlaceholder', {}, 'Folder name')"
+            :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
             @keydown.enter.prevent="submitFolderInline"
           />
           <p v-if="folderInline.error" class="mt-2 text-xs text-danger" data-testid="folder-inline-error">{{ folderInline.error }}</p>
           <div class="mt-4 flex justify-end gap-2">
-            <button type="button" class="h-8 rounded-lg border border-line px-3 text-xs text-ink-soft hover:bg-hover" :disabled="folderInline.busy" data-testid="folder-inline-cancel" @click="folderInline.open = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
-            <button type="button" class="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50" :disabled="folderInline.busy" data-testid="folder-inline-confirm" @click="submitFolderInline">{{ folderInline.busy ? 'Working…' : (folderInline.mode === 'rename' ? t('common.save', {}, 'Save') : t('webui.folder.createBtn', {}, 'Create')) }}</button>
+            <button type="button" class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover" :disabled="folderInline.busy" data-testid="folder-inline-cancel" @click="folderInline.open = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
+            <button type="button" class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50" :disabled="folderInline.busy" data-testid="folder-inline-confirm" @click="submitFolderInline">{{ folderInline.busy ? 'Working…' : (folderInline.mode === 'rename' ? t('common.actions.save', {}, 'Save') : t('settings.directoryPicker.create', {}, 'Create')) }}</button>
           </div>
         </div>
       </div>

@@ -70,8 +70,12 @@ const RATING_OPTIONS = [
 ] as const
 
 const inputClass =
-  'w-full rounded-[8px] border border-line-strong bg-ground px-3 py-2 lm-t-xs text-ink placeholder:text-subtle/70 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50'
-const labelClass = 'flex items-center text-[11px] font-medium text-ink-soft'
+  'w-full rounded-[8px] border border-line-strong bg-ground px-3 py-2 lm-t-sm text-ink placeholder:text-subtle/70 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50'
+const labelClass = 'flex items-center lm-t-xs font-medium text-ink-soft'
+
+// Non-modal menus / popovers that sit above the drawer and handle their own Escape.
+const NON_MODAL_OVERLAY_SELECTOR =
+  '[data-testid="example-actions-menu"], [data-testid="detail-more-menu"], [role="menu"], [data-reka-popper-content-wrapper], [data-radix-popper-content-wrapper]'
 
 function cloneState(state: MetadataEditorState): MetadataEditorState {
   return {
@@ -239,6 +243,7 @@ function onClose(): void {
 function onWindowKeydown(event: KeyboardEvent): void {
   if (!props.open || event.key !== 'Escape' || event.defaultPrevented) return
   if (document.querySelector('[role="dialog"][aria-modal="true"]:not(.lm-detail-dialog), [role="alertdialog"]')) return
+  if (document.querySelector(NON_MODAL_OVERLAY_SELECTOR)) return
   event.preventDefault()
   event.stopImmediatePropagation()
   if (renameOpen.value) {
@@ -274,7 +279,7 @@ onBeforeUnmount(() => {
           <p class="font-mono lm-t-micro uppercase tracking-[0.12em] text-accent">
             {{ t('webui.detail.editMetadataKicker', {}, 'EDIT METADATA · SAVE-METADATA') }}
           </p>
-          <h2 class="mt-1 text-base font-semibold text-ink">
+          <h2 class="mt-1 lm-t-h2 font-semibold text-ink">
             {{ t('webui.detail.editMetadataTitle', {}, 'Edit model metadata') }}
           </h2>
           <p class="mt-0.5 lm-t-meta text-subtle">
@@ -334,7 +339,7 @@ onBeforeUnmount(() => {
           <p
             v-if="errors.modelName"
             data-testid="meta-error-model-name"
-            class="mt-1 lm-t-meta text-red-300"
+            class="mt-1 lm-t-xs text-red-300"
           >
             {{ errors.modelName }}
           </p>
@@ -416,11 +421,11 @@ onBeforeUnmount(() => {
             <p
               v-if="renameError"
               data-testid="meta-rename-error"
-              class="lm-t-meta text-red-300"
+              class="lm-t-xs text-red-300"
             >
               {{ renameError }}
             </p>
-            <p class="lm-t-meta leading-relaxed text-subtle">
+            <p class="lm-t-xs leading-relaxed text-subtle">
               {{
                 t(
                   'webui.detail.renameHint',
@@ -433,16 +438,16 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 data-testid="meta-rename-cancel"
-                class="rounded-md border border-line-strong px-2.5 py-1.5 lm-t-meta font-medium text-ink-soft hover:bg-hover hover:text-ink"
+                class="h-8 rounded-md border border-line-strong px-2.5 lm-t-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
                 @click="cancelRename"
               >
-                {{ t('webui.common.cancel', {}, 'Cancel') }}
+                {{ t('common.actions.cancel', {}, 'Cancel') }}
               </button>
               <button
                 type="button"
                 data-testid="meta-rename-confirm"
                 :disabled="renameBusy || validateFileStem(renameDraft).length > 0 || busy"
-                class="rounded-md bg-accent px-3 py-1.5 lm-t-meta font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                class="h-8 rounded-md bg-accent px-2.5 lm-t-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                 @click="confirmRename"
               >
                 {{ renameBusy ? t('webui.detail.renameBusy', {}, 'Renaming…') : t('webui.detail.renameConfirm', {}, 'Confirm rename') }}
@@ -454,7 +459,7 @@ onBeforeUnmount(() => {
 
       <!-- TRIGGER WORDS -->
       <section class="space-y-2.5 rounded-xl border border-line bg-surface-2/30 p-3.5">
-        <h3 :class="labelClass" class="font-mono lm-t-micro uppercase tracking-[0.12em] text-subtle">
+        <h3 class="font-mono lm-t-micro uppercase tracking-[0.12em] text-subtle">
           {{ t('webui.detail.editMetadataTriggers', {}, 'TRIGGER WORDS') }}
           <span
             v-if="isFieldDirty('triggerWords')"
@@ -523,7 +528,7 @@ onBeforeUnmount(() => {
             @click="addTriggerWord"
           >
             <Plus class="size-3.5" aria-hidden="true" />
-            {{ t('webui.common.add', {}, 'Add') }}
+            {{ t('common.actions.add', {}, 'Add') }}
           </button>
         </div>
       </section>
@@ -604,13 +609,13 @@ onBeforeUnmount(() => {
             />
           </div>
         </div>
-        <p v-if="errors.usageNumbers" data-testid="meta-usage-error" class="lm-t-meta text-red-300">
+        <p v-if="errors.usageNumbers" data-testid="meta-usage-error" class="lm-t-xs text-red-300">
           {{ errors.usageNumbers }}
         </p>
-        <p v-if="errors.usageRange" data-testid="meta-usage-error" class="lm-t-meta text-red-300">
+        <p v-if="errors.usageRange" data-testid="meta-usage-error" class="lm-t-xs text-red-300">
           {{ errors.usageRange }}
         </p>
-        <p class="lm-t-meta text-subtle">
+        <p class="lm-t-xs text-subtle">
           {{ t('webui.detail.usageSavedNote', {}, 'Saved as usage_tips JSON (empty fields omitted)') }}
         </p>
       </section>
@@ -665,10 +670,10 @@ onBeforeUnmount(() => {
               @click="addTag"
             >
               <Plus class="size-3.5" aria-hidden="true" />
-              {{ t('webui.common.add', {}, 'Add') }}
+              {{ t('common.actions.add', {}, 'Add') }}
             </button>
           </div>
-          <p class="mt-1 lm-t-meta text-subtle">
+          <p class="mt-1 lm-t-xs text-subtle">
             {{ t('webui.detail.tagNormalizeHint', {}, 'Lowercase & deduplicated on save') }}
           </p>
         </div>
@@ -689,7 +694,7 @@ onBeforeUnmount(() => {
             data-testid="meta-notes-input"
             :class="[inputClass, 'mt-1.5 resize-y']"
           />
-          <p class="mt-1 lm-t-meta text-subtle">
+          <p class="mt-1 lm-t-xs text-subtle">
             {{ t('webui.detail.notesSaveHint', {}, 'Notes are saved together with the main Save button.') }}
           </p>
         </div>
@@ -718,7 +723,7 @@ onBeforeUnmount(() => {
             placeholder="@username"
             :class="[inputClass, 'mt-1.5']"
           />
-          <p class="mt-1 lm-t-meta text-subtle">
+          <p class="mt-1 lm-t-xs text-subtle">
             {{ t('webui.detail.creatorClearHint', {}, 'Clear and Save removes creator') }}
           </p>
         </div>
@@ -729,7 +734,7 @@ onBeforeUnmount(() => {
               <p class="lm-t-xs font-medium text-ink-soft">
                 {{ t('webui.detail.civitaiSourceLabel', {}, 'CivitAI source') }}
               </p>
-              <p class="lm-t-meta text-subtle">CivitAI page</p>
+              <p class="lm-t-xs text-subtle">{{ t('modals.model.actions.viewOnCivitai', {}, 'View on CivitAI') }}</p>
             </div>
             <button
               type="button"
@@ -774,7 +779,7 @@ onBeforeUnmount(() => {
             placeholder="Auto / FP8"
             :class="[inputClass, 'mt-1.5']"
           />
-          <p class="mt-1 lm-t-meta text-subtle">
+          <p class="mt-1 lm-t-xs text-subtle">
             {{ t('webui.detail.quantResetHint', {}, 'Empty + Save resets to Auto') }}
           </p>
         </div>
@@ -821,19 +826,19 @@ onBeforeUnmount(() => {
           type="button"
           data-testid="meta-drawer-cancel"
           :disabled="busy"
-          class="rounded-lg border border-line-strong px-3.5 py-2 lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
           @click="onClose"
         >
-          {{ t('webui.common.cancel', {}, 'Cancel') }}
+          {{ t('common.actions.cancel', {}, 'Cancel') }}
         </button>
         <button
           type="button"
           data-testid="meta-drawer-save"
           :disabled="!canSave"
-          class="rounded-lg bg-accent px-4 py-2 lm-t-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           @click="onSave"
         >
-          {{ busy ? t('webui.detail.savingLabel', {}, 'Saving…') : t('webui.detail.saveChanges', {}, 'Save changes') }}
+          {{ busy ? t('webui.detail.savingLabel', {}, 'Saving…') : t('modals.bulkAddTags.saveChanges', {}, 'Save changes') }}
         </button>
       </div>
     </div>

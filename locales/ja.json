@@ -22,7 +22,10 @@
             "menu": "メニュー",
             "remove": "削除",
             "change": "変更",
-            "retry": "[TODO: Translate] Retry"
+            "retry": "[TODO: Translate] Retry",
+            "previous": "[TODO: Translate] Previous",
+            "reset": "[TODO: Translate] Reset",
+            "done": "[TODO: Translate] Done"
         },
         "status": {
             "loading": "読み込み中...",
@@ -323,7 +326,8 @@
             "availabilityMissing": "不足 LoRA あり",
             "availabilityDeleted": "削除済み LoRA あり",
             "workflow": "ワークフロー",
-            "hasWorkflow": "ワークフローあり"
+            "hasWorkflow": "ワークフローあり",
+            "saveCurrentPreset": "[TODO: Translate] + Save current"
         },
         "theme": {
             "toggle": "テーマの切り替え",
@@ -346,7 +350,8 @@
         "actions": {
             "checkUpdates": "更新確認",
             "notifications": "通知",
-            "support": "サポート"
+            "support": "サポート",
+            "tasks": "[TODO: Translate] Tasks and downloads"
         }
     },
     "settings": {
@@ -3354,7 +3359,9 @@
             "deleted": "プリセット \"{name}\" が削除されました",
             "applied": "プリセット \"{name}\" が適用されました",
             "overwritten": "プリセット「{name}」を上書きしました",
-            "restored": "デフォルトのプリセットを復元しました"
+            "restored": "デフォルトのプリセットを復元しました",
+            "saveFailed": "[TODO: Translate] Could not save preset",
+            "deleteFailed": "[TODO: Translate] Could not delete preset"
         },
         "error": {
             "presetNameEmpty": "プリセット名を入力してください",
@@ -4205,7 +4212,12 @@
             "statTotalScanned": "[TODO: Translate] Total scanned",
             "statDuration": "[TODO: Translate] Duration",
             "noFailures": "[TODO: Translate] No failures recorded.",
-            "copyReport": "[TODO: Translate] Copy report"
+            "copyReport": "[TODO: Translate] Copy report",
+            "failuresInReport": "[TODO: Translate] {count} item(s) failed — details in report",
+            "allUpdated": "[TODO: Translate] {count} item(s) updated",
+            "reportSubtitle": "[TODO: Translate] {succeeded} updated, {failed} failed, {skipped} skipped — {total} scanned",
+            "offlineHint": "[TODO: Translate] {offline} offline skipped, {remaining} not processed",
+            "allSucceeded": "[TODO: Translate] All {count} items updated successfully"
         },
         "examples": {
             "forceStarted": "[TODO: Translate] Forced example images sync started — progress in Tasks",
@@ -4272,7 +4284,10 @@
                 "creatingFolder": "[TODO: Translate] Creating…",
                 "matchedRuleLabel": "[TODO: Translate] Matched rule",
                 "resolvingRouting": "[TODO: Translate] Checking route…",
-                "filesTotalSuffix": "[TODO: Translate] file(s) in sequential queue"
+                "filesTotalSuffix": "[TODO: Translate] file(s) in sequential queue",
+                "downloadNFiles": "[TODO: Translate] Download {count} files",
+                "omittedFilesNote": "[TODO: Translate] {count} non-weight file(s) (e.g. VAE / training data) omitted from weight selection",
+                "defaultRulesNote": "[TODO: Translate] (default rules)"
             },
             "summary": {
                 "statusCancelled": "[TODO: Translate] Cancelled",
@@ -4297,7 +4312,10 @@
             "customFolderHint": "[TODO: Translate] Open download wizard to pick destination folder",
             "toFolder": "[TODO: Translate] To folder…",
             "filesLabel": "[TODO: Translate] files",
-            "openWizard": "[TODO: Translate] Download models…"
+            "openWizard": "[TODO: Translate] Download models…",
+            "batchAlreadyRunning": "[TODO: Translate] A download batch is already running — retry once it finishes.",
+            "batchStoppedSummary": "[TODO: Translate] Download stopped: {succeeded} completed, {cancelled} cancelled",
+            "batchFinishedSkippedSummary": "[TODO: Translate] Downloads finished: {succeeded} downloaded, {skipped} skipped"
         },
         "excluded": {
             "restore": "[TODO: Translate] Restore to library",
@@ -4316,7 +4334,8 @@
             "checkAll": "[TODO: Translate] Check updates for all",
             "confirmTitle": "[TODO: Translate] Check updates for all models?",
             "confirmBody": "[TODO: Translate] Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
-            "confirmAccept": "[TODO: Translate] Check updates"
+            "confirmAccept": "[TODO: Translate] Check updates",
+            "checkDone": "[TODO: Translate] {count} update(s) available"
         },
         "autoOrganize": {
             "title": "[TODO: Translate] Auto-organize…"
@@ -4329,7 +4348,9 @@
             "newTitle": "[TODO: Translate] New folder",
             "namePlaceholder": "[TODO: Translate] Folder name",
             "createBtn": "[TODO: Translate] Create",
-            "dropToMoveHint": "[TODO: Translate] Move {count} model(s) — drop on a folder"
+            "dropToMoveHint": "[TODO: Translate] Move {count} model(s) — drop on a folder",
+            "scanned": "[TODO: Translate] Scanned folder: {name}",
+            "updatesChecked": "[TODO: Translate] Checked updates in folder: {count} update(s)"
         },
         "duplicates": {
             "loadFailed": "[TODO: Translate] Could not load duplicates",
@@ -4389,7 +4410,9 @@
             "none": "[TODO: Translate] No orphaned example image folders to clean",
             "error": "[TODO: Translate] Could not clean example image folders",
             "busy": "[TODO: Translate] Cleaning example folders…",
-            "menuItem": "[TODO: Translate] Clean up example folders"
+            "menuItem": "[TODO: Translate] Clean up example folders",
+            "done": "[TODO: Translate] Cleaned {count} orphaned example image folder(s)",
+            "partial": "[TODO: Translate] Partial cleanup — {count} folder(s) could not be moved"
         },
         "move": {
             "folderCreated": "[TODO: Translate] Folder created"

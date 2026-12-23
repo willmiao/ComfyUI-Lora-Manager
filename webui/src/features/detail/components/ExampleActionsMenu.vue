@@ -68,6 +68,7 @@ const fromActions = ref(props.initialView === 'actions')
 const measuredHeight = ref(0)
 
 let returnFocus: HTMLElement | null = null
+let returnFocusVisible = false
 let backdropDismissed = false
 
 const exampleKey = computed(() => props.example?.key ?? '')
@@ -216,18 +217,21 @@ watch(
     if (open && (!wasOpen || previousKey !== key)) {
       if (!wasOpen) {
         returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       }
       focusInitial()
     } else if (!open && wasOpen) {
       const target = returnFocus
+      const visible = returnFocusVisible
       returnFocus = null
+      returnFocusVisible = false
       void nextTick(() => {
         if (!target?.isConnected) return
         // If another control (for example the delete confirmation) already
         // claimed focus while closing, leave it there.
         const active = document.activeElement
         if (active && active !== document.body && active !== document.documentElement) return
-        target.focus({ preventScroll: true })
+        target.focus({ preventScroll: true, focusVisible: visible })
       })
     }
   },
@@ -468,7 +472,7 @@ onBeforeUnmount(() => {
               v-if="fromActions"
               type="button"
               class="grid size-6 shrink-0 place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
-              :aria-label="t('webui.detail.back', {}, 'Back')"
+              :aria-label="t('common.actions.back', {}, 'Back')"
               data-testid="example-menu-back"
               @click="onBack"
             >
