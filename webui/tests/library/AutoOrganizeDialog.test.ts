@@ -146,7 +146,7 @@ describe('AutoOrganizeDialog', () => {
 
     expect(q('auto-organize-dialog').getAttribute('role')).toBe('dialog')
     expect(q('auto-organize-dialog').classList.contains('w-[min(920px,calc(100vw-32px))]')).toBe(true)
-    expect(q('auto-organize-dry-run-badge').textContent?.trim()).toBe('DRY RUN')
+    expect(q('auto-organize-dialog').textContent).not.toContain('DRY RUN')
     expect(q('auto-organize-dialog').textContent).toContain('Preview Auto-Organize')
     expect(q('auto-organize-scope').textContent).toContain('All models')
     expect(q('auto-organize-scope').textContent).toContain('5')
@@ -156,9 +156,6 @@ describe('AutoOrganizeDialog', () => {
     expect(maybeQ('auto-organize-global-exclusions')).toBeNull()
 
     expect(q('auto-organize-notice').textContent).toContain('Preview only. No files have been moved')
-    expect(q('auto-organize-stat-move').textContent?.trim()).toBe('2')
-    expect(q('auto-organize-stat-skip').textContent?.trim()).toBe('2')
-    expect(q('auto-organize-stat-fail').textContent?.trim()).toBe('1')
 
     expect(q('auto-organize-tab-moves').textContent).toContain('Moves (2)')
     expect(q('auto-organize-tab-skipped').textContent).toContain('Skipped (1)')
@@ -166,8 +163,9 @@ describe('AutoOrganizeDialog', () => {
 
     expect(qAll('auto-organize-move-row')).toHaveLength(2)
     expect(qAll('auto-organize-move-row')[0].textContent).toContain('Alpha')
-    expect(qAll('auto-organize-move-row')[0].textContent).toContain('/root/loras/a.safetensors')
-    expect(q('auto-organize-move-to').textContent).toContain('/root/loras/SDXL/a.safetensors')
+    expect(q('auto-organize-move-row').textContent).toContain('a.safetensors')
+    expect(q('auto-organize-move-to').textContent).toContain('SDXL')
+    expect(q('auto-organize-base-dir').textContent).toContain('/root/loras')
 
     q('auto-organize-tab-issues').click()
     await nextTick()
@@ -188,6 +186,29 @@ describe('AutoOrganizeDialog', () => {
     expect(maybeQ('auto-organize-confirm-banner')).toBeNull()
     expect(maybeQ('auto-organize-confirm-apply')).toBeNull()
     expect(wrapper.emitted('applied')).toBeUndefined()
+  })
+
+  it('shows clean inline preview notice without banner or DRY RUN jargon when there are 0 issues and moves exist', async () => {
+    mockAutoOrganize.mockResolvedValueOnce(backendPreview({
+      summary: { total: 2, success: 2, skipped: 0, failures: 0 },
+      results: [],
+      planned_moves: [
+        { model: 'Same Title', from: '/m/loras/Flux.2 Klein 9B/character/v4.safetensors', to: '/m/loras/Pony/anime/v4.safetensors' },
+        { model: 'Same Title', from: '/m/loras/Flux.2 Klein 9B/character/v5.safetensors', to: '/m/loras/Pony/anime/v5.safetensors' },
+      ],
+    }))
+    mountDialog()
+    await settle()
+    expect(maybeQ('auto-organize-notice')).toBeNull()
+    expect(q('auto-organize-scope').textContent).toContain('Preview only')
+    const rows = qAll('auto-organize-move-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toContain('v4.safetensors')
+    expect(rows[1].textContent).toContain('v5.safetensors')
+    expect(rows[0].textContent).toContain('Flux.2 Klein 9B/character')
+    expect(rows[0].textContent).toContain('Pony/anime')
+    expect(rows[0].textContent).not.toContain('/m/loras/Flux.2')
+    expect(q('auto-organize-dialog').textContent).not.toContain('DRY RUN')
   })
 
   it('applies global exclusions from settings silently and shows informational note instead of input step', async () => {
@@ -221,7 +242,7 @@ describe('AutoOrganizeDialog', () => {
     mountDialog({ filePaths: ['/m/a.safetensors', '/m/b.safetensors'] })
     await settle()
     expect(q('auto-organize-scope').textContent).toContain('Selected models')
-    expect(q('auto-organize-stat-move').textContent?.trim()).toBe('1')
+    expect(q('auto-organize-tab-moves').textContent).toContain('Moves (1)')
     expect(qAll('auto-organize-move-row')).toHaveLength(1)
     expect(mockAutoOrganize).toHaveBeenCalledWith({
       dryRun: true, filePaths: ['/m/a.safetensors', '/m/b.safetensors'], exclusionPatterns: undefined,

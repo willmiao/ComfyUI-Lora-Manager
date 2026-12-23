@@ -366,11 +366,6 @@ function openSettings(): void {
               <h2 id="filename-template-dialog-title" class="lm-t-h2 font-semibold text-ink">
                 {{ t('webui.folderOps.filenameTemplate.title', {}, 'Filename template · Preview') }}
               </h2>
-              <span
-                class="inline-flex items-center rounded-full border border-accent/25 bg-accent/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent"
-              >
-                {{ t('webui.folderOps.autoOrganize.dryRunBadge', {}, 'DRY RUN · 0 MOVED') }}
-              </span>
             </div>
             <p class="text-xs text-muted" data-testid="filename-template-scope">{{ scopeText }}</p>
           </div>

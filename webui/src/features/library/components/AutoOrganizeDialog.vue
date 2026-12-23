@@ -23,9 +23,10 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CheckCircle2, Eye, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
+import { ArrowRight, CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { autoOrganizeLoras } from '@/api/lora'
+import { buildMoveViewRows, dirOf, filenameTokens, type MoveViewRow } from '../autoOrganizePreview'
 import { t } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
 import { openDownloadProgressSocket } from '@/lib/wsProgress'
@@ -176,12 +177,6 @@ const scopeText = computed(() =>
   tAo('scope', { scope: scopeLabel.value, count: counts.value.total }, `Scope: ${scopeLabel.value} · ${counts.value.total} models`),
 )
 
-const organizationRule = computed(() => {
-  const summary = preview.value?.summary as Record<string, unknown> | undefined
-  const tpl = typeof summary?.path_template === 'string' ? summary.path_template : ''
-  return tAo('organizingWith', {}, 'Organizing with:') + ' ' + (tpl || tAo('flatStructureRule', {}, 'Flat structure (library root)'))
-})
-
 const isAllAlreadyOrganized = computed(() => {
   if (!preview.value) return false
   if (counts.value.moved !== 0 || counts.value.failures !== 0) return false
@@ -210,8 +205,19 @@ function matchesSearch(fields: string[]): boolean {
   return fields.some((field) => field.toLowerCase().includes(q))
 }
 
-const visibleMoves = computed(() =>
-  moves.value.filter((m) => matchesSearch([m.model || '', m.from || '', m.to || ''])),
+const moveTable = computed(() => buildMoveViewRows(moves.value))
+const baseDirLabel = computed(() => moveTable.value.baseDir || '/')
+const targetExampleDir = computed(() => moveTable.value.rows[0]?.targetDir || '')
+const rawTemplateLabel = computed(() => {
+  const summary = preview.value?.summary as Record<string, unknown> | undefined
+  const tpl = typeof summary?.path_template === 'string' ? summary.path_template : ''
+  return tpl || tAo('flatStructureRule', {}, 'Flat structure (library root)')
+})
+
+const visibleMoveRows = computed<MoveViewRow[]>(() =>
+  moveTable.value.rows.filter((r) =>
+    matchesSearch([r.fileName, r.modelSubtitle, r.currentDir, r.targetDir, r.fullFrom, r.fullTo]),
+  ),
 )
 const visibleSkipped = computed(() =>
   skippedRows.value.filter((r) => matchesSearch([r.model, r.from, r.reasonLabel, r.message])),
@@ -496,18 +502,11 @@ async function runApply(): Promise<void> {
         <!-- Header -->
         <header class="flex flex-none items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <h2 id="auto-organize-title" class="m-0 lm-t-h2 font-semibold text-ink">
-                {{ tAo('title', {}, 'Preview Auto-Organize') }}
-              </h2>
-              <span
-                v-if="preview && !applyResult"
-                class="rounded-md bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-medium text-accent"
-                data-testid="auto-organize-dry-run-badge"
-              >DRY RUN</span>
-            </div>
+            <h2 id="auto-organize-title" class="m-0 lm-t-h2 font-semibold text-ink">
+              {{ tAo('title', {}, 'Preview Auto-Organize') }}
+            </h2>
             <p v-if="preview" class="mt-1 text-xs text-muted" data-testid="auto-organize-scope">
-              {{ scopeText }}
+              {{ scopeText }}<template v-if="noticeKind === 'info'"> · {{ tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.') }}</template>
             </p>
           </div>
           <button
@@ -584,10 +583,10 @@ async function runApply(): Promise<void> {
           <template v-if="preview">
             <!-- Status notice explaining current preview state -->
             <div
+              v-if="noticeKind !== 'info'"
               class="flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed"
               :class="{
                 'border-line bg-surface text-muted': noticeKind === 'neutral',
-                'border-accent-border bg-accent-soft/60 text-ink-soft': noticeKind === 'info',
                 'border-amber/35 bg-amber/10 text-ink': noticeKind === 'warning',
                 'border-success/30 bg-success/10 text-success': noticeKind === 'success',
               }"
@@ -595,7 +594,6 @@ async function runApply(): Promise<void> {
             >
               <CheckCircle2 v-if="noticeKind === 'success'" :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
               <TriangleAlert v-else-if="noticeKind === 'warning'" :size="15" class="mt-0.5 flex-none text-amber" aria-hidden="true" />
-              <Eye v-else-if="noticeKind === 'info'" :size="15" class="mt-0.5 flex-none text-accent" aria-hidden="true" />
               <Info v-else :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
               <div class="min-w-0 space-y-1">
                 <p class="m-0">{{ noticeText }}</p>
@@ -605,37 +603,16 @@ async function runApply(): Promise<void> {
               </div>
             </div>
 
-            <!-- Global exclusions info (configured in Settings; no extra step inside dialog) -->
-            <div
-              v-if="globalExclusions.length"
-              class="rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-xs"
-              data-testid="auto-organize-global-exclusions"
-            >
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-ink-soft">{{ t('settings.autoOrganizeExclusions.label', {}, 'Auto-organize exclusions') }}</span>
-                <span class="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-muted">{{ globalExclusions.length }}</span>
-              </div>
-              <div class="mt-1.5 flex flex-wrap gap-1.5">
-                <code v-for="p in globalExclusions.slice(0, 8)" :key="p" class="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink-soft">{{ p }}</code>
-              </div>
-              <p class="mb-0 mt-1.5 text-[11.5px] leading-relaxed text-muted">{{ t('settings.autoOrganizeExclusions.help', {}, 'Skip moving files that match these wildcard patterns. Separate multiple patterns with commas or semicolons.') }}</p>
-            </div>
-
-            <!-- 3 classic stat cards (Will move / Skipped / Issues) -->
-            <div class="grid grid-cols-3 gap-2.5" data-testid="auto-organize-stats">
-              <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5">
-                <div class="font-mono text-xl font-semibold text-accent" data-testid="auto-organize-stat-move">{{ counts.moved }}</div>
-                <div class="mt-0.5 text-xs text-muted">{{ tAo('statWillMove', {}, 'Will move') }}</div>
-              </div>
-              <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5">
-                <div class="font-mono text-xl font-semibold text-ink" data-testid="auto-organize-stat-skip">{{ counts.skipped }}</div>
-                <div class="mt-0.5 text-xs text-muted">{{ tAo('statSkipped', {}, 'Skipped') }}</div>
-              </div>
-              <div class="rounded-xl border border-line bg-surface px-3.5 py-2.5">
-                <div class="font-mono text-xl font-semibold" :class="counts.failures > 0 ? 'text-amber' : 'text-ink'" data-testid="auto-organize-stat-fail">{{ counts.failures }}</div>
-                <div class="mt-0.5 text-xs text-muted">{{ tAo('statIssues', {}, 'Issues') }}</div>
-              </div>
-            </div>
+            <!-- Compact global exclusions note (no extra step inside dialog) -->
+          <div
+            v-if="globalExclusions.length"
+            class="flex items-center gap-2 overflow-hidden rounded-lg border border-line bg-surface-2/60 px-3 py-1.5 text-xs"
+            :title="globalExclusions.join(', ') + ' — ' + t('settings.autoOrganizeExclusions.help', {}, 'Skip moving files that match these wildcard patterns. Separate multiple patterns with commas or semicolons.')"
+            data-testid="auto-organize-global-exclusions"
+          >
+            <span class="flex-none font-medium text-muted">{{ t('settings.autoOrganizeExclusions.label', {}, 'Auto-organize exclusions') }}:</span>
+            <span class="truncate font-mono text-[11.5px] text-ink-soft">{{ globalExclusions.join(', ') }}</span>
+          </div>
 
             <section class="space-y-3" data-testid="auto-organize-preview-section">
               <!-- Tabs + search -->
@@ -688,13 +665,24 @@ async function runApply(): Promise<void> {
                 </div>
               </div>
 
-              <p v-if="filterTab === 'moves' && preview" class="m-0 text-xs text-muted" data-testid="auto-organize-rule">
-                {{ organizationRule }}
-              </p>
+              <div v-if="filterTab === 'moves'" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-muted">
+                <div class="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="auto-organize-rule">
+                  <span>{{ tAo('organizingWith', {}, 'Organizing with:') }}</span>
+                  <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink">{{ rawTemplateLabel }}</code>
+                  <template v-if="targetExampleDir && targetExampleDir !== './'">
+                    <span class="text-faint" aria-hidden="true">→</span>
+                    <span class="font-mono text-[11.5px] text-ink-soft">{{ targetExampleDir }}/</span>
+                  </template>
+                </div>
+                <div class="flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px]" :title="baseDirLabel" data-testid="auto-organize-base-dir">
+                  <FolderOpen :size="13" class="flex-none text-muted" aria-hidden="true" />
+                  <span class="truncate font-mono">{{ baseDirLabel }}</span>
+                </div>
+              </div>
 
               <!-- Empty states -->
               <p
-                v-if="(filterTab === 'moves' ? visibleMoves.length : filterTab === 'skipped' ? visibleSkipped.length : visibleIssues.length) === 0"
+                v-if="(filterTab === 'moves' ? visibleMoveRows.length : filterTab === 'skipped' ? visibleSkipped.length : visibleIssues.length) === 0"
                 class="rounded-xl border border-line px-3 py-6 text-center text-xs text-muted"
                 data-testid="auto-organize-empty-plan"
               >
@@ -709,26 +697,42 @@ async function runApply(): Promise<void> {
                 }}
               </p>
 
-              <!-- Moves list -->
-              <ul
-                v-else-if="filterTab === 'moves'"
-                class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
-                data-testid="auto-organize-preview-list"
-              >
-                <li v-for="(m, idx) in visibleMoves.slice(0, 300)" :key="'m-' + idx" data-testid="auto-organize-move-row" class="space-y-1.5 px-3.5 py-2.5">
-                  <div class="text-xs font-semibold text-ink">{{ m.model }}</div>
-                  <div class="space-y-1 text-xs leading-relaxed">
-                    <div class="flex items-baseline gap-2">
-                      <span class="w-12 flex-none text-[11px] font-medium text-muted">{{ tAo('from', {}, 'From') }}</span>
-                      <span class="min-w-0 break-words font-mono text-ink-soft">{{ m.from }}</span>
+              <!-- 3-column comparison table: Filename · From dir → To dir (root prefix deduplicated) -->
+              <div v-else-if="filterTab === 'moves'" class="overflow-hidden rounded-xl border border-line bg-surface" data-testid="auto-organize-preview-list">
+                <div class="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line bg-surface-2/60 px-3.5 py-2 text-xs font-medium text-muted">
+                  <span>{{ t('modals.model.metadata.fileName', {}, 'File name') }}</span>
+                  <span>{{ tAo('from', {}, 'From') }}</span>
+                  <span>{{ tAo('to', {}, 'To') }}</span>
+                </div>
+                <ul class="m-0 divide-y divide-line p-0">
+                  <li
+                    v-for="r in visibleMoveRows.slice(0, 300)"
+                    :key="r.key"
+                    data-testid="auto-organize-move-row"
+                    class="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3 px-3.5 py-2.5 transition-colors hover:bg-hover/50"
+                  >
+                    <div class="min-w-0">
+                      <div class="break-words text-xs font-semibold leading-snug text-ink" :title="r.fullFrom">
+                        <template v-for="(tok, ti) in filenameTokens(r.fileName)" :key="ti"><span>{{ tok }}</span><wbr v-if="ti < filenameTokens(r.fileName).length - 1"></template>
+                      </div>
+                      <p v-if="r.modelSubtitle" class="mb-0 mt-0.5 truncate text-[11.5px] leading-snug text-muted" :title="r.modelSubtitle">{{ r.modelSubtitle }}</p>
                     </div>
-                    <div class="flex items-baseline gap-2">
-                      <span class="w-12 flex-none text-[11px] font-medium text-muted">{{ tAo('to', {}, 'To') }}</span>
-                      <span class="min-w-0 break-words font-mono text-ink" data-testid="auto-organize-move-to">{{ m.to }}</span>
+                    <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullFrom)">
+                      <span class="inline-flex flex-wrap items-center">
+                        <template v-for="(seg, si) in r.currentSegs" :key="si"><span class="text-ink-soft">{{ seg }}</span><span v-if="si < r.currentSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                      </span>
                     </div>
-                  </div>
-                </li>
-              </ul>
+                    <div class="min-w-0 text-xs leading-relaxed" :title="r.fullTo" data-testid="auto-organize-move-to">
+                      <div class="flex items-start gap-1.5">
+                        <ArrowRight :size="13" class="mt-0.5 flex-none text-accent" aria-hidden="true" />
+                        <span class="inline-flex flex-wrap items-center">
+                          <template v-for="(seg, si) in r.targetSegs" :key="si"><span class="font-medium text-ink">{{ seg }}</span><span v-if="si < r.targetSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                        </span>
+                      </div>
+                    </div>
+                  </li>
+                </ul>
+              </div>
 
               <!-- Skipped list -->
               <ul v-else-if="filterTab === 'skipped'" class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" data-testid="auto-organize-skipped-list">
