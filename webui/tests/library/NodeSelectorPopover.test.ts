@@ -74,20 +74,32 @@ describe('NodeSelectorPopover', () => {
     const pop = q('node-selector')
     expect(pop.className).toContain('z-[95]')
     expect(pop.className).toContain('w-[320px]')
-    expect(pop.textContent).toContain('Append')
+    expect(q('node-selector-title').textContent?.trim()).toBe('Send to ComfyUI')
+    expect(q('node-selector-mode-badge').textContent?.trim()).toBe('Append')
+    expect(q('node-selector-mode-badge').className).toContain('bg-accent-soft')
+    expect(q('node-selector-mode-badge').className).toContain('uppercase')
+    expect(q('node-selector-mode-badge').className).toContain('text-accent')
     expect(pop.textContent).not.toContain('Append LoRA')
     expect(pop.textContent).toContain('Select target node')
-    expect(pop.textContent).toContain('Send to All')
+    expect(pop.textContent).toContain('3 compatible nodes')
+    expect(pop.textContent).toContain('Send to all 3 nodes')
+    expect(q('node-selector-send-all').className).toContain('bg-accent')
+    expect(q('node-selector-send-all').className).toContain('text-accent-ink')
     expect(q('node-selector-backdrop').className).toContain('z-[94]')
 
     const items = qAll('node-selector-item')
     expect(items).toHaveLength(3)
+    expect(items[0]!.className).toContain('min-h-[46px]')
     expect(items[0]!.textContent).toContain('#12')
-    expect(items[0]!.textContent).toContain('Scene A')
+    expect(items[0]!.textContent).toContain('Scene A · LoraLoader')
     expect(items[0]!.textContent).toContain('LoRA Loader 1')
-    const swatch = items[0]!.querySelector<HTMLElement>('span.rounded-full')!
+    expect(items[1]!.textContent).toContain('Main graph · PowerLoraLoader')
+    const swatch = items[0]!.querySelector<HTMLElement>('[data-testid="node-selector-bar"]')!
+    expect(swatch.className).toContain('w-1')
+    expect(swatch.className).toContain('h-5')
+    expect(swatch.className).not.toContain('rounded-full ring-1')
     expect(swatch.style.backgroundColor).toBeTruthy()
-    const defaultSwatch = items[1]!.querySelector<HTMLElement>('span.rounded-full')!
+    const defaultSwatch = items[1]!.querySelector<HTMLElement>('[data-testid="node-selector-bar"]')!
     expect(defaultSwatch.getAttribute('style')).toContain('background-color')
 
     const excludes = qAll('node-selector-exclude')
@@ -98,31 +110,35 @@ describe('NodeSelectorPopover', () => {
 
     await wrapper.setProps({ mode: 'replace' })
     await settle()
-    expect(q('node-selector').textContent).toContain('Replace')
+    expect(q('node-selector-mode-badge').textContent?.trim()).toBe('Replace')
     expect(q('node-selector').textContent).not.toContain('Replace LoRA')
   })
 
-  it('prefers actionLabel override and resolves uiHelpers.nodeSelector messages when provided', async () => {
+  it('prefers actionLabel override for header title and resolves translated badge/subtitle/footer labels', async () => {
     setI18nMessagesForTests('en', {
       uiHelpers: {
         nodeSelector: {
           append: 'Append custom',
           replace: 'Replace custom',
           selectTargetNode: 'Choose node',
-          sendToAll: 'Send all nodes',
           excludeNodeType: 'Exclude node type',
         },
       },
+      modals: { model: { actions: { sendToWorkflow: 'Send custom title' } } },
+      webui: { nodeSelector: { compatibleNodesCount: '{count} compatible custom', sendToAllCount: 'Send {count} now' } },
     })
     const wrapper = mountPopover({ actionLabel: 'Custom action' })
     await settle()
-    expect(q('node-selector').textContent).toContain('Custom action')
+    expect(q('node-selector-title').textContent?.trim()).toBe('Custom action')
+    expect(q('node-selector-mode-badge').textContent?.trim()).toBe('Append custom')
 
     await wrapper.setProps({ actionLabel: '', mode: 'replace' })
     await settle()
-    expect(q('node-selector').textContent).toContain('Replace custom')
+    expect(q('node-selector-title').textContent?.trim()).toBe('Send custom title')
+    expect(q('node-selector-mode-badge').textContent?.trim()).toBe('Replace custom')
     expect(q('node-selector').textContent).toContain('Choose node')
-    expect(q('node-selector').textContent).toContain('Send all nodes')
+    expect(q('node-selector').textContent).toContain('3 compatible custom')
+    expect(q('node-selector-send-all').textContent).toContain('Send 3 now')
     expect(qAll('node-selector-exclude')[0]!.getAttribute('aria-label')).toBe('Exclude node type')
   })
 

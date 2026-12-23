@@ -117,10 +117,10 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(img.getAttribute('src')).toBeTruthy()
     expect(document.body.querySelector('[data-testid="toolbar-download"]')).toBeNull()
 
-    // Right-click swaps exclude item for Restore model in full card context menu.
-    cardEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    // Right-click opens focused Excluded card context menu (F07 M6).
+    cardEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))
     await settle(15)
-    expect(document.body.querySelector('[data-testid="card-context-menu"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="excluded-card-context-menu"]')).not.toBeNull()
     expect(document.body.querySelector('[data-testid="card-menu-restore"]')).not.toBeNull()
     expect(document.body.querySelector('[data-testid="card-menu-exclude"]')).toBeNull()
     // Close context menu via Escape so Back button is unobstructed
@@ -232,12 +232,12 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(readLibraryFilters(router.currentRoute.value.query).updatesOnly).toBe(true)
   })
 
-  it('More menu Auto-organize opens native preview modal without calling API until Preview clicked', async () => {
+  it('More menu Auto-organize opens native preview modal with auto dry-run and Refresh preview', async () => {
     await mountLib()
     await openMoreAndClick('more-auto-organize')
     await settle(40)
     expect(document.body.querySelector('[data-testid="auto-organize-dialog"]')).not.toBeNull()
-    expect(api.autoOrganizeLoras).not.toHaveBeenCalled()
+    expect(api.autoOrganizeLoras).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }))
 
     bodyQ('auto-organize-preview').click()
     await settle(30)

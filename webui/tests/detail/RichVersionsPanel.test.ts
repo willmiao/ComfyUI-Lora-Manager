@@ -7,6 +7,8 @@ import type { UpdateVersionItem, UpdateVersionRecord } from '@/api/lora'
 import RichVersionsPanel from '@/features/detail/components/RichVersionsPanel.vue'
 import { useToastStore } from '@/stores/toasts'
 import { useTaskStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
+import { setI18nMessagesForTests } from '@/i18n'
 import { inlineVersionDownloads } from '@/features/download/inlineVersionDownloads'
 import { resetI18n } from '../components/fixtures'
 
@@ -52,6 +54,7 @@ function makeVersion(overrides: Partial<UpdateVersionItem> = {}): UpdateVersionI
     sizeBytes: 20 * 1048576,
     isInLibrary: false,
     shouldIgnore: false,
+    previewUrl: 'https://example.test/preview.jpg',
     ...overrides,
   }
 }
@@ -69,7 +72,6 @@ function makeRecord(overrides: Partial<UpdateVersionRecord> = {}): UpdateVersion
         isInLibrary: true,
         filePath: '/m/v1.safetensors',
         fileCount: 2,
-        isEarlyAccess: true,
       }),
       makeVersion({
         versionId: 102,
@@ -92,9 +94,15 @@ async function settle(): Promise<void> {
   await flushPromises()
 }
 
-async function mountPanel(props: Partial<InstanceType<typeof RichVersionsPanel>['$props']> = {}) {
+async function mountPanel(
+  props: Partial<InstanceType<typeof RichVersionsPanel>['$props']> = {},
+  options: { versionGrouping?: string } = {},
+) {
   pinia = createPinia()
   setActivePinia(pinia)
+  if (options.versionGrouping !== undefined) {
+    useUiStore().settings = { version_grouping: options.versionGrouping }
+  }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   const wrapper = mount(RichVersionsPanel, {
     props: { modelId: 42, currentVersionId: 101, baseModel: 'FLUX.1 D', ...props },
@@ -114,6 +122,7 @@ function q<T extends HTMLElement = HTMLElement>(testId: string): T {
 
 beforeEach(() => {
   resetI18n()
+  inlineMock.start.mockClear()
   document.body.innerHTML = ''
   for (const fn of Object.values(api)) fn.mockReset()
   api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord())
@@ -126,89 +135,278 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('RichVersionsPanel', () => {
+describe('RichVersionsPanel F02/F03', () => {
   it('renders the no-model info box and skips API when modelId is null', async () => {
     const wrapper = await mountPanel({ modelId: null })
     expect(q('rich-versions-no-model').textContent).toContain(
       'This model has no CivitAI model ID for version tracking.',
     )
+    expect(q('rich-versions-no-model').classList.contains('text-xs')).toBe(true)
     expect(api.fetchLoraUpdateVersionsRecord).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="rich-version-row"]').exists()).toBe(false)
   })
 
-  it('loads record and renders rows, badges, multi-file label and current marker', async () => {
+  it('defaults to Same base from version_grouping and respects explicit any setting', async () => {
     const wrapper = await mountPanel()
-    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledWith(42, false)
-    const rows = wrapper.findAll('[data-testid="rich-version-row"]')
-    expect(rows).toHaveLength(2)
-    expect(rows[0]!.attributes('data-current')).toBe('true')
-    expect(rows[1]!.attributes('data-current')).toBe('false')
-    expect(wrapper.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="rich-badge-ea"]').exists()).toBe(true)
-    const downloads = wrapper.findAll('[data-testid="version-download"]')
-    expect(downloads[0]!.text()).toBe('2 files')
-    expect(downloads[1]!.text()).toBe('Download')
-    expect(wrapper.findAll('[data-testid="version-delete-local"]')).toHaveLength(1)
-  })
-
-  it('filters Same base then restores All', async () => {
-    const wrapper = await mountPanel()
-    await wrapper.get('[data-testid="versions-filter-same-base"]').trigger('click')
-    await settle()
     expect(wrapper.get('[data-testid="versions-filter-same-base"]').attributes('aria-pressed')).toBe('true')
-    const narrowed = wrapper.findAll('[data-testid="rich-version-row"]')
-    expect(narrowed).toHaveLength(1)
-    expect(narrowed[0]!.attributes('data-version-id')).toBe('101')
+    expect(wrapper.get('[data-testid="versions-filter-all"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(1)
 
     await wrapper.get('[data-testid="versions-filter-all"]').trigger('click')
     await settle()
     expect(wrapper.get('[data-testid="versions-filter-all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="versions-filter-all"]').classes()).toContain('bg-active')
+    expect(wrapper.get('[data-testid="versions-filter-all"]').classes()).not.toContain('bg-accent')
+    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
+
+    const anyWrapper = await mountPanel({}, { versionGrouping: 'any' })
+    expect(anyWrapper.get('[data-testid="versions-filter-all"]').attributes('aria-pressed')).toBe('true')
+    expect(anyWrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
+  })
+
+  it('Same base filter compares baseModel case-insensitively and trimmed', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 1, baseModel: ' flux.1 d ' }),
+        makeVersion({ versionId: 2, baseModel: 'Flux.1 D' }),
+        makeVersion({ versionId: 3, baseModel: 'SDXL' }),
+      ],
+    }))
+    const wrapper = await mountPanel({ baseModel: '  FlUx.1 D ', currentVersionId: 99 })
     expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
   })
 
-  it('multi-file N files opens wizard File step and To folder… opens wizard Destination step', async () => {
-    const rec = makeRecord()
-    rec.versions[1] = { ...rec.versions[1]!, isInLibrary: false, fileCount: 1 }
-    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(rec)
-    const wrapper = await mountPanel()
-    const firstDownload = wrapper.findAll('[data-testid="version-download"]')[0]!
-    expect(firstDownload.text()).toContain('2 files')
-    await firstDownload.trigger('click')
-    await settle()
-    expect(wrapper.emitted('open-version-wizard')).toEqual([[rec.versions[0], 'files']])
-
-    await wrapper.findAll('[data-testid="version-download-to-folder"]')[0]!.trigger('click')
-    expect(wrapper.emitted('open-version-wizard')![1]).toEqual([rec.versions[1], 'destination'])
-
-    await wrapper.get('[data-testid="versions-view-local"]').trigger('click')
-    expect(wrapper.emitted('view-local-versions')).toHaveLength(1)
-  })
-
-  it('hides Download on in-library single-file versions and shows In library + Delete', async () => {
+  it('renders F02 rows: 48x60 thumbs + placeholder, solid Current badge, no duplicate EA on library rows, buttons in right column', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [
-        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
-        makeVersion({ versionId: 102, name: 'Multi v', isInLibrary: true, fileCount: 3 }),
+        makeVersion({ versionId: 101, isInLibrary: true, filePath: '/m/v1.safetensors', isEarlyAccess: true, fileCount: 1 }),
+        makeVersion({ versionId: 103, name: 'Older local', isInLibrary: true, filePath: '/m/v0.safetensors', previewUrl: '', shouldIgnore: true, fileCount: 1 }),
+        makeVersion({ versionId: 102, name: 'Remote', isInLibrary: false, fileCount: 1 }),
       ],
     }))
     const wrapper = await mountPanel()
     const rows = wrapper.findAll('[data-testid="rich-version-row"]')
-    expect(rows[0]!.find('[data-testid="version-download"]').exists()).toBe(false)
-    expect(rows[0]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
-    expect(rows[0]!.find('[data-testid="version-delete-local"]').exists()).toBe(true)
-    expect(rows[1]!.find('[data-testid="version-download"]').text()).toContain('3 files')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]!.attributes('data-current')).toBe('true')
+
+    const currentBadge = rows[0]!.get('[data-testid="rich-badge-current"]')
+    expect(currentBadge.text()).toBe('Current')
+    expect(currentBadge.classes()).toContain('bg-accent')
+    expect(currentBadge.classes()).toContain('text-accent-ink')
+    // No redundant In library or Early Access badges on the Current local row
+    expect(rows[0]!.find('[data-testid="rich-badge-library"]').exists()).toBe(false)
+    expect(rows[0]!.find('[data-testid="rich-badge-ea"]').exists()).toBe(false)
+
+    expect(rows[1]!.find('[data-testid="version-thumb-placeholder"]').classes()).toEqual(expect.arrayContaining(['h-[60px]', 'w-12']))
+    expect(rows[1]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
+    expect(rows[1]!.find('[data-testid="rich-badge-ignored"]').exists()).toBe(true)
+    expect(rows[1]!.find('img').exists()).toBe(false) // no img when preview missing
+
+    // Buttons live inside the flex-1 right column (after meta line), aligned with title
+    const rightCol = rows[2]!.find('.min-w-0.flex-1')
+    expect(rightCol.find('[data-testid="version-download"]').exists()).toBe(true)
+
+    // Title 13px + mono 11px meta
+    expect(rows[0]!.find('.text-\\[13px\\]').exists()).toBe(true)
+    expect(rows[0]!.find('p.font-mono.text-\\[11px\\]').exists()).toBe(true)
   })
 
-  it('single not-in-library Download runs inline download, shows row progress bar and Cancel wired to task store', async () => {
+  it('uses translated t() badge labels in the panel', async () => {
+    setI18nMessagesForTests('zh-CN', {
+      modals: {
+        model: {
+          versions: {
+            badges: { inLibrary: '已在库中', ignored: '已忽略' },
+            labels: { earlyAccess: '抢先体验' },
+          },
+        },
+      },
+    })
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 201, isInLibrary: true, isEarlyAccess: true, filePath: '/m/v.safetensors' }),
+      ],
+    }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    expect(wrapper.get('[data-testid="rich-badge-library"]').text()).toContain('已在库中')
+    expect(wrapper.get('[data-testid="rich-badge-library"]').classes().some((c) => c.includes('text-success'))).toBe(true)
+  })
+
+  it('multi-file remote row shows BOTH primary Download (text-accent-ink) and N files wizard button', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [makeVersion({ versionId: 102, isInLibrary: false, fileCount: 3 })],
+    }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    const dl = wrapper.get('[data-testid="version-download"]')
+    expect(dl.text()).toBe('Download')
+    expect(dl.classes()).toContain('bg-accent')
+    expect(dl.classes()).toContain('text-accent-ink')
+    expect(dl.classes()).not.toContain('text-white')
+
+    const filesBtn = wrapper.get('[data-testid="version-download-files"]')
+    expect(filesBtn.text()).toBe('3 files')
+
+    await filesBtn.trigger('click')
+    expect(wrapper.emitted('open-version-wizard')).toEqual([[expect.objectContaining({ versionId: 102 }), 'files']])
+
+    // Primary Download triggers direct inline download even for multi-file versions
+    await dl.trigger('click')
+    expect(inlineMock.start).toHaveBeenCalledWith(expect.objectContaining({ modelId: 42 }))
+  })
+
+  it('shows Buzz price for any paid version with priceBuzz > 0 and green Free now badge', async () => {
+    const paid = {
+      ...makeVersion({ versionId: 202, isEarlyAccess: false, isPaid: true, isInLibrary: false, fileCount: 1 }),
+      priceBuzz: 150,
+    } as UpdateVersionItem
+    const free = makeVersion({ versionId: 203, name: 'Free again', isEarlyAccess: false, gateLapsedAt: '2026-12-01T00:00:00Z' })
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({ versions: [paid, free] }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+
+    const buzz = wrapper.get('[data-testid="version-buzz-price"]')
+    expect(buzz.text()).toContain('150 Buzz')
+    expect(buzz.classes()).toContain('text-amber')
+    expect(wrapper.get('[data-testid="rich-badge-paid"]').text()).toBe('Paid')
+    const freeBadge = wrapper.get('[data-testid="rich-badge-free"]')
+    expect(freeBadge.text()).toBe('Free now')
+    expect(freeBadge.classes()).toContain('text-success')
+    expect(freeBadge.classes()).not.toContain('bg-surface-2')
+  })
+
+  it('EA badge includes remaining countdown and meta has no English In Library string', async () => {
+    const ea = makeVersion({
+      versionId: 205, isInLibrary: false, isEarlyAccess: true,
+      earlyAccessEndsAt: new Date(Date.now() + 12 * 86400000 + 3600000).toISOString(),
+    })
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({ versions: [ea] }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    expect(wrapper.get('[data-testid="rich-badge-ea"]').text()).toBe('EA · 13d')
+    expect(wrapper.find('p.font-mono').text()).not.toContain('In library')
+  })
+
+  it('On-site-only row renders disabled Download with reason + View on CivitAI and NO Ignore', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [makeVersion({ versionId: 201, isInLibrary: false, fileCount: 1, usageControl: 'DownloadOnSiteOnly' })],
+    }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    const disabledDl = wrapper.get<HTMLButtonElement>('[data-testid="version-download-disabled"]')
+    expect(disabledDl.element.disabled).toBe(true)
+    expect(disabledDl.attributes('title')).toBeTruthy()
+    expect(disabledDl.text()).toBe('Download')
+    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="version-ignore"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="rich-badge-onsite"]').text()).toBe('On-site only')
+
+    const link = wrapper.get('a[data-testid="version-open-civitai"]')
+    expect(link.attributes('href')).toBe('https://civitai.com/models/42?modelVersionId=201')
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toContain('noopener')
+    expect(link.text()).toContain('View on CivitAI')
+  })
+
+  it('in-library single-file hides Download and shows Delete + Ignore version / Unignore', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
+        makeVersion({ versionId: 102, isInLibrary: true, fileCount: 3, filePath: '/m/v2.safetensors' }),
+      ],
+    }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    expect(wrapper.findAll('[data-testid="version-download"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-testid="version-delete-local"]')).toHaveLength(2)
+    const ignore = wrapper.findAll('[data-testid="version-ignore"]')[0]!
+    expect(ignore.classes()).toContain('border-line')
+    expect(ignore.text()).toBe('Ignore version')
+
+    const updated = makeRecord()
+    updated.versions[0] = { ...updated.versions[0]!, shouldIgnore: true }
+    api.setVersionUpdateIgnored.mockResolvedValue(updated)
+    await ignore.trigger('click')
+    await settle()
+    expect(api.setVersionUpdateIgnored).toHaveBeenCalledWith(42, 101, true)
+    expect(wrapper.findAll('[data-testid="version-ignore"]')[0]!.text()).toBe('Unignore')
+  })
+
+  it('multi-select replaces toolbar, hides row Delete/Ignore, disables non-remote rows and toggles Select all', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
+        makeVersion({ versionId: 102, isInLibrary: false, fileCount: 1 }),
+        makeVersion({ versionId: 103, isInLibrary: false, fileCount: 3 }),
+        makeVersion({ versionId: 104, isInLibrary: false, fileCount: 1, usageControl: 'DownloadOnSiteOnly' }),
+      ],
+    }))
+    const wrapper = await mountPanel({ currentVersionId: 999 }, { versionGrouping: 'any' })
+    expect(wrapper.find('[data-testid="versions-multi-bar"]').exists()).toBe(false)
+
+    const toggle = wrapper.get('[data-testid="versions-select-toggle"]')
+    await toggle.trigger('click')
+    await settle()
+
+    expect(wrapper.find('[data-testid="versions-toolbar"]').exists()).toBe(false)
+    const bar = wrapper.get('[data-testid="versions-multi-bar"]')
+    expect(bar.text()).toContain('Selected 0')
+    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="version-delete-local"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="version-ignore"]').exists()).toBe(false)
+
+    const boxes = wrapper.findAll<HTMLInputElement>('[data-testid="version-select-checkbox"]')
+    expect(boxes).toHaveLength(4)
+    const byId = (id: string) => boxes.find((b) => b.attributes('data-version-id') === id)!
+    expect(byId('101').element.disabled).toBe(true)
+    expect(byId('101').element.parentElement?.getAttribute('title')).toBeTruthy()
+    expect(byId('104').element.disabled).toBe(true)
+    expect(byId('104').element.parentElement?.getAttribute('title')).toBeTruthy()
+    expect(byId('102').element.disabled).toBe(false)
+    expect(byId('103').element.disabled).toBe(false)
+
+    const downloadBtn = wrapper.get<HTMLButtonElement>('[data-testid="versions-download-selected"]')
+    expect(downloadBtn.classes()).toContain('bg-accent')
+    expect(downloadBtn.classes()).toContain('text-accent-ink')
+    expect(downloadBtn.element.disabled).toBe(true)
+
+    const selectAll = wrapper.get('[data-testid="versions-select-all"]')
+    expect(selectAll.text()).toContain('(2)')
+    await selectAll.trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="versions-multi-bar"]').text()).toContain('Selected 2')
+    expect(byId('102').element.checked).toBe(true)
+    expect(byId('103').element.checked).toBe(true)
+    expect(byId('101').element.checked).toBe(false)
+
+    // Toggle clear when all eligible selected
+    await selectAll.trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="versions-multi-bar"]').text()).toContain('Selected 0')
+
+    await byId('102').setValue(true)
+    await wrapper.get('[data-testid="versions-download-selected"]').trigger('click')
+    await settle()
+    expect(wrapper.emitted('download-versions-batch')).toEqual([[[102]]])
+    expect(wrapper.find('[data-testid="versions-multi-bar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="versions-toolbar"]').exists()).toBe(true)
+
+    // Exit button also exits multi-select
+    await wrapper.get('[data-testid="versions-select-toggle"]').trigger('click')
+    await settle()
+    await wrapper.get('[data-testid="versions-exit-select"]').trigger('click')
+    await settle()
+    expect(wrapper.find('[data-testid="versions-multi-bar"]').exists()).toBe(false)
+  })
+
+  it('running inline download replaces action buttons with slim progress and Cancel works', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
     }))
-    const wrapper = await mountPanel()
+    const wrapper = await mountPanel({ currentVersionId: 999 })
     await wrapper.get('[data-testid="version-download"]').trigger('click')
     await settle()
+
     expect(inlineMock.start).toHaveBeenCalledWith(expect.objectContaining({ modelId: 42 }))
     const prog = wrapper.get('[data-testid="version-download-progress"]')
     expect(prog.text()).toContain('40%')
+    expect(prog.find('.h-1').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
 
     const cancelSpy = vi.fn()
     useTaskStore().registerCancelHandler('inline-task-1', cancelSpy)
@@ -217,52 +415,124 @@ describe('RichVersionsPanel', () => {
     expect(cancelSpy).toHaveBeenCalled()
   })
 
-  it('renders inline download error with EA unlock link, keeps Download for retry and supports dismiss', async () => {
+  it('completed inline state never masks action buttons permanently', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
     }))
     inlineVersionDownloads['101'] = {
-      versionId: 101, modelId: 42, taskId: 't-err', status: 'error', progress: 10,
+      versionId: 101, modelId: 42, taskId: 't-done', status: 'completed', progress: 100,
+      bytesLabel: '10 MB', detail: 'Downloaded', canCancel: false,
+      earlyAccessUrl: 'https://civitai.com/models/42?modelVersionId=101',
+    }
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    expect(wrapper.find('[data-testid="version-download-progress"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(true)
+
+    // onSettled dismissing completed state after reload
+    inlineMock.start.mockImplementationOnce(async (opts: {
+      version: UpdateVersionItem
+      onSettled?: (s: { succeeded: number; failed: number; cancelled: number }) => Promise<void>
+    }) => {
+      inlineVersionDownloads[String(opts.version.versionId)] = {
+        versionId: opts.version.versionId, modelId: 42, taskId: 't-done-2', status: 'completed', progress: 100,
+        bytesLabel: '', detail: '', canCancel: false, earlyAccessUrl: '',
+      }
+      await opts.onSettled?.({ succeeded: 1, failed: 0, cancelled: 0 })
+    })
+    await wrapper.get('[data-testid="version-download"]').trigger('click')
+    await settle()
+    expect(inlineVersionDownloads['101']).toBeUndefined()
+    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(true)
+  })
+
+  it('inline error strip shows Unlock on CivitAI, Retry and dismiss without bulky nested box', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
+    }))
+    const errState = {
+      versionId: 101, modelId: 42, taskId: 't-err', status: 'error' as const, progress: 10,
       bytesLabel: '', detail: '', canCancel: false, errorText: 'Early Access restriction',
       earlyAccess: true, earlyAccessUrl: 'https://civitai.com/models/42?modelVersionId=101',
     }
-    const wrapper = await mountPanel()
+    inlineVersionDownloads['101'] = { ...errState }
+    const wrapper = await mountPanel({ currentVersionId: 999 })
     const errBox = wrapper.get('[data-testid="version-download-error"]')
     expect(errBox.text()).toContain('Early Access restriction')
+    expect(errBox.classes()).toEqual(expect.arrayContaining(['border-danger/35', 'bg-danger/10', 'text-danger']))
     expect(wrapper.get('[data-testid="version-download-ea-link"]').attributes('href')).toBe('https://civitai.com/models/42?modelVersionId=101')
-    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(true)
+
     await wrapper.get('[data-testid="version-download-error-dismiss"]').trigger('click')
     await settle()
     expect(wrapper.find('[data-testid="version-download-error"]').exists()).toBe(false)
-  })
 
-  it('toggles version ignore via setVersionUpdateIgnored and updates row', async () => {
-    const updated = makeRecord()
-    updated.versions[0] = { ...updated.versions[0]!, shouldIgnore: true }
-    api.setVersionUpdateIgnored.mockResolvedValue(updated)
-    const wrapper = await mountPanel()
-
-    const btn = wrapper.findAll('[data-testid="version-ignore"]')[0]!
-    expect(btn.attributes('data-ignored')).toBe('false')
-    await btn.trigger('click')
+    // Restore error and verify Retry triggers direct download again
+    inlineVersionDownloads['101'] = { ...errState }
     await settle()
-
-    expect(api.setVersionUpdateIgnored).toHaveBeenCalledWith(42, 101, true)
-    expect(wrapper.findAll('[data-testid="version-ignore"]')[0]!.attributes('data-ignored')).toBe('true')
-    expect(wrapper.findAll('[data-testid="version-ignore"]')[0]!.text()).toBe('Unignore version')
+    await wrapper.get('[data-testid="version-download-error-retry"]').trigger('click')
+    expect(inlineMock.start).toHaveBeenCalledTimes(1)
   })
 
-  it('toggles model ignore via setModelUpdateIgnored', async () => {
+  it('toggles model ignore via the Ignore updates switch (role=switch) with cobalt ON track', async () => {
     const updated = makeRecord({ shouldIgnore: true })
     api.setModelUpdateIgnored.mockResolvedValue(updated)
     const wrapper = await mountPanel()
 
-    await wrapper.get('[data-testid="versions-ignore-model"]').trigger('click')
-    await settle()
+    const sw = wrapper.get('[data-testid="versions-ignore-model"]')
+    expect(sw.attributes('role')).toBe('switch')
+    expect(sw.attributes('aria-checked')).toBe('false')
+    expect(sw.text()).toBe('Ignore updates')
 
+    await sw.trigger('click')
+    await settle()
     expect(api.setModelUpdateIgnored).toHaveBeenCalledWith(42, true)
-    expect(wrapper.get('[data-testid="versions-ignore-model"]').attributes('aria-pressed')).toBe('true')
-    expect(wrapper.get('[data-testid="versions-ignore-model"]').text()).toBe('Ignored model')
+    expect(wrapper.get('[data-testid="versions-ignore-model"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-testid="versions-ignore-model"] span.relative').classes()).toContain('bg-accent')
+  })
+
+  it('Refresh icon button calls load(true) network refresh and VLM emits filterMode payload', async () => {
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-testid="rich-versions-refresh"]').trigger('click')
+    await settle()
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenLastCalledWith(42, true)
+
+    await wrapper.get('[data-testid="versions-view-local"]').trigger('click')
+    expect(wrapper.emitted('view-local-versions')).toEqual([[{ filterMode: 'same-base' }]])
+  })
+
+  it('renders 3 skeleton rows matching row geometry while loading with no record', async () => {
+    let resolveReq: ((r: UpdateVersionRecord) => void) | undefined
+    api.fetchLoraUpdateVersionsRecord.mockReturnValue(new Promise<UpdateVersionRecord>((res) => { resolveReq = res }))
+    const wrapper = await mountPanel()
+    expect(wrapper.find('[data-testid="rich-version-row"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="rich-version-skeleton"]')).toHaveLength(3)
+    resolveReq!(makeRecord())
+    await settle()
+    expect(wrapper.find('[data-testid="rich-versions-loading"]').exists()).toBe(false)
+  })
+
+  it('renders error state with Retry and friendly filter empty state with Show all versions', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockRejectedValueOnce(new Error('Network down'))
+    const wrapper = await mountPanel()
+    expect(q('rich-versions-error').textContent).toContain('Network down')
+
+    await wrapper.get('[data-testid="rich-versions-retry"]').trigger('click')
+    await settle()
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenLastCalledWith(42, false)
+    expect(document.body.querySelector('[data-testid="rich-versions-error"]')).toBeNull()
+
+    // Only SDXL remote versions exist -> Same base against FLUX.1 D yields empty filter card
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [makeVersion({ versionId: 302, baseModel: 'SDXL', isInLibrary: false })],
+    }))
+    await wrapper.get('[data-testid="rich-versions-refresh"]').trigger('click')
+    await settle()
+    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(0)
+    const empty = wrapper.get('[data-testid="rich-versions-empty"]')
+    expect(empty.classes()).toContain('border-dashed')
+    await wrapper.get('[data-testid="versions-show-all"]').trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="versions-filter-all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(1)
   })
 
   it('deletes a local file after confirm, offers Undo toast, and restores on undo', async () => {
@@ -285,165 +555,9 @@ describe('RichVersionsPanel', () => {
     const toastStore = useToastStore()
     expect(toastStore.items).toHaveLength(1)
     expect(toastStore.items[0]!.actionLabel).toBe('Undo')
-    expect(toastStore.items[0]!.onAction).toBeTypeOf('function')
 
     await toastStore.items[0]!.onAction!()
     await settle()
-
     expect(api.undoDeleteBatch).toHaveBeenCalledWith('batch-1')
-    expect(wrapper.emitted('deleted-local')).toEqual([['/m/v1.safetensors'], ['/m/v1.safetensors']])
-  })
-
-  it('shows error state and retries loading', async () => {
-    api.fetchLoraUpdateVersionsRecord.mockRejectedValueOnce(new Error('Network down'))
-    const wrapper = await mountPanel()
-    expect(q('rich-versions-error').textContent).toContain('Network down')
-
-    await wrapper.get('[data-testid="rich-versions-retry"]').trigger('click')
-    await settle()
-
-    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenLastCalledWith(42, false)
-    expect(document.body.querySelector('[data-testid="rich-versions-error"]')).toBeNull()
-    expect(wrapper.findAll('[data-testid="rich-version-row"]')).toHaveLength(2)
-  })
-
-  it('uses shared lm-badge classes with Check icon on library badge, inline badges and green stripe on in-library rows', async () => {
-    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
-      versions: [
-        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
-        makeVersion({ versionId: 103, name: 'Older local', isInLibrary: true, fileCount: 1, filePath: '/m/v0.safetensors' }),
-        makeVersion({ versionId: 102, name: 'Remote', isInLibrary: false, fileCount: 1 }),
-      ],
-    }))
-    const wrapper = await mountPanel()
-    const rows = wrapper.findAll('[data-testid="rich-version-row"]')
-    expect(rows[0]!.classes()).not.toContain('lm-row-in-library')
-    expect(rows[1]!.classes()).not.toContain('lm-row-in-library')
-    expect(rows[0]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
-    expect(rows[1]!.find('[data-testid="rich-badge-library"]').exists()).toBe(true)
-    expect(rows[2]!.find('[data-testid="rich-badge-library"]').exists()).toBe(false)
-
-    const libBadge = rows[0]!.get('[data-testid="rich-badge-library"]')
-    expect(libBadge.classes()).toContain('lm-badge')
-    expect(libBadge.classes()).toContain('lm-badge-library')
-    expect(libBadge.classes()).not.toContain('bg-accent-soft')
-    expect(libBadge.find('svg').exists()).toBe(true)
-    expect(libBadge.text()).toBe('In library')
-
-    const currentChip = rows[0]!.findAll('span').find((s) => s.text() === 'Current')
-    expect(currentChip).toBeDefined()
-    expect(currentChip!.classes()).toContain('lm-badge-current')
-    expect(currentChip!.classes()).toContain('lm-badge')
-    // Badge block is inline in the title row (no separate mt-2 badge block below the meta line)
-    expect(libBadge.element.parentElement?.textContent).toContain('v1.0')
-  })
-
-  it('multi-select mode toggles selection, disables hidden-mode rows, selects all selectable and emits batch download', async () => {
-    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
-      versions: [
-        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
-        makeVersion({ versionId: 102, isInLibrary: false, fileCount: 1 }),
-        makeVersion({ versionId: 103, isInLibrary: false, fileCount: 3 }),
-        makeVersion({ versionId: 104, isInLibrary: false, fileCount: 1, usageControl: 'DownloadOnSiteOnly' }),
-      ],
-    }))
-    const wrapper = await mountPanel()
-    expect(wrapper.find('[data-testid="versions-multi-bar"]').exists()).toBe(false)
-
-    const toggle = wrapper.get('[data-testid="versions-select-toggle"]')
-    expect(toggle.attributes('aria-pressed')).toBe('false')
-    await toggle.trigger('click')
-    await settle()
-    expect(toggle.attributes('aria-pressed')).toBe('true')
-    expect(toggle.text()).toBe('Exit selection')
-    expect(wrapper.get('[data-testid="versions-multi-bar"]').text()).toContain('0 selected')
-
-    // Row-level download buttons are hidden in selection mode
-    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
-
-    const boxes = wrapper.findAll<HTMLInputElement>('[data-testid="version-select-checkbox"]')
-    expect(boxes).toHaveLength(4)
-    const byId = (id: string) => boxes.find((b) => b.attributes('data-version-id') === id)!
-    expect(byId('101').element.disabled).toBe(true)
-    expect(byId('104').element.disabled).toBe(true)
-    expect(byId('102').element.disabled).toBe(false)
-    expect(byId('103').element.disabled).toBe(false)
-
-    const downloadSelected = wrapper.get<HTMLButtonElement>('[data-testid="versions-download-selected"]')
-    expect(downloadSelected.element.disabled).toBe(true)
-    await downloadSelected.trigger('click')
-    expect(wrapper.emitted('download-versions-batch')).toBeUndefined()
-
-    // Individual toggle then uncheck
-    await byId('102').setValue(true)
-    await settle()
-    expect(wrapper.get('[data-testid="versions-multi-bar"]').text()).toContain('1 selected')
-    await byId('102').setValue(false)
-    await settle()
-    expect(wrapper.get('[data-testid="versions-multi-bar"]').text()).toContain('0 selected')
-
-    // Select all only selects selectable rows
-    await wrapper.get('[data-testid="versions-select-all"]').trigger('click')
-    await settle()
-    expect(wrapper.get('[data-testid="versions-multi-bar"]').text()).toContain('2 selected')
-    expect(byId('101').element.checked).toBe(false)
-    expect(byId('102').element.checked).toBe(true)
-    expect(byId('103').element.checked).toBe(true)
-
-    await wrapper.get('[data-testid="versions-download-selected"]').trigger('click')
-    await settle()
-    expect(wrapper.emitted('download-versions-batch')).toEqual([[[102, 103]]])
-    expect(wrapper.find('[data-testid="versions-multi-bar"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="versions-select-toggle"]').attributes('aria-pressed')).toBe('false')
-  })
-
-  it('On-site Only row renders Open on CivitAI link instead of a dead end', async () => {
-    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
-      versions: [
-        makeVersion({ versionId: 201, isInLibrary: false, fileCount: 1, usageControl: 'DownloadOnSiteOnly' }),
-      ],
-    }))
-    const wrapper = await mountPanel()
-    expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
-    const link = wrapper.get('[data-testid="version-open-civitai"]')
-    expect(link.attributes('href')).toBe('https://civitai.com/models/42?modelVersionId=201')
-    expect(link.attributes('target')).toBe('_blank')
-    expect(link.attributes('rel')).toContain('noopener')
-    expect(link.text()).toBe('Open on CivitAI')
-  })
-
-  it('Early Access row with priceBuzz shows Buzz price and Unlock link and To folder emits destination', async () => {
-    const eaVersion = {
-      ...makeVersion({ versionId: 202, isEarlyAccess: true, isInLibrary: false, fileCount: 1 }),
-      priceBuzz: 1500,
-    } as UpdateVersionItem
-    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({ versions: [eaVersion] }))
-    const wrapper = await mountPanel()
-
-    expect(wrapper.get('[data-testid="version-buzz-price"]').text()).toContain('1500')
-    expect(wrapper.get('[data-testid="version-buzz-price"]').text()).toContain('Buzz')
-    const unlock = wrapper.get('[data-testid="version-ea-unlock-link"]')
-    expect(unlock.attributes('href')).toBe('https://civitai.com/models/42?modelVersionId=202')
-    expect(unlock.attributes('target')).toBe('_blank')
-
-    // Primary Download stays clickable for users who already own EA
-    expect(wrapper.get('[data-testid="version-download"]').text()).toBe('Download')
-
-    await wrapper.get('[data-testid="version-download-to-folder"]').trigger('click')
-    expect(wrapper.emitted('open-version-wizard')).toEqual([[eaVersion, 'destination']])
-  })
-
-  it('disables Ignore version while an inline download is running on the row', async () => {
-    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
-      versions: [makeVersion({ versionId: 101, isInLibrary: false, fileCount: 1 })],
-    }))
-    inlineVersionDownloads['101'] = {
-      versionId: 101, modelId: 42, taskId: 't-run', status: 'running', progress: 35,
-      bytesLabel: '3.5 MB / 10.0 MB', detail: 'Downloading…', canCancel: true,
-      earlyAccessUrl: 'https://civitai.com/models/42?modelVersionId=101',
-    }
-    const wrapper = await mountPanel()
-    const ignoreBtn = wrapper.get<HTMLButtonElement>('[data-testid="version-ignore"]')
-    expect(ignoreBtn.element.disabled).toBe(true)
   })
 })

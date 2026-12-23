@@ -22,9 +22,15 @@ const api = vi.hoisted(() => ({
   importExampleImages: vi.fn(),
   fetchBaseModels: vi.fn(),
   saveModelMetadata: vi.fn(),
+  fetchCreators: vi.fn(),
+  fetchTrainedWords: vi.fn(),
+  fetchModelSources: vi.fn(),
   renameModelFile: vi.fn(),
   relinkModelCivitai: vi.fn(),
   setModelSourceUrl: vi.fn(),
+  deleteModelByPath: vi.fn(),
+  undoDeleteBatch: vi.fn(),
+  fetchPriorityTags: vi.fn(),
 }))
 
 const wf = vi.hoisted(() => ({
@@ -32,6 +38,7 @@ const wf = vi.hoisted(() => ({
   sendImageToWorkflow: vi.fn(),
   addNodeClassExclusion: vi.fn(),
   resolveImageSendTargetKeys: vi.fn(),
+  updateLoraCode: vi.fn(),
 }))
 
 vi.mock('@/api/lora', () => api)
@@ -90,9 +97,18 @@ beforeEach(() => {
   api.fetchMediaBlob.mockResolvedValue(new Blob())
   api.fetchBaseModels.mockResolvedValue([{ name: 'FLUX.1 D' }, { name: 'Pony' }])
   api.saveModelMetadata.mockResolvedValue({ success: true })
+  api.fetchCreators.mockResolvedValue({ creators: [], total: 0, libraryTotal: 0 })
+  api.fetchTrainedWords.mockResolvedValue({ trainedWords: [], classTokens: [] })
+  api.fetchModelSources.mockResolvedValue([])
   api.renameModelFile.mockResolvedValue({ success: true, new_file_path: '/m/renamed_stem.safetensors' })
   api.relinkModelCivitai.mockResolvedValue({ success: true })
   api.setModelSourceUrl.mockResolvedValue({ success: true })
+  api.deleteModelByPath.mockResolvedValue({ success: true, batch_id: 'b1' })
+  api.undoDeleteBatch.mockResolvedValue({ success: true })
+  api.fetchPriorityTags.mockResolvedValue([])
+  api.fetchModelSources.mockResolvedValue([])
+  api.fetchCreators.mockResolvedValue({ creators: [], total: 0, libraryTotal: 0 })
+  api.fetchTrainedWords.mockResolvedValue({ trainedWords: [], classTokens: [] })
 
   for (const fn of Object.values(wf)) fn.mockReset()
   wf.fetchWorkflowRegistry.mockResolvedValue({
@@ -103,6 +119,7 @@ beforeEach(() => {
     return { keys }
   })
   wf.sendImageToWorkflow.mockResolvedValue({ success: true })
+  wf.updateLoraCode.mockResolvedValue({ success: true })
   wf.addNodeClassExclusion.mockResolvedValue([])
 })
 
@@ -115,10 +132,10 @@ afterEach(() => {
 })
 
 describe('ModelDetailSheet S4 native metadata, rename, link and image send', () => {
-  it('opens native drawer, saves dirty patch via /save-metadata and closes on success', async () => {
+  it('opens Edit Metadata modal from header button, saves notes & tag via saveModelMetadata and closes', async () => {
     await mountSheet()
     await click(q('detail-edit'))
-    expect(document.body.querySelector('[data-testid="edit-metadata-drawer"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).not.toBeNull()
 
     const notes = q<HTMLTextAreaElement>('meta-notes-input')
     notes.value = 'S4 test note'
@@ -129,19 +146,18 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     tagInput.value = 's4brandnew'
     tagInput.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
-    await click(q('meta-tag-add'))
 
-    await click(q<HTMLButtonElement>('meta-drawer-save'))
+    await click(q<HTMLButtonElement>('meta-modal-save'))
     expect(api.saveModelMetadata).toHaveBeenCalledTimes(1)
     const [fp, patch] = api.saveModelMetadata.mock.calls[0]!
     expect(fp).toBe(FILE)
     expect(patch.notes).toBe('S4 test note')
     expect(Array.isArray(patch.tags)).toBe(true)
     expect((patch.tags as string[]).includes('s4brandnew')).toBe(true)
-    expect(document.body.querySelector('[data-testid="edit-metadata-drawer"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
   })
 
-  it('keeps drawer open and shows inline error when Save fails', async () => {
+  it('keeps Edit Metadata modal open and shows persistent footer error when Save fails', async () => {
     api.saveModelMetadata.mockRejectedValueOnce(new Error('Disk full'))
     await mountSheet()
     await click(q('detail-edit'))
@@ -149,40 +165,46 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     notes.value = 'will fail'
     notes.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
-    await click(q('meta-drawer-save'))
-    expect(document.body.querySelector('[data-testid="meta-drawer-server-error"]')?.textContent).toContain('Disk full')
-    expect(document.body.querySelector('[data-testid="edit-metadata-drawer"]')).not.toBeNull()
+    await click(q<HTMLButtonElement>('meta-modal-save'))
+    expect(document.body.querySelector('[data-testid="meta-modal-server-error"]')?.textContent).toContain('Disk full')
+    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).not.toBeNull()
   })
 
-  it('renames file without extension and emits path-changed with new_file_path', async () => {
+  it('renames file stem on Save (extension locked to real extension) and emits path-changed with new_file_path', async () => {
     const w = await mountSheet()
     await click(q('detail-edit'))
-    await click(q('meta-open-rename'))
-    const input = q<HTMLInputElement>('meta-rename-input')
-    input.value = 'renamed_stem.safetensors'
+    expect(document.body.querySelector('[data-testid="meta-file-ext"]')?.textContent).toContain('.safetensors')
+    const input = q<HTMLInputElement>('meta-input-file-stem')
+    input.value = 'renamed_stem'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
-    await click(q('meta-rename-confirm'))
+    await click(q('meta-modal-save'))
 
     expect(api.renameModelFile).toHaveBeenCalledWith(FILE, 'renamed_stem')
     expect(w.emitted('path-changed')).toEqual([['/m/renamed_stem.safetensors']])
-    expect(document.body.querySelector('[data-testid="edit-metadata-drawer"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
   })
 
-  it('opens Link dialog from drawer and submits relink to backend wrapper', async () => {
+  it('opens inline relink panel inside the single modal dialog without stacking a second modal', async () => {
     await mountSheet()
     await click(q('detail-edit'))
     await click(q('meta-open-relink'))
-    expect(document.body.querySelector('[data-testid="link-source-dialog"]')).not.toBeNull()
+    const panel = document.body.querySelector('[data-testid="meta-link-inline-panel"]')
+    expect(panel).not.toBeNull()
+    // Exactly one Edit Metadata modal (the parent detail sheet also has role="dialog"
+    // underneath it) and the inline relink panel renders inside that modal.
+    const editModals = document.querySelectorAll('[data-testid="edit-metadata-modal"]')
+    expect(editModals).toHaveLength(1)
+    expect(editModals[0]!.contains(panel)).toBe(true)
+    expect(document.body.querySelector('[data-testid="link-source-dialog"]')).toBeNull()
 
-    const input = q<HTMLInputElement>('link-source-url-input')
+    const input = q<HTMLInputElement>('meta-link-url-input')
     input.value = 'https://civitai.com/models/12345?modelVersionId=678'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
-    await click(q('link-source-submit'))
+    await click(q('meta-link-apply'))
 
-    expect(api.relinkModelCivitai).toHaveBeenCalledWith(FILE, { modelId: 12345, modelVersionId: 678, source: undefined })
-    expect(document.body.querySelector('[data-testid="link-source-dialog"]')).toBeNull()
+    expect(api.relinkModelCivitai).toHaveBeenCalledWith(FILE, expect.objectContaining({ modelId: 12345, modelVersionId: 678 }))
   })
 
   it('Lightbox Send image sends directly to single image-capable node with source object and node_ids', async () => {
@@ -221,6 +243,52 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
   })
 })
 
+describe('F01 Send model to ComfyUI', () => {
+  it('sends directly to a single LoRA target node with syntax and refs', async () => {
+    wf.fetchWorkflowRegistry.mockResolvedValueOnce({
+      '12': { id: 12, type: 'LoraLoader', title: 'Load LoRA', comfy_class: 'LoraLoader', capabilities: { supports_lora: true } },
+      '5': { id: 5, type: 'LoadImage', title: 'Load Image', comfy_class: 'LoadImage', capabilities: { has_image_widget: true } },
+    })
+    await mountSheet({ lora_syntax_format: 'legacy' })
+    const sendBtn = q('detail-send-workflow')
+    expect(sendBtn.className).toContain('bg-accent')
+    expect(sendBtn.className).toContain('text-accent-ink')
+    await click(sendBtn)
+
+    expect(wf.updateLoraCode).toHaveBeenCalledTimes(1)
+    expect(wf.updateLoraCode).toHaveBeenCalledWith({
+      lora_code: '<lora:elden_style.safetensors:0.8:0.5>',
+      mode: 'append',
+      node_ids: [{ node_id: 12, graph_id: null }],
+    })
+    expect(document.querySelector('[data-testid="node-selector"]')).toBeNull()
+  })
+
+  it('opens a dedicated node picker for multiple LoRA targets without touching image send', async () => {
+    wf.fetchWorkflowRegistry.mockResolvedValueOnce({
+      '12': { id: 12, type: 'LoraLoader', title: 'LoRA A', comfy_class: 'LoraLoader', capabilities: { supports_lora: true } },
+      '13': { id: 13, type: 'LoraLoader', title: 'LoRA B', comfy_class: 'LoraLoader', capabilities: { supports_lora: true } },
+    })
+    await mountSheet()
+    await click(q('detail-send-workflow'))
+    expect(wf.updateLoraCode).not.toHaveBeenCalled()
+    expect(document.querySelectorAll('[data-testid="node-selector"]')).toHaveLength(1)
+
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="node-selector"] button[data-node-action="true"]'))
+    await click(buttons[0]!)
+    expect(wf.updateLoraCode).toHaveBeenCalledTimes(1)
+    expect(wf.updateLoraCode.mock.calls[0]![0].node_ids).toEqual([{ node_id: 12, graph_id: null }])
+  })
+
+  it('warns in standalone mode and never queries the workflow registry', async () => {
+    await mountSheet({ standalone_mode: true })
+    wf.fetchWorkflowRegistry.mockClear()
+    await click(q('detail-send-workflow'))
+    expect(wf.fetchWorkflowRegistry).not.toHaveBeenCalled()
+    expect(wf.updateLoraCode).not.toHaveBeenCalled()
+  })
+})
+
 describe('pendingEditPath auto-open bridge', () => {
   it('opens native Edit drawer automatically when ui.pendingEditPath matches open detail', async () => {
     const pinia = createPinia()
@@ -236,7 +304,7 @@ describe('pendingEditPath auto-open bridge', () => {
     wrappers.push(w)
     await settle()
     expect(useUiStore().pendingEditPath).toBe('')
-    expect(document.body.querySelector('[data-testid="edit-metadata-drawer"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).not.toBeNull()
     useUiStore().pendingEditPath = ''
   })
 })

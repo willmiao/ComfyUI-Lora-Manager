@@ -88,10 +88,21 @@ describe('AppContextMenu', () => {
     mountMenu({ title: '4 selected', menuTestId: 'bulk-context-menu' })
     const menu = q('bulk-context-menu')
     expect(menu.getAttribute('role')).toBe('menu')
-    expect(menu.style.width).toBe('244px')
+    expect(menu.style.width).toBe('248px')
+    expect(menu.className).toContain('p-[5px]')
     expect(exists('context-menu')).toBe(false)
     expect(exists('ctx-menu-title')).toBe(true)
     expect(q('ctx-menu-title').textContent).toContain('4 selected')
+    expect(q('ctx-menu-title').textContent).toContain('Esc to close')
+    expect(q('ctx-menu-title').className).toContain('text-xs')
+    expect(q('ctx-menu-title').className).not.toContain('uppercase')
+
+    // Menu item sizing contract: 32px rows, 12px text, 7px radius, 9px gap.
+    const openRow = q('ctx-menu-open')
+    for (const cls of ['h-8', 'min-h-8', 'px-2', 'rounded-[7px]', 'text-xs']) {
+      expect(openRow.className).toContain(cls)
+    }
+    expect(openRow.className).not.toContain('min-h-9')
 
     const separators = menu.querySelectorAll('[role="separator"]')
     expect(separators).toHaveLength(2)
@@ -182,11 +193,46 @@ describe('AppContextMenu', () => {
     expect(exists('ctx-menu-c1')).toBe(false)
     expect(exists('ctx-menu-c3')).toBe(true)
 
-    // Hovering a leaf item closes any open submenu.
+    // Hovering a leaf item closes any open submenu after the hover grace period.
     q('ctx-menu-a').dispatchEvent(new Event('pointerenter'))
-    await settle()
+    await new Promise((resolve) => setTimeout(resolve, 270))
     expect(exists('context-menu-flyout')).toBe(false)
     expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('keeps flyout open during 250ms hover grace and cancels close when pointer enters flyout', async () => {
+    vi.useFakeTimers()
+    try {
+      mountMenu()
+      await vi.advanceTimersByTimeAsync(0)
+      await nextTick()
+      q('ctx-menu-send').dispatchEvent(new PointerEvent('pointerenter'))
+      await nextTick()
+      expect(exists('context-menu-flyout')).toBe(true)
+
+      // Diagonal pointer travel leaves the parent row toward the flyout.
+      q('ctx-menu-send').dispatchEvent(new PointerEvent('pointerleave'))
+      await vi.advanceTimersByTimeAsync(200)
+      await nextTick()
+      expect(exists('context-menu-flyout')).toBe(true)
+
+      // Reaching the flyout before 250ms cancels the pending close.
+      q('context-menu-flyout').dispatchEvent(new PointerEvent('pointerenter'))
+      await vi.advanceTimersByTimeAsync(300)
+      await nextTick()
+      expect(exists('context-menu-flyout')).toBe(true)
+
+      // Leaving the flyout closes once the full grace period expires.
+      q('context-menu-flyout').dispatchEvent(new PointerEvent('pointerleave'))
+      await vi.advanceTimersByTimeAsync(240)
+      await nextTick()
+      expect(exists('context-menu-flyout')).toBe(true)
+      await vi.advanceTimersByTimeAsync(20)
+      await nextTick()
+      expect(exists('context-menu-flyout')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('Escape closes only the open submenu first, then a second Escape emits close', async () => {
@@ -210,16 +256,45 @@ describe('AppContextMenu', () => {
   it('disables disabled items, shows disabledReason hint/title and styles danger items', async () => {
     const wrapper = mountMenu()
     const disabled = q<HTMLButtonElement>('ctx-menu-disabled')
-    expect(disabled.disabled).toBe(true)
+    // Disabled rows use aria-disabled (not native disabled / pointer-events-none) so tooltips fire.
+    expect(disabled.hasAttribute('disabled')).toBe(false)
+    expect(disabled.getAttribute('aria-disabled')).toBe('true')
+    expect(disabled.className).not.toContain('pointer-events-none')
     expect(disabled.title).toBe('No hash yet')
     expect(disabled.textContent).toContain('No hash yet')
     disabled.click()
+    await settle()
+    expect(wrapper.emitted('select')).toBeUndefined()
+    // Keyboard Enter on a disabled row must not select it either.
+    press(disabled, 'Enter')
     await settle()
     expect(wrapper.emitted('select')).toBeUndefined()
 
     const danger = q('custom-delete')
     expect(danger.className).toContain('text-danger')
     expect(danger.className).toContain('hover:bg-danger/10')
+  })
+
+  it('shows compact hint for long standalone disabledReason while tooltip keeps full reason, and never renders both check and icon', () => {
+    mountMenu({
+      items: [
+        {
+          id: 'send',
+          label: 'Send to ComfyUI',
+          disabled: true,
+          disabledReason: 'Unavailable in standalone mode — use Copy syntax',
+          hint: 'Standalone',
+        },
+        { id: 'checked-with-icon', label: 'Fav', checked: true, icon: Copy },
+      ] satisfies ContextMenuActionItem[],
+    })
+    const send = q('ctx-menu-send')
+    expect(send.textContent).toContain('Standalone')
+    expect(send.textContent).not.toContain('Unavailable in standalone mode')
+    expect(send.title).toBe('Unavailable in standalone mode — use Copy syntax')
+
+    // checked=true suppresses the icon so only the Check svg renders.
+    expect(q('ctx-menu-checked-with-icon').querySelectorAll('svg')).toHaveLength(1)
   })
 
   it('closes on backdrop pointerdown and contextmenu, not on menu pointerdown, and closes on Escape/scroll/resize', async () => {

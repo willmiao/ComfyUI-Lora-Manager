@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import TaskCenterPanel from '@/components/TaskCenterPanel.vue'
+import TaskCenterPanel, { formatRelativeTime } from '@/components/TaskCenterPanel.vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { setI18nMessagesForTests } from '@/i18n'
 
@@ -149,5 +149,55 @@ describe('TaskCenterPanel', () => {
 
     await wrapper.find('[data-testid="task-center-close"]').trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  it('formats relative timestamps and renders history error text with semantic text-danger', async () => {
+    const now = new Date('2026-12-23T12:00:00Z').getTime()
+    expect(formatRelativeTime(now - 10_000, now)).toBe('Just now')
+    expect(formatRelativeTime(now - 120_000, now)).toBe('2m ago')
+    expect(formatRelativeTime(now - 5 * 3_600_000, now)).toBe('5h ago')
+    expect(formatRelativeTime(now - 3 * 86_400_000, now)).toBe('3d ago')
+    expect(formatRelativeTime(now - 10 * 86_400_000, now)).not.toBe('')
+    expect(formatRelativeTime(Number.NaN, now)).toBe('')
+
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    const store = useTaskStore(pinia)
+    store.upsert(task('err-h', { createdAt: now - 120_000 }))
+    store.patch('err-h', { status: 'error', errorText: 'Network down' })
+
+    const wrapper = mountPanel()
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    const item = wrapper.find('[data-testid="task-center-history-item"]')
+    expect(item.find('[data-testid="task-center-history-detail"]').classes()).toContain('text-danger')
+    expect(item.find('[data-testid="task-center-history-time"]').text()).toBe('2m ago')
+  })
+
+  it('Clear completed button clears persisted history while keeping active tasks and uses 4px progress bar', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('run-keep', { status: 'running', canCancel: true, progress: 30 }))
+    store.upsert(task('done-clear', { status: 'completed', progress: 100 }))
+
+    const wrapper = mountPanel()
+    await nextTick()
+    const barTrack = wrapper.find('[data-testid="task-center-item"] .h-1')
+    expect(barTrack.exists()).toBe(true)
+
+    const clearBtn = () => wrapper.find<HTMLButtonElement>('[data-testid="task-center-clear-completed"]')
+    expect(clearBtn().element.disabled).toBe(false)
+    await clearBtn().trigger('click')
+    await nextTick()
+
+    expect(store.history).toHaveLength(0)
+    expect(store.items.map((t) => t.id)).toEqual(['run-keep'])
+    expect(clearBtn().element.disabled).toBe(true)
+
+    await wrapper.find('[data-testid="task-center-tab-history"]').trigger('click')
+    expect(wrapper.find('[data-testid="task-center-history-empty"]').exists()).toBe(true)
+  })
+
+  it('disables Clear completed initially when history is empty', async () => {
+    const wrapper = mountPanel()
+    await nextTick()
+    expect(wrapper.find<HTMLButtonElement>('[data-testid="task-center-clear-completed"]').element.disabled).toBe(true)
   })
 })

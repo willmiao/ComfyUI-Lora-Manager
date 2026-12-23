@@ -3,9 +3,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
+  EyeOff,
+  Files,
   FolderInput,
   House,
   Folder,
@@ -27,6 +30,7 @@ import {
   fetchCollectionOverview,
   fetchFolderIndex,
   fetchLoraRoots,
+  fetchUnifiedFolderNodes,
   findFolder,
   folderAncestors,
   moveModelToFolder,
@@ -64,6 +68,11 @@ import {
   resolveDropDestinationAbs,
 } from '@/features/library/cardDragMove'
 
+const emit = defineEmits<{
+  'delete-folder': [folderPath: string]
+  'apply-template': [folderPath: string]
+}>()
+
 const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
 const ui = useUiStore()
@@ -84,12 +93,34 @@ const overviewQuery = useQuery({
 
 const sessionValidFolders = new Set<string>()
 const localExtraFolders = ref<string[]>([])
-const tree = computed<FolderNode[]>(() => mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), localExtraFolders.value))
-const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
-const overview = computed(() => overviewQuery.data.value?.data)
-
 const EXPANDED_STORAGE_KEY = 'loras_expandedNodes'
 const DISPLAY_MODE_STORAGE_KEY = 'loras_displayMode'
+const SHOW_EMPTY_STORAGE_KEY = 'loras_showEmptyFolders'
+const storedShowEmpty = readStorage(SHOW_EMPTY_STORAGE_KEY)
+const showEmptyFolders = ref(storedShowEmpty === 'true' || storedShowEmpty === '1')
+
+const unifiedTreeQuery = useQuery({
+  queryKey: ['loras', 'unified-folder-tree'],
+  queryFn: () => fetchUnifiedFolderNodes(),
+  enabled: showEmptyFolders,
+  staleTime: 30_000,
+})
+
+const tree = computed<FolderNode[]>(() => {
+  const extras = [...localExtraFolders.value]
+  if (showEmptyFolders.value && Array.isArray(unifiedTreeQuery.data.value)) {
+    const collect = (nodes: FolderNode[]) => {
+      for (const n of nodes) {
+        extras.push(n.path)
+        if (n.children?.length) collect(n.children)
+      }
+    }
+    collect(unifiedTreeQuery.data.value)
+  }
+  return mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), extras)
+})
+const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
+const overview = computed(() => overviewQuery.data.value?.data)
 
 function readStoredExpanded(): Set<string> {
   const raw = readStorage(EXPANDED_STORAGE_KEY)
@@ -124,6 +155,12 @@ function setViewMode(mode: 'tree' | 'list'): void {
 function toggleViewRecursive(): void {
   if (viewMode.value === 'list') return
   void setRecursive(filters.value.recursive === false)
+}
+
+function toggleShowEmptyFolders(): void {
+  showEmptyFolders.value = !showEmptyFolders.value
+  writeStorage(SHOW_EMPTY_STORAGE_KEY, String(showEmptyFolders.value))
+  if (showEmptyFolders.value) void unifiedTreeQuery.refetch()
 }
 
 interface FlatFolder {
@@ -174,6 +211,8 @@ watch(
       if (findFolder(nodes, folder)) sessionValidFolders.delete(folder)
       return
     }
+    // Empty folders only live in unified-tree while it loads; don't evict them early.
+    if (showEmptyFolders.value && unifiedTreeQuery.isPending.value) return
     // Validate a folder restored from localStorage / a shared link once the
     // real tree is known, then fall back to the root instead of showing an
     // empty grid with no visible selection.
@@ -209,6 +248,9 @@ const folderInline = reactive({
   parentRel: '',
   oldRel: '',
   value: '',
+  candidates: [] as Array<{ folder_path: string; root?: string }>,
+  selectedCandidatePath: '',
+  loadingCandidates: false,
   busy: false,
   error: '',
 })
@@ -231,7 +273,7 @@ function onFolderInlineKeydown(event: KeyboardEvent): void {
   if (event.key === 'Tab') {
     const root = document.querySelector<HTMLElement>('[data-testid="folder-inline-dialog"]')
     if (!root) return
-    const focusables = Array.from(root.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled])'))
+    const focusables = Array.from(root.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]), button:not([disabled])'))
     if (!focusables.length) return
     event.preventDefault()
     const active = document.activeElement as HTMLElement
@@ -252,9 +294,59 @@ onMounted(() => window.addEventListener('keydown', onFolderInlineKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onFolderInlineKeydown, true))
 
 
+let inlineCandidatesSeq = 0
+
+function candidateRootLabel(c: { folder_path: string; root?: string }): string {
+  return c.root || c.folder_path
+}
+
+function preferredCandidate(candidates: Array<{ folder_path: string; root?: string }>): { folder_path: string; root?: string } | undefined {
+  if (!candidates.length) return undefined
+  const defaultRoot = String(ui.settings.default_lora_root || '').replace(/[\\/]+$/, '')
+  if (defaultRoot) {
+    const match = candidates.find((c) => c.root && c.root.replace(/[\\/]+$/, '') === defaultRoot)
+    if (match) return match
+  }
+  return candidates[0]
+}
+
+async function loadInlineCandidates(): Promise<void> {
+  const seq = ++inlineCandidatesSeq
+  folderInline.loadingCandidates = true
+  try {
+    let cands: Array<{ folder_path: string; root?: string }> = []
+    if (folderInline.mode === 'new-sub') {
+      if (folderInline.parentRel) {
+        const res = await resolveFolderOnDisk(folderInline.parentRel)
+        cands = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
+      } else {
+        const res = await fetchLoraRoots()
+        cands = (Array.isArray(res?.roots) ? res.roots : []).filter(Boolean).map((r) => ({ folder_path: r, root: r }))
+      }
+    } else if (folderInline.oldRel) {
+      const res = await resolveFolderOnDisk(folderInline.oldRel)
+      cands = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
+    }
+    if (seq !== inlineCandidatesSeq) return
+    folderInline.candidates = cands
+    folderInline.selectedCandidatePath = preferredCandidate(cands)?.folder_path || ''
+  } catch {
+    if (seq === inlineCandidatesSeq) {
+      folderInline.candidates = []
+      folderInline.selectedCandidatePath = ''
+    }
+  } finally {
+    if (seq === inlineCandidatesSeq) folderInline.loadingCandidates = false
+  }
+}
+
 function openNewFolderInline(parentRel: string): void {
   closeFolderMenu()
-  Object.assign(folderInline, { open: true, mode: 'new-sub', parentRel, oldRel: '', value: '', busy: false, error: '' })
+  Object.assign(folderInline, {
+    open: true, mode: 'new-sub', parentRel, oldRel: '', value: '',
+    candidates: [], selectedCandidatePath: '', busy: false, error: '',
+  })
+  void loadInlineCandidates()
 }
 
 function onFolderMenuSelect(id: string): void {
@@ -271,8 +363,9 @@ function onFolderMenuSelect(id: string): void {
       if (!rel) return
       Object.assign(folderInline, {
         open: true, mode: 'rename', parentRel: '', oldRel: rel,
-        value: rel.split('/').pop() || rel, busy: false, error: '',
+        value: rel.split('/').pop() || rel, candidates: [], selectedCandidatePath: '', busy: false, error: '',
       })
+      void loadInlineCandidates()
       break
     case 'folder-scan':
       void runFolderScan(rel)
@@ -280,11 +373,53 @@ function onFolderMenuSelect(id: string): void {
     case 'folder-check-updates':
       void runFolderCheckUpdates(rel)
       break
+    case 'apply-template':
+      if (rel) onFolderMenuApplyTemplate(rel)
+      break
+    case 'delete-folder':
+      if (rel) onFolderMenuDeleteFolder(rel)
+      break
   }
 }
 
 function closeFolderMenu(): void {
   folderMenu.value = null
+}
+
+function isAbsoluteFsPath(p: string): boolean {
+  return p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p)
+}
+
+async function resolveAbsFolderPath(rel: string): Promise<string> {
+  if (!rel || isAbsoluteFsPath(rel)) return rel
+  try {
+    const resolved = await resolveFolderOnDisk(rel)
+    const cand = preferredCandidate(Array.isArray(resolved?.candidates) ? resolved.candidates : [])
+    if (cand?.folder_path) return cand.folder_path
+  } catch {
+    // Fall back to configured model roots below.
+  }
+  try {
+    const rootsRes = await fetchLoraRoots()
+    const root = (rootsRes.roots || [])[0] || String(ui.settings.default_lora_root || '')
+    const cleanRoot = root.replace(/[\\/]+$/, '')
+    if (cleanRoot) return `${cleanRoot}/${rel}`
+  } catch {
+    // Fall through to relative path if roots unavailable.
+  }
+  return rel
+}
+
+function onFolderMenuDeleteFolder(rel: string): void {
+  void resolveAbsFolderPath(rel)
+    .then((abs) => { if (abs) emit('delete-folder', abs) })
+    .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
+}
+
+function onFolderMenuApplyTemplate(rel: string): void {
+  void resolveAbsFolderPath(rel)
+    .then((abs) => { if (abs) emit('apply-template', abs) })
+    .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
 }
 
 async function submitFolderInline(): Promise<void> {
@@ -301,9 +436,12 @@ async function submitFolderInline(): Promise<void> {
     if (folderInline.mode === 'new-sub') {
       const parentRel = folderInline.parentRel
       let absParent = ''
-      if (parentRel) {
+      const chosen = folderInline.candidates.find((c) => c.folder_path === folderInline.selectedCandidatePath)
+      if (chosen?.folder_path) {
+        absParent = chosen.folder_path.replace(/[\/]+$/, '')
+      } else if (parentRel) {
         const resolved = await resolveFolderOnDisk(parentRel)
-        const cand = resolved.candidates?.[0]
+        const cand = preferredCandidate(resolved.candidates || [])
         if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
         absParent = cand.folder_path.replace(/[\/]+$/, '')
       } else {
@@ -325,10 +463,14 @@ async function submitFolderInline(): Promise<void> {
       selectFolder(newRel)
     } else {
       const oldRel = folderInline.oldRel
-      const resolved = await resolveFolderOnDisk(oldRel)
-      const cand = resolved.candidates?.[0]
-      if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
-      const res = await renameModelFolder(cand.folder_path, leaf)
+      let absOld = folderInline.candidates.find((c) => c.folder_path === folderInline.selectedCandidatePath)?.folder_path || ''
+      if (!absOld) {
+        const resolved = await resolveFolderOnDisk(oldRel)
+        const cand = preferredCandidate(resolved.candidates || [])
+        if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
+        absOld = cand.folder_path
+      }
+      const res = await renameModelFolder(absOld, leaf)
       if (!res.success) throw new Error(res.error || 'Could not rename folder')
       const newRel = (res.folder || joinRelativeSubfolder(oldRel.includes('/') ? oldRel.slice(0, oldRel.lastIndexOf('/') + 1) : '', leaf)).replace(/^\/+|\/+$/g, '')
       const nextFolder = rekeyFolderPath(filters.value.folder || '', oldRel, newRel)
@@ -734,6 +876,24 @@ const statusLabel = computed(() => {
 })
 
 const formatCountLocalized = (value: number) => formatCount(value, ui.settings.language === 'en' ? 'en-US' : undefined)
+const detailsPopoverOpen = ref(false)
+
+function openDuplicatesFromStatus(): void {
+  detailsPopoverOpen.value = false
+  void router.push({ path: route.path, query: { ...route.query, view: 'duplicates' } }).catch(() => {})
+  window.dispatchEvent(new CustomEvent('lm:open-duplicates'))
+}
+
+function openExcludedFromStatus(): void {
+  detailsPopoverOpen.value = false
+  if (route.query.view === 'duplicates') {
+    const next = { ...route.query } as Record<string, unknown>
+    delete next.view
+    void router.push({ path: route.path, query: next as never }).catch(() => {})
+  }
+  window.dispatchEvent(new CustomEvent('lm:open-excluded'))
+}
+
 const {
   triggerEl: detailsTriggerEl,
   onTriggerKeydown: onDetailsTriggerKeydown,
@@ -786,46 +946,61 @@ const {
           <div
             v-if="viewOptionsOpen"
             class="absolute right-0 top-[30px] z-[60] w-[224px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
-            role="menu"
-            data-testid="sidebar-view-options-menu"
-            @keydown.esc.stop="viewOptionsOpen = false"
-          >
-            <button
-              type="button"
-              role="menuitemradio"
-              :aria-checked="viewMode === 'tree'"
-              class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft hover:bg-hover"
-              data-testid="view-mode-tree"
-              @click="setViewMode('tree')"
+              role="menu"
+              data-testid="sidebar-view-options-menu"
+              @keydown.esc.stop="viewOptionsOpen = false"
             >
-              <span class="w-3 text-accent">{{ viewMode === 'tree' ? '●' : '' }}</span>
-              {{ t('sidebar.treeView', {}, 'Tree view') }}
-            </button>
-            <button
-              type="button"
-              role="menuitemradio"
-              :aria-checked="viewMode === 'list'"
-              class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft hover:bg-hover"
-              data-testid="view-mode-list"
-              @click="setViewMode('list')"
-            >
-              <span class="w-3 text-accent">{{ viewMode === 'list' ? '●' : '' }}</span>
-              {{ t('webui.sidebar.listView', {}, 'List view (flat paths)') }}
-            </button>
-            <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              :aria-checked="filters.recursive ? 'true' : 'false'"
-              :disabled="viewMode === 'list'"
-              class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft hover:bg-hover disabled:opacity-40"
-              data-testid="toggle-recursive"
-              @click="toggleViewRecursive"
-            >
-              <input type="checkbox" class="pointer-events-none size-3 accent-[var(--lm-accent)]" :checked="filters.recursive && viewMode !== 'list'" tabindex="-1" aria-hidden="true" />
-              {{ t('sidebar.recursiveOn', {}, 'Include subfolders') }}
-            </button>
-          </div>
+              <button
+                type="button"
+                role="menuitemradio"
+                :aria-checked="viewMode === 'tree'"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover"
+                data-testid="view-mode-tree"
+                @click="setViewMode('tree')"
+              >
+                <Check v-if="viewMode === 'tree'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
+                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                {{ t('sidebar.treeView', {}, 'Tree view') }}
+              </button>
+              <button
+                type="button"
+                role="menuitemradio"
+                :aria-checked="viewMode === 'list'"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover"
+                data-testid="view-mode-list"
+                @click="setViewMode('list')"
+              >
+                <Check v-if="viewMode === 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
+                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                {{ t('webui.sidebar.listView', {}, 'List view (flat paths)') }}
+              </button>
+              <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                :aria-checked="filters.recursive ? 'true' : 'false'"
+                :disabled="viewMode === 'list'"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover disabled:opacity-40"
+                data-testid="toggle-recursive"
+                @click="toggleViewRecursive"
+              >
+                <Check v-if="filters.recursive && viewMode !== 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
+                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                {{ t('sidebar.recursiveOn', {}, 'Include subfolders') }}
+              </button>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                :aria-checked="showEmptyFolders ? 'true' : 'false'"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover"
+                data-testid="toggle-show-empty-folders"
+                @click="toggleShowEmptyFolders"
+              >
+                <Check v-if="showEmptyFolders" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
+                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                {{ t('sidebar.showEmptyFolders', {}, 'Show empty folders') }}
+              </button>
+            </div>
         </div>
         <button
           type="button"
@@ -957,21 +1132,22 @@ const {
 
     <!-- Status + details -->
     <div class="mt-3 flex-none border-t border-line pt-2.5">
-      <div class="flex items-center justify-between px-0.5">
-        <span class="flex min-w-0 items-center gap-1.5 lm-t-xs text-muted">
-          <span
-            class="size-[5px] flex-none rounded-full"
-            :class="{
-              'bg-success shadow-[0_0_0_3px_rgba(111,198,144,.1)]': statusState === 'ready',
-              'bg-amber': statusState === 'loading',
-              'bg-danger': statusState === 'error',
-            }"
-          />
-          <span class="truncate">{{ statusLabel }}</span>
-        </span>
-              </div>
+      <div class="rounded-[10px] border border-line bg-surface-2/40 p-2" data-testid="folder-status-card">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="flex min-w-0 items-center gap-1.5 lm-t-xs text-muted">
+            <span
+              class="size-[5px] flex-none rounded-full"
+              :class="{
+                'bg-success shadow-[0_0_0_3px_rgba(111,198,144,.1)]': statusState === 'ready',
+                'bg-amber': statusState === 'loading',
+                'bg-danger': statusState === 'error',
+              }"
+            />
+            <span class="truncate">{{ statusLabel }}</span>
+          </span>
+        </div>
 
-      <PopoverRoot>
+        <PopoverRoot v-model:open="detailsPopoverOpen">
         <PopoverTrigger as-child>
           <button
             ref="detailsTriggerEl"
@@ -980,6 +1156,7 @@ const {
             @pointerdown="onDetailsTriggerPointerdown"
             class="mt-1 flex h-8 w-full items-center justify-between gap-2 rounded-md px-1 text-left text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
             :aria-label="t('sidebar.libraryDetails.open', {}, 'Open library details')"
+            data-testid="folder-status-details-trigger"
           >
             <span class="min-w-0 flex-1 truncate font-mono lm-t-micro tracking-[0.02em]">
               <template v-if="overview">
@@ -1036,25 +1213,46 @@ const {
               <span class="text-subtle">{{ t('sidebar.libraryDetails.onDisk', {}, 'On disk') }}</span>
               <span class="font-mono lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.total_size) : '—' }}</span>
             </div>
-            <p class="mt-1.5 lm-t-meta leading-relaxed text-subtle">
-              {{ t('sidebar.libraryDetails.sizeNote', {}, 'Disk size counts model weights across all library roots; previews and sidecars are excluded.') }}
+            <p class="mt-1 truncate lm-t-meta text-subtle">
+              {{ t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)') }}
             </p>
 
-            <div class="mt-3 flex items-center gap-1.5 border-t border-line pt-2.5">
+            <div class="mt-3 space-y-1.5 border-t border-line pt-2.5">
+              <div class="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  class="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+                  :disabled="rescanMutation.isPending.value"
+                  @click="rescanMutation.mutate()"
+                >
+                  <LoaderCircle v-if="rescanMutation.isPending.value" :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                  <RefreshCw v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  {{ rescanMutation.isPending.value ? t('sidebar.libraryDetails.rescanning', {}, 'Rescanning…') : t('sidebar.libraryDetails.rescan', {}, 'Rescan') }}
+                </button>
+                <button
+                  type="button"
+                  data-testid="folder-status-find-duplicates"
+                  class="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  @click="openDuplicatesFromStatus"
+                >
+                  <Files :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  {{ t('webui.duplicates.title', {}, 'Find duplicates') }}
+                </button>
+              </div>
               <button
                 type="button"
-                class="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
-                :disabled="rescanMutation.isPending.value"
-                @click="rescanMutation.mutate()"
+                data-testid="folder-status-manage-excluded"
+                class="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-transparent lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                @click="openExcludedFromStatus"
               >
-                <LoaderCircle v-if="rescanMutation.isPending.value" :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
-                <RefreshCw v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
-                {{ rescanMutation.isPending.value ? t('sidebar.libraryDetails.rescanning', {}, 'Rescanning…') : t('sidebar.libraryDetails.rescan', {}, 'Rescan') }}
+                <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+                {{ t('globalContextMenu.manageExcludedModels.label', {}, 'Manage Excluded Models') }}
               </button>
-                          </div>
+            </div>
           </PopoverContent>
         </PopoverPortal>
-      </PopoverRoot>
+        </PopoverRoot>
+      </div>
     </div>
 
     <AppContextMenu
@@ -1064,7 +1262,7 @@ const {
       :items="folderMenuItems"
       menu-test-id="folder-context-menu"
       test-id-prefix="folder-menu"
-      :width="216"
+      :width="248"
       @select="onFolderMenuSelect"
       @close="closeFolderMenu"
     />
@@ -1085,6 +1283,18 @@ const {
           <p v-if="folderInlinePath" class="mt-1 break-words font-mono lm-t-xs leading-relaxed text-muted" :title="folderInlinePath">
             <template v-for="(segment, index) in folderInlinePathSegments" :key="index"><span v-if="index > 0">/<wbr></span>{{ segment }}</template>
           </p>
+          <div v-if="folderInline.candidates.length > 1" class="mt-3">
+            <label for="folder-inline-root-select" class="block lm-t-xs font-medium text-ink-soft">{{ t('webui.folderOps.rootLabel', {}, 'Root') }}:</label>
+            <select
+              id="folder-inline-root-select"
+              v-model="folderInline.selectedCandidatePath"
+              class="mt-1 h-9 w-full rounded-lg border border-line-strong bg-ground px-2 lm-t-xs font-mono text-ink outline-none focus:border-accent"
+              data-testid="folder-inline-root-select"
+              :disabled="folderInline.busy"
+            >
+              <option v-for="c in folderInline.candidates" :key="c.folder_path" :value="c.folder_path">{{ candidateRootLabel(c) }}</option>
+            </select>
+          </div>
           <input
             v-model="folderInline.value"
             type="text"

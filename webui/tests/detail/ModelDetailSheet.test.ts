@@ -29,9 +29,15 @@ const api = vi.hoisted(() => ({
   importExampleImages: vi.fn(),
   fetchBaseModels: vi.fn().mockResolvedValue([]),
   saveModelMetadata: vi.fn().mockResolvedValue({ success: true }),
+  fetchCreators: vi.fn().mockResolvedValue({ creators: [], total: 0, libraryTotal: 0 }),
+  fetchTrainedWords: vi.fn().mockResolvedValue({ trainedWords: [], classTokens: [] }),
+  fetchModelSources: vi.fn().mockResolvedValue([]),
   renameModelFile: vi.fn().mockResolvedValue({ success: true }),
   relinkModelCivitai: vi.fn().mockResolvedValue({ success: true }),
   setModelSourceUrl: vi.fn().mockResolvedValue({ success: true }),
+  deleteModelByPath: vi.fn(),
+  undoDeleteBatch: vi.fn(),
+  fetchPriorityTags: vi.fn().mockResolvedValue([]),
 }))
 
 const clipboard = vi.hoisted(() => ({
@@ -176,6 +182,10 @@ beforeEach(() => {
   api.deleteExampleImage.mockResolvedValue({ success: true })
   api.importExampleImages.mockReset()
   api.importExampleImages.mockResolvedValue({ success: true, files: [], errors: [] })
+  api.deleteModelByPath.mockReset()
+  api.deleteModelByPath.mockResolvedValue({ success: true, batch_id: 'batch-1' })
+  api.undoDeleteBatch.mockReset()
+  api.undoDeleteBatch.mockResolvedValue({ success: true })
   clipboard.copyText.mockReset()
   clipboard.copyText.mockResolvedValue(undefined)
   delete (window as unknown as { __detailXss?: boolean }).__detailXss
@@ -243,7 +253,9 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     const tips = qa('detail-usage-tip').map((tip) => textOf(tip))
     expect(tips.some((tip) => tip.includes('0.8'))).toBe(true)
     expect(tips.some((tip) => tip.includes('0.5'))).toBe(true)
-    expect(tips.some((tip) => tip.includes('CLIP SKIP 2'))).toBe(true)
+    expect(tips.some((tip) => tip.includes('Clip Skip 2'))).toBe(true)
+    // Inter (not mono uppercase) section headings.
+    expect(q('detail-trigger-words-card').querySelector('h2')?.classList.contains('font-sans')).toBe(true)
 
     // Notes.
     expect(textOf(q('detail-notes'))).toContain('Works best around 0.8 weight')
@@ -291,9 +303,22 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
 
     expect(textOf(q('detail-meta-version-id'))).toBe('746484')
     expect(textOf(q('detail-meta-model-id'))).toBe('667004')
-    expect(textOf(q('detail-id-footer'))).toBe('MODEL ID 667004 · VERSION ID 746484')
+    // 6-cell grid (Model ID moved to the footer next to status indicator).
+    expect(q('detail-file-info').querySelectorAll('dt')).toHaveLength(6)
+    for (const dt of Array.from(q('detail-file-info').querySelectorAll('dt'))) {
+      expect(dt.classList.contains('font-mono')).toBe(false)
+      expect(dt.classList.contains('uppercase')).toBe(false)
+    }
+    expect(q('detail-id-footer').contains(q('detail-meta-model-id'))).toBe(true)
+    expect(textOf(q('detail-id-footer'))).toBe('MODEL ID 667004')
     expect(textOf(q('detail-in-library'))).toBe('In library · Flux.1 D')
     expect(q('detail-footer').querySelector('.bg-success')).not.toBeNull()
+    // Shell & showcase geometry stay fixed across tabs.
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
+    expect(dialog.className).toContain('lg:w-[min(1264px,calc(100vw-64px))]')
+    expect(dialog.className).toContain('lg:h-[min(828px,calc(100vh-64px))]')
+    expect(q('detail-sheet').className).toContain('bg-sheet')
+    expect(q('detail-showcase').className).toContain('lg:w-[580px]')
   })
 
   it('honours the model_name_display preference for the title', async () => {
@@ -385,8 +410,10 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
 
     expect(textOf(q('detail-no-trigger-words'))).toBe('No trigger word needed')
     expect((q('detail-copy-all-trigger-words') as HTMLButtonElement).disabled).toBe(true)
-    expect(textOf(q('detail-no-usage-tips'))).toBe('No usage tips saved')
-    expect(qExists('detail-notes')).toBe(false)
+    expect(textOf(q('detail-no-usage-tips'))).toBe('No usage tips')
+    expect(qExists('detail-usage-tips-add')).toBe(true)
+    expect(qExists('detail-notes')).toBe(true)
+    expect(textOf(q('detail-notes-edit'))).toBe('Add note')
     expect(textOf(q('detail-no-description'))).toBe('No model description available')
     expect(qExists('detail-description')).toBe(false)
     expect(qExists('detail-model-description')).toBe(false)
@@ -415,7 +442,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-copy-hash')).toBe(false)
     expect(textOf(q('detail-meta-version-id'))).toBe('—')
     expect(textOf(q('detail-meta-model-id'))).toBe('—')
-    expect(qExists('detail-id-footer')).toBe(false)
+    expect(textOf(q('detail-id-footer'))).toBe('MODEL ID —')
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 })
@@ -532,11 +559,11 @@ describe('ModelDetailSheet — actions and emits', () => {
     const { wrapper } = await mountReady()
 
     await click(q('detail-edit'))
-    expect(qExists('edit-metadata-drawer')).toBe(true)
+    expect(qExists('edit-metadata-modal')).toBe(true)
     expect(wrapper.emitted('edit-classic')).toBeUndefined()
-    await click(q('meta-drawer-close'))
+    await click(q('meta-modal-close'))
     await settle()
-    expect(qExists('edit-metadata-drawer')).toBe(false)
+    expect(qExists('edit-metadata-modal')).toBe(false)
 
     await click(q('detail-more'))
     expect(qExists('detail-open-classic')).toBe(false)
@@ -677,7 +704,8 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(qa('detail-example-preview-badge')).toHaveLength(1)
     expect(textOf(q('detail-example-preview-badge'))).toBe('PREVIEW')
     expect(qa('detail-example-active')).toHaveLength(1)
-    expect(q('detail-examples-grid').classList.contains('min-[1600px]:grid-cols-3')).toBe(true)
+    expect(q('detail-examples-grid').classList.contains('grid-cols-3')).toBe(true)
+    expect(tiles[0].parentElement?.classList.contains('aspect-square')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
 
     // Rich Versions panel loads only once the tab is active.
@@ -712,25 +740,26 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
   it('steps through filmstrip examples, switches the stage metadata and resets after closing', async () => {
     const { wrapper } = await mountReady()
 
-    // Preview slot + every example in original order (source example stays in place).
+    // Preview role + remaining examples (source example civitai:0 deduplicated into Preview).
     const thumbs = qa('detail-showcase-thumb')
-    expect(thumbs).toHaveLength(4)
+    expect(thumbs).toHaveLength(3)
     expect(thumbs[0].getAttribute('data-preview')).toBe('true')
     expect(thumbs.map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
-      'civitai:0',
       'civitai:1',
       'civitai:2',
     ])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(textOf(q('detail-stage-badge'))).toBe('PREVIEW')
+    expect(q('detail-stage-badge').querySelector('svg')).not.toBeNull()
+    expect(q('detail-stage-badge').classList.contains('rounded-[7px]')).toBe(true)
     expect(qExists('detail-the-look')).toBe(true)
     expect(qExists('detail-example-meta')).toBe(false)
     expect((q<HTMLButtonElement>('detail-stage-prev')).disabled).toBe(true)
     expect((q<HTMLButtonElement>('detail-stage-next')).disabled).toBe(false)
 
     // Selecting the video example shows it in the stage with its metadata panel.
-    await click(thumbs[2])
+    await click(thumbs[1])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
     expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 02 · CIVITAI')
     expect(qExists('detail-example-meta')).toBe(true)
@@ -872,17 +901,17 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(q('detail-example-video').classList.contains('is-blurred')).toBe(false)
   })
 
-  it('keeps the preview source in filmstrip and grid order while giving it a PREVIEW badge', async () => {
+  it('dedupes the preview source in filmstrip while keeping its PREVIEW badge in grid', async () => {
     await mountReady()
 
     const thumbs = qa('detail-showcase-thumb')
-    expect(thumbs).toHaveLength(4)
+    expect(thumbs).toHaveLength(3)
     expect(thumbs.map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
-      'civitai:0',
       'civitai:1',
       'civitai:2',
     ])
+    expect(q('detail-stage-count').textContent?.trim()).toBe('01 / 03')
     expect(thumbs.every((thumb) => thumb.querySelector('img, video'))).toBe(true)
     expect(thumbs[0].querySelector('img')?.getAttribute('src')).toBe('/loras_static/images/elden.jpg')
     expect(textOf(q('detail-examples-count'))).toContain('3 EXAMPLES')
@@ -923,17 +952,16 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
   it('blurs mature side thumbnails and reveals them without leaving Overview', async () => {
     await mountReady()
 
-    // Preview and Example 01 are safe; the R-rated video and X-rated image
-    // filmstrip thumbs are blurred and each has its own Show control.
-    expect(qa('detail-showcase-thumb')).toHaveLength(4)
+    // Preview is safe; Example 01 is deduped into Preview, so filmstrip holds
+    // Preview + R-rated video + X-rated image (two blurred thumbs with Show).
+    expect(qa('detail-showcase-thumb')).toHaveLength(3)
     const thumbShows = qa('detail-showcase-thumb-show')
     expect(thumbShows).toHaveLength(2)
     expect(thumbShows.map((button) => textOf(button))).toEqual(['Show', 'Show'])
     const images = Array.from(q('detail-showcase-thumbs').querySelectorAll<HTMLImageElement>('img'))
-    expect(images).toHaveLength(3)
+    expect(images).toHaveLength(2)
     expect(images[0].classList.contains('is-blurred')).toBe(false)
-    expect(images[1].classList.contains('is-blurred')).toBe(false)
-    expect(images[2].classList.contains('is-blurred')).toBe(true)
+    expect(images[1].classList.contains('is-blurred')).toBe(true)
 
     await click(thumbShows[1])
     // Revealing the thumbnail does not switch tabs.
@@ -1099,6 +1127,9 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     await settle()
 
     expect(qExists('rich-versions-loading')).toBe(false)
+    // Default filter is Same base (F02); switch to All to see the SDXL version too.
+    expect(qa('rich-version-row')).toHaveLength(1)
+    await click(q('versions-filter-all'))
     const rows = qa('rich-version-row')
     expect(rows).toHaveLength(2)
     expect(textOf(rows[0])).toContain('V1')
@@ -1140,6 +1171,105 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
 
     expect(qExists('rich-versions-error')).toBe(false)
     expect(qa('rich-version-row')).toHaveLength(0)
+  })
+})
+
+describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () => {
+  it('opens Edit metadata drawer from Add tag and keeps detail-add-tag with empty tags', async () => {
+    await mountReady({ tags: [] }, { initialModel: makeListModel({ tags: [] }) })
+    expect(qa('detail-tag')).toHaveLength(0)
+    expect(qExists('detail-base-chip')).toBe(true)
+    await click(q('detail-add-tag'))
+    expect(qExists('edit-metadata-modal')).toBe(true)
+    await click(q('meta-modal-close'))
+    await settle()
+    expect(qExists('edit-metadata-modal')).toBe(false)
+
+    await click(q('detail-usage-tips-add'))
+    expect(qExists('edit-metadata-modal')).toBe(true)
+  })
+
+  it('appends the real file extension when file_name is an extensionless stem', async () => {
+    const path = '/models/loras/custom_style.gguf'
+    await mountReady(
+      { file_path: path, file_name: 'custom_style' },
+      { filePath: path, initialModel: makeListModel({ file_path: path, file_name: 'custom_style' }) },
+    )
+    expect(textOf(q('detail-meta-file'))).toBe('custom_style.gguf')
+  })
+
+  it('edits Notes inline, saves immediately and cancels Escape without closing the sheet', async () => {
+    const { wrapper, toast } = await mountReady()
+    await click(q('detail-notes-edit'))
+    const input = q<HTMLTextAreaElement>('detail-notes-input')
+    expect(input.value).toBe('Works best around 0.8 weight with soft light.')
+
+    // First Escape only cancels the inline editor.
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('detail-notes-input')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    await click(q('detail-notes-edit'))
+    api.fetchLoraDetails.mockResolvedValue({
+      success: true,
+      metadata: makeDetailMetadata({ notes: 'Updated inline note' }),
+    })
+    const nextInput = q<HTMLTextAreaElement>('detail-notes-input')
+    nextInput.value = 'Updated inline note'
+    nextInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-notes-save'))
+
+    expect(api.saveModelMetadata).toHaveBeenLastCalledWith(DETAIL_PATH, { notes: 'Updated inline note' })
+    expect(qExists('detail-notes-input')).toBe(false)
+    expect(textOf(q('detail-notes-text'))).toBe('Updated inline note')
+    expect(toastMessages(toast)).toContain('Metadata saved')
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('keeps Notes draft open with inline error when inline save fails', async () => {
+    api.saveModelMetadata.mockRejectedValueOnce(new Error('Disk full'))
+    await mountReady()
+    await click(q('detail-notes-edit'))
+    await click(q('detail-notes-save'))
+    expect(qExists('detail-notes-input')).toBe(true)
+    expect(textOf(q('detail-notes-error'))).toContain('Disk full')
+  })
+
+  it('confirms Delete model via ModelConfirmDialog, closes sheet and supports 20s Undo', async () => {
+    const { wrapper, toast } = await mountReady()
+    const deleteBtn = q('detail-delete-model')
+    expect(deleteBtn.className).toContain('ml-auto')
+    await click(deleteBtn)
+    expect(qExists('model-confirm-dialog')).toBe(true)
+
+    await click(q('model-confirm-accept'))
+    expect(api.deleteModelByPath).toHaveBeenCalledWith(DETAIL_PATH)
+    expect(qExists('model-confirm-dialog')).toBe(false)
+    expect(wrapper.emitted('close')).toEqual([[]])
+
+    const undoItem = toast.items.find((item) => item.actionLabel)
+    expect(undoItem).toBeTruthy()
+    expect(undoItem?.duration).toBe(20000)
+    await undoItem?.onAction?.()
+    expect(api.undoDeleteBatch).toHaveBeenCalledWith('batch-1')
+  })
+
+  it('shows inline error in Delete dialog when Delete model fails and Escape closes only dialog', async () => {
+    api.deleteModelByPath.mockRejectedValueOnce(new Error('File is locked'))
+    const { wrapper } = await mountReady()
+    await click(q('detail-delete-model'))
+    await click(q('model-confirm-accept'))
+    expect(qExists('model-confirm-dialog')).toBe(true)
+    expect(textOf(q('model-confirm-error'))).toContain('File is locked')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('model-confirm-dialog')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
   })
 })
 

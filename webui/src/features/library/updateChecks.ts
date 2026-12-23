@@ -37,17 +37,53 @@ export function filterRichVersions(
   mode: 'same-base' | 'all',
   currentBaseModel: string,
 ): UpdateVersionItem[] {
-  if (mode === 'all' || !currentBaseModel) return versions
-  return versions.filter((v) => v.baseModel === currentBaseModel)
+  const target = String(currentBaseModel ?? '').trim().toLowerCase()
+  if (mode === 'all' || !target) return versions
+  return versions.filter((v) => String(v.baseModel ?? '').trim().toLowerCase() === target)
 }
 
-export function richVersionBadges(v: UpdateVersionItem): Array<{ kind: string; label: string }> {
+export type VersionBadgeTranslator = (
+  key: string,
+  params: Record<string, unknown> | undefined,
+  fallback: string,
+) => string
+
+/** Compact remaining Early Access window, e.g. `12d` (>= 1 day) or `5h` (< 1 day); '' when expired/unknown. */
+export function formatEaCountdown(endsAt?: string | null, nowMs: number = Date.now()): string {
+  if (!endsAt) return ''
+  const endMs = Date.parse(endsAt)
+  if (!Number.isFinite(endMs)) return ''
+  const diffMs = endMs - nowMs
+  if (diffMs <= 0) return ''
+  const dayMs = 24 * 60 * 60 * 1000
+  const hourMs = 60 * 60 * 1000
+  if (diffMs >= dayMs) return `${Math.ceil(diffMs / dayMs)}d`
+  return `${Math.max(1, Math.ceil(diffMs / hourMs))}h`
+}
+
+export function richVersionBadges(
+  v: UpdateVersionItem,
+  tFn?: VersionBadgeTranslator,
+): Array<{ kind: string; label: string }> {
+  const tr: VersionBadgeTranslator = tFn ?? ((_key, _params, fallback) => fallback)
   const out: Array<{ kind: string; label: string }> = []
-  if (v.isInLibrary) out.push({ kind: 'library', label: 'In library' })
-  if (v.shouldIgnore) out.push({ kind: 'ignored', label: 'Ignored' })
-  if (v.isEarlyAccess) out.push({ kind: 'ea', label: 'Early Access' })
-  else if (v.isPaid) out.push({ kind: 'paid', label: 'Paid' })
-  else if (v.gateLapsedAt) out.push({ kind: 'free', label: 'Free now' })
-  if (v.usageControl && v.usageControl !== 'Download') out.push({ kind: 'onsite', label: 'On-site' })
+  if (v.isInLibrary) {
+    out.push({ kind: 'library', label: tr('modals.model.versions.badges.inLibrary', {}, 'In library') })
+  }
+  if (v.shouldIgnore) {
+    out.push({ kind: 'ignored', label: tr('modals.model.versions.badges.ignored', {}, 'Ignored') })
+  }
+  if (v.isEarlyAccess && !v.isInLibrary) {
+    const remaining = formatEaCountdown(v.earlyAccessEndsAt)
+    const eaLabel = tr('modals.model.versions.labels.earlyAccess', {}, 'EA')
+    out.push({ kind: 'ea', label: remaining ? `${eaLabel} · ${remaining}` : eaLabel })
+  } else if (v.isPaid) {
+    out.push({ kind: 'paid', label: tr('modals.model.versions.badges.paid', {}, 'Paid') })
+  } else if (v.gateLapsedAt) {
+    out.push({ kind: 'free', label: tr('modals.model.versions.badges.freeNow', {}, 'Free now') })
+  }
+  if (v.usageControl && v.usageControl !== 'Download') {
+    out.push({ kind: 'onsite', label: tr('webui.detail.versions.badges.onsiteOnly', {}, 'On-site only') })
+  }
   return out
 }

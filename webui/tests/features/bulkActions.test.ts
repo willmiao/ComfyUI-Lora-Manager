@@ -38,3 +38,30 @@ describe('bulk menu favorite parity (replaces removed floating BulkActionBar Fav
     expect(buildBulkMenuItems({ count: 0, standalone: false }).find((i) => i.id === 'bulk-favorite')?.disabled).toBe(true)
   })
 })
+
+describe('bulk menu Copy all syntax fallback', () => {
+  it('lifts bulk-copy-all to a top-level item right after bulk-send and keeps it enabled in standalone', () => {
+    const items = buildBulkMenuItems({ count: 4, standalone: true })
+    const ids = items.map((i) => i.id)
+    const sendIdx = ids.indexOf('bulk-send')
+    expect(sendIdx).toBeGreaterThan(-1)
+    expect(ids[sendIdx + 1]).toBe('bulk-copy-all')
+
+    const send = items[sendIdx]!
+    expect(send.disabled).toBe(true)
+    expect(send.children?.map((c) => c.id)).toEqual(['bulk-send-append', 'bulk-send-replace'])
+
+    const copyAll = items[sendIdx + 1]!
+    expect(copyAll.label).toBe('Copy all syntax')
+    expect(copyAll.testid).toBe('bulk-menu-copy-all')
+    expect(copyAll.group).toBe(send.group)
+    expect(copyAll.disabled).toBe(false)
+    expect(copyAll.children).toBeUndefined()
+    expect(ids).toContain('bulk-favorite')
+  })
+
+  it('disables bulk-copy-all only when selection is empty', () => {
+    expect(buildBulkMenuItems({ count: 0, standalone: true }).find((i) => i.id === 'bulk-copy-all')?.disabled).toBe(true)
+    expect(buildBulkMenuItems({ count: 2, standalone: false }).find((i) => i.id === 'bulk-copy-all')?.disabled).toBe(false)
+  })
+})

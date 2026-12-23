@@ -15,6 +15,7 @@ import { runSequentialDownloadBatch } from '@/features/download/downloadRunner'
 import { createPinia, setActivePinia } from 'pinia'
 import { useTaskStore } from '@/stores/tasks'
 import type { DownloadJobSpec } from '@/features/download/downloadUiState'
+import { setI18nMessagesForTests } from '@/i18n'
 
 describe('downloadWizard pure URL & version helpers', () => {
   it('parses CivitAI page, CivArchive and direct download URLs with fileId', () => {
@@ -38,7 +39,7 @@ describe('downloadWizard pure URL & version helpers', () => {
     expect(dup.items).toHaveLength(1)
   })
 
-  it('computes In library / EA / Paid / On-site badges and weight file filters', () => {
+  it('computes In library / Early Access / Paid / On-site only badges and weight file filters', () => {
     const v = {
       id: 1,
       availability: 'EarlyAccess',
@@ -51,7 +52,9 @@ describe('downloadWizard pure URL & version helpers', () => {
         { id: 12, type: 'Diffusion Model', name: 'd.safetensors' },
       ],
     }
-    expect(versionBadges(v).map((b) => b.kind)).toEqual(['library', 'ea', 'paid', 'onsite'])
+    const badges = versionBadges(v)
+    expect(badges.map((b) => b.kind)).toEqual(['library', 'ea', 'paid', 'onsite'])
+    expect(badges.map((b) => b.label)).toEqual(['In library', 'Early Access', 'Paid', 'On-site only'])
     expect(defaultFileForVersion(v)?.id).toBe(10)
     expect(fileRoutingGroup({ id: 12, type: 'Diffusion Model' })).toBe('diffusion')
     expect(needsFileStepForVersion(v)).toBe(true)
@@ -194,6 +197,32 @@ describe('runSequentialDownloadBatch', () => {
     const failSum = await runSequentialDownloadBatch([jobs[0]!], failDeps.deps)
     expect(failSum.failed).toBe(1)
     expect(failSum.succeeded).toBe(0)
+  })
+
+  it('localizes version badges via t() and includes Buzz price when priceBuzz is present', () => {
+    setI18nMessagesForTests('fr', {
+      modals: {
+        model: {
+          versions: {
+            badges: {
+              inLibrary: 'Dans la bibliothèque',
+              earlyAccess: 'Accès anticipé',
+              onSiteOnly: 'Sur le site uniquement',
+            },
+          },
+        },
+      },
+    })
+    try {
+      expect(versionBadges({ id: 2, existsLocally: true, isEarlyAccess: true, usageControl: 'ViewOnly' }).map((b) => b.label)).toEqual([
+        'Dans la bibliothèque',
+        'Accès anticipé',
+        'Sur le site uniquement',
+      ])
+      expect(versionBadges({ id: 3, isEarlyAccess: true, priceBuzz: 150 }).find((b) => b.kind === 'ea')?.label).toBe('Accès anticipé · 150 Buzz')
+    } finally {
+      setI18nMessagesForTests('en', {})
+    }
   })
 
   it('handles EA 401 errors and other failures separately for summary & retry', async () => {

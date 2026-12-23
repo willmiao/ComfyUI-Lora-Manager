@@ -144,23 +144,19 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="lm-t-sm font-semibold text-ink-strong">
-            {{ t('webui.quantization.label', {}, 'Precision / Quantization') }}
+            {{ t('modals.model.metadata.precision', {}, 'Precision') }}
           </span>
           <span
             v-if="isManual"
-            class="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono lm-t-micro font-semibold text-amber-400"
+            class="rounded-md bg-amber/15 px-1.5 py-0.5 font-mono lm-t-micro font-semibold text-amber"
             data-testid="quant-manual-badge"
           >
             {{ t('webui.quantization.manualBadge', {}, 'MANUAL OVERRIDE') }}
           </span>
         </div>
 
-        <p v-if="model?.model_name" class="mt-0.5 truncate lm-t-micro text-subtle">
-          {{ model.model_name }}
-        </p>
-
         <label class="mt-3 block">
-          <span class="sr-only">{{ t('webui.quantization.label', {}, 'Precision / Quantization') }}</span>
+          <span class="sr-only">{{ t('modals.model.metadata.precision', {}, 'Precision') }}</span>
           <input
             ref="inputEl"
             v-model="draft"
@@ -194,7 +190,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <p class="mt-2.5 lm-t-xs leading-relaxed text-subtle">
+        <p class="mt-2.5 lm-t-xs leading-relaxed text-amber" data-testid="quant-manual-hint">
           {{
             t(
               'webui.quantization.manualHint',
@@ -226,7 +222,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="h-8 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-white transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
+              class="h-8 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
               data-testid="quant-save"
               :disabled="busy"
               @click="onSave"

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
+import { t } from '@/i18n'
 import AppHeader from '@/app/AppHeader.vue'
 import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
@@ -14,6 +15,28 @@ const DownloadWizard = defineAsyncComponent(
 const DownloadBatchSummaryDialog = defineAsyncComponent(
   () => import('@/features/download/components/DownloadBatchSummaryDialog.vue'),
 )
+const DeleteFolderDialog = defineAsyncComponent(
+  () => import('@/features/library/components/DeleteFolderDialog.vue'),
+)
+const FilenameTemplateDialog = defineAsyncComponent(
+  () => import('@/features/library/components/FilenameTemplateDialog.vue'),
+)
+
+const railDeleteOpen = ref(false)
+const railDeletePath = ref('')
+const railTemplateOpen = ref(false)
+const railTemplatePaths = ref<string[]>([])
+
+function onRailDeleteFolder(folderPath: string): void {
+  if (!folderPath) return
+  railDeletePath.value = folderPath
+  railDeleteOpen.value = true
+}
+
+function onRailApplyTemplate(folderPath: string): void {
+  railTemplatePaths.value = folderPath ? [folderPath] : []
+  railTemplateOpen.value = true
+}
 const wizardModalOpen = computed(() => downloadWizardState.open)
 const summaryModalOpen = computed(() => batchSummaryState.open)
 import { useUiStore } from '@/stores/ui'
@@ -117,11 +140,11 @@ onBeforeUnmount(() => {
       href="#library-main"
       class="sr-only z-[100] rounded-md bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
     >
-      Skip to library
+      {{ t('common.skipToLibrary', {}, 'Skip to library') }}
     </a>
     <AppHeader />
     <div class="flex min-h-0 flex-1">
-      <FolderRail v-if="showLibraryChrome" />
+      <FolderRail v-if="showLibraryChrome" @delete-folder="onRailDeleteFolder" @apply-template="onRailApplyTemplate" />
       <main id="library-main" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <RouterView />
       </main>
@@ -130,5 +153,17 @@ onBeforeUnmount(() => {
     <TaskDock />
     <DownloadWizard v-if="wizardModalOpen" />
     <DownloadBatchSummaryDialog v-if="summaryModalOpen" />
+    <DeleteFolderDialog
+      v-if="railDeleteOpen"
+      :open="railDeleteOpen"
+      :folder-path="railDeletePath"
+      @close="railDeleteOpen = false"
+    />
+    <FilenameTemplateDialog
+      v-if="railTemplateOpen"
+      :open="railTemplateOpen"
+      :folder-paths="railTemplatePaths"
+      @close="railTemplateOpen = false"
+    />
   </div>
 </template>

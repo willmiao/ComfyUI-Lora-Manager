@@ -136,7 +136,8 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="batchSummaryState.open && batchSummaryState.summary"
-      class="fixed inset-0 z-[115] grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]"
+      class="fixed inset-0 z-[115] grid place-items-center p-4 backdrop-blur-[2px]"
+      style="background: var(--lm-overlay)"
       data-testid="dl-summary-overlay"
       @pointerdown.self="batchSummaryState.close()"
     >
@@ -163,19 +164,19 @@ onBeforeUnmount(() => {
 
         <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
-            <span data-testid="dl-summary-succeeded" class="text-accent">
+            <span data-testid="dl-summary-succeeded" class="font-semibold text-success">
               {{ t('webui.download.summary.succeededCount', { count: batchSummaryState.summary.succeeded }, '{count} succeeded') }}
             </span>
-            <span data-testid="dl-summary-failed" class="text-danger">
+            <span data-testid="dl-summary-failed" class="font-semibold text-danger">
               {{ t('webui.download.summary.failedCount', { count: batchSummaryState.summary.failed }, '{count} failed') }}
             </span>
-            <span v-if="batchSummaryState.summary.skipped" data-testid="dl-summary-skipped" class="text-ink-soft">
-              {{ t('webui.download.summary.skippedCount', { count: batchSummaryState.summary.skipped }, '{count} skipped') }}
+            <span data-testid="dl-summary-skipped" class="text-amber">
+              {{ t('webui.download.summary.skippedCount', { count: batchSummaryState.summary.skipped ?? 0 }, '{count} skipped') }}
             </span>
-            <span data-testid="dl-summary-cancelled" class="text-ink-soft">
+            <span v-if="(batchSummaryState.summary.cancelled || 0) > 0" data-testid="dl-summary-cancelled" class="text-ink-soft">
               {{ t('webui.download.summary.cancelledCount', { count: batchSummaryState.summary.cancelled }, '{count} cancelled') }}
             </span>
-            <span data-testid="dl-summary-total" class="text-ink-soft">
+            <span data-testid="dl-summary-total" class="ml-auto text-muted">
               {{ t('webui.download.summary.totalCount', { count: batchSummaryState.summary.total }, '{count} total') }}
             </span>
           </div>
@@ -186,34 +187,43 @@ onBeforeUnmount(() => {
               :key="r.key + r.label"
               data-testid="dl-summary-item"
               :data-status="r.cancelled ? 'cancelled' : r.skipped ? 'skipped' : r.ok ? 'completed' : 'error'"
-              :class="['rounded-xl border border-line p-3', r.cancelled ? 'opacity-65' : '']"
+              :class="[
+                'rounded-lg border border-danger/25 bg-danger/10 p-2.5',
+                r.cancelled ? 'opacity-70' : '',
+              ]"
             >
               <div data-testid="batch-summary-failure-row">
-                <div class="flex items-start justify-between gap-2">
-                  <span class="text-sm font-medium" :class="r.cancelled ? 'text-ink-soft' : 'text-ink-strong'">{{ r.label }}</span>
-                  <span class="shrink-0 rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">{{ statusLabel(r) }}</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="min-w-0 flex-1 break-words text-xs font-semibold" :class="r.cancelled ? 'text-ink-soft' : 'text-ink'">{{ r.label }}</span>
+                  <div class="ml-auto flex flex-wrap items-center gap-2">
+                    <span class="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] text-ink-soft">{{ statusLabel(r) }}</span>
+                    <a
+                      v-if="r.earlyAccess"
+                      :href="eaLinkHref(r)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="dl-summary-ea-link"
+                      class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                    >
+                      <span>{{ t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') }}</span>
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                    <a
+                      v-else-if="r.sourceUrl || r.retryJob.sourceUrl || r.retryJob.earlyAccessUrl"
+                      :href="eaLinkHref(r)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="batch-summary-source-link"
+                      class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                    >
+                      <span>{{ r.earlyAccess ? t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') : t('webui.download.summary.openSource', {}, 'Open source') }}</span>
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  </div>
                 </div>
-                <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">{{ r.error }}</p>
-                <a
-                  v-if="r.earlyAccess"
-                  :href="eaLinkHref(r)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="dl-summary-ea-link"
-                  class="mt-2 inline-block text-xs font-medium text-accent hover:underline"
-                >
-                  {{ t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') }}
-                </a>
-                <a
-                  v-else-if="r.sourceUrl || r.retryJob.sourceUrl || r.retryJob.earlyAccessUrl"
-                  :href="eaLinkHref(r)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="batch-summary-source-link"
-                  class="mt-2 inline-block text-xs font-medium text-accent hover:underline"
-                >
-                  {{ r.earlyAccess ? t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') : t('webui.download.summary.openSource', {}, 'Open source') }}
-                </a>
+                <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">
+                  <template v-if="!r.cancelled">{{ t('modals.downloadBatchSummary.statFailed', {}, 'Failed') }}: </template>{{ r.error }}
+                </p>
               </div>
             </li>
           </ul>

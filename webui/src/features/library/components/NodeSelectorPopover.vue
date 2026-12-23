@@ -46,19 +46,23 @@ let returnFocus: HTMLElement | null = null
 let returnFocusVisible = false
 
 const modeLabel = computed(() =>
-  props.actionLabel
-    ? props.actionLabel
-    : props.mode === 'append'
-      ? t('uiHelpers.nodeSelector.append', {}, 'Append')
-      : t('uiHelpers.nodeSelector.replace', {}, 'Replace'),
+  props.mode === 'append'
+    ? t('uiHelpers.nodeSelector.append', {}, 'Append')
+    : t('uiHelpers.nodeSelector.replace', {}, 'Replace'),
 )
+
+const headerTitle = computed(() => props.actionLabel || t('modals.model.actions.sendToWorkflow', {}, 'Send to ComfyUI'))
+
+function nodeMetaLine(node: NodeSelectorItem): string {
+  return [node.graphName || node.graph_id || 'Main graph', node.comfyClass].filter(Boolean).join(' · ')
+}
 
 const excludeLabel = computed(() =>
   t('uiHelpers.nodeSelector.excludeNodeType', {}, 'Never suggest this node type'),
 )
 
 const position = computed(() => {
-  const estimated = Math.min(320, Math.max(1, props.nodes.length) * 44) + 112
+  const estimated = Math.min(320, Math.max(1, props.nodes.length) * 46) + 124
   if (typeof window === 'undefined') {
     return { left: `${props.x}px`, top: `${props.y}px` }
   }
@@ -192,7 +196,7 @@ onBeforeUnmount(() => {
       <div
         ref="popoverEl"
         role="dialog"
-        :aria-label="modeLabel"
+        :aria-label="headerTitle"
         class="fixed max-h-[calc(100vh-16px)] w-[320px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-2 shadow-[var(--lm-menu-shadow)]"
         :class="elevated ? 'z-[140]' : 'z-[95]'"
         :style="position"
@@ -201,11 +205,16 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop
       >
         <div class="px-2 pb-1.5 pt-1">
-          <div class="font-mono lm-t-micro font-semibold uppercase tracking-wider text-accent">
-            {{ modeLabel }}
+          <div class="flex items-center justify-between gap-2">
+            <span class="truncate text-[13px] font-semibold text-ink" data-testid="node-selector-title">{{ headerTitle }}</span>
+            <span
+              class="flex-none rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase text-accent"
+              data-testid="node-selector-mode-badge"
+            >{{ modeLabel }}</span>
           </div>
-          <div class="mt-0.5 lm-t-xs text-subtle">
+          <div class="mt-0.5 lm-t-xs text-muted" data-testid="node-selector-subtitle">
             {{ t('uiHelpers.nodeSelector.selectTargetNode', {}, 'Select target node') }}
+            · {{ t('webui.nodeSelector.compatibleNodesCount', { count: nodes.length }, `${nodes.length} compatible nodes`) }}
           </div>
         </div>
 
@@ -217,22 +226,25 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
-              class="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:text-ink focus-visible:bg-hover focus-visible:text-ink"
+              class="flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors outline-none focus-visible:bg-hover"
               data-node-action="true"
               data-testid="node-selector-item"
               :data-key="node.key"
               @click="chooseNode(node)"
             >
               <span
-                class="size-2.5 flex-none rounded-full ring-1 ring-white/15"
+                class="h-5 w-1 flex-none rounded-full"
                 :style="{ backgroundColor: node.bgcolor || '#7EA5FF' }"
+                data-testid="node-selector-bar"
                 aria-hidden="true"
               />
-              <span class="flex-none font-mono lm-t-micro text-subtle">#{{ node.id }}</span>
-              <span v-if="node.graphName" class="max-w-[96px] flex-none truncate lm-t-micro text-subtle">
-                {{ node.graphName }}
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-1.5">
+                  <span class="flex-none font-mono text-[10.5px] text-muted">#{{ node.id }}</span>
+                  <span class="truncate text-xs font-medium text-ink">{{ node.title }}</span>
+                </span>
+                <span class="mt-0.5 block truncate font-mono text-[10.5px] text-muted">{{ nodeMetaLine(node) }}</span>
               </span>
-              <span class="min-w-0 flex-1 truncate">{{ node.title }}</span>
             </button>
 
             <button
@@ -257,14 +269,14 @@ onBeforeUnmount(() => {
         <div class="mt-1.5 border-t border-line pt-1.5">
           <button
             type="button"
-            class="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-accent-soft px-3 lm-t-sm font-medium text-accent transition-colors outline-none hover:bg-accent/20 focus-visible:bg-accent/20 disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
             data-node-action="true"
             data-testid="node-selector-send-all"
             :disabled="!canSendAll"
             @click="sendToAll"
           >
             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
-            <span>{{ t('uiHelpers.nodeSelector.sendToAll', {}, 'Send to All') }}</span>
+            <span>{{ t('webui.nodeSelector.sendToAllCount', { count: nodes.length }, `Send to all ${nodes.length} nodes`) }}</span>
           </button>
         </div>
       </div>

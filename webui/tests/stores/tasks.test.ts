@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useTaskStore, type TaskEntry } from '@/stores/tasks'
+import { TASK_HISTORY_STORAGE_KEY, useTaskStore, type TaskEntry } from '@/stores/tasks'
 
 function entry(id: string, overrides: Partial<TaskEntry> = {}): TaskEntry {
   return {
@@ -228,5 +228,66 @@ describe('useTaskStore — runBulkTask', () => {
     expect(store.items).toHaveLength(0)
     await vi.advanceTimersByTimeAsync(20_000)
     expect(store.items).toHaveLength(0)
+  })
+})
+
+describe('useTaskStore — client-side history persistence & clearCompleted', () => {
+  it('persists last 50 finished history entries to localStorage and restores them in a new store', () => {
+    const first = getStore()
+    for (let i = 0; i < 55; i++) {
+      first.upsert(entry(`h${i}`, { createdAt: 1000 + i }))
+      first.patch(`h${i}`, { status: i % 2 ? 'completed' : 'error' })
+    }
+    expect(first.history).toHaveLength(50)
+    const raw = localStorage.getItem(TASK_HISTORY_STORAGE_KEY)
+    expect(raw).toBeTruthy()
+    expect(JSON.parse(raw!)).toHaveLength(50)
+
+    const pinia2 = createPinia()
+    const second = useTaskStore(pinia2)
+    try {
+      expect(second.history).toHaveLength(50)
+      expect(second.history.map((h) => h.id)).toEqual(first.history.map((h) => h.id))
+      expect(second.items).toHaveLength(0)
+    } finally {
+      second.$dispose()
+    }
+  })
+
+  it('ignores malformed or invalid persisted localStorage payloads without throwing', () => {
+    localStorage.setItem(TASK_HISTORY_STORAGE_KEY, '{broken json')
+    expect(() => getStore().history).not.toThrow()
+    expect(getStore().history).toEqual([])
+    activeStore?.$dispose()
+    activeStore = null
+
+    localStorage.setItem(TASK_HISTORY_STORAGE_KEY, '{"not":"array"}')
+    expect(useTaskStore(createPinia()).history).toEqual([])
+
+    localStorage.setItem(TASK_HISTORY_STORAGE_KEY, '[{"id":123},{"id":"ok","kind":"scan","title":"A","status":"completed","createdAt":10}]')
+    expect(useTaskStore(createPinia()).history.map((h) => h.id)).toEqual(['ok'])
+  })
+
+  it('clearCompleted clears history, persisted storage and removed retry handlers while keeping active tasks', async () => {
+    const store = getStore()
+    const cancelSpy = vi.fn()
+    const retrySpy = vi.fn()
+    store.upsert(entry('run-active', { status: 'running', canCancel: true }))
+    store.registerCancelHandler('run-active', cancelSpy)
+    store.upsert(entry('err-old', { status: 'error', errorText: 'boom' }))
+    store.registerRetryHandler('err-old', retrySpy)
+    store.upsert(entry('done-old', { status: 'completed' }))
+    expect(store.history).toHaveLength(2)
+
+    store.clearCompleted()
+
+    expect(store.items.map((t) => t.id)).toEqual(['run-active'])
+    expect(store.history).toEqual([])
+    expect(JSON.parse(localStorage.getItem(TASK_HISTORY_STORAGE_KEY) || '[]')).toEqual([])
+    expect(store.hasRetryHandler('err-old')).toBe(false)
+    await store.retryTask('err-old')
+    expect(retrySpy).not.toHaveBeenCalled()
+    await store.cancelTask('run-active')
+    expect(cancelSpy).toHaveBeenCalledTimes(1)
   })
 })

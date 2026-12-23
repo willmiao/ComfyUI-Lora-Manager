@@ -19,7 +19,7 @@ const props = withDefaults(
     title: '',
     testIdPrefix: 'ctx-menu',
     menuTestId: '',
-    width: 244,
+    width: 248,
   },
 )
 
@@ -29,13 +29,15 @@ const emit = defineEmits<{
 
 }>()
 
-const MENU_ITEM_HEIGHT = 36
+const MENU_ITEM_HEIGHT = 32
 const SEPARATOR_HEIGHT = 9
-const CHROME_HEIGHT = 14
-const TITLE_HEIGHT = 30
+const CHROME_HEIGHT = 12
+const TITLE_HEIGHT = 38
 const FLYOUT_WIDTH = 232
 const VIEWPORT_MARGIN = 8
-const ITEM_SELECTOR = '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])'
+const HOVER_CLOSE_GRACE_MS = 250
+const ITEM_SELECTOR =
+  '[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([aria-disabled="true"])'
 
 const menuEl = ref<HTMLElement | null>(null)
 const flyoutEl = ref<HTMLElement | null>(null)
@@ -48,6 +50,7 @@ const flyoutPosition = ref<{ left: number; top: number }>({ left: 8, top: 8 })
 let returnFocus: HTMLElement | null = null
 let returnFocusVisible = false
 let actionChosen = false
+let hoverCloseTimer: ReturnType<typeof setTimeout> | null = null
 
 const activeParent = computed(
   () => props.items.find((item) => item.id === openParentId.value) ?? null,
@@ -93,7 +96,13 @@ function iconComponent(icon: unknown): Component | null {
 }
 
 function rightHint(item: ContextMenuActionItem): string {
-  if (item.disabled && item.disabledReason) return item.disabledReason
+  if (item.hint) return item.hint
+  if (item.disabled && item.disabledReason) {
+    if (item.disabledReason.length <= 20) return item.disabledReason
+    return /standalone/i.test(item.disabledReason)
+      ? t('webui.menu.standaloneShort', {}, 'Standalone')
+      : t('webui.menu.unavailableShort', {}, 'Unavailable')
+  }
   return item.hint || ''
 }
 
@@ -128,6 +137,7 @@ function flyoutEnabledItems(): HTMLButtonElement[] {
 
 function openSubmenu(item: ContextMenuActionItem, button: HTMLElement, focusFirstChild = false): void {
   if (item.disabled || !hasChildren(item)) return
+  clearHoverCloseTimer()
   openParentId.value = item.id
   parentButtonEl.value = button
   flyoutMeasuredHeight.value = 0
@@ -141,6 +151,7 @@ function openSubmenu(item: ContextMenuActionItem, button: HTMLElement, focusFirs
 }
 
 function closeSubmenu(restoreParentFocus = false): void {
+  clearHoverCloseTimer()
   const fallbackParentId = openParentId.value
   openParentId.value = null
   const anchor = parentButtonEl.value
@@ -156,6 +167,22 @@ function closeSubmenu(restoreParentFocus = false): void {
     }
     if (!restoreParentFocus || openParentId.value === null) parentButtonEl.value = null
   })
+}
+
+function clearHoverCloseTimer(): void {
+  if (hoverCloseTimer !== null) {
+    clearTimeout(hoverCloseTimer)
+    hoverCloseTimer = null
+  }
+}
+
+function scheduleCloseSubmenu(): void {
+  clearHoverCloseTimer()
+  if (openParentId.value === null) return
+  hoverCloseTimer = setTimeout(() => {
+    hoverCloseTimer = null
+    closeSubmenu(false)
+  }, HOVER_CLOSE_GRACE_MS)
 }
 
 function toggleSubmenu(item: ContextMenuActionItem, button: HTMLElement): void {
@@ -193,12 +220,29 @@ function onItemEnterKey(item: ContextMenuActionItem, event: KeyboardEvent): void
 }
 
 function onItemHover(item: ContextMenuActionItem, event: PointerEvent): void {
-  if (item.disabled) return
+  clearHoverCloseTimer()
+  if (item.disabled) {
+    scheduleCloseSubmenu()
+    return
+  }
   if (hasChildren(item)) {
     openSubmenu(item, event.currentTarget as HTMLElement, false)
   } else if (openParentId.value !== null) {
-    closeSubmenu(false)
+    scheduleCloseSubmenu()
   }
+}
+
+function onItemLeave(item: ContextMenuActionItem): void {
+  if (item.disabled || !hasChildren(item)) return
+  if (openParentId.value === item.id) scheduleCloseSubmenu()
+}
+
+function onFlyoutEnter(): void {
+  clearHoverCloseTimer()
+}
+
+function onFlyoutLeave(): void {
+  scheduleCloseSubmenu()
 }
 
 function moveInList(list: HTMLButtonElement[], delta: number): void {
@@ -210,6 +254,9 @@ function moveInList(list: HTMLButtonElement[], delta: number): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
+  if (event.key === 'Escape' || event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End') {
+    clearHoverCloseTimer()
+  }
 
   if (event.key === 'Escape') {
     event.preventDefault()
@@ -291,6 +338,7 @@ function onScroll(event: Event): void {
 watch(
   () => props.open,
   (open, wasOpen) => {
+    clearHoverCloseTimer()
     if (open) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
       // Esc switches browser modality to keyboard; preserve :focus-visible on
@@ -334,6 +382,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearHoverCloseTimer()
   window.removeEventListener('keydown', onKeydown, true)
   window.removeEventListener('resize', onViewportResize)
   window.removeEventListener('scroll', onScroll, true)
@@ -355,7 +404,7 @@ onBeforeUnmount(() => {
         ref="menuEl"
         role="menu"
         :aria-label="title || t('webui.menu.title', {}, 'Context menu')"
-        class="fixed z-[150] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        class="fixed z-[150] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
         :style="position"
         :data-testid="menuTestId || 'context-menu'"
         @pointerdown.stop
@@ -363,11 +412,13 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="title"
-          class="flex items-center gap-2 px-2.5 pb-1.5 pt-1"
+          class="mb-1 flex items-center justify-between gap-2 border-b border-line px-2.5 pt-2 pb-2 text-xs font-semibold text-ink"
           :data-testid="`${testIdPrefix}-title`"
         >
-          <span class="size-1.5 flex-none rounded-full bg-accent" aria-hidden="true" />
-          <span class="truncate lm-t-micro font-semibold uppercase tracking-wider text-accent">{{ title }}</span>
+          <span class="min-w-0 truncate">{{ title }}</span>
+          <span class="flex-none font-mono text-[10.5px] font-normal text-muted" aria-hidden="true">
+            {{ t('webui.menu.escToClose', {}, 'Esc to close') }}
+          </span>
         </div>
 
         <template v-for="(item, index) in items" :key="item.id">
@@ -383,20 +434,21 @@ onBeforeUnmount(() => {
             :aria-checked="item.checked !== undefined ? (item.checked ? 'true' : 'false') : undefined"
             :aria-haspopup="hasChildren(item) ? 'menu' : undefined"
             :aria-expanded="hasChildren(item) ? (openParentId === item.id ? 'true' : 'false') : undefined"
-            class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left lm-t-sm transition-colors outline-none focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-8 min-h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-left text-xs transition-colors outline-none focus-visible:bg-hover"
             :class="[
               item.danger
                 ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
                 : 'text-ink-soft hover:bg-hover',
               openParentId === item.id ? 'bg-hover text-ink-strong' : '',
+              item.disabled ? 'cursor-not-allowed opacity-40' : '',
             ]"
-            :disabled="item.disabled"
             :aria-disabled="item.disabled ? 'true' : undefined"
             :title="item.disabled && item.disabledReason ? item.disabledReason : undefined"
             :data-testid="itemTestId(item)"
             @click.stop="onItemClick(item, $event)"
             @keydown.enter.stop.prevent="onItemEnterKey(item, $event)"
             @pointerenter="onItemHover(item, $event)"
+            @pointerleave="onItemLeave(item)"
           >
             <Check
               v-if="item.checked"
@@ -412,23 +464,23 @@ onBeforeUnmount(() => {
             />
             <component
               :is="iconComponent(item.icon)"
-              v-if="iconComponent(item.icon)"
+              v-if="!item.checked && iconComponent(item.icon)"
               :size="14"
               :stroke-width="1.7"
               class="flex-none"
-              :class="item.danger ? 'text-danger' : 'text-subtle'"
+              :class="item.danger ? 'text-danger' : 'text-muted'"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
             <span
               v-if="rightHint(item)"
-              class="ml-2 shrink-0 truncate lm-t-micro text-subtle"
+              class="ml-1 max-w-[84px] shrink-0 truncate text-[11px] text-muted"
             >{{ rightHint(item) }}</span>
             <ChevronRight
               v-if="hasChildren(item)"
               :size="13"
               :stroke-width="1.9"
-              class="flex-none text-subtle"
+              class="flex-none text-muted"
               aria-hidden="true"
             />
           </button>
@@ -440,11 +492,13 @@ onBeforeUnmount(() => {
         ref="flyoutEl"
         role="menu"
         :aria-label="activeParent.label"
-        class="fixed z-[151] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        class="fixed z-[151] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
         :style="flyoutStyle"
         data-testid="context-menu-flyout"
         @pointerdown.stop
         @contextmenu.prevent.stop
+        @pointerenter="onFlyoutEnter"
+        @pointerleave="onFlyoutLeave"
       >
         <template v-for="(child, childIndex) in submenuItems" :key="child.id">
           <div
@@ -457,14 +511,17 @@ onBeforeUnmount(() => {
             type="button"
             :role="child.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'"
             :aria-checked="child.checked !== undefined ? (child.checked ? 'true' : 'false') : undefined"
-            class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1 text-left lm-t-sm transition-colors outline-none focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
-            :class="child.danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink-soft hover:bg-hover'"
-            :disabled="child.disabled"
+            class="flex h-8 min-h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-left text-xs transition-colors outline-none focus-visible:bg-hover"
+            :class="[
+              child.danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink-soft hover:bg-hover',
+              child.disabled ? 'cursor-not-allowed opacity-40' : '',
+            ]"
             :aria-disabled="child.disabled ? 'true' : undefined"
             :title="child.disabled && child.disabledReason ? child.disabledReason : undefined"
             :data-testid="itemTestId(child)"
             @click.stop="onItemClick(child, $event)"
             @keydown.enter.stop.prevent="onItemEnterKey(child, $event)"
+            @pointerenter="onFlyoutEnter"
           >
             <Check
               v-if="child.checked"
@@ -480,14 +537,14 @@ onBeforeUnmount(() => {
             />
             <component
               :is="iconComponent(child.icon)"
-              v-if="iconComponent(child.icon)"
+              v-if="!child.checked && iconComponent(child.icon)"
               :size="14"
               :stroke-width="1.7"
-              class="flex-none text-subtle"
+              class="flex-none text-muted"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
-            <span v-if="rightHint(child)" class="ml-2 shrink-0 truncate lm-t-micro text-subtle">{{ rightHint(child) }}</span>
+            <span v-if="rightHint(child)" class="ml-1 max-w-[84px] shrink-0 truncate text-[11px] text-muted">{{ rightHint(child) }}</span>
           </button>
         </template>
       </div>

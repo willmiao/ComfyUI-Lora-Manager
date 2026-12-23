@@ -22,7 +22,7 @@ import type {
   SortValue,
   VersionInfoResponse,
 } from './types'
-import type { HttpClient } from './http'
+import { ApiError, type HttpClient } from './http'
 import { http as defaultHttp } from './http'
 import { runtime } from '../runtime/adapter'
 import { buildMetadataFailureCsvText, normalizeFetchSummary } from '../features/library/metadataFetchReport'
@@ -1085,7 +1085,18 @@ export interface AutoOrganizePlannedMove {
 
 export interface AutoOrganizeResultDto {
   success?: boolean
+  status?: string
   dry_run?: boolean
+  /** Canonical backend summary counters (`result.to_dict().summary`). */
+  summary?: {
+    total?: number
+    success?: number
+    skipped?: number
+    failures?: number
+    organization_type?: string
+    operation_type?: string
+  }
+  /** Legacy top-level keys (kept optional for compatibility; prefer summary.*). */
   total?: number
   success_count?: number
   failure_count?: number
@@ -1093,6 +1104,7 @@ export interface AutoOrganizeResultDto {
   message?: string
   planned_moves?: AutoOrganizePlannedMove[]
   results?: Array<Record<string, unknown>>
+  results_truncated?: boolean
   error?: string
 }
 
@@ -1104,7 +1116,8 @@ export async function autoOrganizeLoras(
   if (opts.filePaths?.length) body.file_paths = opts.filePaths
   if (opts.exclusionPatterns) body.exclusion_patterns = opts.exclusionPatterns
   const res = await client.post<AutoOrganizeResultDto>('/api/lm/loras/auto-organize', { body })
-  if (!res || res.success === false) throw new Error(res?.error || 'Auto-organize failed')
+  if (!res) throw new Error('Auto-organize failed')
+  if (res.success === false && !res.summary && !res.planned_moves) throw new Error(res.error || res.message || 'Auto-organize failed')
   return res
 }
 
@@ -1170,4 +1183,132 @@ export async function cleanupExampleImageFolders(
   client: HttpClient = defaultHttp,
 ): Promise<Record<string, unknown>> {
   return client.post<Record<string, unknown>>('/api/lm/cleanup-example-image-folders', { body: {} })
+}
+
+export interface CreatorSearchItem {
+  username: string
+  model_count: number
+  image?: string | null
+}
+
+export async function fetchCreators(
+  query = '',
+  limit = 20,
+  client: HttpClient = defaultHttp,
+): Promise<{ creators: CreatorSearchItem[]; total: number; libraryTotal: number }> {
+  const data = await client.get<{
+    creators?: CreatorSearchItem[]
+    total?: number
+    library_total?: number
+  }>('/api/lm/creators', {
+    query: new URLSearchParams({ query, limit: String(limit) }),
+  })
+  return {
+    creators: Array.isArray(data?.creators) ? data.creators : [],
+    total: Number(data?.total) || 0,
+    libraryTotal: Number(data?.library_total) || 0,
+  }
+}
+
+export async function fetchTrainedWords(
+  filePath: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ trainedWords: Array<[string, number]>; classTokens: string[] }> {
+  const data = await client.get<{
+    success?: boolean
+    trained_words?: unknown
+    class_tokens?: unknown
+    error?: string
+  }>('/api/lm/trained-words', {
+    query: new URLSearchParams({ file_path: filePath }),
+  })
+  const trainedWords: Array<[string, number]> = []
+  if (Array.isArray(data?.trained_words)) {
+    for (const entry of data.trained_words) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && entry[0].trim()) {
+        trainedWords.push([entry[0].trim(), Number(entry[1]) || 0])
+      } else if (typeof entry === 'string' && entry.trim()) {
+        trainedWords.push([entry.trim(), 1])
+      }
+    }
+  }
+  const rawClass = data?.class_tokens
+  const classTokens = (Array.isArray(rawClass) ? rawClass : typeof rawClass === 'string' ? [rawClass] : [])
+    .map((v) => String(v || '').trim())
+    .filter(Boolean)
+  return { trainedWords, classTokens }
+}
+
+export interface ModelSourceInfo {
+  platform: string
+  label: string
+  supports_enrichment?: boolean
+  supports_download?: boolean
+  default_revision?: string
+  example_url?: string
+}
+
+export async function fetchModelSources(client: HttpClient = defaultHttp): Promise<ModelSourceInfo[]> {
+  const data = await client.get<ModelSourceInfo[]>('/api/lm/model-sources')
+  return Array.isArray(data) ? data : []
+}
+
+export interface DeleteFolderResultDto {
+  success?: boolean
+  code?: string
+  error?: string
+  already_missing?: boolean
+  model_count?: number
+  excluded_model_count?: number
+  file_count?: number
+  dir_count?: number
+  symlink_count?: number
+  total_bytes?: number
+  [key: string]: unknown
+}
+
+/** POST delete-folder; returns structured refusal bodies (`code`, manifest counts) instead of dropping them on HTTP 400/409. */
+export async function deleteFolderByPath(
+  folderPath: string,
+  dryRun: boolean,
+  client: HttpClient = defaultHttp,
+): Promise<DeleteFolderResultDto> {
+  try {
+    return await client.post<DeleteFolderResultDto>('/api/lm/loras/delete-folder', {
+      body: { folder_path: folderPath, dry_run: dryRun },
+    })
+  } catch (err) {
+    if (err instanceof ApiError && err.body && typeof err.body === 'object') {
+      return err.body as DeleteFolderResultDto
+    }
+    throw err
+  }
+}
+
+export interface FilenameTemplateRunDto {
+  success?: boolean
+  dry_run?: boolean
+  summary?: { total?: number; success?: number; skipped?: number; failures?: number; [key: string]: unknown }
+  planned_moves?: Array<{ model?: string; from?: string; to?: string; [key: string]: unknown }>
+  results?: Array<Record<string, unknown>>
+  error?: string
+  message?: string
+  [key: string]: unknown
+}
+
+export async function runFilenameTemplate(
+  opts: { filePaths?: string[]; folderPaths?: string[]; dryRun: boolean },
+  client: HttpClient = defaultHttp,
+): Promise<FilenameTemplateRunDto> {
+  const body: Record<string, unknown> = { dry_run: opts.dryRun }
+  if (opts.filePaths?.length) body.file_paths = opts.filePaths
+  if (opts.folderPaths?.length) body.folder_paths = opts.folderPaths
+  try {
+    return await client.post<FilenameTemplateRunDto>('/api/lm/loras/apply-filename-template', { body })
+  } catch (err) {
+    if (err instanceof ApiError && err.body && typeof err.body === 'object') {
+      return err.body as FilenameTemplateRunDto
+    }
+    throw err
+  }
 }

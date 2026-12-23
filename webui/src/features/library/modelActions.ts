@@ -12,7 +12,9 @@ export type CardMenuActionId =
   | 'replace-preview'
   | 'set-rating'
   | 'refresh-metadata'
+  | 'check-updates'
   | 'edit-precision'
+  | 'edit-metadata'
   | 'move-model'
   | 'link-model'
   | 'link-civitai'
@@ -39,6 +41,7 @@ export type CardMenuIcon =
   | 'image'
   | 'shield'
   | 'refresh'
+  | 'download'
   | 'gauge'
   | 'trash'
   | 'eyeOff'
@@ -53,6 +56,7 @@ export interface CardMenuItem {
   group: number
   disabled?: boolean
   disabledReason?: string
+  hint?: string
   danger?: boolean
   checked?: boolean
   testid?: string
@@ -137,6 +141,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       icon: 'send',
       disabled: sendDisabled,
       disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
+      hint: sendDisabled ? 'Standalone' : undefined,
       testid: 'card-menu-send-to-workflow',
       children: [
         leaf({
@@ -180,11 +185,25 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       icon: 'refresh',
     }),
     leaf({
+      id: 'check-updates',
+      group: 2,
+      labelKey: 'loras.contextMenu.checkUpdates',
+      fallback: 'Check Updates',
+      icon: 'download',
+    }),
+    leaf({
       id: 'edit-precision',
       group: 2,
       labelKey: 'loras.contextMenu.editPrecision',
       fallback: 'Edit Precision',
       icon: 'gauge',
+    }),
+    leaf({
+      id: 'edit-metadata',
+      group: 2,
+      labelKey: 'webui.card.editMetadata',
+      fallback: 'Edit metadata',
+      icon: 'edit',
     }),
   )
 

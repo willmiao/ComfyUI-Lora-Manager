@@ -140,6 +140,7 @@ describe('DownloadWizard', () => {
     expect(maybe('dl-url-textarea')).not.toBeNull()
     expect(qAll('dl-url-error').length).toBeGreaterThan(0)
     expect(q('dl-url-error').textContent).toContain('not-a-url')
+    expect(q('dl-url-textarea').className).toContain('border-danger/60')
     expect(maybe('dl-review-item')).toBeNull()
 
     setText(q<HTMLTextAreaElement>('dl-url-textarea'), 'https://civitai.com/models/1\nhttps://huggingface.co/owner/repo')
@@ -233,9 +234,13 @@ describe('DownloadWizard', () => {
     await settle()
     expect(maybe('dl-root-select')).not.toBeNull()
 
-    clickTestId('dl-next') // Destination -> Summary
-    await settle()
-    expect(qAll('dl-confirm-item')).toHaveLength(2)
+    // No Summary step: Destination lists per-job target paths with filenames and starts directly.
+    expect(maybe('dl-next')).toBeNull()
+    expect(maybe('dl-confirm-list')).toBeNull()
+    expect(maybe('dl-step-summary')).toBeNull()
+    expect(qAll('dl-target-path-item')).toHaveLength(2)
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/first.safetensors')
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/second.safetensors')
 
     clickTestId('dl-start-downloads')
     await settle()
@@ -265,6 +270,8 @@ describe('DownloadWizard', () => {
     expect(maybe('dl-root-select')).not.toBeNull()
     expect(maybe('dl-file-card')).toBeNull()
     expect(maybe('dl-confirm-list')).toBeNull()
+    expect(maybe('dl-start-downloads')).not.toBeNull()
+    expect(maybe('dl-destination-summary')).not.toBeNull()
   })
 
   it('runs download routing and updates target preview with default vs custom subfolder', async () => {
@@ -288,14 +295,20 @@ describe('DownloadWizard', () => {
     await nextTick()
     expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
 
-    setCheckbox(q<HTMLInputElement>('dl-use-default'), true)
+    const defaultSwitch = q<HTMLButtonElement>('dl-use-default')
+    expect(defaultSwitch.getAttribute('role')).toBe('switch')
+    expect(defaultSwitch.getAttribute('aria-checked')).toBe('false')
+
+    defaultSwitch.click()
     await nextTick()
+    expect(defaultSwitch.getAttribute('aria-checked')).toBe('true')
     expect(q('dl-target-preview').textContent).toContain('(default rules)')
     expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(true)
     expect(q<HTMLInputElement>('dl-subfolder-input').disabled).toBe(true)
 
-    setCheckbox(q<HTMLInputElement>('dl-use-default'), false)
+    defaultSwitch.click()
     await nextTick()
+    expect(defaultSwitch.getAttribute('aria-checked')).toBe('false')
     expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
     expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(false)
   })
@@ -313,9 +326,7 @@ describe('DownloadWizard', () => {
     setText(q<HTMLInputElement>('dl-subfolder-input'), 'Flux/style')
     await nextTick()
 
-    clickTestId('dl-next') // -> Summary
-    await settle()
-    expect(q('dl-confirm-list').textContent).toContain('/models/loras2/Flux/style')
+    expect(q('dl-target-preview').textContent).toContain('/models/loras2/Flux/style/main.safetensors')
 
     clickTestId('dl-start-downloads')
     await nextTick()
@@ -349,8 +360,6 @@ describe('DownloadWizard', () => {
 
     clickTestId('dl-next') // -> Destination (linked/single file skips File)
     await settle()
-    clickTestId('dl-next') // -> Summary
-    await settle()
     clickTestId('dl-start-downloads')
     await settle()
 
@@ -378,8 +387,6 @@ describe('DownloadWizard', () => {
 
     clickTestId('dl-next') // File -> Destination
     await settle()
-    clickTestId('dl-next') // Destination -> Summary
-    await settle()
     clickTestId('dl-start-downloads')
     await settle()
 
@@ -402,5 +409,25 @@ describe('DownloadWizard', () => {
     await nextTick()
     expect(downloadWizardState.open).toBe(false)
     expect(maybe('download-wizard')).toBeNull()
+  })
+
+  it('Destination summary strip Change button returns to Review and stepper omits Summary', async () => {
+    await mountOpenWizard('https://civitai.com/models/42')
+    clickTestId('dl-next') // URLs -> Review
+    await settle()
+    expect(q('dl-step-review').textContent).toContain('Review')
+    clickTestId('dl-next') // Review -> Destination
+    await settle()
+
+    expect(maybe('dl-step-summary')).toBeNull()
+    expect(q('dl-step-review').textContent).not.toContain('Summary')
+    expect(q('dl-destination-summary').textContent).toContain('1 file selected')
+    expect(q('dl-footer-summary').textContent).toContain('1 file')
+    expect(q('dl-footer-summary').textContent).toContain('sequential download')
+
+    clickTestId('dl-destination-change')
+    await settle()
+    expect(maybe('dl-review-item')).not.toBeNull()
+    expect(maybe('dl-destination-summary')).toBeNull()
   })
 })

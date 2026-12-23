@@ -57,6 +57,7 @@ describe('ModelRatingPopover', () => {
     await settle()
     const pop = q('model-rating-popover')
     expect(pop.className).toContain('z-[95]')
+    expect(pop.className).toContain('w-64')
     expect(pop.textContent).toContain('Preview rating')
     expect(q('model-rating-backdrop').className).toContain('z-[94]')
 
@@ -64,10 +65,23 @@ describe('ModelRatingPopover', () => {
     expect(opts.map((o) => o.dataset.level)).toEqual(['1', '2', '4', '8', '16'])
     expect(opts.map((o) => o.textContent?.trim())).toEqual(['PG', 'PG-13', 'R', 'X', 'XXX'])
     expect(opts.map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false', 'false'])
+    expect(opts[0]!.getAttribute('role')).toBe('menuitemradio')
     expect(opts[2]!.className).toContain('bg-accent-soft')
     expect(opts[2]!.className).toContain('text-accent')
     expect(opts[0]!.className).not.toContain('bg-accent-soft')
     expect(document.activeElement).toBe(opts[2])
+
+    // F07 M3: all 5 chips sit in one 5-column grid row (no 3+2 wrap).
+    const grid = opts[0]!.parentElement!
+    expect(grid.className).toContain('grid')
+    expect(grid.className).toContain('grid-cols-5')
+    expect(grid.className).not.toContain('flex-wrap')
+    for (const o of opts) {
+      expect(o.className).toContain('h-8')
+      expect(o.className).toContain('w-full')
+      expect(o.className).toContain('text-xs')
+      expect(o.className).not.toContain('basis-16')
+    }
   })
 
   it('supports custom title/subtitle and leaves all unhighlighted for non-option levels', async () => {

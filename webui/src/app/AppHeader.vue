@@ -23,6 +23,7 @@ import {
 } from '@lucide/vue'
 import {
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuRadioGroup,
@@ -231,6 +232,14 @@ const {
   onTriggerPointerdown: onThemeMenuTriggerPointerdown,
   onCloseAutoFocus: onThemeMenuCloseAutoFocus,
 } = useTriggerFocusRestore()
+
+function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
+  if (item.current) {
+    void router.push(libraryLink.value)
+  } else {
+    window.location.href = runtime.legacyUrl(item.path)
+  }
+}
 </script>
 
 <template>
@@ -255,6 +264,7 @@ const {
           <RouterLink
             v-if="item.current"
             :to="libraryLink"
+            :title="t(item.labelKey, {}, item.fallback)"
             aria-current="page"
             class="nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active"
           >
@@ -272,6 +282,36 @@ const {
           </a>
         </template>
       </nav>
+
+      <!-- Mobile navigation overflow menu (<=920px) so links never disappear without a menu -->
+      <DropdownMenuRoot>
+        <DropdownMenuTrigger as-child>
+          <button
+            type="button"
+            class="mobile-nav-menu h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
+            :aria-label="t('common.actions.menu', {}, 'Menu')"
+            :title="t('common.actions.menu', {}, 'Menu')"
+            data-testid="mobile-nav-trigger"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuContent align="start" :side-offset="8" class="z-[70] min-w-[196px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]">
+            <DropdownMenuItem
+              v-for="item in navItems"
+              :key="item.key"
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-sm outline-none data-[highlighted]:bg-hover"
+              :class="item.current ? 'font-semibold text-accent' : 'text-ink-soft'"
+              :data-testid="`mobile-nav-${item.key}`"
+              @select="onMobileNavSelect(item)"
+            >
+              <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
+              <span>{{ t(item.labelKey, {}, item.fallback) }}</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenuPortal>
+      </DropdownMenuRoot>
     </div>
 
     <div class="header-right flex items-center gap-2.5">
@@ -395,7 +435,7 @@ const {
               type="button"
               @keydown="onThemeMenuTriggerKeydown"
               @pointerdown="onThemeMenuTriggerPointerdown"
-              class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
+              class="theme-menu-btn grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
               :aria-label="t('header.theme.toggle', {}, 'Toggle theme')"
               :title="t('header.theme.toggle', {}, 'Appearance')"
             >
@@ -486,9 +526,17 @@ const {
   }
 }
 
+.mobile-nav-menu {
+  display: none;
+}
+
 @media (max-width: 920px) {
   .header-nav {
     display: none;
+  }
+  .mobile-nav-menu {
+    display: inline-flex;
+    flex: none;
   }
   .header-right {
     flex: 1;
@@ -498,16 +546,17 @@ const {
   .header-search {
     flex: 1;
     width: auto;
-    max-width: 320px;
+    max-width: 300px;
   }
 }
 
-@media (max-width: 620px) {
-  .brand-name {
-    display: none;
+@media (max-width: 640px) {
+  .app-header {
+    padding-inline: 10px;
+    gap: 8px;
   }
-  .header-action-secondary {
-    display: none;
+  .brand-name {
+    font-size: 12.5px;
   }
   .search-kbd {
     display: none;
@@ -516,8 +565,15 @@ const {
     display: flex;
     flex: 1;
     width: auto;
-    min-width: 0;
+    min-width: 80px;
     max-width: none;
+    height: 34px;
+  }
+  .header-search input {
+    font-size: 16px;
+  }
+  .theme-menu-btn {
+    display: none;
   }
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
+import { Image as ImageIcon, Trash2, X } from '@lucide/vue'
 import {
   bulkDeleteModelsByPath,
   collectBatchIds,
@@ -25,7 +26,7 @@ import {
   type KeepMap,
   type KeepStrategy,
 } from '@/features/duplicates/duplicatesModel'
-import { formatFileSize } from '@/lib/format'
+import { formatDate, formatFileSize } from '@/lib/format'
 import { FALLBACK_PREVIEW_PATH } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
 import { useToastStore } from '@/stores/toasts'
@@ -148,6 +149,26 @@ function isMarkedForDelete(group: DuplicateGroup, filePath: string): boolean {
   return markedPathsInGroup(group).includes(filePath)
 }
 
+/** Effective kept file for a group; never labels index 0 when keep selection moved elsewhere. */
+function isKeptCandidate(group: DuplicateGroup, model: LoraModel): boolean {
+  const sel = keepMap.value[group.hash]
+  if (!sel || sel === KEEP_ALL) return false
+  const paths = group.models.map((m) => m.file_path)
+  const validKeep = paths.includes(sel) ? sel : paths[0]
+  return model.file_path === validKeep
+}
+
+function candidateMetaLine(model: LoraModel): string {
+  const parts: string[] = []
+  if (model.base_model) parts.push(String(model.base_model))
+  const rawMod = Number(model.modified || 0)
+  // `modified` is unix seconds (guard against millisecond sources just in case).
+  const seconds = rawMod > 1e12 ? Math.floor(rawMod / 1000) : rawMod
+  const dateLabel = formatDate(seconds)
+  if (dateLabel) parts.push(dateLabel)
+  return parts.join(' · ')
+}
+
 function groupMarkedSize(group: DuplicateGroup): number {
   const marked = new Set(markedPathsInGroup(group))
   return group.models.reduce(
@@ -182,6 +203,27 @@ function previewSrcOf(m: LoraModel): string {
   if (failedPreviews.value.has(m.file_path)) return FALLBACK_PREVIEW_PATH
   return m.preview_url ? runtime.mediaUrl(m.preview_url) : FALLBACK_PREVIEW_PATH
 }
+
+const modelByPath = computed(() => {
+  const map = new Map<string, LoraModel>()
+  for (const g of groups.value) {
+    for (const m of g.models) map.set(m.file_path, m)
+  }
+  return map
+})
+
+const manifestItems = computed(() =>
+  cleanupSummary.value.markedPaths.map((p) => {
+    const m = modelByPath.value.get(p)
+    return {
+      path: p,
+      model: m || null,
+      fileName: m?.file_name || p.split('/').pop() || p,
+      sizeLabel: formatFileSize(m ? Number(m.file_size || 0) : 0),
+      thumbUrl: m?.preview_url && !failedPreviews.value.has(p) ? runtime.mediaUrl(m.preview_url) : '',
+    }
+  }),
+)
 
 function onImgError(m: LoraModel): void {
   if (failedPreviews.value.has(m.file_path)) return
@@ -249,11 +291,10 @@ async function onConfirmDelete(): Promise<void> {
     void queryClient.invalidateQueries({ queryKey: ['loras'] })
     await loadGroups()
 
-    const stagedMessage = t(
-      'webui.duplicates.stagedToast',
-      { count: paths.length },
-      '{count} duplicate file(s) staged for deletion',
-    )
+    const stagedMessage =
+      paths.length === 1
+        ? t('webui.duplicates.stagedToastOne', {}, '1 duplicate file staged for deletion')
+        : t('webui.duplicates.stagedToastMany', { count: paths.length }, `${paths.length} duplicate files staged for deletion`)
     if (batchIds.length > 0) {
       toast.info(stagedMessage, {
         duration: 20000,
@@ -458,7 +499,7 @@ onBeforeUnmount(() => {
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="font-mono text-xs font-semibold text-ink" :title="group.hash">{{ group.hash.slice(0, 12) }}…</span>
             <span class="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] text-ink-soft">{{ t('webui.duplicates.copiesCount', { count: group.models.length }, '{count} copies') }}</span>
-            <span data-testid="dup-group-marked-size" class="text-[11px] text-muted">{{ formatReclaimBytes(groupMarkedSize(group)) }}</span>
+            <span data-testid="dup-group-marked-size" class="text-[11px] text-muted">{{ t('webui.duplicates.groupMarkedLabel', { size: formatReclaimBytes(groupMarkedSize(group)) }, `Marked ${formatReclaimBytes(groupMarkedSize(group))}`) }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -482,20 +523,20 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="mt-3 flex gap-3 overflow-x-auto pb-1">
+        <div class="mt-3 flex flex-wrap gap-3 pb-1">
           <div
-            v-for="(model, idx) in group.models"
+            v-for="model in group.models"
             :key="model.file_path"
             data-testid="dup-candidate"
             :data-file-path="model.file_path"
             :data-keep="keepMap[group.hash] === model.file_path ? 'true' : 'false'"
             :data-marked="isMarkedForDelete(group, model.file_path) ? 'true' : 'false'"
-            class="w-[210px] flex-none cursor-pointer rounded-xl border p-2.5 transition-colors"
+            class="min-w-[200px] flex-[1_1_200px] cursor-pointer rounded-xl border p-2.5 transition-colors"
             :class="[
               keepMap[group.hash] === model.file_path
                 ? 'border-accent bg-accent-soft/30'
                 : isMarkedForDelete(group, model.file_path)
-                  ? 'border-danger/30 opacity-75'
+                  ? 'border-coral/40 bg-coral/10'
                   : 'border-line',
             ]"
             @click="selectKeep(group.hash, model.file_path)"
@@ -520,7 +561,7 @@ onBeforeUnmount(() => {
               <span
                 v-else-if="isMarkedForDelete(group, model.file_path)"
                 data-testid="dup-marked-badge"
-                class="absolute left-1.5 top-1.5 rounded-md bg-danger/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm"
+                class="absolute left-1.5 top-1.5 rounded-md bg-coral px-1.5 py-0.5 text-[10px] font-semibold text-coral-ink shadow-sm"
               >{{ t('webui.duplicates.markedBadge', {}, 'Marked') }}</span>
             </div>
 
@@ -530,21 +571,38 @@ onBeforeUnmount(() => {
               </div>
               <div class="truncate font-mono text-[11px] text-muted" :title="model.file_name">{{ model.file_name }}</div>
               <div class="truncate font-mono text-[10px] text-subtle" :title="model.file_path">{{ model.file_path }}</div>
+              <div
+                v-if="candidateMetaLine(model)"
+                data-testid="dup-candidate-meta"
+                class="truncate text-[10px] text-muted"
+                :title="candidateMetaLine(model)"
+              >{{ candidateMetaLine(model) }}</div>
             </div>
 
             <div class="mt-2 flex items-center justify-between gap-1.5">
               <span class="text-[11px] text-ink-soft">{{ formatFileSize(model.file_size) }}</span>
-              <span v-if="idx === 0" class="text-[10px] font-semibold text-accent">{{ t('webui.duplicates.originalLabel', {}, 'Original') }}</span>
+              <span
+                v-if="isKeptCandidate(group, model)"
+                data-testid="dup-original-label"
+                class="text-[10px] font-semibold text-accent"
+              >{{ t('webui.duplicates.originalLabel', {}, 'Original') }}</span>
+              <span
+                v-else-if="!isKeepAll(group)"
+                data-testid="dup-copy-label"
+                class="text-[10px] text-muted"
+              >{{ t('webui.duplicates.copyLabel', {}, 'Copy') }}</span>
             </div>
 
             <button
               type="button"
               data-testid="dup-keep-candidate"
-              class="mt-2 inline-flex h-6 w-full items-center justify-center rounded-md border border-line bg-surface text-[11px] font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50"
-              :class="keepMap[group.hash] === model.file_path ? 'border-accent-border text-accent' : ''"
+              class="mt-2 inline-flex h-6 w-full items-center justify-center rounded-md border text-[11px] font-medium transition-colors disabled:opacity-50"
+              :class="keepMap[group.hash] === model.file_path
+                ? 'border-accent-border bg-accent-soft text-ink-strong'
+                : 'border-line bg-surface text-ink-soft hover:bg-hover hover:text-ink'"
               @click.stop="selectKeep(group.hash, model.file_path)"
             >
-              {{ t('webui.duplicates.keepCandidate', {}, 'Keep') }}
+              {{ keepMap[group.hash] === model.file_path ? t('webui.duplicates.keepingThisFile', {}, 'Keeping this file') : t('webui.duplicates.keepInstead', {}, 'Keep instead') }}
             </button>
           </div>
         </div>
@@ -553,22 +611,31 @@ onBeforeUnmount(() => {
 
     <!-- Sticky bottom cleanup bar -->
     <div
-      class="sticky bottom-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface/95 p-3.5 shadow-[var(--lm-menu-shadow)] backdrop-blur"
+      class="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface/95 p-3.5 shadow-[var(--lm-menu-shadow)] backdrop-blur"
       data-testid="dup-cleanup-bar"
     >
-      <div data-testid="dup-marked-summary" class="text-xs font-medium text-ink">
-        <template v-if="cleanupSummary.markedCount > 0">
-          {{ t('webui.duplicates.markedSummary', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }, '{count} files marked for deletion · {bytes} reclaimable') }}
-        </template>
-        <template v-else>
-          {{ t('webui.duplicates.nothingMarkedSummary', {}, 'No files marked — every visible group keeps all files or review selections') }}
-        </template>
+      <div class="flex min-w-0 items-center gap-3">
+        <div
+          data-testid="dup-marked-count-badge"
+          class="grid size-7 flex-none place-items-center rounded-md bg-coral font-mono text-xs font-bold tabular-nums text-coral-ink"
+        >{{ cleanupSummary.markedCount }}</div>
+        <div class="min-w-0 space-y-0.5">
+          <div data-testid="dup-marked-summary" class="text-xs font-medium text-ink">
+            <template v-if="cleanupSummary.markedCount > 0">
+              {{ t('webui.duplicates.markedSummary', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }, '{count} files marked for deletion · {bytes} reclaimable') }}
+            </template>
+            <template v-else>
+              {{ t('webui.duplicates.nothingMarkedSummary', {}, 'No files marked — every visible group keeps all files or review selections') }}
+            </template>
+          </div>
+          <p class="text-xs text-muted">{{ t('webui.duplicates.cleanupSafetySubline', {}, 'Safety invariant: at least 1 file kept per group · Staged delete with 20s Undo') }}</p>
+        </div>
       </div>
       <button
         type="button"
         data-testid="dup-preview-cleanup"
         :disabled="cleanupSummary.markedCount === 0 || cleanupBusy"
-        class="inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+        class="inline-flex h-[34px] items-center rounded-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
         @click="openConfirm()"
       >
         {{ t('webui.duplicates.previewCleanup', { count: cleanupSummary.markedCount }, 'Preview cleanup ({count})') }}
@@ -587,47 +654,93 @@ onBeforeUnmount(() => {
           ref="dialogRef"
           role="dialog"
           aria-modal="true"
-          class="flex max-h-[85vh] w-[640px] max-w-full flex-col rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
+          class="flex max-h-[85vh] w-[min(700px,calc(100vw-32px))] flex-col rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
           data-testid="dup-confirm-dialog"
         >
-          <h3 class="lm-t-h2 font-semibold text-ink">{{ t('webui.duplicates.confirmTitle', {}, 'Confirm duplicate cleanup') }}</h3>
-          <p class="mt-1.5 lm-t-base text-ink-soft">
-            {{ t('webui.duplicates.confirmSubtitle', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }, '{count} files will be staged for deletion ({bytes}). They stay recoverable via Undo for 20 seconds.') }}
-          </p>
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-start gap-3">
+              <div class="grid size-10 flex-none place-items-center rounded-xl bg-coral/20 text-coral-ink" aria-hidden="true">
+                <Trash2 :size="18" :stroke-width="1.8" />
+              </div>
+              <div class="min-w-0">
+                <h3 class="lm-t-h2 font-semibold text-ink">{{ t('webui.duplicates.confirmTitle', {}, 'Confirm duplicate cleanup') }}</h3>
+                <p class="mt-1 lm-t-base text-ink-soft">
+                  {{ t('webui.duplicates.confirmSubtitle', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }, '{count} files will be staged for deletion ({bytes}). They stay recoverable via Undo for 20 seconds.') }}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="dup-confirm-close"
+              aria-label="Close"
+              :disabled="cleanupBusy"
+              class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
+              @click="closeConfirm()"
+            >
+              <X :size="16" :stroke-width="2" aria-hidden="true" />
+            </button>
+          </div>
           <p class="mt-2 rounded-lg border border-accent-border bg-accent-soft px-3 py-2 lm-t-xs text-ink-soft">
             {{ t('webui.duplicates.confirmSafetyNote', {}, 'One file stays kept in every marked group; ignored groups and unmarked copies are left untouched.') }}
           </p>
 
           <ul class="my-3 max-h-72 overflow-y-auto divide-y divide-line rounded-xl border border-line">
             <li
-              v-for="p in cleanupSummary.markedPaths"
-              :key="p"
+              v-for="item in manifestItems"
+              :key="item.path"
               data-testid="dup-confirm-item"
-              class="break-words px-3 py-2 font-mono lm-t-xs leading-relaxed text-ink-soft"
-            >{{ p }}</li>
+              class="flex items-center gap-3 px-3 py-2"
+            >
+              <img
+                v-if="item.thumbUrl && item.model"
+                :src="item.thumbUrl"
+                :alt="item.fileName"
+                class="h-11 w-9 flex-none rounded bg-surface-2 object-cover"
+                loading="lazy"
+                @error="onImgError(item.model)"
+              >
+              <div v-else class="grid h-11 w-9 flex-none place-items-center rounded bg-surface-2 text-subtle" aria-hidden="true">
+                <ImageIcon :size="14" :stroke-width="1.6" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div data-testid="dup-confirm-item-name" class="truncate text-xs font-semibold text-ink">{{ item.fileName }}</div>
+                <div data-testid="dup-confirm-item-path" class="mt-0.5 break-all font-mono text-[11px] leading-snug text-muted">{{ item.path }}</div>
+              </div>
+              <span data-testid="dup-confirm-item-size" class="flex-none font-mono text-xs tabular-nums text-ink-soft">{{ item.sizeLabel }}</span>
+            </li>
           </ul>
 
           <p v-if="confirmError" data-testid="dup-confirm-error" class="mb-2 text-xs text-danger">{{ confirmError }}</p>
 
-          <div class="mt-auto flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              data-testid="dup-confirm-cancel"
-              :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3.5 lm-t-sm font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
-              @click="closeConfirm()"
-            >
-              {{ t('common.actions.cancel', {}, 'Cancel') }}
-            </button>
-            <button
-              type="button"
-              data-testid="dup-confirm-accept"
-              :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg bg-danger px-3.5 lm-t-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
-              @click="onConfirmDelete()"
-            >
-              {{ cleanupBusy ? t('webui.duplicates.movingToDelete', {}, 'Moving to staged delete…') : t('webui.duplicates.confirmDelete', {}, 'Delete marked duplicates') }}
-            </button>
+          <div class="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p data-testid="dup-confirm-footer-note" class="text-xs text-muted">
+              <template v-if="ignoredInCurrentCount > 0">
+                {{ t('webui.duplicates.footerNoteWithIgnored', { count: ignoredInCurrentCount }, `${ignoredInCurrentCount} ignored groups excluded · Library refreshes after cleanup`) }}
+              </template>
+              <template v-else>
+                {{ t('webui.duplicates.footerNote', {}, 'Library refreshes after cleanup') }}
+              </template>
+            </p>
+            <div class="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="dup-confirm-cancel"
+                :disabled="cleanupBusy"
+                class="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3.5 lm-t-sm font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
+                @click="closeConfirm()"
+              >
+                {{ t('common.actions.cancel', {}, 'Cancel') }}
+              </button>
+              <button
+                type="button"
+                data-testid="dup-confirm-accept"
+                :disabled="cleanupBusy"
+                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+                @click="onConfirmDelete()"
+              >
+                {{ cleanupBusy ? t('webui.duplicates.movingToDelete', {}, 'Moving to staged delete…') : t('webui.duplicates.confirmDelete', {}, 'Delete marked duplicates') }}
+              </button>
+            </div>
           </div>
         </div>
       </div>

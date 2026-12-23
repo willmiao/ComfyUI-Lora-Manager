@@ -34,6 +34,10 @@ function qAll(testId: string): HTMLElement[] {
   return Array.from(document.body.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`))
 }
 
+function maybeTestId(testId: string): HTMLElement | null {
+  return document.body.querySelector(`[data-testid="${testId}"]`)
+}
+
 function job(key: string, extra: Partial<DownloadJobSpec> = {}): DownloadJobSpec {
   return { key, label: `Job ${key}`, endpoint: 'civitai', body: { model_version_id: Number(key) }, ...extra }
 }
@@ -92,14 +96,20 @@ describe('DownloadBatchSummaryDialog', () => {
 
     expect(q('download-batch-summary').getAttribute('role')).toBe('dialog')
     expect(q('dl-summary-succeeded').textContent).toContain('1 succeeded')
+    expect(q('dl-summary-succeeded').className).toContain('text-success')
     expect(q('dl-summary-failed').textContent).toContain('2 failed')
+    expect(q('dl-summary-skipped').textContent).toContain('0 skipped')
+    expect(q('dl-summary-skipped').className).toContain('text-amber')
     expect(q('dl-summary-cancelled').textContent).toContain('1 cancelled')
+    expect(qAll('dl-summary-item')[0]?.className).toContain('bg-danger/10')
+    expect(qAll('dl-summary-item')[0]?.className).toContain('border-danger/25')
 
     expect(qAll('dl-summary-item')).toHaveLength(3)
     const errors = qAll('dl-summary-error')
     expect(errors).toHaveLength(2)
-    expect(errors[0]?.textContent).toContain('HTTP 500')
+    expect(errors[0]?.textContent?.trim()).toContain('Failed: HTTP 500')
     expect(errors[1]?.textContent).toContain('Early access required')
+    expect(q('dl-summary-ea-link').textContent).toContain('↗')
 
     const eaLinks = document.body.querySelectorAll('[data-testid="dl-summary-ea-link"]')
     expect(eaLinks).toHaveLength(1)
@@ -138,6 +148,8 @@ describe('DownloadBatchSummaryDialog', () => {
       results: [{ key: 'ok', label: 'Done', ok: true, cancelled: false, retryJob: job('1') }],
     })
     expect(q<HTMLButtonElement>('dl-summary-retry-failed').disabled).toBe(true)
+    expect(q('dl-summary-skipped').textContent).toContain('0 skipped')
+    expect(maybeTestId('dl-summary-cancelled')).toBeNull()
   })
 
   it('closes via close buttons and Escape key', async () => {

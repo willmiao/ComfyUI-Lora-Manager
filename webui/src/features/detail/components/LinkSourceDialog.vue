@@ -2,7 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { TriangleAlert, X } from '@lucide/vue'
 import { t } from '@/i18n'
-import { parseLinkInput, type LinkInputResult } from '../linkSource'
+import { fetchModelSources, type ModelSourceInfo } from '@/api/lora'
+import {
+  FALLBACK_MODEL_SOURCES,
+  detectLinkPreview,
+  parseLinkInput,
+  type LinkInputResult,
+} from '../linkSource'
 
 /**
  * Link / relink dialog (canvas board 21).
@@ -46,6 +52,8 @@ const dialogEl = ref<HTMLElement | null>(null)
 const urlInputEl = ref<HTMLInputElement | null>(null)
 const urlDraft = ref('')
 const errorMsg = ref('')
+const sources = ref<ModelSourceInfo[]>(FALLBACK_MODEL_SOURCES)
+let sourcesRequestId = 0
 let previousFocus: HTMLElement | null = null
 let previousFocusVisible = false
 
@@ -66,11 +74,53 @@ const submitText = computed(() => {
     : t('webui.detail.linkSourceSubmit', {}, 'Link source')
 })
 
-const displayError = computed(() => props.serverError || errorMsg.value)
+const preview = computed(() => detectLinkPreview(props.mode, urlDraft.value, sources.value))
+
+const displayError = computed(() => {
+  if (props.serverError) return props.serverError
+  if (errorMsg.value) return errorMsg.value
+  if (urlDraft.value.trim() && !preview.value.valid) {
+    return t(preview.value.errorKey || '', preview.value.errorParams, preview.value.errorFallback || 'Enter a valid URL')
+  }
+  return ''
+})
+
+const parsedPreviewText = computed(() => {
+  if (!urlDraft.value.trim() || !preview.value.valid) return ''
+  if (preview.value.kind === 'relink') {
+    const base = `✓ Parsed · model_id ${preview.value.modelId ?? ''}`
+    return preview.value.versionId ? `${base} · version ${preview.value.versionId}` : base
+  }
+  return `✓ Parsed · ${preview.value.label || ''}`
+})
+
+const detectedProvider = computed(() => {
+  if (props.mode !== 'source' || !preview.value.platform) return null
+  return (
+    sources.value.find((s) => s.platform === preview.value.platform) ||
+    FALLBACK_MODEL_SOURCES.find((s) => s.platform === preview.value.platform) ||
+    null
+  )
+})
+
+const showEnrichmentNote = computed(
+  () => detectedProvider.value !== null && detectedProvider.value.supports_enrichment === false,
+)
+
+async function loadModelSources(): Promise<void> {
+  const requestId = ++sourcesRequestId
+  try {
+    const list = await fetchModelSources()
+    if (requestId !== sourcesRequestId) return
+    if (Array.isArray(list) && list.length) sources.value = list
+  } catch {
+    // Keep FALLBACK_MODEL_SOURCES so chips and client validation stay usable offline.
+  }
+}
 
 function onSubmit(): void {
   if (props.busy) return
-  const parsed = parseLinkInput(props.mode, urlDraft.value)
+  const parsed = parseLinkInput(props.mode, urlDraft.value, sources.value)
   if (!parsed.ok) {
     errorMsg.value = parsed.error
     return
@@ -82,6 +132,10 @@ function onSubmit(): void {
 function requestClose(): void {
   if (props.busy) return
   emit('close')
+}
+
+function onUrlInput(): void {
+  errorMsg.value = ''
 }
 
 function onOverlayClick(): void {
@@ -145,6 +199,7 @@ watch(
       }
       urlDraft.value = ''
       errorMsg.value = ''
+      if (current[1] === 'source') void loadModelSources()
       void nextTick(() => {
         if (props.open) urlInputEl.value?.focus({ preventScroll: true })
       })
@@ -210,18 +265,65 @@ onBeforeUnmount(() => {
           <div
             v-if="mode === 'civitai'"
             data-testid="link-relink-warning"
-            class="flex items-start gap-2.5 rounded-[10px] border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 lm-t-sm leading-relaxed text-amber-200"
+            class="flex items-start gap-2.5 rounded-[10px] border border-amber/40 bg-amber/10 px-3 py-2.5 text-xs leading-relaxed text-ink"
           >
-            <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden="true" />
-            <span>
-              {{
-                t(
-                  'webui.detail.relinkWarning',
-                  {},
-                  'Overwrites CivitAI metadata and may change hash',
-                )
-              }}
-            </span>
+            <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber" aria-hidden="true" />
+            <div class="min-w-0">
+              <p class="font-semibold text-amber">
+                {{
+                  t(
+                    'webui.detail.relinkWarning',
+                    {},
+                    'Overwrites CivitAI metadata and may change hash',
+                  )
+                }}
+              </p>
+              <p class="mt-1 text-ink-soft">
+                {{ t('modals.relinkCivitai.warningText', {}, 'This is a potentially destructive operation. Re-linking will:') }}
+              </p>
+              <ul class="mt-1 list-disc space-y-0.5 pl-4 text-ink-soft">
+                <li>{{ t('modals.relinkCivitai.warningList.overrideMetadata', {}, 'Override existing metadata') }}</li>
+                <li>{{ t('modals.relinkCivitai.warningList.modifyHash', {}, 'Potentially modify the model hash') }}</li>
+                <li>
+                  {{
+                    t(
+                      'webui.detail.relinkWarningTriggersTags',
+                      {},
+                      'Overwrite trigger words and tags with values from the new source',
+                    )
+                  }}
+                </li>
+                <li>
+                  {{
+                    t(
+                      'modals.relinkCivitai.warningList.unintendedConsequences',
+                      {},
+                      'May have other unintended consequences',
+                    )
+                  }}
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div v-if="mode === 'source'">
+            <p class="lm-t-meta text-muted">
+              {{ t('webui.detail.linkSupportedProviders', {}, 'Supported providers') }}
+            </p>
+            <div class="mt-1.5 flex flex-wrap gap-1.5" data-testid="link-source-chips">
+              <span
+                v-for="s in sources"
+                :key="s.platform"
+                class="rounded-[6px] border px-2 py-0.5 text-xs font-medium transition-colors"
+                :class="
+                  preview.platform === s.platform
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface-2 text-ink-soft'
+                "
+                data-testid="link-source-chip"
+                :data-platform="s.platform"
+              >{{ s.label }}</span>
+            </div>
           </div>
 
           <div>
@@ -236,32 +338,40 @@ onBeforeUnmount(() => {
               data-testid="link-source-url-input"
               :placeholder="placeholderText"
               class="mt-1.5 w-full rounded-[8px] border border-line-strong bg-ground px-3 py-2 font-mono lm-t-xs text-ink placeholder:font-sans placeholder:text-subtle/70 focus:border-accent focus:outline-none"
+              @input="onUrlInput"
               @keydown.enter.prevent="onSubmit"
             />
           </div>
 
-          <div v-if="mode === 'source'">
-            <p class="lm-t-meta text-subtle">
-              {{ t('webui.detail.linkSupportedProviders', {}, 'Supported providers') }}
-            </p>
-            <div class="mt-1.5 flex flex-wrap gap-1.5 font-mono lm-t-meta text-ink-soft">
-              <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5">Hugging Face</span>
-              <span class="text-subtle">·</span>
-              <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5">ModelScope</span>
-              <span class="text-subtle">·</span>
-              <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5">TensorArt</span>
-              <span class="text-subtle">·</span>
-              <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5">OpenModelDB</span>
-            </div>
-          </div>
+          <p
+            v-if="parsedPreviewText"
+            data-testid="link-source-parsed"
+            class="font-mono text-xs text-success"
+          >
+            {{ parsedPreviewText }}
+          </p>
 
           <p
             v-if="displayError"
             data-testid="link-source-error"
             role="alert"
-            class="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-2 lm-t-xs text-red-300"
+            class="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger"
           >
             {{ displayError }}
+          </p>
+
+          <p
+            v-if="showEnrichmentNote"
+            data-testid="link-source-enrich-note"
+            class="lm-t-meta text-muted"
+          >
+            {{
+              t(
+                'webui.detail.linkNoAiEnrichment',
+                { label: detectedProvider?.label || '' },
+                `${detectedProvider?.label || 'This provider'} links are saved without AI metadata enrichment.`,
+              )
+            }}
           </p>
         </div>
 
@@ -273,12 +383,12 @@ onBeforeUnmount(() => {
             class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             @click="requestClose"
           >
-            {{ t('webui.common.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}, 'Cancel') }}
           </button>
           <button
             type="button"
             data-testid="link-source-submit"
-            :disabled="busy || !urlDraft.trim()"
+            :disabled="busy || !urlDraft.trim() || !preview.valid"
             class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             @click="onSubmit"
           >

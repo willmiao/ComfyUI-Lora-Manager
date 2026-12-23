@@ -219,7 +219,7 @@ describe('DownloadBatchSummaryDialog S8 rows, source links & copy report', () =>
 })
 
 describe('task store cleanup and TaskCenterPanel cancelled retry', () => {
-  it('remove and clearCompleted clean cancelHandlers and non-history retryHandlers', async () => {
+  it('remove and clearCompleted clean cancelHandlers, history and cleared retryHandlers', async () => {
     const store = useTaskStore()
     const handler = vi.fn()
     store.upsert({ id: 't1', kind: 'download', title: 'T1', status: 'running', createdAt: Date.now() })
@@ -230,11 +230,12 @@ describe('task store cleanup and TaskCenterPanel cancelled retry', () => {
     await store.cancelTask('t1')
     expect(handler).not.toHaveBeenCalled()
 
-    // Finished history items keep their retry handler for History-tab Retry, but cancel handler is cleaned.
+    // clearCompleted clears finished history entries and their retry handlers without touching active tasks.
     store.upsert({ id: 't2', kind: 'download', title: 'T2', status: 'error', createdAt: Date.now() })
     store.registerRetryHandler('t2', handler)
     store.clearCompleted()
-    expect(store.hasRetryHandler('t2')).toBe(true)
+    expect(store.history).toHaveLength(0)
+    expect(store.hasRetryHandler('t2')).toBe(false)
   })
 
   it('inline download marks skipped rows as skipped without lingering earlyAccess flag', async () => {

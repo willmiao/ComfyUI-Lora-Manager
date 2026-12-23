@@ -3,6 +3,7 @@ import {
  computed } from 'vue'
 import {
   Copy,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -54,6 +55,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   file: FileText,
   hash: Hash,
   edit: Pencil,
+  download: Download,
   external: ExternalLink,
   folder: Folder,
   send: Send,
@@ -75,6 +77,7 @@ function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
     danger: item.danger,
     disabled: item.disabled,
     disabledReason: item.disabledReason,
+    hint: item.hint,
     checked: item.checked,
     testid: item.testid || `card-menu-${item.id}`,
     children: item.children ? mapItems(item.children) : undefined,

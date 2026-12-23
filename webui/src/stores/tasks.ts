@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
 export type TaskKind = 'scan' | 'metadata' | 'examples' | 'download' | 'bulk' | 'updates'
@@ -30,11 +30,57 @@ export interface BulkRunSummary<T = unknown> {
 }
 
 const FINISHED_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'error', 'cancelled'])
+const ALL_STATUSES: ReadonlySet<TaskStatus> = new Set(['running', 'paused', 'completed', 'error', 'cancelled'])
+
+export const TASK_HISTORY_STORAGE_KEY = 'lm_task_center_history_v1'
+const MAX_HISTORY_ENTRIES = 50
+
+function isStoredHistoryEntry(value: unknown): value is TaskEntry {
+  if (!value || typeof value !== 'object') return false
+  const entry = value as Partial<TaskEntry>
+  return (
+    typeof entry.id === 'string' &&
+    typeof entry.kind === 'string' &&
+    typeof entry.title === 'string' &&
+    typeof entry.status === 'string' &&
+    ALL_STATUSES.has(entry.status as TaskStatus) &&
+    FINISHED_STATUSES.has(entry.status as TaskStatus) &&
+    typeof entry.createdAt === 'number' &&
+    Number.isFinite(entry.createdAt)
+  )
+}
+
+function loadPersistedHistory(): TaskEntry[] {
+  try {
+    if (typeof localStorage === 'undefined') return []
+    const raw = localStorage.getItem(TASK_HISTORY_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter(isStoredHistoryEntry)
+      .slice(0, MAX_HISTORY_ENTRIES)
+      .map((entry) => ({ ...entry, counters: entry.counters ? { ...entry.counters } : undefined }))
+  } catch {
+    return []
+  }
+}
+
+function persistHistory(entries: TaskEntry[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(TASK_HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY_ENTRIES)))
+  } catch {
+    // localStorage unavailable (privacy mode / SSR) or quota exceeded.
+  }
+}
 
 export const useTaskStore = defineStore('tasks', () => {
   const items = ref<TaskEntry[]>([])
-  const history = ref<TaskEntry[]>([])
+  const history = ref<TaskEntry[]>(loadPersistedHistory())
   const collapsed = ref<boolean>(false)
+
+  watch(history, (entries) => persistHistory(entries), { deep: true, flush: 'sync' })
 
   const activeCount = computed(
     () => items.value.filter((task) => task.status === 'running' || task.status === 'paused').length,
@@ -50,7 +96,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const snapshot = { ...entry, counters: entry.counters ? { ...entry.counters } : undefined }
     const idx = history.value.findIndex((h) => h.id === snapshot.id && h.createdAt === snapshot.createdAt)
     if (idx >= 0) history.value.splice(idx, 1)
-    history.value = [snapshot, ...history.value].slice(0, 50)
+    history.value = [snapshot, ...history.value].slice(0, MAX_HISTORY_ENTRIES)
   }
 
   function upsert(entry: TaskEntry): void {
@@ -82,7 +128,9 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   function clearCompleted(): void {
-    const historyIds = new Set(history.value.map((entry) => entry.id))
+    const remainingIds = new Set(
+      items.value.filter((task) => !FINISHED_STATUSES.has(task.status)).map((task) => task.id),
+    )
     for (const task of items.value) {
       if (!FINISHED_STATUSES.has(task.status)) continue
       const timer = timers.get(task.id)
@@ -92,9 +140,12 @@ export const useTaskStore = defineStore('tasks', () => {
       }
       cancelHandlers.delete(task.id)
       pauseHandlers.delete(task.id)
-      if (!historyIds.has(task.id)) retryHandlers.delete(task.id)
     }
     items.value = items.value.filter((task) => !FINISHED_STATUSES.has(task.status))
+    history.value = []
+    for (const id of Array.from(retryHandlers.keys())) {
+      if (!remainingIds.has(id)) retryHandlers.delete(id)
+    }
   }
 
   function setCollapsed(value: boolean): void {

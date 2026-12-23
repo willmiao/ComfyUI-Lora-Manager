@@ -1,4 +1,5 @@
 import type { AppSettings } from '@/api/types'
+import { t } from '@/i18n'
 import type { LibraryFilters } from './libraryQuery'
 
 export type TriState = 'include' | 'exclude'
@@ -170,10 +171,12 @@ export interface FilterPresetEntry {
 
 export function validatePresetName(name: string): string {
   const trimmed = name.trim()
-  if (!trimmed) return 'Preset name is required'
-  if (trimmed.length > 30) return 'Preset name must be 30 characters or fewer'
+  if (!trimmed) return t('toast.error.presetNameEmpty', {}, 'Preset name cannot be empty')
+  if (trimmed.length > 30) {
+    return t('toast.error.presetNameTooLong', { max: 30 }, 'Preset name must be {max} characters or less')
+  }
   if (/[<>'&]/.test(trimmed) || /[\u0000-\u001f\u007f]/.test(trimmed)) {
-    return 'Preset name cannot contain <, >, \', & or control characters'
+    return t('toast.error.presetNameInvalidChars', {}, 'Preset name contains invalid characters')
   }
   return ''
 }

@@ -23,7 +23,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const POPOVER_WIDTH = 248
+const POPOVER_WIDTH = 256
 const VIEWPORT_MARGIN = 8
 
 const popoverEl = ref<HTMLElement | null>(null)
@@ -38,7 +38,7 @@ const options = computed(() => [
 ])
 
 const position = computed(() => {
-  const estimated = 128
+  const estimated = 112
   if (typeof window === 'undefined') {
     return { left: `${props.x}px`, top: `${props.y}px` }
   }
@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
         ref="popoverEl"
         role="menu"
         :aria-label="title"
-        class="fixed z-[95] w-[248px] max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+        class="fixed z-[95] w-64 max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         data-testid="model-rating-popover"
         @pointerdown.stop
@@ -148,13 +148,13 @@ onBeforeUnmount(() => {
           <div v-if="subtitle" class="mt-0.5 lm-t-micro text-subtle">{{ subtitle }}</div>
         </div>
 
-        <div class="flex flex-wrap gap-1 px-1 pb-1">
+        <div class="grid grid-cols-5 gap-1 px-0 pb-1" style="grid-template-columns: repeat(5, minmax(0, 1fr))">
           <button
             v-for="opt in options"
             :key="opt.level"
             type="button"
             role="menuitemradio"
-            class="flex h-9 flex-1 basis-16 items-center justify-center rounded-lg px-2 lm-t-sm font-medium transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            class="flex h-8 w-full min-w-0 items-center justify-center rounded-[7px] px-0.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent"
             :class="
               currentLevel === opt.level
                 ? 'bg-accent-soft text-accent ring-1 ring-accent/50'

@@ -32,6 +32,8 @@ const api = vi.hoisted(() => ({
   renameModelFile: vi.fn().mockResolvedValue({ success: true }),
   relinkModelCivitai: vi.fn().mockResolvedValue({ success: true }),
   setModelSourceUrl: vi.fn().mockResolvedValue({ success: true }),
+  deleteModelByPath: vi.fn().mockResolvedValue({ success: true }),
+  undoDeleteBatch: vi.fn().mockResolvedValue({ success: true }),
 }))
 const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }))
 const bridge = vi.hoisted(() => ({ openLegacy: vi.fn(), openLegacyDetail: vi.fn() }))
@@ -353,7 +355,8 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(api.fetchExampleImageFiles).toHaveBeenCalledWith(HASH, undefined, expect.any(Object))
     expect(textOf(q('detail-examples-count'))).toBe('4 EXAMPLES · 1 CUSTOM')
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
-    expect(qa('detail-showcase-thumb')).toHaveLength(5)
+    // Preview role + 3 non-source examples (source civitai:0 deduplicated).
+    expect(qa('detail-showcase-thumb')).toHaveLength(4)
     expect(qa('detail-showcase-thumb')[0].getAttribute('data-preview')).toBe('true')
 
     await click(q('detail-gallery-open'))
@@ -456,22 +459,22 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(currentButton.disabled).toBe(true)
     expect(textOf(currentButton)).toBe('Current preview')
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    // Example 02 is now the Preview source and is represented by the Preview tile.
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
       'civitai:0',
-      'civitai:1',
     ])
     expect(mounted.queryClient.getQueryData<LoraDetailsResponse>(['lora', 'detail', DETAIL_PATH])?.metadata.preview_url).toBe(
       '/loras_static/images/updated.jpg',
     )
 
-    // Clicking the Preview filmstrip thumb shows the new local preview file;
-    // clicking the "Preview uses Example 02" caption jumps to its source example.
+    // Clicking the Preview filmstrip thumb or "Preview uses Example 02" caption
+    // opens the Preview role backed by that same media source.
     await click(qa('detail-showcase-thumb')[0])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated.jpg')
     await click(q('detail-preview-source'))
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
 
     // PREVIEW badge follows Example 02 in the grid while Example 01 stays first.
     expect(qa('detail-example-preview-badge')).toHaveLength(1)
@@ -543,7 +546,6 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
       'civitai:0',
-      'civitai:1',
     ])
     await click(q('detail-gallery-open'))
     const tiles = qa('detail-example-tile')
@@ -601,9 +603,10 @@ describe('ModelDetailSheet — set as preview', () => {
       buildMetadata({ images: [nsfwFirst, sfwSecond], preview_nsfw_level: 1 }),
       { settings },
     )
-    // Legacy model (no preview_source): preview matches the first safe example, not images[0].
+    // Legacy model (no preview_source): preview matches the first safe example, not images[0];
+    // that source example is deduplicated into the Preview filmstrip tile.
     expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
-    expect(qa('detail-showcase-thumb')).toHaveLength(3)
+    expect(qa('detail-showcase-thumb')).toHaveLength(2)
 
     // If the preview's NSFW level disagrees, treat it as an independent Local preview.
     first.wrapper.unmount()
@@ -864,10 +867,29 @@ describe('ModelDetailSheet — import examples integration', () => {
     expect(qExists('example-import-dialog')).toBe(true)
     expect(qExists('example-import-blocked')).toBe(true)
     expect(qExists('example-import-file-input')).toBe(false)
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     await click(q('example-import-settings'))
-    expect(bridge.openLegacy).toHaveBeenCalledWith('/loras', { newTab: true })
+    expect(bridge.openLegacy).not.toHaveBeenCalled()
+    expect(openSpy).toHaveBeenCalledTimes(1)
+    const [openedUrl, target] = openSpy.mock.calls[0] as [string, string]
+    expect(target).toBe('_blank')
+    const parsed = new URL(openedUrl, window.location.origin)
+    expect(parsed.pathname.endsWith('/loras')).toBe(true)
+    expect(parsed.searchParams.get('ui')).toBe('legacy')
+    expect(parsed.searchParams.get('open')).toBe('settings')
     expect(qExists('example-import-dialog')).toBe(false)
     expect(qExists('detail-sheet')).toBe(true)
+    expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('shows the example_images_path banner on Examples even when CivitAI examples exist', async () => {
+    await mountReady(buildMetadata())
+    await click(q('detail-tab-examples'))
+    expect(qa('detail-example-tile')).toHaveLength(3)
+    expect(qExists('detail-examples-empty')).toBe(false)
+    expect(qExists('detail-examples-path-banner')).toBe(true)
+    expect(qExists('detail-empty-path-hint')).toBe(true)
+    expect(qExists('detail-empty-settings')).toBe(true)
   })
 
   it('imports selected files, closes the dialog, switches to Examples and refreshes data', async () => {
@@ -978,21 +1000,21 @@ describe('ModelDetailSheet — overlay keyboard and pointer isolation', () => {
 })
 
 describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', () => {
-  it('uses a fixed context slot and contain stage for Preview and Examples, with persistent Fit/Fill and safe backdrop', async () => {
+  it('uses a fixed context slot and cover stage by default, with persistent Fit/Fill and safe backdrop', async () => {
     await mountReady(buildMetadata())
 
     const contextSlot = q('detail-context-slot')
     expect(contextSlot.className).toContain('lg:h-[216px]')
     const previewHero = q('detail-hero-image')
-    expect(previewHero.classList.contains('is-contain')).toBe(true)
+    expect(previewHero.classList.contains('is-fill')).toBe(true)
     expect(document.body.querySelector('.lm-stage-backdrop')).not.toBeNull()
 
     await click(q('detail-stage-fit'))
-    expect(q('detail-hero-image').classList.contains('is-fill')).toBe(true)
-    expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('cover')
-    await click(q('detail-stage-fit'))
     expect(q('detail-hero-image').classList.contains('is-contain')).toBe(true)
     expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('contain')
+    await click(q('detail-stage-fit'))
+    expect(q('detail-hero-image').classList.contains('is-fill')).toBe(true)
+    expect(localStorage.getItem('lora_manager_detail_stage_fit')).toBe('cover')
 
     // Select an NSFW-blurred example: fixed context slot stays, ambient backdrop is suppressed.
     await click(qAExampleThumb('civitai:2'))
@@ -1026,10 +1048,10 @@ describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', ()
     q('detail-hero').focus()
     q('detail-hero').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
     await settle()
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
     q('detail-hero').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
     await settle()
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
 
     const overviewTab = q('detail-tab-overview')
     overviewTab.focus()
@@ -1037,7 +1059,7 @@ describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', ()
     await settle()
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
     // Stage selection was not moved by the tablist's arrow key.
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
   })
 
   it('opens the lightbox from the stage, navigates and closes lightbox on Escape before closing the sheet', async () => {
@@ -1045,13 +1067,13 @@ describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', ()
 
     await click(q('detail-stage-expand'))
     expect(qExists('detail-lightbox')).toBe(true)
-    expect(textOf(q('detail-lightbox-count'))).toBe('01 / 04')
+    expect(textOf(q('detail-lightbox-count'))).toBe('01 / 03')
     expect(document.activeElement).toBe(q('detail-lightbox-close'))
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
     await settle()
-    expect(textOf(q('detail-lightbox-count'))).toBe('02 / 04')
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+    expect(textOf(q('detail-lightbox-count'))).toBe('02 / 03')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
 
     // First Escape closes only the lightbox.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
@@ -1059,7 +1081,7 @@ describe('ModelDetailSheet — fixed stage, Fit/Fill, keyboard and lightbox', ()
     expect(qExists('detail-lightbox')).toBe(false)
     expect(qExists('detail-sheet')).toBe(true)
     expect(wrapper.emitted('close')).toBeUndefined()
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
 
     // Blurred example opened in lightbox shares reveal state with the stage.
     await click(qAExampleThumb('civitai:2'))

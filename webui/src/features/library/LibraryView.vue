@@ -56,6 +56,12 @@ import ModelRatingPopover from './components/ModelRatingPopover.vue'
 const ModelDetailSheet = defineAsyncComponent(
   () => import('@/features/detail/ModelDetailSheet.vue'),
 )
+const EditMetadataModal = defineAsyncComponent(
+  () => import('@/features/detail/components/EditMetadataModal.vue'),
+)
+const FilenameTemplateDialog = defineAsyncComponent(
+  () => import('@/features/library/components/FilenameTemplateDialog.vue'),
+)
 const DuplicatesWorkspace = defineAsyncComponent(() => import('@/features/duplicates/components/DuplicatesWorkspace.vue'))
 const ExampleImportDialog = defineAsyncComponent(
   () => import('@/features/detail/components/ExampleImportDialog.vue'),
@@ -261,6 +267,64 @@ function consumeLegacyModelHash(): void {
 // Right-click card menu
 // ---------------------------------------------------------------------------
 const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
+const globalMenu = ref<{ x: number; y: number } | null>(null)
+const excludedCardMenu = ref<{ filePath: string; x: number; y: number; model: LoraModel } | null>(null)
+const editModalPath = ref('')
+const filenameDialogScope = ref<string[] | null>(null)
+
+function closeGlobalMenu(): void { globalMenu.value = null }
+function closeExcludedCardMenu(): void { excludedCardMenu.value = null }
+
+function openEditModalFor(filePath: string): void {
+  if (filePath) editModalPath.value = filePath
+}
+
+function onEditModalPathChanged(): void {
+  void queryClient.invalidateQueries({ queryKey: ['loras'] })
+  void queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] })
+}
+
+const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
+  { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0 },
+  { id: 'global-group-by-model', label: t('webui.library.groupByModel', {}, 'Group by model'), group: 0 },
+  { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1 },
+  { id: 'global-duplicates', label: t('webui.duplicates.title', {}, 'Find duplicates'), group: 1 },
+  { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 2 },
+  { id: 'global-apply-template', label: t('sidebar.applyFilenameTemplate', {}, 'Apply filename template…'), group: 2 },
+  { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 3 },
+])
+
+function onGlobalMenuSelect(id: string): void {
+  closeGlobalMenu()
+  switch (id) {
+    case 'global-check-updates': void runCheckUpdatesAll(); break
+    case 'global-group-by-model': void toggleGroupByModel(); break
+    case 'global-excluded': enterExcludedView(); break
+    case 'global-duplicates': enterDuplicatesMode(); break
+    case 'global-auto-organize': openAutoOrganizeModal([]); break
+    case 'global-apply-template': filenameDialogScope.value = displayModels.value.map((m) => m.file_path); break
+    case 'global-fetch-all': void onFetchAllMetadata(); break
+  }
+}
+
+const excludedCardMenuItems = computed<ContextMenuActionItem[]>(() => [
+  { id: 'open-details', label: t('webui.menu.openDetails', {}, 'Open details'), group: 0, testid: 'card-menu-open-details' },
+  { id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore model'), group: 1, testid: 'card-menu-restore' },
+  { id: 'copy-path', label: t('webui.menu.copyFilePath', {}, 'Copy file path'), group: 2 },
+  { id: 'delete', label: t('loras.contextMenu.deleteModel', {}, 'Delete model'), group: 2, danger: true, testid: 'card-menu-delete' },
+])
+
+function onExcludedCardMenuSelect(id: string): void {
+  const current = excludedCardMenu.value
+  closeExcludedCardMenu()
+  if (!current) return
+  switch (id) {
+    case 'open-details': openDetail(current.model); break
+    case 'restore': void restoreExcludedModel(current.model); break
+    case 'copy-path': void copyWithToast(current.filePath, t('webui.detail.pathCopied', {}, 'File path copied.')); break
+    case 'delete': openConfirmDialog('delete', [current.model]); break
+  }
+}
 const cardMenuModel = computed(() => {
   const fp = cardMenu.value?.filePath
   if (!fp) return null
@@ -291,14 +355,32 @@ function onGridContextMenu(event: MouseEvent): void {
     if (!filePath || !selection.isSelected(filePath)) return
     event.preventDefault()
     closeCardMenu()
+    closeGlobalMenu()
     bulkMenu.value = { x: event.clientX, y: event.clientY }
     return
   }
-  if (!filePath) return
-  const known = modelByPath.value.has(filePath) || (excludedMode.value && excludedItems.value.some((m) => m.file_path === filePath))
+  if (!filePath) {
+    // Global context menu on blank grid background (Board 16 / F07 M1)
+    event.preventDefault()
+    closeCardMenu()
+    closeBulkMenu()
+    globalMenu.value = { x: event.clientX, y: event.clientY }
+    return
+  }
+  if (excludedMode.value) {
+    const excludedModel = excludedItems.value.find((m) => m.file_path === filePath)
+    if (!excludedModel) return
+    event.preventDefault()
+    closeBulkMenu()
+    closeCardMenu()
+    excludedCardMenu.value = { filePath, x: event.clientX, y: event.clientY, model: excludedModel }
+    return
+  }
+  const known = modelByPath.value.has(filePath)
   if (!known) return
   event.preventDefault()
   closeBulkMenu()
+  closeGlobalMenu()
   cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
 }
 
@@ -316,6 +398,14 @@ function onCardMenuSelect(id: CardMenuActionId): void {
   const menuPos = cardMenu.value ? { x: cardMenu.value.x, y: cardMenu.value.y } : undefined
   closeCardMenu()
   if (!model) return
+  if (String(id) === 'edit-metadata') {
+    openEditModalFor(model.file_path)
+    return
+  }
+  if (String(id) === 'check-updates') {
+    void onSingleCardCheckUpdates(model)
+    return
+  }
   switch (id) {
     case 'open-details':
       openDetail(model)
@@ -747,6 +837,19 @@ function toggleQuickModelType(type: string): void {
   void update({ modelTypes: next }, { push: true })
 }
 
+function clearQuickModelTypes(): void {
+  writeStorage('loras_active_preset', '')
+  void update({ modelTypes: [] }, { push: true })
+}
+
+function onBreadcrumbScopeClick(): void {
+  if (filters.value.folder === '') {
+    void setRecursive(filters.value.recursive === false)
+  } else {
+    selectFolder('')
+  }
+}
+
 async function toggleGroupByModel(): Promise<void> {
   const next = !Boolean(ui.settings.group_by_model)
   try {
@@ -902,15 +1005,25 @@ watch(excludedSearchDraft, (val) => {
   excludedSearchTimer = setTimeout(() => {
     excludedSearch.value = val
     excludedPage.value = 1
+    if (excludedMode.value && String(route.query.q || '') !== val) {
+      const next = { ...route.query } as Record<string, unknown>
+      if (val) next.q = val
+      else delete next.q
+      void router.replace({ path: route.path, query: next as never }).catch(() => {})
+    }
   }, 250)
 })
 watch(excludedSort, () => { excludedPage.value = 1 })
+watch(() => route.query.q, (q) => {
+  if (!excludedMode.value) return
+  const val = String(q || '')
+  if (val !== excludedSearchDraft.value) excludedSearchDraft.value = val
+})
+watch(() => route.query.folder, (next, prev) => {
+  if (excludedMode.value && next !== prev) exitExcludedView()
+})
 onBeforeUnmount(() => { if (excludedSearchTimer) clearTimeout(excludedSearchTimer) })
 
-const excludedMenu = ref<{ x: number; y: number; model: LoraModel } | null>(null)
-const excludedMenuItems = computed<ContextMenuActionItem[]>(() => [
-  { id: 'restore-excluded', label: t('webui.excluded.restore', {}, 'Restore to library'), group: 0, testid: 'card-menu-restore', disabled: false },
-])
 
 const duplicatesMode = computed(() => route.query.view === 'duplicates')
 
@@ -934,7 +1047,10 @@ watch(
   duplicatesMode,
   (open) => {
     ui.duplicatesModeActive = open
-    if (open) ui.filterPanelOpen = false
+    if (open) {
+      ui.filterPanelOpen = false
+      if (excludedMode.value) exitExcludedView()
+    }
   },
   { immediate: true },
 )
@@ -956,7 +1072,7 @@ function enterExcludedView(): void {
   excludedPage.value = 1
   closeCardMenu()
   closeBulkMenu()
-  excludedMenu.value = null
+  closeExcludedCardMenu()
   excludedMode.value = true
   ui.excludedModeActive = true
 }
@@ -964,7 +1080,7 @@ function enterExcludedView(): void {
 function exitExcludedView(): void {
   excludedMode.value = false
   ui.excludedModeActive = false
-  excludedMenu.value = null
+  closeExcludedCardMenu()
   closeCardMenu()
   if (excludedSessionBulkSnapshot.value && !selection.bulkMode) selection.enterBulk()
   excludedSessionBulkSnapshot.value = false
@@ -1084,17 +1200,18 @@ function openAutoOrganizeModal(filePaths: string[] = []): void {
   autoOrganizeState.open = true
 }
 
-async function onDetailViewLocalVersions(payload: { modelId: number; label: string; baseModel: string }): Promise<void> {
-  const fp = detailPath.value || ''
+async function onDetailViewLocalVersions(payload: { modelId: number; label: string; baseModel: string; filterMode?: string }): Promise<void> {
   await closeDetail()
   if (!payload?.modelId) return
-  onOpenVersions({
-    file_path: fp,
-    file_name: payload.label,
-    model_name: payload.label,
-    base_model: payload.baseModel,
-    civitai: { modelId: payload.modelId },
-  } as LoraModel)
+  const sameBase = payload.filterMode ? payload.filterMode === 'same-base' : ui.settings.version_grouping === 'same_base'
+  void update(
+    {
+      vlmModelId: String(payload.modelId),
+      vlmBaseModel: sameBase ? (payload.baseModel || '') : '',
+      vlmLabel: payload.label || String(payload.modelId),
+    },
+    { push: true },
+  )
 }
 
 /* Escape/focus containment for LibraryView-owned modal dialogs (footer choice & first-run confirm). */
@@ -1265,12 +1382,35 @@ interface FilterChipItem {
   tone?: 'include' | 'exclude'
 }
 
+function modelTypeChipLabel(type: string): string {
+  const map: Record<string, string> = { lora: 'LoRA', locon: 'LyCORIS', dora: 'DoRA' }
+  return map[type.toLowerCase()] || type
+}
+
+function licenseChipLabel(key: string): string {
+  const map: Record<string, string> = {
+    noCredit: t('header.filter.noCreditRequired', {}, 'No credit required'),
+    noCreditRequired: t('header.filter.noCreditRequired', {}, 'No credit required'),
+    allowSelling: t('header.filter.allowSellingGeneratedContent', {}, 'Allow selling'),
+    allowSellingGeneratedContent: t('header.filter.allowSellingGeneratedContent', {}, 'Allow selling'),
+    sellModel: t('header.filter.sellModel', {}, 'Sell model'),
+    mergeRelicense: t('header.filter.mergeRelicense', {}, 'Different merge permissions'),
+    generationServices: t('header.filter.generationServices', {}, 'Generation services'),
+    createMerges: t('header.filter.createMerges', {}, 'Create merges'),
+  }
+  if (map[key]) return map[key]
+  const spaced = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
 const filterChips = computed<FilterChipItem[]>(() => {
   const chips: FilterChipItem[] = []
   if (filters.value.vlmModelId) {
     chips.push({
       key: 'vlm',
-      label: t('webui.library.allVersionsChip', { name: filters.value.vlmLabel || filters.value.vlmModelId }, `All versions: ${filters.value.vlmLabel || filters.value.vlmModelId}`),
+      label: filters.value.vlmBaseModel
+        ? `${filters.value.vlmLabel || filters.value.vlmModelId} · ${filters.value.vlmBaseModel}`
+        : t('webui.library.allVersionsChip', { name: filters.value.vlmLabel || filters.value.vlmModelId }, `All versions: ${filters.value.vlmLabel || filters.value.vlmModelId}`),
       clear: () => void update({ vlmModelId: '', vlmBaseModel: '', vlmLabel: '' }, { push: true }),
       tone: 'include',
     })
@@ -1280,6 +1420,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
       key: 'search',
       label: `${t('header.search.label', {}, 'Search')}: ${filters.value.search.trim()}`,
       clear: () => void setSearchOnly(''),
+      tone: 'include',
     })
   }
   for (const baseModel of filters.value.baseModels) {
@@ -1318,8 +1459,9 @@ const filterChips = computed<FilterChipItem[]>(() => {
   for (const type of filters.value.modelTypes) {
     chips.push({
       key: `type:${type}`,
-      label: `${t('webui.library.typeChip', {}, 'Type')}: ${type}`,
+      label: `${t('webui.library.typeChip', {}, 'Type')}: ${modelTypeChipLabel(type)}`,
       clear: () => void update({ modelTypes: filters.value.modelTypes.filter((t) => t !== type) }, { push: true }),
+      tone: 'include',
     })
   }
   for (const tag of filters.value.autoTagInclude) {
@@ -1341,7 +1483,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
   for (const [key, state] of Object.entries(filters.value.license || {})) {
     chips.push({
       key: `lic:${key}`,
-      label: `${state === 'exclude' ? '−' : '+'} License: ${key}`,
+      label: `${state === 'exclude' ? '−' : '+'} ${t('header.filter.license', {}, 'License')}: ${licenseChipLabel(key)}`,
       clear: () => {
         const nextLicense = { ...filters.value.license }
         delete nextLicense[key]
@@ -1355,6 +1497,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
       key: 'recursive-off',
       label: t('webui.library.directFilesOnly', {}, 'Direct files only'),
       clear: () => void setRecursive(true),
+      tone: 'include',
     })
   }
   return chips
@@ -1424,7 +1567,44 @@ function loadMore(): void {
   void listQuery.fetchNextPage()
 }
 
+const gridEl = ref<HTMLElement | null>(null)
+const gridWidth = ref(0)
+let gridResizeObserver: ResizeObserver | null = null
+
+function computeGridColumns(width: number, density: string): number {
+  if (width < 520) return 2
+  if (width < 760) return 3
+  if (width < 1020) return 4
+  if (width < 1360) return 5
+  if (density === 'compact' && width >= 1680) return 7
+  if (width < 1680) return density === 'default' ? 5 : 6
+  if (width < 1960) return 6
+  return 7
+}
+
+const gridColumnStyle = computed(() =>
+  gridWidth.value > 0
+    ? { gridTemplateColumns: `repeat(${computeGridColumns(gridWidth.value, String(ui.density || 'default'))}, minmax(0, 1fr))` }
+    : undefined,
+)
+
+watch(gridEl, (el, prev) => {
+  if (prev) gridResizeObserver?.unobserve(prev)
+  if (el) gridResizeObserver?.observe(el)
+}, { flush: 'post' })
+
+function onOpenExcludedWindowEvent(): void {
+  if (!excludedMode.value) enterExcludedView()
+}
+
 onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined') {
+    gridResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) gridWidth.value = entry.contentRect.width
+    })
+    if (gridEl.value) gridResizeObserver.observe(gridEl.value)
+  }
+  window.addEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
   observer = new IntersectionObserver(
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) loadMore()
@@ -1438,6 +1618,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  gridResizeObserver?.disconnect()
+  gridResizeObserver = null
+  window.removeEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
   observer?.disconnect()
   observer = null
   window.removeEventListener('keydown', onGlobalKeydown)
@@ -1984,6 +2167,23 @@ async function onBulkCheckUpdates(): Promise<void> {
   }
 }
 
+async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
+  const raw = model.civitai?.modelId || model.civitai?.model_id || (model as unknown as { model_id?: number }).model_id
+  const id = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isFinite(id) || id <= 0) {
+    toast.warning(t('webui.bulk.noCivitaiIds', {}, 'This model has no CivitAI model ID.'))
+    return
+  }
+  try {
+    const res = await refreshLoraUpdates({ model_ids: [id] })
+    const count = Array.isArray(res.records) ? res.records.length : 0
+    toast.success(t('webui.bulk.updatesChecked', { count }, `Update check finished: ${count} update(s) found`))
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Update check failed')
+  }
+}
+
 async function onBulkDownloadExamples(): Promise<void> {
   if (!String(ui.settings.example_images_path || '').trim()) {
     toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
@@ -2360,7 +2560,7 @@ function exitBulk(): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
-  if (detailPath.value || cardMenu.value || bulkMenu.value || excludedMenu.value || isBulkOverlayOpen()) return
+  if (detailPath.value || cardMenu.value || bulkMenu.value || excludedCardMenu.value || globalMenu.value || isBulkOverlayOpen()) return
   if (excludedMode.value) {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -2429,6 +2629,7 @@ function clearFilters(): void {
       search: '', favoritesOnly: false, updatesOnly: false,
       baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
       autoTagInclude: [], autoTagExclude: [], license: {},
+      recursive: true,
       vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
     },
     { push: true },
@@ -2450,13 +2651,14 @@ function clearFilters(): void {
         <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 class="m-0 lm-t-h1 font-semibold leading-none tracking-[-0.035em] text-ink-strong">
-              {{ t('webui.library.title', {}, 'LoRA Library') }}
+              {{ excludedMode ? t('webui.excluded.bannerTitle', {}, 'Excluded models') : t('webui.library.title', {}, 'LoRA Library') }}
             </h1>
             <span
+              v-if="!excludedMode"
               class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap font-mono lm-t-meta uppercase tabular-nums tracking-[0.08em]"
               :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
               data-testid="library-count"
-            ><span class="inline-block w-[5ch] text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
+            ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
@@ -2542,19 +2744,6 @@ function clearFilters(): void {
                 class="action-kbd rounded border px-1 py-px font-mono lm-t-kbd"
                 :class="selection.bulkMode ? 'border-accent-border bg-accent-softer text-accent' : 'border-[var(--lm-line-bright)] bg-surface-2 text-subtle'"
               >B</kbd>
-            </button>
-
-            <button
-              v-if="!excludedMode && !duplicatesMode"
-              type="button"
-              class="flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
-              :title="t('webui.fetchAll.tooltip', {}, 'Fetch all CivitAI metadata')"
-              data-testid="toolbar-fetch-all"
-              :disabled="fetchAllBusy"
-              @click="onFetchAllMetadata"
-            >
-              <RefreshCw :size="14" :stroke-width="1.9" :class="fetchAllBusy ? 'animate-spin' : ''" aria-hidden="true" />
-              <span class="hidden xl:inline">{{ t('webui.fetchAll.button', {}, 'Fetch') }}</span>
             </button>
 
             <button
@@ -2652,6 +2841,7 @@ function clearFilters(): void {
                     {{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    v-if="!excludedMode"
                     class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                     data-testid="more-excluded-models"
                     @select="enterExcludedView"
@@ -2690,11 +2880,11 @@ function clearFilters(): void {
               type="button"
               class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
               :class="filters.folder === '' ? 'text-ink-soft' : 'text-muted hover:text-ink'"
-              @click="selectFolder('')"
+              @click="onBreadcrumbScopeClick"
             >
               {{
                 filters.recursive === false
-                  ? t('webui.library.rootFilesOnly', {}, 'Root files only')
+                  ? (filters.folder === '' ? t('webui.library.rootFilesOnly', {}, 'Root files only') : t('webui.library.directFilesOnly', {}, 'Direct files only'))
                   : t('webui.library.allFolders', {}, 'All folders')
               }}
             </button>
@@ -2729,7 +2919,16 @@ function clearFilters(): void {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[160px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
+                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
+                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    data-testid="model-type-option-all"
+                    @select="clearQuickModelTypes"
+                  >
+                    <span>{{ t('loras.controls.modelType.all', {}, 'All Types') }}</span>
+                    <Check v-if="!filters.modelTypes.length" :size="13" class="text-accent" aria-hidden="true" />
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     v-for="option in subtypeQuickOptions"
                     :key="option.value"
@@ -2881,7 +3080,7 @@ function clearFilters(): void {
           <span
             v-for="chip in filterChips"
             :key="chip.key"
-            class="flex h-7 max-w-full items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
+            class="inline-flex h-7 max-w-full flex-none items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
             :class="chip.tone === 'exclude' ? 'border-danger/40 bg-danger/10 text-danger' : chip.tone === 'include' ? 'border-accent-border bg-accent-soft text-ink-strong' : ''"
             :data-chip-key="chip.key"
             data-testid="active-filter-chip"
@@ -2890,7 +3089,7 @@ function clearFilters(): void {
             <button
               type="button"
               class="grid size-4 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
-              aria-label="Clear search"
+              :aria-label="t('webui.library.removeFilterChip', { label: chip.label }, `Remove filter: ${chip.label}`)"
               @click="chip.clear()"
             >
               <X :size="11" :stroke-width="2" aria-hidden="true" />
@@ -2898,7 +3097,7 @@ function clearFilters(): void {
           </span>
           <button
             type="button"
-            class="h-7 rounded-md px-2 lm-t-xs text-subtle transition-colors hover:bg-hover hover:text-ink"
+            class="ml-auto h-7 flex-none rounded-md px-2 lm-t-xs text-subtle transition-colors hover:bg-hover hover:text-ink"
             @click="clearFilters"
           >
             {{ t('webui.library.clearFilters', {}, 'Clear all') }}
@@ -2934,21 +3133,26 @@ function clearFilters(): void {
 
         <!-- Excluded models view: full classic parity on normal ModelCard + search/sort/context menu (board 27) -->
         <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface px-4 py-3" data-testid="excluded-banner">
-            <div class="flex items-center gap-2.5">
-              <EyeOff :size="15" :stroke-width="1.8" class="text-accent" aria-hidden="true" />
-              <div>
-                <h2 class="text-sm font-semibold text-ink">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h2>
-                <p class="text-xs text-muted">{{ excludedTotal }} {{ t('webui.excluded.hiddenCountLabel', {}, 'models hidden from the library') }}</p>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-[13px] border border-accent-border bg-accent-soft px-4 py-3.5" data-testid="excluded-banner">
+            <div class="flex min-w-0 items-start gap-3">
+              <span class="grid size-10 flex-none place-items-center rounded-[10px] border border-accent-border bg-surface text-accent" aria-hidden="true">
+                <EyeOff :size="19" :stroke-width="1.8" />
+              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="m-0 text-base font-semibold text-ink">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h2>
+                  <span class="rounded-md bg-surface px-1.5 py-0.5 font-mono text-xs font-semibold text-accent">{{ excludedTotal }}</span>
+                </div>
+                <p class="mt-1 text-xs leading-relaxed text-muted">{{ t('webui.excluded.restoreVsDeleteHint', {}, 'Hidden from the library but still on disk. Restore returns models immediately (with Undo); Delete removes local files.') }}</p>
               </div>
             </div>
             <button
               type="button"
-              class="h-8 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+              class="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-ink"
               data-testid="excluded-back"
               @click="exitExcludedView"
             >
-              ← {{ t('common.actions.back', {}, 'Back') }}
+              ← {{ t('webui.library.backToLibrary', {}, 'Back to library') }}
             </button>
           </div>
 
@@ -2999,7 +3203,7 @@ function clearFilters(): void {
             {{ t('webui.excluded.empty', {}, 'No excluded models match this view.') }}
           </div>
           <template v-else>
-            <section class="library-grid" aria-label="Excluded models" data-testid="excluded-grid" @contextmenu="onGridContextMenu">
+            <section class="library-grid" :style="gridColumnStyle" aria-label="Excluded models" data-testid="excluded-grid" @contextmenu="onGridContextMenu">
               <div
                 v-for="(model, index) in excludedItems"
                 :key="model.file_path"
@@ -3020,7 +3224,7 @@ function clearFilters(): void {
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
                   @copy-syntax="onCopySyntax"
-                                    @send-to-workflow="onSendToWorkflowFromCard"
+                    @send-to-workflow="onSendToWorkflowFromCard"
                   @edit-quant="openQuantization"
                   @drop-preview="onDropPreview"
                 />
@@ -3137,7 +3341,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode && !duplicatesMode" class="library-grid mt-[18px]" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
+          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="gridColumnStyle" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -3154,7 +3358,7 @@ function clearFilters(): void {
               @toggle-favorite="onToggleFavorite"
               @open-source="onOpenSource"
               @copy-syntax="onCopySyntax"
-                            @send-to-workflow="onSendToWorkflowFromCard"
+              @send-to-workflow="onSendToWorkflowFromCard"
               @edit-quant="openQuantization"
               @drop-preview="onDropPreview"
             />
@@ -3191,7 +3395,7 @@ function clearFilters(): void {
     </div>
 
     <div v-if="ui.filterPanelOpen" class="flex flex-none max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-[86] max-lg:shadow-2xl">
-      <FilterInspector @close="ui.filterPanelOpen = false" />
+      <FilterInspector :total="total" @close="ui.filterPanelOpen = false" />
     </div>
 
     <!-- Marquee selection rectangle -->
@@ -3395,17 +3599,6 @@ function clearFilters(): void {
       @close="autoOrganizeState.open = false"
       @applied="() => queryClient.invalidateQueries({ queryKey: ['loras'] })"
     />
-    <AppContextMenu
-      :open="Boolean(excludedMenu)"
-      :x="excludedMenu?.x ?? 0"
-      :y="excludedMenu?.y ?? 0"
-      :items="excludedMenuItems"
-      menu-test-id="excluded-context-menu"
-      test-id-prefix="card-menu"
-      :width="208"
-      @select="() => excludedMenu && restoreExcludedModel(excludedMenu.model)"
-      @close="excludedMenu = null"
-    />
     <Teleport to="body">
       <div
         v-if="checkUpdatesConfirmOpen"
@@ -3424,6 +3617,41 @@ function clearFilters(): void {
       </div>
     </Teleport>
 
+    <AppContextMenu
+      :open="Boolean(globalMenu)"
+      :x="globalMenu?.x ?? 0"
+      :y="globalMenu?.y ?? 0"
+      :items="globalMenuItems"
+      menu-test-id="global-context-menu"
+      test-id-prefix="global-menu"
+      :width="248"
+      @select="onGlobalMenuSelect"
+      @close="closeGlobalMenu"
+    />
+    <AppContextMenu
+      :open="Boolean(excludedCardMenu)"
+      :x="excludedCardMenu?.x ?? 0"
+      :y="excludedCardMenu?.y ?? 0"
+      :items="excludedCardMenuItems"
+      menu-test-id="excluded-card-context-menu"
+      test-id-prefix="card-menu"
+      :width="232"
+      @select="onExcludedCardMenuSelect"
+      @close="closeExcludedCardMenu"
+    />
+    <EditMetadataModal
+      v-if="editModalPath"
+      :open="true"
+      :file-path="editModalPath"
+      @close="editModalPath = ''"
+      @path-changed="onEditModalPathChanged"
+    />
+    <FilenameTemplateDialog
+      v-if="filenameDialogScope"
+      :open="true"
+      :file-paths="filenameDialogScope"
+      @close="filenameDialogScope = null"
+    />
     <ModelDetailSheet
       v-if="Boolean(detailPath)" 
       :open="Boolean(detailPath)"

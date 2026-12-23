@@ -23,6 +23,8 @@ const api = vi.hoisted(() => ({
   renameModelFile: vi.fn(),
   relinkModelCivitai: vi.fn(),
   setModelSourceUrl: vi.fn(),
+  deleteModelByPath: vi.fn(),
+  undoDeleteBatch: vi.fn(),
 }))
 vi.mock('@/api/lora', () => api)
 vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn().mockResolvedValue(undefined) }))

@@ -1,4 +1,5 @@
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
+import { t } from '@/i18n'
 
 export function validateFolderLeafName(name: string): string {
   const trimmed = (name || '').trim()
@@ -11,22 +12,27 @@ export function validateFolderLeafName(name: string): string {
 }
 
 export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean }): ContextMenuActionItem[] {
-  const make = (id: string, label: string, group: number): ContextMenuActionItem => ({
+  const make = (id: string, label: string, group: number, danger = false): ContextMenuActionItem => ({
     id,
     group,
     label,
     testid: `folder-menu-${id}`,
     disabled: false,
+    ...(danger ? { danger: true } : {}),
   })
   const items: ContextMenuActionItem[] = []
-  if (!opts.isRoot && opts.folderRel) {
-    items.push(make('folder-open', 'Open folder', 0))
+  const isSub = !opts.isRoot && Boolean(opts.folderRel)
+  // F07 M1 canonical order: scan/metadata group first, then folder management.
+  items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0))
+  if (isSub) {
+    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0))
+    items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0))
+    items.push(make('folder-open', t('webui.folderOps.openFolder', {}, 'Open folder'), 1))
   }
-  items.push(make('folder-new-sub', 'New subfolder', opts.isRoot ? 0 : 1))
-  if (!opts.isRoot && opts.folderRel) {
-    items.push(make('folder-rename', 'Rename folder…', 1))
-    items.push(make('folder-scan', 'Scan this folder', 2))
-    items.push(make('folder-check-updates', 'Check updates in folder', 2))
+  items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}, 'New subfolder'), isSub ? 1 : 0))
+  if (isSub) {
+    items.push(make('folder-rename', t('sidebar.renameFolder', {}, 'Rename folder'), 1))
+    items.push(make('delete-folder', t('sidebar.deleteFolder', {}, 'Delete folder'), 1, true))
   }
   return items
 }

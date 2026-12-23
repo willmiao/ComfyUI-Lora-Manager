@@ -327,6 +327,14 @@ function onSendClick(event: MouseEvent): void {
   emit('send-to-workflow', props.model, { shiftKey: event.shiftKey })
 }
 
+/** Touch coarse-pointer menu button: open the same context menu via bubbling contextmenu event on grid. */
+function onTouchMenuClick(event: MouseEvent): void {
+  event.stopPropagation()
+  const target = event.currentTarget as HTMLElement
+  const rect = target.getBoundingClientRect()
+  target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom + 4 }))
+}
+
 function onQuantClick(event: MouseEvent): void {
   event.stopPropagation()
   blurOnMouseClick(event)
@@ -829,10 +837,9 @@ onBeforeUnmount(stopCycle)
             <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
           </button>
           <button
-            v-if="nsfwBlurred"
+            v-if="nsfwBlurred && !blurActive"
             type="button"
             class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
-            :class="blurActive ? 'text-accent' : ''"
             :aria-label="reblurLabel"
             :title="reblurLabel"
             data-testid="card-nsfw-reblur"
@@ -897,6 +904,19 @@ onBeforeUnmount(stopCycle)
         <Star :size="13" fill="currentColor" :stroke-width="0" aria-hidden="true" />
       </button>
           </div>
+        <!-- Touch-only single menu button per F05/F07 -->
+        <button
+          v-if="!bulkMode"
+          type="button"
+          class="lm-card-touch-menu"
+          aria-label="More actions"
+          data-testid="card-touch-menu"
+          @click.stop="onTouchMenuClick"
+        >
+          <span class="lm-card-touch-menu-inner" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+          </span>
+        </button>
   </article>
 </template>
 
@@ -1011,11 +1031,39 @@ onBeforeUnmount(stopCycle)
   background: rgba(255, 255, 255, 0.14);
 }
 
-/* Phones/tablets have no hover: keep the actions reachable. */
+/* Phones/tablets have no hover: single 44px-target menu button per F05. */
+.lm-card-touch-menu {
+  display: none;
+}
+
 @media (hover: none) and (pointer: coarse) {
   .lm-card-hover-pill {
-    opacity: 1;
-    pointer-events: auto;
+    display: none !important;
+  }
+  .lm-card-touch-menu {
+    display: grid;
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 45;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .lm-card-touch-menu-inner {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--lm-glass);
+    border: 1px solid var(--lm-glass-border);
+    backdrop-filter: blur(8px);
+    color: var(--lm-on-art);
   }
 }
 

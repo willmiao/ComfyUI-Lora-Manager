@@ -39,6 +39,7 @@ function model(path: string, size: number): LoraModel {
     file_size: size,
     sha256: 'a'.repeat(64),
     folder: path.split('/').slice(1, -1).join('/'),
+    base_model: 'FLUX.1 D',
     preview_url: '',
     preview_nsfw_level: 0,
     modified: 100,
@@ -170,7 +171,7 @@ describe('DuplicatesWorkspace', () => {
 
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
-    const items = qa('[data-testid="dup-confirm-item"]').map((el) => el.textContent?.trim())
+    const items = qa('[data-testid="dup-confirm-item-path"]').map((el) => el.textContent?.trim())
     expect(items).toContain('/g1/original_style.safetensors')
     expect(items).not.toContain('/g1/copy_a.safetensors')
     expect(items).toHaveLength(3)
@@ -288,7 +289,7 @@ describe('DuplicatesWorkspace', () => {
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
     expect(document.body.querySelector('[data-testid="dup-confirm-dialog"]')).not.toBeNull()
-    const shown = qa('[data-testid="dup-confirm-item"]').map((el) => el.textContent?.trim())
+    const shown = qa('[data-testid="dup-confirm-item-path"]').map((el) => el.textContent?.trim())
     expect(shown).toHaveLength(3)
     expect([...shown].sort()).toEqual([...expectedPaths].sort())
 
@@ -314,7 +315,8 @@ describe('DuplicatesWorkspace', () => {
 
     const undoToast = useToastStore().items.find((item) => item.actionLabel === 'Undo')
     expect(undoToast).toBeTruthy()
-    expect(undoToast!.message).toContain('3 duplicate file(s)')
+    expect(undoToast!.message).toBe('3 duplicate files staged for deletion')
+    expect(undoToast!.message).not.toContain('file(s)')
 
     const emitsBeforeUndo = w.emitted('models-changed')!.length
     await undoToast!.onAction!()
@@ -340,6 +342,88 @@ describe('DuplicatesWorkspace', () => {
     expect(q('[data-testid="dup-confirm-error"]').textContent).toContain('Staged delete unavailable')
     expect(w.emitted('models-changed')).toBeUndefined()
     expect(q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]').disabled).toBe(false)
+  })
+
+  it('8. Original badge follows kept selection, coral marked styling and distinct keep labels', async () => {
+    const w = await mountWorkspace()
+
+    const orig = candidate('/g1/original_style.safetensors')
+    expect(orig.querySelector('[data-testid="dup-original-label"]')?.textContent).toBe('Original')
+    expect(orig.className).toContain('flex-[1_1_200px]')
+    expect(orig.querySelector('[data-testid="dup-candidate-meta"]')?.textContent).toContain('FLUX.1 D')
+
+    const keepBtn = (path: string) => q<HTMLButtonElement>(`[data-testid="dup-candidate"][data-file-path="${path}"] [data-testid="dup-keep-candidate"]`)
+    expect(keepBtn('/g1/original_style.safetensors').textContent?.trim()).toBe('Keeping this file')
+    expect(keepBtn('/g1/original_style.safetensors').className).toContain('bg-accent-soft')
+    expect(keepBtn('/g1/original_style.safetensors').className).toContain('text-ink-strong')
+    expect(keepBtn('/g1/copy_a.safetensors').textContent?.trim()).toBe('Keep instead')
+
+    const copyA = candidate('/g1/copy_a.safetensors')
+    expect(copyA.className).toContain('border-coral/40')
+    expect(copyA.className).toContain('bg-coral/10')
+    const badge = copyA.querySelector<HTMLElement>('[data-testid="dup-marked-badge"]')!
+    expect(badge.className).toContain('bg-coral')
+    expect(badge.className).toContain('text-coral-ink')
+    expect(badge.className).not.toContain('bg-danger/90')
+
+    expect(q('[data-testid="dup-group-card"][data-hash="h1"] [data-testid="dup-group-marked-size"]').textContent?.trim()).toMatch(/^Marked /)
+    expect(q('[data-testid="dup-marked-count-badge"]').textContent?.trim()).toBe('3')
+    expect(q('[data-testid="dup-cleanup-bar"]').textContent).toContain('at least 1 file kept per group')
+
+    await keepBtn('/g1/copy_b.safetensors').click()
+    await settle()
+    const newKept = candidate('/g1/copy_b.safetensors')
+    expect(newKept.querySelector('[data-testid="dup-original-label"]')?.textContent).toBe('Original')
+    expect(orig.querySelector('[data-testid="dup-original-label"]')).toBeNull()
+    expect(orig.dataset.marked).toBe('true')
+    expect(orig.querySelector('[data-testid="dup-marked-badge"]')).not.toBeNull()
+    expect(keepBtn('/g1/copy_b.safetensors').textContent?.trim()).toBe('Keeping this file')
+    expect(keepBtn('/g1/original_style.safetensors').textContent?.trim()).toBe('Keep instead')
+    expect(w.findAll('[data-testid="dup-original-label"]')).toHaveLength(2)
+  })
+
+  it('9. Confirm dialog renders rich manifest rows, close button, cobalt CTA and ignored footer note', async () => {
+    const w = await mountWorkspace()
+
+    groupAction('dup-ignore-group', 'h2').click()
+    await settle()
+
+    await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
+    await settle()
+
+    const rows = qa('[data-testid="dup-confirm-item"]')
+    expect(rows).toHaveLength(2)
+    const first = rows[0]!
+    expect(first.querySelector('[data-testid="dup-confirm-item-name"]')?.textContent).toContain('.safetensors')
+    expect(first.querySelector('[data-testid="dup-confirm-item-path"]')?.textContent).toMatch(/^\/g1\//)
+    expect(first.querySelector('[data-testid="dup-confirm-item-size"]')?.textContent).toBe('200 B')
+    expect(first.querySelector('img.h-11.w-9, div.h-11.w-9')).not.toBeNull()
+
+    expect(q('[data-testid="dup-confirm-footer-note"]').textContent).toContain('1 ignored groups excluded')
+    expect(q('[data-testid="dup-confirm-footer-note"]').textContent).toContain('Library refreshes after cleanup')
+    const accept = q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]')
+    expect(accept.className).toContain('bg-accent')
+    expect(accept.className).toContain('text-accent-ink')
+    expect(accept.textContent).toContain('Delete marked duplicates')
+
+    ;(q('[data-testid="dup-confirm-close"]') as HTMLButtonElement).click()
+    await settle()
+    expect(document.body.querySelector('[data-testid="dup-confirm-dialog"]')).toBeNull()
+    expect(api.bulkDeleteModelsByPath).not.toHaveBeenCalled()
+  })
+
+  it('10. Undo toast uses singular form without file(s) parentheses for a single staged file', async () => {
+    await mountWorkspace()
+    groupAction('dup-keep-all', 'h1').click()
+    await settle()
+    ;(q('[data-testid="dup-preview-cleanup"]') as HTMLButtonElement).click()
+    await settle()
+    ;(q('[data-testid="dup-confirm-accept"]') as HTMLButtonElement).click()
+    await settle(10)
+
+    const infoToast = useToastStore().items.find((item) => item.actionLabel === 'Undo')
+    expect(infoToast).toBeTruthy()
+    expect(infoToast!.message).toBe('1 duplicate file staged for deletion')
   })
 })
 

@@ -20,9 +20,11 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Send,
   Shield,
   Star,
   TriangleAlert,
+  Trash2,
   Upload,
   X,
 } from '@lucide/vue'
@@ -38,14 +40,13 @@ import {
   fetchBaseModels,
   fetchExampleImageFiles,
   fetchLoraDetails,
-  relinkModelCivitai,
-  renameModelFile,
+  deleteModelByPath,
   saveModelMetadata,
-  setModelSourceUrl,
   fetchMediaBlob,
   replacePreview,
   setExampleNsfwLevel,
   setPreviewFromUrl,
+  undoDeleteBatch,
 } from '@/api/lora'
 import type {
   AppSettings,
@@ -74,24 +75,24 @@ import { getSubtypeBadge } from '@/lib/model'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { runtime } from '@/runtime/adapter'
-import { openLegacy } from '@/runtime/bridge'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
-import EditMetadataDrawer from './components/EditMetadataDrawer.vue'
-import LinkSourceDialog from './components/LinkSourceDialog.vue'
+import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
+import EditMetadataModal from './components/EditMetadataModal.vue'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
-import { editorStateFromDetail } from './editMetadata'
 import RichVersionsPanel from './components/RichVersionsPanel.vue'
 import type { UpdateVersionItem } from '@/api/lora'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
-import type { LinkInputResult } from './linkSource'
 import {
   addNodeClassExclusion,
   fetchWorkflowRegistry,
+  filterLoraTargetNodes,
   resolveImageSendTargetKeys,
   sendImageToWorkflow,
+  updateLoraCode,
+  WorkflowBridgeError,
   type ImageSourceInput,
   type LoraTargetNode,
   type NodeReference,
@@ -160,7 +161,7 @@ const emit = defineEmits<{
   prev: []
   next: []
   'path-changed': [newFilePath: string]
-  'view-local-versions': [payload: { modelId: number; label: string; baseModel: string }]
+  'view-local-versions': [payload: { modelId: number; label: string; baseModel: string; filterMode?: string }]
 }>()
 
 const toast = useToastStore()
@@ -348,7 +349,6 @@ const subtypeBadge = computed(() => getSubtypeBadge(detail.value?.subtype))
 const baseLabel = computed(() => detail.value?.baseModel || t('modals.model.metadata.unknown', {}, 'Unknown'))
 const baseLabelUpper = computed(() => baseLabel.value.toUpperCase())
 
-const hasTagsRow = computed(() => Boolean(detail.value && (detail.value.baseModel || detail.value.tags.length)))
 const visibleTags = computed(() => detail.value?.tags.slice(0, MAX_VISIBLE_TAGS) ?? [])
 const hiddenTagCount = computed(() => Math.max(0, (detail.value?.tags.length ?? 0) - MAX_VISIBLE_TAGS))
 const hiddenTagTitles = computed(() => (detail.value?.tags.slice(MAX_VISIBLE_TAGS) ?? []).join(', '))
@@ -407,12 +407,31 @@ const usageTipChips = computed<UsageTipChip[]>(() => {
     seen.add(key)
     const value = formatTipValue(raw)
     const base = t(labelKey, {}, fallbackLabel)
-    chips.push({ key, label: `${base.toUpperCase()} ${value}`, title: `${base}: ${value}` })
+    chips.push({ key, label: `${base} ${value}`, title: `${base}: ${value}` })
   }
   const clip = tips.clip_strength ?? tips.clipStrength
   add('strength', tips.strength, 'modals.model.usageTips.strength', 'Strength')
-  add('strength_min', tips.strength_min, 'modals.model.usageTips.strengthMin', 'Strength Min')
-  add('strength_max', tips.strength_max, 'modals.model.usageTips.strengthMax', 'Strength Max')
+  const minRaw = tips.strength_min
+  const maxRaw = tips.strength_max
+  const hasMin = minRaw !== undefined && minRaw !== null && minRaw !== ''
+  const hasMax = maxRaw !== undefined && maxRaw !== null && maxRaw !== ''
+  if (hasMin || hasMax) {
+    const minLabel = t('modals.model.usageTips.strengthMin', {}, 'Strength Min')
+    const maxLabel = t('modals.model.usageTips.strengthMax', {}, 'Strength Max')
+    const minText = hasMin ? formatTipValue(minRaw) : ''
+    const maxText = hasMax ? formatTipValue(maxRaw) : ''
+    const label =
+      hasMin && hasMax
+        ? `Min ${minText} · Max ${maxText}`
+        : hasMin
+          ? `Min ${minText}`
+          : `Max ${maxText}`
+    const title = [
+      ...(hasMin ? [`${minLabel}: ${minText}`] : []),
+      ...(hasMax ? [`${maxLabel}: ${maxText}`] : []),
+    ].join(' · ')
+    chips.push({ key: 'strength_min_max', label, title })
+  }
   add('strength_range', tips.strength_range, 'modals.model.usageTips.strengthRange', 'Strength Range')
   add('clip_strength', clip, 'modals.model.usageTips.clipStrength', 'Clip Strength')
   add('clip_skip', tips.clip_skip, 'modals.model.usageTips.clipSkip', 'Clip Skip')
@@ -447,18 +466,27 @@ const showModelDescription = computed(() => {
 
 const currentVersionId = computed(() => detail.value?.versionId ?? null)
 
-const idFooter = computed(() => {
-  const current = detail.value
-  if (!current) return ''
-  const parts: string[] = []
-  if (current.modelId != null) {
-    parts.push(`${t('modals.model.metadata.civitaiModelId', {}, 'Model ID').toUpperCase()} ${current.modelId}`)
-  }
-  if (current.versionId != null) {
-    parts.push(`${t('modals.model.metadata.civitaiVersionId', {}, 'Version ID').toUpperCase()} ${current.versionId}`)
-  }
-  return parts.join(' · ')
+const modelIdFooterLabel = computed(() =>
+  t('modals.model.metadata.civitaiModelId', {}, 'Model ID').toUpperCase(),
+)
+
+const displayFileName = computed(() => {
+  const current = detail.value?.fileName || ''
+  const baseName = targetFilePath.value.split(/[\\/]/).pop() || ''
+  if (!current) return baseName
+  const extMatch = baseName.match(/\.[^./\\]+$/)
+  const ext = extMatch ? extMatch[0] : ''
+  if (!ext || current.toLowerCase().endsWith(ext.toLowerCase())) return current
+  if (/\.(safetensors|ckpt|pt|pth|bin|gguf|sft|diffusers)$/i.test(current)) return current
+  return `${current}${ext}`
 })
+
+const copySyntaxLabel = computed(() => t('webui.detail.copySyntax', {}, 'Copy LoRA syntax'))
+const editMetadataLabel = computed(() => t('webui.detail.editInClassic', {}, 'Edit metadata'))
+const deleteModelLabel = computed(() => t('modals.deleteModel.title', {}, 'Delete Model'))
+const sendToWorkflowLabel = computed(() =>
+  t('modals.model.actions.sendToWorkflow', {}, 'Send to ComfyUI'),
+)
 
 const inLibraryLabel = computed(() => {
   const inLibrary = t('modals.model.versions.badges.inLibrary', {}, 'In library')
@@ -558,7 +586,7 @@ const stageMediaFailed = ref(false)
 const previewBusyKey = ref('')
 const ratingBusyKey = ref('')
 const stageFit = ref<'contain' | 'cover'>(
-  readStorage(STAGE_FIT_STORAGE_KEY) === 'cover' ? 'cover' : 'contain',
+  readStorage(STAGE_FIT_STORAGE_KEY) === 'contain' ? 'contain' : 'cover',
 )
 const lightboxOpen = ref(false)
 const lightboxKey = ref('preview')
@@ -589,11 +617,11 @@ const filterCounts = computed(() => ({
 }))
 
 /**
- * The Preview slot is a fixed first view showing the local preview file. It
- * never removes an example from filmstrip/grid; instead the matching example
- * keeps its position and gets a PREVIEW badge. Source matching prefers the
- * backend-persisted `preview_source`, falling back to the aligned selection
- * algorithm + `preview_nsfw_level` cross-check (never blindly `images[0]`).
+ * Preview is a role, not an extra copy of a source image: when the preview was
+ * generated from one of the examples (`previewSourceExample`), that source is
+ * represented by the Preview tile in the filmstrip instead of appearing twice.
+ * The Examples grid keeps every example (with a PREVIEW badge on the source),
+ * and `exampleOrdinal` / `examplesCountLabel` still use the real example list.
  */
 const resolvedPreviewSourceKey = computed<string | null>(() =>
   resolvePreviewSourceKey({
@@ -632,18 +660,26 @@ interface ShowcaseItem {
 }
 
 const showcaseItems = computed<ShowcaseItem[]>(() => {
+  const sourceKey = previewSourceExample.value?.key ?? null
   return [
     { key: 'preview', kind: 'preview', example: null },
-    ...examples.value.map((example) => ({
-      key: example.key,
-      kind: 'example' as const,
-      example,
-    })),
+    ...examples.value
+      .filter((example) => example.key !== sourceKey)
+      .map((example) => ({
+        key: example.key,
+        kind: 'example' as const,
+        example,
+      })),
   ]
 })
 const activeShowcaseKey = computed(() => activeExample.value?.key || 'preview')
+/** Filmstrip tile that represents the current stage (Preview stands in for its source). */
+const activeFilmstripKey = computed(() => {
+  const key = activeShowcaseKey.value
+  return showcaseItems.value.some((item) => item.key === key) ? key : 'preview'
+})
 const activeShowcaseIndex = computed(() => {
-  const index = showcaseItems.value.findIndex((item) => item.key === activeShowcaseKey.value)
+  const index = showcaseItems.value.findIndex((item) => item.key === activeFilmstripKey.value)
   return index >= 0 ? index : 0
 })
 const stageHasPrev = computed(() => showcaseItems.value.length > 1 && activeShowcaseIndex.value > 0)
@@ -662,8 +698,9 @@ const childOverlayOpen = computed(
     Boolean(deleteTarget.value) ||
     lightboxOpen.value ||
     editDrawerOpen.value ||
-    linkDialog.open ||
     imageSendSelector.open ||
+    modelSendSelector.open ||
+    modelDelete.open ||
     downloadWizardState.open ||
     batchSummaryState.open,
 )
@@ -872,7 +909,7 @@ const lightboxItems = computed(() =>
 
 function openLightbox(): void {
   if (!stageItemsCanOpen()) return
-  lightboxKey.value = activeShowcaseKey.value
+  lightboxKey.value = activeFilmstripKey.value
   lightboxOpen.value = true
 }
 
@@ -1379,6 +1416,7 @@ function openImportDialog(): void {
 
 function closeImportDialog(): void {
   importOpen.value = false
+  activeTab.value = 'examples'
 }
 
 function onExamplesImported(summary: { count: number; errors: string[] }): void {
@@ -1395,7 +1433,15 @@ function onExamplesImported(summary: { count: number; errors: string[] }): void 
 
 function onImportOpenSettings(): void {
   closeImportDialog()
-  openLegacy('/loras', { newTab: true })
+  activeTab.value = 'examples'
+  // Embedded classic shell can open its settings modal in place; otherwise open
+  // the classic page's `open=settings` deep link (loras.js -> showModal('settingsModal')).
+  const hostWindow = window as unknown as { modalManager?: { showModal?: (id: string) => void } }
+  if (hostWindow.modalManager?.showModal) {
+    hostWindow.modalManager.showModal('settingsModal')
+    return
+  }
+  window.open(`${runtime.legacyUrl('/loras')}&open=settings`, '_blank', 'noopener,noreferrer')
 }
 
 function resetShowcaseState(): void {
@@ -1477,77 +1523,17 @@ function onToggleFavorite(): void {
  * S4: Native Edit Metadata drawer, rename, link dialogs and Lightbox image send
  * ------------------------------------------------------------------------- */
 const editDrawerOpen = ref(false)
-const editBusy = ref(false)
-const renameBusy = ref(false)
-const editServerError = ref('')
-const baseModelSuggestions = ref<string[]>([])
-const editDrawerInitial = computed(() => (detail.value ? editorStateFromDetail(detail.value) : null))
+const editModalSection = ref('')
 
-function openEditMetadataDrawer(): void {
+function openEditMetadataDrawer(section: unknown = ''): void {
   if (!targetFilePath.value) return
   closeMenu()
-  editServerError.value = ''
+  editModalSection.value = typeof section === 'string' ? section : ''
   editDrawerOpen.value = true
-  if (!baseModelSuggestions.value.length) {
-    void fetchBaseModels()
-      .then((list) => { baseModelSuggestions.value = list.map((item) => item.name) })
-      .catch(() => {})
-  }
 }
 
-
-async function refreshAfterMetadataChange(filePath: string): Promise<void> {
-  await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['lora', 'detail', filePath] }),
-    queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
-  ])
-}
-
-async function onEditDrawerSave(patch: Record<string, unknown>): Promise<void> {
-  const fp = targetFilePath.value
-  if (!fp || editBusy.value) return
-  editBusy.value = true
-  editServerError.value = ''
-  try {
-    await saveModelMetadata(fp, patch)
-    await refreshAfterMetadataChange(fp)
-    editDrawerOpen.value = false
-    toast.success(t('webui.metadata.saved', {}, 'Metadata saved'))
-  } catch (error) {
-    editServerError.value = (error as Error)?.message || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
-  } finally {
-    editBusy.value = false
-  }
-}
-
-async function onEditDrawerRename(stem: string): Promise<void> {
-  const fp = targetFilePath.value
-  if (!fp || renameBusy.value) return
-  renameBusy.value = true
-  editServerError.value = ''
-  try {
-    const res = await renameModelFile(fp, stem)
-    const nextPath = String(res.new_file_path || '')
-    editDrawerOpen.value = false
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
-    if (nextPath) {
-      emit('path-changed', nextPath)
-    }
-    toast.success(t('webui.metadata.renamed', {}, 'Model file renamed'))
-  } catch (error) {
-    editServerError.value = (error as Error)?.message || t('webui.metadata.renameFailed', {}, 'Could not rename model file')
-  } finally {
-    renameBusy.value = false
-  }
-}
-
-const linkDialog = reactive({ open: false, mode: 'civitai' as 'civitai' | 'source', busy: false, error: '' })
-
-function openLinkDialog(kind: 'civitai' | 'source'): void {
-  linkDialog.mode = kind
-  linkDialog.error = ''
-  linkDialog.busy = false
-  linkDialog.open = true
+function onEditModalPathChanged(newFilePath: string): void {
+  if (newFilePath) emit('path-changed', newFilePath)
 }
 
 function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 'files' | 'destination' = 'review'): void {
@@ -1579,30 +1565,254 @@ async function onRichVersionDeleted(filePath: string): Promise<void> {
   }
 }
 
-async function onLinkDialogSubmit(result: LinkInputResult): Promise<void> {
-  if (!result.ok || linkDialog.busy) return
+/* Inline Notes editing on Overview (saves `{ notes }` immediately). */
+const notesEditing = ref(false)
+const notesDraft = ref('')
+const notesBusy = ref(false)
+const notesError = ref('')
+const notesInputEl = ref<HTMLTextAreaElement | null>(null)
+
+function startNotesEdit(): void {
+  if (!detail.value || notesBusy.value) return
+  notesDraft.value = detail.value.notes || ''
+  notesError.value = ''
+  notesEditing.value = true
+  void nextTick(() => notesInputEl.value?.focus())
+}
+
+function cancelNotesEdit(): void {
+  if (notesBusy.value) return
+  notesEditing.value = false
+  notesDraft.value = ''
+  notesError.value = ''
+}
+
+async function saveNotes(): Promise<void> {
   const fp = targetFilePath.value
-  if (!fp) return
-  linkDialog.busy = true
-  linkDialog.error = ''
+  if (!fp || notesBusy.value) return
+  notesBusy.value = true
+  notesError.value = ''
   try {
-    if (result.kind === 'civitai') {
-      await relinkModelCivitai(fp, {
-        modelId: result.modelId,
-        modelVersionId: result.modelVersionId,
-        source: result.source,
-      })
-      toast.success(t('webui.metadata.relinked', {}, 'Model relinked to CivitAI'))
-    } else {
-      await setModelSourceUrl(fp, result.sourceUrl)
-      toast.success(t('webui.metadata.sourceLinked', {}, 'Model source URL linked'))
-    }
-    linkDialog.open = false
-    await refreshAfterMetadataChange(fp)
+    await saveModelMetadata(fp, { notes: notesDraft.value })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['lora', 'detail', fp] }),
+      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+    ])
+    notesEditing.value = false
+    toast.success(t('webui.metadata.saved', {}, 'Metadata saved'))
   } catch (error) {
-    linkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {}, 'Could not link model source')
+    notesError.value =
+      (error as Error)?.message || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
   } finally {
-    linkDialog.busy = false
+    notesBusy.value = false
+  }
+}
+
+/* Delete model with 20s Undo toast (reuses ModelConfirmDialog). */
+const modelDelete = reactive({ open: false, busy: false, error: '' })
+
+function openModelDeleteDialog(): void {
+  if (!targetFilePath.value) return
+  closeMenu()
+  closeExampleMenu()
+  modelDelete.error = ''
+  modelDelete.busy = false
+  modelDelete.open = true
+}
+
+function cancelModelDelete(): void {
+  if (modelDelete.busy) return
+  modelDelete.open = false
+  modelDelete.error = ''
+}
+
+function modelDeleteBatchIds(
+  response: { batch_id?: unknown; batch_ids?: unknown } | null | undefined,
+): string[] {
+  if (!response) return []
+  const ids: string[] = []
+  if (typeof response.batch_id === 'string' && response.batch_id) ids.push(response.batch_id)
+  if (Array.isArray(response.batch_ids)) {
+    for (const id of response.batch_ids) {
+      if (typeof id === 'string' && id && !ids.includes(id)) ids.push(id)
+    }
+  }
+  return ids
+}
+
+async function confirmModelDelete(): Promise<void> {
+  const path = targetFilePath.value
+  if (!path || modelDelete.busy) return
+  modelDelete.busy = true
+  modelDelete.error = ''
+  try {
+    const res = await deleteModelByPath(path)
+    const batchIds = modelDeleteBatchIds(res)
+    const deletedName =
+      detail.value?.title || detail.value?.fileName || path.split(/[\\/]/).pop() || ''
+    modelDelete.open = false
+    void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    emit('close')
+    if (batchIds.length) {
+      toast.info(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`), {
+        duration: 20000,
+        actionLabel: t('toast.undo.action', {}, 'Undo'),
+        onAction: async () => {
+          try {
+            for (const batchId of batchIds) await undoDeleteBatch(batchId)
+            await queryClient.invalidateQueries({ queryKey: ['loras'] })
+            toast.success(t('toast.undo.restored', {}, 'Item restored'))
+          } catch (error) {
+            const message = (error as Error)?.message || ''
+            toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
+          }
+        },
+      })
+    } else {
+      toast.success(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`))
+    }
+  } catch (error) {
+    modelDelete.error = (error as Error)?.message || String(error)
+  } finally {
+    modelDelete.busy = false
+  }
+}
+
+/* Send model LoRA syntax to ComfyUI LoRA-capable nodes (separate from image send). */
+const modelSendBusy = ref(false)
+const modelSendSelector = reactive({
+  open: false,
+  x: 0,
+  y: 0,
+  mode: 'append' as 'append' | 'replace',
+  nodes: [] as LoraTargetNode[],
+})
+const modelSendSettings = computed<AppSettings>(() => ({ ...ui.settings, ...props.settings }))
+const isWorkflowStandalone = computed(() =>
+  Boolean(props.settings.standalone_mode || ui.settings.standalone_mode),
+)
+
+function isStandaloneWorkflowError(error: unknown): boolean {
+  if (error instanceof WorkflowBridgeError && error.kind === 'standalone') return true
+  return ((error as { message?: string })?.message || '').includes('Standalone Mode Active')
+}
+
+function modelSendSyntax(): string {
+  const current = detail.value
+  if (!current) return ''
+  return buildLoraSyntax(
+    {
+      folder: current.folder,
+      file_name: current.fileName,
+      usage_tips: JSON.stringify(current.usageTips || {}),
+    },
+    modelSendSettings.value,
+  )
+}
+
+async function performModelSend(
+  mode: 'append' | 'replace',
+  candidates: LoraTargetNode[],
+  keys?: string[],
+): Promise<boolean> {
+  const syntax = modelSendSyntax()
+  if (!syntax) return false
+  const nodeIds: NodeReference[] = (
+    keys ? candidates.filter((candidate) => keys.includes(candidate.key)) : candidates
+  ).map((candidate) => candidate.ref)
+  if (!nodeIds.length) return false
+  modelSendBusy.value = true
+  try {
+    await updateLoraCode({ lora_code: syntax, mode, node_ids: nodeIds })
+    toast.success(
+      mode === 'replace'
+        ? t('uiHelpers.workflow.loraReplaced', {}, 'LoRA replaced in workflow')
+        : t('uiHelpers.workflow.loraAdded', {}, 'LoRA added to workflow'),
+    )
+    return true
+  } catch (error) {
+    if (isStandaloneWorkflowError(error)) {
+      toast.warning(
+        t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'),
+      )
+    } else {
+      toast.error(
+        (error as Error)?.message ||
+          t('uiHelpers.workflow.loraFailedToSend', {}, 'Failed to send LoRA to workflow'),
+      )
+    }
+    return false
+  } finally {
+    modelSendBusy.value = false
+  }
+}
+
+async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
+  closeMenu()
+  if (isWorkflowStandalone.value) {
+    toast.warning(
+      t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'),
+    )
+    return
+  }
+  if (modelSendBusy.value || !detail.value) return
+  const mode: 'append' | 'replace' = event?.shiftKey ? 'replace' : 'append'
+  modelSendBusy.value = true
+  try {
+    const nodesMap = await fetchWorkflowRegistry()
+    const targets = filterLoraTargetNodes(nodesMap, modelSendSettings.value)
+    if (!targets.length) {
+      toast.warning(
+        t('uiHelpers.workflow.noSupportedNodes', {}, 'No supported target nodes found in workflow'),
+      )
+      return
+    }
+    if (targets.length === 1) {
+      await performModelSend(mode, targets)
+      return
+    }
+    modelSendSelector.mode = mode
+    modelSendSelector.nodes = [...targets]
+    modelSendSelector.x =
+      typeof window !== 'undefined' ? Math.max(12, Math.floor(window.innerWidth / 2 - 160)) : 120
+    modelSendSelector.y = 88
+    modelSendSelector.open = true
+  } catch (error) {
+    if (isStandaloneWorkflowError(error)) {
+      toast.warning(
+        t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'),
+      )
+    } else if (error instanceof WorkflowBridgeError && error.kind === 'empty') {
+      toast.warning(
+        t('uiHelpers.workflow.noSupportedNodes', {}, 'No supported target nodes found in workflow'),
+      )
+    } else {
+      toast.error(
+        (error as Error)?.message ||
+          t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'),
+      )
+    }
+  } finally {
+    modelSendBusy.value = false
+  }
+}
+
+async function onModelNodeSelect(keys: string[]): Promise<void> {
+  const mode = modelSendSelector.mode
+  const nodes = [...modelSendSelector.nodes]
+  modelSendSelector.open = false
+  await performModelSend(mode, nodes, keys)
+}
+
+async function onModelNodeExclude(comfyClass: string): Promise<void> {
+  try {
+    const updated = await addNodeClassExclusion(comfyClass, ui.settings)
+    ui.settings.send_to_workflow_exclusions = updated
+    modelSendSelector.nodes = modelSendSelector.nodes.filter((node) => node.comfyClass !== comfyClass)
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    if (!modelSendSelector.nodes.length) modelSendSelector.open = false
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not save node exclusion')
   }
 }
 
@@ -1771,8 +1981,13 @@ watch(
   () => props.filePath,
   () => {
     editDrawerOpen.value = false
-    linkDialog.open = false
     imageSendSelector.open = false
+    modelSendSelector.open = false
+    modelDelete.open = false
+    modelDelete.error = ''
+    notesEditing.value = false
+    notesDraft.value = ''
+    notesError.value = ''
   },
 )
 
@@ -2017,6 +2232,13 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   // Child menus/dialogs own Escape and stop propagation; never close the sheet
   // underneath them.
   if (childOverlayOpen.value || hasExternalModalOpen()) return
+  // Inline Notes editor consumes Escape before the sheet-level close handler.
+  if (notesEditing.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelNotesEdit()
+    return
+  }
   // Intercept Escape in the capture phase so the menu closes first and the
   // dialog closes reliably even when the event does not bubble to window.
   if (menuOpen.value) {
@@ -2060,6 +2282,12 @@ watch(menuOpen, (isOpen) => {
 function onWindowKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented || event.key !== 'Escape') return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
+  if (notesEditing.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelNotesEdit()
+    return
+  }
   event.preventDefault()
   event.stopPropagation()
   if (menuOpen.value) {
@@ -2133,7 +2361,7 @@ watch(
         @click="onOverlayClick"
       />
       <DialogContent
-        class="lm-detail-dialog fixed left-1/2 top-1/2 z-[89] h-[min(880px,calc(100vh-48px))] w-[min(1400px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 focus:outline-none max-lg:bottom-2 max-lg:left-2 max-lg:right-2 max-lg:top-2 max-lg:h-auto max-lg:w-auto max-lg:translate-x-0 max-lg:translate-y-0"
+        class="lm-detail-dialog fixed left-0 top-0 z-[89] h-[100dvh] w-screen focus:outline-none sm:bottom-4 sm:left-4 sm:right-4 sm:top-4 sm:h-auto sm:w-auto lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:h-[min(828px,calc(100vh-64px))] lg:w-[min(1264px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2"
         aria-modal="true"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
@@ -2143,16 +2371,16 @@ watch(
         <section
           ref="sheetEl"
           data-testid="detail-sheet"
-          class="lm-detail-sheet relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] max-lg:overflow-y-auto max-lg:overscroll-contain lg:flex-row"
+          class="lm-detail-sheet relative flex h-full w-full flex-col overflow-y-auto overscroll-contain rounded-none border-0 bg-sheet text-ink shadow-[0_40px_120px_rgba(0,0,0,0.55)] sm:rounded-[20px] sm:border sm:border-line-strong lg:flex-row lg:overflow-hidden"
         >
           <!-- Showcase -->
           <div
             data-testid="detail-showcase"
-            class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[44%] lg:overflow-hidden lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
+            class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[580px] lg:shrink-0 lg:overflow-hidden lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
           >
             <div class="flex items-center justify-between gap-2 max-lg:pr-12">
-              <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
-                {{ t('webui.detail.showcase', {}, 'SHOWCASE') }}
+              <span class="font-sans text-xs font-semibold text-muted">
+                {{ t('webui.detail.showcase', {}, 'Showcase') }}
               </span>
               <div v-if="detail" class="flex min-w-0 items-center gap-2.5">
                 <span
@@ -2169,7 +2397,7 @@ watch(
             <!-- Loading skeleton -->
             <template v-if="detailsLoading">
               <div
-                class="mt-4 flex min-h-0 gap-3 max-lg:h-[42vh] max-lg:max-h-[380px] lg:max-h-[58%] lg:flex-1"
+                class="mt-4 flex h-[260px] min-h-0 gap-3 sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-[58%] lg:flex-1"
                 data-testid="detail-showcase-skeleton"
               >
                 <div class="lm-skeleton min-h-0 flex-1 rounded-[14px] border border-line" />
@@ -2188,7 +2416,7 @@ watch(
             <!-- Error / missing: keep the stage calm -->
             <template v-else-if="!detail">
               <div
-                class="mt-4 flex items-center justify-center rounded-[14px] border border-line bg-surface-2 max-lg:h-[38vh] max-lg:max-h-[320px] lg:max-h-[58%] lg:min-h-0 lg:flex-1"
+                class="mt-4 flex h-[260px] items-center justify-center rounded-[14px] border border-line bg-surface-2 sm:h-[38vh] sm:max-h-[320px] lg:h-auto lg:max-h-[58%] lg:min-h-0 lg:flex-1"
                 data-testid="detail-showcase-empty"
               >
                 <ImageOff :size="28" :stroke-width="1.3" class="text-faint" aria-hidden="true" />
@@ -2200,7 +2428,7 @@ watch(
               <!-- Stage: Preview or the selected example -->
               <div
                 ref="stageEl"
-                class="lm-detail-hero relative mt-4 min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] max-lg:h-[42vh] max-lg:max-h-[380px] lg:min-h-[240px] lg:flex-1"
+                class="lm-detail-hero relative mt-4 h-[260px] min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-none lg:min-h-[240px] lg:flex-1"
                 data-testid="detail-hero"
                 :data-active-key="activeShowcaseKey"
               >
@@ -2263,10 +2491,10 @@ watch(
                 </div>
 
                 <div
-                  class="pointer-events-none absolute left-2.5 top-2.5 z-20 inline-flex max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
+                  class="pointer-events-none absolute left-2.5 top-2.5 z-20 inline-flex h-[26px] max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-[7px] border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 font-sans text-xs font-semibold leading-none text-[var(--lm-on-art)] backdrop-blur-md"
                   data-testid="detail-stage-badge"
                 >
-                  <Star v-if="!activeExample" :size="10" :stroke-width="1.9" fill="currentColor" aria-hidden="true" />
+                  <Eye v-if="!activeExample" :size="12" :stroke-width="1.8" class="shrink-0 text-accent" aria-hidden="true" />
                   <span class="truncate">{{ stageBadgeLabel }}</span>
                 </div>
 
@@ -2310,7 +2538,7 @@ watch(
                   data-testid="detail-nsfw-overlay"
                 >
                   <span
-                    class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.08em] text-[var(--lm-on-art)] backdrop-blur-md"
+                    class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans text-xs font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
                   >
                     <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
                     <span class="truncate">{{ stageNsfwLabel }}</span>
@@ -2363,10 +2591,10 @@ watch(
                 <div
                   v-for="item in showcaseItems"
                   :key="item.key"
-                  class="relative h-[54px] w-[76px] shrink-0 overflow-hidden rounded-lg border bg-[var(--lm-media-bg)] transition-colors"
+                  class="relative size-16 shrink-0 overflow-hidden rounded-[10px] border bg-[var(--lm-media-bg)] transition-shadow"
                   :class="
-                    item.key === activeShowcaseKey
-                      ? 'border-accent shadow-[0_0_0_1px_var(--lm-accent)]'
+                    item.key === activeFilmstripKey
+                      ? 'border-accent shadow-[0_0_0_2px_var(--lm-accent),0_0_0_5px_rgba(123,163,255,0.16)]'
                       : 'border-line hover:border-line-strong'
                   "
                 >
@@ -2374,7 +2602,7 @@ watch(
                     type="button"
                     class="block h-full w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     :aria-label="showcaseItemLabel(item)"
-                    :aria-current="item.key === activeShowcaseKey ? 'true' : undefined"
+                    :aria-current="item.key === activeFilmstripKey ? 'true' : undefined"
                     data-testid="detail-showcase-thumb"
                     :data-preview="item.kind === 'preview' ? 'true' : undefined"
                     :data-example-key="item.key"
@@ -2403,8 +2631,8 @@ watch(
                         decoding="async"
                         draggable="false"
                       />
-                      <span class="pointer-events-none absolute left-1 top-1 z-20 grid h-4 w-4 place-items-center rounded bg-black/55 text-[var(--lm-accent)]">
-                        <Star :size="9" :stroke-width="1.9" fill="currentColor" aria-hidden="true" />
+                      <span class="pointer-events-none absolute left-1 top-1 z-20 grid h-4 w-4 place-items-center rounded-full bg-accent text-accent-ink shadow-sm">
+                        <Star :size="9" :stroke-width="2" fill="currentColor" aria-hidden="true" />
                       </span>
                     </template>
                     <template v-else>
@@ -2448,23 +2676,16 @@ watch(
                       {{ t('modelCard.actions.show', {}, 'Show') }}
                     </button>
                   </div>
-                  <span
-                    v-if="item.kind === 'example'"
-                    class="pointer-events-none absolute bottom-1 left-1 z-20 rounded bg-black/65 px-1 font-mono lm-t-micro leading-4 tabular-nums text-white/90"
-                    :data-source-preview="item.example && item.example.key === effectivePreviewSourceKey ? 'true' : undefined"
-                    aria-hidden="true"
-                  >{{ item.example ? exampleOrdinal(item.example) : '' }}</span>
                 </div>
                 <button
                   type="button"
-                  class="flex h-[54px] w-[76px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-line-strong text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  class="grid size-16 shrink-0 place-items-center rounded-[10px] border border-dashed border-line-strong text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   :aria-label="t('webui.detail.importExamples', {}, 'Import examples')"
                   :title="t('webui.detail.importExamples', {}, 'Import examples')"
                   data-testid="detail-showcase-add"
                   @click="openImportDialog"
                 >
-                  <Plus :size="17" :stroke-width="1.8" aria-hidden="true" />
-                  <span class="font-mono lm-t-micro uppercase tracking-[0.06em]">{{ t('common.actions.add', {}, 'Add') }}</span>
+                  <Plus :size="18" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
 
@@ -2480,14 +2701,14 @@ watch(
                 <button
                   v-if="previewSourceExample"
                   type="button"
-                  class="ml-auto inline-flex min-w-0 shrink-0 items-center rounded font-mono lm-t-micro uppercase tracking-[0.06em] text-faint transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  class="ml-auto inline-flex min-w-0 shrink-0 items-center rounded font-sans text-xs text-subtle transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   :title="t('webui.detail.selectExample', { index: exampleOrdinal(previewSourceExample) }, `View example ${exampleOrdinal(previewSourceExample)}`)"
                   data-testid="detail-preview-source"
-                  @click="selectShowcaseKey(previewSourceExample.key)"
+                  @click="selectShowcaseKey('preview')"
                 >{{ previewUsesLabel }}</button>
                 <span
                   v-else-if="previewUsesLabel"
-                  class="ml-auto min-w-0 truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-faint"
+                  class="ml-auto min-w-0 truncate font-sans text-xs text-faint"
                   data-testid="detail-preview-source"
                 >{{ previewUsesLabel }}</span>
               </div>
@@ -2589,12 +2810,12 @@ watch(
                 <template v-if="activeExampleMeta && (activeExampleMeta.prompt || activeExampleMeta.negativePrompt)">
                   <div v-if="activeExampleMeta.prompt" class="mt-2" data-testid="detail-example-prompt">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="font-mono lm-t-micro font-medium uppercase leading-4 tracking-[0.1em] text-subtle">
+                      <span class="font-sans lm-t-xs font-semibold text-muted">
                         {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
                       </span>
                       <button
                         type="button"
-                        class="grid h-5 w-5 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
                         :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
                         :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
                         data-testid="detail-copy-prompt"
@@ -2610,12 +2831,12 @@ watch(
                   </div>
                   <div v-if="activeExampleMeta.negativePrompt" class="mt-1.5" data-testid="detail-example-negative">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="font-mono lm-t-micro font-medium uppercase leading-4 tracking-[0.1em] text-subtle">
+                      <span class="font-sans lm-t-xs font-semibold text-muted">
                         {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
                       </span>
                       <button
                         type="button"
-                        class="grid h-5 w-5 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
                         :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
                         :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
                         data-testid="detail-copy-negative"
@@ -2647,7 +2868,7 @@ watch(
                     @click="activeExample && openExampleActions(activeExample, $event, 'rating', 'left')"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                    <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
+                    <span class="font-sans text-xs font-medium text-subtle">
                       {{ t('webui.detail.contentRating', {}, 'Content rating') }}
                     </span>
                     {{ ' ' }}
@@ -2673,7 +2894,7 @@ watch(
                 class="border-t border-line pt-3.5"
                 data-testid="detail-the-look"
               >
-                <div class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
+                <div class="font-sans text-xs font-semibold text-muted">
                   {{ t('webui.detail.theLook', {}, 'THE LOOK') }}
                 </div>
                 <p
@@ -2686,7 +2907,7 @@ watch(
                 class="border-t border-line pt-3.5"
                 data-testid="detail-preview-context"
               >
-                <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
+                <span class="font-sans text-xs font-medium text-subtle">
                   {{ previewUsesLabel || t('webui.detail.localPreview', {}, 'Local preview') }}
                 </span>
               </div>
@@ -2951,13 +3172,12 @@ watch(
 
               <!-- Tags row -->
               <div
-                v-if="hasTagsRow"
-                class="mt-3 flex flex-wrap items-center gap-1.5"
+                class="mt-2.5 flex flex-wrap items-center gap-1.5"
                 data-testid="detail-tags"
               >
                 <span
                   v-if="detail.baseModel"
-                  class="inline-flex h-6 max-w-full items-center rounded-md border border-accent-border bg-accent-soft px-2 font-mono lm-t-micro font-medium uppercase tracking-[0.03em] text-accent"
+                  class="inline-flex h-6 max-w-full items-center rounded-md border border-accent-border bg-accent-soft px-2 font-mono lm-t-micro font-medium tracking-[0.03em] text-accent"
                   :title="detail.baseModel"
                   data-testid="detail-base-chip"
                 >{{ baseLabelUpper }}</span>
@@ -2974,18 +3194,34 @@ watch(
                   :title="hiddenTagTitles"
                   data-testid="detail-tags-more"
                 >+{{ hiddenTagCount }}</span>
+                <button
+                  type="button"
+                  class="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  :aria-label="t('webui.detail.addTag', {}, 'Add tag')"
+                  data-testid="detail-add-tag"
+                  @click="openEditMetadataDrawer('tags')"
+                >
+                  <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                  <span>{{ t('webui.detail.addTag', {}, 'Add tag') }}</span>
+                </button>
               </div>
 
               <!-- Actions -->
-              <div class="mt-3.5 flex flex-wrap items-center gap-1.5" data-testid="detail-actions">
+              <div class="mt-3 flex flex-wrap items-center gap-1.5" data-testid="detail-actions">
                 <button
                   type="button"
-                  class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
-                  data-testid="detail-copy-syntax"
-                  @click="onCopySyntax"
+                  class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                  :title="
+                    isWorkflowStandalone
+                      ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
+                      : sendToWorkflowLabel
+                  "
+                  :aria-busy="modelSendBusy ? 'true' : undefined"
+                  data-testid="detail-send-workflow"
+                  @click="onSendModelToWorkflow($event)"
                 >
-                  <Copy :size="14" :stroke-width="1.8" aria-hidden="true" />
-                  {{ t('webui.detail.copySyntax', {}, 'Copy LoRA syntax') }}
+                  <Send :size="14" :stroke-width="1.9" aria-hidden="true" />
+                  {{ sendToWorkflowLabel }}
                 </button>
 
                 <a
@@ -3031,14 +3267,25 @@ watch(
 
                 <button
                   type="button"
-                  class="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
-                  :aria-label="t('webui.detail.editInClassic', {}, 'Edit metadata')"
-                  :title="t('webui.detail.editInClassic', {}, 'Edit metadata')"
+                  class="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  :aria-label="copySyntaxLabel"
+                  :title="copySyntaxLabel"
+                  data-testid="detail-copy-syntax"
+                  @click="onCopySyntax"
+                >
+                  <Copy :size="15" :stroke-width="1.7" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-line-strong bg-transparent px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                  :title="editMetadataLabel"
                   :disabled="!targetFilePath"
                   data-testid="detail-edit"
                   @click="openEditMetadataDrawer"
                 >
-                  <Pencil :size="15" :stroke-width="1.6" aria-hidden="true" />
+                  <Pencil :size="14" :stroke-width="1.6" aria-hidden="true" />
+                  <span>{{ editMetadataLabel }}</span>
                 </button>
 
                 <div ref="moreRoot" class="relative">
@@ -3101,6 +3348,18 @@ watch(
                     </button>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  class="ml-auto grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-danger/35 bg-danger/10 text-danger transition-colors hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-45"
+                  :aria-label="deleteModelLabel"
+                  :title="deleteModelLabel"
+                  :disabled="!targetFilePath"
+                  data-testid="detail-delete-model"
+                  @click="openModelDeleteDialog"
+                >
+                  <Trash2 :size="15" :stroke-width="1.6" aria-hidden="true" />
+                </button>
               </div>
 
               <!-- Tabs -->
@@ -3145,19 +3404,19 @@ watch(
                 id="detail-panel-overview"
                 role="tabpanel"
                 aria-labelledby="detail-tab-overview"
-                class="mt-3.5 flex flex-1 flex-col gap-3.5"
+                class="mt-3 flex flex-1 flex-col gap-3"
                 data-testid="detail-overview"
               >
-                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div class="grid grid-cols-2 gap-3">
                   <!-- Trigger words -->
                   <section
-                    class="min-w-0 rounded-[10px] border border-line bg-surface-2 px-3 py-2.5"
+                    class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
                     data-testid="detail-trigger-words-card"
                   >
                     <div class="flex min-h-[22px] items-center justify-between gap-2">
-                      <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
+                      <h2 class="font-sans text-xs font-semibold text-muted">
                         {{ t('modals.model.triggerWords.label', {}, 'Trigger Words') }}
-                      </span>
+                      </h2>
                       <button
                         type="button"
                         class="grid h-6 w-6 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
@@ -3190,19 +3449,26 @@ watch(
                     >{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}, 'No trigger word needed') }}</p>
                     <p
                       v-if="detail.triggerWords.length"
-                      class="mt-2 lm-t-micro text-subtle"
+                      class="mt-1.5 font-sans text-[11px] text-subtle"
                     >{{ t('webui.detail.triggerWordsHint', {}, 'Click any word to copy it.') }}</p>
                   </section>
 
                   <!-- Usage tips -->
                   <section
-                    class="min-w-0 rounded-[10px] border border-line bg-surface-2 px-3 py-2.5"
+                    class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
                     data-testid="detail-usage-tips-card"
                   >
                     <div class="flex min-h-[22px] items-center justify-between gap-2">
-                      <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
+                      <h2 class="font-sans text-xs font-semibold text-muted">
                         {{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}
-                      </span>
+                      </h2>
+                      <button
+                        type="button"
+                        class="inline-flex h-6 items-center rounded-md border border-line-strong bg-surface-2 px-2 font-sans text-[11.5px] font-medium text-accent transition-colors hover:border-accent-border hover:bg-accent-soft"
+                        :title="t('modals.model.usageTips.addPresetParameter', {}, 'Add preset parameter...')"
+                        data-testid="detail-usage-tips-add"
+                        @click="openEditMetadataDrawer('usage')"
+                      >+ {{ t('modals.model.usageTips.add', {}, 'Add') }}</button>
                     </div>
                     <div v-if="usageTipChips.length" class="mt-2 flex flex-wrap gap-1.5">
                       <span
@@ -3215,56 +3481,109 @@ watch(
                     </div>
                     <p
                       v-else
-                      class="mt-2 lm-t-meta text-subtle"
+                      class="mt-2 font-sans text-xs text-subtle"
                       data-testid="detail-no-usage-tips"
-                    >{{ t('webui.detail.noUsageTips', {}, 'No usage tips saved') }}</p>
+                    >{{ t('webui.detail.noUsageTipsShort', {}, 'No usage tips') }}</p>
                   </section>
                 </div>
 
-                <!-- Notes -->
-                <section v-if="detail.notes.trim()" class="min-w-0" data-testid="detail-notes">
-                  <div class="mb-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
-                    {{ t('webui.detail.notes', {}, 'Notes') }}
+                <!-- Notes (always visible; inline edit + immediate save) -->
+                <section class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3" data-testid="detail-notes">
+                  <div class="flex min-h-[22px] items-center justify-between gap-2">
+                    <h2 class="font-sans text-xs font-semibold text-muted">
+                      {{ t('webui.detail.notes', {}, 'Notes') }}
+                    </h2>
+                    <button
+                      v-if="!notesEditing"
+                      type="button"
+                      class="inline-flex h-6 items-center rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
+                      data-testid="detail-notes-edit"
+                      @click="startNotesEdit"
+                    >{{
+                      detail.notes.trim()
+                        ? t('settings.downloadSkipBaseModels.actions.edit', {}, 'Edit')
+                        : t('webui.detail.addNote', {}, 'Add note')
+                    }}</button>
                   </div>
-                  <div
-                    class="whitespace-pre-wrap break-words rounded-lg border border-line bg-ground px-3 py-2 lm-t-xs leading-relaxed text-ink-soft"
+                  <template v-if="notesEditing">
+                    <textarea
+                      ref="notesInputEl"
+                      v-model="notesDraft"
+                      rows="3"
+                      :placeholder="t('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...')"
+                      class="mt-2 w-full resize-y rounded-lg border border-line-strong bg-ground px-2.5 py-2 font-sans text-xs leading-relaxed text-ink focus:border-accent focus:outline-none"
+                      data-testid="detail-notes-input"
+                      @keydown.escape.stop.prevent="cancelNotesEdit"
+                    />
+                    <p
+                      v-if="notesError"
+                      role="alert"
+                      class="mt-1.5 font-sans text-xs text-danger"
+                      data-testid="detail-notes-error"
+                    >{{ notesError }}</p>
+                    <div class="mt-2 flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-transparent px-2.5 font-sans text-xs font-medium text-ink-soft transition-colors hover:bg-hover disabled:opacity-45"
+                        :disabled="notesBusy"
+                        data-testid="detail-notes-cancel"
+                        @click="cancelNotesEdit"
+                      >{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                      <button
+                        type="button"
+                        class="inline-flex h-7 items-center rounded-lg bg-accent px-2.5 font-sans text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-60"
+                        :disabled="notesBusy"
+                        :aria-busy="notesBusy ? 'true' : undefined"
+                        data-testid="detail-notes-save"
+                        @click="saveNotes"
+                      >{{ t('common.actions.save', {}, 'Save') }}</button>
+                    </div>
+                  </template>
+                  <p
+                    v-else-if="detail.notes.trim()"
+                    class="mt-1.5 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-ink-soft"
                     data-testid="detail-notes-text"
-                  >{{ detail.notes }}</div>
+                  >{{ detail.notes }}</p>
+                  <p
+                    v-else
+                    class="mt-1.5 font-sans text-xs text-subtle"
+                    data-testid="detail-notes-empty"
+                  >{{ t('webui.detail.noNotes', {}, 'No notes yet') }}</p>
                 </section>
 
-                <!-- File info -->
-                <section class="overflow-hidden rounded-[10px] border border-line" data-testid="detail-file-info">
-                  <dl class="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                <!-- File info: strictly 6 cells, no orphan hole -->
+                <section class="overflow-hidden rounded-xl border border-line" data-testid="detail-file-info">
+                  <dl class="grid grid-cols-2 gap-px bg-line">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
                         {{ t('modals.model.metadata.fileName', {}, 'File Name') }}
                       </dt>
                       <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
-                        <span class="block truncate" :title="detail.fileName" data-testid="detail-meta-file">
-                          {{ detail.fileName || '—' }}
+                        <span class="block truncate font-mono lm-t-meta" :title="displayFileName" data-testid="detail-meta-file">
+                          {{ displayFileName || '—' }}
                         </span>
                       </dd>
                     </div>
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
                         {{ t('modals.model.metadata.size', {}, 'Size') }}
                       </dt>
                       <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
-                        <span data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
+                        <span class="font-mono" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
                       </dd>
                     </div>
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
                         {{ t('modals.model.metadata.location', {}, 'Location') }}
                       </dt>
                       <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
-                        <span class="block truncate" :title="detail.location" data-testid="detail-meta-location">
+                        <span class="block truncate font-mono lm-t-micro" :title="detail.location" data-testid="detail-meta-location">
                           {{ detail.location || '—' }}
                         </span>
                       </dd>
                     </div>
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
                         {{ t('modals.model.metadata.baseModel', {}, 'Base Model') }}
                       </dt>
                       <dd class="mt-1 min-w-0 lm-t-meta text-ink-soft">
@@ -3273,8 +3592,8 @@ watch(
                         </span>
                       </dd>
                     </div>
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
                         {{ t('webui.detail.sha256', {}, 'SHA256') }}
                       </dt>
                       <dd class="mt-1 flex min-w-0 items-center gap-1.5">
@@ -3296,20 +3615,12 @@ watch(
                         </button>
                       </dd>
                     </div>
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                    <div class="min-w-0 bg-surface px-3 py-2">
+                      <dt class="font-sans text-xs font-medium text-muted">
                         {{ t('modals.model.metadata.civitaiVersionId', {}, 'Version ID') }}
                       </dt>
-                      <dd class="mt-1 min-w-0 font-mono lm-t-micro text-ink-soft">
+                      <dd class="mt-1 min-w-0 font-mono lm-t-meta text-ink-soft">
                         <span data-testid="detail-meta-version-id">{{ detail.versionId ?? '—' }}</span>
-                      </dd>
-                    </div>
-                    <div class="min-w-0 bg-surface-2 px-3 py-2">
-                      <dt class="font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
-                        {{ t('modals.model.metadata.civitaiModelId', {}, 'Model ID') }}
-                      </dt>
-                      <dd class="mt-1 min-w-0 font-mono lm-t-micro text-ink-soft">
-                        <span data-testid="detail-meta-model-id">{{ detail.modelId ?? '—' }}</span>
                       </dd>
                     </div>
                   </dl>
@@ -3318,50 +3629,49 @@ watch(
                 <!-- Descriptions -->
                 <section
                   v-if="detail.descriptionHtml"
-                  class="min-w-0 rounded-[10px] border border-line bg-surface-2 px-3.5 py-3"
+                  class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
                   data-testid="detail-description-card"
                 >
-                  <h2 class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
+                  <h2 class="font-sans text-xs font-semibold text-muted">
                     {{ t('modals.model.metadata.aboutThisVersion', {}, 'About this version') }}
                   </h2>
                   <div
-                    class="lm-detail-description mt-2"
+                    class="lm-detail-description mt-1.5"
                     data-testid="detail-description"
                     v-html="detail.descriptionHtml"
                   />
                 </section>
                 <section
                   v-if="showModelDescription"
-                  class="min-w-0 rounded-[10px] border border-line bg-surface-2 px-3.5 py-3"
+                  class="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3"
                   data-testid="detail-model-description-card"
                 >
-                  <h2 class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle">
+                  <h2 class="font-sans text-xs font-semibold text-muted">
                     {{ t('modals.model.tabs.description', {}, 'Model Description') }}
                   </h2>
                   <div
-                    class="lm-detail-description mt-2"
+                    class="lm-detail-description mt-1.5"
                     data-testid="detail-model-description"
                     v-html="detail.modelDescriptionHtml"
                   />
                 </section>
                 <div
                   v-if="!detail.descriptionHtml && !detail.modelDescriptionHtml"
-                  class="rounded-[10px] border border-dashed border-line-strong bg-ground px-3.5 py-4 lm-t-xs text-subtle"
+                  class="rounded-xl border border-dashed border-line-strong bg-surface px-3.5 py-3 font-sans text-xs text-subtle"
                   data-testid="detail-no-description"
                 >{{ t('modals.model.description.noDescription', {}, 'No model description available') }}</div>
 
                 <!-- Status footer -->
                 <div
-                  class="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-line pt-3"
+                  class="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-line pt-2.5"
                   data-testid="detail-footer"
                 >
                   <span
-                    v-if="idFooter"
-                    class="font-mono lm-t-micro uppercase tracking-[0.07em] text-subtle"
+                    class="font-mono lm-t-micro text-subtle"
                     data-testid="detail-id-footer"
-                  >{{ idFooter }}</span>
+                  >{{ modelIdFooterLabel }} <span data-testid="detail-meta-model-id">{{ detail.modelId ?? '—' }}</span></span>
                   <span
-                    class="ml-auto flex items-center gap-1.5 lm-t-micro text-subtle"
+                    class="ml-auto flex items-center gap-1.5 font-sans text-xs text-subtle"
                     data-testid="detail-in-library"
                   >
                     <span class="size-[5px] rounded-full bg-success" aria-hidden="true" />
@@ -3438,6 +3748,26 @@ watch(
                   </button>
                 </div>
 
+                <!-- Missing example_images_path hint banner (shown even when CivitAI examples exist) -->
+                <div
+                  v-if="!exampleImagesPath"
+                  class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber/35 bg-amber/10 px-3 py-2"
+                  data-testid="detail-examples-path-banner"
+                  role="status"
+                >
+                  <TriangleAlert :size="14" :stroke-width="1.8" class="shrink-0 text-amber" aria-hidden="true" />
+                  <p
+                    class="min-w-0 flex-1 font-sans text-xs leading-relaxed text-muted"
+                    data-testid="detail-empty-path-hint"
+                  >{{ t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings to enable imports.') }}</p>
+                  <button
+                    type="button"
+                    class="inline-flex h-7 shrink-0 items-center rounded-lg border border-line-strong bg-surface px-2.5 font-sans text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                    data-testid="detail-empty-settings"
+                    @click="onImportOpenSettings"
+                  >{{ t('webui.detail.openSettings', {}, 'Open settings') }}</button>
+                </div>
+
                 <!-- Empty gallery -->
                 <div
                   v-if="!examples.length"
@@ -3463,15 +3793,6 @@ watch(
                       <Upload :size="13" :stroke-width="1.8" aria-hidden="true" />
                       {{ t('webui.detail.importExamples', {}, 'Import examples') }}
                     </button>
-                    <button
-                      v-if="!exampleImagesPath"
-                      type="button"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink lg:h-8"
-                      data-testid="detail-empty-settings"
-                      @click="onImportOpenSettings"
-                    >
-                      {{ t('webui.detail.openSettings', {}, 'Open settings') }}
-                    </button>
                     <a
                       v-if="detail.civitaiUrl"
                       :href="detail.civitaiUrl"
@@ -3484,23 +3805,18 @@ watch(
                       <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
                     </a>
                   </div>
-                  <p
-                    v-if="!exampleImagesPath"
-                    class="mt-3 max-w-[340px] lm-t-micro leading-relaxed text-subtle"
-                    data-testid="detail-empty-path-hint"
-                  >{{ t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings to enable imports.') }}</p>
                 </div>
 
                 <template v-else>
                   <div
                     v-if="filteredExamples.length"
-                    class="mt-3 grid grid-cols-2 gap-2.5 min-[1600px]:grid-cols-3"
+                    class="mt-3 grid grid-cols-3 gap-2.5"
                     data-testid="detail-examples-grid"
                   >
                     <div
                       v-for="example in filteredExamples"
                       :key="example.key"
-                      class="group relative aspect-[3/4] overflow-hidden rounded-xl border bg-[var(--lm-media-bg)] transition-colors"
+                      class="group relative aspect-square overflow-hidden rounded-xl border bg-[var(--lm-media-bg)] transition-colors"
                       :class="
                         activeGridKey === example.key
                           ? 'border-accent shadow-[0_0_0_1px_var(--lm-accent)]'
@@ -3554,9 +3870,8 @@ watch(
                         {{ t('webui.detail.previewBadge', {}, 'PREVIEW') }}
                       </span>
                       <span
-                        class="pointer-events-none absolute left-2 z-20 inline-flex h-[18px] items-center rounded px-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.06em]"
+                        class="pointer-events-none absolute bottom-2 left-2 z-20 inline-flex h-[18px] items-center rounded px-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.06em]"
                         :class="[
-                          example.key === effectivePreviewSourceKey ? 'top-[26px]' : 'top-2',
                           example.source === 'custom'
                             ? 'border border-accent-border bg-[rgba(7,10,14,0.62)] uppercase text-[var(--lm-on-art)] backdrop-blur-sm'
                             : 'border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] uppercase text-[var(--lm-on-art)] backdrop-blur-md',
@@ -3598,7 +3913,7 @@ watch(
                         data-testid="detail-example-nsfw-overlay"
                       >
                         <span
-                          class="inline-flex max-w-[92%] items-center gap-1 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2 py-1 font-mono lm-t-micro font-medium uppercase leading-none tracking-[0.06em] text-[var(--lm-on-art)]"
+                          class="inline-flex max-w-[92%] items-center gap-1 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2 py-1 font-sans text-xs font-medium leading-none text-[var(--lm-on-art)]"
                         >
                           <EyeOff :size="11" :stroke-width="1.8" aria-hidden="true" />
                           <span class="truncate">{{ nsfwLabelFor(example.nsfwLevel) }}</span>
@@ -3664,24 +3979,20 @@ watch(
                   :base-model="detail?.baseModel || ''"
                   @open-version-wizard="onRichVersionOpenWizard"
                   @download-versions-batch="onRichVersionsBatchDownload"
-                  @view-local-versions="emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: detail?.baseModel || '' })"
+                  @view-local-versions="(p) => emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: detail?.baseModel || '', filterMode: p?.filterMode })"
                   @deleted-local="onRichVersionDeleted"
                 />
               </div>
             </template>
           </div>
-          <EditMetadataDrawer
-            v-if="open && detail"
+          <EditMetadataModal
+            v-if="open && targetFilePath"
             :open="editDrawerOpen"
-            :busy="editBusy"
-            :rename-busy="renameBusy"
-            :server-error="editServerError"
-            :initial="editDrawerInitial"
-            :base-models="baseModelSuggestions"
-            @save="onEditDrawerSave"
-            @rename="onEditDrawerRename"
+            :file-path="targetFilePath"
+            :initial-model="initialModel || null"
+            :initial-section="editModalSection"
             @close="editDrawerOpen = false"
-            @open-link="openLinkDialog"
+            @path-changed="onEditModalPathChanged"
           />
         </section>
       </DialogContent>
@@ -3731,15 +4042,6 @@ watch(
     @reveal="revealByKey"
     @send-image="onLightboxSendImage"
   />
-  <LinkSourceDialog
-    :open="linkDialog.open"
-    :mode="linkDialog.mode"
-    :busy="linkDialog.busy"
-    :server-error="linkDialog.error"
-    :model-name="detail?.modelName || ''"
-    @submit="onLinkDialogSubmit"
-    @close="linkDialog.open = false"
-  />
   <NodeSelectorPopover
     :open="imageSendSelector.open"
     :x="imageSendSelector.x"
@@ -3752,6 +4054,30 @@ watch(
     @select="onImageNodeSelect"
     @exclude-class="onImageNodeExclude"
     @close="imageSendSelector.open = false"
+  />
+  <NodeSelectorPopover
+    :open="modelSendSelector.open"
+    :x="modelSendSelector.x"
+    :y="modelSendSelector.y"
+    :mode="modelSendSelector.mode"
+    :elevated="true"
+    :nodes="modelSendSelector.nodes"
+    :can-send-all="modelSendSelector.nodes.length > 1"
+    @select="onModelNodeSelect"
+    @exclude-class="onModelNodeExclude"
+    @close="modelSendSelector.open = false"
+  />
+  <ModelConfirmDialog
+    :open="modelDelete.open"
+    kind="delete"
+    :model-name="detail?.title || ''"
+    :file-path="targetFilePath"
+    :size-bytes="detail?.fileSize ?? null"
+    :preview-url="previewSrc || heroSrc"
+    :busy="modelDelete.busy"
+    :error="modelDelete.error"
+    @confirm="confirmModelDelete"
+    @cancel="cancelModelDelete"
   />
 </template>
 
@@ -3858,6 +4184,7 @@ video.lm-detail-media {
 
 /* Sanitized CivitAI descriptions rendered with v-html. */
 .lm-detail-description {
+  font-family: var(--font-sans);
   font-size: var(--lm-fs-xs);
   line-height: 1.65;
   color: var(--lm-ink-soft);

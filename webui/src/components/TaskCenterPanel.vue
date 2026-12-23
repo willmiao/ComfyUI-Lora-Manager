@@ -1,9 +1,33 @@
+<script lang="ts">
+import { t } from '@/i18n'
+
+export function formatRelativeTime(ts: number, nowMs = Date.now()): string {
+  if (!Number.isFinite(ts)) return ''
+  const date = new Date(ts)
+  if (Number.isNaN(date.getTime())) return ''
+  const diffMs = nowMs - ts
+  if (diffMs < 60_000) return t('webui.tasks.justNow', {}, 'Just now')
+  if (diffMs < 3_600_000) {
+    const minutes = Math.max(1, Math.floor(diffMs / 60_000))
+    return t('webui.tasks.minutesAgo', { count: minutes }, `${minutes}m ago`)
+  }
+  if (diffMs < 86_400_000) {
+    const hours = Math.floor(diffMs / 3_600_000)
+    return t('webui.tasks.hoursAgo', { count: hours }, `${hours}h ago`)
+  }
+  if (diffMs < 7 * 86_400_000) {
+    const days = Math.floor(diffMs / 86_400_000)
+    return t('webui.tasks.daysAgo', { count: days }, `${days}d ago`)
+  }
+  return date.toLocaleDateString()
+}
+</script>
+
 <script setup lang="ts">
-import { batchSummaryState } from '@/features/download/downloadUiState'
+import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry, type TaskStatus } from '@/stores/tasks'
-import { t } from '@/i18n'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -52,7 +76,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 })
-import { downloadWizardState } from '@/features/download/downloadUiState'
 function openWizardFromTaskCenter(): void {
   downloadWizardState.openWithUrls('')
   emit('close')
@@ -134,7 +157,7 @@ function openWizardFromTaskCenter(): void {
             {{ task.detail || task.currentLabel }}
           </p>
           <p v-if="task.errorText" class="mt-0.5 text-[11px] text-danger">{{ task.errorText }}</p>
-          <div v-if="hasProgress(task)" class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-hover">
+          <div v-if="hasProgress(task)" class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
             <div class="h-full bg-accent" :style="{ width: progressWidth(task) }"></div>
           </div>
           <div v-if="task.canPause || task.canCancel" class="mt-2 flex items-center gap-2">
@@ -175,11 +198,16 @@ function openWizardFromTaskCenter(): void {
             <span class="truncate text-xs font-medium text-ink-strong">{{ entry.title }}</span>
             <span class="shrink-0 text-[11px] text-ink-soft">{{ historyStatusLabel(entry.status) }}</span>
           </div>
-          <p v-if="entry.errorText || entry.detail" class="mt-0.5 break-all text-[11px] text-ink-soft">
+          <p
+            v-if="entry.errorText || entry.detail"
+            data-testid="task-center-history-detail"
+            class="mt-0.5 break-all text-[11px]"
+            :class="entry.status === 'error' ? 'text-danger' : entry.status === 'cancelled' && entry.errorText ? 'text-amber' : 'text-ink-soft'"
+          >
             {{ entry.errorText || entry.detail }}
           </p>
           <div class="mt-1.5 flex items-center justify-between gap-2">
-            <span class="text-[10px] text-ink-soft">{{ formatTime(entry.createdAt) }}</span>
+            <span data-testid="task-center-history-time" class="text-[10px] text-ink-soft" :title="formatTime(entry.createdAt)">{{ formatRelativeTime(entry.createdAt) }}</span>
             <button
               v-if="taskStore.hasRetryHandler(entry.id)"
               type="button"
@@ -196,10 +224,17 @@ function openWizardFromTaskCenter(): void {
     </div>
 
     <!-- Footer -->
-    <div class="flex items-center justify-between border-t border-line px-3.5 py-2 text-[11px]">
+    <div class="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2 text-[11px]">
       <button
         type="button"
-        class="text-ink-soft hover:text-accent hover:underline"
+        data-testid="task-center-clear-completed"
+        :disabled="!taskStore.history.length"
+        class="font-medium text-ink-soft transition-colors hover:text-ink disabled:opacity-50 disabled:hover:text-ink"
+        @click="taskStore.clearCompleted()"
+      >{{ t('webui.tasks.clearCompleted', {}, 'Clear completed') }}</button>
+      <button
+        type="button"
+        class="shrink-0 text-ink-soft hover:text-accent hover:underline"
         data-testid="task-center-open-download-wizard"
         @click="openWizardFromTaskCenter"
       >{{ t('webui.download.openWizard', {}, 'Download models…') }}</button>

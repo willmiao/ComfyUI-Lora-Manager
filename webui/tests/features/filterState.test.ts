@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { setI18nMessagesForTests } from '@/i18n'
 import {
   activeFilterCount,
   classicShapeToFilterPatch,
@@ -70,11 +71,30 @@ describe('tri-state & filter state helpers', () => {
   })
 
   it('validates preset names per classic rules and upserts/removes', () => {
+    setI18nMessagesForTests('en', {}, {})
     expect(validatePresetName('Flux dark')).toBe('')
-    expect(validatePresetName('')).not.toBe('')
-    expect(validatePresetName('a'.repeat(31))).not.toBe('')
-    expect(validatePresetName('bad<name>')).not.toBe('')
-    expect(validatePresetName('a&b')).not.toBe('')
+    expect(validatePresetName('')).toBe('Preset name cannot be empty')
+    expect(validatePresetName('a'.repeat(31))).toBe('Preset name must be 30 characters or less')
+    expect(validatePresetName('bad<name>')).toBe('Preset name contains invalid characters')
+    expect(validatePresetName('a&b')).toBe('Preset name contains invalid characters')
+
+    setI18nMessagesForTests('zh-CN', {
+      toast: {
+        error: {
+          presetNameEmpty: '预设名称不能为空',
+          presetNameTooLong: '预设名称不能超过 {max} 个字符',
+          presetNameInvalidChars: '预设名称包含无效字符',
+        },
+      },
+    })
+    try {
+      expect(validatePresetName('  ')).toBe('预设名称不能为空')
+      expect(validatePresetName('a'.repeat(31))).toBe('预设名称不能超过 30 个字符')
+      expect(validatePresetName('a<b')).toBe('预设名称包含无效字符')
+      expect(validatePresetName('合法名称')).toBe('')
+    } finally {
+      setI18nMessagesForTests('en', {}, {})
+    }
 
     const p1 = { name: 'One', filters: filtersToClassicShape(base) }
     let list = upsertPresetEntry([], p1)

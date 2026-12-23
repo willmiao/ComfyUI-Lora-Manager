@@ -37,7 +37,10 @@ async function settle(): Promise<void> {
   await flushPromises()
 }
 
-async function mountInspector(initialQuery: LocationQueryRaw = {}): Promise<VueWrapper> {
+async function mountInspector(
+  initialQuery: LocationQueryRaw = {},
+  inspectorProps: { total?: number } = {},
+): Promise<VueWrapper> {
   pinia = createPinia()
   setActivePinia(pinia)
   router = createRouter({
@@ -50,7 +53,7 @@ async function mountInspector(initialQuery: LocationQueryRaw = {}): Promise<VueW
   closeSpy = vi.fn<() => void>()
   const Harness = defineComponent({
     setup() {
-      return () => h(FilterInspector, { onClose: closeSpy })
+      return () => h(FilterInspector, { ...inspectorProps, onClose: closeSpy })
     },
   })
   wrapper = mount(Harness, {
@@ -129,11 +132,11 @@ describe('FilterInspector', () => {
     expect(allByTestId('filter-type-chip').map((el) => el.getAttribute('data-type'))).toEqual(['lora', 'dora'])
     const tagNames = allByTestId('filter-tag-chip').map((el) => el.getAttribute('data-tag'))
     expect(tagNames).toEqual(expect.arrayContaining(['anime', 'style']))
-    expect(byTestId('filter-inspector-count').textContent?.trim()).toBe('0')
+    expect(byTestId('filter-inspector-count').textContent?.trim()).toBe('0 ACTIVE')
 
     await click(findByData('filter-base-chip', 'base', 'Pony'))
     expect(currentFilters().baseModels).toEqual(['Pony'])
-    expect(byTestId('filter-inspector-count').textContent?.trim()).toBe('1')
+    expect(byTestId('filter-inspector-count').textContent?.trim()).toBe('1 ACTIVE')
     expect(readStorage('loras_filters')).toContain('Pony')
   })
 
@@ -313,7 +316,9 @@ describe('FilterInspector', () => {
     await click(byTestId('filter-preset-save-confirm'))
 
     expect(apiMocks.saveAppSettings).not.toHaveBeenCalled()
-    expect(byTestId('filter-preset-name-error').textContent).toContain('click Save again')
+    const warnEl = byTestId('filter-preset-name-error')
+    expect(warnEl.textContent).toContain('Preset "Dup" already exists. Overwrite?')
+    expect(warnEl.className).toContain('text-amber')
 
     await click(byTestId('filter-preset-save-confirm'))
     expect(apiMocks.saveAppSettings).toHaveBeenCalledTimes(1)
@@ -388,11 +393,21 @@ describe('FilterInspector', () => {
     await settle()
     expect(allByTestId('filter-preset-chip')).toHaveLength(1)
 
-    await click(findByData('filter-preset-delete', 'name', 'DelMe'))
+    const deleteBtn = findByData('filter-preset-delete', 'name', 'DelMe')
+    expect(deleteBtn.textContent?.trim()).toBe('×')
+    expect(deleteBtn.getAttribute('aria-label')).toBe('Delete preset')
+
+    await click(deleteBtn)
     expect(apiMocks.saveAppSettings).not.toHaveBeenCalled()
     expect(allByTestId('filter-preset-chip')).toHaveLength(1)
+    const confirmBtn = findByData('filter-preset-delete', 'name', 'DelMe')
+    expect(confirmBtn.textContent?.trim()).toBe('×?')
+    expect(confirmBtn.getAttribute('data-confirm')).toBe('true')
+    expect(confirmBtn.getAttribute('aria-label')).toBe('Click again to confirm')
+    expect(confirmBtn.className).toContain('bg-danger/20')
+    expect(confirmBtn.className).toContain('text-danger')
 
-    await click(findByData('filter-preset-delete', 'name', 'DelMe'))
+    await click(confirmBtn)
     expect(apiMocks.saveAppSettings).toHaveBeenCalledTimes(1)
     const setting = ui.settings.filter_presets as { loras: Array<{ name: string }> }
     expect(setting.loras).toEqual([])
@@ -463,11 +478,10 @@ describe('FilterInspector', () => {
     }
   })
 
-  it('renders labels from translated header.filter.* and common.actions.* keys', async () => {
+  it('renders labels from translated header.filter.*, webui.filter.* and common.actions.* keys', async () => {
     setI18nMessagesForTests('zh-CN', {
       header: {
         filter: {
-          title: '筛选模型-ZH',
           modelTags: '标签-ZH',
           baseModel: '基础模型-ZH',
           baseModelSearchPlaceholder: '搜索基础模型-ZH',
@@ -478,11 +492,17 @@ describe('FilterInspector', () => {
           autoTags: '自动标签-ZH',
           license: '许可证-ZH',
           morePermissions: '更多权限-ZH',
-          presets: '预设-ZH',
           presetNamePlaceholder: '预设名称-ZH',
           presetDeleteTooltip: '删除预设-ZH',
           noCreditRequired: '无需署名-ZH',
           allowSellingGeneratedContent: '允许销售-ZH',
+        },
+      },
+      webui: {
+        filter: {
+          title: '筛选-ZH',
+          savedPresets: '已保存预设-ZH',
+          showResultsNoCount: '查看结果-ZH',
         },
       },
       common: {
@@ -490,17 +510,17 @@ describe('FilterInspector', () => {
           close: '关闭-ZH',
           save: '保存-ZH',
           reset: '重置-ZH',
-          done: '完成-ZH',
         },
       },
     })
     await mountInspector()
 
-    expect(document.body.querySelector('h2')?.textContent?.trim()).toBe('筛选模型-ZH')
+    expect(document.body.querySelector('h2')?.textContent?.trim()).toBe('筛选-ZH')
     expect(byTestId('filter-reset').textContent?.trim()).toBe('重置-ZH')
     expect(byTestId('filter-inspector-close').getAttribute('aria-label')).toBe('关闭-ZH')
-    expect(byTestId('filter-done').textContent?.trim()).toBe('完成-ZH')
-    expect(byTestId('filter-presets-section').textContent).toContain('预设-ZH')
+    expect(byTestId('filter-done').textContent).toContain('查看结果-ZH')
+    expect(byTestId('filter-done').textContent).toContain('→')
+    expect(byTestId('filter-presets-section').textContent).toContain('已保存预设-ZH')
     expect(byTestId('filter-preset-save-open').textContent?.trim()).toBe('+ Save current')
 
     await click(findByData('filter-tag-chip', 'tag', 'anime'))
@@ -517,5 +537,206 @@ describe('FilterInspector', () => {
     for (const expected of ['标签-ZH', '基础模型-ZH', '模型类型-ZH', '自动标签-ZH', '许可证-ZH', '更多权限-ZH', '无需署名-ZH', '允许销售-ZH']) {
       expect(text).toContain(expected)
     }
+  })
+
+  it('F06 renders sentence-case Inter headings, hairline dividers and clean header hit targets', async () => {
+    await mountInspector()
+    const panel = byTestId('filter-inspector')
+    expect(panel.className).toContain('w-[352px]')
+    expect(panel.className).toContain('max-w-[88vw]')
+
+    const headings = Array.from(panel.querySelectorAll('h3'))
+    expect(headings.length).toBeGreaterThanOrEqual(5)
+    for (const h of headings) {
+      expect(h.className).not.toContain('uppercase')
+      expect(h.className).not.toContain('tracking-wide')
+      expect(h.className).not.toContain('font-mono')
+    }
+
+    const borderedSections = Array.from(panel.querySelectorAll('section')).filter((s) =>
+      s.className.includes('border-t'),
+    )
+    expect(borderedSections.length).toBe(4)
+
+    expect(byTestId('filter-reset').className).toContain('h-7')
+    expect(byTestId('filter-inspector-close').className).toContain('size-7')
+    expect(byTestId('filter-inspector-close').parentElement?.parentElement?.className).not.toContain('border-b')
+  })
+
+  it('F06 renders tri-state markers, aria-pressed/labels, cycle tooltips and tag N+ · M− summary', async () => {
+    await mountInspector()
+    const animeOff = findByData('filter-tag-chip', 'tag', 'anime')
+    expect(animeOff.getAttribute('data-state')).toBe('off')
+    expect(animeOff.getAttribute('aria-pressed')).toBe('false')
+    expect(animeOff.textContent).not.toContain('✓')
+    expect(animeOff.getAttribute('title')).toContain('Include (✓) → Exclude (−) → Off')
+    expect(byTestId('filter-tag-no-tags').className).toContain('border-dashed')
+
+    await click(animeOff)
+    const animeInc = findByData('filter-tag-chip', 'tag', 'anime')
+    expect(animeInc.getAttribute('aria-pressed')).toBe('true')
+    expect(animeInc.textContent).toContain('✓')
+    expect(animeInc.className).toContain('text-ink-strong')
+    expect(animeInc.className).toContain('bg-accent-soft')
+    expect(animeInc.querySelector('.font-mono')?.textContent?.trim()).toBe('20')
+
+    const styleChip = findByData('filter-tag-chip', 'tag', 'style')
+    await click(styleChip)
+    await click(findByData('filter-tag-chip', 'tag', 'style'))
+    const styleExc = findByData('filter-tag-chip', 'tag', 'style')
+    expect(styleExc.getAttribute('data-state')).toBe('exclude')
+    expect(styleExc.textContent).toContain('−')
+    expect(styleExc.className).toContain('text-danger')
+    expect(styleExc.getAttribute('aria-label')).toContain('Exclude')
+
+    const summary = Array.from(byTestId('filter-inspector').querySelectorAll('.text-accent.font-mono'))
+      .map((el) => el.textContent?.replace(/\s+/g, ' ').trim() || '')
+      .find((txt) => /^\d+\+ · \d+−$/.test(txt))
+    expect(summary).toBe('1+ · 1−')
+
+    const anyBtn = byTestId('filter-tag-logic-any')
+    expect(anyBtn.getAttribute('title')).toBe('Match any tag (OR)')
+    expect(byTestId('filter-tag-logic-all').getAttribute('title')).toBe('Match all tags (AND)')
+    expect(anyBtn.className).toContain('bg-surface-3')
+    expect(anyBtn.className).not.toContain('bg-accent-soft')
+
+    const autoChip = findByData('filter-auto-chip', 'auto', 'Turbo')
+    await click(autoChip)
+    await click(findByData('filter-auto-chip', 'auto', 'Turbo'))
+    const autoExc = findByData('filter-auto-chip', 'auto', 'Turbo')
+    expect(autoExc.textContent).toContain('−')
+    expect(autoExc.getAttribute('data-state')).toBe('exclude')
+  })
+
+  it('F06 renders magnifier search boxes and translated empty states for base models and tags', async () => {
+    await mountInspector()
+    for (const id of ['filter-base-search', 'filter-tag-search']) {
+      const input = byTestId<HTMLInputElement>(id)
+      expect(input.type).toBe('text')
+      const box = input.parentElement
+      expect(box?.className).toContain('h-8')
+      expect(box?.querySelector('svg')).not.toBeNull()
+    }
+
+    await setInput(byTestId<HTMLInputElement>('filter-base-search'), 'no-such-base-xyz')
+    expect(byTestId('filter-base-empty').textContent?.trim()).toBe('No base models match the current search.')
+
+    apiMocks.searchLoraTags.mockResolvedValueOnce([])
+    await setInput(byTestId<HTMLInputElement>('filter-tag-search'), 'no-such-tag-xyz')
+    await new Promise((resolve) => setTimeout(resolve, 190))
+    await settle()
+    expect(byTestId('filter-tag-empty').textContent?.trim()).toBe('No tags match the current search.')
+  })
+
+  it('F06 wires license tooltips, header More permissions chevron and active count badge', async () => {
+    await mountInspector()
+    const moreBtn = byTestId('filter-license-more')
+    expect(moreBtn.parentElement?.querySelector('h3')).not.toBeNull()
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(moreBtn.querySelector('svg')).not.toBeNull()
+
+    const noCredit = findByData('filter-license-chip', 'license', 'noCredit')
+    expect(noCredit.getAttribute('title')).toBe('Use the model without crediting the creator')
+    expect(findByData('filter-license-chip', 'license', 'allowSelling').getAttribute('title')).toBe(
+      'Allow selling generated images',
+    )
+
+    await click(moreBtn)
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(findByData('filter-license-chip', 'license', 'sellModel').getAttribute('title')).toBe(
+      'Allow selling the model itself or merged versions of it',
+    )
+    expect(findByData('filter-license-chip', 'license', 'merges').getAttribute('title')).toBe(
+      'Allow sharing models created by merging this model with others',
+    )
+
+    const merges = findByData('filter-license-chip', 'license', 'merges')
+    await click(merges)
+    expect(byTestId('filter-license-more-count').textContent?.trim()).toBe('1')
+    // Collapse while advanced permission active: badge stays visible and chip keeps exclude state when reopened.
+    await click(byTestId('filter-license-more'))
+    expect(byTestId('filter-license-more-count').textContent?.trim()).toBe('1')
+  })
+
+  it('F06 places + Save current in preset header with tooltip reasons and ✓ on active preset', async () => {
+    setI18nMessagesForTests('en', {
+      header: {
+        filter: {
+          savePresetDisabledNoFilters: 'Select filters first-ZH',
+          savePresetDisabledActive: 'Preset active reason',
+          presetDeleteConfirmClick: 'Confirm delete again',
+        },
+      },
+    })
+    await mountInspector()
+    const saveOpen = byTestId<HTMLButtonElement>('filter-preset-save-open')
+    const headingRow = saveOpen.parentElement?.parentElement
+    expect(headingRow?.querySelector('h3')).not.toBeNull()
+    expect(headingRow?.className).toContain('justify-between')
+    expect(saveOpen.disabled).toBe(true)
+    expect(saveOpen.parentElement?.getAttribute('title')).toBe('Select filters first-ZH')
+
+    // Seed a preset and apply it so Save current is disabled due to active preset.
+    const ui = useUiStore()
+    ui.settings.filter_presets = {
+      loras: [
+        {
+          name: 'P1',
+          filters: {
+            baseModel: [],
+            tags: { anime: 'include' },
+            autoTags: {},
+            modelTypes: [],
+            license: {},
+            tagLogic: 'any',
+          },
+          createdAt: 1,
+        },
+      ],
+    }
+    await settle()
+    await click(findByData('filter-preset-chip', 'name', 'P1'))
+    const presetChip = findByData('filter-preset-chip', 'name', 'P1')
+    expect(presetChip.getAttribute('data-active')).toBe('true')
+    expect(presetChip.textContent).toContain('✓')
+    expect(presetChip.className).toContain('text-ink-strong')
+    expect(byTestId<HTMLButtonElement>('filter-preset-save-open').disabled).toBe(true)
+    expect(byTestId('filter-preset-save-open').parentElement?.getAttribute('title')).toBe('Preset active reason')
+
+    const delBtn = findByData('filter-preset-delete', 'name', 'P1')
+    await click(delBtn)
+    expect(findByData('filter-preset-delete', 'name', 'P1').getAttribute('aria-label')).toBe('Confirm delete again')
+  })
+
+  it('F06 renders validation errors in danger and localizes preset name validation via toast keys', async () => {
+    setI18nMessagesForTests('en', {
+      toast: { error: { presetNameEmpty: 'Please enter a preset name' } },
+    })
+    await mountInspector()
+    await click(findByData('filter-tag-chip', 'tag', 'anime'))
+    await click(byTestId('filter-preset-save-open'))
+    await click(byTestId('filter-preset-save-confirm'))
+
+    const errEl = byTestId('filter-preset-name-error')
+    expect(errEl.textContent?.trim()).toBe('Please enter a preset name')
+    expect(errEl.className).toContain('text-danger')
+  })
+
+  it('F06 footer CTA shows total results when total prop provided and clean fallback otherwise', async () => {
+    await mountInspector()
+    const doneDefault = byTestId('filter-done')
+    expect(doneDefault.textContent).toContain('Show results')
+    expect(doneDefault.textContent).not.toContain('undefined')
+    expect(doneDefault.textContent).toContain('→')
+
+    wrapper?.unmount()
+    document.body.innerHTML = ''
+    await mountInspector({}, { total: 128 })
+    const doneWithTotal = byTestId('filter-done')
+    expect(doneWithTotal.textContent).toContain('Show 128 results')
+    expect(doneWithTotal.textContent).toContain('→')
+    expect(doneWithTotal.className).toContain('h-9')
+    await click(doneWithTotal)
+    expect(closeSpy).toHaveBeenCalledTimes(1)
   })
 })

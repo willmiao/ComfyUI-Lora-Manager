@@ -43,10 +43,6 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       testid: 'bulk-menu-send-replace',
       disabled: disabled || state.standalone,
     }),
-    item('bulk-copy-all', 'webui.bulk.copyAllSyntax', 'Copy all syntax', 0, {
-      testid: 'bulk-menu-copy-all',
-      group: 1,
-    }),
   ]
 
   const favoriteLabel = state.favoriteLabel || t('loras.bulkOperations.setFavorite', undefined, 'Set as Favorite')
@@ -71,6 +67,11 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
         : undefined,
       children: sendChildren,
     },
+    // Top-level fallback so Copy all syntax stays reachable in standalone where Send is disabled.
+    item('bulk-copy-all', 'webui.bulk.copyAllSyntax', 'Copy all syntax', 1, {
+      testid: 'bulk-menu-copy-all',
+      disabled,
+    }),
     item('bulk-refresh', 'webui.menu.refreshMetadata', 'Refresh metadata', 2),
     item('bulk-check-updates', 'webui.bulk.checkUpdates', 'Check updates for selected', 2),
   ]

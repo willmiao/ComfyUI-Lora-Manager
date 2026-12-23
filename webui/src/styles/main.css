@@ -16,6 +16,7 @@
   --lm-header: #fbfaf7;
   --lm-rail: #f8f6f1;
   --lm-surface: #fbfaf7;
+  --lm-sheet: #fbfaf7;
   --lm-surface-2: #f1eee8;
   --lm-surface-3: #eae6de;
   --lm-media-bg: #e9e5dd;
@@ -40,6 +41,10 @@
   --lm-amber: #b9781f;
   --lm-success: #2f7b54;
   --lm-danger: #a94953;
+  --lm-danger-solid: #a94752;
+  --lm-danger-solid-ink: #ffffff;
+  --lm-coral: #f09b7c;
+  --lm-coral-ink: #1e0b05;
   --lm-glass: rgba(7, 10, 14, 0.72);
   --lm-glass-strong: rgba(7, 10, 14, 0.86);
   --lm-glass-border: rgba(255, 255, 255, 0.14);
@@ -50,7 +55,7 @@
   --lm-focus: rgba(39, 86, 232, 0.55);
   --lm-nav-active: #1d45c4;
   --lm-menu-shadow: 0 16px 44px rgba(30, 27, 20, 0.16), 0 2px 8px rgba(30, 27, 20, 0.08);
-  --lm-overlay: rgba(20, 18, 14, 0.34);
+  --lm-overlay: rgba(28, 25, 20, 0.38);
   --lm-bulkbar: rgba(251, 250, 247, 0.97);
   --lm-bulkbar-border: #d5d0c6;
   --lm-input: #fffefa;
@@ -68,6 +73,7 @@
   --lm-header: #0b0d10;
   --lm-rail: #0b0e12;
   --lm-surface: #0c0f13;
+  --lm-sheet: #0e1115;
   --lm-surface-2: #10141a;
   --lm-surface-3: #151a21;
   --lm-media-bg: #11151a;
@@ -92,6 +98,10 @@
   --lm-amber: #f0b55e;
   --lm-success: #6fc690;
   --lm-danger: #c98e93;
+  --lm-danger-solid: #a94752;
+  --lm-danger-solid-ink: #ffffff;
+  --lm-coral: #f09b7c;
+  --lm-coral-ink: #1e0b05;
   --lm-glass: rgba(7, 10, 14, 0.72);
   --lm-glass-strong: rgba(7, 10, 14, 0.86);
   --lm-glass-border: rgba(255, 255, 255, 0.14);
@@ -102,7 +112,7 @@
   --lm-focus: rgba(149, 179, 255, 0.65);
   --lm-nav-active: #dce7ff;
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
-  --lm-overlay: rgba(0, 0, 0, 0.62);
+  --lm-overlay: rgba(4, 6, 9, 0.68);
   --lm-bulkbar: rgba(18, 22, 28, 0.96);
   --lm-bulkbar-border: #2b3440;
   --lm-input: #111419;
@@ -127,7 +137,9 @@
   --lm-fs-sm: 12.5px;
   --lm-fs-base: 13px;
   --lm-fs-h1: 24px;
-  --lm-fs-h2: 15px;
+  --lm-fs-h2: 17px;
+  --lm-fs-detail: 22px;
+  --lm-fs-dialog: 17px;
   --lm-fs-stat: 16px;
   --lm-fs-brand: 14px;
   --lm-fs-rail: 12.5px;
@@ -153,7 +165,8 @@
     --lm-fs-sm: 13px;
     --lm-fs-base: 13.5px;
     --lm-fs-h1: 27px;
-    --lm-fs-h2: 17px;
+    --lm-fs-h2: 18px;
+    --lm-fs-detail: 23px;
     --lm-fs-stat: 18px;
     --lm-fs-brand: 15px;
     --lm-fs-rail: 13px;
@@ -181,6 +194,7 @@
     --lm-fs-base: 14px;
     --lm-fs-h1: 28px;
     --lm-fs-h2: 18px;
+    --lm-fs-detail: 24px;
     --lm-fs-stat: 19px;
     --lm-fs-brand: 15.5px;
     --lm-fs-rail: 13.5px;
@@ -204,6 +218,7 @@
   --color-header: var(--lm-header);
   --color-rail: var(--lm-rail);
   --color-surface: var(--lm-surface);
+  --color-sheet: var(--lm-sheet);
   --color-surface-2: var(--lm-surface-2);
   --color-surface-3: var(--lm-surface-3);
   --color-line: var(--lm-line);
@@ -228,6 +243,10 @@
   --color-amber: var(--lm-amber);
   --color-success: var(--lm-success);
   --color-danger: var(--lm-danger);
+  --color-danger-solid: var(--lm-danger-solid);
+  --color-danger-solid-ink: var(--lm-danger-solid-ink);
+  --color-coral: var(--lm-coral);
+  --color-coral-ink: var(--lm-coral-ink);
   --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -393,6 +412,7 @@
 .lm-t-base { font-size: var(--lm-fs-base); }
 .lm-t-h1 { font-size: var(--lm-fs-h1); }
 .lm-t-h2 { font-size: var(--lm-fs-h2); }
+.lm-t-detail { font-size: var(--lm-fs-detail); }
 .lm-t-stat { font-size: var(--lm-fs-stat); }
 .lm-t-brand { font-size: var(--lm-fs-brand); }
 .lm-t-rail { font-size: var(--lm-fs-rail); }
@@ -440,4 +460,11 @@
   color: var(--lm-ink-soft);
   background: var(--lm-surface-2);
   border-color: var(--lm-line);
+}
+
+/* Design finalization F00: mono machine facts never apply tracking letter-spacing to CJK locales. */
+html[lang^="zh"] .font-mono,
+html[lang^="ja"] .font-mono,
+html[lang^="ko"] .font-mono {
+  letter-spacing: normal;
 }

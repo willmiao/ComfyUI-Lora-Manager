@@ -63,8 +63,14 @@ describe('QuantizationPopover', () => {
   it('renders label, preset chips and MANUAL OVERRIDE badge only for manual source; initializes draft', async () => {
     mountPopover({ model: makeModel({ quantization: 'NVFP4', quantization_source: 'manual' }) })
     await settle()
-    expect(q('quantization-popover').textContent).toContain('Precision / Quantization')
+    expect(q('quantization-popover').textContent).toContain('Precision')
+    expect(q('quantization-popover').textContent).not.toContain('Flux Detail LoRA')
     expect(q('quant-manual-badge').textContent).toContain('MANUAL OVERRIDE')
+    expect(q('quant-manual-badge').className).toContain('text-amber')
+    expect(q('quant-manual-badge').className).not.toContain('text-amber-400')
+    expect(q('quant-manual-hint').className).toContain('text-amber')
+    expect(q('quant-save').className).toContain('text-accent-ink')
+    expect(q('quant-save').className).not.toContain('text-white')
     expect(q<HTMLInputElement>('quant-input').value).toBe('NVFP4')
     expect(q<HTMLInputElement>('quant-input').maxLength).toBe(32)
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, RefreshCw } from '@lucide/vue'
+import { Check, Download, Image as ImageIcon, RefreshCw, SquareCheck } from '@lucide/vue'
 import {
   collectBatchIds,
   deleteModelByPath,
@@ -14,6 +14,7 @@ import {
 import { filterRichVersions, richVersionBadges } from '@/features/library/updateChecks'
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
 import { useToastStore } from '@/stores/toasts'
+import { useUiStore } from '@/stores/ui'
 import { batchSummaryState } from '@/features/download/downloadUiState'
 import {
   dismissInlineVersionDownload,
@@ -35,15 +36,22 @@ const props = defineProps<{
 const emit = defineEmits<{
   'open-version-wizard': [version: UpdateVersionItem, target: 'review' | 'files' | 'destination']
   'download-versions-batch': [versionIds: number[]]
-  'view-local-versions': []
+  'view-local-versions': [payload?: { filterMode?: 'same-base' | 'all' }]
   'deleted-local': [filePath: string]
 }>()
 
 const toast = useToastStore()
+const uiStore = useUiStore()
 const taskStore = useTaskStore()
 const queryClient = useQueryClient()
 
-const filterMode = ref<'same-base' | 'all'>('all')
+function defaultFilterMode(): 'same-base' | 'all' {
+  const strategy = uiStore.settings?.version_grouping
+  return strategy === 'any' || strategy === 'all' ? 'all' : 'same-base'
+}
+
+const filterMode = ref<'same-base' | 'all'>(defaultFilterMode())
+let filterTouched = false
 const selectMode = ref(false)
 const selectedIds = ref<number[]>([])
 const record = ref<UpdateVersionRecord | null>(null)
@@ -58,6 +66,25 @@ const filtered = computed(() =>
   filterRichVersions(record.value?.versions || [], filterMode.value, props.baseModel),
 )
 
+const eligibleCount = computed(() => filtered.value.filter(isRowSelectableForBatch).length)
+
+const allEligibleSelected = computed(() => {
+  const ids = filtered.value.filter(isRowSelectableForBatch).map((v) => v.versionId)
+  return ids.length > 0 && ids.every((id) => selectedIds.value.includes(id))
+})
+
+watch(
+  () => uiStore.settings?.version_grouping,
+  () => {
+    if (!filterTouched) filterMode.value = defaultFilterMode()
+  },
+)
+
+function setFilterMode(mode: 'same-base' | 'all'): void {
+  filterTouched = true
+  filterMode.value = mode
+}
+
 async function load(refresh = false): Promise<void> {
   if (props.modelId === null) {
     record.value = null
@@ -70,7 +97,11 @@ async function load(refresh = false): Promise<void> {
   error.value = ''
   try {
     const next = await fetchLoraUpdateVersionsRecord(requestedId, refresh)
-    if (props.modelId === requestedId) record.value = next
+    if (props.modelId === requestedId) {
+      record.value = next
+      const validIds = new Set(next.versions.map((v) => v.versionId))
+      selectedIds.value = selectedIds.value.filter((id) => validIds.has(id))
+    }
   } catch (err) {
     if (props.modelId === requestedId) {
       error.value = err instanceof Error ? err.message : String(err)
@@ -95,17 +126,14 @@ watch(
 
 function formatSize(bytes?: number | null): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return ''
-  return `${(bytes / 1048576).toFixed(1)} MB`
+  const mb = bytes / 1048576
+  return `${mb % 1 === 0 ? mb.toFixed(0) : mb.toFixed(1)} MB`
 }
 
 function formatDate(value?: string | null): string {
   if (!value) return ''
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString()
-}
-
-function isInlineBusyForRow(v: UpdateVersionItem): boolean {
-  return inlineFor(v)?.status === 'running'
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
 function inlineFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
@@ -113,10 +141,7 @@ function inlineFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
 }
 
 function showInlineProgress(v: UpdateVersionItem): boolean {
-  const st = inlineFor(v)
-  if (!st) return false
-  if (st.status === 'running') return true
-  return st.status === 'completed' && !v.isInLibrary
+  return inlineFor(v)?.status === 'running'
 }
 
 function inlineErrorFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
@@ -134,6 +159,8 @@ function onDirectDownload(v: UpdateVersionItem): void {
         load(false),
         queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
       ])
+      // Never let a settled 'completed' state mask row action buttons after reload.
+      if (inlineFor(v)?.status === 'completed') dismissInlineVersionDownload(v.versionId)
     },
   })
 }
@@ -142,17 +169,29 @@ function onCancelInline(st: InlineVersionDownloadState): void {
   if (st.taskId) void taskStore.cancelTask(st.taskId)
 }
 
+function badgesFor(v: UpdateVersionItem): Array<{ kind: string; label: string }> {
+  const badges = richVersionBadges(v, (key, params, fallback) => t(key, params, fallback))
+  if (v.versionId === props.currentVersionId) return badges.filter((b) => b.kind !== 'library')
+  return badges
+}
+
 function badgeClass(kind: string): string {
+  const base = 'inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 text-[11px] font-medium leading-4'
   switch (kind) {
     case 'library':
-      return 'lm-badge lm-badge-library'
+    case 'free':
+      return `${base} border-success/30 bg-success/15 text-success`
     case 'ea':
-      return 'lm-badge lm-badge-ea'
+      return `${base} border-amber/30 bg-amber/15 text-amber`
     case 'paid':
-      return 'lm-badge lm-badge-paid'
+      return `${base} border-amber/30 bg-amber/10 text-amber`
     default:
-      return 'lm-badge lm-badge-muted'
+      return `${base} border-line bg-surface-2 text-ink-soft`
   }
+}
+
+function isOnSiteOnly(v: UpdateVersionItem): boolean {
+  return Boolean(v.usageControl && v.usageControl !== 'Download')
 }
 
 function civitaiVersionUrl(v: UpdateVersionItem): string {
@@ -165,7 +204,19 @@ function eaBuzz(v: UpdateVersionItem): number {
 }
 
 function isRowSelectableForBatch(v: UpdateVersionItem): boolean {
-  return versionDownloadMode(v) !== 'hidden'
+  return !v.isInLibrary && versionDownloadMode(v) !== 'hidden'
+}
+
+function selectDisabledReason(v: UpdateVersionItem): string {
+  if (isRowSelectableForBatch(v)) return ''
+  if (isOnSiteOnly(v)) {
+    return t(
+      'modals.model.versions.actions.downloadNotAllowedTooltip',
+      {},
+      'This version is only available for on-site generation on CivitAI',
+    )
+  }
+  return t('modals.download.alreadyInLibrary', {}, 'Already in library')
 }
 
 function toggleSelectMode(): void {
@@ -182,8 +233,15 @@ function toggleSelectVersion(v: UpdateVersionItem): void {
   }
 }
 
-function selectAllVersions(): void {
-  selectedIds.value = filtered.value.filter(isRowSelectableForBatch).map((v) => v.versionId)
+function toggleSelectAllVersions(): void {
+  if (allEligibleSelected.value) {
+    const eligible = new Set(filtered.value.filter(isRowSelectableForBatch).map((v) => v.versionId))
+    selectedIds.value = selectedIds.value.filter((id) => !eligible.has(id))
+    return
+  }
+  const ids = filtered.value.filter(isRowSelectableForBatch).map((v) => v.versionId)
+  const merged = new Set([...selectedIds.value, ...ids])
+  selectedIds.value = [...merged]
 }
 
 function downloadSelectedVersions(): void {
@@ -284,96 +342,179 @@ watch(() => batchSummaryState.summary, (s) => {
   <div class="space-y-3" data-testid="rich-versions-panel">
     <div
       v-if="modelId === null"
-      class="rounded-xl border border-line bg-surface p-4 text-sm text-muted"
+      class="rounded-xl border border-line bg-surface p-3.5 text-xs text-muted"
       data-testid="rich-versions-no-model"
     >
       {{ t('webui.detail.versions.noModelId', {}, 'This model has no CivitAI model ID for version tracking.') }}
     </div>
 
     <template v-else>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="inline-flex rounded-lg border border-line bg-surface p-0.5" role="group" :aria-label="t('webui.detail.versions.filterLabel', {}, 'Version filter')">
+      <!-- F03 multi-select bar replaces the unified toolbar -->
+      <div
+        v-if="selectMode"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-accent-border bg-accent-soft/20 px-2.5 py-1.5"
+        data-testid="versions-multi-bar"
+      >
+        <div class="flex items-center gap-2.5">
+          <span class="text-xs font-semibold text-ink">
+            {{ t('webui.detail.versions.selectedCount', { count: selectedIds.length }, 'Selected {count}') }}
+          </span>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="filterMode === 'same-base' ? 'bg-accent-soft text-accent' : 'text-ink-soft hover:text-ink'"
-            :aria-pressed="filterMode === 'same-base'"
-            data-testid="versions-filter-same-base"
-            @click="filterMode = 'same-base'"
+            class="text-xs font-medium text-accent hover:underline"
+            data-testid="versions-select-all"
+            @click="toggleSelectAllVersions"
           >
-            {{ t('modals.model.versions.filters.state.showSameBase', {}, 'Same base') }}
-          </button>
-          <button
-            type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="filterMode === 'all' ? 'bg-accent-soft text-accent' : 'text-ink-soft hover:text-ink'"
-            :aria-pressed="filterMode === 'all'"
-            data-testid="versions-filter-all"
-            @click="filterMode = 'all'"
-          >
-            {{ t('header.filter.all', {}, 'All') }}
+            {{ t('modals.download.selectAll', {}, 'Select all') }} ({{ eligibleCount }})
           </button>
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
-            :class="selectMode ? 'border-accent-border text-accent' : ''"
-            :aria-pressed="selectMode"
-            data-testid="versions-select-toggle"
+            class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
+            data-testid="versions-exit-select"
             @click="toggleSelectMode"
           >
-            {{ selectMode ? t('webui.detail.versions.exitSelection', {}, 'Exit selection') : t('webui.detail.versions.selectVersions', {}, 'Select versions') }}
+            {{ t('webui.detail.versions.exitSelection', {}, 'Exit') }}
           </button>
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
-            :disabled="modelId == null"
-            :title="t('webui.detail.versions.viewLocalTooltip', {}, 'Filter library to local versions of this model')"
-            data-testid="versions-view-local"
-            @click="emit('view-local-versions')"
+            class="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-xs font-semibold text-accent-ink hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+            :disabled="selectedIds.length === 0"
+            data-testid="versions-download-selected"
+            @click="downloadSelectedVersions"
           >
-            {{ t('webui.detail.versions.viewLocal', {}, 'View local versions') }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
-            :class="record?.shouldIgnore ? 'border-accent-border text-accent' : ''"
-            :aria-pressed="record?.shouldIgnore ? 'true' : 'false'"
-            :disabled="busyAction || !record"
-            data-testid="versions-ignore-model"
-            @click="toggleIgnoreModel"
-          >
-            {{ record?.shouldIgnore ? t('webui.detail.versions.ignoredModel', {}, 'Ignored model') : t('webui.detail.versions.ignoreModel', {}, 'Ignore model') }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
-            :disabled="loading"
-            :title="t('webui.detail.versions.refreshTooltip', {}, 'Refresh versions from CivitAI')"
-            data-testid="rich-versions-refresh"
-            @click="load(true)"
-          >
-            <RefreshCw :size="13" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
-            <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
+            <Download :size="13" aria-hidden="true" />
+            <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }} ({{ selectedIds.length }})</span>
           </button>
         </div>
       </div>
 
-      <p v-if="loading && !record" class="py-4 text-center text-sm text-muted" data-testid="rich-versions-loading">
-        {{ t('webui.detail.versions.loading', {}, 'Loading versions…') }}
-      </p>
+      <!-- F02 unified toolbar strip -->
+      <div
+        v-else
+        class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line bg-surface-2/60 px-2.5 py-1.5"
+        data-testid="versions-toolbar"
+      >
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            role="switch"
+            class="inline-flex items-center gap-1.5 rounded text-xs text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
+            :aria-checked="Boolean(record?.shouldIgnore)"
+            :disabled="busyAction || !record"
+            :title="t('modals.model.versions.actions.ignoreModelUpdates', {}, 'Ignore updates for this model')"
+            data-testid="versions-ignore-model"
+            @click="toggleIgnoreModel"
+          >
+            <span
+              class="relative inline-block h-4 w-7 rounded-full transition-colors"
+              :class="record?.shouldIgnore ? 'bg-accent' : 'bg-line-strong'"
+              aria-hidden="true"
+            >
+              <span
+                class="absolute top-[2.5px] size-[11px] rounded-full transition-all"
+                :class="record?.shouldIgnore ? 'right-[3px] bg-accent-ink' : 'left-[3px] bg-muted'"
+              />
+            </span>
+            <span>{{ t('webui.detail.versions.ignoreUpdates', {}, 'Ignore updates') }}</span>
+          </button>
 
+          <span class="h-4 w-px bg-line" aria-hidden="true" />
+
+          <div
+            class="flex rounded-md bg-ground p-0.5"
+            role="group"
+            :aria-label="t('modals.model.versions.filters.label', {}, 'Base filter')"
+          >
+            <button
+              type="button"
+              class="h-[22px] rounded px-2 text-[11.5px] transition-colors"
+              :class="filterMode === 'same-base' ? 'bg-active font-semibold text-ink' : 'text-muted hover:text-ink'"
+              :aria-pressed="filterMode === 'same-base'"
+              :title="t('modals.model.versions.filters.tooltip.showSameBaseVersions', {}, 'Show only versions matching the current base model')"
+              data-testid="versions-filter-same-base"
+              @click="setFilterMode('same-base')"
+            >
+              {{ t('modals.model.versions.filters.state.showSameBase', {}, 'Same base') }}
+            </button>
+            <button
+              type="button"
+              class="h-[22px] rounded px-2 text-[11.5px] transition-colors"
+              :class="filterMode === 'all' ? 'bg-active font-semibold text-ink' : 'text-muted hover:text-ink'"
+              :aria-pressed="filterMode === 'all'"
+              :title="t('modals.model.versions.filters.tooltip.showAllVersions', {}, 'Switch to showing all versions')"
+              data-testid="versions-filter-all"
+              @click="setFilterMode('all')"
+            >
+              {{ t('header.filter.all', {}, 'All') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+            :aria-label="t('webui.detail.versions.selectVersions', {}, 'Select versions')"
+            :title="t('webui.detail.versions.selectVersions', {}, 'Select versions')"
+            :aria-pressed="selectMode"
+            data-testid="versions-select-toggle"
+            @click="toggleSelectMode"
+          >
+            <SquareCheck :size="15" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+            :disabled="loading"
+            :aria-label="t('common.actions.refresh', {}, 'Refresh')"
+            :title="t('webui.detail.versions.refreshTooltip', {}, 'Refresh from CivitAI')"
+            data-testid="rich-versions-refresh"
+            @click="load(true)"
+          >
+            <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-7 items-center rounded-[7px] border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/15 disabled:opacity-45"
+            :disabled="modelId == null"
+            :title="t('modals.model.versions.actions.viewLocalTooltip', {}, 'Filter library to local versions of this model')"
+            data-testid="versions-view-local"
+            @click="emit('view-local-versions', { filterMode: filterMode })"
+          >
+            {{ t('webui.detail.versions.viewLocal', {}, 'View local versions') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- F03 loading skeleton matching version row geometry -->
+      <div v-if="loading && !record" class="space-y-2" role="status" data-testid="rich-versions-loading">
+        <span class="sr-only">{{ t('webui.detail.versions.loading', {}, 'Loading versions…') }}</span>
+        <div
+          v-for="n in 3"
+          :key="n"
+          class="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5"
+          data-testid="rich-version-skeleton"
+        >
+          <div class="h-[60px] w-12 flex-none animate-pulse rounded-lg bg-surface-2" />
+          <div class="flex flex-1 flex-col gap-2">
+            <div class="h-3 w-1/2 animate-pulse rounded bg-surface-2" />
+            <div class="h-2.5 w-4/5 animate-pulse rounded bg-surface-2/70" />
+          </div>
+        </div>
+      </div>
+
+      <!-- F03 load error state -->
       <div
         v-else-if="error && !record"
-        class="space-y-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-3"
         data-testid="rich-versions-error"
       >
-        <p>{{ error }}</p>
+        <p class="min-w-0 text-xs text-danger">{{ error }}</p>
         <button
           type="button"
-          class="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink"
+          class="inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
           data-testid="rich-versions-retry"
           @click="load(false)"
         >
@@ -383,202 +524,252 @@ watch(() => batchSummaryState.summary, (s) => {
 
       <template v-else>
         <p v-if="error" class="text-xs text-danger">{{ error }}</p>
-        <p v-if="!filtered.length" class="py-4 text-center text-sm text-muted">
-          {{ t('webui.detail.versions.empty', {}, 'No versions match this filter.') }}
-        </p>
+
+        <!-- F03 empty filter state with recovery action -->
         <div
-          v-if="selectMode"
-          class="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2/60 p-2 text-xs"
-          data-testid="versions-multi-bar"
+          v-if="!filtered.length"
+          class="rounded-xl border border-dashed border-line-strong bg-surface/50 px-4 py-5 text-center"
+          data-testid="rich-versions-empty"
         >
-          <span class="font-medium">{{ selectedIds.length }} {{ t('webui.detail.versions.selectedLabel', {}, 'selected') }}</span>
+          <p class="text-xs font-semibold text-ink">{{ t('webui.detail.versions.empty', {}, 'No versions match this filter.') }}</p>
+          <p class="mt-1 text-xs text-muted">
+            {{ t('modals.model.versions.filters.empty', {}, 'No versions match the current base model filter.') }}
+          </p>
           <button
+            v-if="filterMode !== 'all'"
             type="button"
-            class="font-medium text-accent hover:underline"
-            data-testid="versions-select-all"
-            @click="selectAllVersions"
-          >{{ t('webui.detail.versions.selectAll', {}, 'Select all') }}</button>
-          <button
-            type="button"
-            class="ml-auto inline-flex h-7 items-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-white disabled:pointer-events-none disabled:opacity-45"
-            :disabled="selectedIds.length === 0"
-            data-testid="versions-download-selected"
-            @click="downloadSelectedVersions"
-          >{{ t('webui.detail.versions.downloadSelected', {}, 'Download selected') }} ({{ selectedIds.length }})</button>
+            class="mt-3 inline-flex h-7 items-center rounded-md border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent hover:bg-accent/15"
+            data-testid="versions-show-all"
+            @click="setFilterMode('all')"
+          >
+            {{ t('webui.detail.versions.showAllVersions', {}, 'Show all versions') }}
+          </button>
         </div>
-        <ul class="space-y-2.5" data-testid="rich-versions-list">
+
+        <ul v-else class="space-y-2" data-testid="rich-versions-list">
           <li
             v-for="v in filtered"
             :key="v.versionId"
-            class="rounded-xl border p-3"
+            class="flex items-center gap-3 rounded-xl border px-3 py-2.5"
             :class="[
-              v.versionId === currentVersionId ? 'border-accent-border bg-accent-soft/40' : 'border-line bg-surface',
+              v.versionId === currentVersionId
+                ? 'border-accent-border bg-accent-soft/30'
+                : selectMode && selectedIds.includes(v.versionId)
+                  ? 'border-accent-border bg-accent-soft/15'
+                  : 'border-line bg-surface',
             ]"
             :data-version-id="v.versionId"
             :data-current="v.versionId === currentVersionId ? 'true' : 'false'"
             data-testid="rich-version-row"
           >
-            <div class="flex items-start gap-3">
+            <span
+              v-if="selectMode"
+              class="flex flex-none items-center"
+              :title="selectDisabledReason(v) || undefined"
+            >
               <input
-                v-if="selectMode"
                 type="checkbox"
-                class="mt-1 size-4 flex-none accent-current"
-                data-testid="version-select-checkbox"
-                :data-version-id="v.versionId"
+                class="size-4 accent-accent"
+                :class="isRowSelectableForBatch(v) ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'"
                 :checked="selectedIds.includes(v.versionId)"
                 :disabled="!isRowSelectableForBatch(v)"
+                :aria-label="v.name"
+                data-testid="version-select-checkbox"
+                :data-version-id="v.versionId"
                 @change="toggleSelectVersion(v)"
               >
-              <img
-                v-if="v.previewUrl"
-                :src="v.previewUrl"
-                alt=""
-                class="size-12 flex-none rounded-lg object-cover"
-                loading="lazy"
-              >
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-sm font-semibold text-ink-strong">{{ v.name }}</span>
-                  <span
-                    v-if="v.versionId === currentVersionId"
-                    class="lm-badge lm-badge-current"
-                  >
-                    {{ t('recipes.batchImport.current', {}, 'Current') }}
-                  </span>
-                  <span
-                    v-for="b in richVersionBadges(v)"
-                    :key="b.kind"
-                    :data-testid="'rich-badge-' + b.kind"
-                    :class="badgeClass(b.kind)"
-                  >
-                    <Check v-if="b.kind === 'library'" :size="11" :stroke-width="2.6" aria-hidden="true" />
-                    <span>{{ b.label }}</span>
-                  </span>
-                </div>
-                <p class="mt-0.5 text-xs text-muted">
-                  <span>{{ v.baseModel }}</span>
-                  <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
-                  <span v-if="formatSize(v.sizeBytes)"> · {{ formatSize(v.sizeBytes) }}</span>
-                  <span
-                    v-if="v.isEarlyAccess && !v.isInLibrary && eaBuzz(v) > 0"
-                    data-testid="version-buzz-price"
-                    class="text-[11px] font-medium text-amber"
-                  > · {{ eaBuzz(v) }} Buzz</span>
-                </p>
-              </div>
+            </span>
+
+            <img
+              v-if="v.previewUrl"
+              :src="v.previewUrl"
+              alt=""
+              class="h-[60px] w-12 flex-none rounded-lg object-cover object-top"
+              loading="lazy"
+            >
+            <div
+              v-else
+              class="flex h-[60px] w-12 flex-none items-center justify-center rounded-lg bg-surface-2 text-muted"
+              aria-hidden="true"
+              data-testid="version-thumb-placeholder"
+            >
+              <ImageIcon :size="16" />
             </div>
 
-            <!-- Direct inline download progress (embedded right in the version row) -->
-            <div v-if="showInlineProgress(v)" class="mt-2 w-full rounded-lg border border-accent-border bg-accent-soft/30 p-2.5" data-testid="version-download-progress" :data-version-id="v.versionId">
-              <div class="flex items-center justify-between gap-2 text-xs font-medium text-ink">
-                <span>{{ inlineFor(v)?.status === 'completed' ? t('webui.detail.versions.finalizing', {}, 'Updating library…') : (inlineFor(v)?.detail || t('webui.detail.versions.downloading', {}, 'Downloading…')) }}</span>
-                <div class="flex items-center gap-2">
-                  <span v-if="inlineFor(v)?.progress !== null" class="font-mono text-[11px]">{{ Math.round(inlineFor(v)?.progress ?? 0) }}%</span>
-                  <button
-                    type="button"
-                    class="rounded border border-line-strong bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
-                    data-testid="version-download-cancel"
-                    :disabled="inlineFor(v)?.canCancel === false"
-                    @click="onCancelInline(inlineFor(v)!)"
-                  >{{ inlineFor(v)?.canCancel === false ? t('webui.download.cancelling', {}, 'Cancelling…') : t('webui.tasks.cancel', {}, 'Cancel') }}</button>
-                </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[13px] font-semibold text-ink">{{ v.name }}</span>
+                <span
+                  v-if="v.versionId === currentVersionId"
+                  class="inline-flex items-center rounded-[5px] bg-accent px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-accent-ink"
+                  data-testid="rich-badge-current"
+                >
+                  {{ t('recipes.batchImport.current', {}, 'Current') }}
+                </span>
+                <span
+                  v-for="b in badgesFor(v)"
+                  :key="b.kind"
+                  :data-testid="'rich-badge-' + b.kind"
+                  :class="badgeClass(b.kind)"
+                >
+                  <Check v-if="b.kind === 'library'" :size="11" :stroke-width="2.6" aria-hidden="true" />
+                  <span>{{ b.label }}</span>
+                </span>
               </div>
-              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-ground">
+
+              <p class="mt-1 font-mono text-[11px] text-muted">
+                <span>{{ v.baseModel }}</span>
+                <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
+                <span v-if="formatSize(v.sizeBytes)"> · {{ formatSize(v.sizeBytes) }}</span>
+                <span
+                  v-if="eaBuzz(v) > 0"
+                  data-testid="version-buzz-price"
+                  class="text-amber"
+                > · {{ eaBuzz(v) }} Buzz</span>
+              </p>
+
+              <template v-if="!selectMode">
+                <!-- F03 slim inline progress replacing action buttons while running -->
                 <div
-                  class="h-full rounded-full bg-accent transition-[width] duration-200"
-                  :class="{ 'w-full animate-pulse': inlineFor(v)?.progress === null }"
-                  :style="inlineFor(v)?.progress !== null ? { width: `${Math.min(100, Math.max(0, inlineFor(v)?.progress ?? 0))}%` } : undefined"
-                />
-              </div>
-              <p v-if="inlineFor(v)?.bytesLabel" class="mt-1 font-mono text-[11px] text-muted">{{ inlineFor(v)?.bytesLabel }}</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 pt-2">
-              <!-- Inline download error (stays until dismissed or retried; Download button below retries) -->
-              <div v-if="inlineErrorFor(v)" class="mb-1 flex w-full items-start justify-between gap-2 rounded-lg border border-danger/30 bg-danger/10 px-2.5 py-2 text-xs text-danger" data-testid="version-download-error">
-                <div>
-                  <span>{{ inlineErrorFor(v)?.errorText }}</span>
-                  <a
-                    v-if="inlineErrorFor(v)?.earlyAccess"
-                    :href="inlineErrorFor(v)?.earlyAccessUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="ml-2 font-semibold underline underline-offset-2"
-                    data-testid="version-download-ea-link"
-                  >{{ t('webui.download.unlockOnCivitai', {}, 'Unlock on CivitAI') }}</a>
+                  v-if="showInlineProgress(v)"
+                  class="mt-2"
+                  data-testid="version-download-progress"
+                  :data-version-id="v.versionId"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex min-w-0 items-center gap-2 font-mono text-[11px]">
+                      <span v-if="inlineFor(v)?.progress !== null" class="font-semibold text-accent">{{ Math.round(inlineFor(v)?.progress ?? 0) }}%</span>
+                      <span v-else class="text-ink-soft">{{ inlineFor(v)?.detail || t('webui.detail.versions.downloading', {}, 'Downloading…') }}</span>
+                      <span v-if="inlineFor(v)?.bytesLabel" class="truncate text-muted">{{ inlineFor(v)?.bytesLabel }}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
+                      data-testid="version-download-cancel"
+                      :disabled="inlineFor(v)?.canCancel === false"
+                      @click="onCancelInline(inlineFor(v)!)"
+                    >{{ inlineFor(v)?.canCancel === false ? t('webui.download.cancelling', {}, 'Cancelling…') : t('webui.tasks.cancel', {}, 'Cancel') }}</button>
+                  </div>
+                  <div class="mt-1.5 h-1 w-full overflow-hidden rounded bg-line">
+                    <div
+                      class="h-full rounded bg-accent transition-[width] duration-200"
+                      :class="{ 'w-full animate-pulse': inlineFor(v)?.progress === null }"
+                      :style="inlineFor(v)?.progress !== null ? { width: `${Math.min(100, Math.max(0, inlineFor(v)?.progress ?? 0))}%` } : undefined"
+                    />
+                  </div>
                 </div>
-                <button type="button" class="shrink-0 font-bold leading-none hover:opacity-75" data-testid="version-download-error-dismiss" @click="dismissInlineVersionDownload(v.versionId)">×</button>
-              </div>
 
-              <!-- Single-file not in library: direct inline Download + secondary To folder… wizard entry -->
-              <template v-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'direct'">
-                <button
-                  type="button"
-                  class="inline-flex h-7 items-center rounded-lg bg-accent px-2.5 text-xs font-semibold text-white disabled:pointer-events-none disabled:opacity-45"
+                <!-- F03 dismissible inline error strip with Unlock + Retry -->
+                <div
+                  v-else-if="inlineErrorFor(v)"
+                  class="mt-2 rounded-lg border border-danger/35 bg-danger/10 px-2.5 py-2 text-xs text-danger"
+                  data-testid="version-download-error"
                   :data-version-id="v.versionId"
-                  data-testid="version-download"
-                  @click="onDirectDownload(v)"
-                >{{ t('modals.download.download', {}, 'Download') }}</button>
-                <button
-                  type="button"
-                  class="inline-flex h-7 items-center rounded-lg px-1.5 text-xs font-medium text-accent hover:underline"
-                  :data-version-id="v.versionId"
-                  data-testid="version-download-to-folder"
-                  :title="t('webui.download.customFolderHint', {}, 'Open download wizard to pick destination folder')"
-                  @click="emit('open-version-wizard', v, 'destination')"
-                >{{ t('webui.download.toFolder', {}, 'To folder…') }}</button>
-                <a
-                  v-if="v.isEarlyAccess && !v.isInLibrary"
-                  :href="civitaiVersionUrl(v)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-flex h-7 items-center text-xs font-medium text-amber hover:underline"
-                  data-testid="version-ea-unlock-link"
-                >{{ t('webui.download.unlockOnCivitai', {}, 'Unlock on CivitAI') }}</a>
+                >
+                  <p class="leading-relaxed">{{ inlineErrorFor(v)?.errorText || inlineErrorFor(v)?.detail }}</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                    <a
+                      v-if="inlineErrorFor(v)?.earlyAccess"
+                      :href="inlineErrorFor(v)?.earlyAccessUrl || civitaiVersionUrl(v)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex h-7 items-center rounded-md border border-amber/40 bg-amber/10 px-2.5 text-xs font-medium text-amber hover:underline"
+                      data-testid="version-download-ea-link"
+                    >{{ t('webui.download.unlockOnCivitai', {}, 'Unlock on CivitAI') }} ↗</a>
+                    <button
+                      type="button"
+                      class="inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
+                      data-testid="version-download-error-retry"
+                      @click="onDirectDownload(v)"
+                    >{{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}</button>
+                    <button
+                      type="button"
+                      class="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
+                      :aria-label="t('common.actions.close', {}, 'Dismiss')"
+                      data-testid="version-download-error-dismiss"
+                      @click="dismissInlineVersionDownload(v.versionId)"
+                    >×</button>
+                  </div>
+                </div>
+
+                <!-- Normal row action buttons inside right column -->
+                <div v-else class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <!-- On-site-only: disabled Download with reason + View on CivitAI, no Ignore -->
+                  <template v-if="isOnSiteOnly(v)">
+                    <button
+                      type="button"
+                      disabled
+                      class="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-surface-2 px-2.5 text-xs font-medium text-muted disabled:cursor-not-allowed disabled:opacity-65"
+                      :title="t('modals.model.versions.actions.downloadNotAllowedTooltip', {}, 'Only downloadable via CivitAI on-site generator')"
+                      data-testid="version-download-disabled"
+                    >
+                      <Download :size="13" aria-hidden="true" />
+                      <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }}</span>
+                    </button>
+                    <a
+                      :href="civitaiVersionUrl(v)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
+                      data-testid="version-open-civitai"
+                    >{{ t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View on CivitAI') }} ↗</a>
+                  </template>
+
+                  <!-- In library: Delete + Ignore version / Unignore -->
+                  <template v-else-if="v.isInLibrary">
+                    <button
+                      v-if="v.filePath"
+                      type="button"
+                      class="inline-flex h-7 items-center rounded-md border border-danger/35 bg-danger/10 px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger/15"
+                      :data-version-id="v.versionId"
+                      data-testid="version-delete-local"
+                      :title="t('modals.model.versions.actions.deleteTooltip', {}, 'Delete this local version')"
+                      @click="openDelete(v)"
+                    >
+                      {{ t('modals.model.versions.actions.delete', {}, 'Delete') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+                      :disabled="busyAction"
+                      :data-version-id="v.versionId"
+                      :data-ignored="v.shouldIgnore ? 'true' : 'false'"
+                      :title="v.shouldIgnore
+                        ? t('modals.model.versions.actions.unignoreTooltip', {}, 'Resume update notifications for this version')
+                        : t('modals.model.versions.actions.ignoreTooltip', {}, 'Ignore update notifications for this version')"
+                      data-testid="version-ignore"
+                      @click="toggleIgnoreVersion(v)"
+                    >
+                      {{ v.shouldIgnore ? t('modals.model.versions.actions.unignore', {}, 'Unignore') : t('modals.model.versions.actions.ignore', {}, 'Ignore version') }}
+                    </button>
+                  </template>
+
+                  <!-- Remote downloadable: primary Download (primary weight file) + N files wizard -->
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-strong"
+                      :data-version-id="v.versionId"
+                      data-testid="version-download"
+                      :title="t('modals.model.versions.actions.downloadTooltip', {}, 'Download this version')"
+                      @click="onDirectDownload(v)"
+                    >
+                      <Download :size="13" aria-hidden="true" />
+                      <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }}</span>
+                    </button>
+                    <button
+                      v-if="v.fileCount && v.fileCount > 1"
+                      type="button"
+                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                      :data-mode="'files'"
+                      :data-version-id="v.versionId"
+                      data-testid="version-download-files"
+                      :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {}, 'Choose which files to download')"
+                      @click="emit('open-version-wizard', v, 'files')"
+                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}, 'files') }}</button>
+                  </template>
+                </div>
               </template>
-
-              <!-- Multi-file: N files secondary outline entry into wizard File step (also for in-library multi-file) -->
-              <button
-                v-else-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'files'"
-                type="button"
-                class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
-                :data-mode="'files'"
-                :data-version-id="v.versionId"
-                data-testid="version-download"
-                :title="v.isInLibrary ? t('webui.detail.versions.filesPartialHint', {}, 'Some variants are already local — choose remaining files to download') : t('webui.detail.versions.filesChooseHint', {}, 'Choose file variants to download')"
-                @click="emit('open-version-wizard', v, 'files')"
-              >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}, 'files') }}</button>
-              <a
-                v-if="!selectMode && !showInlineProgress(v) && versionDownloadMode(v) === 'hidden' && !v.isInLibrary"
-                :href="civitaiVersionUrl(v)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
-                data-testid="version-open-civitai"
-              >{{ t('webui.detail.versions.openOnCivitai', {}, 'Open on CivitAI') }}</a>
-              <button
-                v-if="v.isInLibrary && v.filePath"
-                type="button"
-                class="inline-flex h-7 items-center rounded-lg border border-line px-2.5 text-xs font-medium text-danger hover:bg-hover"
-                :data-version-id="v.versionId"
-                data-testid="version-delete-local"
-                :title="t('webui.detail.versions.deleteWithSidecarsHint', {}, 'Delete model file and its metadata/preview sidecars from your library (20s undo)')"
-                :disabled="isInlineBusyForRow(v)"
-                @click="openDelete(v)"
-              >
-                {{ t('modals.model.versions.actions.delete', {}, 'Delete') }}
-              </button>
-              <button
-                type="button"
-                class="inline-flex h-7 items-center rounded-lg border border-line px-2.5 text-xs font-medium text-ink-soft hover:bg-hover disabled:opacity-45"
-                :disabled="busyAction || isInlineBusyForRow(v)"
-                :data-version-id="v.versionId"
-                :data-ignored="v.shouldIgnore ? 'true' : 'false'"
-                data-testid="version-ignore"
-                @click="toggleIgnoreVersion(v)"
-              >
-                {{ v.shouldIgnore ? t('webui.detail.versions.unignoreVersion', {}, 'Unignore version') : t('webui.detail.versions.ignoreVersion', {}, 'Ignore version') }}
-              </button>
             </div>
           </li>
         </ul>
@@ -599,4 +790,3 @@ watch(() => batchSummaryState.summary, (s) => {
     />
   </div>
 </template>
-

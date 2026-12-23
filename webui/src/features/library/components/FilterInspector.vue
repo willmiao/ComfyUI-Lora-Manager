@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { X } from '@lucide/vue'
+import { ChevronDown, ChevronUp, Search, X } from '@lucide/vue'
 import { t } from '@/i18n'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
@@ -33,6 +33,10 @@ import {
 
 type FacetState = TriState | 'off'
 
+const props = defineProps<{
+  total?: number
+}>()
+
 const emit = defineEmits<{
   close: []
 }>()
@@ -41,18 +45,63 @@ const { filters, update } = useLibraryRouteState()
 const ui = useUiStore()
 const toast = useToastStore()
 
-const CHIP_BASE = 'rounded-md border px-2 py-1 text-xs font-medium transition-colors'
+const CHIP_BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors'
+const CHIP_COUNT_CLASS = 'font-mono text-[11px] opacity-80'
 
-const PRIMARY_LICENSE_ITEMS = [
-  { key: 'noCredit', labelKey: 'header.filter.noCreditRequired', fallback: 'No Credit Required' },
-  { key: 'allowSelling', labelKey: 'header.filter.allowSellingGeneratedContent', fallback: 'Allow Selling' },
-] as const
+interface LicenseItemSpec {
+  key: string
+  labelKey: string
+  fallback: string
+  tooltipKey: string
+  tooltipFallback: string
+}
 
-const ADVANCED_LICENSE_LABELS: Record<string, { labelKey: string; fallback: string }> = {
-  sellModel: { labelKey: 'header.filter.sellModel', fallback: 'Sell Model' },
-  genServices: { labelKey: 'header.filter.generationServices', fallback: 'Generation Services' },
-  merges: { labelKey: 'header.filter.createMerges', fallback: 'Create Merges' },
-  mergeRelicense: { labelKey: 'header.filter.mergeRelicense', fallback: 'Different Merge Permissions' },
+const PRIMARY_LICENSE_ITEMS: readonly LicenseItemSpec[] = [
+  {
+    key: 'noCredit',
+    labelKey: 'header.filter.noCreditRequired',
+    fallback: 'No credit required',
+    tooltipKey: 'header.filter.noCreditRequiredTooltip',
+    tooltipFallback: 'Use the model without crediting the creator',
+  },
+  {
+    key: 'allowSelling',
+    labelKey: 'header.filter.allowSellingGeneratedContent',
+    fallback: 'Allow selling',
+    tooltipKey: 'header.filter.allowSellingGeneratedContentTooltip',
+    tooltipFallback: 'Allow selling generated images',
+  },
+]
+
+const ADVANCED_LICENSE_LABELS: Record<string, LicenseItemSpec> = {
+  sellModel: {
+    key: 'sellModel',
+    labelKey: 'header.filter.sellModel',
+    fallback: 'Sell Model',
+    tooltipKey: 'header.filter.sellModelTooltip',
+    tooltipFallback: 'Allow selling the model itself or merged versions of it',
+  },
+  genServices: {
+    key: 'genServices',
+    labelKey: 'header.filter.generationServices',
+    fallback: 'Generation Services',
+    tooltipKey: 'header.filter.generationServicesTooltip',
+    tooltipFallback: 'Allow offering the model through CivitAI or other generation services',
+  },
+  merges: {
+    key: 'merges',
+    labelKey: 'header.filter.createMerges',
+    fallback: 'Create Merges',
+    tooltipKey: 'header.filter.createMergesTooltip',
+    tooltipFallback: 'Allow sharing models created by merging this model with others',
+  },
+  mergeRelicense: {
+    key: 'mergeRelicense',
+    labelKey: 'header.filter.mergeRelicense',
+    fallback: 'Different Merge Permissions',
+    tooltipKey: 'header.filter.mergeRelicenseTooltip',
+    tooltipFallback: 'Allow merged models to use different permissions than this model',
+  },
 }
 
 const MODEL_TYPE_LABELS: Record<string, string> = {
@@ -81,6 +130,7 @@ const presets = computed(() => readLoraPresets(ui.settings))
 const presetInputOpen = ref(false)
 const presetNameDraft = ref('')
 const presetNameError = ref('')
+const presetNameWarning = ref(false)
 const presetNameInputEl = ref<HTMLInputElement | null>(null)
 const overwriteConfirmed = ref(false)
 const deleteConfirmName = ref<string>('')
@@ -137,10 +187,57 @@ const advancedActiveCount = computed(() =>
   }).length,
 )
 
+const savePresetDisabledReason = computed(() => {
+  if (activeCount.value === 0) {
+    return t('header.filter.savePresetDisabledNoFilters', {}, 'Select filters first to save as preset')
+  }
+  if (activePreset.value) {
+    return t('header.filter.savePresetDisabledActive', {}, 'Cannot save: A preset is already active. Modify filters to save new preset.')
+  }
+  return ''
+})
+
+const savePresetTooltip = computed(() =>
+  savePresetDisabledReason.value || t('header.filter.savePreset', {}, 'Save current active filters as a new preset.'),
+)
+
+const footerLabel = computed(() =>
+  typeof props.total === 'number'
+    ? t('webui.filter.showResults', { total: props.total }, 'Show {total} results')
+    : t('webui.filter.showResultsNoCount', {}, 'Show results'),
+)
+
 function triChipClass(state: FacetState): string {
-  if (state === 'include') return `${CHIP_BASE} border-accent-border bg-accent-soft text-accent`
+  if (state === 'include') return `${CHIP_BASE} border-accent-border bg-accent-soft text-ink-strong`
   if (state === 'exclude') return `${CHIP_BASE} border-danger/40 bg-danger/10 text-danger`
-  return `${CHIP_BASE} border-line bg-surface-2 text-ink-soft hover:bg-hover`
+  return `${CHIP_BASE} border-line bg-surface-2 text-ink-soft hover:bg-hover hover:text-ink`
+}
+
+function triMarker(state: FacetState): string {
+  if (state === 'include') return '✓'
+  if (state === 'exclude') return '−'
+  return ''
+}
+
+function triStateLabel(state: FacetState): string {
+  if (state === 'include') return t('webui.filter.stateInclude', {}, 'Include')
+  if (state === 'exclude') return t('webui.filter.stateExclude', {}, 'Exclude')
+  return t('webui.filter.stateOff', {}, 'Off')
+}
+
+function triChipAriaLabel(label: string, state: FacetState): string {
+  const next: FacetState = state === 'off' ? 'include' : state === 'include' ? 'exclude' : 'off'
+  return `${label}: ${triStateLabel(state)} → ${triStateLabel(next)}`
+}
+
+function triCycleTitle(): string {
+  return t('webui.filter.triStateCycleTooltip', {}, 'Click cycles: Include (✓) → Exclude (−) → Off')
+}
+
+function presetDeleteLabel(name: string): string {
+  return deleteConfirmName.value === name
+    ? t('header.filter.presetDeleteConfirmClick', {}, 'Click again to confirm')
+    : t('header.filter.presetDeleteTooltip', {}, 'Delete preset')
 }
 
 function clearActivePreset(): void {
@@ -295,6 +392,7 @@ async function applyPreset(p: FilterPresetEntry): Promise<void> {
 function openPresetInput(): void {
   presetInputOpen.value = true
   presetNameError.value = ''
+  presetNameWarning.value = false
   overwriteConfirmed.value = false
   void nextTick(() => presetNameInputEl.value?.focus())
 }
@@ -302,11 +400,14 @@ function openPresetInput(): void {
 function closePresetInput(): void {
   presetInputOpen.value = false
   presetNameError.value = ''
+  presetNameWarning.value = false
   overwriteConfirmed.value = false
 }
 
 watch(presetNameDraft, () => {
   overwriteConfirmed.value = false
+  presetNameError.value = ''
+  presetNameWarning.value = false
 })
 
 async function submitPresetSave(): Promise<void> {
@@ -314,12 +415,14 @@ async function submitPresetSave(): Promise<void> {
   const err = validatePresetName(name)
   if (err) {
     presetNameError.value = err
+    presetNameWarning.value = false
     return
   }
   const exists = presets.value.some((p) => p.name === name)
   if (exists && !overwriteConfirmed.value) {
     overwriteConfirmed.value = true
-    presetNameError.value = 'Preset exists — click Save again to overwrite'
+    presetNameWarning.value = true
+    presetNameError.value = t('header.filter.presetOverwriteConfirm', { name }, 'Preset "{name}" already exists. Overwrite?')
     return
   }
   try {
@@ -335,6 +438,7 @@ async function submitPresetSave(): Promise<void> {
     presetInputOpen.value = false
     presetNameDraft.value = ''
     presetNameError.value = ''
+    presetNameWarning.value = false
     overwriteConfirmed.value = false
     activePreset.value = name
     writeStorage('loras_active_preset', name)
@@ -429,22 +533,22 @@ onBeforeUnmount(() => {
 <template>
   <aside
     data-testid="filter-inspector"
-    aria-label="Filters"
+    :aria-label="t('webui.filter.title', {}, 'Filters')"
     class="flex h-full w-[352px] max-w-[88vw] flex-none flex-col border-l border-line bg-surface text-ink"
   >
-    <header class="flex flex-none items-center justify-between gap-2 border-b border-line px-4 py-3.5">
+    <header class="flex flex-none items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
       <div class="flex items-center gap-2">
-        <h2 class="lm-t-h2 font-semibold text-ink">{{ t('header.filter.title', {}, 'Filter Models') }}</h2>
+        <h2 class="font-sans text-sm font-semibold text-ink">{{ t('webui.filter.title', {}, 'Filters') }}</h2>
         <span
           data-testid="filter-inspector-count"
-          class="rounded-full bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink-soft"
-        >{{ activeCount }}</span>
+          class="rounded-[5px] bg-accent-soft px-1.5 py-0.5 font-mono text-[10.5px] text-accent"
+        >{{ activeCount }} ACTIVE</span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1">
         <button
           type="button"
           data-testid="filter-reset"
-          class="text-xs font-medium text-ink-soft hover:text-accent"
+          class="h-7 rounded-md px-2 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="clearAllFilters"
         >
           {{ t('common.actions.reset', {}, 'Reset') }}
@@ -453,36 +557,53 @@ onBeforeUnmount(() => {
           type="button"
           data-testid="filter-inspector-close"
           :aria-label="t('common.actions.close', {}, 'Close')"
-          class="rounded p-1 text-ink-soft hover:bg-hover hover:text-ink"
+          class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="emit('close')"
         >
-          <X :size="16" />
+          <X :size="15" aria-hidden="true" />
         </button>
       </div>
     </header>
 
-    <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
       <!-- 1. Saved presets -->
-      <section data-testid="filter-presets-section" class="space-y-2">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {{ t('header.filter.presets', {}, 'Presets') }}
-        </h3>
+      <section data-testid="filter-presets-section" class="space-y-2 pt-1">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-sans text-xs font-semibold text-ink">
+            {{ t('webui.filter.savedPresets', {}, 'Saved presets') }}
+          </h3>
+          <span v-if="!presetInputOpen" class="inline-flex" :title="savePresetTooltip">
+            <button
+              type="button"
+              data-testid="filter-preset-save-open"
+              :disabled="activeCount === 0 || Boolean(activePreset)"
+              class="h-6 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
+              @click="openPresetInput"
+            >
+              {{ t('header.filter.saveCurrentPreset', {}, '+ Save current') }}
+            </button>
+          </span>
+        </div>
+
         <div v-if="presets.length" class="flex flex-wrap gap-1.5">
           <div
             v-for="p in presets"
             :key="p.name"
-            class="flex items-center overflow-hidden rounded-md border"
-            :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-surface-2'"
+            class="group inline-flex items-center overflow-hidden rounded-md border transition-colors"
+            :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-surface-2 hover:bg-hover'"
           >
             <button
               type="button"
               data-testid="filter-preset-chip"
               :data-name="p.name"
               :data-active="activePreset === p.name ? 'true' : 'false'"
-              class="px-2 py-1 text-xs font-medium transition-colors"
-              :class="activePreset === p.name ? 'text-accent' : 'text-ink-soft hover:text-ink'"
+              :aria-pressed="activePreset === p.name"
+              :title="activePreset === p.name ? t('webui.filter.presetActiveTooltip', {}, 'Active preset — click again to clear') : t('header.filter.presetClickTooltip', { name: p.name }, 'Apply preset')"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium transition-colors"
+              :class="activePreset === p.name ? 'text-ink-strong' : 'text-ink-soft hover:text-ink'"
               @click="applyPreset(p)"
             >
+              <span v-if="activePreset === p.name" aria-hidden="true" class="text-[11px] leading-none">✓</span>
               {{ p.name }}
             </button>
             <button
@@ -490,75 +611,81 @@ onBeforeUnmount(() => {
               data-testid="filter-preset-delete"
               :data-name="p.name"
               :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
-              :aria-label="t('header.filter.presetDeleteTooltip', {}, 'Delete preset')"
-              class="px-1.5 py-1 text-xs transition-colors"
-              :class="deleteConfirmName === p.name ? 'text-danger' : 'text-ink-soft hover:text-danger'"
+              :aria-label="presetDeleteLabel(p.name)"
+              :title="presetDeleteLabel(p.name)"
+              class="mr-1 rounded px-1 text-xs transition-all"
+              :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted opacity-60 hover:text-danger hover:opacity-100 focus:opacity-100'"
               @click.stop="onPresetDeleteClick(p.name)"
             >
-              {{ deleteConfirmName === p.name ? '!' : '×' }}
+              {{ deleteConfirmName === p.name ? '×?' : '×' }}
             </button>
           </div>
         </div>
 
-        <div v-if="!presetInputOpen">
-          <button
-            type="button"
-            data-testid="filter-preset-save-open"
-            :disabled="activeFilterCount(filters) === 0 || Boolean(activePreset)"
-            class="rounded-md border border-line bg-surface-2 px-2 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
-            @click="openPresetInput"
-          >
-            {{ t('header.filter.saveCurrentPreset', {}, '+ Save current') }}
-          </button>
-        </div>
-        <div v-else class="space-y-1.5 rounded-md border border-line bg-surface-2 p-2">
-          <input
-            ref="presetNameInputEl"
-            v-model="presetNameDraft"
-            type="text"
-            data-testid="filter-preset-name-input"
-            maxlength="30"
-            :placeholder="t('header.filter.presetNamePlaceholder', {}, 'Preset name...')"
-            class="w-full rounded border border-line bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-accent"
-            @keydown.enter="submitPresetSave"
-            @keydown.esc.stop="closePresetInput"
-          />
-          <p v-if="presetNameError" data-testid="filter-preset-name-error" class="text-[11px] text-danger">
-            {{ presetNameError }}
-          </p>
+        <div v-if="presetInputOpen" class="space-y-1.5">
+          <div class="flex items-center gap-2 rounded-md border border-line-strong bg-ground px-2.5 py-1.5 focus-within:border-accent">
+            <input
+              ref="presetNameInputEl"
+              v-model="presetNameDraft"
+              type="text"
+              data-testid="filter-preset-name-input"
+              maxlength="30"
+              :placeholder="t('header.filter.presetNamePlaceholder', {}, 'Preset name...')"
+              class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+              @keydown.enter="submitPresetSave"
+              @keydown.esc.stop="closePresetInput"
+            />
+            <span aria-hidden="true" class="shrink-0 font-mono text-[10px] text-muted">Enter · max 30</span>
+          </div>
           <div class="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="filter-preset-save-confirm"
-              class="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-ink hover:opacity-90"
-              @click="submitPresetSave"
+            <p
+              v-if="presetNameError"
+              data-testid="filter-preset-name-error"
+              class="min-w-0 flex-1 text-[11px]"
+              :class="presetNameWarning ? 'text-amber' : 'text-danger'"
             >
-              {{ t('common.actions.save', {}, 'Save') }}
-            </button>
-            <button
-              type="button"
-              data-testid="filter-preset-save-cancel"
-              class="rounded px-2 py-1 text-xs text-ink-soft hover:bg-hover hover:text-ink"
-              @click="closePresetInput"
-            >
-              {{ t('common.cancel', {}, 'Cancel') }}
-            </button>
+              {{ presetNameError }}
+            </p>
+            <div class="ml-auto flex flex-none items-center gap-1">
+              <button
+                type="button"
+                data-testid="filter-preset-save-confirm"
+                class="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink hover:opacity-90"
+                @click="submitPresetSave"
+              >
+                {{ t('common.actions.save', {}, 'Save') }}
+              </button>
+              <button
+                type="button"
+                data-testid="filter-preset-save-cancel"
+                class="rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-hover hover:text-ink"
+                @click="closePresetInput"
+              >
+                {{ t('common.cancel', {}, 'Cancel') }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- 2. Base model -->
-      <section class="space-y-2">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {{ t('header.filter.baseModel', {}, 'Base Model') }}
-        </h3>
-        <input
-          v-model="baseQuery"
-          type="search"
-          data-testid="filter-base-search"
-          :placeholder="t('header.filter.baseModelSearchPlaceholder', {}, 'Search base models...')"
-          class="w-full rounded-md border border-line bg-surface-2 px-2 py-1 text-xs text-ink outline-none focus:border-accent"
-        />
+      <section class="mt-3 space-y-2 border-t border-line pt-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-sans text-xs font-semibold text-ink">
+            {{ t('header.filter.baseModel', {}, 'Base model') }}
+          </h3>
+          <span class="font-mono text-[10.5px] text-muted">{{ filters.baseModels.length }} SELECTED</span>
+        </div>
+        <div class="flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-ground px-2.5 focus-within:border-accent">
+          <Search :size="13" class="shrink-0 text-muted" aria-hidden="true" />
+          <input
+            v-model="baseQuery"
+            type="text"
+            data-testid="filter-base-search"
+            :placeholder="t('header.filter.baseModelSearchPlaceholder', {}, 'Search base models...')"
+            class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+          />
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="item in displayedBaseModels"
@@ -571,29 +698,39 @@ onBeforeUnmount(() => {
             :class="isBaseSelected(item.name) ? triChipClass('include') : triChipClass('off')"
             @click="toggleBaseModel(item.name)"
           >
-            {{ item.name }}<span v-if="item.count !== undefined" class="ml-1 opacity-70">{{ item.count }}</span>
+            <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+            {{ item.name }}
+            <span v-if="item.count !== undefined" :class="CHIP_COUNT_CLASS">{{ item.count }}</span>
           </button>
         </div>
+        <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 text-xs text-muted">
+          {{ t('header.filter.noBaseModelMatches', {}, 'No base models match the current search.') }}
+        </p>
       </section>
 
       <!-- 3. Tags -->
-      <section class="space-y-2">
-        <div class="flex items-center justify-between">
+      <section class="mt-3 space-y-2 border-t border-line pt-3">
+        <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
+            <h3 class="font-sans text-xs font-semibold text-ink">
               {{ t('header.filter.modelTags', {}, 'Tags') }}
             </h3>
-            <span class="font-mono text-[11px] text-ink-soft">
-              {{ filters.tagInclude.length }}/{{ filters.tagExclude.length }}
+            <span class="font-mono text-xs text-accent">
+              {{ filters.tagInclude.length }}+ · {{ filters.tagExclude.length }}−
             </span>
           </div>
-          <div class="flex overflow-hidden rounded-md border border-line text-xs">
+          <div
+            class="flex items-center rounded-md border border-line bg-ground p-0.5"
+            role="group"
+            :aria-label="t('webui.filter.tagLogicLabel', {}, 'Tag match logic')"
+          >
             <button
               type="button"
               data-testid="filter-tag-logic-any"
               :aria-pressed="filters.tagLogic === 'any'"
-              class="px-2 py-0.5 font-medium transition-colors"
-              :class="filters.tagLogic === 'any' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-soft'"
+              :title="t('header.filter.tagLogicAny', {}, 'Match any tag (OR)')"
+              class="h-[21px] rounded-[4px] px-2 text-[11px] transition-colors"
+              :class="filters.tagLogic === 'any' ? 'bg-surface-3 font-semibold text-ink' : 'text-muted hover:text-ink'"
               @click="applyManual({ tagLogic: 'any' })"
             >
               {{ t('header.filter.any', {}, 'Any') }}
@@ -602,22 +739,26 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="filter-tag-logic-all"
               :aria-pressed="filters.tagLogic === 'all'"
-              class="px-2 py-0.5 font-medium transition-colors"
-              :class="filters.tagLogic === 'all' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-soft'"
+              :title="t('header.filter.tagLogicAll', {}, 'Match all tags (AND)')"
+              class="h-[21px] rounded-[4px] px-2 text-[11px] transition-colors"
+              :class="filters.tagLogic === 'all' ? 'bg-surface-3 font-semibold text-ink' : 'text-muted hover:text-ink'"
               @click="applyManual({ tagLogic: 'all' })"
             >
               {{ t('header.filter.all', {}, 'All') }}
             </button>
           </div>
         </div>
-        <input
-          ref="tagInputEl"
-          v-model="tagQuery"
-          type="search"
-          data-testid="filter-tag-search"
-          :placeholder="t('header.filter.tagSearchPlaceholder', {}, 'Search tags...')"
-          class="w-full rounded-md border border-line bg-surface-2 px-2 py-1 text-xs text-ink outline-none focus:border-accent"
-        />
+        <div class="flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-ground px-2.5 focus-within:border-accent">
+          <Search :size="13" class="shrink-0 text-muted" aria-hidden="true" />
+          <input
+            ref="tagInputEl"
+            v-model="tagQuery"
+            type="text"
+            data-testid="filter-tag-search"
+            :placeholder="t('header.filter.tagSearchPlaceholder', {}, 'Search tags...')"
+            class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+          />
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="tag in displayedTags"
@@ -626,31 +767,47 @@ onBeforeUnmount(() => {
             data-testid="filter-tag-chip"
             :data-tag="tag"
             :data-state="stateOfTag(tag)"
+            :aria-pressed="stateOfTag(tag) === 'include'"
+            :aria-label="triChipAriaLabel(tag, stateOfTag(tag))"
+            :title="triCycleTitle()"
             :class="triChipClass(stateOfTag(tag))"
             @click="toggleTag(tag)"
           >
-            {{ tag }}<span v-if="tagCountMap.get(tag)" class="ml-1 opacity-70">{{ tagCountMap.get(tag) }}</span>
+            <span v-if="triMarker(stateOfTag(tag))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(stateOfTag(tag)) }}</span>
+            {{ tag }}
+            <span v-if="tagCountMap.get(tag) !== undefined" :class="CHIP_COUNT_CLASS">{{ tagCountMap.get(tag) }}</span>
           </button>
           <button
             v-if="!tagQuery.trim()"
             type="button"
             data-testid="filter-tag-no-tags"
             :data-state="stateOfTag(NO_TAGS_FILTER_KEY)"
-            :class="triChipClass(stateOfTag(NO_TAGS_FILTER_KEY))"
+            :aria-pressed="stateOfTag(NO_TAGS_FILTER_KEY) === 'include'"
+            :aria-label="triChipAriaLabel(t('header.filter.noTags', {}, 'No tags'), stateOfTag(NO_TAGS_FILTER_KEY))"
+            :title="triCycleTitle()"
+            :class="[triChipClass(stateOfTag(NO_TAGS_FILTER_KEY)), 'border-dashed']"
             @click="toggleTag(NO_TAGS_FILTER_KEY)"
           >
+            <span v-if="triMarker(stateOfTag(NO_TAGS_FILTER_KEY))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(stateOfTag(NO_TAGS_FILTER_KEY)) }}</span>
             {{ t('header.filter.noTags', {}, 'No tags') }}
           </button>
         </div>
+        <p
+          v-if="tagQuery.trim() && !displayedTags.length"
+          data-testid="filter-tag-empty"
+          class="py-1 text-xs text-muted"
+        >
+          {{ t('header.filter.noTagMatches', {}, 'No tags match the current search.') }}
+        </p>
       </section>
 
       <!-- 4. Model types & Auto tags -->
-      <section class="space-y-3">
-        <div class="space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-            {{ t('header.filter.modelTypes', {}, 'Model Types') }}
+      <section class="mt-3 space-y-2.5 border-t border-line pt-3">
+        <div class="flex items-start gap-2.5">
+          <h3 class="w-[76px] flex-none pt-1 font-sans text-xs font-semibold text-ink">
+            {{ t('header.filter.modelTypes', {}, 'Type') }}
           </h3>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
             <button
               v-for="item in modelTypes"
               :key="item.type"
@@ -661,15 +818,17 @@ onBeforeUnmount(() => {
               :class="filters.modelTypes.includes(item.type) ? triChipClass('include') : triChipClass('off')"
               @click="toggleModelType(item.type)"
             >
-              {{ modelTypeLabel(item.type) }}<span v-if="item.count !== undefined" class="ml-1 opacity-70">{{ item.count }}</span>
+              <span v-if="filters.modelTypes.includes(item.type)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+              {{ modelTypeLabel(item.type) }}
+              <span v-if="item.count !== undefined" :class="CHIP_COUNT_CLASS">{{ item.count }}</span>
             </button>
           </div>
         </div>
-        <div class="space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-            {{ t('header.filter.autoTags', {}, 'Auto Tags') }}
+        <div class="flex items-start gap-2.5">
+          <h3 class="w-[76px] flex-none pt-1 font-sans text-xs font-semibold text-ink">
+            {{ t('header.filter.autoTags', {}, 'Auto tag') }}
           </h3>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
             <button
               v-for="opt in AUTO_TAG_OPTIONS"
               :key="opt"
@@ -677,9 +836,13 @@ onBeforeUnmount(() => {
               data-testid="filter-auto-chip"
               :data-auto="opt"
               :data-state="autoState(opt)"
+              :aria-pressed="autoState(opt) === 'include'"
+              :aria-label="triChipAriaLabel(opt, autoState(opt))"
+              :title="triCycleTitle()"
               :class="triChipClass(autoState(opt))"
               @click="toggleAutoTag(opt)"
             >
+              <span v-if="triMarker(autoState(opt))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(autoState(opt)) }}</span>
               {{ opt }}
             </button>
           </div>
@@ -687,10 +850,28 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- 5. License -->
-      <section class="space-y-2">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-          {{ t('header.filter.license', {}, 'License') }}
-        </h3>
+      <section class="mt-3 space-y-2 border-t border-line pt-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-sans text-xs font-semibold text-ink">
+            {{ t('header.filter.license', {}, 'License') }}
+          </h3>
+          <button
+            type="button"
+            data-testid="filter-license-more"
+            :aria-expanded="moreLicensesOpen"
+            class="inline-flex h-6 items-center gap-1 rounded px-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
+            @click="toggleMoreLicenses"
+          >
+            <span>{{ t('header.filter.morePermissions', {}, 'More permissions') }}</span>
+            <span
+              v-if="advancedActiveCount > 0"
+              data-testid="filter-license-more-count"
+              class="rounded bg-accent-soft px-1 font-mono text-[10px] text-accent"
+            >{{ advancedActiveCount }}</span>
+            <ChevronUp v-if="moreLicensesOpen" :size="13" aria-hidden="true" />
+            <ChevronDown v-else :size="13" aria-hidden="true" />
+          </button>
+        </div>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="item in PRIMARY_LICENSE_ITEMS"
@@ -699,51 +880,46 @@ onBeforeUnmount(() => {
             data-testid="filter-license-chip"
             :data-license="item.key"
             :data-state="licenseState(item.key)"
+            :aria-pressed="licenseState(item.key) === 'include'"
+            :aria-label="triChipAriaLabel(t(item.labelKey, {}, item.fallback), licenseState(item.key))"
+            :title="t(item.tooltipKey, {}, item.tooltipFallback)"
             :class="triChipClass(licenseState(item.key))"
             @click="toggleLicense(item.key)"
           >
+            <span v-if="triMarker(licenseState(item.key))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(licenseState(item.key)) }}</span>
             {{ t(item.labelKey, {}, item.fallback) }}
           </button>
-        </div>
-        <button
-          type="button"
-          data-testid="filter-license-more"
-          :aria-expanded="moreLicensesOpen"
-          class="flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink"
-          @click="toggleMoreLicenses"
-        >
-          <span>{{ t('header.filter.morePermissions', {}, 'More Permissions') }}</span>
-          <span
-            v-if="advancedActiveCount > 0"
-            data-testid="filter-license-more-count"
-            class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-mono text-accent"
-          >{{ advancedActiveCount }}</span>
-        </button>
-        <div v-if="moreLicensesOpen" class="flex flex-wrap gap-1.5">
-          <button
-            v-for="key in ADVANCED_LICENSE_KEYS"
-            :key="key"
-            type="button"
-            data-testid="filter-license-chip"
-            :data-license="key"
-            :data-state="licenseState(key)"
-            :class="triChipClass(licenseState(key))"
-            @click="toggleLicense(key)"
-          >
-            {{ t(ADVANCED_LICENSE_LABELS[key].labelKey, {}, ADVANCED_LICENSE_LABELS[key].fallback) }}
-          </button>
+          <template v-if="moreLicensesOpen">
+            <button
+              v-for="key in ADVANCED_LICENSE_KEYS"
+              :key="key"
+              type="button"
+              data-testid="filter-license-chip"
+              :data-license="key"
+              :data-state="licenseState(key)"
+              :aria-pressed="licenseState(key) === 'include'"
+              :aria-label="triChipAriaLabel(t(ADVANCED_LICENSE_LABELS[key].labelKey, {}, ADVANCED_LICENSE_LABELS[key].fallback), licenseState(key))"
+              :title="t(ADVANCED_LICENSE_LABELS[key].tooltipKey, {}, ADVANCED_LICENSE_LABELS[key].tooltipFallback)"
+              :class="triChipClass(licenseState(key))"
+              @click="toggleLicense(key)"
+            >
+              <span v-if="triMarker(licenseState(key))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(licenseState(key)) }}</span>
+              {{ t(ADVANCED_LICENSE_LABELS[key].labelKey, {}, ADVANCED_LICENSE_LABELS[key].fallback) }}
+            </button>
+          </template>
         </div>
       </section>
     </div>
 
-    <footer class="flex-none border-t border-line p-3.5">
+    <footer class="flex-none border-t border-line px-4 pt-3 pb-3.5">
       <button
         type="button"
         data-testid="filter-done"
-        class="w-full rounded-lg bg-accent px-3 py-2 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+        class="flex h-9 w-full items-center justify-between rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
         @click="emit('close')"
       >
-        {{ t('common.actions.done', {}, 'Done') }}
+        <span>{{ footerLabel }}</span>
+        <span aria-hidden="true">→</span>
       </button>
     </footer>
   </aside>

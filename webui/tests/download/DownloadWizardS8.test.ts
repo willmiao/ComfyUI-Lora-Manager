@@ -164,11 +164,10 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
 
     clickId('dl-next') // File -> Destination
     await settle()
-    clickId('dl-next') // Destination -> Summary
-    await settle()
-    expect(qa('dl-confirm-item')).toHaveLength(2)
-    expect(q('dl-confirm-list').textContent).toContain('pruned.safetensors')
-    expect(q('dl-confirm-list').textContent).toContain('bf16.safetensors')
+    expect(qa('dl-confirm-item')).toHaveLength(0)
+    expect(qa('dl-target-path-item')).toHaveLength(2)
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/pruned.safetensors')
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/bf16.safetensors')
 
     clickId('dl-start-downloads')
     await nextTick()
@@ -202,9 +201,8 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     expect(document.querySelector('[data-testid="dl-root-select"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="dl-file-card"]')).toBeNull()
 
-    clickId('dl-next') // Destination -> Summary
-    await settle()
-    expect(qa('dl-confirm-item')).toHaveLength(2)
+    expect(qa('dl-confirm-item')).toHaveLength(0)
+    expect(qa('dl-target-path-item')).toHaveLength(2)
 
     clickId('dl-start-downloads')
     await nextTick()
@@ -230,7 +228,8 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
 
     // Straight to Destination, subfolder pre-applied from initialFolder, custom folder mode on
     expect(q<HTMLInputElement>('dl-subfolder-input').value).toBe('Flux.1 D/style')
-    expect(q<HTMLInputElement>('dl-use-default').checked).toBe(false)
+    expect(q('dl-use-default').getAttribute('role')).toBe('switch')
+    expect(q('dl-use-default').getAttribute('aria-checked')).toBe('false')
 
     // Back -> Review with 2 items (batch URLs each carrying modelVersionId)
     clickId('dl-back')

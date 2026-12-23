@@ -172,3 +172,49 @@ describe('TaskDock finished status honesty', () => {
     expect(occurrences).toBe(1)
   })
 })
+
+describe('TaskDock F07 M5 controls and collapsed progress', () => {
+  it('localizes Pause/Resume and shows aggregate progress with chevron in collapsed pill', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('p1', { status: 'paused', progress: 40, canPause: true }))
+    store.upsert(task('r1', { status: 'running', progress: 60, canPause: true }))
+    store.registerPauseHandler('p1', () => {})
+    store.registerPauseHandler('r1', () => {})
+
+    mountDock()
+    await settle()
+
+    const pauseButtons = qAll('task-pause')
+    expect(pauseButtons[0]?.textContent?.trim()).toBe('Resume')
+    expect(pauseButtons[1]?.textContent?.trim()).toBe('Pause')
+
+    store.patch('p1', { status: 'running' })
+    q('task-dock-collapse').click()
+    await settle()
+    const pill = q('task-dock-collapsed')
+    expect(pill.textContent).toContain('2')
+    expect(q('task-dock-collapsed-progress').textContent).toContain('50%')
+
+    // Indeterminate-only active tasks omit % cleanly.
+    store.patch('p1', { progress: null })
+    store.patch('r1', { progress: null })
+    await settle()
+    expect(document.body.querySelector('[data-testid="task-dock-collapsed-progress"]')).toBeNull()
+  })
+
+  it('renders Retry on failed task cards when a retry handler is registered', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('err-dl', { kind: 'download', status: 'error', progress: null, errorText: 'HTTP 500', canCancel: false }))
+    const retrySpy = vi.fn().mockResolvedValue(undefined)
+    store.registerRetryHandler('err-dl', retrySpy)
+
+    mountDock()
+    await settle()
+
+    const btn = q<HTMLButtonElement>('task-retry')
+    btn.click()
+    await settle()
+    expect(retrySpy).toHaveBeenCalledTimes(1)
+    expect(retrySpy.mock.calls[0]?.[0]?.id).toBe('err-dl')
+  })
+})

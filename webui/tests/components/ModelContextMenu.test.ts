@@ -74,7 +74,8 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     await w.vm.$nextTick()
     const hash = byTestId<HTMLButtonElement>('card-menu-copy-hash')!
     expect(hash).not.toBeNull()
-    expect(hash.disabled).toBe(true)
+    expect(hash.hasAttribute('disabled')).toBe(false)
+    expect(hash.getAttribute('aria-disabled')).toBe('true')
     hash.click()
     await w.vm.$nextTick()
     expect(w.emitted('select')).toBeUndefined()
@@ -96,8 +97,24 @@ describe('ModelContextMenu (grouped with submenus)', () => {
   it('disables Send submenu with reason in standalone mode', () => {
     mountMenu({ standalone: true })
     const send = byTestId<HTMLButtonElement>('card-menu-send-to-workflow')!
-    expect(send.disabled).toBe(true)
-    expect(send.textContent || send.getAttribute('title') || '').toBeTruthy()
+    expect(send.hasAttribute('disabled')).toBe(false)
+    expect(send.getAttribute('aria-disabled')).toBe('true')
+    expect(send.getAttribute('title')).toContain('standalone')
+    expect(send.textContent).toContain('Standalone')
+  })
+
+  it('emits edit-metadata and check-updates action ids from group 2 leaves', async () => {
+    const w = mountMenu()
+    const edit = byTestId<HTMLButtonElement>('card-menu-edit-metadata')!
+    const check = byTestId<HTMLButtonElement>('card-menu-check-updates')!
+    expect(edit).not.toBeNull()
+    expect(check).not.toBeNull()
+    expect(edit.textContent).toContain('Edit metadata')
+    expect(check.textContent).toContain('Check Updates')
+    edit.click()
+    check.click()
+    await w.vm.$nextTick()
+    expect(w.emitted('select')).toEqual([['edit-metadata'], ['check-updates']])
   })
 
   it('closes on backdrop click and Escape', async () => {

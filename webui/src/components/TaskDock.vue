@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { watch } from 'vue'
-import { ChevronDown, ListTodo, X } from '@lucide/vue'
+import { computed, watch } from 'vue'
+import { ChevronDown, ChevronUp, ListTodo, X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 import { t } from '@/i18n'
@@ -34,6 +34,14 @@ function hasCounters(task: TaskEntry): boolean {
       (counters.ok !== undefined || counters.fail !== undefined || counters.skip !== undefined),
   )
 }
+
+const aggregateProgressPercent = computed<number | null>(() => {
+  const values = store.items
+    .filter((task) => task.status === 'running' && typeof task.progress === 'number' && Number.isFinite(task.progress))
+    .map((task) => task.progress as number)
+  if (!values.length) return null
+  return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
+})
 </script>
 
 <template>
@@ -53,11 +61,12 @@ function hasCounters(task: TaskEntry): boolean {
         <ListTodo :size="14" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ store.activeCount || store.items.length }} {{ (store.activeCount || store.items.length) === 1 ? t('webui.tasks.taskOne', {}, 'task') : t('webui.tasks.taskMany', {}, 'tasks') }}</span>
         <span
-          v-if="store.hasActive"
-          class="size-2 rounded-full bg-accent animate-pulse"
-          data-testid="task-dock-active-dot"
+          v-if="aggregateProgressPercent !== null"
+          class="font-mono text-muted"
+          data-testid="task-dock-collapsed-progress"
           aria-hidden="true"
-        />
+        >· {{ aggregateProgressPercent }}%</span>
+        <ChevronUp :size="13" class="text-muted" aria-hidden="true" />
       </button>
 
       <div
@@ -96,11 +105,11 @@ function hasCounters(task: TaskEntry): boolean {
           </div>
         </div>
 
-        <div class="max-h-[min(60vh,520px)] divide-y divide-line overflow-y-auto">
+        <div class="max-h-[min(60vh,520px)] space-y-[7px] overflow-y-auto p-2">
           <div
             v-for="task in store.items"
             :key="task.id"
-            class="px-3 py-2.5"
+            class="rounded-[10px] border border-line bg-surface px-3 py-2.5"
             data-testid="task-card"
             :data-task-id="task.id"
             :data-status="task.status"
@@ -115,7 +124,16 @@ function hasCounters(task: TaskEntry): boolean {
                   data-testid="task-pause"
                   @click="store.togglePauseTask(task.id)"
                 >
-                  {{ task.status === 'paused' ? 'Resume' : 'Pause' }}
+                  {{ task.status === 'paused' ? t('webui.tasks.resume', {}, 'Resume') : t('webui.tasks.pause', {}, 'Pause') }}
+                </button>
+                <button
+                  v-if="task.status === 'error' && store.hasRetryHandler(task.id)"
+                  type="button"
+                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-meta font-medium text-accent transition-colors hover:bg-hover"
+                  data-testid="task-retry"
+                  @click="void store.retryTask(task.id, task)"
+                >
+                  {{ t('webui.tasks.retry', {}, 'Retry') }}
                 </button>
                 <button
                   v-if="task.canCancel"

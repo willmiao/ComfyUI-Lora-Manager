@@ -20,6 +20,12 @@ describe('card context menu model', () => {
     expect(ids).toContain('replace-preview')
     expect(ids).toContain('set-rating')
     expect(ids).toContain('copy-info')
+    expect(ids).toContain('check-updates')
+    expect(ids).toContain('edit-metadata')
+
+    // Group 2 order: refresh-metadata then check-updates immediately after, plus edit-metadata near edit-precision.
+    const group2Ids = items.filter((item) => item.group === 2).map((item) => item.id)
+    expect(group2Ids).toEqual(['refresh-metadata', 'check-updates', 'edit-precision', 'edit-metadata'])
 
     const send = items.find((item) => item.id === 'send-to-workflow')!
     expect(send.children?.map((child) => child.id)).toEqual(['send-append', 'send-replace'])
@@ -44,6 +50,7 @@ describe('card context menu model', () => {
     const send = items.find((item) => item.id === 'send-to-workflow')!
     expect(send.disabled).toBe(true)
     expect(send.disabledReason).toContain('standalone')
+    expect(send.hint).toBe('Standalone')
   })
 
   it('groups items for separators and keeps stable group indices', () => {
@@ -123,6 +130,15 @@ describe('card context menu model', () => {
       labelKey: 'loras.contextMenu.editPrecision',
       fallback: 'Edit Precision',
     })
+    expect(flat.get('check-updates')).toEqual({
+      labelKey: 'loras.contextMenu.checkUpdates',
+      fallback: 'Check Updates',
+    })
+    expect(flat.get('edit-metadata')).toEqual({
+      labelKey: 'webui.card.editMetadata',
+      fallback: 'Edit metadata',
+    })
+    expect(items.find((item) => item.id === 'edit-metadata')?.icon).toBe('edit')
 
     // Copy file info leaves stay on their webui.menu.* keys (no exact translated equivalents).
     expect(flat.get('copy-path')?.labelKey).toBe('webui.menu.copyFilePath')

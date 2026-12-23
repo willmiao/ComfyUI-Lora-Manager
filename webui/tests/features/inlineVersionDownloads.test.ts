@@ -20,6 +20,8 @@ describe('inlineVersionDownloads direct detail download manager', () => {
     expect(versionDownloadMode({ isInLibrary: false, fileCount: 1 })).toBe('direct')
     expect(versionDownloadMode({ isInLibrary: false, fileCount: 4 })).toBe('files')
     expect(versionDownloadMode({ isInLibrary: false, fileCount: 1, usageControl: 'ViewOnly' })).toBe('hidden')
+    expect(versionDownloadMode({ isInLibrary: false, fileCount: 2, usageControl: 'DownloadOnSiteOnly' })).toBe('hidden')
+    expect(versionDownloadMode({ isInLibrary: false, fileCount: 2, usageControl: 'Download' })).toBe('files')
   })
 
   it('sends exact model_version_id without file_params, mirrors progress and settles cleanly', async () => {
