@@ -346,6 +346,7 @@ watch(() => folderInline.open, (open) => {
 })
 
 let inlineCandidatesSeq = 0
+let inlineCandidatesPromise: Promise<void> | null = null
 let blurTimer: ReturnType<typeof setTimeout> | null = null
 
 type RailRow =
@@ -496,7 +497,8 @@ function openNewFolderInline(parentRel: string | null = null): void {
   })
   // Ensure parent (and its ancestors) is expanded so the inline row is visible.
   expandForCreateParent(base)
-  void loadCreateContext(base)
+  const p = loadCreateContext(base)
+  inlineCandidatesPromise = p
 }
 
 async function loadRenameCandidates(oldRel: string): Promise<void> {
@@ -537,7 +539,7 @@ function openRenameFolderInline(rel: string): void {
     candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
     targetHint: '', showTargetHint: false,
   })
-  void loadRenameCandidates(rel)
+  inlineCandidatesPromise = loadRenameCandidates(rel)
 }
 
 function onFolderMenuSelect(id: string): void {
@@ -648,6 +650,15 @@ function cancelInlineFromKeyboard(): void {
 }
 
 async function submitFolderInline(): Promise<void> {
+  if (folderInline.busy || !folderInline.open) return
+  // Do not silently drop Enter pressed while root candidates are still resolving.
+  if (folderInline.loadingCandidates && inlineCandidatesPromise) {
+    try {
+      await inlineCandidatesPromise
+    } catch {
+      // Loaders surface their own inline error / toast states.
+    }
+  }
   if (folderInline.busy || folderInline.loadingCandidates || !folderInline.open) return
   const leaf = folderInline.value.trim()
   const nameErr = validateFolderLeafName(leaf)

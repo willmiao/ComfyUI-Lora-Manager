@@ -287,6 +287,27 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
+  it('Enter pressed while rename candidates are still loading waits for load and submits once', async () => {
+    let resolveProbe!: (v: unknown) => void
+    api.resolveFolderOnDisk.mockImplementationOnce(() => new Promise((r) => { resolveProbe = r }))
+    await mountRail('/loras')
+    await openMenuFor('Flux.1 D')
+    bq('folder-menu-folder-rename').click()
+    await settle(5)
+
+    const input = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
+    input.value = 'QuickRename'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle(10)
+    // Still waiting for resolve-folder to finish; no premature API call.
+    expect(api.renameModelFolder).not.toHaveBeenCalled()
+
+    resolveProbe({ success: true, candidates: [{ folder_path: '/models/loras/Flux.1 D', root: '/models/loras' }] })
+    await settle(30)
+    expect(api.renameModelFolder).toHaveBeenCalledWith('/models/loras/Flux.1 D', 'QuickRename')
+  })
+
   it('rename on missing-on-disk or symlink-only folder warns and does not leave inline row open', async () => {
     api.resolveFolderOnDisk.mockResolvedValueOnce({ success: true, candidates: [] })
     await mountRail('/loras')

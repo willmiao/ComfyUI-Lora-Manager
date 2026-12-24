@@ -107,6 +107,11 @@ const viewState = computed<ViewState>(() => {
 const isRestorable = computed(
   () => viewState.value === 'deletable' && manifest.value?.restorable === true,
 )
+const isMultiRestorable = computed(() => {
+  if (viewState.value !== 'multi' || anyProbing.value) return false
+  const deletable = rootRows.value.filter((r) => !r.is_symlink && r.result?.success === true)
+  return deletable.length > 0 && deletable.every((r) => r.result?.restorable === true)
+})
 const anyProbing = computed(() => rootRows.value.some((r) => r.probing))
 const selectedRootRows = computed(() =>
   rootRows.value.filter((r) => r.checked && !r.probing && r.result?.success === true),
@@ -123,7 +128,7 @@ const effectiveRootLabel = computed(
   () => props.rootLabel || (candidates.value.length === 1 ? candidates.value[0]?.root || '' : ''),
 )
 const subtitle = computed(() => {
-  if (isRestorable.value) {
+  if (isRestorable.value || isMultiRestorable.value) {
     return t('webui.folderOps.deleteFolder.subtitleRestorable', {}, 'Empty folder · Undo available in toast for 20 seconds')
   }
   return effectiveRootLabel.value
