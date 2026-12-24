@@ -15,6 +15,7 @@ import pytest
 from py.services.lora_service import LoraService
 from py.utils.civitai_utils import build_license_flags
 from py.utils.models import LoraMetadata
+from py.services.compact_civitai import CompactCivitaiPayload
 
 
 def make_service(entries, *, path_available=True):
@@ -241,3 +242,24 @@ async def test_centralized_storage_still_reads_the_sidecar_when_drive_is_offline
     assert partial is False
     assert offline is True
     assert metadata["name"] == "v3.0"
+
+async def test_fallback_unpacks_compact_civitai_payload(offline_model):
+    file_path, entry = offline_model
+    entry["civitai"] = CompactCivitaiPayload(entry["civitai"])
+    service = make_service([entry], path_available=False)
+
+    metadata, partial, offline = await service.get_model_metadata_with_fallback(file_path)
+
+    assert partial is True
+    assert offline is True
+    assert metadata["creator"] == {"username": "artist"}
+    assert metadata["trainedWords"] == ["artist style"]
+    assert metadata["model"] == {
+        "type": "LORA",
+        "allowNoCredit": False,
+        "allowCommercialUse": ["Image", "Rent"],
+        "allowDerivatives": False,
+        "allowDifferentLicense": True,
+    }
+    # Ensure the payload passed to web.json_response contains no raw bytes.
+    json.dumps(metadata)
