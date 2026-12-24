@@ -165,7 +165,16 @@ function openWizardFromTaskCenter(): void {
           <div v-if="hasProgress(task)" class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
             <div class="h-full bg-accent" :style="{ width: progressWidth(task) }"></div>
           </div>
-          <div v-if="task.canPause || task.canCancel" class="mt-2 flex items-center gap-2">
+          <div v-if="task.canPause || task.canCancel || (task.actionLabel && taskStore.hasActionHandler(task.id, task.actionHistoryKey))" class="mt-2 flex items-center gap-2">
+            <button
+              v-if="task.actionLabel && taskStore.hasActionHandler(task.id, task.actionHistoryKey)"
+              type="button"
+              data-testid="task-center-action"
+              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+              @click="taskStore.runActionHandler(task.id, task.actionHistoryKey)"
+            >
+              {{ task.actionLabel }}
+            </button>
             <button
               v-if="task.canPause"
               type="button"
@@ -213,16 +222,27 @@ function openWizardFromTaskCenter(): void {
           </p>
           <div class="mt-1.5 flex items-center justify-between gap-2">
             <span data-testid="task-center-history-time" class="text-[10px] text-ink-soft" :title="formatTime(entry.createdAt)">{{ formatRelativeTime(entry.createdAt) }}</span>
-            <button
-              v-if="taskStore.hasRetryHandler(entry.id)"
-              type="button"
-              :disabled="batchSummaryState.running"
-              data-testid="task-center-retry"
-              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
-              @click="void taskStore.retryTask(entry.id, entry)"
-            >
-              {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button
+                v-if="entry.actionLabel && taskStore.hasActionHandler(entry.id, entry.actionHistoryKey)"
+                type="button"
+                data-testid="task-center-history-action"
+                class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+                @click="taskStore.runActionHandler(entry.id, entry.actionHistoryKey)"
+              >
+                {{ entry.actionLabel }}
+              </button>
+              <button
+                v-if="taskStore.hasRetryHandler(entry.id)"
+                type="button"
+                :disabled="batchSummaryState.running"
+                data-testid="task-center-retry"
+                class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+                @click="void taskStore.retryTask(entry.id, entry)"
+              >
+                {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
+              </button>
+            </div>
           </div>
         </div>
       </div>

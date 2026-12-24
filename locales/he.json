@@ -4052,6 +4052,7 @@
             "clearCompleted": "[TODO: Translate] Clear completed"
         },
         "fetchAll": {
+            "viewReport": "[TODO: Translate] View report",
             "started": "[TODO: Translate] Fetching all CivitAI metadata — progress appears in Tasks",
             "continuesInTasks": "[TODO: Translate] Metadata fetch continues on the server — track progress in Tasks",
             "failed": "[TODO: Translate] Could not fetch metadata from CivitAI",

@@ -264,6 +264,9 @@ describe('TaskDock actionLabel action button', () => {
     expect(spy).toHaveBeenCalledTimes(1)
 
     store.remove('ao-1')
+    expect(store.items.some((entry) => entry.id === 'ao-1')).toBe(false)
+    expect(store.hasActionHandler('ao-1')).toBe(true) // still reachable from History
+    store.clearCompleted()
     expect(store.hasActionHandler('ao-1')).toBe(false)
     w.unmount()
   })

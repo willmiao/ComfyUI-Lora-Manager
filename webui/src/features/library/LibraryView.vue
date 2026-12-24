@@ -45,8 +45,9 @@ import {
 import ModelCard from './components/ModelCard.vue'
 import ModelCardSkeleton from './components/ModelCardSkeleton.vue'
 import ModelContextMenu from './components/ModelContextMenu.vue'
-import MetadataFetchSummaryModal from './components/MetadataFetchSummaryModal.vue'
-import { normalizeFetchSummary, type MetadataFetchSummaryData } from './metadataFetchReport'
+import { normalizeFetchSummary } from './metadataFetchReport'
+import { useFetchReportStore } from '@/stores/fetchReport'
+import { bindFetchReportTaskAction } from './fetchReportTasks'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import BulkTagsDialog from './components/BulkTagsDialog.vue'
 import MoveModelDialog from './components/MoveModelDialog.vue'
@@ -1379,8 +1380,7 @@ watch(
   },
 )
 
-const fetchSummaryOpen = ref(false)
-const fetchSummaryData = ref<MetadataFetchSummaryData | null>(null)
+const fetchReportStore = useFetchReportStore()
 const cleanupFoldersBusy = ref(false)
 
 async function onFetchAllMetadata(): Promise<void> {
@@ -1391,15 +1391,25 @@ async function onFetchAllMetadata(): Promise<void> {
     const res = await fetchAllCivitaiMetadata()
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
     const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
-    fetchSummaryData.value = summary
+    const reportKey = fetchReportStore.saveReport(summary)
+    bindFetchReportTaskAction(taskStore, fetchReportStore, reportKey)
+    const reportToastOptions = {
+      actionLabel: t('webui.fetchAll.viewReport', {}, 'View report'),
+      onAction: () => {
+        fetchReportStore.openReport(reportKey)
+      },
+      duration: 12_000,
+    }
     if (summary.failedCount > 0 || summary.cancelled || summary.rateLimited) {
-      fetchSummaryOpen.value = true
-      if (summary.cancelled) toast.info(t('webui.fetchAll.cancelledInfo', {}, 'Metadata fetch cancelled — partial results in report'))
-      else if (summary.rateLimited) toast.warning(t('webui.fetchAll.rateLimitedInfo', {}, 'CivitAI rate limit reached — partial results in report'))
-      else toast.warning(t('webui.fetchAll.failuresInReport', { count: summary.failedCount }, `${summary.failedCount} item(s) failed — details in report`))
+      fetchReportStore.openReport(reportKey)
+      if (summary.cancelled) toast.info(t('webui.fetchAll.cancelledInfo', {}, 'Metadata fetch cancelled — partial results in report'), reportToastOptions)
+      else if (summary.rateLimited) toast.warning(t('webui.fetchAll.rateLimitedInfo', {}, 'CivitAI rate limit reached — partial results in report'), reportToastOptions)
+      else toast.warning(t('webui.fetchAll.failuresInReport', { count: summary.failedCount }, `${summary.failedCount} item(s) failed — details in report`), reportToastOptions)
     } else {
-      fetchSummaryOpen.value = false
-      toast.success(res.message || t('webui.fetchAll.allUpdated', { count: summary.succeeded }, `${summary.succeeded} item(s) updated`))
+      toast.success(
+        res.message || t('webui.fetchAll.allUpdated', { count: summary.succeeded }, `${summary.succeeded} item(s) updated`),
+        { ...reportToastOptions, duration: 7000 },
+      )
     }
   } catch (error) {
     const msg = (error as Error)?.message || ''
@@ -4140,7 +4150,6 @@ function clearFilters(): void {
       @path-changed="onDetailPathChanged"
       @view-local-versions="onDetailViewLocalVersions"
     />
-      <MetadataFetchSummaryModal :open="fetchSummaryOpen" :summary="fetchSummaryData" @close="fetchSummaryOpen = false" />
   </div>
 </template>
 

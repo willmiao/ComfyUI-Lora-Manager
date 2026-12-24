@@ -10,6 +10,10 @@ import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import AgentEnrichSetupDialog from '@/features/library/components/AgentEnrichSetupDialog.vue'
+import MetadataFetchSummaryModal from '@/features/library/components/MetadataFetchSummaryModal.vue'
+import { useFetchReportStore } from '@/stores/fetchReport'
+import { bindFetchReportTaskAction } from '@/features/library/fetchReportTasks'
+import { normalizeFetchSummary } from '@/features/library/metadataFetchReport'
 import { useAgentEnrichStore } from '@/stores/agentEnrich'
 import { useToastStore } from '@/stores/toasts'
 import { fetchSettings } from '@/api/lora'
@@ -54,6 +58,7 @@ const ui = useUiStore()
 const tasks = useTaskStore()
 const queryClient = useQueryClient()
 const agentStore = useAgentEnrichStore()
+const fetchReportStore = useFetchReportStore()
 const toast = useToastStore()
 
 function openAgentSettingsBridge(): void {
@@ -146,6 +151,25 @@ onMounted(() => {
         : {}),
     }
     tasks.upsert(merged)
+    if (classified.kind === 'metadata') {
+      if (merged.status === 'running') {
+        tasks.unregisterActionHandler('ws-metadata')
+        if (merged.actionLabel || merged.actionHistoryKey) {
+          tasks.patch(merged.id, { actionLabel: undefined, actionHistoryKey: undefined })
+        }
+      } else {
+        const rawStatus = typeof msg.status === 'string' ? msg.status : ''
+        const hasSummaryFields =
+          typeof msg.failure_count === 'number' ||
+          typeof msg.skipped_count === 'number' ||
+          Array.isArray(msg.failures)
+        if (['completed', 'cancelled', 'rate_limited', 'error'].includes(rawStatus) && hasSummaryFields) {
+          const summary = normalizeFetchSummary(msg as Record<string, unknown>)
+          const reportKey = fetchReportStore.saveReport(summary)
+          bindFetchReportTaskAction(tasks, fetchReportStore, reportKey)
+        }
+      }
+    }
     if (!registeredCancelIds.has(merged.id)) {
       registeredCancelIds.add(merged.id)
       tasks.registerCancelHandler(merged.id, async () => {
@@ -244,6 +268,11 @@ onBeforeUnmount(() => {
       @close="agentStore.closeSetup()"
       @open-settings="openAgentSettingsBridge"
       @recheck="void onAgentSetupRecheck()"
+    />
+    <MetadataFetchSummaryModal
+      :open="fetchReportStore.modalOpen"
+      :summary="fetchReportStore.activeSummary"
+      @close="fetchReportStore.closeModal()"
     />
     <DownloadWizard v-if="wizardModalOpen" />
     <DownloadBatchSummaryDialog v-if="summaryModalOpen" />

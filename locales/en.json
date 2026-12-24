@@ -4052,6 +4052,7 @@
       "clearCompleted": "Clear completed"
     },
     "fetchAll": {
+      "viewReport": "View report",
       "started": "Fetching all CivitAI metadata — progress appears in Tasks",
       "continuesInTasks": "Metadata fetch continues on the server — track progress in Tasks",
       "failed": "Could not fetch metadata from CivitAI",

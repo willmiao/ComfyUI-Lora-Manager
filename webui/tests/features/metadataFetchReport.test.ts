@@ -124,6 +124,31 @@ describe('CSV and report builders', () => {
     )
   })
 
+  it('normalizes WS terminal frames with integer success counter and status-based flags', () => {
+    const cancelled = normalizeFetchSummary({
+      status: 'cancelled',
+      success: 4,
+      total: 10,
+      processed: 5,
+      failure_count: 1,
+      skipped_count: 2,
+      failures: [{ name: 'x', error: 'timeout' }],
+    })
+    expect(cancelled.cancelled).toBe(true)
+    expect(cancelled.succeeded).toBe(4)
+    expect(cancelled.failedCount).toBe(1)
+
+    const limited = normalizeFetchSummary({ status: 'rate_limited', success: 2, total: 8, processed: 3, skipped_count: 5 })
+    expect(limited.rateLimited).toBe(true)
+    expect(limited.cancelled).toBe(false)
+  })
+
+  it('annotates CSV when failure detail rows are capped below failedCount', () => {
+    const summary = normalizeFetchSummary({ updated: 0, failure_count: 25, failures: [{ name: 'only-row', error: 'e' }] })
+    const csv = buildMetadataFailureCsvText(summary)
+    expect(csv).toContain('# Note: failure detail rows above are capped at 1 of 25 failed items.\n')
+  })
+
   it('falls back to total=processed and Unknown for empty csv cells', () => {
     const summary = normalizeFetchSummary({
       updated: 0,

@@ -41,8 +41,8 @@ export function normalizeFetchSummary(raw: Record<string, unknown>): MetadataFet
     total: finiteNumber(raw.total, 0),
     processed: finiteNumber(raw.processed, 0),
     elapsedSeconds: finiteNumber(raw.elapsed_seconds, 0),
-    cancelled: raw.success === false && /cancel/i.test(message),
-    rateLimited: /rate limit/i.test(message),
+    cancelled: raw.status === 'cancelled' || (raw.success === false && /cancel/i.test(message)),
+    rateLimited: raw.status === 'rate_limited' || /rate limit/i.test(message),
     failures,
   }
 }
@@ -56,6 +56,9 @@ export function buildMetadataFailureCsvText(summary: MetadataFetchSummaryData): 
   }
   csv += `\n# Summary: ${summary.succeeded} success, ${summary.failedCount} failed, ${summary.skippedCount} skipped, ${summary.elapsedSeconds}s\n`
   csv += `# Total scanned: ${summary.total || summary.processed}\n`
+  if (summary.failedCount > summary.failures.length) {
+    csv += `# Note: failure detail rows above are capped at ${summary.failures.length} of ${summary.failedCount} failed items.\n`
+  }
   return csv
 }
 

@@ -25,6 +25,8 @@ export interface TaskEntry {
   retryData?: unknown
   /** Optional action button label rendered on the Task Dock card (handler kept in memory). */
   actionLabel?: string
+  /** Optional disambiguator so repeated runs sharing one task id bind History rows to their own result. */
+  actionHistoryKey?: string
   createdAt: number
 }
 
@@ -104,6 +106,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const idx = history.value.findIndex((h) => h.id === snapshot.id && h.createdAt === snapshot.createdAt)
     if (idx >= 0) history.value.splice(idx, 1)
     history.value = [snapshot, ...history.value].slice(0, MAX_HISTORY_ENTRIES)
+    pruneActionHandlers()
   }
 
   function upsert(entry: TaskEntry): void {
@@ -130,6 +133,12 @@ export const useTaskStore = defineStore('tasks', () => {
   function scheduleAutoRemove(id: string, status: TaskStatus): void {
     const prev = timers.get(id)
     if (prev !== undefined) clearTimeout(prev)
+    // Action-bearing result cards (Summary / View report) stay in Dock until user dismisses them
+    // or Clear completed; they are still archived to History immediately.
+    if (actionHandlers.has(id)) {
+      timers.delete(id)
+      return
+    }
     const delay = status === 'completed' ? 3500 : 8000
     const timer = setTimeout(() => {
       timers.delete(id)
@@ -149,11 +158,29 @@ export const useTaskStore = defineStore('tasks', () => {
     }
     cancelHandlers.delete(id)
     pauseHandlers.delete(id)
-    actionHandlers.delete(id)
     // History entries remain retryable via retryTask's history lookup (see tasksHistory.test.ts).
     if (!history.value.some((entry) => entry.id === id)) retryHandlers.delete(id)
     items.value = items.value.filter((task) => task.id !== id)
+    pruneActionHandlers()
     return true
+  }
+
+  function pruneActionHandlers(): void {
+    for (const key of Array.from(actionHandlers.keys())) {
+      const sep = key.lastIndexOf('::')
+      if (sep < 0) {
+        const id = key
+        const live = items.value.some((t) => t.id === id) || history.value.some((h) => h.id === id)
+        if (!live) actionHandlers.delete(key)
+        continue
+      }
+      const id = key.slice(0, sep)
+      const tag = key.slice(sep + 2)
+      const live = history.value.some(
+        (h) => h.id === id && String(h.actionHistoryKey ?? h.createdAt) === tag,
+      )
+      if (!live) actionHandlers.delete(key)
+    }
   }
 
   function clearCompleted(): void {
@@ -173,6 +200,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
     items.value = items.value.filter((task) => !FINISHED_STATUSES.has(task.status))
     history.value = []
+    pruneActionHandlers()
     for (const id of Array.from(retryHandlers.keys())) {
       if (!remainingIds.has(id)) retryHandlers.delete(id)
     }
@@ -329,20 +357,28 @@ export const useTaskStore = defineStore('tasks', () => {
 
   const actionHandlers = new Map<string, () => void>()
 
-  function registerActionHandler(id: string, handler: () => void): void {
+  function registerActionHandler(id: string, handler: () => void, historyKey?: string): void {
     actionHandlers.set(id, handler)
+    if (historyKey !== undefined) actionHandlers.set(`${id}::${historyKey}`, handler)
+    const pendingTimer = timers.get(id)
+    if (pendingTimer !== undefined) {
+      clearTimeout(pendingTimer)
+      timers.delete(id)
+    }
   }
 
   function unregisterActionHandler(id: string): void {
     actionHandlers.delete(id)
   }
 
-  function hasActionHandler(id: string): boolean {
+  function hasActionHandler(id: string, historyKey?: string): boolean {
+    if (historyKey !== undefined) return actionHandlers.has(`${id}::${historyKey}`)
     return actionHandlers.has(id)
   }
 
-  function runActionHandler(id: string): void {
-    actionHandlers.get(id)?.()
+  function runActionHandler(id: string, historyKey?: string): void {
+    const key = historyKey !== undefined ? `${id}::${historyKey}` : id
+    actionHandlers.get(key)?.()
   }
 
   function recordFinished(entry: TaskEntry): void {
