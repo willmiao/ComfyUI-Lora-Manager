@@ -350,7 +350,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(textOf(source)).toContain('Open on CivitAI')
   })
 
-  it('shows source generation metadata for the Preview stage and links to the source example', async () => {
+  it('shows source generation metadata for Preview without the redundant View example button', async () => {
     await mountReady(
       buildMetadata({
         images: [META_IMAGE],
@@ -371,9 +371,9 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     await click(q('detail-copy-negative'))
     expect(clipboard.copyText).toHaveBeenLastCalledWith('blurry, low detail')
 
-    await click(q('detail-preview-context-source'))
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
-    expect(qExists('detail-example-meta')).toBe(true)
+    expect(qExists('detail-preview-context-source')).toBe(false)
+    expect(textOf(q('detail-preview-source'))).toContain('Preview uses Example 01')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
   })
 
   it('renders an explicit Preview metadata fallback for an independent uploaded preview', async () => {
@@ -1193,15 +1193,33 @@ describe('ModelDetailSheet — Preview rating and SFW-only example filtering', (
     // Source example is level 8 (X), cover is level 1 (PG): must display the cover's level.
     expect(textOf(q('detail-preview-rating'))).toContain('PG')
     await click(q('detail-preview-rating'))
-    expect(qExists('detail-preview-rating-options')).toBe(true)
-    const levelEight = qa('detail-preview-rating-option').find(
-      (el) => el.getAttribute('data-level') === '8',
-    )!
-    await click(levelEight)
+    // Uses the exact same teleported menu + rating radio options as examples (never clipped by context).
+    expect(qExists('example-actions-menu')).toBe(true)
+    expect(q('detail-context-slot').contains(q('example-actions-menu'))).toBe(false)
+    expect(q('example-rating-option-1').getAttribute('aria-checked')).toBe('true')
+    expect(qExists('example-menu-back')).toBe(false)
+    expect(qExists('example-menu-set-preview')).toBe(false)
+    await click(q('example-rating-option-8'))
 
     expect(api.saveModelMetadata).toHaveBeenCalledWith(DETAIL_PATH, { preview_nsfw_level: 8 })
-    expect(qExists('detail-preview-rating-options')).toBe(false)
+    expect(qExists('example-actions-menu')).toBe(false)
     expect(textOf(q('detail-preview-rating'))).not.toContain('PG')
+  })
+
+  it('does not re-insert the source example into filmstrip when Preview rating changes on legacy models', async () => {
+    // Default fixture has no explicit preview_source and preview_nsfw_level=1 matching images[0].
+    await mountReady()
+    const initialKeys = () => qa('detail-showcase-thumb').map((el) => el.getAttribute('data-example-key'))
+    expect(initialKeys()).toEqual(['preview', 'civitai:1', 'civitai:2'])
+
+    await click(q('detail-preview-rating'))
+    await click(q('example-rating-option-4'))
+    expect(initialKeys()).toEqual(['preview', 'civitai:1', 'civitai:2'])
+    expect(textOf(q('detail-preview-rating'))).not.toContain('PG13')
+
+    await click(q('detail-preview-rating'))
+    await click(q('example-rating-option-1'))
+    expect(initialKeys()).toEqual(['preview', 'civitai:1', 'civitai:2'])
   })
 
   it('hides NSFW examples in Detail when show_only_sfw is enabled and shows the hidden count', async () => {

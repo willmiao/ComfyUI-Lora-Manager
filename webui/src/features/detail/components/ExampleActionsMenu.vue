@@ -39,11 +39,20 @@ const props = withDefaults(
     isPreviewSource?: boolean
     canManage?: boolean
     initialView?: 'actions' | 'rating'
+    /** Open directly on a standalone Content rating view (e.g. for the cover preview). */
+    ratingOnly?: boolean
+    targetKey?: string
+    ratingLevel?: number | null
+    ratingBusy?: boolean
   }>(),
   {
     isPreviewSource: false,
     canManage: false,
     initialView: 'actions',
+    ratingOnly: false,
+    targetKey: '',
+    ratingLevel: null,
+    ratingBusy: false,
   },
 )
 
@@ -71,7 +80,7 @@ let returnFocus: HTMLElement | null = null
 let returnFocusVisible = false
 let backdropDismissed = false
 
-const exampleKey = computed(() => props.example?.key ?? '')
+const exampleKey = computed(() => props.example?.key || props.targetKey || '')
 const isCustom = computed(() => props.example?.source === 'custom')
 
 /* ---------------------------------------------------------------------------
@@ -85,7 +94,13 @@ const ratingOptions = computed(() =>
   })),
 )
 
-const currentLevel = computed(() => normalizedExampleRating(props.example?.nsfwLevel))
+const currentLevel = computed(() =>
+  normalizedExampleRating(
+    props.ratingLevel !== null && props.ratingLevel !== undefined
+      ? props.ratingLevel
+      : props.example?.nsfwLevel,
+  ),
+)
 
 const currentRatingLabel = computed(() => {
   const match = ratingOptions.value.find((option) => option.level === currentLevel.value)
@@ -202,19 +217,20 @@ function onKeydown(event: KeyboardEvent): void {
  * ------------------------------------------------------------------------- */
 
 function resetView(): void {
-  view.value = props.initialView
-  fromActions.value = props.initialView === 'actions'
+  view.value = props.ratingOnly ? 'rating' : props.initialView
+  fromActions.value = !props.ratingOnly && props.initialView === 'actions'
   measuredHeight.value = 0
   backdropDismissed = false
 }
 
 watch(
-  () => [props.open, exampleKey.value] as const,
-  ([open, key], previous) => {
+  () => [props.open, exampleKey.value, props.ratingOnly] as const,
+  ([open, key, ratingOnly], previous) => {
     const wasOpen = previous?.[0] ?? false
     const previousKey = previous?.[1] ?? ''
-    if (open && (!wasOpen || previousKey !== key)) resetView()
-    if (open && (!wasOpen || previousKey !== key)) {
+    const previousRatingOnly = previous?.[2] ?? false
+    if (open && (!wasOpen || previousKey !== key || ratingOnly !== previousRatingOnly)) resetView()
+    if (open && (!wasOpen || previousKey !== key || ratingOnly !== previousRatingOnly)) {
       if (!wasOpen) {
         returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
         returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
@@ -239,11 +255,12 @@ watch(
 )
 
 watch(
-  () => props.initialView,
+  () => [props.initialView, props.ratingOnly] as const,
   (value) => {
     if (!props.open) return
-    view.value = value
-    fromActions.value = value === 'actions'
+    const initialView = value[0]
+    view.value = props.ratingOnly ? 'rating' : initialView
+    fromActions.value = !props.ratingOnly && initialView === 'actions'
     measuredHeight.value = 0
     focusInitial()
   },
@@ -328,9 +345,11 @@ function onBack(): void {
 }
 
 function onChooseRating(level: number): void {
-  const example = props.example
-  if (!example) return
-  emit('set-rating', example.key, level)
+  if (props.ratingBusy) return
+  const key = exampleKey.value
+  if (!key) return
+  if (!props.example && !props.ratingOnly) return
+  emit('set-rating', key, level)
   emit('close')
 }
 
@@ -376,7 +395,7 @@ onBeforeUnmount(() => {
       <div
         ref="menuEl"
         role="menu"
-        :aria-label="t('webui.detail.exampleActions', {}, 'Example actions')"
+        :aria-label="ratingOnly ? t('webui.detail.contentRating', {}, 'Content rating') : t('webui.detail.exampleActions', {}, 'Example actions')"
         class="fixed z-[96] max-h-[calc(100vh-16px)] w-[224px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         data-testid="example-actions-menu"
@@ -385,7 +404,7 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop
       >
         <!-- Actions view -->
-        <template v-if="view === 'actions'">
+        <template v-if="view === 'actions' && !ratingOnly">
           <button
             type="button"
             role="menuitem"
@@ -469,7 +488,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <div class="flex items-center gap-1 px-0.5 pb-1 pt-0.5">
             <button
-              v-if="fromActions"
+              v-if="fromActions && !ratingOnly"
               type="button"
               class="grid size-6 shrink-0 place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
               :aria-label="t('common.actions.back', {}, 'Back')"
@@ -492,6 +511,7 @@ onBeforeUnmount(() => {
             :aria-checked="currentLevel === option.level ? 'true' : 'false'"
             class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
             :class="currentLevel === option.level ? 'text-ink-strong' : 'text-ink-soft'"
+            :disabled="ratingBusy"
             :data-testid="`example-rating-option-${option.level}`"
             @click="onChooseRating(option.level)"
           >

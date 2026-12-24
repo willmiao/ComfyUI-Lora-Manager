@@ -1559,7 +1559,7 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     // Handle-only drag: chip container is not draggable, grip handle is.
     const editChip = document.body.querySelector<HTMLElement>('.lm-trig-edit-chip')!
     expect(editChip.draggable).toBe(false)
-    expect(editChip.querySelector<HTMLElement>('[draggable="true"]')).not.toBeNull()
+    expect(qa('detail-trigger-drag-handle')).toHaveLength(2)
 
     // Second Escape on an unmodified chip falls back to cancelling the field editor.
     qa('detail-trigger-chip-input')[0]!.focus()
@@ -1682,5 +1682,72 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     const tips = qa('detail-usage-tip').map((el) => textOf(el))
     expect(tips).toHaveLength(1)
     expect(tips[0]).toBe('Strength Min 0.6')
+  })
+
+  it('shows a live drop placeholder and pointer-following ghost while sorting trigger chips', async () => {
+    await mountReady({ civitai: { trainedWords: ['first', 'second', 'third'] } })
+    await click(q('detail-edit-triggers'))
+
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-trigger-sort-chip')) {
+        const all = Array.from(document.querySelectorAll('[data-trigger-sort-chip]'))
+        const pos = Math.max(0, all.indexOf(this))
+        return { left: pos * 120, top: 100, right: pos * 120 + 100, bottom: 132, width: 100, height: 32, x: pos * 120, y: 100, toJSON: () => ({}) } as DOMRect
+      }
+      return new DOMRect(0, 0, 100, 32)
+    })
+    try {
+      const handle = qa('detail-trigger-drag-handle')[0]!
+      handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 10, clientY: 110, button: 0 }))
+      // Sub-threshold move must not lift the chip.
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 12, clientY: 112 }))
+      await settle()
+      expect(qExists('detail-trigger-drag-ghost')).toBe(false)
+
+      // Cross threshold and move to the right of the second sibling chip's midpoint.
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 205, clientY: 110 }))
+      await settle()
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 180, clientY: 110 }))
+      await settle()
+      expect(qExists('detail-trigger-drag-ghost')).toBe(true)
+      expect(textOf(q('detail-trigger-drag-ghost'))).toContain('first')
+      const children = Array.from(document.querySelector('.lm-trig-edit-list')!.children)
+      const placeholderIndex = children.findIndex((el) => el.getAttribute('data-testid') === 'detail-trigger-drop-placeholder')
+      expect(placeholderIndex).toBe(2)
+
+      document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 205, clientY: 110 }))
+      await settle()
+      expect(qExists('detail-trigger-drag-ghost')).toBe(false)
+      expect(qExists('detail-trigger-drop-placeholder')).toBe(false)
+      expect(qa<HTMLInputElement>('detail-trigger-chip-input').map((input) => input.value)).toEqual(['second', 'third', 'first'])
+
+      // A new drag cancelled with Escape restores original order and keeps the editor open.
+      qa('detail-trigger-drag-handle')[0]!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 10, clientY: 110, button: 0 }))
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 205, clientY: 110 }))
+      await settle()
+      expect(qExists('detail-trigger-drag-ghost')).toBe(true)
+      dispatchKey(document, 'Escape')
+      await settle()
+      expect(qExists('detail-trigger-drag-ghost')).toBe(false)
+      expect(qa<HTMLInputElement>('detail-trigger-chip-input').map((input) => input.value)).toEqual(['second', 'third', 'first'])
+    } finally {
+      rectSpy.mockRestore()
+    }
+  })
+
+  it('labels external source examples with their ecosystem instead of CivitAI', async () => {
+    await mountReady({
+      source_platform: 'huggingface',
+      source_url: 'https://huggingface.co/org/lora',
+    })
+    const thumb = qa('detail-showcase-thumb').find((el) => el.getAttribute('data-example-key') === 'civitai:1')!
+    await click(thumb)
+    expect(textOf(q('detail-stage-badge'))).toContain('HUGGING FACE')
+    expect(textOf(q('detail-example-meta'))).toContain('HUGGING FACE')
+    expect(textOf(q('detail-example-meta'))).not.toContain('CIVITAI')
+    expect(q<HTMLAnchorElement>('detail-example-source').getAttribute('href')).toBe('https://huggingface.co/org/lora')
+    expect(textOf(q('detail-example-source'))).toContain('Hugging Face')
+    await click(q('detail-tab-examples'))
+    expect(textOf(q('detail-examples-filter-civitai'))).toContain('Hugging Face')
   })
 })

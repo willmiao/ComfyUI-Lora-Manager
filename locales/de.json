@@ -4161,7 +4161,8 @@
             "hashesAndIds": "[TODO: Translate] Hashes and IDs",
             "triggerEmptyPhrase": "[TODO: Translate] Trigger phrase #{index} is empty. Remove the chip or enter text.",
             "triggerDuplicatePhrase": "[TODO: Translate] Duplicate trigger phrase: \"{word}\".",
-            "showAllSuggestions": "[TODO: Translate] Show all ({count})"
+            "showAllSuggestions": "[TODO: Translate] Show all ({count})",
+            "remoteSourceFilter": "[TODO: Translate] Remote"
         },
         "common": {
             "cancel": "[TODO: Translate] Cancel",

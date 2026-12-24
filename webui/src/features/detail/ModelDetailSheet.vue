@@ -64,6 +64,7 @@ import type {
 } from '@/api/types'
 import {
   EXAMPLE_RATING_OPTIONS,
+  examplePlatformLabel,
   normalizeModelDetail,
   normalizedExampleRating,
   type ModelDetailData,
@@ -608,7 +609,6 @@ const exampleFilter = ref<ExampleFilter>('all')
 const stageMediaFailed = ref(false)
 const previewBusyKey = ref('')
 const ratingBusyKey = ref('')
-const previewRatingEditing = ref(false)
 const previewRatingBusy = ref(false)
 const stageFit = ref<'contain' | 'cover'>(
   readStorage(STAGE_FIT_STORAGE_KEY) === 'contain' ? 'contain' : 'cover',
@@ -622,7 +622,9 @@ const exampleMenu = reactive<{
   x: number
   y: number
   initialView: ExampleMenuView
-}>({ open: false, key: '', x: 0, y: 0, initialView: 'actions' })
+  ratingOnly: boolean
+}>({ open: false, key: '', x: 0, y: 0, initialView: 'actions', ratingOnly: false })
+const PREVIEW_RATING_MENU_KEY = '__preview-rating__'
 
 const importOpen = ref(false)
 const discardConfirmOpen = ref(false)
@@ -644,6 +646,14 @@ const filterCounts = computed(() => ({
   custom: customExampleCount.value,
 }))
 
+const remoteExampleFilterLabel = computed(() => {
+  const remote = examples.value.filter((example) => example.source !== 'custom')
+  if (!remote.length) return t('webui.detail.sourceCivitai', {}, 'CivitAI')
+  const platforms = new Set(remote.map((example) => example.platform || 'civitai'))
+  if (platforms.size > 1) return t('webui.detail.remoteSourceFilter', {}, 'Remote')
+  return examplePlatformLabel(remote[0]!)
+})
+
 /**
  * Preview is a role, not an extra copy of a source image: when the preview was
  * generated from one of the examples (`previewSourceExample`), that source is
@@ -651,16 +661,37 @@ const filterCounts = computed(() => ({
  * The Examples grid keeps every example (with a PREVIEW badge on the source),
  * and `exampleOrdinal` / `examplesCountLabel` still use the real example list.
  */
-const resolvedPreviewSourceKey = computed<string | null>(() =>
-  resolvePreviewSourceKey({
-    previewSource: rawDetails.value?.preview_source,
-    previewUrl: detail.value?.previewUrl || '',
-    previewIsVideo: Boolean(detail.value?.previewIsVideo),
-    previewNsfwLevel: detail.value?.previewNsfwLevel ?? rawDetails.value?.preview_nsfw_level,
-    examples: examples.value,
-    civitai: rawDetails.value?.civitai || null,
-    settings: props.settings,
-  }).key,
+const resolvedPreviewSourceKey = ref<string | null>(null)
+// Resolve legacy heuristic only when source identity inputs change, NOT when the
+// user edits preview_nsfw_level afterwards (otherwise dedupe flickers and inserts
+// a duplicate of the source example next to Preview).
+watch(
+  [
+    () => props.filePath,
+    () => rawDetails.value?.preview_source,
+    () => detail.value?.previewUrl || '',
+    () => Boolean(detail.value?.previewIsVideo),
+    () => examples.value.map((example) => example.key).join('\n'),
+    () => props.settings?.blur_mature_content,
+    () => props.settings?.mature_blur_level,
+  ],
+  () => {
+    const current = detail.value
+    if (!current) {
+      resolvedPreviewSourceKey.value = null
+      return
+    }
+    resolvedPreviewSourceKey.value = resolvePreviewSourceKey({
+      previewSource: rawDetails.value?.preview_source,
+      previewUrl: current.previewUrl || '',
+      previewIsVideo: Boolean(current.previewIsVideo),
+      previewNsfwLevel: current.previewNsfwLevel,
+      examples: examples.value,
+      civitai: rawDetails.value?.civitai || null,
+      settings: props.settings,
+    }).key
+  },
+  { immediate: true },
 )
 const effectivePreviewSourceKey = computed<string | null>(() =>
   previewSourceOverrideKey.value !== undefined
@@ -693,7 +724,7 @@ interface ShowcaseItem {
 }
 
 const showcaseItems = computed<ShowcaseItem[]>(() => {
-  const sourceKey = previewSourceExample.value?.key ?? null
+  const sourceKey = effectivePreviewSourceKey.value
   return [
     { key: 'preview', kind: 'preview', example: null },
     ...examples.value
@@ -795,10 +826,7 @@ const previewUsesLabel = computed(() => {
 const stageBadgeLabel = computed(() => {
   const example = activeExample.value
   if (!example) return t('webui.detail.previewBadge', {}, 'PREVIEW')
-  const source =
-    example.source === 'custom'
-      ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
-      : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
+  const source = examplePlatformLabel(example).toUpperCase()
   return `${t('webui.detail.exampleLabel', {}, 'EXAMPLE')} ${exampleOrdinal(example)} · ${source}`
 })
 
@@ -983,6 +1011,13 @@ const contextRatingLabel = computed(() =>
 const contextLink = computed<{ href: string; label: string } | null>(() => {
   const example = contextExample.value
   if (example) {
+    if ((example.platform || 'civitai') !== 'custom' && (example.platform || 'civitai') !== 'civitai') {
+      const externalUrl =
+        String(rawDetails.value?.source_url || detail.value?.hfUrl || '').trim()
+      if (externalUrl) {
+        return { href: externalUrl, label: `Open on ${examplePlatformLabel(example)}` }
+      }
+    }
     if (example.source === 'civitai' && detail.value?.civitaiUrl) {
       return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }
     }
@@ -1307,6 +1342,7 @@ function openExampleActions(
 function closeExampleMenu(): void {
   exampleMenu.open = false
   exampleMenu.key = ''
+  exampleMenu.ratingOnly = false
 }
 
 function openOriginalForExample(example: ModelDetailExample): void {
@@ -1316,6 +1352,23 @@ function openOriginalForExample(example: ModelDetailExample): void {
       : runtime.mediaUrl(example.url)
   if (!href || typeof window === 'undefined') return
   window.open(href, '_blank', 'noopener,noreferrer')
+}
+
+function openPreviewRatingMenu(event: MouseEvent): void {
+  if (previewRatingBusy.value || !targetFilePath.value) return
+  closeExampleMenu()
+  const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const rect = target?.getBoundingClientRect()
+  const menuWidth = 224
+  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1280
+  exampleMenu.open = true
+  exampleMenu.key = PREVIEW_RATING_MENU_KEY
+  exampleMenu.ratingOnly = true
+  exampleMenu.x = rect
+    ? Math.max(8, Math.min(rect.left, viewportWidth - menuWidth - 8))
+    : event.clientX
+  exampleMenu.y = rect ? rect.bottom + 6 : event.clientY
+  exampleMenu.initialView = 'rating'
 }
 
 async function copyExamplePrompt(example: ModelDetailExample): Promise<void> {
@@ -1347,6 +1400,11 @@ function onExampleMenuCopyPrompt(key: string): void {
 }
 
 function onExampleMenuSetRating(key: string, level: number): void {
+  if (key === PREVIEW_RATING_MENU_KEY) {
+    closeExampleMenu()
+    void updatePreviewRating(level)
+    return
+  }
   const example = examples.value.find((entry) => entry.key === key)
   closeExampleMenu()
   if (example) void updateExampleRating(example, level)
@@ -1485,7 +1543,6 @@ function onImportOpenSettings(): void {
 
 function resetShowcaseState(): void {
   versionsTabMounted.value = false
-  previewRatingEditing.value = false
   previewRatingBusy.value = false
   clearTriggerCopyTimers()
   selectedKey.value = 'preview'
@@ -1571,7 +1628,6 @@ async function updatePreviewRating(level: number): Promise<void> {
       )
       void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
     }
-    previewRatingEditing.value = false
     toast.success(t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`))
   } catch (error) {
     const message = (error as Error)?.message || String(error)
@@ -1655,7 +1711,47 @@ const triggerSuggestionsLoading = ref(false)
 const triggerSuggestionsError = ref(false)
 const showAllTriggerSuggestions = ref(false)
 const triggerFocusOriginals = new Map<number, string>()
-const dragTriggerIndex = ref<number | null>(null)
+interface TriggerSortDragState {
+  fromIndex: number
+  insertIndex: number
+  pointerX: number
+  pointerY: number
+  offsetX: number
+  offsetY: number
+  width: number
+  height: number
+  word: string
+}
+const triggerEditListEl = ref<HTMLElement | null>(null)
+const triggerSortDrag = ref<TriggerSortDragState | null>(null)
+let triggerPendingSort: {
+  fromIndex: number
+  startX: number
+  startY: number
+  pointerId: number
+  itemEl: HTMLElement
+} | null = null
+let triggerSortSnapshot: string[] = []
+
+const triggerRenderSlots = computed<Array<{ key: string; isPlaceholder: boolean; sourceIndex: number }>>(() => {
+  const total = triggerDraft.value.length
+  const drag = triggerSortDrag.value
+  if (!drag) {
+    return Array.from({ length: total }, (_, index) => ({
+      key: `chip-${index}`,
+      isPlaceholder: false,
+      sourceIndex: index,
+    }))
+  }
+  const others: Array<{ key: string; isPlaceholder: boolean; sourceIndex: number }> = []
+  for (let index = 0; index < total; index++) {
+    if (index === drag.fromIndex) continue
+    others.push({ key: `chip-${index}`, isPlaceholder: false, sourceIndex: index })
+  }
+  const insertAt = Math.max(0, Math.min(others.length, drag.insertIndex))
+  others.splice(insertAt, 0, { key: 'drop-placeholder', isPlaceholder: true, sourceIndex: -1 })
+  return others
+})
 const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', strengthMin: '', strengthMax: '', clipSkip: '' })
 const baseModelOptions = ref<string[]>([])
 const inlineBaseline = ref('')
@@ -1767,7 +1863,7 @@ function clearInlineEditorState(): void {
   tagInputDraft.value = ''
   triggerDraft.value = []
   triggerInputDraft.value = ''
-  dragTriggerIndex.value = null
+  cleanupTriggerSort()
   inlineReturnFocus = null
 }
 
@@ -2086,20 +2182,132 @@ function handleChipInputEscape(event: KeyboardEvent): boolean {
   return true
 }
 
-function onTriggerDragStart(index: number, event: DragEvent): void {
-  dragTriggerIndex.value = index
-  event.dataTransfer?.setData('text/plain', String(index))
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+function cleanupTriggerSort(): void {
+  triggerPendingSort = null
+  triggerSortDrag.value = null
+  triggerSortSnapshot = []
+  document.removeEventListener('pointermove', onTriggerSortPointerMove, true)
+  document.removeEventListener('pointerup', onTriggerSortPointerUp, true)
+  document.removeEventListener('pointercancel', onTriggerSortPointerCancel, true)
+  if (typeof document !== 'undefined') document.body.style.userSelect = ''
 }
 
-function onTriggerDrop(targetIndex: number): void {
-  const from = dragTriggerIndex.value
-  dragTriggerIndex.value = null
-  if (from === null || from === targetIndex || from < 0 || from >= triggerDraft.value.length) return
-  const next = [...triggerDraft.value]
-  const [moved] = next.splice(from, 1)
-  if (moved !== undefined) next.splice(targetIndex, 0, moved)
-  triggerDraft.value = next
+function updateTriggerInsertIndex(pointerX: number, pointerY: number): void {
+  const drag = triggerSortDrag.value
+  const container = triggerEditListEl.value
+  if (!drag || !container) return
+  const others = Array.from(
+    container.querySelectorAll<HTMLElement>('[data-trigger-sort-chip]'),
+  ).filter((el) => Number(el.getAttribute('data-source-index')) !== drag.fromIndex)
+  if (!others.length) {
+    drag.insertIndex = 0
+    return
+  }
+  let insertAfterPos = -1
+  for (let pos = 0; pos < others.length; pos++) {
+    const rect = others[pos]!.getBoundingClientRect()
+    if (pointerY < rect.top) {
+      insertAfterPos = pos - 1
+      break
+    }
+    if (pointerY <= rect.bottom && pointerX < rect.left + rect.width / 2) {
+      insertAfterPos = pos - 1
+      break
+    }
+    insertAfterPos = pos
+  }
+  drag.insertIndex = Math.max(0, insertAfterPos + 1)
+}
+
+function onTriggerHandlePointerDown(index: number, event: PointerEvent): void {
+  if (typeof event.button === 'number' && event.button !== 0) return
+  if (triggerSortDrag.value || triggerPendingSort || inlineBusy.value) return
+  const handle = event.currentTarget as HTMLElement | null
+  const itemEl = handle?.closest<HTMLElement>('.lm-trig-edit-chip')
+  if (!itemEl) return
+  cleanupTriggerSort()
+  triggerPendingSort = {
+    fromIndex: index,
+    startX: event.clientX,
+    startY: event.clientY,
+    pointerId: event.pointerId,
+    itemEl,
+  }
+  triggerSortSnapshot = [...triggerDraft.value]
+  document.addEventListener('pointermove', onTriggerSortPointerMove, true)
+  document.addEventListener('pointerup', onTriggerSortPointerUp, true)
+  document.addEventListener('pointercancel', onTriggerSortPointerCancel, true)
+}
+
+function onTriggerSortPointerMove(event: PointerEvent): void {
+  if (triggerPendingSort) {
+    const pending = triggerPendingSort
+    const dx = event.clientX - pending.startX
+    const dy = event.clientY - pending.startY
+    if (Math.hypot(dx, dy) < 5) return
+    const rect = pending.itemEl.getBoundingClientRect()
+    event.preventDefault()
+    triggerPendingSort = null
+    triggerSortDrag.value = {
+      fromIndex: pending.fromIndex,
+      insertIndex: pending.fromIndex,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      offsetX: pending.startX - rect.left,
+      offsetY: pending.startY - rect.top,
+      width: rect.width || 160,
+      height: rect.height || 32,
+      word: triggerDraft.value[pending.fromIndex] || '',
+    }
+    document.body.style.userSelect = 'none'
+    updateTriggerInsertIndex(event.clientX, event.clientY)
+    return
+  }
+  const drag = triggerSortDrag.value
+  if (!drag) return
+  event.preventDefault()
+  drag.pointerX = event.clientX
+  drag.pointerY = event.clientY
+  updateTriggerInsertIndex(event.clientX, event.clientY)
+}
+
+function onTriggerSortPointerUp(): void {
+  finishTriggerSort(true)
+}
+
+function onTriggerSortPointerCancel(): void {
+  finishTriggerSort(false)
+}
+
+function finishTriggerSort(commit: boolean): void {
+  const drag = triggerSortDrag.value
+  const hadPending = Boolean(triggerPendingSort)
+  const snapshot = [...triggerSortSnapshot]
+  cleanupTriggerSort()
+  if (!drag) {
+    void hadPending
+    return
+  }
+  if (commit) {
+    const effective = snapshot.length ? snapshot : triggerDraft.value
+    const others = effective.map((_, index) => index).filter((index) => index !== drag.fromIndex)
+    const insertAt = Math.max(0, Math.min(others.length, drag.insertIndex))
+    const orderedIndices = [
+      ...others.slice(0, insertAt),
+      drag.fromIndex,
+      ...others.slice(insertAt),
+    ]
+    triggerDraft.value = orderedIndices.map((index) => effective[index] ?? '')
+    triggerFocusOriginals.clear()
+  }
+  triggerSortSnapshot = []
+  // Prevent the trailing click from focusing/activating a chip under the cursor.
+  const swallowClick = (clickEvent: Event) => {
+    clickEvent.preventDefault()
+    clickEvent.stopPropagation()
+  }
+  document.addEventListener('click', swallowClick, true)
+  setTimeout(() => document.removeEventListener('click', swallowClick, true), 0)
 }
 
 async function saveInlineEdit(): Promise<void> {
@@ -2818,6 +3026,12 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     }
     return
   }
+  if (event.key === 'Escape' && (triggerSortDrag.value || triggerPendingSort)) {
+    event.preventDefault()
+    event.stopPropagation()
+    finishTriggerSort(false)
+    return
+  }
   if (handleChipInputEscape(event)) return
   if (event.key === 'Tab') {
     if (childOverlayOpen.value || hasExternalModalOpen()) return
@@ -2890,12 +3104,6 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   if (childOverlayOpen.value || hasExternalModalOpen()) return
   const escapeTarget = event.target as HTMLElement | null
   if (escapeTarget?.tagName === 'SELECT') return
-  if (previewRatingEditing.value) {
-    event.preventDefault()
-    event.stopPropagation()
-    previewRatingEditing.value = false
-    return
-  }
   if (activeInlineField.value && activeTab.value === 'overview') {
     event.preventDefault()
     event.stopPropagation()
@@ -2920,15 +3128,15 @@ function onWindowKeydown(event: KeyboardEvent): void {
     cancelDiscardConfirm()
     return
   }
+  if (event.key === 'Escape' && (triggerSortDrag.value || triggerPendingSort)) {
+    event.preventDefault()
+    event.stopPropagation()
+    finishTriggerSort(false)
+    return
+  }
   if (handleChipInputEscape(event)) return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
   if ((event.target as HTMLElement | null)?.tagName === 'SELECT') return
-  if (previewRatingEditing.value) {
-    event.preventDefault()
-    event.stopPropagation()
-    previewRatingEditing.value = false
-    return
-  }
   if (activeInlineField.value && activeTab.value === 'overview') {
     event.preventDefault()
     event.stopPropagation()
@@ -2953,6 +3161,7 @@ watch(
 onBeforeUnmount(() => {
   clearStageLoadingTimer()
   clearTriggerCopyTimers()
+  cleanupTriggerSort()
   ui.detailOverlayOpen = false
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('keydown', onWindowKeydown, true)
@@ -3353,11 +3562,7 @@ watch(
                           ? 'border-accent-border bg-accent-soft text-accent'
                           : 'border-line-strong bg-ground text-subtle'
                       "
-                    >{{
-                      activeExample.source === 'custom'
-                        ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
-                        : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
-                    }}</span>
+                    >{{ examplePlatformLabel(activeExample).toUpperCase() }}</span>
                   </div>
                   <div v-else class="flex min-w-0 items-center gap-2">
                     <span class="font-mono lm-t-micro font-semibold uppercase tracking-[0.1em] text-accent">
@@ -3366,11 +3571,7 @@ watch(
                     <span
                       v-if="previewSourceExample"
                       class="inline-flex h-[18px] items-center rounded border border-line-strong bg-ground px-1.5 font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
-                    >{{
-                      previewSourceExample.source === 'custom'
-                        ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
-                        : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
-                    }}</span>
+                    >{{ examplePlatformLabel(previewSourceExample).toUpperCase() }}</span>
                     <span v-else class="text-xs text-subtle">{{ t('webui.detail.localPreview', {}, 'Local preview') }}</span>
                   </div>
 
@@ -3417,13 +3618,6 @@ watch(
                       <Ellipsis :size="14" :stroke-width="1.7" aria-hidden="true" />
                     </button>
                   </div>
-                  <button
-                    v-else-if="previewSourceExample"
-                    type="button"
-                    class="inline-flex h-7 items-center rounded px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
-                    data-testid="detail-preview-context-source"
-                    @click="previewSourceExample && selectShowcaseKey(previewSourceExample.key)"
-                  >{{ t('webui.detail.selectExample', { index: exampleOrdinal(previewSourceExample) }, `View example ${exampleOrdinal(previewSourceExample)}`) }}</button>
                 </div>
 
                 <div
@@ -3499,27 +3693,6 @@ watch(
                     : t('webui.detail.noPreviewGenerationMeta', {}, 'No generation metadata found for this preview.')
                 }}</p>
 
-                <div
-                  v-if="!activeExample && previewRatingEditing"
-                  class="mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1.5"
-                  role="group"
-                  :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
-                  data-testid="detail-preview-rating-options"
-                >
-                  <button
-                    v-for="option in EXAMPLE_RATING_OPTIONS"
-                    :key="option.level"
-                    type="button"
-                    class="inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium transition-colors disabled:opacity-50"
-                    :class="normalizedExampleRating(detail.previewNsfwLevel) === option.level ? 'border-accent bg-accent-soft text-accent' : 'border-line-strong bg-surface text-ink-soft hover:bg-hover'"
-                    :aria-pressed="normalizedExampleRating(detail.previewNsfwLevel) === option.level ? 'true' : 'false'"
-                    :disabled="previewRatingBusy"
-                    :data-level="option.level"
-                    data-testid="detail-preview-rating-option"
-                    @click="updatePreviewRating(option.level)"
-                  >{{ ratingLabel(option.level) }}</button>
-                </div>
-
                 <div class="mt-2 flex flex-nowrap items-center justify-between gap-2">
                   <button
                     v-if="activeExample"
@@ -3543,11 +3716,11 @@ watch(
                     v-else
                     type="button"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7"
-                    :aria-expanded="previewRatingEditing ? 'true' : 'false'"
                     :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
                     :disabled="previewRatingBusy"
                     data-testid="detail-preview-rating"
-                    @click="previewRatingEditing = !previewRatingEditing"
+                    aria-haspopup="menu"
+                    @click="openPreviewRatingMenu"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
                     <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
@@ -4166,29 +4339,42 @@ watch(
                   </div>
 
                   <template v-if="activeInlineField === 'triggers'">
-                    <div class="lm-trig-edit-list">
+                    <div ref="triggerEditListEl" class="lm-trig-edit-list">
+                      <template v-for="slot in triggerRenderSlots" :key="slot.key">
                       <div
-                        v-for="(word, index) in triggerDraft"
-                        :key="index"
+                        v-if="slot.isPlaceholder"
+                        class="lm-trig-drop-placeholder"
+                        :style="{ width: `${triggerSortDrag?.width || 120}px`, height: `${triggerSortDrag?.height || 30}px` }"
+                        data-testid="detail-trigger-drop-placeholder"
+                        aria-hidden="true"
+                      />
+                      <div
+                        v-else
                         class="lm-trig-edit-chip"
-                        :data-index="index"
-                        @dragover.prevent
-                        @drop.prevent="onTriggerDrop(index)"
+                        :data-index="slot.sourceIndex"
+                        :data-source-index="slot.sourceIndex"
+                        data-trigger-sort-chip="true"
                       >
-                        <span class="inline-flex shrink-0 cursor-grab items-center rounded px-0.5 py-1 text-subtle hover:text-ink active:cursor-grabbing" draggable="true" :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')" @dragstart.stop="onTriggerDragStart(index, $event)" @dragend="dragTriggerIndex = null">
+                        <span
+                          class="inline-flex h-6 w-5 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-subtle hover:bg-hover hover:text-ink"
+                          :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')"
+                          data-testid="detail-trigger-drag-handle"
+                          @pointerdown.stop="onTriggerHandlePointerDown(slot.sourceIndex, $event)"
+                        >
                           <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
                         </span>
-                        <input v-model="triggerDraft[index]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, word.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${index + 1}`" :data-index="index" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(index)" @keydown.enter.prevent="commitChipInputAndAdvance(index)">
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="index" @click="moveTriggerAt(index, index - 1)">
+                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
+                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex - 1)">
                           <ChevronLeft :size="11" aria-hidden="true" />
                         </button>
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="index === triggerDraft.length - 1" :aria-label="t('webui.detail.metaModal.moveTriggerRight', {}, 'Move trigger word right')" data-testid="detail-trigger-move-next" :data-index="index" @click="moveTriggerAt(index, index + 1)">
+                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === triggerDraft.length - 1" :aria-label="t('webui.detail.metaModal.moveTriggerRight', {}, 'Move trigger word right')" data-testid="detail-trigger-move-next" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex + 1)">
                           <ChevronRight :size="11" aria-hidden="true" />
                         </button>
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="index" @click="removeTriggerAt(index)">
+                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
                           <X :size="11" aria-hidden="true" />
                         </button>
                       </div>
+                      </template>
                     </div>
                     <div class="mt-2 flex items-center gap-1.5">
                       <input v-model="triggerInputDraft" type="text" class="lm-inline-input h-8 flex-1 font-mono" :placeholder="t('webui.detail.triggerAddPlaceholder', {}, 'Add a trigger phrase…')" :aria-label="t('webui.detail.triggerAddLabel', {}, 'Add trigger phrase')" data-testid="detail-trigger-add-input" @keydown.enter.prevent="addTriggerPhrase">
@@ -4440,7 +4626,7 @@ watch(
                       data-testid="detail-examples-filter-civitai"
                       @click="setExampleFilter('civitai')"
                     >
-                      {{ t('webui.detail.sourceCivitai', {}, 'CivitAI') }}
+                      {{ remoteExampleFilterLabel }}
                       <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.civitai }}</span>
                     </button>
                     <button
@@ -4608,11 +4794,7 @@ watch(
                         ]"
                         data-testid="detail-example-source-badge"
                         :data-source="example.source"
-                      >{{
-                        example.source === 'custom'
-                          ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
-                          : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
-                      }}</span>
+                      >{{ examplePlatformLabel(example).toUpperCase() }}</span>
 
                       <button
                         type="button"
@@ -4791,8 +4973,12 @@ watch(
     :y="exampleMenu.y"
     :example="exampleMenuExample"
     :is-preview-source="exampleMenuIsPreviewSource"
-    :can-manage="canManageExamples"
+    :can-manage="exampleMenu.ratingOnly ? Boolean(targetFilePath) : canManageExamples"
     :initial-view="exampleMenu.initialView"
+    :rating-only="exampleMenu.ratingOnly"
+    :target-key="exampleMenu.key"
+    :rating-level="exampleMenu.ratingOnly ? detail?.previewNsfwLevel ?? null : null"
+    :rating-busy="exampleMenu.ratingOnly ? previewRatingBusy : false"
     @close="onExampleMenuClose"
     @set-preview="onExampleMenuSetPreview"
     @copy-prompt="onExampleMenuCopyPrompt"
@@ -4848,6 +5034,23 @@ watch(
     @confirm="confirmModelDelete"
     @cancel="cancelModelDelete"
   />
+  <Teleport to="body">
+    <div
+      v-if="triggerSortDrag"
+      class="lm-trig-drag-ghost"
+      :style="{
+        left: `${triggerSortDrag.pointerX - triggerSortDrag.offsetX}px`,
+        top: `${triggerSortDrag.pointerY - triggerSortDrag.offsetY}px`,
+        width: `${triggerSortDrag.width}px`,
+        height: `${triggerSortDrag.height}px`,
+      }"
+      data-testid="detail-trigger-drag-ghost"
+      aria-hidden="true"
+    >
+      <GripVertical :size="12" :stroke-width="1.8" class="shrink-0 text-accent" />
+      <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">{{ triggerSortDrag.word }}</span>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -5472,6 +5675,32 @@ video.lm-detail-media {
   .lm-lowfreq-edit-btn {
     opacity: 0.65;
   }
+}
+
+.lm-trig-drop-placeholder {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--lm-accent);
+  border-radius: 8px;
+  background: var(--lm-accent-soft);
+  pointer-events: none;
+}
+.lm-trig-drag-ghost {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--lm-accent);
+  border-radius: 8px;
+  background: var(--lm-surface);
+  box-shadow: var(--lm-shadow);
+  cursor: grabbing;
+  pointer-events: none;
+  opacity: 0.96;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4161,7 +4161,8 @@
       "hashesAndIds": "Hashes and IDs",
       "triggerEmptyPhrase": "Trigger phrase #{index} is empty. Remove the chip or enter text.",
       "triggerDuplicatePhrase": "Duplicate trigger phrase: \"{word}\".",
-      "showAllSuggestions": "Show all ({count})"
+      "showAllSuggestions": "Show all ({count})",
+      "remoteSourceFilter": "Remote"
     },
     "common": {
       "cancel": "Cancel",

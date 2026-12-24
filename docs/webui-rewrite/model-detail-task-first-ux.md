@@ -83,5 +83,19 @@ available from the card context menu).
   - Shortcuts: `Delete` opens the guarded delete confirmation outside text inputs,
     `[` / `]` cycle showcase media without requiring stage focus, and native
     `<select>` Escape does not cancel the surrounding inline editor.
+- Preview feedback follow-up:
+  - Removed the redundant context-header `View example NN` button.
+  - Non-custom examples keep `source: 'civitai'` only as backend storage addressing
+    (HF/ModelScope hydrated galleries also live in `civitai.images`); display
+    badges, filter label and context links use `platform` from `source_platform`
+    (CivitAI / Hugging Face / ModelScope / TensorArt / OpenModelDB / Remote).
+  - Preview content rating opens the same teleported `ExampleActionsMenu` in
+    `ratingOnly` mode as example ratings (no inline strip, no context clipping).
+  - Legacy heuristic `preview_source` resolution is memoized per source-identity
+    inputs so changing cover `preview_nsfw_level` no longer drops source
+    deduplication and re-inserts the source example next to Preview.
+  - Trigger drag-and-drop uses Pointer Events (5px threshold) with a floating
+    chip ghost and a real in-flow dashed placeholder that tracks the drop slot in
+    real time; Escape cancels the drag without touching order.
 - Verification: `webui` Vitest suite, `npm run typecheck` / `npm run build`, and
   locale sync + `tests/i18n/` pytest suites.

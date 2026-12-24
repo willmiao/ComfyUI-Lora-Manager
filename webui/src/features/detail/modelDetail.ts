@@ -13,6 +13,34 @@ import { parseUsageTips } from '@/lib/syntax'
 
 export type ExampleSource = 'civitai' | 'custom'
 
+function normalizePlatformKey(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  return !raw || raw === 'civitai' ? 'civitai' : raw
+}
+
+/** Human-readable ecosystem label for an example's platform key. */
+export function examplePlatformLabel(example: Pick<ModelDetailExample, 'source' | 'platform'>): string {
+  if (example.source === 'custom' || example.platform === 'custom') return 'CUSTOM'
+  switch (normalizePlatformKey(example.platform)) {
+    case 'civitai':
+      return 'CivitAI'
+    case 'huggingface':
+      return 'Hugging Face'
+    case 'modelscope':
+      return 'ModelScope'
+    case 'modelscope-ai':
+      return 'ModelScope'
+    case 'tensorart':
+      return 'TensorArt'
+    case 'openmodeldb':
+      return 'OpenModelDB'
+    default: {
+      const key = normalizePlatformKey(example.platform)
+      return key.charAt(0).toUpperCase() + key.slice(1)
+    }
+  }
+}
+
 /** Normalized generation metadata for an example image (CivitAI or embedded PNG info). */
 export interface ExampleGenerationMeta {
   prompt: string
@@ -30,7 +58,13 @@ export interface ExampleGenerationMeta {
 export interface ModelDetailExample {
   /** Stable identity: `civitai:<index>` or `custom:<shortId>`. */
   key: string
+  /**
+   * Storage bucket for wire APIs (`civitai` bucket also stores HF/ModelScope
+   * hydrated gallery images; use `platform` for display labels).
+   */
   source: ExampleSource
+  /** Ecosystem the remote examples belong to: `civitai`, `huggingface`, `modelscope`, ... or `custom`. */
+  platform?: string
   /** Position in the original `civitai.images` list (rating API); null for custom. */
   civitaiIndex: number | null
   /** Custom example short id (`civitai.customImages[].id`). */
@@ -237,6 +271,7 @@ function makeExample(
   source: ExampleSource,
   civitaiIndex: number | null,
   local: ExampleImageFile | null,
+  sourcePlatform = '',
 ): ModelDetailExample | null {
   const remoteUrl = typeof image.url === 'string' ? image.url : ''
   const localUrl = local?.path || ''
@@ -252,6 +287,14 @@ function makeExample(
   return {
     key: source === 'custom' ? `custom:${customId}` : `civitai:${civitaiIndex}`,
     source,
+    platform:
+      source === 'custom'
+        ? 'custom'
+        : normalizePlatformKey(
+            (typeof (image as { platform?: unknown }).platform === 'string' &&
+              (image as { platform?: string }).platform?.trim()) ||
+              sourcePlatform,
+          ),
     civitaiIndex,
     customId,
     url,
@@ -277,6 +320,7 @@ function makeExample(
 export function extractExamples(
   civitai: CivitaiInfo | null | undefined,
   files: ExampleImageFile[] | undefined = [],
+  sourcePlatform = '',
 ): ModelDetailExample[] {
   if (!civitai) return []
   const out: ModelDetailExample[] = []
@@ -285,7 +329,7 @@ export function extractExamples(
   regular.forEach((image, index) => {
     if (!image || typeof image !== 'object') return
     const local = localFileByName(files, new RegExp(`^image_${index}\\.`))
-    const example = makeExample(image, 'civitai', index, local)
+    const example = makeExample(image, 'civitai', index, local, sourcePlatform)
     if (example) out.push(example)
   })
 
@@ -367,7 +411,11 @@ export function normalizeModelDetail(
   const creatorName = typeof creator.username === 'string' ? creator.username : ''
   const creatorImage = typeof creator.image === 'string' ? creator.image : ''
 
-  const allExamples = extractExamples(civitai, exampleFiles)
+  const allExamples = extractExamples(
+    civitai,
+    exampleFiles,
+    String(detail.source_platform || list.source_platform || ''),
+  )
   const examples = showOnlySfw
     ? allExamples.filter((example) => Number(example.nsfwLevel || 0) < 4)
     : allExamples
