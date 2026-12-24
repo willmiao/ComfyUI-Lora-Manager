@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, watch, type CSSProperties } from 'vue'
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
@@ -158,6 +158,7 @@ import {
 } from './detailLink'
 import type { CardMenuActionId } from './modelActions'
 import { searchOptionsKey, useLibraryData } from './useLibraryData'
+import { useVirtualRows, type VirtualGridRow } from './useVirtualRows'
 import { useSelectionStore } from '@/stores/selection'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -173,7 +174,10 @@ const taskStore = useTaskStore()
 
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
   useLibraryRouteState()
-const { listQuery, models, total, loadedCount, hasNextPage, updatesCount } = useLibraryData(filters)
+const gridWindowRange = ref({ start: 0, end: 120 })
+const { listQuery, models, total, loadedCount, hasNextPage, getItemAt, updatesCount } = useLibraryData(filters, {
+  windowRange: gridWindowRange,
+})
 
 const scrollEl = ref<HTMLElement | null>(null)
 const sentinelEl = ref<HTMLElement | null>(null)
@@ -200,24 +204,23 @@ const modelByPath = computed(() => {
   return map
 })
 
-// Last-seen model objects by file_path so cross-filter selections (D4) still have
-// folder/usage_tips/sha256/skip_metadata_refresh instead of path-only stubs.
-const selectedModelCache = reactive(new Map<string, LoraModel>())
+// Cache snapshots ONLY for selected items (never every browsed model), so memory
+// stays proportional to selection size rather than scroll history. shallowReactive
+// keeps Map.set/delete reactive without deep-wrapping model payloads.
+const selectedModelCache = shallowReactive(new Map<string, LoraModel>())
 watch(
-  models,
-  (list) => {
-    for (const model of list) selectedModelCache.set(model.file_path, model)
-  },
-  { immediate: true },
-)
-watch(
-  () => [...selection.selected],
-  (selectedPaths) => {
+  [() => [...selection.selected], modelByPath],
+  ([selectedPaths]) => {
     const selectedSet = new Set(selectedPaths)
     for (const key of [...selectedModelCache.keys()]) {
-      if (!selectedSet.has(key) && !modelByPath.value.has(key)) selectedModelCache.delete(key)
+      if (!selectedSet.has(key)) selectedModelCache.delete(key)
+    }
+    for (const p of selectedPaths) {
+      const m = modelByPath.value.get(p)
+      if (m && selectedModelCache.get(p) !== m) selectedModelCache.set(p, m)
     }
   },
+  { immediate: true, flush: 'sync' },
 )
 
 // ---------------------------------------------------------------------------
@@ -516,17 +519,28 @@ function onCardMenuSelect(id: CardMenuActionId): void {
  * ------------------------------------------------------------------------- */
 
 function patchModelInListCache(filePath: string, patch: Partial<LoraModel>): void {
-  queryClient.setQueriesData<InfiniteData<ModelListResponse>>({ queryKey: ['loras', 'list'] }, (old) => {
-    if (!old || !Array.isArray(old.pages)) return old
-    return {
-      ...old,
-      pages: old.pages.map((page) => ({
-        ...page,
-        items: Array.isArray(page.items)
-          ? page.items.map((item) => (item.file_path === filePath ? { ...item, ...patch } : item))
-          : page.items,
-      })),
+  queryClient.setQueriesData({ queryKey: ['loras', 'list'] }, (old: unknown) => {
+    if (!old || typeof old !== 'object') return old
+    const asInfinite = old as InfiniteData<ModelListResponse>
+    if (Array.isArray(asInfinite.pages)) {
+      return {
+        ...asInfinite,
+        pages: asInfinite.pages.map((page) => ({
+          ...page,
+          items: Array.isArray(page.items)
+            ? page.items.map((item) => (item.file_path === filePath ? { ...item, ...patch } : item))
+            : page.items,
+        })),
+      }
     }
+    const asPage = old as ModelListResponse
+    if (Array.isArray(asPage.items)) {
+      return {
+        ...asPage,
+        items: asPage.items.map((item) => (item.file_path === filePath ? { ...item, ...patch } : item)),
+      }
+    }
+    return old
   })
 }
 
@@ -1640,8 +1654,6 @@ function selectFolder(folder: string): void {
 // ---------------------------------------------------------------------------
 // Queries / scrolling
 // ---------------------------------------------------------------------------
-let observer: IntersectionObserver | null = null
-
 function loadMore(): void {
   if (!hasNextPage.value || isFetchingNextPage.value) return
   void listQuery.fetchNextPage()
@@ -1681,6 +1693,46 @@ const gridColumnStyle = computed(() =>
     : undefined,
 )
 
+const resolvedGridColumns = computed(() =>
+  gridWidth.value > 0
+    ? computeGridColumns(gridWidth.value, String(ui.density || 'default'))
+    : computeGridColumns(typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280, String(ui.density || 'default')),
+)
+
+const vgrid = useVirtualRows({
+  scrollEl,
+  spacerEl: gridEl,
+  total,
+  columns: resolvedGridColumns,
+  getItemAt,
+})
+
+watch(
+  vgrid.windowRange,
+  (range) => {
+    gridWindowRange.value = range
+  },
+  { immediate: true },
+)
+
+const virtualRows = vgrid.rows
+const virtualCardHeight = vgrid.cardHeightPx
+const virtualGridSectionStyle = computed<CSSProperties>(() => ({
+  ...(gridColumnStyle.value || {}),
+  display: 'block',
+  position: 'relative',
+  height: `${vgrid.spacerHeightPx.value}px`,
+}))
+const virtualRowGridTemplate = computed(() => `repeat(${resolvedGridColumns.value}, minmax(0, 1fr))`)
+
+function virtualRowStyle(row: VirtualGridRow): Record<string, string> {
+  return {
+    transform: `translate3d(0, ${row.translateYPx}px, 0)`,
+    height: `${virtualCardHeight.value}px`,
+    gridTemplateColumns: virtualRowGridTemplate.value,
+  }
+}
+
 watch(gridEl, (el, prev) => {
   if (prev) gridResizeObserver?.unobserve(prev)
   if (el) gridResizeObserver?.observe(el)
@@ -1702,13 +1754,6 @@ onMounted(() => {
     if (libraryShellEl.value) shellResizeObserver.observe(libraryShellEl.value)
   }
   window.addEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) loadMore()
-    },
-    { root: scrollEl.value, rootMargin: '640px 0px' },
-  )
-  if (sentinelEl.value) observer.observe(sentinelEl.value)
   window.addEventListener('keydown', onGlobalKeydown)
   window.addEventListener('hashchange', consumeLegacyModelHash)
   consumeLegacyModelHash()
@@ -1720,8 +1765,6 @@ onBeforeUnmount(() => {
   shellResizeObserver?.disconnect()
   shellResizeObserver = null
   window.removeEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
-  observer?.disconnect()
-  observer = null
   window.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('hashchange', consumeLegacyModelHash)
   if (searchTimer) clearTimeout(searchTimer)
@@ -1733,19 +1776,9 @@ watch(detailPath, () => {
   closeBulkMenu()
 })
 
-watch(sentinelEl, (element, previous) => {
-  if (!observer) return
-  if (previous) observer.unobserve(previous)
-  if (element && hasNextPage.value) observer.observe(element)
-})
-
-watch(hasNextPage, (value) => {
-  if (value && sentinelEl.value && observer) observer.observe(sentinelEl.value)
-})
-
 // Reset scroll on narrowing/sort change; keep bulk selection across filters (D4).
 watch(narrowKey, () => {
-  scrollEl.value?.scrollTo?.({ top: 0, behavior: 'auto' })
+  vgrid.resetScrollToTop()
 })
 
 // Keep the document title in sync with the page.
@@ -3497,7 +3530,7 @@ function clearFilters(): void {
 
         <!-- Error while previous results remain -->
         <div
-          v-if="isError && displayModels.length > 0"
+          v-if="isError && (displayModels.length > 0 || total > 0)"
           class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/35 bg-surface px-3.5 py-2.5 lm-t-sm text-ink-soft"
           role="alert"
         >
@@ -3647,7 +3680,7 @@ function clearFilters(): void {
 
         <!-- Hard error (no data) -->
         <div
-          v-else-if="isError && displayModels.length === 0"
+          v-else-if="isError && total === 0 && displayModels.length === 0"
           v-show="!excludedMode && !duplicatesMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           role="alert"
@@ -3673,7 +3706,7 @@ function clearFilters(): void {
 
         <!-- Empty state -->
         <div
-          v-else-if="displayModels.length === 0"
+          v-else-if="total === 0 && displayModels.length === 0"
           v-show="!excludedMode && !duplicatesMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           data-testid="library-empty"
@@ -3719,32 +3752,42 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="gridColumnStyle" aria-label="LoRA models" data-testid="library-grid">
-            <ModelCard
-              v-for="(model, index) in displayModels"
-              :key="model.file_path"
-              :model="model"
-              :settings="ui.settings"
-              :bulk-mode="selection.bulkMode"
-              :selected="selection.isSelected(model.file_path)"
-              :bulk-selected-paths="selection.selected"
-              :favorite-pending="pendingFavorites.has(model.file_path)"
-              :eager="index < 10"
+          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="virtualGridSectionStyle" aria-label="LoRA models" data-testid="library-grid">
+            <div
+              v-for="row in virtualRows"
+              :key="`row-${row.rowIndex}`"
+              class="library-grid-virtual-row"
+              :style="virtualRowStyle(row)"
+              :data-row-index="row.rowIndex"
+            >
+              <template v-for="cell in row.cells" :key="cell.model ? cell.model.file_path : `skeleton-${cell.index}`">
+                <ModelCard
+                  v-if="cell.model"
+                  :model="cell.model"
+                  :settings="ui.settings"
+                  :bulk-mode="selection.bulkMode"
+                  :selected="selection.isSelected(cell.model.file_path)"
+                  :bulk-selected-paths="selection.selected"
+                  :favorite-pending="pendingFavorites.has(cell.model.file_path)"
+                  :eager="cell.index < 10"
                   :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
-                  :excluded="Boolean(model.exclude)"
-              @open-versions="onOpenVersions"
-              @activate="onActivate"
-              @toggle-favorite="onToggleFavorite"
-              @open-source="onOpenSource"
-              @copy-syntax="onCopySyntax"
-              @send-to-workflow="onSendToWorkflowFromCard"
-              @edit-quant="openQuantization"
-              @drop-preview="onDropPreview"
-            />
+                  :excluded="Boolean(cell.model.exclude)"
+                  @open-versions="onOpenVersions"
+                  @activate="onActivate"
+                  @toggle-favorite="onToggleFavorite"
+                  @open-source="onOpenSource"
+                  @copy-syntax="onCopySyntax"
+                  @send-to-workflow="onSendToWorkflowFromCard"
+                  @edit-quant="openQuantization"
+                  @drop-preview="onDropPreview"
+                />
+                <ModelCardSkeleton v-else :style="{ height: `${virtualCardHeight}px` }" />
+              </template>
+            </div>
           </section>
 
-          <!-- Infinite-scroll sentinel / status -->
-          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex min-h-10 flex-col items-center justify-center gap-2 py-2 lm-t-meta text-subtle">
+          <!-- Bottom window status / manual load-more (fixed height so fetch state never changes scrollHeight) -->
+          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex h-20 flex-col items-center justify-center gap-2 lm-t-meta text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
@@ -4070,6 +4113,7 @@ function clearFilters(): void {
 <style scoped>
 [data-testid="library-scroll-area"] {
   scrollbar-gutter: stable;
+  overflow-anchor: none;
 }
 .lm-top-load-bar {
   animation: lm-top-slide 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
@@ -4083,6 +4127,29 @@ function clearFilters(): void {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 10px;
   row-gap: 12px;
+}
+
+/* Virtualized row slices mirror .library-grid column tracks/gaps without global flow. */
+.library-grid-virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  align-items: start;
+  column-gap: 10px;
+}
+
+@media (min-width: 641px) {
+  .library-grid-virtual-row {
+    column-gap: 14px;
+  }
+}
+
+@media (min-width: 900px) {
+  .library-grid-virtual-row {
+    column-gap: 16px;
+  }
 }
 
 @media (min-width: 641px) {

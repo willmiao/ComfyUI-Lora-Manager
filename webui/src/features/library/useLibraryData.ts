@@ -1,9 +1,10 @@
-import { computed, type Ref } from 'vue'
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/vue-query'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { AppSettings, LoraListParams, LoraModel, ModelListResponse } from '@/api/types'
 import { fetchLoras } from '@/api/lora'
 import { filterKey, type LibraryFilters } from './libraryQuery'
 import { EMPTY_WILDCARD_MARKER, licenseListQueryParams } from './filterState'
+import { pagesForItemRange } from './virtualWindow'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
 
 export const LORA_PAGE_SIZE = 60
@@ -78,39 +79,199 @@ export function flattenModelPages(pages: ModelListResponse[] | undefined): LoraM
   return out
 }
 
-export function useLibraryData(filters: Ref<LibraryFilters>) {
-  const ui = useUiStore()
+interface WindowedPageData {
+  pageNumber: number
+  data: ModelListResponse
+}
 
-  const queryKey = computed(() => [
+export function useLibraryData(
+  filters: Ref<LibraryFilters>,
+  options?: { windowRange?: Ref<{ start: number; end: number }> },
+) {
+  const ui = useUiStore()
+  const queryClient = useQueryClient()
+  const windowRange = options?.windowRange ?? ref({ start: 0, end: 120 })
+
+  // Same base key prefix `['loras', 'list']` so every existing list invalidation
+  // (favorite, metadata save, delete, refresh, etc.) also invalidates window pages.
+  const baseQueryKey = computed(() => [
     'loras',
     'list',
+    'window',
     filterKey(filters.value),
     searchOptionsKey(ui.searchOptions),
     Boolean(ui.settings.group_by_model),
   ])
 
-  const listQuery = useInfiniteQuery(() => ({
-    queryKey: queryKey.value,
-    queryFn: ({ pageParam, signal }: { pageParam: unknown; signal?: AbortSignal }) => {
-      // Wildcard preset expanded to zero base models: return empty result locally
-      // instead of sending the sentinel marker to the backend.
-      if (filters.value.baseModels?.includes(EMPTY_WILDCARD_MARKER)) {
-        const page = Number(pageParam)
-        return Promise.resolve<ModelListResponse>({ items: [], total: 0, page, page_size: LORA_PAGE_SIZE, total_pages: 0 })
-      }
-      return fetchLoras(listParamsFor(filters.value, Number(pageParam), ui.settings, ui.searchOptions), undefined, signal)
-    },
-    initialPageParam: 1,
-    getNextPageParam: (lastPage: ModelListResponse) =>
-      lastPage && lastPage.page < lastPage.total_pages ? lastPage.page + 1 : undefined,
-    placeholderData: keepPreviousData,
-    staleTime: 15_000,
-  }))
+  const lastKnownTotal = ref(0)
+  // Tracks filters that have resolved at least one page. Once loaded for the
+  // current filter, window-page jumps never flip back into initial-loading state
+  // (which would unmount the grid and make the browser clamp scrollTop back to 0).
+  const loadedFilterKeys = new Set<string>()
+  const loadedFilterVersion = ref(0)
+  const lastCompatData = ref<{ items: LoraModel[]; total: number } | undefined>(undefined)
 
-  const models = computed(() => flattenModelPages(listQuery.data.value?.pages))
-  const total = computed(() => listQuery.data.value?.pages?.[0]?.total ?? 0)
+  const activePageNumbers = computed(() => {
+    const totalPages = lastKnownTotal.value > 0 ? Math.max(1, Math.ceil(lastKnownTotal.value / LORA_PAGE_SIZE)) : undefined
+    const prefetch = lastKnownTotal.value > 0 ? 2 : 1
+    return pagesForItemRange(
+      windowRange.value.start,
+      windowRange.value.end,
+      LORA_PAGE_SIZE,
+      prefetch,
+      totalPages,
+    )
+  })
+
+  const pageQueries = useQueries({
+    queries: () =>
+      activePageNumbers.value.map((page) => ({
+        queryKey: [...baseQueryKey.value, page] as const,
+        queryFn: ({ signal }: { signal?: AbortSignal }): Promise<ModelListResponse> => {
+          // Wildcard preset expanded to zero base models: short-circuit locally.
+          if (filters.value.baseModels?.includes(EMPTY_WILDCARD_MARKER)) {
+            return Promise.resolve({ items: [], total: 0, page, page_size: LORA_PAGE_SIZE, total_pages: 0 })
+          }
+          return fetchLoras(listParamsFor(filters.value, page, ui.settings, ui.searchOptions), undefined, signal)
+        },
+        select: (data: ModelListResponse): WindowedPageData => ({ pageNumber: page, data }),
+        staleTime: 15_000,
+        gcTime: 30_000,
+      })),
+  })
+
+  // Map keyed by pageNumber (read from select wrapper) so page-set transitions
+  // can never mis-associate a query result with a neighboring page index.
+  const pageDataMap = computed(() => {
+    const map = new Map<number, ModelListResponse>()
+    for (const q of pageQueries.value as Array<{ data?: WindowedPageData }>) {
+      const entry = q.data
+      if (entry && entry.data) map.set(entry.pageNumber, entry.data)
+    }
+    return map
+  })
+
+  watch(
+    pageDataMap,
+    (map) => {
+      if (map.size > 0) {
+        for (const d of map.values()) {
+          if (typeof d.total === 'number' && d.total >= 0) {
+            lastKnownTotal.value = d.total
+            break
+          }
+        }
+        const fk = filterKey(filters.value)
+        if (!loadedFilterKeys.has(fk)) {
+          loadedFilterKeys.add(fk)
+          loadedFilterVersion.value += 1
+        }
+      }
+    },
+    { immediate: true, flush: 'sync' },
+  )
+
+  const total = computed(() => {
+    for (const d of pageDataMap.value.values()) {
+      if (typeof d.total === 'number') return d.total
+    }
+    return lastKnownTotal.value
+  })
+
+  const totalPages = computed(() =>
+    total.value > 0 ? Math.max(1, Math.ceil(total.value / LORA_PAGE_SIZE)) : 0,
+  )
+
+  const models = computed(() => {
+    const pagesInOrder = [...pageDataMap.value.keys()].sort((a, b) => a - b)
+    const pages: ModelListResponse[] = []
+    for (const p of pagesInOrder) {
+      const d = pageDataMap.value.get(p)
+      if (d) pages.push(d)
+    }
+    return flattenModelPages(pages)
+  })
+
   const loadedCount = computed(() => models.value.length)
-  const hasNextPage = computed(() => Boolean(listQuery.hasNextPage.value))
+  const loadedPageCount = computed(() => pageDataMap.value.size)
+
+  function getItemAt(index: number): LoraModel | undefined {
+    if (index < 0) return undefined
+    const map = pageDataMap.value
+    const page = Math.floor(index / LORA_PAGE_SIZE) + 1
+    const data = map.get(page)
+    if (!data || !Array.isArray(data.items)) return undefined
+    return data.items[index - (page - 1) * LORA_PAGE_SIZE]
+  }
+
+  // Keep last non-empty compat payload fresh for smooth window/filter transitions.
+  watch(
+    [pageDataMap, models, total],
+    ([map, m, t]) => {
+      if (map.size > 0 && m.length > 0) {
+        lastCompatData.value = { items: m, total: t }
+      } else if (map.size > 0 && lastKnownTotal.value === 0) {
+        lastCompatData.value = { items: m, total: t }
+      }
+    },
+    { immediate: true },
+  )
+
+  // Footer/back-compat state derived from the active window pages.
+  const hasNextPage = computed(() => {
+    if (totalPages.value <= 0) return false
+    const pages = activePageNumbers.value
+    const maxActive = pages.length ? Math.max(...pages) : 1
+    return maxActive < totalPages.value
+  })
+
+  const hasLoadedCurrentFilter = computed(() => {
+    void loadedFilterVersion.value
+    return loadedFilterKeys.has(filterKey(filters.value))
+  })
+  const isPending = computed(() => !hasLoadedCurrentFilter.value && !firstError.value)
+  const isFetching = computed(() => (pageQueries.value as Array<{ isFetching?: boolean }>).some((q) => q.isFetching))
+  const isFetchingNextPage = computed(() => isFetching.value && !isPending.value)
+  const firstError = computed(() => {
+    for (const q of pageQueries.value as Array<{ error?: unknown; isError?: boolean }>) {
+      if (q.error) return q.error
+    }
+    return null
+  })
+  const isError = computed(() => Boolean(firstError.value))
+  const isPlaceholderData = computed(() => !hasLoadedCurrentFilter.value && lastCompatData.value !== undefined)
+  const listDataCompat = computed(() => lastCompatData.value)
+
+  async function refetchWindow() {
+    await queryClient.invalidateQueries({ queryKey: baseQueryKey.value })
+  }
+
+  async function fetchNextWindowPage() {
+    if (totalPages.value > 0) {
+      const pages = activePageNumbers.value
+      const maxActive = pages.length ? Math.max(...pages) : 1
+      if (maxActive >= totalPages.value) return
+      const nextPage = maxActive + 1
+      const endIdx = nextPage * LORA_PAGE_SIZE
+      windowRange.value = { start: windowRange.value.start, end: Math.max(windowRange.value.end, endIdx) }
+    } else {
+      windowRange.value = { start: windowRange.value.start, end: windowRange.value.end + LORA_PAGE_SIZE * 2 }
+    }
+    await nextTick()
+  }
+
+  // Facade matching the fields of useInfiniteQuery's result consumed by LibraryView.
+  const listQuery = {
+    isPending,
+    isError,
+    error: firstError,
+    isFetchingNextPage,
+    isFetching,
+    isPlaceholderData,
+    data: listDataCompat,
+    refetch: refetchWindow,
+    fetchNextPage: fetchNextWindowPage,
+  }
 
   const updatesCountQuery = useQuery({
     queryKey: ['loras', 'updates-count'],
@@ -130,8 +291,12 @@ export function useLibraryData(filters: Ref<LibraryFilters>) {
     listQuery,
     models,
     total,
+    totalPages,
     loadedCount,
+    loadedPageCount,
     hasNextPage,
+    getItemAt,
+    activePageNumbers,
     updatesCountQuery,
     updatesCount: computed(() => Number(updatesCountQuery.data.value) || 0),
   }
