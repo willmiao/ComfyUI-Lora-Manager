@@ -146,7 +146,7 @@ describe('FolderRail context menu and View options (Batch 3)', () => {
 
     const inlineRow = document.querySelector<HTMLElement>('[data-testid="folder-inline-row"]')
     expect(inlineRow).not.toBeNull()
-    expect(inlineRow?.closest('[role="tree"]')).not.toBeNull()
+    expect(inlineRow?.closest('[data-testid="folder-tree-list"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="folder-inline-dialog"]')).toBeNull()
     expect(document.querySelector('[data-testid="folder-inline-root-select"]')).toBeNull()
 

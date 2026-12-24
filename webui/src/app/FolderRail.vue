@@ -37,6 +37,7 @@ import {
 } from 'reka-ui'
 import {
   buildFolderTree,
+  cancelCurrentLoraTask,
   createModelFolder,
   fetchCollectionOverview,
   fetchFolderIndex,
@@ -81,6 +82,7 @@ import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 import { useSidebarStore } from '@/stores/sidebar'
+import { useTaskStore } from '@/stores/tasks'
 import { useSelectionStore } from '@/stores/selection'
 import { useRoute, useRouter } from 'vue-router'
 import { queryWithDetailModel, readDetailModelQuery } from '@/features/library/detailLink'
@@ -102,6 +104,7 @@ const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
 const ui = useUiStore()
 const sidebar = useSidebarStore()
+const tasks = useTaskStore()
 const queryClient = useQueryClient()
 
 // Folder membership and emptiness stay unfiltered by facet filters (classic
@@ -298,7 +301,11 @@ function toggleExpanded(path: string): void {
 /* S6 folder context operations (canvas board 17): open, new subfolder, rename, scan, folder updates. */
 const folderMenu = ref<{ rel: string; x: number; y: number } | null>(null)
 const folderMenuItems = computed<ContextMenuActionItem[]>(() =>
-  buildFolderMenuItems({ folderRel: folderMenu.value?.rel || '', isRoot: !folderMenu.value?.rel }),
+  buildFolderMenuItems({
+    folderRel: folderMenu.value?.rel || '',
+    isRoot: !folderMenu.value?.rel,
+    busyKey: folderActionBusyKey.value,
+  }),
 )
 
 function onFolderRowContextMenu(event: MouseEvent, rel: string): void {
@@ -756,14 +763,44 @@ const folderActionBusyKey = ref('')
 
 async function runFolderScan(rel: string): Promise<void> {
   if (folderActionBusyKey.value) return
+  if (rel) {
+    try {
+      const resolved = await resolveFolderOnDisk(rel)
+      const cands = Array.isArray(resolved?.candidates) ? resolved.candidates.filter((c) => c?.folder_path) : []
+      if (!resolved.success || cands.length === 0) {
+        toast.warning(t('sidebar.scanFolderResult.missing', {}, 'This folder no longer exists on disk. Refresh the sidebar and try again.'))
+        return
+      }
+    } catch {
+      // Resolution failure is non-fatal; scoped scan endpoint still validates folder on backend.
+    }
+  }
   const busyKey = 'scan:' + rel
   folderActionBusyKey.value = busyKey
+  tasks.setCollapsed(false)
+  tasks.upsert({
+    id: 'ws-scan',
+    kind: 'scan',
+    title: t('sidebar.scanFolder', {}, 'Scan this folder'),
+    detail: rel || 'root',
+    status: 'running',
+    progress: 0,
+    canCancel: true,
+    createdAt: Date.now(),
+  })
+  tasks.registerCancelHandler('ws-scan', async () => {
+    await cancelCurrentLoraTask()
+    tasks.patch('ws-scan', { canCancel: false })
+  })
   try {
     await scanLoras({ fullRebuild: false, folder: rel || null })
+    tasks.patch('ws-scan', { status: 'completed', progress: 100, canCancel: false })
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
     toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not scan folder')
+    const msg = (error as Error)?.message || 'Could not scan folder'
+    tasks.patch('ws-scan', { status: 'error', canCancel: false, errorText: msg })
+    toast.error(msg)
   } finally {
     if (folderActionBusyKey.value === busyKey) folderActionBusyKey.value = ''
   }
@@ -772,10 +809,33 @@ async function runFolderScan(rel: string): Promise<void> {
 async function runFolderCheckUpdates(rel: string): Promise<void> {
   if (folderActionBusyKey.value) return
   const busyKey = 'updates:' + rel
+  const taskId = `folder-updates:${rel || 'root'}`
   folderActionBusyKey.value = busyKey
+  let cancelled = false
+  tasks.setCollapsed(false)
+  tasks.upsert({
+    id: taskId,
+    kind: 'updates',
+    title: t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'),
+    detail: rel,
+    status: 'running',
+    canCancel: true,
+    createdAt: Date.now(),
+  })
+  tasks.registerCancelHandler(taskId, async () => {
+    cancelled = true
+    tasks.patch(taskId, { canCancel: false })
+    try {
+      await cancelCurrentLoraTask()
+    } catch {
+      // Transport error cancelling; running request settles on its own.
+    }
+  })
   try {
-    const res = await refreshLoraUpdates({ folder_path: rel })
+    const res = await refreshLoraUpdates({ folder_path: rel, force: false })
+    tasks.patch(taskId, { status: cancelled ? 'cancelled' : 'completed', canCancel: false })
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    if (cancelled) return
     const gateText = formatGateEventsText(res.events)
     const gateSummary = summarizeGateEvents(res.events)
     if (gateSummary.total > 0 || gateText) {
@@ -788,14 +848,38 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
       toast.success(t('webui.folder.updatesChecked', { count: n }, `Checked updates in folder: ${n} update(s)`))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || 'Folder update check failed')
+    const msg = (error as Error)?.message || 'Folder update check failed'
+    tasks.patch(taskId, { status: cancelled ? 'cancelled' : 'error', canCancel: false, errorText: msg })
+    if (!cancelled) toast.error(msg)
   } finally {
+    tasks.unregisterCancelHandler(taskId)
     if (folderActionBusyKey.value === busyKey) folderActionBusyKey.value = ''
   }
 }
 
 function collapseAll(): void {
   expanded.value = new Set()
+}
+
+function onFolderSelectKeydown(event: KeyboardEvent, row: { node: FolderNode; hasChildren: boolean; isExpanded: boolean }): void {
+  if (event.key === 'ArrowRight' && row.hasChildren && !row.isExpanded) {
+    event.preventDefault()
+    toggleExpanded(row.node.path)
+    return
+  }
+  if (event.key === 'ArrowLeft' && row.hasChildren && row.isExpanded) {
+    event.preventDefault()
+    toggleExpanded(row.node.path)
+    return
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    const buttons = Array.from(railRootEl.value?.querySelectorAll<HTMLElement>('[data-folder-select]') || [])
+    const idx = buttons.indexOf(event.currentTarget as HTMLElement)
+    if (idx < 0) return
+    const nextIdx = Math.min(buttons.length - 1, Math.max(0, idx + (event.key === 'ArrowDown' ? 1 : -1)))
+    buttons[nextIdx]?.focus()
+  }
 }
 
 function selectFolder(path: string): void {
@@ -1164,7 +1248,7 @@ const {
     ref="railRootEl"
     class="folder-rail flex h-full min-h-0 w-[var(--folder-rail-w,232px)] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]"
     :class="{ 'is-card-drag-active': cardDragSession.active }"
-    aria-label="Folders"
+    :aria-label="t('webui.library.folders', {}, 'Folders')"
     data-testid="folder-rail"
     @dragenter="onRailDragEnter"
     @dragover="onRailDragOver"
@@ -1331,11 +1415,20 @@ const {
         </button>
       </div>
 
-      <div v-else-if="railRows.length === 0" class="px-2 pt-1 lm-t-xs leading-relaxed text-subtle">
-        {{ t('sidebar.noFolders', {}, 'No subfolders yet.') }}
+      <div v-else-if="railRows.length === 0" class="flex flex-col items-start gap-2.5 px-2 pt-2 lm-t-xs leading-relaxed text-subtle">
+        <span>{{ t('sidebar.noFolders', {}, 'No subfolders yet.') }}</span>
+        <button
+          type="button"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 lm-t-xs font-medium text-accent hover:bg-accent-soft"
+          data-testid="folder-empty-new-button"
+          @click="openNewFolderInline('')"
+        >
+          <FolderPlus :size="12" :stroke-width="1.8" aria-hidden="true" />
+          {{ t('sidebar.createFolder', {}, 'New folder') }}
+        </button>
       </div>
 
-      <div v-else class="flex flex-col gap-px" role="tree" aria-label="Folder tree">
+      <div v-else class="flex flex-col gap-px" role="group" :aria-label="t('webui.library.folders', {}, 'Folders')" data-testid="folder-tree-list">
         <template v-for="row in railRows" :key="row.kind === 'edit' ? '__folder_inline_edit__' : row.node.path">
           <div
             v-if="row.kind === 'edit'"
@@ -1414,22 +1507,20 @@ const {
               filters.folder === row.node.path ? 'bg-accent-soft' : 'hover:bg-hover',
               dropTargetRel === row.node.path ? 'is-drop-target bg-accent-soft' : '',
             ]"
-            role="treeitem"
             :data-folder-rel="row.node.path"
             :data-empty="row.isEmpty ? 'true' : 'false'"
             :data-drop-folder-rel="row.node.path"
             :data-drop-target="dropTargetRel === row.node.path ? 'true' : undefined"
-            :aria-expanded="row.hasChildren ? row.isExpanded : undefined"
             @mousedown="onFolderRowMouseDown"
             @contextmenu="onFolderRowContextMenu($event, row.node.path)"
-            :aria-selected="filters.folder === row.node.path"
             :style="{ paddingLeft: `${Math.min(row.depth, 4) * 13 + 4}px` }"
           >
             <button
               v-if="row.hasChildren"
               type="button"
+              tabindex="-1"
               class="grid size-5 flex-none place-items-center rounded text-subtle transition-colors hover:bg-active hover:text-ink"
-              :aria-label="`${row.isExpanded ? 'Collapse' : 'Expand'} ${row.node.name}`"
+              :aria-label="row.isExpanded ? t('webui.folder.collapseAria', { name: row.node.name }, `Collapse ${row.node.name}`) : t('webui.folder.expandAria', { name: row.node.name }, `Expand ${row.node.name}`)"
               @click.stop="toggleExpanded(row.node.path)"
             >
               <component :is="row.isExpanded ? ChevronDown : ChevronRight" :size="12" :stroke-width="2" aria-hidden="true" />
@@ -1440,7 +1531,11 @@ const {
               class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left lm-t-rail transition-colors"
               :class="filters.folder === row.node.path ? 'font-medium text-ink-strong' : 'text-muted group-hover:text-ink'"
               :title="row.node.path"
+              data-folder-select="true"
+              :aria-expanded="row.hasChildren ? row.isExpanded : undefined"
+              :aria-current="filters.folder === row.node.path ? 'page' : undefined"
               @click="selectFolder(row.node.path)"
+              @keydown="onFolderSelectKeydown($event, row)"
             >
               <component
                 :is="row.isExpanded && row.hasChildren ? FolderOpen : Folder"

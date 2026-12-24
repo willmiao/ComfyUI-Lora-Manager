@@ -4486,7 +4486,11 @@
             "scanned": "[TODO: Translate] Scanned folder: {name}",
             "updatesChecked": "[TODO: Translate] Checked updates in folder: {count} update(s)",
             "nameTooLong": "[TODO: Translate] Folder name is too long (max 120 characters)",
-            "nameExists": "[TODO: Translate] A folder with this name already exists here"
+            "nameExists": "[TODO: Translate] A folder with this name already exists here",
+            "runningShort": "[TODO: Translate] Running…",
+            "expandAria": "[TODO: Translate] Expand {name}",
+            "collapseAria": "[TODO: Translate] Collapse {name}",
+            "switchFolderAria": "[TODO: Translate] Switch folder"
         },
         "duplicates": {
             "scopeFiltered": "[TODO: Translate] Current filter",

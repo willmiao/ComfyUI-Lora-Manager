@@ -4486,7 +4486,11 @@
       "scanned": "Scanned folder: {name}",
       "updatesChecked": "Checked updates in folder: {count} update(s)",
       "nameTooLong": "Folder name is too long (max 120 characters)",
-      "nameExists": "A folder with this name already exists here"
+      "nameExists": "A folder with this name already exists here",
+      "runningShort": "Running…",
+      "expandAria": "Expand {name}",
+      "collapseAria": "Collapse {name}",
+      "switchFolderAria": "Switch folder"
     },
     "duplicates": {
       "scopeFiltered": "Current filter",

@@ -186,8 +186,8 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     await mountRail('/loras?folder=EmptyDeep')
     await settle(50)
     expect(readLibraryFilters(router.currentRoute.value.query).folder).toBe('EmptyDeep')
-    const row = document.querySelector<HTMLElement>('[data-folder-rel="EmptyDeep"]')
-    expect(row?.getAttribute('aria-selected')).toBe('true')
+    const row = document.querySelector<HTMLElement>('[data-folder-rel="EmptyDeep"] button[data-folder-select]')
+    expect(row?.getAttribute('aria-current')).toBe('page')
   })
 
   it('tree -> list -> tree preserves persisted loras_recursiveSearch and restores route recursive', async () => {

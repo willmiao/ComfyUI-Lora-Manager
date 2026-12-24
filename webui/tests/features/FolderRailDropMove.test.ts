@@ -176,7 +176,8 @@ describe('FolderRail drop-to-move', () => {
   it('expands a collapsed folder after hover delay during drag without navigating', async () => {
     await mountRail('/loras')
     const styleRow = () => document.querySelector<HTMLElement>('[data-folder-rel="Style"]')!
-    expect(styleRow().getAttribute('aria-expanded')).toBe('false')
+    const styleExpanded = () => styleRow().querySelector('button[data-folder-select]')?.getAttribute('aria-expanded')
+    expect(styleExpanded()).toBe('false')
     expect(document.querySelector('[data-folder-rel="Style/Anime"]')).toBeNull()
 
     beginCardDragSession(['/models/loras/c.safetensors'], false)
@@ -187,7 +188,7 @@ describe('FolderRail drop-to-move', () => {
     await settle(20)
 
     expect(document.querySelector('[data-folder-rel="Style/Anime"]')).not.toBeNull()
-    expect(styleRow().getAttribute('aria-expanded')).toBe('true')
+    expect(styleExpanded()).toBe('true')
   })
 
   it('clears highlights when drag ends without drop', async () => {

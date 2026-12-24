@@ -72,13 +72,16 @@ const ExampleImportDialog = defineAsyncComponent(
   () => import('@/features/detail/components/ExampleImportDialog.vue'),
 )
 import { useSidebarStore } from '@/stores/sidebar'
+import { mergeExtraFoldersIntoTree, siblingLevelFolders } from './folderActions'
 import {
   addModelTags,
+  buildFolderTree,
   bulkDeleteModelsByPath,
   collectBatchIds,
   createModelFolder,
   deleteModelByPath,
   fetchBaseModels,
+  fetchFolderIndex,
   fetchLoraRoots,
   fetchMissingLoraLicenses,
   fetchLoraModelTypes,
@@ -1602,6 +1605,19 @@ const breadcrumbs = computed(() => {
   }
   return crumbs
 })
+
+// Breadcrumb sibling switcher shares FolderRail's folder-index query cache.
+const crumbFolderIndexQuery = useQuery({
+  queryKey: ['loras', 'folder-index'],
+  queryFn: () => fetchFolderIndex(),
+  staleTime: 60_000,
+})
+const crumbRootNodes = computed<FolderNode[]>(() =>
+  mergeExtraFoldersIntoTree(buildFolderTree(crumbFolderIndexQuery.data.value?.root), []),
+)
+function crumbSiblings(path: string): FolderNode[] {
+  return siblingLevelFolders(crumbRootNodes.value, path)
+}
 
 function formatCountLocalized(value: number): string {
   return formatCount(value, i18nState.locale === 'en' ? 'en-US' : i18nState.locale)
@@ -3135,14 +3151,44 @@ function clearFilters(): void {
             </button>
             <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" aria-label="Breadcrumb">
             <House :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
-            <button
-              type="button"
-              class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
-              :class="filters.folder === '' ? 'text-ink-soft' : 'text-muted hover:text-ink'"
-              @click="selectFolder('')"
-            >
-              {{ t('sidebar.loraRoot', {}, 'LoRA root') }}
-            </button>
+            <span class="flex flex-none items-center">
+              <button
+                type="button"
+                class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
+                :class="filters.folder === '' ? 'text-ink-soft' : 'text-muted hover:text-ink'"
+                @click="selectFolder('')"
+              >
+                {{ t('sidebar.loraRoot', {}, 'LoRA root') }}
+              </button>
+              <DropdownMenuRoot v-if="crumbSiblings('').length > 0">
+                <DropdownMenuTrigger as-child>
+                  <button
+                    type="button"
+                    class="grid size-5 place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
+                    :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
+                    data-testid="crumb-menu-root"
+                  >
+                    <ChevronDown :size="11" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" class="z-[80] max-h-[320px] min-w-[168px] max-w-[260px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                    <DropdownMenuItem
+                      v-for="sib in crumbSiblings('')"
+                      :key="sib.path"
+                      :class="moreItemClass"
+                      :title="sib.path"
+                      :data-testid="`crumb-item-${sib.path}`"
+                      @select="selectFolder(sib.path)"
+                    >
+                      <Check v-if="filters.folder === sib.path" :size="12" class="flex-none text-accent" />
+                      <span v-else class="size-3 flex-none" />
+                      <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenuPortal>
+              </DropdownMenuRoot>
+            </span>
             <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
             <button
               type="button"
@@ -3158,15 +3204,45 @@ function clearFilters(): void {
             </button>
             <template v-for="crumb in breadcrumbs" :key="crumb.path">
               <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
-              <button
-                type="button"
-                class="min-w-0 truncate rounded px-1 py-0.5 transition-colors hover:bg-hover"
-                :class="crumb.path === filters.folder ? 'font-medium text-ink' : 'text-muted hover:text-ink'"
-                :title="crumb.path"
-                @click="selectFolder(crumb.path)"
-              >
-                {{ crumb.label }}
-              </button>
+              <span class="flex min-w-0 items-center">
+                <button
+                  type="button"
+                  class="min-w-0 truncate rounded px-1 py-0.5 transition-colors hover:bg-hover"
+                  :class="crumb.path === filters.folder ? 'font-medium text-ink' : 'text-muted hover:text-ink'"
+                  :title="crumb.path"
+                  @click="selectFolder(crumb.path)"
+                >
+                  {{ crumb.label }}
+                </button>
+                <DropdownMenuRoot v-if="crumbSiblings(crumb.path).length > 1">
+                  <DropdownMenuTrigger as-child>
+                    <button
+                      type="button"
+                      class="grid size-5 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
+                      :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
+                      :data-testid="`crumb-menu-${crumb.path}`"
+                    >
+                      <ChevronDown :size="11" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" class="z-[80] max-h-[320px] min-w-[168px] max-w-[260px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                      <DropdownMenuItem
+                        v-for="sib in crumbSiblings(crumb.path)"
+                        :key="sib.path"
+                        :class="moreItemClass"
+                        :title="sib.path"
+                        :data-testid="`crumb-item-${sib.path}`"
+                        @select="selectFolder(sib.path)"
+                      >
+                        <Check v-if="sib.path === crumb.path" :size="12" class="flex-none text-accent" />
+                        <span v-else class="size-3 flex-none" />
+                        <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuRoot>
+              </span>
             </template>
             </nav>
           </div>

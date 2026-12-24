@@ -13,22 +13,26 @@ export function validateFolderLeafName(name: string): string {
   return ''
 }
 
-export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean }): ContextMenuActionItem[] {
-  const make = (id: string, label: string, group: number, icon: Component, danger = false): ContextMenuActionItem => ({
+export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean; busyKey?: string }): ContextMenuActionItem[] {
+  const make = (id: string, label: string, group: number, icon: Component, danger = false, disabled = false): ContextMenuActionItem => ({
     id,
     group,
     label,
     icon,
     testid: `folder-menu-${id}`,
-    disabled: false,
+    disabled,
+    ...(disabled ? { disabledReason: t('webui.folder.runningShort', {}, 'Running…') } : {}),
     ...(danger ? { danger: true } : {}),
   })
   const items: ContextMenuActionItem[] = []
   const isSub = !opts.isRoot && Boolean(opts.folderRel)
+  const busyKey = opts.busyKey || ''
+  const scanBusy = busyKey === `scan:${opts.folderRel || ''}`
+  const updatesBusy = busyKey === `updates:${opts.folderRel || ''}`
   // F07 M1 / board 16 groups: scan/template, new/rename, then danger delete in its own group.
-  items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0, FolderSearch))
+  items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0, FolderSearch, false, scanBusy))
   if (isSub) {
-    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0, RefreshCw))
+    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0, RefreshCw, false, updatesBusy))
     items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0, FileText))
   }
   items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}, 'New subfolder'), 1, FolderPlus))
@@ -99,6 +103,20 @@ export function filterNonEmptyFolderTree(nodes: FolderNode[]): FolderNode[] {
   return nodes
     .filter((n) => n.count > 0)
     .map((n) => ({ ...n, children: filterNonEmptyFolderTree(n.children || []) }))
+}
+
+/** Folders at the same level as `targetRel` (its parent children); for root `''` returns top-level folders. */
+export function siblingLevelFolders(rootNodes: FolderNode[], targetRel: string): FolderNode[] {
+  const nodes = rootNodes || []
+  if (!targetRel) return nodes
+  const segs = targetRel.split('/').filter(Boolean)
+  let level = nodes
+  for (let i = 0; i < segs.length - 1; i++) {
+    const next = level.find((n) => n.name === segs[i])
+    if (!next) return []
+    level = next.children || []
+  }
+  return level
 }
 
 export function collectFolderPaths(nodes: FolderNode[]): Set<string> {
