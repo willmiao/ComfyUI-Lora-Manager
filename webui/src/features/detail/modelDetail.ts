@@ -107,6 +107,8 @@ export interface ModelDetailData {
   modelDescriptionHtml: string
   descriptionText: string
   examples: ModelDetailExample[]
+  /** Count of examples hidden because `show_only_sfw` filtered them out. */
+  hiddenExampleCount: number
   previewUrl: string
   previewIsVideo: boolean
   previewNsfwLevel: number
@@ -326,6 +328,7 @@ export function normalizeModelDetail(
   raw: LoraDetailMetadata | null | undefined,
   displayMode?: string | null,
   exampleFiles?: ExampleImageFile[],
+  showOnlySfw = false,
 ): ModelDetailData | null {
   if (!initial && !raw) return null
   const list = initial || ({} as Partial<LoraModel>)
@@ -364,6 +367,18 @@ export function normalizeModelDetail(
   const creatorName = typeof creator.username === 'string' ? creator.username : ''
   const creatorImage = typeof creator.image === 'string' ? creator.image : ''
 
+  const allExamples = extractExamples(civitai, exampleFiles)
+  const examples = showOnlySfw
+    ? allExamples.filter((example) => Number(example.nsfwLevel || 0) < 4)
+    : allExamples
+  const hiddenExampleCount = allExamples.length - examples.length
+  const rawCivitaiTrained = detail.civitai?.trainedWords
+  const triggerWordSource = Array.isArray(rawCivitaiTrained)
+    ? rawCivitaiTrained
+    : Array.isArray(detail.trainedWords)
+      ? detail.trainedWords
+      : civitai.trainedWords
+
   const title = getDisplayName(
     { model_name: modelName, file_name: fileName } as LoraModel,
     { model_name_display: displayMode || 'model_name' },
@@ -388,17 +403,14 @@ export function normalizeModelDetail(
     sha256: String(detail.sha256 || list.sha256 || ''),
     hashStatus: String(detail.hash_status ?? list.hash_status ?? ''),
     tags: uniqueStrings(detail.tags ?? list.tags),
-    triggerWords: uniqueStrings([
-      ...(Array.isArray(civitai.trainedWords) ? civitai.trainedWords : []),
-      ...(Array.isArray(detail.trainedWords) ? detail.trainedWords : []),
-      ...(Array.isArray(list.civitai?.trainedWords) ? list.civitai?.trainedWords : []),
-    ]),
+    triggerWords: uniqueStrings(triggerWordSource),
     usageTips: parseUsageTips(detail.usage_tips ?? list.usage_tips),
     notes: String(detail.notes ?? list.notes ?? ''),
     descriptionHtml,
     modelDescriptionHtml,
     descriptionText,
-    examples: extractExamples(civitai, exampleFiles),
+    examples,
+    hiddenExampleCount,
     previewUrl,
     previewIsVideo: isVideoPreviewUrl(previewUrl),
     previewNsfwLevel: Number(detail.preview_nsfw_level ?? list.preview_nsfw_level ?? 0) || 0,

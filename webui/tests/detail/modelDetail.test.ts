@@ -89,6 +89,35 @@ describe('normalizeModelDetail', () => {
     expect(normalizeModelDetail(null, null)).toBeNull()
   })
 
+  it('uses raw trainedWords as authoritative over stale list cache and supports clearing all words', () => {
+    const staleList: LoraModel = {
+      ...listModel,
+      civitai: { ...(listModel.civitai || {}), trainedWords: ['removed word', 'keep word'] },
+    }
+    const rawUpdated: LoraDetailMetadata = {
+      ...rawDetails,
+      civitai: { ...(rawDetails.civitai || {}), trainedWords: ['keep word', 'new word'] },
+    }
+    expect(normalizeModelDetail(staleList, rawUpdated)!.triggerWords).toEqual(['keep word', 'new word'])
+
+    const rawCleared: LoraDetailMetadata = {
+      ...rawDetails,
+      civitai: { ...(rawDetails.civitai || {}), trainedWords: [] },
+    }
+    expect(normalizeModelDetail(staleList, rawCleared)!.triggerWords).toEqual([])
+  })
+
+  it('filters NSFW examples for show_only_sfw and reports the hidden count with original civitaiIndex', () => {
+    const data = normalizeModelDetail(listModel, rawDetails, undefined, undefined, true)!
+    expect(data.hiddenExampleCount).toBe(2) // level 4 video and level 8 image
+    expect(data.examples.every((example) => example.nsfwLevel < 4)).toBe(true)
+    const lastCivitaiExample = data.examples.filter((e) => e.source === 'civitai').at(-1)
+    // url '' entry at index 2 is skipped; civitai:3 is nsfw 8 (filtered), civitai:0 remains
+    expect(lastCivitaiExample?.civitaiIndex).toBe(0)
+    const unrestricted = normalizeModelDetail(listModel, rawDetails)!
+    expect(unrestricted.hiddenExampleCount).toBe(0)
+  })
+
   it('normalizes raw details and merges list-only fields', () => {
     const data = normalizeModelDetail(listModel, rawDetails)
     expect(data).not.toBeNull()

@@ -560,4 +560,17 @@ describe('RichVersionsPanel F02/F03', () => {
     await settle()
     expect(api.undoDeleteBatch).toHaveBeenCalledWith('batch-1')
   })
+
+  it('renders video version previews with a video element and falls back on load error', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(
+      makeRecord({
+        versions: [makeVersion({ versionId: 301, previewUrl: 'https://cdn.example.test/preview.mp4' })],
+      }),
+    )
+    await mountPanel()
+    expect(q<HTMLVideoElement>('version-thumb-video').tagName).toBe('VIDEO')
+    q('version-thumb-video').dispatchEvent(new Event('error'))
+    await settle()
+    expect(q('version-thumb-placeholder')).toBeTruthy()
+  })
 })

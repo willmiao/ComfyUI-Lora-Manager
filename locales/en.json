@@ -4158,7 +4158,10 @@
       "usageIntegerInvalid": "{label} must be a whole number.",
       "usageRangeOrderInvalid": "Strength range min must be less than or equal to max.",
       "discardInlineTitle": "Discard unsaved changes?",
-      "hashesAndIds": "Hashes and IDs"
+      "hashesAndIds": "Hashes and IDs",
+      "triggerEmptyPhrase": "Trigger phrase #{index} is empty. Remove the chip or enter text.",
+      "triggerDuplicatePhrase": "Duplicate trigger phrase: \"{word}\".",
+      "showAllSuggestions": "Show all ({count})"
     },
     "common": {
       "cancel": "Cancel",

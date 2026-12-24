@@ -13,16 +13,25 @@ describe('Overview inline editing helpers', () => {
     expect(compactLocation('/home/u/models/loras/Pony/style/')).toBe('…/models/loras/Pony/style/')
   })
 
-  it('validates chip-array trigger phrases without splitting commas inside a phrase', () => {
+  it('keeps commas inside phrases but rejects duplicates and empty chips explicitly', () => {
     expect(validateTriggerWords(['rim lighting, neon glow', 'rim lighting, neon glow', 'two'])).toEqual({
-      words: ['rim lighting, neon glow', 'two'],
-      error: '',
+      words: [],
+      error: 'Duplicate trigger phrase: "rim lighting, neon glow".',
     })
+    expect(validateTriggerWords(['rim lighting, neon glow', 'two']).words).toEqual(['rim lighting, neon glow', 'two'])
+    expect(validateTriggerWords(['ok', '   '], { empty: (index) => `empty-${index}` }).error).toBe('empty-2')
     const tooMany = validateTriggerWords(
       Array.from({ length: MAX_TRIGGER_PHRASES + 1 }, (_, i) => `t${i}`),
       { tooMany: (max) => `localized max ${max}` },
     )
     expect(tooMany.error).toBe(`localized max ${MAX_TRIGGER_PHRASES}`)
+  })
+
+  it('limits trigger groups by 500 whitespace tokens rather than 500 characters', () => {
+    const longSingleToken = 'a'.repeat(650)
+    expect(validateTriggerWords([longSingleToken]).error).toBe('')
+    const tooManyTokens = Array.from({ length: 501 }, () => 'x').join(' ')
+    expect(validateTriggerWords([tooManyTokens], { tooLong: (max) => `max ${max} words` }).error).toBe('max 500 words')
   })
 
   it('round-trips Usage Tips min/max range values and keeps custom non-preset keys', () => {

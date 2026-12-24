@@ -57,5 +57,31 @@ available from the card context menu).
     `scrollbar-gutter: stable`; body scroll lock also reserves root gutter.
   - Usage editor columns (`@md:grid-cols-4`) and Examples grid (`@lg:grid-cols-3`)
     respond to their container width rather than viewport width.
+- Batch 1 parity follow-up:
+  - Preview shows the cover `preview_nsfw_level` (not the source example's level) and
+    its rating badge toggles an inline 5-level picker that saves via
+    `saveModelMetadata({ preview_nsfw_level })` and patches the detail query cache.
+  - `show_only_sfw` filters examples in Detail too (using `NSFW < R` while keeping
+    original `civitaiIndex` for rating writes) and shows hidden-count / all-filtered
+    states with existing classic locale keys.
+  - `triggerWords` normalization reads authoritative raw sidecar trainedWords first
+    instead of unioning stale list caches (which used to resurrect deleted words).
+  - Usage chips render `Min`/`Max` labels for half-open bounds and never render a
+    second `strength_range` chip alongside numeric min/max.
+  - Trigger chips: reading mode single-click copies after 220ms, double-click cancels
+    the copy and opens the inline editor with that chip focused and selected; chip
+    Enter advances focus, first Escape on a locally edited chip restores only that
+    chip (next Escape on an unchanged chip cancels the field). Add and Save reject
+    duplicates and empty chips explicitly (500 words per group, 100 groups) instead
+    of silently deduplicating away user edits. Drag starts from the grip handle only.
+  - Trigger suggestions keep `{ word, frequency, isClassToken }`: Class Token badge
+    first, frequencies and total count shown, already-added items stay visible with
+    a disabled ✓ (focus moves to the add input on click), first 16 plus `Show all`,
+    and loading / error / empty states.
+  - RichVersionsPanel renders `<video>` for video preview URLs with error fallback
+    to the placeholder instead of a broken `<img>`.
+  - Shortcuts: `Delete` opens the guarded delete confirmation outside text inputs,
+    `[` / `]` cycle showcase media without requiring stage focus, and native
+    `<select>` Escape does not cancel the surrounding inline editor.
 - Verification: `webui` Vitest suite, `npm run typecheck` / `npm run build`, and
   locale sync + `tests/i18n/` pytest suites.

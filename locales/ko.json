@@ -4158,7 +4158,10 @@
             "usageIntegerInvalid": "[TODO: Translate] {label} must be a whole number.",
             "usageRangeOrderInvalid": "[TODO: Translate] Strength range min must be less than or equal to max.",
             "discardInlineTitle": "[TODO: Translate] Discard unsaved changes?",
-            "hashesAndIds": "[TODO: Translate] Hashes and IDs"
+            "hashesAndIds": "[TODO: Translate] Hashes and IDs",
+            "triggerEmptyPhrase": "[TODO: Translate] Trigger phrase #{index} is empty. Remove the chip or enter text.",
+            "triggerDuplicatePhrase": "[TODO: Translate] Duplicate trigger phrase: \"{word}\".",
+            "showAllSuggestions": "[TODO: Translate] Show all ({count})"
         },
         "common": {
             "cancel": "[TODO: Translate] Cancel",

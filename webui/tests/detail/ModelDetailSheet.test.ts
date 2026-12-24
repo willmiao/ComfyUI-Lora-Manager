@@ -499,6 +499,9 @@ describe('ModelDetailSheet — actions and emits', () => {
   it('copies trigger words, location, SHA256 and each ID directly from their field rows', async () => {
     const { toast } = await mountReady()
     await click(qa('detail-trigger-word')[0])
+    // Single-click copy waits 220ms so double-click can cancel it.
+    expect(clipboard.copyText).not.toHaveBeenCalledWith('elden ring style')
+    await new Promise((resolve) => setTimeout(resolve, 250))
     expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style')
     expect(qExists('detail-copy-all-trigger-words')).toBe(false)
 
@@ -1507,5 +1510,177 @@ describe('ModelDetailSheet — single-entry edit, dirty guards and panel persist
     expect(q('detail-versions').style.display).not.toBe('none')
     expect(q('versions-filter-all').getAttribute('aria-pressed')).toBe('true')
     expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', () => {
+  it('double-click edits one trigger chip in place without firing the single-click copy', async () => {
+    const { toast } = await mountReady()
+    const chip = qa('detail-trigger-word')[1]
+    chip.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    chip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+    await settle()
+
+    expect(qExists('detail-triggers-save')).toBe(true)
+    const inputs = qa<HTMLInputElement>('detail-trigger-chip-input')
+    expect(inputs).toHaveLength(2)
+    expect(document.activeElement).toBe(inputs[1])
+    expect(inputs[1]!.selectionStart).toBe(0)
+    expect(inputs[1]!.selectionEnd).toBe('yoshitaka amano'.length)
+
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(clipboard.copyText).not.toHaveBeenCalledWith('yoshitaka amano')
+    expect(toastMessages(toast)).not.toContain('yoshitaka amano copied')
+  })
+
+  it('supports chip Enter focus advance and per-chip Escape restore before field-level Escape', async () => {
+    await mountReady()
+    await click(q('detail-edit-triggers'))
+    const chips = qa<HTMLInputElement>('detail-trigger-chip-input')
+    chips[0]!.focus()
+    await settle()
+
+    chips[0]!.value = 'temporary edit'
+    chips[0]!.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+
+    dispatchKey(chips[0]!, 'Escape')
+    await settle()
+    expect(qa('detail-trigger-chip-input')).toHaveLength(2)
+    expect(qa<HTMLInputElement>('detail-trigger-chip-input')[0]!.value).toBe('elden ring style')
+
+    dispatchKey(qa('detail-trigger-chip-input')[0]!, 'Enter')
+    await settle()
+    expect(document.activeElement).toBe(qa('detail-trigger-chip-input')[1])
+    dispatchKey(document.activeElement!, 'Enter')
+    await settle()
+    expect(document.activeElement).toBe(q('detail-trigger-add-input'))
+
+    // Handle-only drag: chip container is not draggable, grip handle is.
+    const editChip = document.body.querySelector<HTMLElement>('.lm-trig-edit-chip')!
+    expect(editChip.draggable).toBe(false)
+    expect(editChip.querySelector<HTMLElement>('[draggable="true"]')).not.toBeNull()
+
+    // Second Escape on an unmodified chip falls back to cancelling the field editor.
+    qa('detail-trigger-chip-input')[0]!.focus()
+    await settle()
+    dispatchKey(qa('detail-trigger-chip-input')[0]!, 'Escape')
+    await settle()
+    expect(qa('detail-trigger-chip-input')).toHaveLength(0)
+  })
+
+  it('rejects duplicate and empty trigger edits explicitly instead of silently dropping words', async () => {
+    await mountReady()
+    await click(q('detail-edit-triggers'))
+    const addInput = q<HTMLInputElement>('detail-trigger-add-input')
+    addInput.value = 'elden ring style'
+    addInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-trigger-add-btn'))
+    expect(textOf(q('detail-inline-error'))).toContain('Duplicate trigger phrase')
+    expect(qa('detail-trigger-chip-input')).toHaveLength(2)
+    expect(q<HTMLInputElement>('detail-trigger-add-input').value).toBe('elden ring style')
+
+    addInput.value = ''
+    addInput.dispatchEvent(new Event('input', { bubbles: true }))
+    const second = qa<HTMLInputElement>('detail-trigger-chip-input')[1]!
+    second.value = 'elden ring style'
+    second.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-triggers-save'))
+    expect(api.saveModelMetadata).not.toHaveBeenCalled()
+    expect(textOf(q('detail-inline-error'))).toContain('Duplicate trigger phrase')
+
+    second.value = 'yoshitaka amano'
+    second.dispatchEvent(new Event('input', { bubbles: true }))
+    const first = qa<HTMLInputElement>('detail-trigger-chip-input')[0]!
+    first.value = '   '
+    first.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-triggers-save'))
+    expect(api.saveModelMetadata).not.toHaveBeenCalled()
+    expect(textOf(q('detail-inline-error'))).toContain('#1')
+    expect(textOf(q('detail-inline-error'))).toContain('is empty')
+  })
+
+  it('renders rich suggestions with class token, frequencies, Show all and persistent ✓ state', async () => {
+    api.fetchTrainedWords.mockResolvedValueOnce({
+      classTokens: ['girl'],
+      trainedWords: [
+        ['elden ring style', 200],
+        ...Array.from({ length: 20 }, (_, i) => [`suggested ${i}`, 150 - i] as [string, number]),
+      ],
+    })
+    await mountReady()
+    await click(q('detail-edit-triggers'))
+    await settle()
+
+    expect(qExists('detail-trigger-suggestions-loading')).toBe(false)
+    expect(qa('detail-trigger-suggestion')).toHaveLength(16)
+    expect(qa('detail-trigger-suggestion')[0]!.getAttribute('data-class-token')).toBe('true')
+    expect(textOf(qa('detail-trigger-suggestion')[0]!)).toContain('Class Token')
+    expect(qa('detail-trigger-suggestion-freq').length).toBeGreaterThan(0)
+
+    const existingSuggestion = qa<HTMLButtonElement>('detail-trigger-suggestion').find(
+      (el) => el.getAttribute('data-word') === 'elden ring style',
+    )!
+    expect(existingSuggestion.disabled).toBe(true)
+
+    await click(q('detail-trigger-suggestions-toggle'))
+    expect(qa('detail-trigger-suggestion')).toHaveLength(22)
+
+    const targetSuggestion = qa<HTMLButtonElement>('detail-trigger-suggestion').find(
+      (el) => el.getAttribute('data-word') === 'suggested 1',
+    )!
+    await click(targetSuggestion)
+    expect(qa('detail-trigger-chip-input')).toHaveLength(3)
+    // Suggestion stays visible (now disabled with ✓) and focus moves to stable add input.
+    const stillThere = qa<HTMLButtonElement>('detail-trigger-suggestion').find(
+      (el) => el.getAttribute('data-word') === 'suggested 1',
+    )
+    expect(stillThere?.disabled).toBe(true)
+    expect(document.activeElement).toBe(q('detail-trigger-add-input'))
+  })
+
+  it('handles Delete and [ / ] shortcuts and leaves native select Escape alone', async () => {
+    await mountReady()
+    // [ / ] cycles media even when focus is outside stage.
+    q('detail-notes-edit').focus()
+    dispatchKey(document, ']')
+    await settle()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    dispatchKey(document, '[')
+    await settle()
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+
+    // Delete opens model delete dialog, Escape closes only the dialog.
+    dispatchKey(document, 'Delete')
+    await settle()
+    expect(qExists('model-confirm-dialog')).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('model-confirm-dialog')).toBe(false)
+    expect(qExists('detail-sheet')).toBe(true)
+
+    // Delete inside an input must not open the dialog.
+    await click(q('detail-notes-edit'))
+    dispatchKey(q('detail-notes-input'), 'Delete')
+    await settle()
+    expect(qExists('model-confirm-dialog')).toBe(false)
+    await click(q('detail-notes-cancel'))
+
+    // Escape on a native select does not cancel the whole inline editor.
+    await click(q('detail-edit-base-model'))
+    const select = document.body.querySelector<HTMLSelectElement>('select')!
+    dispatchKey(select, 'Escape')
+    await settle()
+    expect(select.isConnected).toBe(true)
+  })
+
+  it('renders single-sided Usage range labels and avoids duplicate Range chips', async () => {
+    await mountReady({ usage_tips: { strength_min: 0.6, strength_range: '0.5-0.9' } })
+    const tips = qa('detail-usage-tip').map((el) => textOf(el))
+    expect(tips).toHaveLength(1)
+    expect(tips[0]).toBe('Strength Min 0.6')
   })
 })

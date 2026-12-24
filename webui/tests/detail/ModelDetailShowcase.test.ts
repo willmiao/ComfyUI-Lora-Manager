@@ -1178,3 +1178,48 @@ function qAExampleThumb(key: string): HTMLElement {
   if (!thumb) throw new Error(`Missing filmstrip thumb for ${key}`)
   return thumb
 }
+
+describe('ModelDetailSheet — Preview rating and SFW-only example filtering', () => {
+  it('shows the cover preview_nsfw_level on Preview and edits it via saveModelMetadata', async () => {
+    api.saveModelMetadata.mockClear()
+    await mountReady(
+      buildMetadata({
+        images: [{ ...META_IMAGE, nsfwLevel: 8 }],
+        preview_nsfw_level: 1,
+        preview_source: { type: 'civitai', index: 0, url: META_IMAGE.url },
+      }),
+    )
+
+    // Source example is level 8 (X), cover is level 1 (PG): must display the cover's level.
+    expect(textOf(q('detail-preview-rating'))).toContain('PG')
+    await click(q('detail-preview-rating'))
+    expect(qExists('detail-preview-rating-options')).toBe(true)
+    const levelEight = qa('detail-preview-rating-option').find(
+      (el) => el.getAttribute('data-level') === '8',
+    )!
+    await click(levelEight)
+
+    expect(api.saveModelMetadata).toHaveBeenCalledWith(DETAIL_PATH, { preview_nsfw_level: 8 })
+    expect(qExists('detail-preview-rating-options')).toBe(false)
+    expect(textOf(q('detail-preview-rating'))).not.toContain('PG')
+  })
+
+  it('hides NSFW examples in Detail when show_only_sfw is enabled and shows the hidden count', async () => {
+    await mountReady(
+      buildMetadata({
+        images: [
+          META_IMAGE,
+          { url: 'https://image.civitai.com/x/2/original=true/2.mp4', nsfwLevel: 4, type: 'video' },
+          { url: 'https://image.civitai.com/x/3/original=true/3.jpeg', nsfwLevel: 8, type: 'image' },
+        ],
+        preview_nsfw_level: 1,
+      }),
+      { settings: makeSettings({ show_only_sfw: true, blur_mature_content: false }) },
+    )
+
+    const thumbKeys = qa('detail-showcase-thumb').map((el) => el.getAttribute('data-example-key'))
+    expect(thumbKeys).toEqual(['preview'])
+    await click(q('detail-tab-examples'))
+    expect(textOf(q('detail-sfw-hidden-notice'))).toBe('2 hidden by SFW-only setting')
+  })
+})

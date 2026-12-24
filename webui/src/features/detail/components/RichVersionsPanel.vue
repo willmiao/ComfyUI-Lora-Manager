@@ -26,6 +26,7 @@ import {
 import { useTaskStore } from '@/stores/tasks'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
+import { isVideoPreviewUrl } from '@/lib/media'
 
 const props = defineProps<{
   modelId: number | null
@@ -55,6 +56,7 @@ let filterTouched = false
 const selectMode = ref(false)
 const selectedIds = ref<number[]>([])
 const record = ref<UpdateVersionRecord | null>(null)
+const failedThumbIds = ref<number[]>([])
 const loading = ref(false)
 const error = ref('')
 const busyAction = ref(false)
@@ -580,12 +582,23 @@ watch(() => batchSummaryState.summary, (s) => {
               >
             </span>
 
+            <video
+              v-if="v.previewUrl && isVideoPreviewUrl(v.previewUrl) && !failedThumbIds.includes(v.versionId)"
+              :src="v.previewUrl"
+              muted
+              playsinline
+              preload="metadata"
+              class="h-[60px] w-12 flex-none rounded-lg bg-ground object-cover object-top"
+              data-testid="version-thumb-video"
+              @error="failedThumbIds = [...failedThumbIds, v.versionId]"
+            />
             <img
-              v-if="v.previewUrl"
+              v-else-if="v.previewUrl && !failedThumbIds.includes(v.versionId)"
               :src="v.previewUrl"
               alt=""
               class="h-[60px] w-12 flex-none rounded-lg object-cover object-top"
               loading="lazy"
+              @error="failedThumbIds = [...failedThumbIds, v.versionId]"
             >
             <div
               v-else

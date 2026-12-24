@@ -243,6 +243,7 @@ const detail = computed<ModelDetailData | null>(() =>
     rawDetails.value,
     props.settings?.model_name_display,
     exampleFiles.value,
+    props.settings?.show_only_sfw === true,
   ),
 )
 
@@ -463,13 +464,16 @@ const usageTipChips = computed<UsageTipChip[]>(() => {
       ...(hasMin ? [`${minLabel}: ${minText}`] : []),
       ...(hasMax ? [`${maxLabel}: ${maxText}`] : []),
     ].join(' · ')
-    const compactRange =
-      hasMin && hasMax
-        ? `${minText}–${maxText}`
-        : label.replace(/^Min /, '').replace(/^Max /, '')
-    chips.push({ key: 'strength_min_max', label: t('webui.detail.rangeShort', {}, 'Range'), value: compactRange, title })
+    const compactRange = hasMin && hasMax ? `${minText}–${maxText}` : ''
+    if (compactRange) {
+      chips.push({ key: 'strength_min_max', label: t('webui.detail.rangeShort', {}, 'Range'), value: compactRange, title })
+    } else if (hasMin) {
+      chips.push({ key: 'strength_min_max', label: minLabel, value: minText, title })
+    } else {
+      chips.push({ key: 'strength_min_max', label: maxLabel, value: maxText, title })
+    }
   }
-  add('strength_range', tips.strength_range, 'modals.model.usageTips.strengthRange', 'Strength Range')
+  if (!hasMin && !hasMax) add('strength_range', tips.strength_range, 'modals.model.usageTips.strengthRange', 'Strength Range')
   add('clip_strength', clip, 'modals.model.usageTips.clipStrength', 'Clip Strength')
   for (const [key, raw] of Object.entries(tips)) {
     if (KNOWN_USAGE_TIP_KEYS.includes(key)) continue
@@ -604,6 +608,8 @@ const exampleFilter = ref<ExampleFilter>('all')
 const stageMediaFailed = ref(false)
 const previewBusyKey = ref('')
 const ratingBusyKey = ref('')
+const previewRatingEditing = ref(false)
+const previewRatingBusy = ref(false)
 const stageFit = ref<'contain' | 'cover'>(
   readStorage(STAGE_FIT_STORAGE_KEY) === 'contain' ? 'contain' : 'cover',
 )
@@ -972,7 +978,7 @@ const contextParams = computed(() => {
 })
 const activeExampleRatingLabel = computed(() => ratingLabel(activeExample.value?.nsfwLevel ?? 0))
 const contextRatingLabel = computed(() =>
-  ratingLabel(contextExample.value?.nsfwLevel ?? detail.value?.previewNsfwLevel ?? 0),
+  ratingLabel(activeExample.value?.nsfwLevel ?? detail.value?.previewNsfwLevel ?? 0),
 )
 const contextLink = computed<{ href: string; label: string } | null>(() => {
   const example = contextExample.value
@@ -1479,6 +1485,9 @@ function onImportOpenSettings(): void {
 
 function resetShowcaseState(): void {
   versionsTabMounted.value = false
+  previewRatingEditing.value = false
+  previewRatingBusy.value = false
+  clearTriggerCopyTimers()
   selectedKey.value = 'preview'
   previewSourceOverrideKey.value = undefined
   lightboxOpen.value = false
@@ -1511,8 +1520,65 @@ async function copyValue(value: string, message: string): Promise<boolean> {
   }
 }
 
+const triggerCopyTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function clearTriggerCopyTimers(): void {
+  for (const timer of triggerCopyTimers.values()) clearTimeout(timer)
+  triggerCopyTimers.clear()
+}
+
 async function onCopyTriggerWord(word: string): Promise<void> {
   await copyValue(word, t('webui.detail.triggerWordCopied', { word }, `${word} copied`))
+}
+
+function scheduleTriggerWordCopy(word: string): void {
+  const existing = triggerCopyTimers.get(word)
+  if (existing) clearTimeout(existing)
+  triggerCopyTimers.set(
+    word,
+    setTimeout(() => {
+      triggerCopyTimers.delete(word)
+      void onCopyTriggerWord(word)
+    }, 220),
+  )
+}
+
+function onTriggerChipDoubleClick(word: string, index: number, event: MouseEvent): void {
+  event.preventDefault()
+  event.stopPropagation()
+  const pendingCopy = triggerCopyTimers.get(word)
+  if (pendingCopy) {
+    clearTimeout(pendingCopy)
+    triggerCopyTimers.delete(word)
+  }
+  clearTriggerCopyTimers()
+  const target = event.currentTarget
+  startInlineEdit('triggers', target, index)
+}
+
+async function updatePreviewRating(level: number): Promise<void> {
+  if (previewRatingBusy.value) return
+  const fp = targetFilePath.value
+  if (!fp) return
+  previewRatingBusy.value = true
+  try {
+    await saveModelMetadata(fp, { preview_nsfw_level: level })
+    if (props.filePath === fp) {
+      queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', fp], (old) =>
+        old
+          ? { ...old, metadata: { ...old.metadata, preview_nsfw_level: level } }
+          : old,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+    }
+    previewRatingEditing.value = false
+    toast.success(t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`))
+  } catch (error) {
+    const message = (error as Error)?.message || String(error)
+    toast.error(t('toast.contextMenu.contentRatingFailed', { message }, `Failed to set content rating: ${message}`))
+  } finally {
+    previewRatingBusy.value = false
+  }
 }
 
 
@@ -1584,7 +1650,11 @@ const tagDrafts = ref<string[]>([])
 const tagInputDraft = ref('')
 const triggerDraft = ref<string[]>([])
 const triggerInputDraft = ref('')
-const triggerSuggestionsRaw = ref<string[]>([])
+const triggerSuggestionsRaw = ref<Array<{ word: string; frequency: number; isClassToken: boolean }>>([])
+const triggerSuggestionsLoading = ref(false)
+const triggerSuggestionsError = ref(false)
+const showAllTriggerSuggestions = ref(false)
+const triggerFocusOriginals = new Map<number, string>()
 const dragTriggerIndex = ref<number | null>(null)
 const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', strengthMin: '', strengthMax: '', clipSkip: '' })
 const baseModelOptions = ref<string[]>([])
@@ -1651,10 +1721,13 @@ const licenseIcons = computed(() =>
     (key, params, fallback) => t(key, params, fallback),
   ),
 )
-const availableTriggerSuggestions = computed(() => {
-  const used = new Set(triggerDraft.value)
-  return triggerSuggestionsRaw.value.filter((word) => !used.has(word)).slice(0, 8)
-})
+const TRIGGER_SUGGESTION_PREVIEW_COUNT = 16
+const usedTriggerWordSet = computed(() => new Set(triggerDraft.value))
+const visibleTriggerSuggestions = computed(() =>
+  showAllTriggerSuggestions.value
+    ? triggerSuggestionsRaw.value
+    : triggerSuggestionsRaw.value.slice(0, TRIGGER_SUGGESTION_PREVIEW_COUNT),
+)
 const isLazyHashPending = computed(() => {
   if (effectiveSha.value) return false
   const status = (detail.value?.hashStatus || '').toLowerCase()
@@ -1687,6 +1760,9 @@ function clearInlineEditorState(): void {
   inlineDraft.value = ''
   inlineBaseline.value = ''
   inlineError.value = ''
+  triggerFocusOriginals.clear()
+  triggerSuggestionsLoading.value = false
+  triggerSuggestionsError.value = false
   tagDrafts.value = []
   tagInputDraft.value = ''
   triggerDraft.value = []
@@ -1780,16 +1856,16 @@ function trapDiscardTab(event: KeyboardEvent): void {
   }
 }
 
-function startInlineEdit(field: InlineField, trigger?: EventTarget | null): void {
+function startInlineEdit(field: InlineField, trigger?: EventTarget | null, focusIndex?: number): void {
   if (activeInlineField.value === field) return
   if (activeInlineField.value && inlineDirty.value) {
-    requestDiscardConfirmation(() => beginInlineEdit(field, trigger))
+    requestDiscardConfirmation(() => beginInlineEdit(field, trigger, focusIndex))
     return
   }
-  beginInlineEdit(field, trigger)
+  beginInlineEdit(field, trigger, focusIndex)
 }
 
-function beginInlineEdit(field: InlineField, trigger?: EventTarget | null): void {
+function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focusIndex?: number): void {
   const current = detail.value
   if (!current || inlineBusy.value) return
   clearInlineEditorState()
@@ -1829,14 +1905,36 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null): void
     case 'triggers': {
       triggerDraft.value = [...current.triggerWords]
       triggerSuggestionsRaw.value = []
+      triggerSuggestionsLoading.value = false
+      triggerSuggestionsError.value = false
+      showAllTriggerSuggestions.value = false
       const fp = targetFilePath.value
       if (fp) {
+        triggerSuggestionsLoading.value = true
         void fetchTrainedWords(fp)
           .then(({ trainedWords, classTokens }) => {
-            const sortedWords = [...trainedWords].sort((a, b) => b[1] - a[1]).map(([word]) => word)
-            triggerSuggestionsRaw.value = Array.from(new Set([...classTokens, ...sortedWords])).filter(Boolean)
+            if (activeInlineField.value !== 'triggers' || targetFilePath.value !== fp) return
+            const seen = new Set<string>()
+            const combined: Array<{ word: string; frequency: number; isClassToken: boolean }> = []
+            for (const token of classTokens) {
+              if (!token || seen.has(token)) continue
+              seen.add(token)
+              combined.push({ word: token, frequency: 0, isClassToken: true })
+            }
+            const sorted = [...trainedWords].sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0))
+            for (const [word, freq] of sorted) {
+              if (!word || seen.has(word)) continue
+              seen.add(word)
+              combined.push({ word, frequency: Number(freq) || 0, isClassToken: false })
+            }
+            triggerSuggestionsRaw.value = combined
           })
-          .catch(() => {})
+          .catch(() => {
+            if (activeInlineField.value === 'triggers' && targetFilePath.value === fp) triggerSuggestionsError.value = true
+          })
+          .finally(() => {
+            if (targetFilePath.value === fp) triggerSuggestionsLoading.value = false
+          })
       }
       break
     }
@@ -1851,7 +1949,9 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null): void
 
   void nextTick(() => {
     let focusTarget: HTMLElement | null = null
-    if (field === 'triggers') {
+    if (field === 'triggers' && typeof focusIndex === 'number') {
+      focusTarget = inspectorEl.value?.querySelector<HTMLElement>(`[data-testid="detail-trigger-chip-input"][data-index="${focusIndex}"]`) ?? null
+    } else if (field === 'triggers') {
       focusTarget = inspectorEl.value?.querySelector<HTMLElement>('[data-testid="detail-trigger-add-input"]') ?? null
     } else if (field === 'tags') {
       focusTarget = inspectorEl.value?.querySelector<HTMLElement>('[data-testid="detail-tag-input"]') ?? null
@@ -1899,19 +1999,39 @@ function onTagDraftKeydown(event: KeyboardEvent): void {
   }
 }
 
-function addTriggerPhrase(): void {
-  const value = triggerInputDraft.value.trim()
-  if (!value) return
-  triggerDraft.value = [...triggerDraft.value, value]
+function triggerValidationMessages() {
+  return {
+    tooMany: () => t('toast.triggerWords.tooMany', {}, 'Maximum 100 trigger words allowed'),
+    tooLong: () => t('toast.triggerWords.tooLong', {}, 'Trigger word should not exceed 500 words'),
+    empty: (index: number) =>
+      t('webui.detail.triggerEmptyPhrase', { index }, `Trigger phrase #${index} is empty. Remove the chip or enter text.`),
+    duplicate: (word: string) =>
+      t('webui.detail.triggerDuplicatePhrase', { word }, `Duplicate trigger phrase: "${word}".`),
+  }
+}
+
+function addTriggerPhrase(): boolean {
+  const value = triggerInputDraft.value.trim().replace(/\s*\n+\s*/g, ' ')
+  if (!value) return true
+  const result = validateTriggerWords([...triggerDraft.value, value], triggerValidationMessages())
+  if (result.error) {
+    inlineError.value = result.error
+    return false
+  }
+  triggerDraft.value = result.words
   triggerInputDraft.value = ''
+  inlineError.value = ''
+  return true
 }
 
 function removeTriggerAt(index: number): void {
+  triggerFocusOriginals.clear()
   triggerDraft.value = triggerDraft.value.filter((_, idx) => idx !== index)
 }
 
 function moveTriggerAt(from: number, to: number): void {
   if (from < 0 || from >= triggerDraft.value.length || to < 0 || to >= triggerDraft.value.length || from === to) return
+  triggerFocusOriginals.clear()
   const next = [...triggerDraft.value]
   const [moved] = next.splice(from, 1)
   if (moved === undefined) return
@@ -1920,7 +2040,50 @@ function moveTriggerAt(from: number, to: number): void {
 }
 
 function applyTriggerSuggestion(word: string): void {
-  if (!triggerDraft.value.includes(word)) triggerDraft.value = [...triggerDraft.value, word]
+  if (usedTriggerWordSet.value.has(word)) return
+  const result = validateTriggerWords([...triggerDraft.value, word], triggerValidationMessages())
+  if (result.error) {
+    inlineError.value = result.error
+    return
+  }
+  inlineError.value = ''
+  triggerDraft.value = result.words
+  void nextTick(() => {
+    inspectorEl.value?.querySelector<HTMLInputElement>('[data-testid="detail-trigger-add-input"]')?.focus()
+  })
+}
+
+function onTriggerChipFocus(index: number): void {
+  triggerFocusOriginals.set(index, triggerDraft.value[index] ?? '')
+}
+
+function commitChipInputAndAdvance(index: number): void {
+  const cleaned = (triggerDraft.value[index] || '').trim().replace(/\s*\n+\s*/g, ' ')
+  if (cleaned !== triggerDraft.value[index]) {
+    triggerDraft.value = triggerDraft.value.map((word, idx) => (idx === index ? cleaned : word))
+  }
+  void nextTick(() => {
+    const target = index + 1 < triggerDraft.value.length
+      ? inspectorEl.value?.querySelector<HTMLInputElement>(`[data-testid="detail-trigger-chip-input"][data-index="${index + 1}"]`)
+      : inspectorEl.value?.querySelector<HTMLInputElement>('[data-testid="detail-trigger-add-input"]')
+    target?.focus()
+    target?.select()
+  })
+}
+
+function handleChipInputEscape(event: KeyboardEvent): boolean {
+  if (event.key !== 'Escape' || activeInlineField.value !== 'triggers') return false
+  const target = event.target as HTMLElement | null
+  if (!target || target.getAttribute?.('data-testid') !== 'detail-trigger-chip-input') return false
+  const index = Number(target.getAttribute('data-index'))
+  if (!Number.isInteger(index) || index < 0 || index >= triggerDraft.value.length) return false
+  const original = triggerFocusOriginals.get(index)
+  if (original === undefined || triggerDraft.value[index] === original) return false
+  triggerDraft.value = triggerDraft.value.map((word, idx) => (idx === index ? original : word))
+  inlineError.value = ''
+  event.preventDefault()
+  event.stopPropagation()
+  return true
 }
 
 function onTriggerDragStart(index: number, event: DragEvent): void {
@@ -1979,11 +2142,8 @@ async function saveInlineEdit(): Promise<void> {
     if (tagInputDraft.value.trim()) addTagInputTokens()
     patch = { tags: [...tagDrafts.value] }
   } else if (field === 'triggers') {
-    if (triggerInputDraft.value.trim()) addTriggerPhrase()
-    const result = validateTriggerWords(triggerDraft.value, {
-      tooMany: (max) => t('webui.detail.metaModal.triggerLimitReached', { max }, `Maximum ${max} trigger phrases reached.`),
-      tooLong: (max) => t('webui.detail.metaModal.triggerTooLong', { max }, `Trigger phrases can be at most ${max} characters.`),
-    })
+    if (triggerInputDraft.value.trim() && !addTriggerPhrase()) return
+    const result = validateTriggerWords(triggerDraft.value, triggerValidationMessages())
     if (result.error) {
       inlineError.value = result.error
       return
@@ -2658,6 +2818,7 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     }
     return
   }
+  if (handleChipInputEscape(event)) return
   if (event.key === 'Tab') {
     if (childOverlayOpen.value || hasExternalModalOpen()) return
     trapSheetTab(event)
@@ -2706,8 +2867,35 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     onNext()
     return
   }
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !childOverlayOpen.value && !hasExternalModalOpen()) {
+    const target = event.target as HTMLElement | null
+    const tagName = target?.tagName || ''
+    const inEditable =
+      ['INPUT', 'TEXTAREA', 'SELECT', 'VIDEO'].includes(tagName) ||
+      Boolean(target?.isContentEditable || target?.closest?.('[contenteditable="true"]'))
+    if (event.key === 'Delete' && !inEditable && tagName !== 'BUTTON' && !target?.closest?.('[role="menu"]')) {
+      event.preventDefault()
+      event.stopPropagation()
+      openModelDeleteDialog()
+      return
+    }
+    if ((event.key === '[' || event.key === ']') && !inEditable) {
+      event.preventDefault()
+      event.stopPropagation()
+      stepShowcase(event.key === ']' ? 1 : -1)
+      return
+    }
+  }
   if (event.key !== 'Escape') return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
+  const escapeTarget = event.target as HTMLElement | null
+  if (escapeTarget?.tagName === 'SELECT') return
+  if (previewRatingEditing.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    previewRatingEditing.value = false
+    return
+  }
   if (activeInlineField.value && activeTab.value === 'overview') {
     event.preventDefault()
     event.stopPropagation()
@@ -2732,7 +2920,15 @@ function onWindowKeydown(event: KeyboardEvent): void {
     cancelDiscardConfirm()
     return
   }
+  if (handleChipInputEscape(event)) return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
+  if ((event.target as HTMLElement | null)?.tagName === 'SELECT') return
+  if (previewRatingEditing.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    previewRatingEditing.value = false
+    return
+  }
   if (activeInlineField.value && activeTab.value === 'overview') {
     event.preventDefault()
     event.stopPropagation()
@@ -2756,6 +2952,7 @@ watch(
 
 onBeforeUnmount(() => {
   clearStageLoadingTimer()
+  clearTriggerCopyTimers()
   ui.detailOverlayOpen = false
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('keydown', onWindowKeydown, true)
@@ -3302,6 +3499,27 @@ watch(
                     : t('webui.detail.noPreviewGenerationMeta', {}, 'No generation metadata found for this preview.')
                 }}</p>
 
+                <div
+                  v-if="!activeExample && previewRatingEditing"
+                  class="mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1.5"
+                  role="group"
+                  :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
+                  data-testid="detail-preview-rating-options"
+                >
+                  <button
+                    v-for="option in EXAMPLE_RATING_OPTIONS"
+                    :key="option.level"
+                    type="button"
+                    class="inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium transition-colors disabled:opacity-50"
+                    :class="normalizedExampleRating(detail.previewNsfwLevel) === option.level ? 'border-accent bg-accent-soft text-accent' : 'border-line-strong bg-surface text-ink-soft hover:bg-hover'"
+                    :aria-pressed="normalizedExampleRating(detail.previewNsfwLevel) === option.level ? 'true' : 'false'"
+                    :disabled="previewRatingBusy"
+                    :data-level="option.level"
+                    data-testid="detail-preview-rating-option"
+                    @click="updatePreviewRating(option.level)"
+                  >{{ ratingLabel(option.level) }}</button>
+                </div>
+
                 <div class="mt-2 flex flex-nowrap items-center justify-between gap-2">
                   <button
                     v-if="activeExample"
@@ -3321,15 +3539,21 @@ watch(
                     <span class="font-mono lm-t-micro font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
-                  <span
+                  <button
                     v-else
-                    class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-2/60 px-2.5 text-ink-soft"
+                    type="button"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7"
+                    :aria-expanded="previewRatingEditing ? 'true' : 'false'"
+                    :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
+                    :disabled="previewRatingBusy"
                     data-testid="detail-preview-rating"
+                    @click="previewRatingEditing = !previewRatingEditing"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
                     <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
                     <span class="font-mono lm-t-micro font-semibold text-ink">{{ contextRatingLabel }}</span>
-                  </span>
+                    <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
+                  </button>
                   <a
                     v-if="contextLink"
                     :href="contextLink.href"
@@ -3739,7 +3963,8 @@ watch(
                     type="button"
                     class="grid size-[36px] place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:border-danger/45 hover:bg-danger/10 hover:text-danger focus-visible:border-danger/45 focus-visible:text-danger focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
                     :aria-label="deleteModelLabel"
-                    :title="deleteModelLabel"
+                    :title="`${deleteModelLabel} (Del)`"
+                    aria-keyshortcuts="Delete"
                     :disabled="!targetFilePath"
                     data-testid="detail-delete-model"
                     @click="openModelDeleteDialog"
@@ -3946,14 +4171,14 @@ watch(
                         v-for="(word, index) in triggerDraft"
                         :key="index"
                         class="lm-trig-edit-chip"
-                        draggable="true"
                         :data-index="index"
-                        @dragstart="onTriggerDragStart(index, $event)"
                         @dragover.prevent
                         @drop.prevent="onTriggerDrop(index)"
                       >
-                        <GripVertical :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                        <input v-model="triggerDraft[index]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, word.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${index + 1}`" data-testid="detail-trigger-chip-input">
+                        <span class="inline-flex shrink-0 cursor-grab items-center rounded px-0.5 py-1 text-subtle hover:text-ink active:cursor-grabbing" draggable="true" :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')" @dragstart.stop="onTriggerDragStart(index, $event)" @dragend="dragTriggerIndex = null">
+                          <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
+                        </span>
+                        <input v-model="triggerDraft[index]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, word.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${index + 1}`" :data-index="index" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(index)" @keydown.enter.prevent="commitChipInputAndAdvance(index)">
                         <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="index" @click="moveTriggerAt(index, index - 1)">
                           <ChevronLeft :size="11" aria-hidden="true" />
                         </button>
@@ -3969,9 +4194,63 @@ watch(
                       <input v-model="triggerInputDraft" type="text" class="lm-inline-input h-8 flex-1 font-mono" :placeholder="t('webui.detail.triggerAddPlaceholder', {}, 'Add a trigger phrase…')" :aria-label="t('webui.detail.triggerAddLabel', {}, 'Add trigger phrase')" data-testid="detail-trigger-add-input" @keydown.enter.prevent="addTriggerPhrase">
                       <button type="button" class="lm-inline-cancel-btn" style="height:32px" data-testid="detail-trigger-add-btn" @click="addTriggerPhrase">{{ t('common.actions.add', {}, 'Add') }}</button>
                     </div>
-                    <div v-if="availableTriggerSuggestions.length" class="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px]" data-testid="detail-trigger-suggestions">
-                      <span class="text-subtle">{{ t('webui.detail.suggestionsLabel', {}, 'Suggestions') }}</span>
-                      <button v-for="word in availableTriggerSuggestions" :key="word" type="button" class="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-soft hover:bg-accent-soft hover:text-accent" data-testid="detail-trigger-suggestion" :data-word="word" @click="applyTriggerSuggestion(word)">+ {{ word }}</button>
+                    <div class="mt-2 text-[11.5px]" data-testid="detail-trigger-suggestions">
+                      <div v-if="triggerSuggestionsLoading" class="flex items-center gap-1.5 text-subtle" data-testid="detail-trigger-suggestions-loading">
+                        <LoaderCircle :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
+                        <span>{{ t('modals.model.triggerWords.suggestions.loading', {}, 'Loading suggestions...') }}</span>
+                      </div>
+                      <p v-else-if="triggerSuggestionsError" class="text-danger" data-testid="detail-trigger-suggestions-error">
+                        {{ t('toast.triggerWords.loadFailed', {}, 'Could not load trained words') }}
+                      </p>
+                      <p v-else-if="!triggerSuggestionsRaw.length" class="text-subtle" data-testid="detail-trigger-suggestions-empty">
+                        {{ t('modals.model.triggerWords.suggestions.noTrainedWords', {}, 'No trained words or class tokens found in this model. You can manually enter trigger words.') }}
+                      </p>
+                      <template v-else>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-subtle">
+                            {{ t('modals.model.triggerWords.suggestions.wordSuggestions', {}, 'Word Suggestions') }} ·
+                            {{ t('modals.model.triggerWords.suggestions.wordsFound', { count: triggerSuggestionsRaw.length }, `${triggerSuggestionsRaw.length} words found`) }}
+                          </span>
+                          <button
+                            v-if="triggerSuggestionsRaw.length > TRIGGER_SUGGESTION_PREVIEW_COUNT"
+                            type="button"
+                            class="text-xs font-medium text-accent hover:underline"
+                            data-testid="detail-trigger-suggestions-toggle"
+                            @click="showAllTriggerSuggestions = !showAllTriggerSuggestions"
+                          >{{
+                            showAllTriggerSuggestions
+                              ? t('webui.detail.collapse', {}, 'Collapse')
+                              : t('webui.detail.showAllSuggestions', { count: triggerSuggestionsRaw.length }, `Show all (${triggerSuggestionsRaw.length})`)
+                          }}</button>
+                        </div>
+                        <div class="mt-1.5 flex max-h-[120px] flex-wrap items-center gap-1.5 overflow-y-auto">
+                          <button
+                            v-for="item in visibleTriggerSuggestions"
+                            :key="item.word"
+                            type="button"
+                            class="inline-flex h-6 items-center gap-1 rounded border px-1.5 font-mono text-[11px] transition-colors disabled:cursor-default disabled:opacity-55"
+                            :class="
+                              usedTriggerWordSet.has(item.word)
+                                ? 'border-line bg-surface-2 text-subtle'
+                                : item.isClassToken
+                                  ? 'border-accent-border bg-accent-soft/50 text-accent hover:bg-accent-soft'
+                                  : 'border-line-strong bg-surface-2 text-ink-soft hover:bg-accent-soft hover:text-accent'
+                            "
+                            :disabled="usedTriggerWordSet.has(item.word)"
+                            :data-word="item.word"
+                            :data-class-token="item.isClassToken ? 'true' : 'false'"
+                            data-testid="detail-trigger-suggestion"
+                            @click="applyTriggerSuggestion(item.word)"
+                          >
+                            <Check v-if="usedTriggerWordSet.has(item.word)" :size="10" aria-hidden="true" />
+                            <span v-if="item.isClassToken" class="rounded bg-accent/15 px-1 font-sans text-[9.5px] font-semibold uppercase text-accent">
+                              {{ t('modals.model.triggerWords.suggestions.classToken', {}, 'Class Token') }}
+                            </span>
+                            <span>{{ item.word }}</span>
+                            <span v-if="!item.isClassToken && item.frequency > 0" class="font-mono text-[10px] text-subtle" data-testid="detail-trigger-suggestion-freq">{{ item.frequency }}</span>
+                          </button>
+                        </div>
+                      </template>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                     <div class="mt-2.5 flex justify-end gap-1.5">
@@ -3988,13 +4267,14 @@ watch(
                       data-testid="detail-trigger-list"
                     >
                       <button
-                        v-for="word in detail.triggerWords"
+                        v-for="(word, index) in detail.triggerWords"
                         :key="word"
                         type="button"
                         class="lm-trig-chip"
-                        :title="word"
+                        :title="t('modals.model.triggerWords.copyOrEditWord', {}, 'Click to copy, double-click to edit')"
                         data-testid="detail-trigger-word"
-                        @click="onCopyTriggerWord(word)"
+                        @click="scheduleTriggerWordCopy(word)"
+                        @dblclick="onTriggerChipDoubleClick(word, index, $event)"
                       >
                         <span class="truncate">{{ word }}</span>
                       </button>
@@ -4123,6 +4403,14 @@ watch(
                 class="@container mt-3.5 flex flex-1 flex-col"
                 data-testid="detail-examples"
               >
+                <div
+                  v-if="detail.hiddenExampleCount > 0"
+                  class="mb-2.5 flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-muted"
+                  data-testid="detail-sfw-hidden-notice"
+                >
+                  <EyeOff :size="12" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                  <span>{{ t('modals.model.showcase.hiddenBySfw', { count: detail.hiddenExampleCount }, `${detail.hiddenExampleCount} hidden by SFW-only setting`) }}</span>
+                </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {}, 'Filter examples')">
                     <button
@@ -4212,10 +4500,18 @@ watch(
                     <Images :size="19" :stroke-width="1.5" />
                   </span>
                   <h3 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-                    {{ t('webui.detail.noExamplesTitle', {}, 'No examples yet') }}
+                    {{
+                      detail.hiddenExampleCount > 0
+                        ? t('modals.model.showcase.allFiltered', {}, 'All example images are filtered due to NSFW content settings')
+                        : t('webui.detail.noExamplesTitle', {}, 'No examples yet')
+                    }}
                   </h3>
                   <p class="mt-1 max-w-[320px] lm-t-xs leading-relaxed text-muted">
-                    {{ t('webui.detail.noExamplesBody', {}, 'Import your own images or videos, or add examples from CivitAI. The model preview still shows in the Showcase stage.') }}
+                    {{
+                      detail.hiddenExampleCount > 0
+                        ? t('modals.model.showcase.sfwOnlyEnabled', {}, 'Your settings are currently set to show only safe-for-work content')
+                        : t('webui.detail.noExamplesBody', {}, 'Import your own images or videos, or add examples from CivitAI. The model preview still shows in the Showcase stage.')
+                    }}
                   </p>
                   <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button

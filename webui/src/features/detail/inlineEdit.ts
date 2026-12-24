@@ -1,8 +1,9 @@
 import {
-  MAX_TRIGGER_LENGTH,
   MAX_TRIGGER_PHRASES,
-  normalizeTriggerWords,
 } from './editMetadata'
+
+/** Classic TriggerWords limit: whitespace-separated tokens per phrase, not characters. */
+export const MAX_TRIGGER_WORDS_PER_GROUP = 500
 
 export interface UsageDraftValues {
   strength: string
@@ -15,6 +16,8 @@ export interface UsageDraftValues {
 export interface TriggerValidationMessages {
   tooMany?: (max: number) => string
   tooLong?: (max: number) => string
+  empty?: (index: number) => string
+  duplicate?: (word: string) => string
 }
 
 export interface UsageValidationMessages {
@@ -43,7 +46,29 @@ export function validateTriggerWords(
   input: string[],
   messages: TriggerValidationMessages = {},
 ): { words: string[]; error: string } {
-  const words = normalizeTriggerWords(input)
+  const words = input.map((raw) => String(raw || '').trim().replace(/\s*\n+\s*/g, ' '))
+  const emptyIndex = words.findIndex((word) => !word)
+  if (emptyIndex >= 0) {
+    const position = emptyIndex + 1
+    return {
+      words: [],
+      error:
+        messages.empty?.(position) ||
+        `Trigger phrase #${position} is empty. Remove the chip or enter text.`,
+    }
+  }
+  const seen = new Set<string>()
+  for (const word of words) {
+    if (seen.has(word)) {
+      return {
+        words: [],
+        error:
+          messages.duplicate?.(word) ||
+          `Duplicate trigger phrase: "${word}".`,
+      }
+    }
+    seen.add(word)
+  }
   if (words.length > MAX_TRIGGER_PHRASES) {
     return {
       words: [],
@@ -52,13 +77,15 @@ export function validateTriggerWords(
         `Keep trigger words to ${MAX_TRIGGER_PHRASES} phrases or fewer.`,
     }
   }
-  const tooLong = words.find((word) => word.length > MAX_TRIGGER_LENGTH)
+  const tooLong = words.find(
+    (word) => word.split(/\s+/).filter(Boolean).length > MAX_TRIGGER_WORDS_PER_GROUP,
+  )
   if (tooLong) {
     return {
       words: [],
       error:
-        messages.tooLong?.(MAX_TRIGGER_LENGTH) ||
-        `Each trigger phrase must be ${MAX_TRIGGER_LENGTH} characters or fewer.`,
+        messages.tooLong?.(MAX_TRIGGER_WORDS_PER_GROUP) ||
+        `Trigger phrase should not exceed ${MAX_TRIGGER_WORDS_PER_GROUP} words.`,
     }
   }
   return { words, error: '' }
