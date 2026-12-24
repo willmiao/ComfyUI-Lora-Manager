@@ -83,6 +83,9 @@ export function runAutoOrganizeApply(
   const taskStore = useTaskStore()
   const scopePaths = [...(payload.filePaths ?? [])]
 
+  // User just explicitly clicked Organize: ensure Task Dock is expanded (Detail modal open or manual
+  // collapse may have left it in collapsed pill mode for the session, where progress would be missed).
+  taskStore.setCollapsed(false)
   taskStore.upsert({
     id: taskId,
     kind: 'bulk',

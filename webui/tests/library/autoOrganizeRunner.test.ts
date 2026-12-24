@@ -156,6 +156,17 @@ describe('runAutoOrganizeApply — background Task Dock orchestration', () => {
     expect(store.items.find((t) => t.id === task.id)!.status).toBe('cancelled')
   })
 
+  it('auto-expands Task Dock if it was left collapsed by Detail modal or manual collapse', async () => {
+    const store = useTaskStore()
+    store.setCollapsed(true)
+    mockApply.mockResolvedValueOnce({
+      success: true, summary: { total: 1, success: 1, skipped: 0, failures: 0 },
+    })
+    await runAutoOrganizeApply({ dryRun: false }, new QueryClient())
+    await flushPromises()
+    expect(store.collapsed).toBe(false)
+  })
+
   it('blocks concurrent duplicate runs with at most one backend POST', async () => {
     let resolveApply!: (value: AutoOrganizeResultDto) => void
     mockApply.mockImplementationOnce(() => new Promise<AutoOrganizeResultDto>((r) => { resolveApply = r; pendingResolve = r }))
