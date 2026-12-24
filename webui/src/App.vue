@@ -7,6 +7,7 @@ import AppHeader from '@/app/AppHeader.vue'
 import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
+import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import { downloadWizardState, batchSummaryState } from '@/features/download/downloadUiState'
 
 const DownloadWizard = defineAsyncComponent(
@@ -156,6 +157,7 @@ onBeforeUnmount(() => {
     </div>
     <ToastHost />
     <TaskDock />
+    <AppSettingsDialog :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
     <DownloadWizard v-if="wizardModalOpen" />
     <DownloadBatchSummaryDialog v-if="summaryModalOpen" />
     <DeleteFolderDialog
@@ -169,6 +171,7 @@ onBeforeUnmount(() => {
       :open="railTemplateOpen"
       :folder-paths="railTemplatePaths"
       @close="railTemplateOpen = false"
+      @open-settings="ui.settingsDialogOpen = true"
     />
   </div>
 </template>

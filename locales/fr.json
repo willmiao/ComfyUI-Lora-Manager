@@ -356,6 +356,12 @@
         }
     },
     "settings": {
+        "webuiUiMode": {
+            "label": "[TODO: Translate] Interface version",
+            "help": "[TODO: Translate] Choose between the new Studio Console WebUI and the classic interface. Switching reloads the LoRA page.",
+            "next": "[TODO: Translate] New WebUI (Studio Console)",
+            "legacy": "[TODO: Translate] Classic UI"
+        },
         "civitaiApiKey": "Clé API CivitAI",
         "civitaiApiKeyPlaceholder": "Entrez votre clé API CivitAI",
         "civitaiApiKeyHelp": "Utilisée pour l'authentification lors du téléchargement de modèles depuis CivitAI",
@@ -3637,6 +3643,22 @@
         }
     },
     "webui": {
+        "settings": {
+            "uiModeLabel": "[TODO: Translate] Web UI version",
+            "uiModeHint": "[TODO: Translate] Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
+            "uiModeNext": "[TODO: Translate] Studio Console (new UI)",
+            "uiModeNextDesc": "[TODO: Translate] Modern single-page library interface",
+            "uiModeLegacy": "[TODO: Translate] Classic interface",
+            "uiModeLegacyDesc": "[TODO: Translate] Original page-based LoRA Manager UI",
+            "fullSettingsLabel": "[TODO: Translate] Full settings & maintenance",
+            "fullSettingsHint": "[TODO: Translate] Open advanced settings and maintenance tools in a classic page tab.",
+            "fullSettingsLink": "[TODO: Translate] Open full settings (paths, accounts, organization)",
+            "openHelp": "[TODO: Translate] Help",
+            "openDoctor": "[TODO: Translate] Doctor",
+            "openUpdate": "[TODO: Translate] Updates",
+            "saveFailed": "[TODO: Translate] Could not save setting",
+            "saving": "[TODO: Translate] Saving…"
+        },
         "metadata": {
             "webui.metadata.saved": "[TODO: Translate] Metadata saved",
             "webui.metadata.saveFailed": "[TODO: Translate] Could not save metadata",

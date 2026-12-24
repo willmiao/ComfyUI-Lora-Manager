@@ -28,6 +28,24 @@
         </div>
     </div>
 
+    <!-- WebUI UI Mode -->
+    <div class="setting-item">
+        <div class="setting-row">
+            <div class="setting-info">
+                <label for="webuiUiModeSelect">
+                    {{ t('settings.webuiUiMode.label') }}
+                    <i class="fas fa-info-circle info-icon" data-tooltip="{{ t('settings.webuiUiMode.help') }}"></i>
+                </label>
+            </div>
+            <div class="setting-control select-control">
+                <select id="webuiUiModeSelect" onchange="settingsManager.saveWebuiUiModeSetting()">
+                    <option value="next">{{ t('settings.webuiUiMode.next') }}</option>
+                    <option value="legacy">{{ t('settings.webuiUiMode.legacy') }}</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
     <!-- Storage Location -->
     {{ sm.setting_toggle('usePortableSettings', 'use_portable_settings', 'settings.storage.locationLabel', 'settings.storage.locationHelp') }}
 

@@ -326,6 +326,19 @@ def _set_preview_cookie(response: web.StreamResponse) -> None:
     )
 
 
+def apply_preview_cookie_for_mode(response: web.StreamResponse, mode: str) -> None:
+    """Synchronize the HttpOnly preview cookie with a persisted UI mode.
+
+    Raises ``ValueError`` for modes other than ``"next"`` or ``"legacy"``.
+    """
+    if mode == _UI_NEXT:
+        _set_preview_cookie(response)
+    elif mode == _UI_LEGACY:
+        _clear_preview_cookie(response)
+    else:
+        raise ValueError(f"Invalid webui_ui_mode: {mode!r}")
+
+
 def _is_truthy_query(value: str | None) -> bool:
     return str(value or "").strip().lower() in _TRUTHY_QUERY_VALUES
 
@@ -426,6 +439,7 @@ __all__ = [
     "UI_COOKIE_NAME",
     "WebuiNextShellRenderer",
     "WebuiNextUnavailable",
+    "apply_preview_cookie_for_mode",
     "create_webui_next_middleware",
     "register_webui_next_middleware",
     "webui_next_preview",

@@ -1275,7 +1275,7 @@ onMounted(() => window.addEventListener('keydown', onLocalDialogKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onLocalDialogKeydown, true))
 
 function openExampleSettingsPage(): void {
-  toast.info(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+  ui.settingsDialogOpen = true
 }
 
 function openDownloadWizard(): void {

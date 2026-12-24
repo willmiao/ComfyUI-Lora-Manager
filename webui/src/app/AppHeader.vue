@@ -13,6 +13,7 @@ import {
   Monitor,
   Moon,
   Search,
+  Settings,
   Shapes,
   Shuffle,
   SlidersHorizontal,
@@ -428,6 +429,16 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
       </div>
 
       <div class="flex items-center gap-0.5">
+        <button
+          type="button"
+          class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
+          :aria-label="t('common.actions.settings', {}, 'Settings')"
+          :title="t('common.actions.settings', {}, 'Settings')"
+          data-testid="header-settings-trigger"
+          @click="ui.settingsDialogOpen = true"
+        >
+          <Settings :size="17" :stroke-width="1.6" aria-hidden="true" />
+        </button>
         <DropdownMenuRoot>
           <DropdownMenuTrigger as-child>
             <button

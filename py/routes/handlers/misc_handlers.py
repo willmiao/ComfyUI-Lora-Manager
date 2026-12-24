@@ -72,6 +72,7 @@ from ...utils.constants import (
     VALID_OTHER_CIVITAI_TYPES,
     folder_path_schema,
 )
+from ..webui_next import apply_preview_cookie_for_mode
 from .model_source_handlers import ModelSourceHandler
 from .agent_handlers import AgentHandler
 from .download_routing_handlers import DownloadRoutingHandler
@@ -1979,6 +1980,16 @@ class SettingsHandler:
     async def update_settings(self, request: web.Request) -> web.Response:
         try:
             data = await request.json()
+            if "webui_ui_mode" in data:
+                ui_mode = data["webui_ui_mode"]
+                if not isinstance(ui_mode, str) or ui_mode not in ("next", "legacy"):
+                    return web.json_response(
+                        {
+                            "success": False,
+                            "error": "webui_ui_mode must be 'next' or 'legacy'",
+                        },
+                        status=400,
+                    )
             proxy_changed = False
 
             for key, value in data.items():
@@ -2020,7 +2031,12 @@ class SettingsHandler:
                 downloader = await self._downloader_factory()
                 await downloader.refresh_session()
 
-            return web.json_response({"success": True})
+            response = web.json_response({"success": True})
+            if "webui_ui_mode" in data:
+                # Always sync the cookie even when the persisted value did not
+                # change, since the HttpOnly cookie can be cleared separately.
+                apply_preview_cookie_for_mode(response, data["webui_ui_mode"])
+            return response
         except Exception as exc:  # pragma: no cover - defensive logging
             logger.error("Error updating settings: %s", exc, exc_info=True)
             return web.Response(status=500, text=str(exc))

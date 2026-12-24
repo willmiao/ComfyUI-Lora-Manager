@@ -58,6 +58,7 @@ export const useUiStore = defineStore('ui', () => {
   const settingsLoaded = ref(false)
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
+  const settingsDialogOpen = ref(false)
   const detailOverlayOpen = ref(false)
   const excludedModeActive = ref(false)
   const duplicatesModeActive = ref(false)
@@ -108,6 +109,7 @@ export const useUiStore = defineStore('ui', () => {
     settingsLoaded,
     searchOptions,
     filterPanelOpen,
+    settingsDialogOpen,
     detailOverlayOpen,
     excludedModeActive,
     duplicatesModeActive,

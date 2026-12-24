@@ -50,6 +50,15 @@ describe('AppHeader i18n and focus rings', () => {
     expect(clearBtn.exists()).toBe(true)
   })
 
+  it('opens Settings dialog from the header settings button without switching UI', async () => {
+    const w = await mountHeader()
+    const { useUiStore } = await import('@/stores/ui')
+    const ui = useUiStore()
+    expect(ui.settingsDialogOpen).toBe(false)
+    await w.find('[data-testid="header-settings-trigger"]').trigger('click')
+    expect(ui.settingsDialogOpen).toBe(true)
+  })
+
   it('keeps tasks fallback label and applies outline-none + keyboard-only focus ring on popover triggers', async () => {
     const w = await mountHeader()
 

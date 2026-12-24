@@ -356,6 +356,12 @@
     }
   },
   "settings": {
+    "webuiUiMode": {
+      "label": "Interface version",
+      "help": "Choose between the new Studio Console WebUI and the classic interface. Switching reloads the LoRA page.",
+      "next": "New WebUI (Studio Console)",
+      "legacy": "Classic UI"
+    },
     "civitaiApiKey": "CivitAI API Key",
     "civitaiApiKeyPlaceholder": "Enter your CivitAI API key",
     "civitaiApiKeyHelp": "Used for authentication when downloading models from CivitAI",
@@ -3637,6 +3643,22 @@
     }
   },
   "webui": {
+    "settings": {
+      "uiModeLabel": "Web UI version",
+      "uiModeHint": "Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
+      "uiModeNext": "Studio Console (new UI)",
+      "uiModeNextDesc": "Modern single-page library interface",
+      "uiModeLegacy": "Classic interface",
+      "uiModeLegacyDesc": "Original page-based LoRA Manager UI",
+      "fullSettingsLabel": "Full settings & maintenance",
+      "fullSettingsHint": "Open advanced settings and maintenance tools in a classic page tab.",
+      "fullSettingsLink": "Open full settings (paths, accounts, organization)",
+      "openHelp": "Help",
+      "openDoctor": "Doctor",
+      "openUpdate": "Updates",
+      "saveFailed": "Could not save setting",
+      "saving": "Saving…"
+    },
     "metadata": {
       "webui.metadata.saved": "Metadata saved",
       "webui.metadata.saveFailed": "Could not save metadata",

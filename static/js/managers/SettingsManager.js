@@ -93,7 +93,7 @@ export class SettingsManager {
         // Add initialization to sync with modal state
         this.currentPage = document.body.dataset.page || 'loras';
 
-        this.backendSettingKeys = new Set(Object.keys(createDefaultSettings()));
+        this.backendSettingKeys = new Set([...Object.keys(createDefaultSettings()), 'webui_ui_mode']);
 
         // Start initialization but don't await here to avoid blocking constructor
         this.initializationPromise = this.initializeSettings();
@@ -1426,6 +1426,12 @@ export class SettingsManager {
         if (languageSelect) {
             const currentLanguage = state.global.settings.language || 'en';
             languageSelect.value = currentLanguage;
+        }
+
+        // Reflect the currently active classic interface (runs on every modal open)
+        const webuiUiModeSelect = document.getElementById('webuiUiModeSelect');
+        if (webuiUiModeSelect) {
+            webuiUiModeSelect.value = 'legacy';
         }
 
         this.loadDownloadBackendSettings();
@@ -5596,6 +5602,35 @@ export class SettingsManager {
 
         } catch (error) {
             showToast('toast.settings.languageChangeFailed', { message: error.message }, 'error');
+        }
+    }
+
+    async saveWebuiUiModeSetting() {
+        const element = document.getElementById('webuiUiModeSelect');
+        if (!element) return;
+
+        const selectedMode = element.value;
+        const previousMode = state.global.settings.webui_ui_mode === 'next' ? 'next' : 'legacy';
+
+        if (selectedMode !== 'next' && selectedMode !== 'legacy') {
+            element.value = previousMode;
+            return;
+        }
+
+        try {
+            // Save to backend, which sets or clears the HttpOnly lm_ui_next cookie
+            await this.saveSetting('webui_ui_mode', selectedMode);
+
+            // Navigate to the same page without ui/open params or hash; cookie decides UI
+            const url = new URL(window.location.href);
+            url.searchParams.delete('ui');
+            url.searchParams.delete('open');
+            url.hash = '';
+            window.location.assign(url.pathname + url.search + url.hash);
+        } catch (error) {
+            state.global.settings.webui_ui_mode = previousMode;
+            element.value = previousMode;
+            showToast('toast.settings.settingSaveFailed', { message: error.message }, 'error');
         }
     }
 

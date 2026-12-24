@@ -99,6 +99,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "use_portable_settings": False,
     "hash_chunk_size_mb": DEFAULT_HASH_CHUNK_SIZE_MB,
     "language": "en",
+    # Preferred web UI: "legacy" (classic pages) or "next" (Studio preview).
+    "webui_ui_mode": "legacy",
     "show_only_sfw": False,
     "onboarding_completed": False,
     # First-run gate: until the user confirms the welcome page, the initial
