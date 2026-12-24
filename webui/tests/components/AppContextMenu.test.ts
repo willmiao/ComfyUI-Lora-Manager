@@ -94,15 +94,21 @@ describe('AppContextMenu', () => {
     expect(exists('ctx-menu-title')).toBe(true)
     expect(q('ctx-menu-title').textContent).toContain('4 selected')
     expect(q('ctx-menu-title').textContent).toContain('Esc to close')
-    expect(q('ctx-menu-title').className).toContain('text-xs')
+    expect(q('ctx-menu-title').className).toContain('lm-t-menu')
+    expect(q('ctx-menu-title').className).toContain('font-semibold')
+    expect(q('ctx-menu-title').className).not.toContain('text-xs')
     expect(q('ctx-menu-title').className).not.toContain('uppercase')
+    expect(q('ctx-menu-title').querySelector('.text-\\[10\\.5px\\]')).not.toBeNull()
 
-    // Menu item sizing contract: 32px rows, 12px text, 7px radius, 9px gap.
+    // Menu item sizing contract: shared ctx-menu-item row styling (32px rows,
+    // --lm-fs-menu text, 7px radius, 8px gap, 9px horizontal padding).
     const openRow = q('ctx-menu-open')
-    for (const cls of ['h-8', 'min-h-8', 'px-2', 'rounded-[7px]', 'text-xs']) {
-      expect(openRow.className).toContain(cls)
-    }
-    expect(openRow.className).not.toContain('min-h-9')
+    expect(openRow.className).toContain('ctx-menu-item')
+    expect(openRow.className).not.toContain('text-xs')
+    expect(openRow.querySelector('svg')?.getAttribute('width')).toBe('15')
+    expect(openRow.querySelector('svg')?.getAttribute('height')).toBe('15')
+    expect(openRow.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.8')
+    expect(q('ctx-menu-fav').querySelector('svg')?.getAttribute('width')).toBe('15')
 
     const separators = menu.querySelectorAll('[role="separator"]')
     expect(separators).toHaveLength(2)
@@ -315,6 +321,101 @@ describe('AppContextMenu', () => {
     window.dispatchEvent(new Event('scroll'))
     await settle()
     expect(wrapper.emitted('close')).toHaveLength(3)
+  })
+
+  it('styles accent items with accent text/hover and icon, with danger taking precedence', async () => {
+    mountMenu({
+      items: [
+        { id: 'accent-item', label: 'Pin to top', accent: true, icon: Copy },
+        { id: 'both-item', label: 'Both', accent: true, danger: true, icon: Trash2 },
+        { id: 'normal-item', label: 'Normal', icon: Copy },
+        {
+          id: 'sub',
+          label: 'More',
+          children: [{ id: 'sub-accent', label: 'Sub accent', accent: true }],
+        },
+      ] satisfies ContextMenuActionItem[],
+    })
+    const accent = q('ctx-menu-accent-item')
+    expect(accent.className).toContain('ctx-menu-item')
+    expect(accent.className).toContain('text-accent')
+    expect(accent.className).toContain('hover:bg-accent-soft')
+    expect(accent.className).toContain('focus-visible:bg-accent-soft')
+    expect(accent.querySelector('svg')?.classList.contains('text-accent')).toBe(true)
+
+    const both = q('ctx-menu-both-item')
+    expect(both.className).toContain('text-danger')
+    expect(both.className).not.toContain('hover:bg-accent-soft')
+    expect(both.querySelector('svg')?.classList.contains('text-danger')).toBe(true)
+
+    const normal = q('ctx-menu-normal-item')
+    expect(normal.className).toContain('text-ink-soft')
+    expect(normal.className).not.toContain('text-accent')
+
+    q('ctx-menu-sub').click()
+    await settle()
+    const child = q('ctx-menu-sub-accent')
+    expect(child.className).toContain('ctx-menu-item')
+    expect(child.className).toContain('hover:bg-accent-soft')
+  })
+
+  it('re-dispatches right-click from backdrop to underlying element after close', async () => {
+    const wrapper = mountMenu()
+    await settle()
+    const backdrop = q('context-menu-backdrop')
+    const under = document.createElement('div')
+    under.dataset.testid = 'under-card'
+    document.body.appendChild(under)
+    const seen: MouseEvent[] = []
+    under.addEventListener('contextmenu', (ev) => seen.push(ev as MouseEvent))
+
+    const originalElementsFromPoint = document.elementsFromPoint
+    document.elementsFromPoint = vi.fn(() => [backdrop, under]) as typeof document.elementsFromPoint
+    try {
+      const dispatched = backdrop.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 222,
+          clientY: 333,
+          button: 2,
+        }),
+      )
+      expect(dispatched).toBe(false) // preventDefault() called on backdrop event
+      expect(wrapper.emitted('close')).toHaveLength(1)
+      // Underlying target only receives the re-dispatched event after nextTick.
+      expect(seen).toHaveLength(0)
+
+      await settle()
+      expect(document.elementsFromPoint).toHaveBeenCalledWith(222, 333)
+      expect(seen).toHaveLength(1)
+      expect(seen[0]?.clientX).toBe(222)
+      expect(seen[0]?.clientY).toBe(333)
+      expect(seen[0]?.button).toBe(2)
+      expect(seen[0]?.bubbles).toBe(true)
+    } finally {
+      if (originalElementsFromPoint) {
+        document.elementsFromPoint = originalElementsFromPoint
+      } else {
+        delete (document as Partial<Document>).elementsFromPoint
+      }
+      under.remove()
+    }
+  })
+
+  it('guards missing elementsFromPoint without throwing on backdrop contextmenu', async () => {
+    const wrapper = mountMenu()
+    const backdrop = q('context-menu-backdrop')
+    const originalElementsFromPoint = document.elementsFromPoint
+    // @ts-expect-error simulate environment without elementsFromPoint
+    delete document.elementsFromPoint
+    try {
+      backdrop.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      await settle()
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    } finally {
+      if (originalElementsFromPoint) document.elementsFromPoint = originalElementsFromPoint
+    }
   })
 
   it('cycles enabled top-level items with ArrowUp/ArrowDown and skips disabled ones', async () => {

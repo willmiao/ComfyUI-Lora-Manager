@@ -461,7 +461,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               class="z-[70] min-w-[176px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
               @close-auto-focus="onThemeMenuCloseAutoFocus"
             >
-              <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
+              <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
                 {{ t('header.theme.appearance', {}, 'Appearance') }}
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup :model-value="ui.themeMode" @update:model-value="onThemeSelect">
@@ -469,7 +469,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   v-for="option in themeOptions"
                   :key="option.value"
                   :value="option.value"
-                  class="flex h-9 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                  class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-2 lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                 >
                   <component :is="option.icon" :size="14" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
                   <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>

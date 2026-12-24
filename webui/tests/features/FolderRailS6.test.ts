@@ -170,11 +170,11 @@ describe('FolderRail S6 folder context operations', () => {
       'folder-menu-folder-scan',
       'folder-menu-folder-check-updates',
       'folder-menu-apply-template',
-      'folder-menu-folder-open',
       'folder-menu-folder-new-sub',
       'folder-menu-folder-rename',
       'folder-menu-delete-folder',
     ])
+    expect(document.querySelectorAll('[data-testid="folder-context-menu"] [role="separator"]')).toHaveLength(2)
     expect(bq('folder-menu-delete-folder').className).toContain('text-danger')
 
     bq('folder-menu-apply-template').click()
@@ -240,7 +240,7 @@ describe('FolderRail S6 folder context operations', () => {
     const toggle = bq('toggle-show-empty-folders')
     expect(toggle.getAttribute('role')).toBe('menuitemcheckbox')
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(toggle.className).toContain('lm-t-xs')
+    expect(toggle.className).toContain('lm-t-menu')
 
     toggle.click()
     await settle(30)

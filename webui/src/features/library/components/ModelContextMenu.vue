@@ -5,7 +5,6 @@ import {
   Copy,
   Download,
   ExternalLink,
-  Eye,
   EyeOff,
   FileText,
   Folder,
@@ -15,6 +14,7 @@ import {
   Hash,
   Image as ImageIcon,
   Pencil,
+  RotateCw,
   RefreshCw,
   Send,
   Shield,
@@ -36,8 +36,7 @@ const props = withDefaults(
     model: LoraModel | null
     favorite: boolean
     standalone?: boolean
-    excluded?: boolean
-}>(),
+  }>(),
   { standalone: false },
 )
 
@@ -47,7 +46,6 @@ const emit = defineEmits<{
 }>()
 
 const ICONS: Record<CardMenuIcon, unknown> = {
-  details: Eye,
   copy: Copy,
   star: Star,
   source: Globe,
@@ -56,6 +54,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   hash: Hash,
   edit: Pencil,
   download: Download,
+  updates: RotateCw,
   external: ExternalLink,
   folder: Folder,
   send: Send,
@@ -86,12 +85,7 @@ function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
 
 const items = computed(() => {
   const mapped = props.model ? mapItems(buildCardMenuItems(cardMenuContext(props.model, props.favorite, props.standalone))) : []
-  if (!props.excluded) return mapped
-  return mapped.map((item) =>
-    item.id === 'exclude'
-      ? { ...item, id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore Model'), testid: 'card-menu-restore', danger: false }
-      : item,
-  )
+  return mapped
 })
 </script>
 

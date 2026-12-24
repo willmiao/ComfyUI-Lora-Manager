@@ -316,8 +316,36 @@ function onBackdropPointerDown(event: PointerEvent): void {
 
 function onBackdropContextMenu(event: MouseEvent): void {
   event.preventDefault()
+  event.stopPropagation()
   if (event.target !== event.currentTarget) return
+  const x = event.clientX
+  const y = event.clientY
   emit('close')
+  // Re-dispatch at the same coordinates after the backdrop closes so one
+  // right-click switches directly to the menu of the card underneath.
+  void nextTick(() => {
+    if (typeof document.elementsFromPoint !== 'function') return
+    try {
+      const target = document
+        .elementsFromPoint(x, y)
+        .find(
+          (node) =>
+            node instanceof Element &&
+            !node.closest('[data-testid="context-menu-backdrop"]'),
+        )
+      target?.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          button: 2,
+        }),
+      )
+    } catch {
+      /* Synthetic contextmenu re-dispatch must never throw unhandled. */
+    }
+  })
 }
 
 function onViewportResize(): void {
@@ -412,7 +440,7 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="title"
-          class="mb-1 flex items-center justify-between gap-2 border-b border-line px-2.5 pt-2 pb-2 text-xs font-semibold text-ink"
+          class="lm-t-menu mb-1 flex items-center justify-between gap-2 border-b border-line px-2.5 pt-2 pb-2 font-semibold text-ink"
           :data-testid="`${testIdPrefix}-title`"
         >
           <span class="min-w-0 truncate">{{ title }}</span>
@@ -434,11 +462,13 @@ onBeforeUnmount(() => {
             :aria-checked="item.checked !== undefined ? (item.checked ? 'true' : 'false') : undefined"
             :aria-haspopup="hasChildren(item) ? 'menu' : undefined"
             :aria-expanded="hasChildren(item) ? (openParentId === item.id ? 'true' : 'false') : undefined"
-            class="flex h-8 min-h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-left text-xs transition-colors outline-none focus-visible:bg-hover"
+            class="ctx-menu-item flex w-full items-center text-left transition-colors outline-none focus-visible:bg-hover"
             :class="[
               item.danger
                 ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
-                : 'text-ink-soft hover:bg-hover',
+                : item.accent
+                  ? 'text-accent hover:bg-accent-soft focus-visible:bg-accent-soft'
+                  : 'text-ink-soft hover:bg-hover',
               openParentId === item.id ? 'bg-hover text-ink-strong' : '',
               item.disabled ? 'cursor-not-allowed opacity-40' : '',
             ]"
@@ -452,23 +482,23 @@ onBeforeUnmount(() => {
           >
             <Check
               v-if="item.checked"
-              :size="14"
-              :stroke-width="2"
+              :size="15"
+              :stroke-width="1.8"
               class="flex-none text-accent"
               aria-hidden="true"
             />
             <span
               v-else-if="item.checked === false"
-              class="size-[14px] flex-none"
+              class="size-[15px] flex-none"
               aria-hidden="true"
             />
             <component
               :is="iconComponent(item.icon)"
               v-if="!item.checked && iconComponent(item.icon)"
-              :size="14"
-              :stroke-width="1.7"
+              :size="15"
+              :stroke-width="1.8"
               class="flex-none"
-              :class="item.danger ? 'text-danger' : 'text-muted'"
+              :class="item.danger ? 'text-danger' : item.accent ? 'text-accent' : 'text-muted'"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
@@ -511,9 +541,13 @@ onBeforeUnmount(() => {
             type="button"
             :role="child.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'"
             :aria-checked="child.checked !== undefined ? (child.checked ? 'true' : 'false') : undefined"
-            class="flex h-8 min-h-8 w-full items-center gap-[9px] rounded-[7px] px-2 text-left text-xs transition-colors outline-none focus-visible:bg-hover"
+            class="ctx-menu-item flex w-full items-center text-left transition-colors outline-none focus-visible:bg-hover"
             :class="[
-              child.danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink-soft hover:bg-hover',
+              child.danger
+                ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
+                : child.accent
+                  ? 'text-accent hover:bg-accent-soft focus-visible:bg-accent-soft'
+                  : 'text-ink-soft hover:bg-hover',
               child.disabled ? 'cursor-not-allowed opacity-40' : '',
             ]"
             :aria-disabled="child.disabled ? 'true' : undefined"
@@ -525,22 +559,23 @@ onBeforeUnmount(() => {
           >
             <Check
               v-if="child.checked"
-              :size="14"
-              :stroke-width="2"
+              :size="15"
+              :stroke-width="1.8"
               class="flex-none text-accent"
               aria-hidden="true"
             />
             <span
               v-else-if="child.checked === false"
-              class="size-[14px] flex-none"
+              class="size-[15px] flex-none"
               aria-hidden="true"
             />
             <component
               :is="iconComponent(child.icon)"
               v-if="!child.checked && iconComponent(child.icon)"
-              :size="14"
-              :stroke-width="1.7"
-              class="flex-none text-muted"
+              :size="15"
+              :stroke-width="1.8"
+              class="flex-none"
+              :class="child.danger ? 'text-danger' : child.accent ? 'text-accent' : 'text-muted'"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
@@ -551,3 +586,23 @@ onBeforeUnmount(() => {
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.ctx-menu-item {
+  height: 32px;
+  min-height: 32px;
+  padding-left: 9px;
+  padding-right: 9px;
+  gap: 8px;
+  border-radius: 7px;
+  font-size: var(--lm-fs-menu);
+  line-height: 1.35;
+}
+
+@media (pointer: coarse) {
+  .ctx-menu-item {
+    height: 40px;
+    min-height: 40px;
+  }
+}
+</style>

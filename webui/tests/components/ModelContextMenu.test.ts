@@ -52,7 +52,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     mountMenu()
     const menu = byTestId('card-context-menu')!
     expect(menu.getAttribute('role')).toBe('menu')
-    expect(byTestId('card-menu-open-details')?.textContent).toContain('Open details')
+    expect(byTestId('card-menu-open-details')).toBeNull()
     expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Add to favorites')
     expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
     expect(byTestId('card-menu-delete')?.textContent).toContain('Delete Model')
@@ -130,10 +130,11 @@ describe('ModelContextMenu (grouped with submenus)', () => {
   it('moves focus through enabled top-level items and wraps on Shift+Tab', async () => {
     mountMenu()
     await settle()
-    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-details')
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-example-images')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-download-examples')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-example-images')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-delete')
   })

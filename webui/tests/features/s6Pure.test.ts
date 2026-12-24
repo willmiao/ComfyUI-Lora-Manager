@@ -33,13 +33,18 @@ describe('S6 folder ops pure helpers', () => {
       'folder-scan',
       'folder-check-updates',
       'apply-template',
-      'folder-open',
       'folder-new-sub',
       'folder-rename',
       'delete-folder',
     ])
-    expect(items.find((i) => i.id === 'delete-folder')?.danger).toBe(true)
-    expect(items.find((i) => i.id === 'folder-scan')?.group).not.toBe(items.find((i) => i.id === 'folder-new-sub')?.group)
+    expect(items.every((i) => Boolean(i.icon))).toBe(true)
+    const byId = (id: string) => items.find((i) => i.id === id)
+    expect(byId('delete-folder')?.danger).toBe(true)
+    expect(byId('delete-folder')!.group!).toBeGreaterThan(byId('folder-rename')!.group!)
+    expect(byId('folder-new-sub')?.group).toBe(byId('folder-rename')?.group)
+    expect(byId('folder-scan')?.group).not.toBe(byId('folder-new-sub')?.group)
+    const rootItems = buildFolderMenuItems({ folderRel: '', isRoot: true })
+    expect(rootItems.map((i) => i.id)).toEqual(['folder-scan', 'folder-new-sub'])
     expect(rekeyFolderPath('Flux.1 D/style/dark', 'Flux.1 D', 'Flux.1 Dv2')).toBe('Flux.1 Dv2/style/dark')
     expect(rekeyFolderPath('Other', 'Flux.1 D', 'Flux.1 Dv2')).toBe('Other')
     expect(rekeyExpandedFolders(['Flux.1 D', 'Flux.1 D/style'], 'Flux.1 D', 'Flux.1 Dv2')).toEqual(['Flux.1 Dv2', 'Flux.1 Dv2/style'])

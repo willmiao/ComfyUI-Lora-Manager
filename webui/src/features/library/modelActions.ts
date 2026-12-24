@@ -2,8 +2,9 @@ import type { LoraModel } from '@/api/types'
 import { getCivitaiTarget } from '@/lib/model'
 
 export type CardMenuActionId =
-  | 'open-details'
   | 'open-example-images'
+  | 'download-examples-missing'
+  | 'download-examples-force'
   | 'toggle-favorite'
   | 'open-source'
   | 'copy-syntax'
@@ -26,7 +27,6 @@ export type CardMenuActionId =
   | 'copy-hash'
 
 export type CardMenuIcon =
-  | 'details'
   | 'copy'
   | 'star'
   | 'source'
@@ -41,6 +41,7 @@ export type CardMenuIcon =
   | 'shield'
   | 'refresh'
   | 'download'
+  | 'updates'
   | 'gauge'
   | 'trash'
   | 'eyeOff'
@@ -95,7 +96,6 @@ function leaf(partial: Omit<CardMenuItem, 'group'> & { group: number }): CardMen
 export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   const sendDisabled = ctx.standalone
   const items: CardMenuItem[] = [
-    leaf({ id: 'open-details', group: 0, labelKey: 'webui.menu.openDetails', fallback: 'Open details', icon: 'details' }),
   ]
   if (ctx.hasHash) {
     items.push(
@@ -106,6 +106,18 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
         fallback: 'Open Examples Folder',
         icon: 'folder',
       }),
+      {
+        id: 'download-examples',
+        group: 0,
+        labelKey: 'webui.bulk.downloadExamplesMenu',
+        fallback: 'Download examples',
+        icon: 'download',
+        testid: 'card-menu-download-examples',
+        children: [
+          leaf({ id: 'download-examples-missing', group: 0, labelKey: 'webui.bulk.examplesMissing', fallback: 'Missing examples' }),
+          leaf({ id: 'download-examples-force', group: 0, labelKey: 'webui.bulk.examplesForce', fallback: 'All examples (Force)' }),
+        ],
+      },
     )
   }
   items.push(
@@ -188,7 +200,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       group: 2,
       labelKey: 'loras.contextMenu.checkUpdates',
       fallback: 'Check Updates',
-      icon: 'download',
+      icon: 'updates',
     }),
     leaf({
       id: 'edit-precision',

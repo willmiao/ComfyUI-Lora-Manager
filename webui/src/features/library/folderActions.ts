@@ -1,3 +1,5 @@
+import type { Component } from 'vue'
+import { FileText, FolderPlus, FolderSearch, Pencil, RefreshCw, Trash2 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t } from '@/i18n'
 
@@ -12,27 +14,27 @@ export function validateFolderLeafName(name: string): string {
 }
 
 export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean }): ContextMenuActionItem[] {
-  const make = (id: string, label: string, group: number, danger = false): ContextMenuActionItem => ({
+  const make = (id: string, label: string, group: number, icon: Component, danger = false): ContextMenuActionItem => ({
     id,
     group,
     label,
+    icon,
     testid: `folder-menu-${id}`,
     disabled: false,
     ...(danger ? { danger: true } : {}),
   })
   const items: ContextMenuActionItem[] = []
   const isSub = !opts.isRoot && Boolean(opts.folderRel)
-  // F07 M1 canonical order: scan/metadata group first, then folder management.
-  items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0))
+  // F07 M1 / board 16 groups: scan/template, new/rename, then danger delete in its own group.
+  items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0, FolderSearch))
   if (isSub) {
-    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0))
-    items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0))
-    items.push(make('folder-open', t('webui.folderOps.openFolder', {}, 'Open folder'), 1))
+    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0, RefreshCw))
+    items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0, FileText))
   }
-  items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}, 'New subfolder'), isSub ? 1 : 0))
+  items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}, 'New subfolder'), 1, FolderPlus))
   if (isSub) {
-    items.push(make('folder-rename', t('sidebar.renameFolder', {}, 'Rename folder'), 1))
-    items.push(make('delete-folder', t('sidebar.deleteFolder', {}, 'Delete folder'), 1, true))
+    items.push(make('folder-rename', t('sidebar.renameFolder', {}, 'Rename folder'), 1, Pencil))
+    items.push(make('delete-folder', t('sidebar.deleteFolder', {}, 'Delete folder'), 2, Trash2, true))
   }
   return items
 }

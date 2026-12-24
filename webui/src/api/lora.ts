@@ -312,6 +312,20 @@ export async function scanLoras(
   return client.get<ScanResponse>(LORA_ENDPOINTS.scan, { query, signal })
 }
 
+/** Refresh license metadata for models missing license info (legacy global context action). */
+export async function fetchMissingLoraLicenses(
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; updated?: unknown[]; error?: string }> {
+  const data = await client.post<{ success?: boolean; updated?: unknown[]; error?: string }>(
+    '/api/lm/loras/updates/fetch-missing-license',
+    { body: {} },
+  )
+  if (!data || data.success === false) {
+    throw new Error(data?.error || 'Could not refresh missing license metadata')
+  }
+  return data
+}
+
 export async function saveModelMetadata(
   filePath: string,
   patch:

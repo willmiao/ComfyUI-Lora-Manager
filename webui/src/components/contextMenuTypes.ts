@@ -5,6 +5,7 @@ export interface ContextMenuActionItem {
   icon?: unknown
   group?: number
   danger?: boolean
+  accent?: boolean
   disabled?: boolean
   disabledReason?: string
   checked?: boolean

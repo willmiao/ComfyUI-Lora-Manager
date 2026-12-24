@@ -23,6 +23,14 @@ import {
   X,
   Search,
   EyeOff,
+  Files,
+  FileText,
+  FolderOpen,
+  FolderTree,
+  Layers,
+  RotateCcw,
+  Shield,
+  Trash2,
 } from '@lucide/vue'
 import {
   DropdownMenuContent,
@@ -73,6 +81,7 @@ import {
   deleteModelByPath,
   fetchBaseModels,
   fetchLoraRoots,
+  fetchMissingLoraLicenses,
   fetchLoraModelTypes,
   fetchModelMetadataRefresh,
   fetchPriorityTags,
@@ -294,15 +303,38 @@ function closeGlobalMenu(): void { globalMenu.value = null }
 function closeExcludedCardMenu(): void { excludedCardMenu.value = null }
 
 
+const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink disabled:opacity-50'
+
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
-  { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0 },
-  { id: 'global-group-by-model', label: t('webui.library.groupByModel', {}, 'Group by model'), group: 0 },
-  { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1 },
-  { id: 'global-duplicates', label: t('webui.duplicates.title', {}, 'Find duplicates'), group: 1 },
-  { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 2 },
-  { id: 'global-apply-template', label: t('sidebar.applyFilenameTemplate', {}, 'Apply filename template…'), group: 2 },
-  { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 3 },
+  { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0, icon: Shield },
+  { id: 'global-group-by-model', label: t('webui.library.groupByModel', {}, 'Group by model'), group: 0, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
+  { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1, icon: EyeOff },
+  { id: 'global-duplicates', label: t('webui.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
+  { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 2, icon: FolderTree },
+  { id: 'global-apply-template', label: t('sidebar.applyFilenameTemplate', {}, 'Apply filename template…'), group: 2, icon: FileText },
+  { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 3, icon: Download },
+  { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata'), group: 3, icon: Shield },
 ])
+
+const fetchLicensesBusy = ref(false)
+async function onFetchMissingLicenses(): Promise<void> {
+  if (fetchLicensesBusy.value) return
+  fetchLicensesBusy.value = true
+  try {
+    const res = await fetchMissingLoraLicenses()
+    const count = Array.isArray(res.updated) ? res.updated.length : 0
+    if (count > 0) {
+      toast.success(t('globalContextMenu.fetchMissingLicenses.success', { count, typePlural: 'LoRAs' }, `Updated license metadata for ${count} LoRAs`))
+      void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    } else {
+      toast.info(t('globalContextMenu.fetchMissingLicenses.none', { typePlural: 'LoRAs' }, 'All LoRAs already have license metadata'))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('globalContextMenu.fetchMissingLicenses.error', { typePlural: 'LoRAs', message: '' }, 'Failed to refresh license metadata'))
+  } finally {
+    fetchLicensesBusy.value = false
+  }
+}
 
 function onGlobalMenuSelect(id: string): void {
   closeGlobalMenu()
@@ -314,14 +346,14 @@ function onGlobalMenuSelect(id: string): void {
     case 'global-auto-organize': openAutoOrganizeModal([]); break
     case 'global-apply-template': filenameDialogScope.value = []; break
     case 'global-fetch-all': void onFetchAllMetadata(); break
+    case 'global-fetch-licenses': void onFetchMissingLicenses(); break
   }
 }
 
 const excludedCardMenuItems = computed<ContextMenuActionItem[]>(() => [
-  { id: 'open-details', label: t('webui.menu.openDetails', {}, 'Open details'), group: 0, testid: 'card-menu-open-details' },
-  { id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore model'), group: 1, testid: 'card-menu-restore' },
-  { id: 'copy-path', label: t('webui.menu.copyFilePath', {}, 'Copy file path'), group: 2 },
-  { id: 'delete', label: t('loras.contextMenu.deleteModel', {}, 'Delete model'), group: 2, danger: true, testid: 'card-menu-delete' },
+  { id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore model'), group: 0, accent: true, icon: RotateCcw, testid: 'card-menu-restore' },
+  { id: 'copy-path', label: t('webui.menu.copyFilePath', {}, 'Copy file path'), group: 1, icon: Copy, testid: 'card-menu-copy-path' },
+  { id: 'delete', label: t('loras.contextMenu.deleteModel', {}, 'Delete model'), group: 2, danger: true, icon: Trash2, testid: 'card-menu-delete' },
 ])
 
 function onExcludedCardMenuSelect(id: string): void {
@@ -329,7 +361,6 @@ function onExcludedCardMenuSelect(id: string): void {
   closeExcludedCardMenu()
   if (!current) return
   switch (id) {
-    case 'open-details': openDetail(current.model); break
     case 'restore': void restoreExcludedModel(current.model); break
     case 'copy-path': void copyWithToast(current.filePath, t('webui.detail.pathCopied', {}, 'File path copied.')); break
     case 'delete': openConfirmDialog('delete', [current.model]); break
@@ -358,39 +389,48 @@ function closeBulkMenu(): void {
 
 function onGridContextMenu(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
+  // Leave native edit context menus inside text fields intact.
+  if (target?.closest('input, textarea')) return
   const card = target?.closest<HTMLElement>('[data-file-path]')
   const filePath = card?.dataset.filePath
+  event.preventDefault()
   if (selection.bulkMode && !excludedMode.value) {
-    // Classic: right-click on selected card opens Bulk menu; on unselected card opens none.
-    if (!filePath || !selection.isSelected(filePath)) return
-    event.preventDefault()
     closeCardMenu()
     closeGlobalMenu()
+    // Selected card -> Bulk menu; blank area -> Global menu; unselected card -> suppress native menu only.
+    if (!filePath) {
+      globalMenu.value = { x: event.clientX, y: event.clientY }
+      return
+    }
+    if (!selection.isSelected(filePath)) return
+    closeBulkMenu()
     bulkMenu.value = { x: event.clientX, y: event.clientY }
     return
   }
   if (!filePath) {
-    // Global context menu on blank grid background (Board 16 / F07 M1)
-    event.preventDefault()
+    if (target?.closest('button, a, [role="dialog"], [role="menu"]')) return
     closeCardMenu()
     closeBulkMenu()
+    closeExcludedCardMenu()
+    if (excludedMode.value || duplicatesMode.value) return
+    // Global context menu on blank grid background (Board 16 / F07 M1)
     globalMenu.value = { x: event.clientX, y: event.clientY }
     return
   }
   if (excludedMode.value) {
     const excludedModel = excludedItems.value.find((m) => m.file_path === filePath)
     if (!excludedModel) return
-    event.preventDefault()
     closeBulkMenu()
     closeCardMenu()
+    closeGlobalMenu()
     excludedCardMenu.value = { filePath, x: event.clientX, y: event.clientY, model: excludedModel }
     return
   }
   const known = modelByPath.value.has(filePath)
   if (!known) return
-  event.preventDefault()
   closeBulkMenu()
   closeGlobalMenu()
+  closeExcludedCardMenu()
   cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
 }
 
@@ -413,11 +453,14 @@ function onCardMenuSelect(id: CardMenuActionId): void {
     return
   }
   switch (id) {
-    case 'open-details':
-      openDetail(model)
-      break
     case 'open-example-images':
       void onOpenExampleImagesSmart(model)
+      break
+    case 'download-examples-missing':
+      void onCardDownloadExamples(model, false)
+      break
+    case 'download-examples-force':
+      void onCardDownloadExamples(model, true)
       break
     case 'copy-syntax':
       void onCopySyntax(model)
@@ -912,6 +955,24 @@ async function onOpenExampleImagesSmart(model: LoraModel): Promise<void> {
     }
   }
   await onOpenExampleImagesFolder(model)
+}
+
+async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise<void> {
+  if (!model.sha256) {
+    toast.warning(t('webui.bulk.noExampleHashes', {}, 'Selected models have no hashes available for example download'))
+    return
+  }
+  if (!String(ui.settings.example_images_path || '').trim()) {
+    ui.settingsDialogOpen = true
+    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    return
+  }
+  try {
+    await startExampleImagesDownload([model.sha256], force)
+    toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not start example images download')
+  }
 }
 
 async function onFooterDownloadExamples(): Promise<void> {
@@ -1700,6 +1761,34 @@ function refresh(fullRebuild = false): void {
   refreshMutation.mutate(fullRebuild)
 }
 
+const loraRootsQuery = useQuery({
+  queryKey: ['lora-roots'],
+  queryFn: () => fetchLoraRoots(),
+  staleTime: 60_000,
+})
+const loraRootOptions = computed(() => loraRootsQuery.data.value?.roots || [])
+const scanRootMutation = useMutation({
+  mutationFn: (root: string) => scanLoras({ fullRebuild: false, roots: [root] }),
+  onSuccess: async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+      queryClient.invalidateQueries({ queryKey: ['stats'] }),
+    ])
+    toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
+  },
+  onError: () => {
+    toast.error(t('webui.library.refreshFailed', {}, 'Could not refresh the library.'))
+  },
+})
+function scanSingleRoot(root: string): void {
+  if (!root || scanRootMutation.isPending.value) return
+  scanRootMutation.mutate(root)
+}
+function rootMenuLabel(root: string): string {
+  const parts = root.split(/[\\/]/).filter(Boolean)
+  return parts.slice(-2).join('/') || root
+}
+
 // ---------------------------------------------------------------------------
 // Card actions
 // ---------------------------------------------------------------------------
@@ -1978,7 +2067,10 @@ function onBulkMenuSelect(id: string): void {
       openAutoOrganizeModal([...selection.selected])
       break
     case 'bulk-examples-missing':
-      void onBulkDownloadExamples()
+      void onBulkDownloadExamples(false)
+      break
+    case 'bulk-examples-force':
+      void onBulkDownloadExamples(true)
       break
     case 'bulk-clear-selection':
       selection.clear()
@@ -2211,7 +2303,7 @@ async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
   }
 }
 
-async function onBulkDownloadExamples(): Promise<void> {
+async function onBulkDownloadExamples(force = false): Promise<void> {
   if (!String(ui.settings.example_images_path || '').trim()) {
     toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
     return
@@ -2233,7 +2325,7 @@ async function onBulkDownloadExamples(): Promise<void> {
     )
   }
   try {
-    await startExampleImagesDownload(hashes, false)
+    await startExampleImagesDownload(hashes, force)
     toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not start example images download')
@@ -2514,8 +2606,8 @@ const sortGroups: SortGroup[] = [
     titleKey: 'loras.controls.sort.published',
     fallback: 'Date Published',
     options: [
-      { value: 'published:desc', labelKey: 'loras.controls.sort.publishedDesc', fallback: 'Newest' },
-      { value: 'published:asc', labelKey: 'loras.controls.sort.publishedAsc', fallback: 'Oldest' },
+      { value: 'published:desc', labelKey: 'webui.sort.newestPublished', fallback: 'Newest published' },
+      { value: 'published:asc', labelKey: 'webui.sort.oldestPublished', fallback: 'Oldest published' },
     ],
   },
   {
@@ -2530,8 +2622,8 @@ const sortGroups: SortGroup[] = [
     titleKey: 'loras.controls.sort.usage',
     fallback: 'Use Count',
     options: [
-      { value: 'usage:desc', labelKey: 'loras.controls.sort.usageDesc', fallback: 'Most' },
-      { value: 'usage:asc', labelKey: 'loras.controls.sort.usageAsc', fallback: 'Least' },
+      { value: 'usage:desc', labelKey: 'webui.sort.mostUsed', fallback: 'Most used' },
+      { value: 'usage:asc', labelKey: 'webui.sort.leastUsed', fallback: 'Least used' },
     ],
   },
   {
@@ -2568,12 +2660,17 @@ const currentSortLabel = computed(() => {
 })
 
 function onSortSelect(value: unknown): void {
-  if (typeof value !== 'string') return
+  if (typeof value !== 'string' || filters.value.vlmModelId) return
   if (value === 'random') {
     void setSort(`random:${Date.now()}`)
     return
   }
   void setSort(value as SortValue)
+}
+
+function isSortSelected(value: string): boolean {
+  if (value === 'random') return String(filters.value.sort).startsWith('random')
+  return filters.value.sort === value
 }
 
 // ---------------------------------------------------------------------------
@@ -2721,7 +2818,7 @@ function clearFilters(): void {
     :data-card-info="ui.settings.card_info_display || 'always'"
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
-    <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown">
+    <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown" @contextmenu="onGridContextMenu">
       <div v-if="listQuery.isFetching.value" class="pointer-events-none sticky top-0 z-20 -mt-[2px] h-[2px] overflow-hidden bg-accent/15" data-testid="library-fetch-progress"><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
@@ -2775,14 +2872,14 @@ function clearFilters(): void {
                     align="end"
                     :side-offset="8"
                     :collision-padding="10"
-                    class="z-[70] min-w-[228px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+                    class="z-[70] min-w-[228px] rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
                     @close-auto-focus="onRefreshMenuCloseAutoFocus"
                   >
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
                       {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
                     </DropdownMenuLabel>
                     <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                       @select="refresh(false)"
                     >
                       <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
@@ -2790,13 +2887,30 @@ function clearFilters(): void {
                       <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                       :title="t('loras.controls.refresh.fullTooltip', {}, 'Reload all model details from metadata files—use if the library looks out of date or after manual edits.')"
                       @select="refresh(true)"
                     >
                       <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                       <span class="flex-1">{{ t('loras.controls.refresh.full', {}, 'Rebuild Cache') }}</span>
                     </DropdownMenuItem>
+                    <template v-if="loraRootOptions.length">
+                      <DropdownMenuSeparator class="my-1 h-px bg-line" />
+                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                        {{ t('webui.library.scanRoots', {}, 'Scan individual root') }}
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        v-for="root in loraRootOptions"
+                        :key="root"
+                        class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                        :title="root"
+                        data-testid="refresh-root-option"
+                        @select="scanSingleRoot(root)"
+                      >
+                        <FolderOpen :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                        <span class="flex-1 truncate">{{ rootMenuLabel(root) }}</span>
+                      </DropdownMenuItem>
+                    </template>
                   </DropdownMenuContent>
                 </DropdownMenuPortal>
               </DropdownMenuRoot>
@@ -2854,83 +2968,103 @@ function clearFilters(): void {
                   align="end"
                   :side-offset="8"
                   :collision-padding="10"
-                  class="z-[70] min-w-[204px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+                  class="z-[70] min-w-[236px] rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
                   @close-auto-focus="onMoreMenuCloseAutoFocus"
                 >
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    :class="moreItemClass"
                     @select="copyViewLink"
                   >
-                    <Copy :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                    {{ t('webui.library.copyViewLink', {}, 'Copy view link') }}
+                    <Copy :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.library.copyViewLink', {}, 'Copy view link') }}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink disabled:opacity-50"
-                    :disabled="cleanupFoldersBusy"
-                    data-testid="more-cleanup-example-folders"
-                    @select="onCleanupExampleFolders"
-                  >
-                    {{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}, 'Cleaning example folders…') : t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    :class="moreItemClass"
                     :aria-checked="Boolean(ui.settings.group_by_model)"
                     data-testid="more-group-by-model"
                     @select="toggleGroupByModel"
                   >
+                    <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.library.groupByModel', {}, 'Group by model') }}</span>
                     <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
-                    <span v-else class="size-[13px]" aria-hidden="true" />
-                    {{ t('webui.library.groupByModel', {}, 'Group by model') }}
                   </DropdownMenuItem>
+
+                  <DropdownMenuSeparator class="my-1 h-px bg-line" />
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    data-testid="more-examples-missing"
-                    @select="onGlobalExampleSync(false)"
-                  >
-                    {{ t('webui.examples.downloadMissingAll', {}, 'Download missing examples (all)') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    data-testid="more-examples-force"
-                    @select="onGlobalExampleSync(true)"
-                  >
-                    {{ t('webui.examples.forceRedownload', {}, 'Force re-download examples') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    data-testid="more-fetch-all-metadata"
-                    @select="onFetchAllMetadata"
-                  >
-                    {{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
-                    data-testid="more-check-updates-all"
-                    @select="runCheckUpdatesAll()"
-                  >
-                    {{ t('webui.updates.checkAll', {}, 'Check updates for all') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    :class="moreItemClass"
                     data-testid="more-auto-organize"
                     @select="openAutoOrganizeModal([])"
                   >
-                    {{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}
+                    <FolderTree :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    :class="moreItemClass"
+                    :disabled="cleanupFoldersBusy"
+                    data-testid="more-cleanup-example-folders"
+                    @select="onCleanupExampleFolders"
+                  >
+                    <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}, 'Cleaning example folders…') : t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders') }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    :class="moreItemClass"
+                    data-testid="more-examples-missing"
+                    @select="onGlobalExampleSync(false)"
+                  >
+                    <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}, 'Download missing examples (all)') }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    :class="moreItemClass"
+                    data-testid="more-examples-force"
+                    @select="onGlobalExampleSync(true)"
+                  >
+                    <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.examples.forceRedownload', {}, 'Force re-download examples') }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    :class="moreItemClass"
+                    data-testid="more-fetch-all-metadata"
+                    @select="onFetchAllMetadata"
+                  >
+                    <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    :class="moreItemClass"
+                    data-testid="more-fetch-licenses"
+                    @select="onFetchMissingLicenses"
+                  >
+                    <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata') }}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    :class="moreItemClass"
+                    data-testid="more-check-updates-all"
+                    @select="runCheckUpdatesAll()"
+                  >
+                    <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.updates.checkAll', {}, 'Check updates for all') }}</span>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuSeparator class="my-1 h-px bg-line" />
+                  <DropdownMenuItem
                     v-if="!excludedMode"
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    :class="moreItemClass"
                     data-testid="more-excluded-models"
                     @select="enterExcludedView"
                   >
-                    {{ t('webui.excluded.menuItem', {}, 'Excluded models') }}
+                    <EyeOff :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.excluded.menuItem', {}, 'Excluded models') }}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                    :class="moreItemClass"
                     data-testid="more-duplicates"
                     @select="enterDuplicatesMode"
                   >
-                    {{ t('webui.menu.findDuplicates', {}, 'Find duplicates') }}
+                    <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                    <span class="flex-1">{{ t('webui.duplicates.title', {}, 'Find duplicates') }}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenuPortal>
@@ -2988,7 +3122,7 @@ function clearFilters(): void {
                   type="button"
                   @keydown="onModelTypeMenuTriggerKeydown"
                   @pointerdown="onModelTypeMenuTriggerPointerdown"
-                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
                   data-testid="toolbar-model-type"
                 >
                   <span>{{ modelTypeQuickLabel }}</span>
@@ -2997,9 +3131,9 @@ function clearFilters(): void {
               </DropdownMenuTrigger>
               <DropdownMenuPortal>
                 <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
-                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
+                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
                     data-testid="model-type-option-all"
                     @select="clearQuickModelTypes"
                   >
@@ -3009,7 +3143,7 @@ function clearFilters(): void {
                   <DropdownMenuItem
                     v-for="option in subtypeQuickOptions"
                     :key="option.value"
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
                     :data-testid="`model-type-option-${option.value}`"
                     @select.prevent="toggleQuickModelType(option.value)"
                   >
@@ -3028,6 +3162,8 @@ function clearFilters(): void {
                   @pointerdown="onSortMenuTriggerPointerdown"
                   class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                   :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
+                  :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}, 'Sorting is fixed to version order while viewing local versions') : undefined"
+                  :disabled="Boolean(filters.vlmModelId)"
                 >
                   <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
                   <span>{{ currentSortLabel }}</span>
@@ -3039,26 +3175,26 @@ function clearFilters(): void {
                   align="end"
                   :side-offset="8"
                   :collision-padding="10"
-                  class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+                  class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
                   @close-auto-focus="onSortMenuCloseAutoFocus"
                 >
-                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
+                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
                     {{ t('webui.library.sortBy', {}, 'SORT BY') }}
                   </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup :model-value="filters.sort" @update:model-value="onSortSelect">
+                  <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
                     <template v-for="(group, index) in sortGroups" :key="group.titleKey">
                       <div v-if="index > 0" class="my-1 h-px bg-line" aria-hidden="true" />
-                      <div class="px-2 pb-0.5 pt-1.5 font-mono lm-t-micro uppercase tracking-[0.1em] text-subtle">
+                      <div class="px-2 pb-0.5 pt-1.5 lm-t-xs font-medium text-muted">
                         {{ t(group.titleKey, {}, group.fallback) }}
                       </div>
                       <DropdownMenuRadioItem
                         v-for="option in group.options"
                         :key="option.value"
                         :value="option.value"
-                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg px-2 lm-t-sm text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
                       >
                         <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
-                        <Check v-if="filters.sort === option.value" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                        <Check v-if="isSortSelected(option.value)" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
                       </DropdownMenuRadioItem>
                     </template>
                   </DropdownMenuRadioGroup>
@@ -3109,6 +3245,38 @@ function clearFilters(): void {
                 class="rounded bg-surface-2 px-1 font-mono lm-t-micro tabular-nums text-ink-soft"
               >{{ formatCountLocalized(updatesCount) }}</span>
             </button>
+            <DropdownMenuRoot>
+              <DropdownMenuTrigger as-child>
+                <button
+                  type="button"
+                  class="ml-0.5 grid size-[28px] place-items-center rounded-[7px] text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                  :aria-label="t('webui.updates.moreActions', {}, 'More update actions')"
+                  data-testid="updates-menu-trigger"
+                >
+                  <ChevronDown :size="13" :stroke-width="2" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]">
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    data-testid="updates-menu-only"
+                    @select="setUpdatesOnly(!filters.updatesOnly)"
+                  >
+                    <span>{{ t('webui.updates.onlyShow', {}, 'Only show updates') }}</span>
+                    <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    data-testid="updates-menu-check-all"
+                    @select="runCheckUpdatesAll()"
+                  >
+                    <span>{{ t('webui.updates.checkAllShort', {}, 'Check for updates…') }}</span>
+                    <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenuPortal>
+            </DropdownMenuRoot>
           </div>
 
           <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
@@ -3149,13 +3317,11 @@ function clearFilters(): void {
             >
               {{ t('loras.bulkOperations.clear', {}, 'Clear Selection') }}
             </button>
-            <button
-              type="button"
-              class="grid size-7 place-items-center rounded-full border border-line-strong bg-surface lm-t-xs font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              :aria-label="t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee')"
-              :title="t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee')"
-              data-testid="bulk-shortcut-help"
-            >?</button>
+            <span
+              v-if="selection.count === 0"
+              class="lm-t-xs text-muted"
+              data-testid="bulk-inline-hint"
+            >{{ t('webui.bulk.hintInline', {}, 'Click or drag to select · Shift-click for range') }}</span>
           </div>
         </div>
 
@@ -3287,7 +3453,7 @@ function clearFilters(): void {
             {{ t('webui.excluded.empty', {}, 'No excluded models match this view.') }}
           </div>
           <template v-else>
-            <section class="library-grid" :style="gridColumnStyle" aria-label="Excluded models" data-testid="excluded-grid" @contextmenu="onGridContextMenu">
+            <section class="library-grid" :style="gridColumnStyle" aria-label="Excluded models" data-testid="excluded-grid">
               <div
                 v-for="(model, index) in excludedItems"
                 :key="model.file_path"
@@ -3425,7 +3591,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="gridColumnStyle" aria-label="LoRA models" data-testid="library-grid" @contextmenu="onGridContextMenu">
+          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="gridColumnStyle" aria-label="LoRA models" data-testid="library-grid">
             <ModelCard
               v-for="(model, index) in displayModels"
               :key="model.file_path"
@@ -3501,7 +3667,7 @@ function clearFilters(): void {
       :x="bulkMenu?.x ?? 0"
       :y="bulkMenu?.y ?? 0"
       :items="bulkMenuItems"
-      :title="`${selection.count} selected`"
+      :title="t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`)"
       :menu-test-id="'bulk-context-menu'"
       :test-id-prefix="'bulk-menu'"
       :width="248"
@@ -3727,7 +3893,7 @@ function clearFilters(): void {
       :items="excludedCardMenuItems"
       menu-test-id="excluded-card-context-menu"
       test-id-prefix="card-menu"
-      :width="232"
+      :width="248"
       @select="onExcludedCardMenuSelect"
       @close="closeExcludedCardMenu"
     />
@@ -3736,6 +3902,7 @@ function clearFilters(): void {
       :open="true"
       :file-paths="filenameDialogScope"
       @close="filenameDialogScope = null"
+      @open-settings="ui.settingsDialogOpen = true"
     />
     <ModelDetailSheet
       v-if="Boolean(detailPath)" 

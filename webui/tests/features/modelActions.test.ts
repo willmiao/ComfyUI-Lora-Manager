@@ -14,8 +14,13 @@ describe('card context menu model', () => {
   it('builds grouped items and submenu children for a favorite model with hash', () => {
     const items = buildCardMenuItems(cardMenuContext(model, true))
     const ids = items.map((item) => item.id)
-    expect(ids).toContain('open-details')
+    expect(ids).not.toContain('open-details')
     expect(ids).toContain('open-example-images')
+    const downloadExamples = items.find((item) => item.id === 'download-examples')!
+    expect(downloadExamples.children?.map((child) => child.id)).toEqual([
+      'download-examples-missing',
+      'download-examples-force',
+    ])
     expect(ids).toContain('send-to-workflow')
     expect(ids).toContain('replace-preview')
     expect(ids).toContain('set-rating')

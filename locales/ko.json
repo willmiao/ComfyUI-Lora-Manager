@@ -3680,7 +3680,12 @@
         },
         "sort": {
             "newestFirst": "[TODO: Translate] Newest first",
-            "oldestFirst": "[TODO: Translate] Oldest first"
+            "oldestFirst": "[TODO: Translate] Oldest first",
+            "newestPublished": "[TODO: Translate] Newest published",
+            "oldestPublished": "[TODO: Translate] Oldest published",
+            "mostUsed": "[TODO: Translate] Most used",
+            "leastUsed": "[TODO: Translate] Least used",
+            "vlmDisabledHint": "[TODO: Translate] Sorting is fixed to version order while viewing local versions"
         },
         "library": {
             "title": "[TODO: Translate] LoRA Library",
@@ -3693,6 +3698,7 @@
             "sortBy": "[TODO: Translate] SORT BY",
             "moreActions": "[TODO: Translate] More actions",
             "copyViewLink": "[TODO: Translate] Copy view link",
+            "scanRoots": "[TODO: Translate] Scan individual root",
             "linkCopied": "[TODO: Translate] View link copied to clipboard.",
             "openClassic": "[TODO: Translate] Open classic UI",
             "leavePreview": "[TODO: Translate] Leave preview (classic UI)",
@@ -3796,7 +3802,13 @@
         },
         "bulk": {
             "toolbar": "[TODO: Translate] Bulk actions",
-            "addTags": "[TODO: Translate] Add tags",
+            "addTags": "[TODO: Translate] Add tags…",
+            "deleteOne": "[TODO: Translate] Delete {count} model…",
+            "moveToFolderMenu": "[TODO: Translate] Move to folder…",
+            "downloadExamplesMenu": "[TODO: Translate] Download examples",
+            "examplesMissing": "[TODO: Translate] Missing examples",
+            "examplesForce": "[TODO: Translate] All examples (Force)",
+            "hintInline": "[TODO: Translate] Click or drag to select · Shift-click for range",
             "favorite": "[TODO: Translate] Favorite",
             "more": "[TODO: Translate] More",
             "hint": "[TODO: Translate] Click to select · Shift-click for range · drag to marquee",
@@ -4427,6 +4439,9 @@
         "updates": {
             "showUpdates": "[TODO: Translate] Show updates",
             "checkAll": "[TODO: Translate] Check updates for all",
+            "moreActions": "[TODO: Translate] More update actions",
+            "onlyShow": "[TODO: Translate] Only show updates",
+            "checkAllShort": "[TODO: Translate] Check for updates…",
             "confirmTitle": "[TODO: Translate] Check updates for all models?",
             "confirmBody": "[TODO: Translate] Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
             "confirmAccept": "[TODO: Translate] Check updates",

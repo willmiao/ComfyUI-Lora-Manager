@@ -10,6 +10,18 @@ describe('bulk menu items', () => {
     expect(del.testid).toBe('bulk-menu-bulk-delete')
   })
 
+  it('keeps group separators consistent with F07 M2 and adds icons to all top-level items', () => {
+    const items = buildBulkMenuItems({ count: 3, standalone: false })
+    const byId = (id: string) => items.find((i) => i.id === id)!
+    expect(byId('bulk-rating').group).toBe(byId('bulk-send').group)
+    expect(byId('bulk-send').group).toBe(byId('bulk-copy-all').group)
+    expect(byId('bulk-clear-selection').group!).toBeLessThan(byId('bulk-delete').group!)
+    for (const item of items) expect(item.icon).toBeTruthy()
+    expect(byId('bulk-move').label).toBe('Move to folder…')
+    const examples = byId('bulk-examples')
+    expect(examples.children?.map((c) => c.id)).toEqual(['bulk-examples-missing', 'bulk-examples-force'])
+  })
+
   it('adapts skip/resume visibility to selected skip flags', () => {
     const noneSkipped = buildBulkMenuItems({ count: 3, standalone: false, skipCount: 0, knownSkipCount: 3 }).map((i) => i.id)
     expect(noneSkipped).toContain('bulk-skip-refresh')

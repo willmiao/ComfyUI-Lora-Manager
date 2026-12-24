@@ -135,6 +135,7 @@
   --lm-fs-meta: 10.5px;
   --lm-fs-xs: 11.5px;
   --lm-fs-sm: 12.5px;
+  --lm-fs-menu: 12.5px;
   --lm-fs-base: 13px;
   --lm-fs-h1: 24px;
   --lm-fs-h2: 17px;
@@ -163,6 +164,7 @@
     --lm-fs-meta: 11px;
     --lm-fs-xs: 12.5px;
     --lm-fs-sm: 13px;
+    --lm-fs-menu: 13px;
     --lm-fs-base: 13.5px;
     --lm-fs-h1: 27px;
     --lm-fs-h2: 18px;
@@ -414,6 +416,7 @@
 .lm-t-meta { font-size: var(--lm-fs-meta); }
 .lm-t-xs { font-size: var(--lm-fs-xs); }
 .lm-t-sm { font-size: var(--lm-fs-sm); }
+.lm-t-menu { font-size: var(--lm-fs-menu); }
 .lm-t-base { font-size: var(--lm-fs-base); }
 .lm-t-h1 { font-size: var(--lm-fs-h1); }
 .lm-t-h2 { font-size: var(--lm-fs-h2); }

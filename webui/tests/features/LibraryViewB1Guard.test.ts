@@ -104,6 +104,12 @@ async function settle(ms = 15): Promise<void> {
   await flushPromises()
 }
 
+async function clickBulkExamplesMissing(): Promise<void> {
+  q('bulk-menu-bulk-examples').click()
+  await settle(10)
+  q('bulk-menu-bulk-examples-missing').click()
+}
+
 function keydown(key: string, init: KeyboardEventInit = {}): void {
   window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
 }
@@ -160,7 +166,7 @@ describe('Batch 1 LibraryView guards', () => {
     expect(selection.count).toBe(1)
     q('bulk-actions-trigger').click()
     await settle(5)
-    q('bulk-menu-bulk-examples-missing').click()
+    await clickBulkExamplesMissing()
     await settle(20)
     expect(api.startExampleImagesDownload).not.toHaveBeenCalled()
   })
@@ -181,7 +187,7 @@ describe('Batch 1 LibraryView guards', () => {
 
     q('bulk-actions-trigger').click()
     await settle(5)
-    q('bulk-menu-bulk-examples-missing').click()
+    await clickBulkExamplesMissing()
     await settle(25)
     expect(api.startExampleImagesDownload).toHaveBeenCalledWith(['a'.repeat(64)], false)
   })

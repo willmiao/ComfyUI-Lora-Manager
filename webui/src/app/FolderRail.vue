@@ -139,6 +139,18 @@ const viewMode = ref<'tree' | 'list'>(
   readStorage(DISPLAY_MODE_STORAGE_KEY) === 'list' ? 'list' : 'tree',
 )
 const viewOptionsOpen = ref(false)
+const viewOptionsTriggerEl = ref<HTMLButtonElement | null>(null)
+
+function onViewOptionsKeydown(event: KeyboardEvent): void {
+  if (!viewOptionsOpen.value || event.key !== 'Escape') return
+  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+  viewOptionsOpen.value = false
+  event.preventDefault()
+  viewOptionsTriggerEl.value?.focus()
+}
+
+onMounted(() => window.addEventListener('keydown', onViewOptionsKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onViewOptionsKeydown))
 
 watch(
   expanded,
@@ -241,6 +253,10 @@ function onFolderRowContextMenu(event: MouseEvent, rel: string): void {
   event.preventDefault()
   viewOptionsOpen.value = false
   folderMenu.value = { rel, x: event.clientX, y: event.clientY }
+}
+
+function onRootContextMenu(event: MouseEvent): void {
+  onFolderRowContextMenu(event, '')
 }
 
 const folderInline = reactive({
@@ -354,9 +370,6 @@ function onFolderMenuSelect(id: string): void {
   const rel = folderMenu.value?.rel || ''
   closeFolderMenu()
   switch (id) {
-    case 'folder-open':
-      selectFolder(rel)
-      break
     case 'folder-new-sub':
       openNewFolderInline(rel)
       break
@@ -940,6 +953,7 @@ const {
         </button>
         <div class="relative">
           <button
+            ref="viewOptionsTriggerEl"
             type="button"
             class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
             :class="viewOptionsOpen ? 'bg-hover text-ink' : ''"
@@ -957,13 +971,12 @@ const {
             class="absolute right-0 top-[30px] z-[60] w-[224px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
               role="menu"
               data-testid="sidebar-view-options-menu"
-              @keydown.esc.stop="viewOptionsOpen = false"
             >
               <button
                 type="button"
                 role="menuitemradio"
                 :aria-checked="viewMode === 'tree'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover"
                 data-testid="view-mode-tree"
                 @click="setViewMode('tree')"
               >
@@ -975,7 +988,7 @@ const {
                 type="button"
                 role="menuitemradio"
                 :aria-checked="viewMode === 'list'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover"
                 data-testid="view-mode-list"
                 @click="setViewMode('list')"
               >
@@ -989,7 +1002,7 @@ const {
                 role="menuitemcheckbox"
                 :aria-checked="filters.recursive ? 'true' : 'false'"
                 :disabled="viewMode === 'list'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover disabled:opacity-40"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover disabled:opacity-40"
                 data-testid="toggle-recursive"
                 @click="toggleViewRecursive"
               >
@@ -1001,7 +1014,7 @@ const {
                 type="button"
                 role="menuitemcheckbox"
                 :aria-checked="showEmptyFolders ? 'true' : 'false'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-xs text-ink-soft hover:bg-hover"
+                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover"
                 data-testid="toggle-show-empty-folders"
                 @click="toggleShowEmptyFolders"
               >
@@ -1040,6 +1053,7 @@ const {
       data-testid="folder-root-row"
       :data-drop-target="dropTargetRel === '' ? 'true' : undefined"
       @mousedown="onFolderRowMouseDown"
+      @contextmenu="onRootContextMenu"
       @click="selectFolder('')"
     >
       <House :size="15" :stroke-width="1.7" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
