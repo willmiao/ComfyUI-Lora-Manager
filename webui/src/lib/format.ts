@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
 export function formatFileSize(bytes: number | null | undefined): string {
@@ -23,6 +25,45 @@ export function formatCount(value: number | null | undefined, locale = 'en-US'):
   } catch {
     return new Intl.NumberFormat('en-US').format(numeric)
   }
+}
+
+/** Magnitude from which dense badge/chip counts start using compact notation. */
+export const COUNT_COMPACT_FROM = 10_000
+
+/**
+ * Compact count for dense rows, badges and filter chips (classic formatters.js parity).
+ * Exact grouped number below `compactFrom`; above it uses locale-aware compact notation
+ * with 3 significant digits, only when it is genuinely shorter and not a rounded plain
+ * integer (avoids locales like German reading a rounded value as exact).
+ */
+export function formatCompactCount(
+  value: number | null | undefined,
+  locale = 'en-US',
+  compactFrom = COUNT_COMPACT_FROM,
+): string {
+  const numeric = Number(value) || 0
+  const exact = formatCount(numeric, locale)
+  if (numeric < compactFrom) return exact
+  try {
+    const compact = new Intl.NumberFormat(locale, {
+      notation: 'compact',
+      maximumSignificantDigits: 3,
+    }).format(numeric)
+    const roundedPlain = new Intl.NumberFormat(locale).format(Number(numeric.toPrecision(3)))
+    return compact !== roundedPlain && compact.length < exact.length ? compact : exact
+  } catch {
+    return exact
+  }
+}
+
+/** Hover/aria text pairing the label with the exact locale-grouped count. */
+export function formatCountTitle(
+  name: string,
+  value: number | null | undefined,
+  locale = 'en-US',
+): string {
+  const exact = formatCount(value, locale)
+  return t('header.filter.countTitle', { name, count: exact }, `${name} — ${exact} models`)
 }
 
 export function formatDate(timestamp: number | null | undefined): string {

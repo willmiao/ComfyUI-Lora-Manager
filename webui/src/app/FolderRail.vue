@@ -69,7 +69,7 @@ import {
 } from '@/features/library/folderActions'
 import { formatGateEventsText, summarizeGateEvents } from '@/features/library/updateChecks'
 import type { FolderNode } from '@/api/types'
-import { formatCount, formatFileSize } from '@/lib/format'
+import { formatCompactCount, formatCount, formatCountTitle, formatFileSize } from '@/lib/format'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { t } from '@/i18n'
 import {
@@ -1222,7 +1222,9 @@ const statusLabel = computed(() => {
   return t('sidebar.libraryStatus.ready', {}, 'Library ready')
 })
 
+const countLocale = () => (ui.settings.language && ui.settings.language !== 'en' ? ui.settings.language : 'en-US')
 const formatCountLocalized = (value: number) => formatCount(value, ui.settings.language === 'en' ? 'en-US' : undefined)
+const formatCompactCountLocalized = (value: number) => formatCompactCount(value, countLocale())
 const detailsPopoverOpen = ref(false)
 
 function openDuplicatesFromStatus(): void {
@@ -1557,7 +1559,8 @@ const {
                 v-if="viewMode !== 'list'"
                 class="flex-none pr-1 font-mono lm-t-micro tabular-nums"
                 :class="filters.folder === row.node.path ? 'text-accent' : 'text-faint'"
-              >{{ formatCountLocalized(row.node.count) }}</span>
+                :title="formatCountTitle(row.node.path, row.node.count, countLocale())"
+              >{{ formatCompactCountLocalized(row.node.count) }}</span>
             </button>
           </div>
         </template>

@@ -135,7 +135,7 @@ import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
 import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
-import { formatCount } from '@/lib/format'
+import { formatCompactCount, formatCount } from '@/lib/format'
 import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
 import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -1627,6 +1627,10 @@ function crumbSiblings(path: string): FolderNode[] {
 
 function formatCountLocalized(value: number): string {
   return formatCount(value, i18nState.locale === 'en' ? 'en-US' : i18nState.locale)
+}
+
+function formatCompactCountLocalized(value: number): string {
+  return formatCompactCount(value, i18nState.locale === 'en' ? 'en-US' : i18nState.locale)
 }
 
 // ---------------------------------------------------------------------------
@@ -3388,7 +3392,7 @@ function clearFilters(): void {
               <span
                 v-if="updatesCount > 0"
                 class="rounded bg-surface-2 px-1 font-mono lm-t-micro tabular-nums text-ink-soft"
-              >{{ formatCountLocalized(updatesCount) }}</span>
+              >{{ formatCompactCountLocalized(updatesCount) }}</span>
             </button>
             <DropdownMenuRoot>
               <DropdownMenuTrigger as-child>
@@ -3772,7 +3776,7 @@ function clearFilters(): void {
             </template>
             <template v-else>
               <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
-                {{ t('webui.library.allLoaded', { count: total }, `All ${total} models loaded`) }}
+                {{ t('webui.library.allLoaded', { count: formatCountLocalized(total) }, `All ${formatCountLocalized(total)} models loaded`) }}
               </span>
             </template>
           </div>

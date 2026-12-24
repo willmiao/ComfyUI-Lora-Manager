@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, Search, X } from '@lucide/vue'
-import { t } from '@/i18n'
+import { i18nState, t } from '@/i18n'
+import { formatCompactCount, formatCountTitle } from '@/lib/format'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -47,7 +48,10 @@ const ui = useUiStore()
 const toast = useToastStore()
 
 const CHIP_BASE = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 text-xs font-medium transition-colors'
-const CHIP_COUNT_CLASS = 'font-mono text-[11px] opacity-80'
+const CHIP_COUNT_CLASS = 'flex-none font-mono text-[11px] opacity-80 tabular-nums'
+const chipCountLocale = () => (i18nState.locale && i18nState.locale !== 'en' ? i18nState.locale : 'en-US')
+const formatChipCount = (value: number): string => formatCompactCount(value, chipCountLocale())
+const chipCountTitle = (label: string, value: number): string => formatCountTitle(label, value, chipCountLocale())
 
 interface LicenseItemSpec {
   key: string
@@ -736,7 +740,11 @@ onBeforeUnmount(() => {
           >
             <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
             {{ item.name }}
-            <span v-if="item.count !== undefined" :class="CHIP_COUNT_CLASS">{{ item.count }}</span>
+            <span
+              v-if="item.count !== undefined"
+              :class="CHIP_COUNT_CLASS"
+              :title="chipCountTitle(item.name, item.count)"
+            >{{ formatChipCount(item.count) }}</span>
           </button>
         </div>
         <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 text-xs text-muted">
@@ -812,7 +820,11 @@ onBeforeUnmount(() => {
           >
             <span v-if="triMarker(stateOfTag(tag))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(stateOfTag(tag)) }}</span>
             {{ tag }}
-            <span v-if="tagCountMap.get(tag) !== undefined" :class="CHIP_COUNT_CLASS">{{ tagCountMap.get(tag) }}</span>
+            <span
+              v-if="tagCountMap.get(tag) !== undefined"
+              :class="CHIP_COUNT_CLASS"
+              :title="chipCountTitle(tag, tagCountMap.get(tag)!)"
+            >{{ formatChipCount(tagCountMap.get(tag)!) }}</span>
           </button>
           <button
             v-if="!tagQuery.trim()"
@@ -857,7 +869,11 @@ onBeforeUnmount(() => {
             >
               <span v-if="filters.modelTypes.includes(item.type)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
               {{ modelTypeLabel(item.type) }}
-              <span v-if="item.count !== undefined" :class="CHIP_COUNT_CLASS">{{ item.count }}</span>
+              <span
+                v-if="item.count !== undefined"
+                :class="CHIP_COUNT_CLASS"
+                :title="chipCountTitle(modelTypeLabel(item.type), item.count)"
+              >{{ formatChipCount(item.count) }}</span>
             </button>
           </div>
         </div>
