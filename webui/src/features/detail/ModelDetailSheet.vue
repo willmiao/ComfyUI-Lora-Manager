@@ -30,6 +30,7 @@ import {
   Upload,
   X,
 } from '@lucide/vue'
+import { useChipPointerSort } from './useChipPointerSort'
 import {
   DialogContent,
   DialogDescription,
@@ -1729,47 +1730,30 @@ const triggerSuggestionsLoading = ref(false)
 const triggerSuggestionsError = ref(false)
 const showAllTriggerSuggestions = ref(false)
 const triggerFocusOriginals = new Map<number, string>()
-interface TriggerSortDragState {
-  fromIndex: number
-  insertIndex: number
-  pointerX: number
-  pointerY: number
-  offsetX: number
-  offsetY: number
-  width: number
-  height: number
-  word: string
-}
-const triggerEditListEl = ref<HTMLElement | null>(null)
-const triggerSortDrag = ref<TriggerSortDragState | null>(null)
-let triggerPendingSort: {
-  fromIndex: number
-  startX: number
-  startY: number
-  pointerId: number
-  itemEl: HTMLElement
-} | null = null
-let triggerSortSnapshot: string[] = []
-
-const triggerRenderSlots = computed<Array<{ key: string; isPlaceholder: boolean; sourceIndex: number }>>(() => {
-  const total = triggerDraft.value.length
-  const drag = triggerSortDrag.value
-  if (!drag) {
-    return Array.from({ length: total }, (_, index) => ({
-      key: `chip-${index}`,
-      isPlaceholder: false,
-      sourceIndex: index,
-    }))
-  }
-  const others: Array<{ key: string; isPlaceholder: boolean; sourceIndex: number }> = []
-  for (let index = 0; index < total; index++) {
-    if (index === drag.fromIndex) continue
-    others.push({ key: `chip-${index}`, isPlaceholder: false, sourceIndex: index })
-  }
-  const insertAt = Math.max(0, Math.min(others.length, drag.insertIndex))
-  others.splice(insertAt, 0, { key: 'drop-placeholder', isPlaceholder: true, sourceIndex: -1 })
-  return others
+const tagSort = useChipPointerSort({
+  items: tagDrafts,
+  chipAttr: 'data-tag-sort-chip',
+  itemSelector: '.lm-tag-edit-chip',
+  isDisabled: () => inlineBusy.value,
 })
+const tagSortListEl = tagSort.listEl
+const tagSortDrag = tagSort.sortDrag
+const tagRenderSlots = tagSort.renderSlots
+const onTagHandlePointerDown = tagSort.onHandlePointerDown
+
+const triggerSort = useChipPointerSort({
+  items: triggerDraft,
+  chipAttr: 'data-trigger-sort-chip',
+  itemSelector: '.lm-trig-edit-chip',
+  isDisabled: () => inlineBusy.value,
+  onCommit: () => { triggerFocusOriginals.clear() },
+})
+const triggerEditListEl = triggerSort.listEl
+const triggerSortDrag = triggerSort.sortDrag
+const triggerRenderSlots = triggerSort.renderSlots
+const onTriggerHandlePointerDown = triggerSort.onHandlePointerDown
+const finishTriggerSort = triggerSort.finishSort
+const cleanupTriggerSort = triggerSort.cleanup
 const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', strengthMin: '', strengthMax: '', clipSkip: '' })
 const baseModelOptions = ref<string[]>([])
 
@@ -2013,6 +1997,7 @@ function clearInlineEditorState(): void {
   triggerDraft.value = []
   triggerInputDraft.value = ''
   cleanupTriggerSort()
+  tagSort.cleanup()
   inlineReturnFocus = null
 }
 
@@ -2314,14 +2299,6 @@ function applyTagSuggestion(tag: string): void {
   void nextTick(() => inspectorEl.value?.querySelector<HTMLInputElement>('[data-testid="detail-tag-input"]')?.focus())
 }
 
-function moveTagAt(from: number, to: number): void {
-  if (from < 0 || from >= tagDrafts.value.length || to < 0 || to >= tagDrafts.value.length || from === to) return
-  const next = [...tagDrafts.value]
-  const [moved] = next.splice(from, 1)
-  if (moved !== undefined) next.splice(to, 0, moved)
-  tagDrafts.value = next
-}
-
 function removeTagDraft(tag: string): void {
   tagDrafts.value = tagDrafts.value.filter((item) => item !== tag)
   inlineError.value = ''
@@ -2364,16 +2341,6 @@ function addTriggerPhrase(): boolean {
 function removeTriggerAt(index: number): void {
   triggerFocusOriginals.clear()
   triggerDraft.value = triggerDraft.value.filter((_, idx) => idx !== index)
-}
-
-function moveTriggerAt(from: number, to: number): void {
-  if (from < 0 || from >= triggerDraft.value.length || to < 0 || to >= triggerDraft.value.length || from === to) return
-  triggerFocusOriginals.clear()
-  const next = [...triggerDraft.value]
-  const [moved] = next.splice(from, 1)
-  if (moved === undefined) return
-  next.splice(to, 0, moved)
-  triggerDraft.value = next
 }
 
 function applyTriggerSuggestion(word: string): void {
@@ -2421,134 +2388,6 @@ function handleChipInputEscape(event: KeyboardEvent): boolean {
   event.preventDefault()
   event.stopPropagation()
   return true
-}
-
-function cleanupTriggerSort(): void {
-  triggerPendingSort = null
-  triggerSortDrag.value = null
-  triggerSortSnapshot = []
-  document.removeEventListener('pointermove', onTriggerSortPointerMove, true)
-  document.removeEventListener('pointerup', onTriggerSortPointerUp, true)
-  document.removeEventListener('pointercancel', onTriggerSortPointerCancel, true)
-  if (typeof document !== 'undefined') document.body.style.userSelect = ''
-}
-
-function updateTriggerInsertIndex(pointerX: number, pointerY: number): void {
-  const drag = triggerSortDrag.value
-  const container = triggerEditListEl.value
-  if (!drag || !container) return
-  const others = Array.from(
-    container.querySelectorAll<HTMLElement>('[data-trigger-sort-chip]'),
-  ).filter((el) => Number(el.getAttribute('data-source-index')) !== drag.fromIndex)
-  if (!others.length) {
-    drag.insertIndex = 0
-    return
-  }
-  let insertAfterPos = -1
-  for (let pos = 0; pos < others.length; pos++) {
-    const rect = others[pos]!.getBoundingClientRect()
-    if (pointerY < rect.top) {
-      insertAfterPos = pos - 1
-      break
-    }
-    if (pointerY <= rect.bottom && pointerX < rect.left + rect.width / 2) {
-      insertAfterPos = pos - 1
-      break
-    }
-    insertAfterPos = pos
-  }
-  drag.insertIndex = Math.max(0, insertAfterPos + 1)
-}
-
-function onTriggerHandlePointerDown(index: number, event: PointerEvent): void {
-  if (typeof event.button === 'number' && event.button !== 0) return
-  if (triggerSortDrag.value || triggerPendingSort || inlineBusy.value) return
-  const handle = event.currentTarget as HTMLElement | null
-  const itemEl = handle?.closest<HTMLElement>('.lm-trig-edit-chip')
-  if (!itemEl) return
-  cleanupTriggerSort()
-  triggerPendingSort = {
-    fromIndex: index,
-    startX: event.clientX,
-    startY: event.clientY,
-    pointerId: event.pointerId,
-    itemEl,
-  }
-  triggerSortSnapshot = [...triggerDraft.value]
-  document.addEventListener('pointermove', onTriggerSortPointerMove, true)
-  document.addEventListener('pointerup', onTriggerSortPointerUp, true)
-  document.addEventListener('pointercancel', onTriggerSortPointerCancel, true)
-}
-
-function onTriggerSortPointerMove(event: PointerEvent): void {
-  if (triggerPendingSort) {
-    const pending = triggerPendingSort
-    const dx = event.clientX - pending.startX
-    const dy = event.clientY - pending.startY
-    if (Math.hypot(dx, dy) < 5) return
-    const rect = pending.itemEl.getBoundingClientRect()
-    event.preventDefault()
-    triggerPendingSort = null
-    triggerSortDrag.value = {
-      fromIndex: pending.fromIndex,
-      insertIndex: pending.fromIndex,
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      offsetX: pending.startX - rect.left,
-      offsetY: pending.startY - rect.top,
-      width: rect.width || 160,
-      height: rect.height || 32,
-      word: triggerDraft.value[pending.fromIndex] || '',
-    }
-    document.body.style.userSelect = 'none'
-    updateTriggerInsertIndex(event.clientX, event.clientY)
-    return
-  }
-  const drag = triggerSortDrag.value
-  if (!drag) return
-  event.preventDefault()
-  drag.pointerX = event.clientX
-  drag.pointerY = event.clientY
-  updateTriggerInsertIndex(event.clientX, event.clientY)
-}
-
-function onTriggerSortPointerUp(): void {
-  finishTriggerSort(true)
-}
-
-function onTriggerSortPointerCancel(): void {
-  finishTriggerSort(false)
-}
-
-function finishTriggerSort(commit: boolean): void {
-  const drag = triggerSortDrag.value
-  const hadPending = Boolean(triggerPendingSort)
-  const snapshot = [...triggerSortSnapshot]
-  cleanupTriggerSort()
-  if (!drag) {
-    void hadPending
-    return
-  }
-  if (commit) {
-    const effective = snapshot.length ? snapshot : triggerDraft.value
-    const others = effective.map((_, index) => index).filter((index) => index !== drag.fromIndex)
-    const insertAt = Math.max(0, Math.min(others.length, drag.insertIndex))
-    const orderedIndices = [
-      ...others.slice(0, insertAt),
-      drag.fromIndex,
-      ...others.slice(insertAt),
-    ]
-    triggerDraft.value = orderedIndices.map((index) => effective[index] ?? '')
-    triggerFocusOriginals.clear()
-  }
-  triggerSortSnapshot = []
-  // Prevent the trailing click from focusing/activating a chip under the cursor.
-  const swallowClick = (clickEvent: Event) => {
-    clickEvent.preventDefault()
-    clickEvent.stopPropagation()
-  }
-  document.addEventListener('click', swallowClick, true)
-  setTimeout(() => document.removeEventListener('click', swallowClick, true), 0)
 }
 
 async function saveInlineEdit(): Promise<void> {
@@ -3523,10 +3362,11 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     }
     return
   }
-  if (event.key === 'Escape' && (triggerSortDrag.value || triggerPendingSort)) {
+  if (event.key === 'Escape' && (triggerSort.isActive() || tagSort.isActive())) {
     event.preventDefault()
     event.stopPropagation()
     finishTriggerSort(false)
+    tagSort.finishSort(false)
     return
   }
   if (handleBaseComboEscape(event) || handleChipInputEscape(event)) return
@@ -3625,10 +3465,11 @@ function onWindowKeydown(event: KeyboardEvent): void {
     cancelDiscardConfirm()
     return
   }
-  if (event.key === 'Escape' && (triggerSortDrag.value || triggerPendingSort)) {
+  if (event.key === 'Escape' && (triggerSort.isActive() || tagSort.isActive())) {
     event.preventDefault()
     event.stopPropagation()
     finishTriggerSort(false)
+    tagSort.finishSort(false)
     return
   }
   if (handleBaseComboEscape(event) || handleChipInputEscape(event)) return
@@ -3659,6 +3500,7 @@ onBeforeUnmount(() => {
   clearStageLoadingTimer()
   clearTriggerCopyTimers()
   cleanupTriggerSort()
+  tagSort.cleanup()
   ui.detailOverlayOpen = false
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('keydown', onWindowKeydown, true)
@@ -4560,18 +4402,37 @@ onBeforeUnmount(() => {
 
                 <div v-if="activeInlineField === 'tags'" class="mt-2 rounded-lg border border-line bg-surface p-2.5" data-testid="detail-tags-editor">
                   <div class="flex max-h-[110px] flex-wrap items-center gap-1.5 overflow-y-auto">
-                    <span v-for="(tag, index) in tagDrafts" :key="tag" class="inline-flex h-7 items-center gap-0.5 rounded-md bg-accent-soft px-2 text-[12.5px] text-ink">
-                      <span>{{ tag }}</span>
-                      <button type="button" class="ml-0.5 grid size-5 place-items-center rounded text-subtle hover:bg-black/10 hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.tagMoveLeft', {}, 'Move tag left')" data-testid="detail-tag-move-prev" :data-index="index" @click="moveTagAt(index, index - 1)">
-                        <ChevronLeft :size="11" aria-hidden="true" />
-                      </button>
-                      <button type="button" class="grid size-5 place-items-center rounded text-subtle hover:bg-black/10 hover:text-ink disabled:opacity-30" :disabled="index === tagDrafts.length - 1" :aria-label="t('webui.detail.tagMoveRight', {}, 'Move tag right')" data-testid="detail-tag-move-next" :data-index="index" @click="moveTagAt(index, index + 1)">
-                        <ChevronRight :size="11" aria-hidden="true" />
-                      </button>
-                      <button type="button" class="grid size-5 place-items-center rounded text-subtle hover:bg-black/10 hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tag }, `Remove ${tag}`)" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
-                        <X :size="12" aria-hidden="true" />
-                      </button>
-                    </span>
+                    <div ref="tagSortListEl" class="contents">
+                      <template v-for="slot in tagRenderSlots" :key="slot.key">
+                        <div
+                          v-if="slot.isPlaceholder"
+                          class="lm-trig-drop-placeholder"
+                          :style="{ width: `${tagSortDrag?.width || 96}px`, height: `${tagSortDrag?.height || 28}px` }"
+                          data-testid="detail-tag-drop-placeholder"
+                          aria-hidden="true"
+                        />
+                        <div
+                          v-else
+                          class="lm-tag-edit-chip"
+                          :data-index="slot.sourceIndex"
+                          :data-source-index="slot.sourceIndex"
+                          data-tag-sort-chip="true"
+                        >
+                          <span
+                            class="inline-flex h-6 w-4 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-subtle hover:text-ink"
+                            :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')"
+                            data-testid="detail-tag-drag-handle"
+                            @pointerdown.stop="onTagHandlePointerDown(slot.sourceIndex, $event)"
+                          >
+                            <GripVertical :size="11" :stroke-width="1.7" aria-hidden="true" />
+                          </span>
+                          <span class="max-w-[180px] truncate" data-testid="detail-tag-draft-chip">{{ tagDrafts[slot.sourceIndex] }}</span>
+                          <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tagDrafts[slot.sourceIndex] }, `Remove ${tagDrafts[slot.sourceIndex]}`)" data-testid="detail-tag-draft-remove" :data-tag="tagDrafts[slot.sourceIndex]" @click="removeTagDraft(tagDrafts[slot.sourceIndex]!)">
+                            <X :size="12" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </template>
+                    </div>
                     <input
                       v-model="tagInputDraft"
                       type="text"
@@ -4965,12 +4826,6 @@ onBeforeUnmount(() => {
                           <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
                         </span>
                         <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-[12.5px] text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
-                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex - 1)">
-                          <ChevronLeft :size="12" aria-hidden="true" />
-                        </button>
-                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === triggerDraft.length - 1" :aria-label="t('webui.detail.metaModal.moveTriggerRight', {}, 'Move trigger word right')" data-testid="detail-trigger-move-next" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex + 1)">
-                          <ChevronRight :size="12" aria-hidden="true" />
-                        </button>
                         <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
                           <X :size="12" aria-hidden="true" />
                         </button>
@@ -5676,6 +5531,21 @@ onBeforeUnmount(() => {
       <GripVertical :size="12" :stroke-width="1.8" class="shrink-0 text-accent" />
       <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">{{ triggerSortDrag.word }}</span>
     </div>
+    <div
+      v-if="tagSortDrag"
+      class="lm-trig-drag-ghost"
+      :style="{
+        left: `${tagSortDrag.pointerX - tagSortDrag.offsetX}px`,
+        top: `${tagSortDrag.pointerY - tagSortDrag.offsetY}px`,
+        width: `${tagSortDrag.width}px`,
+        height: `${tagSortDrag.height}px`,
+      }"
+      data-testid="detail-tag-drag-ghost"
+      aria-hidden="true"
+    >
+      <GripVertical :size="12" :stroke-width="1.8" class="shrink-0 text-accent" />
+      <span class="min-w-0 flex-1 truncate text-xs text-ink">{{ tagSortDrag.word }}</span>
+    </div>
   </Teleport>
 </template>
 
@@ -6002,6 +5872,19 @@ video.lm-detail-media {
   margin-top: 8px;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+.lm-tag-edit-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--lm-line-strong);
+  border-radius: 6px;
+  background: var(--lm-ground);
+  padding: 0 5px 0 4px;
+  font-size: 12.5px;
+  color: var(--lm-ink);
 }
 .lm-trig-edit-chip {
   display: inline-flex;

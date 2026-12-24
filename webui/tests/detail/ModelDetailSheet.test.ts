@@ -1477,11 +1477,34 @@ describe('ModelDetailSheet — single-entry edit, dirty guards and panel persist
     expect(api.saveModelMetadata.mock.calls.length).toBe(callsBefore)
   })
 
-  it('reorders trigger phrases with explicit move buttons', async () => {
+  it('reorders trigger phrases by dragging chip handle (move buttons removed)', async () => {
     await mountReady()
     await click(q('detail-edit-triggers'))
-    const moveNext = qa('detail-trigger-move-next').find((el) => el.getAttribute('data-index') === '0')!
-    await click(moveNext)
+    expect(qa('detail-trigger-move-prev')).toHaveLength(0)
+    expect(qa('detail-trigger-move-next')).toHaveLength(0)
+
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-trigger-sort-chip')) {
+        const src = Number(this.getAttribute('data-source-index'))
+        const left = src * 120
+        return { left, top: 100, right: left + 100, bottom: 132, width: 100, height: 32, x: left, y: 100, toJSON: () => ({}) } as DOMRect
+      }
+      return new DOMRect(0, 0, 100, 32)
+    })
+    try {
+      const handle = qa('detail-trigger-drag-handle')[0]!
+      handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 10, clientY: 110, button: 0 }))
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 30, clientY: 110 }))
+      await settle()
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 180, clientY: 110 }))
+      await settle()
+      document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 180, clientY: 110 }))
+      await settle()
+      expect(qExists('detail-trigger-drag-ghost')).toBe(false)
+    } finally {
+      rectSpy.mockRestore()
+    }
+
     const values = qa<HTMLInputElement>('detail-trigger-chip-input').map((input) => input.value)
     expect(values).toEqual(['yoshitaka amano', 'elden ring style'])
     await click(q('detail-triggers-save'))

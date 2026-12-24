@@ -314,7 +314,36 @@ describe('ModelDetailSheet Batch 2 — links, creator, tags, usage, base and mod
     await nextTick()
     key(tagInput, 'Enter')
     await nextTick()
-    await click(qa('detail-tag-move-prev').find((el) => el.getAttribute('data-index') === '1')!)
+    // Move buttons removed; drag 'extra' handle left of 'StyleOld' midpoint to reorder.
+    expect(qa('detail-tag-move-prev')).toHaveLength(0)
+    expect(qa('detail-tag-move-next')).toHaveLength(0)
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-tag-sort-chip')) {
+        const src = Number(this.getAttribute('data-source-index'))
+        const left = src * 120
+        return { left, top: 100, right: left + 100, bottom: 128, width: 100, height: 28, x: left, y: 100, toJSON: () => ({}) } as DOMRect
+      }
+      return new DOMRect(0, 0, 100, 28)
+    })
+    try {
+      const handle = qa('detail-tag-drag-handle').find((el) => el.closest('[data-source-index]')?.getAttribute('data-source-index') === '1')!
+      handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 130, clientY: 110, button: 0 }))
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 120, clientY: 110 }))
+      await nextTick()
+      expect(qExists('detail-tag-drag-ghost')).toBe(true)
+      expect(textOf(q('detail-tag-drag-ghost'))).toContain('extra')
+      document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 15, clientY: 110 }))
+      await nextTick()
+      expect(qExists('detail-tag-drop-placeholder')).toBe(true)
+      document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 15, clientY: 110 }))
+      await nextTick()
+      expect(qExists('detail-tag-drag-ghost')).toBe(false)
+    } finally {
+      rectSpy.mockRestore()
+    }
+    expect(qa('detail-tag-draft-chip').map((el) => textOf(el))).toEqual(['extra', 'StyleOld', 'mynewtag'])
+    // Let trailing-click swallow timer expire before clicking Save (mirrors real pointer timing).
+    await new Promise((resolve) => setTimeout(resolve, 5))
     await click(q('detail-tags-save'))
     expect(api.saveModelMetadata).toHaveBeenCalledTimes(1)
     expect(api.saveModelMetadata.mock.calls[0]?.[1]).toEqual({ tags: ['extra', 'StyleOld', 'mynewtag'] })
