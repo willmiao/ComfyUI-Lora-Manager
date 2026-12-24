@@ -10,6 +10,7 @@ import {
   Download,
   Ellipsis,
   ExternalLink,
+  FileText,
   FolderOpen,
   GripVertical,
   Eye,
@@ -48,6 +49,7 @@ import {
   fetchTrainedWords,
   deleteModelByPath,
   openModelFileLocation,
+  openModelSidecarLocation,
   renameModelFile,
   saveModelMetadata,
   fetchMediaBlob,
@@ -1965,6 +1967,7 @@ const aboutOverflow = ref(false)
 const copiedKey = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 const locationBusy = ref(false)
+const sidecarLocationBusy = ref(false)
 const hashBusy = ref(false)
 const hashOverrideSha = ref('')
 const hashError = ref('')
@@ -1992,6 +1995,9 @@ const fileExtensionSuffix = computed(() => {
   return idx > 0 ? name.slice(idx) : ''
 })
 const compactLocationLabel = computed(() => compactLocation(detail.value?.location || ''))
+const isCentralizedSidecar = computed(
+  () => (props.settings?.sidecar_storage_mode ?? ui.settings?.sidecar_storage_mode) === 'centralized',
+)
 const capabilities = computed(() => overviewCapabilityFlags(props.resourceKind, detail.value?.triggerWords.length ?? 0))
 const licenseIcons = computed(() =>
   buildLicenseIcons(
@@ -2575,6 +2581,26 @@ async function onOpenLocation(): Promise<void> {
     toast.error((error as Error)?.message || t('webui.detail.locationOpenFailed', {}, 'Could not open folder location'))
   } finally {
     locationBusy.value = false
+  }
+}
+
+async function onOpenSidecarLocation(): Promise<void> {
+  if (sidecarLocationBusy.value || !targetFilePath.value) return
+  sidecarLocationBusy.value = true
+  try {
+    const res = await openModelSidecarLocation(targetFilePath.value)
+    if (res.mode === 'clipboard' && res.path) {
+      await copyValue(
+        res.path,
+        t('modals.model.openSidecarLocation.copied', { path: res.path }, 'Path copied to clipboard: {{path}}'),
+      )
+    } else {
+      toast.success(t('modals.model.openSidecarLocation.success', {}, 'Metadata location opened successfully'))
+    }
+  } catch {
+    toast.error(t('modals.model.openSidecarLocation.failed', {}, 'Failed to open metadata location'))
+  } finally {
+    sidecarLocationBusy.value = false
   }
 }
 
@@ -4728,12 +4754,11 @@ onBeforeUnmount(() => {
                     <p v-if="inlineError" role="alert" class="mt-1 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   </div>
 
-                  <div class="lm-context-row">
+                  <div class="lm-context-row" :class="{ 'lm-context-row--three': !isCentralizedSidecar }">
                     <span class="lm-context-label">{{ t('modals.model.metadata.location', {}, 'Location') }}</span>
                     <button type="button" class="truncate text-left font-mono text-xs text-ink-soft transition-colors hover:text-accent" :title="detail.location" data-testid="detail-meta-location" @click="onOpenLocation">{{ compactLocationLabel }}</button>
-                    <button type="button" class="lm-field-edit-btn" :class="{ 'text-success': copiedKey === 'location' }" :aria-label="t('webui.detail.copyLocation', {}, 'Copy location')" :title="t('webui.detail.copyLocation', {}, 'Copy location')" data-testid="detail-copy-location" @click="copyInlineValue('location', detail.location, t('webui.detail.pathCopied', {}, 'File path copied to clipboard.'))">
-                      <Check v-if="copiedKey === 'location'" :size="13" :stroke-width="2.2" aria-hidden="true" />
-                      <Copy v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    <button v-if="isCentralizedSidecar" type="button" class="lm-field-edit-btn" :disabled="sidecarLocationBusy" :aria-label="t('modals.model.actions.openSidecarLocation', {}, 'Open metadata location')" :title="t('modals.model.actions.openSidecarLocation', {}, 'Open metadata location')" data-testid="detail-open-sidecar-location" @click="onOpenSidecarLocation">
+                      <FileText :size="13" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                     <button type="button" class="lm-field-edit-btn" :disabled="locationBusy" :aria-label="t('modals.model.actions.openFileLocation', {}, 'Open folder location')" :title="t('modals.model.actions.openFileLocation', {}, 'Open folder location')" data-testid="detail-open-location" @click="onOpenLocation">
                       <FolderOpen :size="13" :stroke-width="1.8" aria-hidden="true" />

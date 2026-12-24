@@ -60,7 +60,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(byTestId('card-menu-send-append')?.textContent).toContain('Send to Workflow (Append)')
     expect(byTestId('card-menu-send-replace')?.textContent).toContain('Send to Workflow (Replace)')
     expect(byTestId('card-menu-send-to-workflow')).toBeNull()
-    expect(byTestId('card-menu-copy-info')).not.toBeNull()
+    expect(byTestId('card-menu-copy-info')).toBeNull()
     expect(byTestId('card-menu-copy-path')).toBeNull()
     expect(menu.querySelectorAll('[role="separator"]').length).toBe(5)
   })
@@ -77,33 +77,25 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
   })
 
-  it('reflects favorite state and disables submenu hash copy when hash missing', async () => {
+  it('reflects favorite state and omits copy file info when hash is missing', async () => {
     const w = mountMenu({ favorite: true, model: { ...model, civitai: {}, sha256: undefined } })
     expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Remove from favorites')
     expect(byTestId('card-menu-open-source')).toBeNull()
-
-    byTestId('card-menu-copy-info')!.click()
-    await w.vm.$nextTick()
-    await w.vm.$nextTick()
-    const hash = byTestId<HTMLButtonElement>('card-menu-copy-hash')!
-    expect(hash).not.toBeNull()
-    expect(hash.hasAttribute('disabled')).toBe(false)
-    expect(hash.getAttribute('aria-disabled')).toBe('true')
-    hash.click()
-    await w.vm.$nextTick()
+    expect(byTestId('card-menu-copy-info')).toBeNull()
+    expect(byTestId('card-menu-copy-hash')).toBeNull()
     expect(w.emitted('select')).toBeUndefined()
   })
 
   it('emits select and close from a submenu child item', async () => {
     const w = mountMenu()
-    byTestId('card-menu-copy-info')!.click()
+    byTestId('card-menu-link-model')!.click()
     await w.vm.$nextTick()
     await w.vm.$nextTick()
-    const child = byTestId<HTMLButtonElement>('card-menu-copy-path')!
+    const child = byTestId<HTMLButtonElement>('card-menu-link-civitai')!
     expect(child).not.toBeNull()
     child.click()
     await w.vm.$nextTick()
-    expect(w.emitted('select')).toEqual([['copy-path']])
+    expect(w.emitted('select')).toEqual([['link-civitai']])
     expect(w.emitted('close')).toEqual([[]])
   })
 

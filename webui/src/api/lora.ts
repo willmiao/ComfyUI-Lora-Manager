@@ -413,6 +413,20 @@ export async function openModelFileLocation(
   return data
 }
 
+/** Reveal a model's `.metadata.json` sidecar (`/api/lm/models/open-sidecar-location`). */
+export async function openModelSidecarLocation(
+  filePath: string,
+  client: HttpClient = defaultHttp,
+): Promise<OpenFileLocationResponse> {
+  const data = await client.post<OpenFileLocationResponse>('/api/lm/models/open-sidecar-location', {
+    body: { file_path: filePath },
+  })
+  if (!data || data.success === false) {
+    throw new Error(data?.error || 'Failed to open sidecar location')
+  }
+  return data
+}
+
 export interface CalculateModelHashResponse {
   success?: boolean
   sha256?: string

@@ -26,7 +26,10 @@ describe('card context menu model', () => {
     ])
     expect(ids).toContain('replace-preview')
     expect(ids).toContain('set-rating')
-    expect(ids).toContain('copy-info')
+    expect(ids).not.toContain('copy-info')
+    expect(ids).not.toContain('copy-path')
+    expect(ids).not.toContain('copy-filename')
+    expect(ids).not.toContain('copy-hash')
     expect(ids).toContain('check-updates')
 
     const group2Ids = items.filter((item) => item.group === 2).map((item) => item.id)
@@ -37,19 +40,16 @@ describe('card context menu model', () => {
     expect(items.findIndex((i) => i.id === 'send-append') + 1).toBe(items.findIndex((i) => i.id === 'send-replace'))
     expect(items.find((i) => i.id === 'send-append')?.disabled).toBe(false)
 
-    const copyInfo = items.find((item) => item.id === 'copy-info')!
-    expect(copyInfo.children?.map((child) => child.id)).toEqual(['copy-path', 'copy-filename', 'copy-hash'])
-    expect(copyInfo.children?.find((child) => child.id === 'copy-hash')?.disabled).toBe(false)
+    expect(items.find((item) => item.id === 'move-model')).toBeDefined()
   })
 
-  it('adapts favorite label, hides source when absent, and disables hash copy', () => {
+  it('adapts favorite label and hides source when absent without offering copy file info', () => {
     const items = buildCardMenuItems(cardMenuContext({ ...model, civitai: {}, sha256: undefined }, false))
     expect(items.find((item) => item.id === 'toggle-favorite')!.fallback).toBe('Add to favorites')
     const link = items.find((item) => item.id === 'link-model')!
     expect(link.children?.some((child) => child.id === 'open-source')).toBe(false)
     expect(items.some((item) => item.id === 'open-example-images')).toBe(false)
-    const hashChild = items.find((item) => item.id === 'copy-info')!.children!.find((child) => child.id === 'copy-hash')!
-    expect(hashChild.disabled).toBe(true)
+    expect(items.some((item) => item.id === 'copy-info')).toBe(false)
   })
 
   it('disables flat Send Append/Replace in standalone mode with reason', () => {
@@ -153,9 +153,6 @@ describe('card context menu model', () => {
       fallback: 'Check Updates',
     })
 
-    // Copy file info leaves stay on their webui.menu.* keys (no exact translated equivalents).
-    expect(flat.get('copy-path')?.labelKey).toBe('webui.menu.copyFilePath')
-    expect(flat.get('copy-filename')?.labelKey).toBe('webui.menu.copyFileName')
-    expect(flat.get('copy-hash')?.labelKey).toBe('webui.menu.copySha256')
+    expect(flat.has('copy-info')).toBe(false)
   })
 })

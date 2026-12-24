@@ -488,17 +488,6 @@ function onCardMenuSelect(id: CardMenuActionId): void {
     case 'open-source':
       onOpenSource(model)
       break
-    case 'copy-path':
-      void copyWithToast(model.file_path, t('webui.detail.pathCopied', {}, 'File path copied to clipboard.'))
-      break
-    case 'copy-filename':
-      void copyWithToast(model.file_name, t('webui.detail.fileNameCopied', {}, 'File name copied to clipboard.'))
-      break
-    case 'copy-hash':
-      if (model.sha256) {
-        void copyWithToast(model.sha256, t('webui.detail.hashCopied', {}, 'SHA256 hash copied to clipboard.'))
-      }
-      break
     case 'move-model':
       openMoveDialog([model.file_path])
       break

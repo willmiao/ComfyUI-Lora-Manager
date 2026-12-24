@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   deleteExampleImage: vi.fn(),
   importExampleImages: vi.fn(),
   openModelFileLocation: vi.fn().mockResolvedValue({ success: true }),
+  openModelSidecarLocation: vi.fn().mockResolvedValue({ success: true }),
   calculateModelHash: vi.fn().mockResolvedValue({ success: true, sha256: 'c660c4c5530123456789abcdef8024f9', hash_status: 'completed' }),
   fetchBaseModels: vi.fn().mockResolvedValue([]),
   saveModelMetadata: vi.fn().mockResolvedValue({ success: true }),
@@ -188,6 +189,8 @@ beforeEach(() => {
   api.deleteModelByPath.mockResolvedValue({ success: true, batch_id: 'batch-1' })
   api.undoDeleteBatch.mockReset()
   api.undoDeleteBatch.mockResolvedValue({ success: true })
+  api.openModelSidecarLocation.mockReset()
+  api.openModelSidecarLocation.mockResolvedValue({ success: true })
   clipboard.copyText.mockReset()
   clipboard.copyText.mockResolvedValue(undefined)
   delete (window as unknown as { __detailXss?: boolean }).__detailXss
@@ -496,7 +499,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(del.parentElement?.classList.contains('ml-auto')).toBe(true)
   })
 
-  it('copies trigger words, location, SHA256 and each ID directly from their field rows', async () => {
+  it('copies trigger words, SHA256 and each ID directly from their field rows without a Copy location button', async () => {
     const { toast } = await mountReady()
     await click(qa('detail-trigger-word')[0])
     // Single-click copy waits 220ms so double-click can cancel it.
@@ -505,8 +508,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style')
     expect(qExists('detail-copy-all-trigger-words')).toBe(false)
 
-    await click(q('detail-copy-location'))
-    expect(clipboard.copyText).toHaveBeenLastCalledWith('/models/loras/Flux.1 D/style/')
+    expect(qExists('detail-copy-location')).toBe(false)
     await click(q('detail-copy-hash'))
     expect(clipboard.copyText).toHaveBeenLastCalledWith('c660c4c5530123456789abcdef8024f9')
     await click(q('detail-copy-model-id'))
@@ -517,6 +519,57 @@ describe('ModelDetailSheet — actions and emits', () => {
     clipboard.copyText.mockRejectedValueOnce(new Error('denied'))
     await click(q('detail-copy-hash'))
     expect(toast.items.at(-1)).toMatchObject({ kind: 'error' })
+  })
+
+  it('shows Open metadata location only in centralized sidecar mode with stable row columns', async () => {
+    const { wrapper } = await mountReady(
+      {},
+      { settings: { ...makeSettings(), sidecar_storage_mode: 'centralized' } },
+    )
+    expect(qExists('detail-copy-location')).toBe(false)
+    const sidecarBtn = q('detail-open-sidecar-location')
+    expect(sidecarBtn.getAttribute('title')).toBe('Open metadata location')
+    expect(sidecarBtn.getAttribute('aria-label')).toBe('Open metadata location')
+    const row = sidecarBtn.parentElement!
+    expect(row.classList.contains('lm-context-row--three')).toBe(false)
+    expect(row.children).toHaveLength(4)
+    expect(row.lastElementChild).toBe(q('detail-open-location'))
+    wrapper.unmount()
+    document.body.innerHTML = ''
+
+    await mountReady({}, { settings: { ...makeSettings(), sidecar_storage_mode: 'alongside' } })
+    expect(qExists('detail-open-sidecar-location')).toBe(false)
+    const locationRow = q('detail-meta-location').parentElement!
+    expect(locationRow.classList.contains('lm-context-row--three')).toBe(true)
+    expect(locationRow.children).toHaveLength(3)
+  })
+
+  it('opens sidecar location for the full model file path with clipboard fallback and error toast', async () => {
+    const { toast } = await mountReady(
+      {},
+      { settings: { ...makeSettings(), sidecar_storage_mode: 'centralized' } },
+    )
+    await click(q('detail-open-sidecar-location'))
+    expect(api.openModelSidecarLocation).toHaveBeenCalledTimes(1)
+    expect(api.openModelSidecarLocation).toHaveBeenCalledWith(DETAIL_PATH)
+    expect(toastMessages(toast)).toContain('Metadata location opened successfully')
+
+    api.openModelSidecarLocation.mockResolvedValueOnce({
+      success: true,
+      mode: 'clipboard',
+      path: '/sidecars/loras-abcd1234/Flux.1 D/model.metadata.json',
+    })
+    await click(q('detail-open-sidecar-location'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith(
+      '/sidecars/loras-abcd1234/Flux.1 D/model.metadata.json',
+    )
+    expect(toastMessages(toast)).toContain(
+      'Path copied to clipboard: /sidecars/loras-abcd1234/Flux.1 D/model.metadata.json',
+    )
+
+    api.openModelSidecarLocation.mockRejectedValueOnce(new Error('Sidecar does not exist yet'))
+    await click(q('detail-open-sidecar-location'))
+    expect(toast.items.at(-1)).toMatchObject({ kind: 'error', message: 'Failed to open metadata location' })
   })
 
   it('edits Model name and Version name in place with field-only payloads and Escape isolation', async () => {

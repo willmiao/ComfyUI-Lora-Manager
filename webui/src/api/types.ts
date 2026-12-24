@@ -92,6 +92,7 @@ export interface AppSettings {
   model_card_footer_action?: string
   show_only_sfw?: boolean
   standalone_mode?: boolean
+  sidecar_storage_mode?: 'alongside' | 'centralized' | string
   example_images_path?: string
   example_images_open_uri_template?: string
   [key: string]: unknown

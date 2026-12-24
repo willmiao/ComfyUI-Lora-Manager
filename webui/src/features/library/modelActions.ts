@@ -22,9 +22,6 @@ export type CardMenuActionId =
   | 'exclude'
   | 'restore'
   | 'delete'
-  | 'copy-path'
-  | 'copy-filename'
-  | 'copy-hash'
 
 export type CardMenuIcon =
   | 'copy'
@@ -205,26 +202,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       fallback: 'Move to Folder',
       icon: 'folder',
     }),
-    {
-      id: 'copy-info',
-      group: 4,
-      labelKey: 'webui.menu.copyFileInfo',
-      fallback: 'Copy file info',
-      icon: 'copy',
-      testid: 'card-menu-copy-info',
-      children: [
-        leaf({ id: 'copy-path', group: 0, labelKey: 'webui.menu.copyFilePath', fallback: 'Copy file path', icon: 'path' }),
-        leaf({ id: 'copy-filename', group: 0, labelKey: 'webui.menu.copyFileName', fallback: 'Copy file name', icon: 'file' }),
-        leaf({
-          id: 'copy-hash',
-          group: 0,
-          labelKey: 'webui.menu.copySha256',
-          fallback: 'Copy SHA256',
-          icon: 'hash',
-          disabled: !ctx.hasHash,
-        }),
-      ],
-    },
   ]
 
   // Insert Open Examples Folder + Download Example Images ahead of Replace Preview in group 2 when hash exists.
