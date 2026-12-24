@@ -3699,6 +3699,7 @@
       "vlmDisabledHint": "Sorting is fixed to version order while viewing local versions"
     },
     "library": {
+      "newFolderIn": "New in: {parent}",
       "title": "LoRA Library",
       "models": "MODELS",
       "results": "RESULTS",

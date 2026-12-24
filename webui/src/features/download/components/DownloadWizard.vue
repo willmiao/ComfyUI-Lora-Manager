@@ -962,6 +962,7 @@ async function onCreateWizardFolder(): Promise<void> {
     destination.subfolder = targetRel
     destination.useDefaultPath = false
     newFolderName.value = ''
+    newFolderOpen.value = false
     toast.success(t('webui.folder.created', {}, 'Folder created'))
     folderTree.value = await fetchUnifiedFolderNodes()
     folderTreeExpanded.value = new Set(collectFolderPaths(folderTree.value))
@@ -1436,7 +1437,7 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Step 4: Destination -->
-          <div v-else-if="step === 'destination'" class="space-y-4">
+          <div v-else-if="step === 'destination'" class="space-y-3">
             <!-- Chosen-item summary strip -->
             <div
               v-if="activeSelectedItems.length"
@@ -1468,82 +1469,79 @@ onBeforeUnmount(() => {
               >{{ t('common.actions.change', {}, 'Change') }}</button>
             </div>
 
-            <!-- Default path switch -->
-            <div class="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3">
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel', {}, 'Use default download path') }}</p>
-                <p v-if="defaultPathSubLabel" class="mt-0.5 break-all font-mono text-[11px] text-muted">{{ defaultPathSubLabel }}</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                data-testid="dl-use-default"
-                :aria-checked="destination.useDefaultPath"
-                :aria-label="t('webui.download.wizard.defaultPathLabel', {}, 'Use default download path')"
-                :class="[
-                  'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
-                  destination.useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
-                ]"
-                @click="destination.useDefaultPath = !destination.useDefaultPath"
-              >
-                <span
-                  :class="[
-                    'absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform',
-                    destination.useDefaultPath ? 'translate-x-[13px]' : 'translate-x-0',
-                  ]"
-                />
-              </button>
-            </div>
-
-            <div class="space-y-1.5">
-              <label class="block text-xs font-medium text-ink-soft" for="dl-root-select">
-                {{ t('webui.download.wizard.rootLabel', {}, 'Model root folder') }}
-              </label>
-              <select
-                id="dl-root-select"
-                v-model="destination.rootPath"
-                @change="rootTouched = true"
-                data-testid="dl-root-select"
-                :disabled="destination.useDefaultPath"
-                class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink disabled:opacity-60"
-              >
-                <option v-if="!availableRoots.length" value="" disabled>
-                  {{ t('webui.download.wizard.noRoots', {}, 'No model roots configured') }}
-                </option>
-                <option v-for="r in availableRoots" :key="r" :value="r">{{ r }}</option>
-              </select>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <label class="block text-xs font-medium text-ink-soft" for="dl-subfolder-input">
-                  {{ t('webui.download.wizard.subfolderLabel', {}, 'Subfolder') }}
-                </label>
+            <!-- Root folder group: default-path switch + model root select -->
+            <div class="overflow-hidden rounded-xl border border-line bg-surface">
+              <div class="flex items-center justify-between gap-3 px-3 py-2.5">
+                <div class="min-w-0">
+                  <p class="lm-t-sm font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel', {}, 'Use default download path') }}</p>
+                  <p v-if="defaultPathSubLabel" class="mt-0.5 break-all font-mono text-[11px] text-muted">{{ defaultPathSubLabel }}</p>
+                </div>
                 <button
                   type="button"
-                  class="text-xs font-medium text-accent hover:underline"
+                  role="switch"
+                  data-testid="dl-use-default"
+                  :aria-checked="destination.useDefaultPath"
+                  :aria-label="t('webui.download.wizard.defaultPathLabel', {}, 'Use default download path')"
+                  :class="[
+                    'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
+                    destination.useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
+                  ]"
+                  @click="destination.useDefaultPath = !destination.useDefaultPath"
+                >
+                  <span
+                    :class="[
+                      'absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform',
+                      destination.useDefaultPath ? 'translate-x-[13px]' : 'translate-x-0',
+                    ]"
+                  />
+                </button>
+              </div>
+              <div class="border-t border-line px-3 py-2.5">
+                <label class="mb-1.5 block lm-t-xs font-medium text-ink-soft" for="dl-root-select">
+                  {{ t('webui.download.wizard.rootLabel', {}, 'Model root folder') }}
+                </label>
+                <select
+                  id="dl-root-select"
+                  v-model="destination.rootPath"
+                  @change="rootTouched = true"
+                  data-testid="dl-root-select"
+                  :disabled="destination.useDefaultPath"
+                  class="h-[34px] w-full rounded-lg border border-line bg-surface px-2.5 lm-t-sm text-ink disabled:opacity-60"
+                >
+                  <option v-if="!availableRoots.length" value="" disabled>
+                    {{ t('webui.download.wizard.noRoots', {}, 'No model roots configured') }}
+                  </option>
+                  <option v-for="r in availableRoots" :key="r" :value="r">{{ r }}</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Unified subfolder input + New folder + tree browser in one control -->
+            <div class="overflow-hidden rounded-xl border border-line bg-surface" data-testid="dl-folder-browser">
+              <div class="flex items-center gap-2 border-b border-line px-2.5 py-2">
+                <label class="shrink-0 lm-t-xs font-medium text-ink-soft" for="dl-subfolder-input">
+                  {{ t('webui.download.wizard.subfolderLabel', {}, 'Subfolder') }}
+                </label>
+                <input
+                  id="dl-subfolder-input"
+                  v-model="destination.subfolder"
+                  data-testid="dl-subfolder-input"
+                  :disabled="destination.useDefaultPath"
+                  :placeholder="t('webui.download.wizard.subfolderPlaceholder', {}, 'Optional relative subfolder e.g. Flux.1 D/style')"
+                  class="h-7 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 font-mono lm-t-label text-ink placeholder:font-sans focus:border-accent-border focus:outline-none disabled:opacity-60"
+                  @blur="onSubfolderInputCommit"
+                  @keydown.enter.prevent="onSubfolderInputCommit"
+                />
+                <button
+                  type="button"
+                  class="h-7 shrink-0 rounded-md border border-line-strong px-2 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft"
                   data-testid="dl-new-folder-toggle"
                   @click="toggleWizardNewFolder"
                 >{{ t('webui.download.wizard.newFolderAction', {}, '+ New folder') }}</button>
               </div>
-              <input
-                id="dl-subfolder-input"
-                v-model="destination.subfolder"
-                data-testid="dl-subfolder-input"
-                :disabled="destination.useDefaultPath"
-                :placeholder="t('webui.download.wizard.subfolderPlaceholder', {}, 'Optional relative subfolder e.g. Flux.1 D/style')"
-                class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink disabled:opacity-60"
-                @blur="onSubfolderInputCommit"
-                @keydown.enter.prevent="onSubfolderInputCommit"
-              />
-              <p v-if="createFolderError" class="text-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
-            </div>
-
-            <!-- Shared collapsible folder tree browser with inline New folder row -->
-            <div class="space-y-2" data-testid="dl-folder-browser">
-              <span class="block text-xs text-ink-soft">{{ t('webui.download.wizard.pickFromTree', {}, 'Browse existing folders') }}</span>
               <FolderTree
                 ref="dlFolderTreeRef"
+                bare
                 v-model:expanded="folderTreeExpanded"
                 :nodes="folderTree"
                 :selected-path="subfolderClean"
@@ -1563,25 +1561,25 @@ onBeforeUnmount(() => {
                 @submit-new-row="onCreateWizardFolder"
                 @cancel-new-row="closeWizardNewFolder"
               />
+              <p v-if="createFolderError" class="m-0 border-t border-line px-3 py-2 lm-t-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
             </div>
 
-            <div v-if="routing" class="space-y-2 rounded-xl border border-line bg-hover/40 p-3 text-xs">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-ink-soft">{{ t('webui.download.wizard.routingKind', {}, 'Routing root kind:') }}</span>
-                <code data-testid="dl-routing-kind" class="font-semibold text-ink-strong">{{ routing.root_kind }}</code>
-                <span v-if="matchedRuleLabel" class="lm-badge lm-badge-current" data-testid="dl-matched-rule">{{ t('webui.download.wizard.matchedRuleLabel', {}, 'Matched rule') }}: {{ matchedRuleLabel }}</span>
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
+                <div class="flex items-center gap-2">
+                  <span>{{ t('webui.download.wizard.targetPreviewLabel', {}, 'Target preview') }}</span>
+                  <span v-if="destinationLoading" class="text-accent">{{ t('webui.download.wizard.resolvingRouting', {}, 'Checking route…') }}</span>
+                </div>
+                <div v-if="routing" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="text-muted">{{ t('webui.download.wizard.routingKind', {}, 'Routing root kind:') }}</span>
+                  <code data-testid="dl-routing-kind" class="font-mono font-semibold text-ink-strong">{{ routing.root_kind }}</code>
+                  <span v-if="matchedRuleLabel" class="lm-badge lm-badge-current" data-testid="dl-matched-rule">{{ t('webui.download.wizard.matchedRuleLabel', {}, 'Matched rule') }}: {{ matchedRuleLabel }}</span>
+                </div>
               </div>
-              <div v-if="routing.is_diffusion_model || routing.root_kind === 'unet'" data-testid="dl-routing-lock" class="text-accent">
+              <p v-if="routing && (routing.is_diffusion_model || routing.root_kind === 'unet')" data-testid="dl-routing-lock" class="m-0 lm-t-xs text-accent">
                 {{ t('webui.download.wizard.routingLock', {}, 'Diffusion model files are routed to diffusion model roots under default rules') }}
-              </div>
-              <p v-if="routing.disabled" class="text-amber">{{ friendlyRoutingReason(routing.reason) }}</p>
-            </div>
-
-            <div class="space-y-1">
-              <div class="flex items-center gap-2 text-xs text-ink-soft">
-                <span>{{ t('webui.download.wizard.targetPreviewLabel', {}, 'Target preview') }}</span>
-                <span v-if="destinationLoading" class="text-accent">{{ t('webui.download.wizard.resolvingRouting', {}, 'Checking route…') }}</span>
-              </div>
+              </p>
+              <p v-if="routing && routing.disabled" class="m-0 lm-t-xs text-amber">{{ friendlyRoutingReason(routing.reason) }}</p>
               <div data-testid="dl-target-preview" class="rounded-lg border border-line bg-surface px-3 py-2">
                 <ul v-if="finalJobs.length" class="space-y-1.5">
                   <li v-for="j in finalJobs" :key="j.key" data-testid="dl-target-path-item" class="min-w-0">

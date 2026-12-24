@@ -3699,6 +3699,7 @@
             "vlmDisabledHint": "[TODO: Translate] Sorting is fixed to version order while viewing local versions"
         },
         "library": {
+            "newFolderIn": "[TODO: Translate] New in: {parent}",
             "title": "[TODO: Translate] LoRA Library",
             "models": "[TODO: Translate] MODELS",
             "results": "[TODO: Translate] RESULTS",

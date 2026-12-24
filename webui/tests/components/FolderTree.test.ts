@@ -98,4 +98,31 @@ describe('FolderTree shared presentational tree', () => {
     window.removeEventListener('keydown', onWin)
     wrapper.unmount()
   })
+
+  it('places inline new row immediately after parent with icon column aligned to child folders and explicit parent hint', () => {
+    const wrapper = mount(FolderTree, {
+      props: {
+        nodes: TREE,
+        expanded: new Set(['anime']),
+        selectedPath: 'anime',
+        rootLabel: 'Root folder',
+        newRowOpen: true,
+        newRowParent: 'anime',
+        newRowValue: '',
+      },
+      attachTo: document.body,
+    })
+    const newRow = wrapper.get('[data-testid="folder-tree-new-row"]').element as HTMLElement
+    // Child folder icon column = wrapper (depth*16+4) + spacer/gap (24px) + button px-2 (8px) = depth*16 + 36px.
+    expect(newRow.style.paddingLeft).toBe('52px')
+    expect(wrapper.get('[data-testid="folder-tree-new-hint"]').text()).toBe('New in: anime')
+
+    const container = wrapper.get('[data-testid="shared-folder-tree"]').element
+    const childBlocks = Array.from(container.children).map((el) => el.getAttribute('data-testid') || el.tagName)
+    const newIdx = childBlocks.indexOf('folder-tree-new-row')
+    // The block right before new row is the parent node row wrapping [data-path="anime"].
+    const prevEl = container.children[newIdx - 1]!
+    expect(prevEl.querySelector('[data-testid="folder-tree-node"]')?.getAttribute('data-path')).toBe('anime')
+    wrapper.unmount()
+  })
 })
