@@ -529,3 +529,44 @@ describe('resolveImageSendTargetKeys markerIgnored', () => {
     expect(goodMarked).toEqual({ keys: ['goodMarked'] })
   })
 })
+
+describe('update-node-widget and send-image results[] aggregation', () => {
+  function fakeClient(body: unknown) {
+    return { post: vi.fn().mockResolvedValue(body) } as unknown as Parameters<typeof injectPromptTextToNodes>[3]
+  }
+
+  it('resolves cleanly when every per-node result succeeds', async () => {
+    const client = fakeClient({ success: true, results: [{ node_id: 1, success: true }, { node_id: 2, success: true }] })
+    const out = await injectPromptTextToNodes('hello', [{ node_id: 1, graph_id: null }, { node_id: 2, graph_id: null }], 'replace', client)
+    expect(out.partialFailure).toBeUndefined()
+    expect(out.succeededCount).toBe(2)
+    expect(out.failedCount).toBe(0)
+  })
+
+  it('flags partialFailure with counts when only some per-node results fail', async () => {
+    const client = fakeClient({
+      success: true,
+      results: [
+        { node_id: 1, success: true },
+        { node_id: 2, success: false, error: 'node missing' },
+      ],
+    })
+    const out = await sendWidgetValueToNodes('steps', 20, [{ node_id: 1, graph_id: null }, { node_id: 2, graph_id: null }], client)
+    expect(out.partialFailure).toBe(true)
+    expect(out.succeededCount).toBe(1)
+    expect(out.failedCount).toBe(1)
+    expect(out.firstError).toBe('node missing')
+  })
+
+  it('throws even with top-level success true when every per-node result failed', async () => {
+    const client = fakeClient({ success: true, results: [{ node_id: 9, success: false, error: 'socket closed' }] })
+    await expect(injectPromptTextToNodes('hi', [{ node_id: 9, graph_id: null }], 'replace', client)).rejects.toThrow('socket closed')
+  })
+
+  it('aggregates partial results for send-image-to-workflow too', async () => {
+    const client = fakeClient({ success: true, results: [{ node_id: 1, success: true }, { node_id: 3, success: false, error: 'load image rejected' }] })
+    const out = await sendImageToWorkflow('https://example.com/a.png', [{ node_id: 1, graph_id: null }, { node_id: 3, graph_id: null }], client)
+    expect(out.partialFailure).toBe(true)
+    expect(out.failedCount).toBe(1)
+  })
+})

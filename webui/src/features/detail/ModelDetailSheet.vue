@@ -85,6 +85,8 @@ import { overviewCapabilityFlags, type DetailResourceKind } from './overviewCapa
 import {
   buildUsageTipsFromDraft,
   compactLocation,
+  inlineFieldForEditSection,
+  type InlineEditField,
   usageDraftFromTips,
   validateTriggerWords,
   type UsageDraftValues,
@@ -105,7 +107,6 @@ import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
-import EditMetadataModal from './components/EditMetadataModal.vue'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
 import RichVersionsPanel from './components/RichVersionsPanel.vue'
 import type { UpdateVersionItem } from '@/api/lora'
@@ -796,7 +797,6 @@ const childOverlayOpen = computed(
     exampleMenu.open ||
     Boolean(deleteTarget.value) ||
     lightboxOpen.value ||
-    editDrawerOpen.value ||
     imageSendSelector.open ||
     workflowTextParamSelector.open ||
     modelSendSelector.open ||
@@ -1688,19 +1688,6 @@ function onToggleFavorite(): void {
 /* ---------------------------------------------------------------------------
  * S4: Native Edit Metadata drawer, rename, link dialogs and Lightbox image send
  * ------------------------------------------------------------------------- */
-const editDrawerOpen = ref(false)
-const editModalSection = ref('')
-
-function openEditMetadataDrawer(section: unknown = ''): void {
-  if (!targetFilePath.value) return
-  editModalSection.value = typeof section === 'string' ? section : ''
-  editDrawerOpen.value = true
-}
-
-function onEditModalPathChanged(newFilePath: string): void {
-  if (newFilePath) emit('path-changed', newFilePath)
-}
-
 function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 'files' | 'destination' = 'review'): void {
   const modelId = detail.value?.modelId
   if (!modelId) return
@@ -1737,7 +1724,7 @@ async function onRichVersionDeleted(filePath: string, replacementFilePath?: stri
 }
 
 /* Field-scoped inline editing on Overview (one field open at a time). */
-type InlineField = 'model' | 'version' | 'file' | 'base' | 'tags' | 'triggers' | 'usage' | 'notes' | 'modelDescription'
+type InlineField = InlineEditField
 
 const activeInlineField = ref<InlineField | null>(null)
 const inlineDraft = ref('')
@@ -2957,6 +2944,77 @@ async function onModelNodeExclude(comfyClass: string): Promise<void> {
 
 /* Lightbox Send image (image-capable workflow nodes; marked precedence). */
 const imageSendBusy = ref(false)
+const stageDragActive = ref(false)
+const previewUploadBusy = ref(false)
+
+function isExternalFileDrag(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types || []).includes('Files')
+}
+
+function onStageDragOverFiles(event: DragEvent): void {
+  if (!isExternalFileDrag(event)) return
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  stageDragActive.value = true
+}
+
+function onStageDragLeaveFiles(event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  stageDragActive.value = false
+}
+
+async function onStageDropFile(event: DragEvent): Promise<void> {
+  if (!isExternalFileDrag(event)) return
+  stageDragActive.value = false
+  const file = event.dataTransfer?.files?.[0]
+  if (!file) return
+  if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) {
+    toast.warning(t('webui.detail.previewDropInvalid', {}, 'Please drop an image file (PNG, JPEG, WebP or GIF).'))
+    return
+  }
+  await uploadLocalPreviewFile(file)
+}
+
+async function uploadLocalPreviewFile(file: File): Promise<void> {
+  if (previewUploadBusy.value) return
+  const modelPath = targetFilePath.value
+  if (!modelPath) return
+  previewUploadBusy.value = true
+  const rating = detail.value?.previewNsfwLevel ?? 1
+  try {
+    const result = await replacePreview(modelPath, file, rating, file.name || 'preview.png', undefined)
+    const previewUrl = result.preview_url || ''
+    const previewLevel = result.preview_nsfw_level ?? rating
+    const source: PreviewSource = result.preview_source || { type: 'upload' }
+    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', modelPath], (old) =>
+      old?.metadata
+        ? {
+            ...old,
+            metadata: {
+              ...old.metadata,
+              preview_url: previewUrl,
+              preview_nsfw_level: previewLevel,
+              preview_source: source,
+            },
+          }
+        : old,
+    )
+    // Uploaded local file is an independent cover (`type: 'upload'`), never an example copy.
+    previewSourceOverrideKey.value = null
+    previewFailed.value = false
+    stageMediaFailed.value = false
+    heroRevealed.value = false
+    selectedKey.value = 'preview'
+    toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  } catch (error) {
+    const message = (error as Error)?.message || String(error)
+    toast.error(t('webui.detail.setPreviewFailed', { message }, `Failed to set preview: ${message}`))
+  } finally {
+    previewUploadBusy.value = false
+  }
+}
 const imageSendSelector = reactive({
   open: false,
   x: 0,
@@ -3017,8 +3075,14 @@ function imageSourceForKey(key: string): ImageSourceInput | null {
 async function performImageSend(source: ImageSourceInput, nodeIds: NodeReference[]): Promise<boolean> {
   imageSendBusy.value = true
   try {
-    await sendImageToWorkflow(source, nodeIds)
-    toast.success(t('uiHelpers.workflow.imageSent', {}, 'Image sent to workflow'))
+    const result = await sendImageToWorkflow(source, nodeIds)
+    if (result.partialFailure) {
+      toast.warning(
+        t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }, `Partially sent (${result.succeededCount ?? 0} ok, ${result.failedCount ?? 0} failed)`),
+      )
+    } else {
+      toast.success(t('uiHelpers.workflow.imageSent', {}, 'Image sent to workflow'))
+    }
     return true
   } catch (error) {
     toast.error((error as Error)?.message || t('uiHelpers.workflow.imageSendFailed', { message: '' }, 'Failed to send image to workflow'))
@@ -3196,8 +3260,14 @@ async function performPromptInject(text: string, keys: string[]): Promise<void> 
   if (!refs.length || !text) return
   promptSendBusy.value = true
   try {
-    await injectPromptTextToNodes(text, refs, 'replace')
-    toast.success(t('uiHelpers.workflow.promptSent', {}, 'Prompt sent to workflow'))
+    const result = await injectPromptTextToNodes(text, refs, 'replace')
+    if (result.partialFailure) {
+      toast.warning(
+        t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }, `Partially sent (${result.succeededCount ?? 0} ok, ${result.failedCount ?? 0} failed)`),
+      )
+    } else {
+      toast.success(t('uiHelpers.workflow.promptSent', {}, 'Prompt sent to workflow'))
+    }
   } catch (error) {
     toast.error((error as Error)?.message || t('uiHelpers.workflow.promptFailed', {}, 'Failed to send prompt'))
   } finally {
@@ -3356,7 +3426,7 @@ async function onWorkflowTextParamExclude(comfyClass: string): Promise<void> {
 watch(
   () => props.filePath,
   () => {
-    editDrawerOpen.value = false
+    stageDragActive.value = false
     imageSendSelector.open = false
     workflowTextParamSelector.open = false
     modelSendSelector.open = false
@@ -3684,15 +3754,36 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  [() => props.open, () => props.filePath, () => detail.value, () => ui.pendingEditPath],
+  [() => props.open, () => props.filePath, () => detail.value, () => ui.pendingEditPath, () => ui.pendingEditSection],
   ([isOpen]) => {
     if (isOpen && detail.value && ui.pendingEditPath && props.filePath === ui.pendingEditPath) {
       ui.pendingEditPath = ''
-      openEditMetadataDrawer()
+      const requestedSection = ui.pendingEditSection
+      ui.pendingEditSection = ''
+      openInlineFieldFromBridge(inlineFieldForEditSection(requestedSection))
     }
   },
   { immediate: true },
 )
+
+/**
+ * External "Edit metadata" deep-links (`ui.pendingEditPath` / `pendingEditSection`)
+ * land directly on the matching Overview inline editor — never on the full modal.
+ */
+function openInlineFieldFromBridge(field: InlineField): void {
+  activeTab.value = 'overview'
+  const resolved: InlineField =
+    field === 'usage' && !capabilities.value.usageTips
+      ? 'tags'
+      : field === 'modelDescription' && !showModelDescription.value
+        ? 'tags'
+        : field
+  startInlineEdit(resolved, null)
+  void nextTick(() => {
+    const input = inspectorEl.value?.querySelector<HTMLElement>('[data-inline-input="true"]')
+    input?.focus({ preventScroll: true })
+  })
+}
 </script>
 
 <template>
@@ -3773,7 +3864,22 @@ watch(
                 class="lm-detail-hero relative mt-4 h-[260px] min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-none lg:min-h-[200px] lg:flex-1"
                 data-testid="detail-hero"
                 :data-active-key="activeShowcaseKey"
+                @dragenter.prevent="onStageDragOverFiles"
+                @dragover.prevent="onStageDragOverFiles"
+                @dragleave.prevent="onStageDragLeaveFiles"
+                @drop.prevent="onStageDropFile"
               >
+                <div
+                  v-if="stageDragActive || previewUploadBusy"
+                  class="lm-stage-drop-overlay"
+                  :class="{ 'is-busy': previewUploadBusy }"
+                  data-testid="detail-stage-drop-overlay"
+                  aria-hidden="true"
+                >
+                  <LoaderCircle v-if="previewUploadBusy" :size="22" class="animate-spin text-accent" />
+                  <Images v-else :size="24" class="text-accent" :stroke-width="1.8" />
+                  <span class="text-xs font-semibold text-ink">{{ previewUploadBusy ? t('webui.detail.settingPreview', {}, 'Setting…') : t('webui.detail.dropToSetPreview', {}, 'Drop image to set as cover') }}</span>
+                </div>
                 <div v-if="stageBackdropSrc" class="lm-stage-backdrop" aria-hidden="true">
                   <img :src="stageBackdropSrc" alt="" class="lm-stage-backdrop-img" loading="eager" draggable="false" />
                 </div>
@@ -5615,15 +5721,6 @@ watch(
               </div>
             </div>
           </div>
-          <EditMetadataModal
-            v-if="open && targetFilePath"
-            :open="editDrawerOpen"
-            :file-path="targetFilePath"
-            :initial-model="initialModel || null"
-            :initial-section="editModalSection"
-            @close="editDrawerOpen = false"
-            @path-changed="onEditModalPathChanged"
-          />
         </section>
       </DialogContent>
     </DialogPortal>
@@ -6391,6 +6488,21 @@ video.lm-detail-media {
   border: 1.5px dashed var(--lm-accent);
   border-radius: 8px;
   background: var(--lm-accent-soft);
+  pointer-events: none;
+}
+.lm-stage-drop-overlay {
+  position: absolute;
+  inset: 8px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--lm-accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--lm-ground) 78%, transparent);
+  backdrop-filter: blur(2px);
   pointer-events: none;
 }
 .lm-trig-drag-ghost {

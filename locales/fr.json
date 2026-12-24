@@ -4176,7 +4176,10 @@
             "noSendableGenParams": "[TODO: Translate] No sendable generation parameters found.",
             "genParamsSent": "[TODO: Translate] Generation parameters sent to workflow",
             "genParamsPartial": "[TODO: Translate] Partially updated ({sent} ok, {failed} failed)",
-            "genParamsSendFailed": "[TODO: Translate] Failed to update generation parameters"
+            "genParamsSendFailed": "[TODO: Translate] Failed to update generation parameters",
+            "workflowPartialSend": "[TODO: Translate] Partially sent ({sent} ok, {failed} failed)",
+            "dropToSetPreview": "[TODO: Translate] Drop image to set as cover",
+            "previewDropInvalid": "[TODO: Translate] Please drop an image file (PNG, JPEG, WebP or GIF)."
         },
         "common": {
             "cancel": "[TODO: Translate] Cancel",

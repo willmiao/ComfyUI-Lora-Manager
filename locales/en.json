@@ -4176,7 +4176,10 @@
       "noSendableGenParams": "No sendable generation parameters found.",
       "genParamsSent": "Generation parameters sent to workflow",
       "genParamsPartial": "Partially updated ({sent} ok, {failed} failed)",
-      "genParamsSendFailed": "Failed to update generation parameters"
+      "genParamsSendFailed": "Failed to update generation parameters",
+      "workflowPartialSend": "Partially sent ({sent} ok, {failed} failed)",
+      "dropToSetPreview": "Drop image to set as cover",
+      "previewDropInvalid": "Please drop an image file (PNG, JPEG, WebP or GIF)."
     },
     "common": {
       "cancel": "Cancel",

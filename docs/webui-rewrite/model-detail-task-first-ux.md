@@ -140,3 +140,24 @@ available from the card context menu).
     Overview meta values / Usage / tag & trigger chips 12.5px, section headings
     13.5px, inline inputs 13px. Context slot height 216 → 256px (measured 0px
     internal overflow and 0px inspector page overflow at 1440×900).
+- Batch 3 closure (deep-link inline routing, per-node result aggregation, Stage cover drop,
+  keyboard and narrow-screen browser sweep):
+  - Removed `EditMetadataModal` mount and `editDrawerOpen` state from Detail. External
+    `ui.pendingEditPath` + optional `ui.pendingEditSection` deep-links now switch to the
+    Overview tab and open/focus the matching inline editor (`inlineFieldForEditSection`).
+  - `/api/lm/update-node-widget` and `/api/lm/send-image-to-workflow` return top-level
+    `success: true` with per-node outcomes in `results[]`. `workflow.ts` now aggregates
+    `results[]`: throws when all targets failed (even with top-level `success: true`),
+    and returns `{ partialFailure: true, succeededCount, failedCount }` for partial
+    outcomes, which Detail surfaces as a `workflowPartialSend` warning toast instead
+    of a false success toast. Per-widget Gen Params sends count failed calls accurately.
+  - Dragging an image file onto Stage shows a dashed cover drop overlay and uploads it
+    through `replacePreview` (`preview_source: { type: 'upload' }` -> independent
+    `Local preview`, never re-guessed as Example 1); non-image drops show a warning
+    toast without calling the API.
+  - Verified in sandbox Playwright + Brave: Escape closes child menu first and restores
+    focus, dirty inline Escape cancels draft while keeping Detail open, clean Escape
+    closes Detail, dirty close-X opens discard confirm and Escape dismisses confirm
+    only, `[` / `Delete` isolated inside inputs, Base combobox ArrowDown/Enter/Escape,
+    and 960px / 768px single-column layout with zero page, context, tag-editor or
+    trigger-editor horizontal overflow and Base listbox inside the viewport.

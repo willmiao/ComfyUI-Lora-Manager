@@ -187,3 +187,49 @@ export function buildUsageTipsFromDraft(
   }
   return { tips: next }
 }
+
+export type InlineEditField =
+  | 'model'
+  | 'version'
+  | 'file'
+  | 'base'
+  | 'tags'
+  | 'triggers'
+  | 'usage'
+  | 'notes'
+  | 'modelDescription'
+
+/** Map legacy `pendingEditSection` hints to Overview inline editor fields (default tags). */
+export function inlineFieldForEditSection(section: unknown): InlineEditField {
+  const key = typeof section === 'string' ? section.trim().toLowerCase().replace(/[_\-\s]/g, '') : ''
+  switch (key) {
+    case 'model':
+    case 'modelname':
+    case 'name':
+      return 'model'
+    case 'version':
+    case 'versionname':
+      return 'version'
+    case 'file':
+    case 'filename':
+    case 'rename':
+      return 'file'
+    case 'base':
+    case 'basemodel':
+      return 'base'
+    case 'triggers':
+    case 'trigger':
+    case 'triggerwords':
+      return 'triggers'
+    case 'usage':
+    case 'usagetips':
+      return 'usage'
+    case 'notes':
+    case 'note':
+      return 'notes'
+    case 'modeldescription':
+      return 'modelDescription'
+    default:
+      return 'tags'
+  }
+}

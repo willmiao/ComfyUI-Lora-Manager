@@ -369,11 +369,52 @@ export function resolveImageSendTargetKeys(nodesMap: Record<string, WorkflowNode
   return { keys }
 }
 
+export interface NodeSendSummaryFields {
+  partialFailure?: boolean
+  succeededCount?: number
+  failedCount?: number
+  firstError?: string
+}
+
+/**
+ * Backend `/api/lm/update-node-widget` and `/api/lm/send-image-to-workflow` return
+ * top-level `success: true` after the loop even when some/all node updates failed,
+ * carrying per-node outcomes in `results[]`. Throw when every node failed, and
+ * annotate `partialFailure` when only a subset failed.
+ */
+function applyNodeResultsSummary<T extends Record<string, unknown>>(
+  response: T,
+  fallbackError: string,
+): T & NodeSendSummaryFields {
+  const results = (response as { results?: unknown }).results
+  if (!Array.isArray(results) || results.length === 0) return response as T & NodeSendSummaryFields
+  const isFailed = (item: unknown): boolean =>
+    !item || typeof item !== 'object' || (item as { success?: unknown }).success === false
+  const failed = results.filter(isFailed)
+  const firstError =
+    failed
+      .map((item) =>
+        item && typeof item === 'object' && typeof (item as { error?: unknown }).error === 'string'
+          ? ((item as { error?: string }).error as string)
+          : '',
+      )
+      .find((text) => Boolean(text)) || ''
+  const failedCount = failed.length
+  const succeededCount = results.length - failedCount
+  if (failedCount > 0 && succeededCount === 0) {
+    throw new Error(firstError || fallbackError)
+  }
+  if (failedCount > 0) {
+    return { ...response, partialFailure: true, succeededCount, failedCount, firstError }
+  }
+  return { ...response, succeededCount, failedCount: 0 }
+}
+
 export async function sendImageToWorkflow(
   source: string | ImageSourceInput,
   nodeIds: NodeReference[],
   client: HttpClient = defaultHttp,
-): Promise<{ success: boolean; [key: string]: unknown }> {
+): Promise<{ success: boolean; [key: string]: unknown } & NodeSendSummaryFields> {
   const sourcePayload: ImageSourceInput =
     typeof source === 'string' ? (source.startsWith('/') && !source.startsWith('/example_images_static') && !source.startsWith('/api/') ? { path: source } : { url: source }) : source
   const response = await client.post<{ success: boolean; error?: string; [key: string]: unknown }>(
@@ -383,7 +424,7 @@ export async function sendImageToWorkflow(
   if (!response || response.success === false) {
     throw new Error(response?.error || 'Could not send image to workflow')
   }
-  return response
+  return applyNodeResultsSummary(response, 'Could not send image to workflow')
 }
 
 /**
@@ -483,6 +524,11 @@ export function resolvePromptSendTargetKeys(
 export interface UpdateNodeWidgetResponse {
   success: boolean
   error?: string
+  results?: Array<{ node_id?: unknown; graph_id?: unknown; success?: boolean; error?: string }>
+  partialFailure?: boolean
+  succeededCount?: number
+  failedCount?: number
+  firstError?: string
   [key: string]: unknown
 }
 
@@ -511,7 +557,7 @@ export async function injectPromptTextToNodes(
   if (!response || response.success === false) {
     throw new Error(response?.error || 'Failed to send text to workflow')
   }
-  return response
+  return applyNodeResultsSummary(response, 'Failed to send text to workflow')
 }
 
 /**
@@ -537,5 +583,5 @@ export async function sendWidgetValueToNodes(
   if (!response || response.success === false) {
     throw new Error(response?.error || 'Failed to update workflow node')
   }
-  return response
+  return applyNodeResultsSummary(response, 'Failed to update workflow node')
 }
