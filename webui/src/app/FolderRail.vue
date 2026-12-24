@@ -1230,7 +1230,6 @@ const detailsPopoverOpen = ref(false)
 function openDuplicatesFromStatus(): void {
   detailsPopoverOpen.value = false
   void router.push({ path: route.path, query: { ...route.query, view: 'duplicates' } }).catch(() => {})
-  window.dispatchEvent(new CustomEvent('lm:open-duplicates'))
 }
 
 function openExcludedFromStatus(): void {

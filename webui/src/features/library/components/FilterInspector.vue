@@ -47,7 +47,7 @@ const { filters, update } = useLibraryRouteState()
 const ui = useUiStore()
 const toast = useToastStore()
 
-const CHIP_BASE = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 text-xs font-medium transition-colors'
+const CHIP_BASE = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 lm-t-label font-medium transition-colors'
 const CHIP_COUNT_CLASS = 'flex-none font-mono text-[11px] opacity-80 tabular-nums'
 const chipCountLocale = () => (i18nState.locale && i18nState.locale !== 'en' ? i18nState.locale : 'en-US')
 const formatChipCount = (value: number): string => formatCompactCount(value, chipCountLocale())
@@ -582,7 +582,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           data-testid="filter-reset"
-          class="h-7 rounded-md px-2 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+          class="h-7 rounded-md px-2 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="clearAllFilters"
         >
           {{ t('common.actions.reset', {}, 'Reset') }}
@@ -608,7 +608,7 @@ onBeforeUnmount(() => {
         @focusin="refreshActivePreset"
       >
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-sans text-xs font-semibold text-ink">
+          <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.presets', {}, 'Saved presets') }}
           </h3>
           <span v-if="!presetInputOpen" class="inline-flex" :title="savePresetTooltip">
@@ -616,7 +616,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="filter-preset-save-open"
               :disabled="activeCount === 0 || Boolean(activePreset)"
-              class="h-6 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
+              class="h-6 rounded-md px-1.5 lm-t-label font-medium text-accent transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
               @click="openPresetInput"
             >
               {{ t('header.filter.saveCurrentPreset', {}, '+ Save current') }}
@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
               :data-active="activePreset === p.name ? 'true' : 'false'"
               :aria-pressed="activePreset === p.name"
               :title="activePreset === p.name ? t('webui.filter.presetActiveTooltip', {}, 'Active preset — click again to clear') : t('header.filter.presetClickTooltip', { name: p.name }, 'Apply preset')"
-              class="inline-flex h-full items-center gap-1 px-2 text-xs font-medium transition-colors"
+              class="inline-flex h-full items-center gap-1 px-2 lm-t-label font-medium transition-colors"
               :class="activePreset === p.name ? 'text-ink-strong' : 'text-ink-soft hover:text-ink'"
               @click="applyPreset(p)"
             >
@@ -652,7 +652,7 @@ onBeforeUnmount(() => {
               :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
               :aria-label="presetDeleteLabel(p.name)"
               :title="presetDeleteLabel(p.name)"
-              class="mr-1 rounded-[5px] px-1 text-xs transition-opacity"
+              class="mr-1 rounded-[5px] px-1 lm-t-label transition-opacity"
               :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:text-danger hover:opacity-100'"
               @click.stop="onPresetDeleteClick(p.name)"
             >
@@ -670,7 +670,7 @@ onBeforeUnmount(() => {
               data-testid="filter-preset-name-input"
               maxlength="30"
               :placeholder="t('header.filter.presetNamePlaceholder', {}, 'Preset name...')"
-              class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+              class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
               @keydown.enter="submitPresetSave"
               @keydown.esc.stop="closePresetInput"
             />
@@ -689,7 +689,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 data-testid="filter-preset-save-confirm"
-                class="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink hover:opacity-90"
+                class="rounded-md bg-accent px-2 py-1 lm-t-sm font-semibold text-accent-ink hover:opacity-90"
                 @click="submitPresetSave"
               >
                 {{ t('common.actions.save', {}, 'Save') }}
@@ -697,7 +697,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 data-testid="filter-preset-save-cancel"
-                class="rounded-md px-2 py-1 text-xs text-ink-soft hover:bg-hover hover:text-ink"
+                class="rounded-md px-2 py-1 lm-t-sm text-ink-soft hover:bg-hover hover:text-ink"
                 @click="closePresetInput"
               >
                 {{ t('common.cancel', {}, 'Cancel') }}
@@ -710,7 +710,7 @@ onBeforeUnmount(() => {
       <!-- 2. Base model -->
       <section class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-sans text-xs font-semibold text-ink">
+          <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.baseModel', {}, 'Base model') }}
           </h3>
           <span class="font-mono text-[10.5px] text-muted">{{ filters.baseModels.length }} SELECTED</span>
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
             type="text"
             data-testid="filter-base-search"
             :placeholder="t('header.filter.baseModelSearchPlaceholder', {}, 'Search base models...')"
-            class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+            class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
             @keydown.esc.stop.prevent="baseQuery = ''"
           />
         </div>
@@ -747,7 +747,7 @@ onBeforeUnmount(() => {
             >{{ formatChipCount(item.count) }}</span>
           </button>
         </div>
-        <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 text-xs text-muted">
+        <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 lm-t-sm text-muted">
           {{ t('header.filter.noBaseModelMatches', {}, 'No base models match the current search.') }}
         </p>
       </section>
@@ -756,10 +756,10 @@ onBeforeUnmount(() => {
       <section class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <h3 class="font-sans text-xs font-semibold text-ink">
+            <h3 class="font-sans lm-t-sm font-semibold text-ink">
               {{ t('header.filter.modelTags', {}, 'Tags') }}
             </h3>
-            <span class="font-mono text-xs text-accent">
+            <span class="font-mono lm-t-label text-accent">
               {{ filters.tagInclude.length }}+ · {{ filters.tagExclude.length }}−
             </span>
           </div>
@@ -800,7 +800,7 @@ onBeforeUnmount(() => {
             type="text"
             data-testid="filter-tag-search"
             :placeholder="t('header.filter.tagSearchPlaceholder', {}, 'Search tags...')"
-            class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+            class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
             @keydown.esc.stop.prevent="tagQuery = ''"
           />
         </div>
@@ -844,7 +844,7 @@ onBeforeUnmount(() => {
         <p
           v-if="tagQuery.trim() && !displayedTags.length"
           data-testid="filter-tag-empty"
-          class="py-1 text-xs text-muted"
+          class="py-1 lm-t-sm text-muted"
         >
           {{ t('header.filter.noTagMatches', {}, 'No tags match the current search.') }}
         </p>
@@ -853,7 +853,7 @@ onBeforeUnmount(() => {
       <!-- 4. Model types & Auto tags -->
       <section class="mt-3 space-y-2.5 border-t border-line pt-3">
         <div class="flex items-start gap-2.5">
-          <h3 class="w-[76px] flex-none pt-1 font-sans text-xs font-semibold text-ink">
+          <h3 class="w-[76px] flex-none pt-1 font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.modelTypes', {}, 'Type') }}
           </h3>
           <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
@@ -878,7 +878,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="flex items-start gap-2.5">
-          <h3 class="w-[76px] flex-none pt-1 font-sans text-xs font-semibold text-ink">
+          <h3 class="w-[76px] flex-none pt-1 font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.autoTags', {}, 'Auto tag') }}
           </h3>
           <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
@@ -905,14 +905,14 @@ onBeforeUnmount(() => {
       <!-- 5. License -->
       <section class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-sans text-xs font-semibold text-ink">
+          <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.license', {}, 'License') }}
           </h3>
           <button
             type="button"
             data-testid="filter-license-more"
             :aria-expanded="moreLicensesOpen"
-            class="inline-flex h-6 items-center gap-1 rounded px-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
+            class="inline-flex h-6 items-center gap-1 rounded px-1 lm-t-label font-medium text-accent transition-colors hover:bg-accent-soft"
             @click="toggleMoreLicenses"
           >
             <span>{{ t('header.filter.morePermissions', {}, 'More permissions') }}</span>
@@ -968,7 +968,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         data-testid="filter-done"
-        class="flex h-9 w-full items-center justify-between rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
+        class="flex h-9 w-full items-center justify-between rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
         @click="emit('close')"
       >
         <span>{{ t('webui.filters.done', {}, 'Done') }}</span>

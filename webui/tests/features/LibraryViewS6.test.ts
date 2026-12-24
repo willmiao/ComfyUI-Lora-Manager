@@ -31,7 +31,7 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   ...api,
 }))
 vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(), openLegacyDetail: vi.fn(), exitPreviewUrl: vi.fn(() => '/loras?ui=exit'), legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
+  openLegacy: vi.fn(), legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
 }))
 
 const MODEL: LoraModel = {

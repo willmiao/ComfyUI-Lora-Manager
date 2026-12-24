@@ -38,7 +38,7 @@ const api = vi.hoisted(() => ({
   undoDeleteBatch: vi.fn().mockResolvedValue({ success: true }),
 }))
 const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }))
-const bridge = vi.hoisted(() => ({ openLegacy: vi.fn(), openLegacyDetail: vi.fn() }))
+const bridge = vi.hoisted(() => ({ openLegacy: vi.fn() }))
 
 vi.mock('@/api/lora', () => api)
 vi.mock('@/lib/clipboard', () => clipboard)

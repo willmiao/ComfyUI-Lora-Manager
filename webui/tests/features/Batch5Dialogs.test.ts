@@ -33,8 +33,6 @@ vi.mock('@/lib/wsProgress', () => ({
 
 vi.mock('@/runtime/bridge', () => ({
   openLegacy: vi.fn(),
-  openLegacyDetail: vi.fn(),
-  exitPreviewUrl: vi.fn(() => '/loras?ui=exit'),
   legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
 }))
 
