@@ -173,6 +173,9 @@ function renderControlsDom(pageKey) {
             <button data-action="bulk"></button>
           </div>
           <div class="control-group">
+            <button data-action="select-all"></button>
+          </div>
+          <div class="control-group">
             <button data-action="find-duplicates"></button>
           </div>
           <div class="control-group">
@@ -1019,6 +1022,20 @@ describe('PageControls favorites, sorting, and duplicates scenarios', () => {
     const duplicateButton = document.querySelector('[data-action="find-duplicates"]');
     duplicateButton.click();
     expect(toggleDuplicateMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('delegates the select-all toolbar button to the bulk manager', async () => {
+    renderControlsDom('loras');
+    const stateModule = await import('../../../static/js/state/index.js');
+    stateModule.initPageState('loras');
+    const { LorasControls } = await import('../../../static/js/components/controls/LorasControls.js');
+    new LorasControls();
+
+    const toggleSelectAllVisibleModels = vi.fn();
+    window.bulkManager = { toggleSelectAllVisibleModels };
+    document.querySelector('[data-action="select-all"]').click();
+
+    expect(toggleSelectAllVisibleModels).toHaveBeenCalledTimes(1);
   });
 
   it.each([

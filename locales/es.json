@@ -147,6 +147,7 @@
             "viewOnSource": "Ver en {source}",
             "sendToWorkflow": "Enviar a ComfyUI (Clic: Añadir, Shift+Clic: Reemplazar)",
             "copyLoRASyntax": "Copiar sintaxis de LoRA",
+            "moreActions": "[TODO: Translate] More actions",
             "checkpointNameCopied": "Nombre del checkpoint copiado",
             "toggleBlur": "Alternar difuminado",
             "show": "Mostrar",
@@ -1088,6 +1089,12 @@
             "bulk": {
                 "title": "Operaciones por lotes",
                 "action": "Por lotes"
+            },
+            "selectAll": {
+                "action": "[TODO: Translate] Select all",
+                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
+                "deselectAll": "[TODO: Translate] Deselect all",
+                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
             },
             "duplicates": {
                 "title": "Buscar duplicados",

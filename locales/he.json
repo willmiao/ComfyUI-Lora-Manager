@@ -147,6 +147,7 @@
             "viewOnSource": "צפייה ב-{source}",
             "sendToWorkflow": "שלח ל-ComfyUI (לחיצה: הוסף, Shift+לחיצה: החלף)",
             "copyLoRASyntax": "העתק תחביר LoRA",
+            "moreActions": "[TODO: Translate] More actions",
             "checkpointNameCopied": "שם Checkpoint הועתק",
             "toggleBlur": "הפעל/כבה טשטוש",
             "show": "הצג",
@@ -1088,6 +1089,12 @@
             "bulk": {
                 "title": "פעולות בכמות גדולה",
                 "action": "פעולות בכמות גדולה"
+            },
+            "selectAll": {
+                "action": "[TODO: Translate] Select all",
+                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
+                "deselectAll": "[TODO: Translate] Deselect all",
+                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
             },
             "duplicates": {
                 "title": "מצא כפילויות",

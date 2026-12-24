@@ -147,6 +147,7 @@
             "viewOnSource": "在 {source} 查看",
             "sendToWorkflow": "发送到 ComfyUI（点击：追加，Shift+点击：替换）",
             "copyLoRASyntax": "复制 LoRA 语法",
+            "moreActions": "[TODO: Translate] More actions",
             "checkpointNameCopied": "Checkpoint 名称已复制",
             "toggleBlur": "切换模糊",
             "show": "显示",
@@ -1088,6 +1089,12 @@
             "bulk": {
                 "title": "批量操作",
                 "action": "批量"
+            },
+            "selectAll": {
+                "action": "[TODO: Translate] Select all",
+                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
+                "deselectAll": "[TODO: Translate] Deselect all",
+                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
             },
             "duplicates": {
                 "title": "查找重复项",

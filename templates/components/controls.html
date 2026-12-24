@@ -125,6 +125,14 @@
                     <span><span>{{ t('loras.controls.bulk.action') }}</span> <kbd class="shortcut-key">B</kbd></span>
                 </button>
             </div>
+            <div id="selectAllControl" class="control-group hidden">
+                <button id="selectAllBtn" data-action="select-all" type="button"
+                    title="{{ t('loras.controls.selectAll.selectAllTitle') }}"
+                    aria-label="{{ t('loras.controls.selectAll.selectAllTitle') }}" aria-pressed="false">
+                    <i class="fas fa-check-double" aria-hidden="true"></i>
+                    <span data-select-all-label>{{ t('loras.controls.selectAll.action') }}</span>
+                </button>
+            </div>
             <div class="control-group">
                 <button id="findDuplicatesBtn" data-action="find-duplicates" title="{{ t('loras.controls.duplicates.title') }}">
                     <span>{{ t('loras.controls.duplicates.action') }}</span>

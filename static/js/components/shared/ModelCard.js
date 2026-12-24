@@ -14,6 +14,7 @@ import { copyWorkflowToClipboard, sendWorkflowToComfy } from '../../utils/workfl
 import { translate } from '../../utils/i18nHelpers.js';
 import { eventManager } from '../../utils/EventManager.js';
 import { attachCardPreviewCycler } from './CardPreviewCycler.js';
+import { attachCardContextMenuButton } from '../../utils/cardContextMenu.js';
 import { syncWildcardCardState } from '../../utils/wildcardCardState.js';
 import { openQuantizationEditor } from './QuantizationEditor.js';
 
@@ -815,6 +816,12 @@ export function createModelCard(model, modelType) {
                 <div class="card-actions">
                     ${actionIcons}
                 </div>
+                <button type="button" class="card-context-menu-btn" data-card-context-menu
+                    title="${translate('modelCard.actions.moreActions', {}, 'More actions')}"
+                    aria-label="${translate('modelCard.actions.moreActions', {}, 'More actions')}"
+                    aria-haspopup="menu">
+                    <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+                </button>
             </div>
             ${shouldBlur ? `
                 <div class="nsfw-overlay">
@@ -877,6 +884,8 @@ export function createModelCard(model, modelType) {
             </div>
         </div>
     `;
+
+    attachCardContextMenuButton(card);
 
     // Configure video autoplay or hover playback
     const videoElement = card.querySelector('video');

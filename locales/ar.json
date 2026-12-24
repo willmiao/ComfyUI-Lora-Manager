@@ -147,6 +147,7 @@
             "viewOnSource": "عرض على {source}",
             "sendToWorkflow": "إرسال إلى ComfyUI (نقرة: إلحاق، Shift + نقرة: استبدال)",
             "copyLoRASyntax": "نسخ صيغة LoRA",
+            "moreActions": "[TODO: Translate] More actions",
             "checkpointNameCopied": "تم نسخ اسم Checkpoint",
             "toggleBlur": "تبديل التمويه",
             "show": "إظهار",
@@ -1088,6 +1089,12 @@
             "bulk": {
                 "title": "الإجراءات الجماعية",
                 "action": "جماعي"
+            },
+            "selectAll": {
+                "action": "[TODO: Translate] Select all",
+                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
+                "deselectAll": "[TODO: Translate] Deselect all",
+                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
             },
             "duplicates": {
                 "title": "البحث عن النسخ المكررة",

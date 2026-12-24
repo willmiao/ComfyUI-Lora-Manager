@@ -27,6 +27,7 @@ import { syncWildcardCardState } from '../utils/wildcardCardState.js';
 export class BulkManager {
     constructor() {
         this.bulkBtn = document.getElementById('bulkOperationsBtn');
+        this.selectAllBtn = document.getElementById('selectAllBtn');
         // Remove bulk panel references since we're using context menu now
         this.bulkContextMenu = null; // Will be set by core initialization
 
@@ -203,6 +204,7 @@ export class BulkManager {
 
         // Initialize bulk mode state in event manager
         eventManager.setState('bulkMode', state.bulkMode || false);
+        this.syncSelectAllButton();
     }
 
     getActiveApiClient() {
@@ -441,6 +443,54 @@ export class BulkManager {
         if (this.bulkContextMenu) {
             this.bulkContextMenu.updateSelectedCountHeader();
         }
+        this.syncSelectAllButton();
+    }
+
+    getSelectableItems() {
+        return (state.virtualScroller?.items || []).filter(item => item?.file_path);
+    }
+
+    areAllVisibleModelsSelected() {
+        const items = this.getSelectableItems();
+        return items.length > 0 && items.every(item => state.selectedModels.has(item.file_path));
+    }
+
+    syncSelectAllButton() {
+        if (!this.selectAllBtn) return;
+
+        const allSelected = state.bulkMode && this.areAllVisibleModelsSelected();
+        const action = allSelected ? 'deselectAll' : 'selectAll';
+        const labelKey = allSelected
+            ? 'loras.controls.selectAll.deselectAll'
+            : 'loras.controls.selectAll.action';
+        const label = translate(
+            labelKey,
+            {},
+            allSelected ? 'Deselect all' : 'Select all'
+        );
+        const title = translate(
+            `loras.controls.selectAll.${action}Title`,
+            {},
+            allSelected ? 'Clear the current selection' : 'Select all filtered models (Ctrl/Cmd+A)'
+        );
+
+        this.selectAllBtn.closest('.control-group')?.classList.toggle('hidden', !state.bulkMode);
+        this.selectAllBtn.disabled = state.bulkMode && this.getSelectableItems().length === 0;
+        this.selectAllBtn.setAttribute('aria-pressed', String(allSelected));
+        this.selectAllBtn.setAttribute('aria-label', title);
+        this.selectAllBtn.title = title;
+        const labelElement = this.selectAllBtn.querySelector('[data-select-all-label]');
+        if (labelElement) labelElement.textContent = label;
+    }
+
+    toggleSelectAllVisibleModels() {
+        if (!state.bulkMode) return;
+
+        if (this.areAllVisibleModelsSelected()) {
+            this.clearSelection();
+        } else {
+            this.selectAllVisibleModels();
+        }
     }
 
     toggleCardSelection(card, extendSelection = false) {
@@ -467,6 +517,7 @@ export class BulkManager {
         if (this.bulkContextMenu) {
             this.bulkContextMenu.updateSelectedCountHeader();
         }
+        this.syncSelectAllButton();
     }
 
     /**
@@ -648,6 +699,7 @@ export class BulkManager {
                 card.classList.remove('selected');
             }
         });
+        this.syncSelectAllButton();
     }
 
     async copyAllModelsSyntax() {
@@ -939,6 +991,7 @@ export class BulkManager {
         }
 
         state.selectedModels.delete(filepath);
+        this.syncSelectAllButton();
     }
 
     selectAllVisibleModels() {
@@ -2336,6 +2389,7 @@ export class BulkManager {
         if (this.bulkContextMenu) {
             this.bulkContextMenu.updateSelectedCountHeader();
         }
+        this.syncSelectAllButton();
     }
 
     /**

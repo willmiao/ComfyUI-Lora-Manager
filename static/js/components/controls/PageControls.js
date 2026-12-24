@@ -416,6 +416,13 @@ export class PageControls {
             bulkButton.addEventListener('click', () => this.toggleBulkMode());
         }
 
+        const selectAllButton = document.querySelector('[data-action="select-all"]');
+        if (selectAllButton) {
+            selectAllButton.addEventListener('click', () => {
+                window.bulkManager?.toggleSelectAllVisibleModels?.();
+            });
+        }
+
         // Favorites filter button handler
         const favoriteFilterBtn = document.getElementById('favoriteFilterBtn');
         if (favoriteFilterBtn) {

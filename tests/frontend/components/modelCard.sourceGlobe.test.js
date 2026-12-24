@@ -241,4 +241,19 @@ describe('ModelCard source globe (#1094)', () => {
 
     expect(card.querySelector('.fa-globe').getAttribute('title')).toBe('View on TensorArt');
   });
+
+  it('opens the existing context-menu event flow from the touch action button', () => {
+    const card = mountCard(createModelCard, makeModel());
+    const contextMenuSpy = vi.fn((event) => event.preventDefault());
+    const cardClickSpy = vi.fn();
+    card.addEventListener('contextmenu', contextMenuSpy);
+    card.addEventListener('click', cardClickSpy);
+
+    const button = card.querySelector('[data-card-context-menu]');
+    button.click();
+
+    expect(contextMenuSpy).toHaveBeenCalledTimes(1);
+    expect(contextMenuSpy.mock.calls[0][0].target).toBe(button);
+    expect(cardClickSpy).not.toHaveBeenCalled();
+  });
 });

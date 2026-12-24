@@ -21,7 +21,12 @@ describe('BulkManager shift+click range selection', () => {
     state.bulkMode = true;
     state.selectedModels.clear();
     state.loraMetadataCache.clear();
-    document.body.innerHTML = '';
+    document.body.innerHTML = `
+      <div class="control-group">
+        <button id="selectAllBtn" aria-pressed="false">
+          <span data-select-all-label></span>
+        </button>
+      </div>`;
 
     bulk = new BulkManager();
   });
@@ -164,5 +169,35 @@ describe('BulkManager shift+click range selection', () => {
 
     expect(bulk.bulkAnchorFilepath).toBeNull();
     expect(state.selectedModels.size).toBe(0);
+  });
+
+  it('toggles between selecting all filtered items and clearing without leaving bulk mode', () => {
+    attachFakeScroller(['/models/a', '/models/b', '/models/c']);
+    bulk.syncSelectAllButton();
+
+    bulk.toggleSelectAllVisibleModels();
+
+    expect([...state.selectedModels].sort()).toEqual(['/models/a', '/models/b', '/models/c']);
+    expect(bulk.selectAllBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(bulk.selectAllBtn.querySelector('[data-select-all-label]').textContent).toBe('Deselect all');
+
+    bulk.toggleSelectAllVisibleModels();
+
+    expect(state.selectedModels.size).toBe(0);
+    expect(state.bulkMode).toBe(true);
+    expect(bulk.selectAllBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(bulk.selectAllBtn.querySelector('[data-select-all-label]').textContent).toBe('Select all');
+  });
+
+  it('completes a partial selection and hides the button outside bulk mode', () => {
+    attachFakeScroller(['/models/a', '/models/b']);
+    const cardA = createCard('/models/a');
+    bulk.toggleCardSelection(cardA);
+
+    bulk.toggleSelectAllVisibleModels();
+    expect(state.selectedModels.size).toBe(2);
+
+    bulk.toggleBulkMode();
+    expect(bulk.selectAllBtn.closest('.control-group').classList.contains('hidden')).toBe(true);
   });
 });

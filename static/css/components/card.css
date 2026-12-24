@@ -414,6 +414,59 @@
     border-radius: var(--border-radius-xs);
 }
 
+.card-context-menu-btn {
+    display: none;
+    position: relative;
+    z-index: 3;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    border: 0;
+    border-radius: var(--border-radius-xs);
+    background: transparent;
+    color: white;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-context-menu-btn i {
+    pointer-events: none;
+}
+
+.card-context-menu-btn:hover,
+.card-context-menu-btn:focus-visible {
+    background: rgba(255, 255, 255, 0.1);
+    outline: 2px solid var(--lora-accent);
+    outline-offset: 2px;
+}
+
+@media (any-pointer: coarse) {
+    .card-context-menu-btn {
+        display: inline-flex;
+        width: 36px;
+        height: 36px;
+    }
+
+    /* Match right-click behavior: bulk actions belong to selected cards. */
+    .bulk-mode .model-card:not(.selected) .card-context-menu-btn {
+        display: none;
+    }
+
+    .bulk-mode .model-card.selected::after {
+        right: 48px;
+    }
+}
+
+@media (hover: none), (any-pointer: coarse) {
+    /* Touch devices cannot reveal hover-only controls reliably. */
+    .hover-reveal .card-header,
+    .hover-reveal .card-footer {
+        opacity: 1;
+    }
+}
+
 .favorite-active {
     color: var(--favorite-color) !important;
     text-shadow: 0 0 5px var(--favorite-glow);

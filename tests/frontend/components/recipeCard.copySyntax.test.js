@@ -155,4 +155,15 @@ describe('RecipeCard header actions', () => {
       'error'
     );
   });
+
+  it('opens the existing context-menu event flow without opening the recipe', async () => {
+    const card = await createCard();
+    const contextMenuSpy = vi.fn((event) => event.preventDefault());
+    card.element.addEventListener('contextmenu', contextMenuSpy);
+
+    card.element.querySelector('[data-card-context-menu]').click();
+
+    expect(contextMenuSpy).toHaveBeenCalledTimes(1);
+    expect(clickHandlerMock).not.toHaveBeenCalled();
+  });
 });

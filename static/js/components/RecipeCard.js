@@ -2,6 +2,7 @@
 import { showToast, showActionToast, copyToClipboard, sendLoraToWorkflow } from '../utils/uiHelpers.js';
 import { updateRecipeMetadata } from '../api/recipeApi.js';
 import { configureModelCardVideo } from './shared/ModelCard.js';
+import { attachCardContextMenuButton } from '../utils/cardContextMenu.js';
 import { modalManager } from '../managers/ModalManager.js';
 import { getCurrentPageState } from '../state/index.js';
 import { state } from '../state/index.js';
@@ -148,6 +149,12 @@ class RecipeCard {
                         <i class="fas fa-paper-plane" title="${translate('recipes.actions.sendRecipeModes', {}, 'Send Recipe to Workflow (Click: Append, Shift+Click: Replace)')}"></i>
                         <i class="fas fa-copy" title="${translate('recipes.actions.copyRecipeSyntax', {}, 'Copy Recipe Syntax')}"></i>
                     </div>
+                    <button type="button" class="card-context-menu-btn" data-card-context-menu
+                        title="${translate('modelCard.actions.moreActions', {}, 'More actions')}"
+                        aria-label="${translate('modelCard.actions.moreActions', {}, 'More actions')}"
+                        aria-haspopup="menu">
+                        <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+                    </button>
                 </div>
                 ` : ''}
                 ${shouldBlur ? `
@@ -172,6 +179,7 @@ class RecipeCard {
         `;
 
         this.attachEventListeners(card, isDuplicatesMode, shouldBlur);
+        attachCardContextMenuButton(card);
 
         const videoElement = card.querySelector('video');
         if (videoElement) {
