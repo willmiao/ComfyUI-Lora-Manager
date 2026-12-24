@@ -136,6 +136,15 @@ const aggregateProgressPercent = computed<number | null>(() => {
                   {{ t('webui.tasks.retry', {}, 'Retry') }}
                 </button>
                 <button
+                  v-if="task.actionLabel && store.hasActionHandler(task.id)"
+                  type="button"
+                  class="rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-meta font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink"
+                  data-testid="task-action"
+                  @click="store.runActionHandler(task.id)"
+                >
+                  {{ task.actionLabel }}
+                </button>
+                <button
                   v-if="task.canCancel"
                   type="button"
                   class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover hover:text-ink"

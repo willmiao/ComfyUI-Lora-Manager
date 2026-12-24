@@ -18,6 +18,8 @@ export interface TaskEntry {
   canCancel?: boolean
   canPause?: boolean
   canRetry?: boolean
+  /** Optional action button label rendered on the Task Dock card (handler kept in memory). */
+  actionLabel?: string
   createdAt: number
 }
 
@@ -122,6 +124,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
     cancelHandlers.delete(id)
     pauseHandlers.delete(id)
+    actionHandlers.delete(id)
     // History entries remain retryable via retryTask's history lookup (see tasksHistory.test.ts).
     if (!history.value.some((entry) => entry.id === id)) retryHandlers.delete(id)
     items.value = items.value.filter((task) => task.id !== id)
@@ -140,6 +143,7 @@ export const useTaskStore = defineStore('tasks', () => {
       }
       cancelHandlers.delete(task.id)
       pauseHandlers.delete(task.id)
+      actionHandlers.delete(task.id)
     }
     items.value = items.value.filter((task) => !FINISHED_STATUSES.has(task.status))
     history.value = []
@@ -284,6 +288,24 @@ export const useTaskStore = defineStore('tasks', () => {
     if (handler && target) await handler(target)
   }
 
+  const actionHandlers = new Map<string, () => void>()
+
+  function registerActionHandler(id: string, handler: () => void): void {
+    actionHandlers.set(id, handler)
+  }
+
+  function unregisterActionHandler(id: string): void {
+    actionHandlers.delete(id)
+  }
+
+  function hasActionHandler(id: string): boolean {
+    return actionHandlers.has(id)
+  }
+
+  function runActionHandler(id: string): void {
+    actionHandlers.get(id)?.()
+  }
+
   function recordFinished(entry: TaskEntry): void {
     if (FINISHED_STATUSES.has(entry.status)) archiveHistory(entry)
   }
@@ -294,6 +316,7 @@ export const useTaskStore = defineStore('tasks', () => {
     cancelHandlers.clear()
     pauseHandlers.clear()
     retryHandlers.clear()
+    actionHandlers.clear()
     cancellingIds.clear()
   })
 
@@ -316,6 +339,10 @@ export const useTaskStore = defineStore('tasks', () => {
     registerRetryHandler,
     hasRetryHandler,
     retryTask,
+    registerActionHandler,
+    unregisterActionHandler,
+    hasActionHandler,
+    runActionHandler,
     recordFinished,
     runBulkTask,
   }

@@ -1174,6 +1174,10 @@ export async function autoOrganizeLoras(
   return res
 }
 
+export async function cancelAutoOrganizeTask(client: HttpClient = defaultHttp): Promise<void> {
+  await client.post('/api/lm/loras/cancel-task', { body: {} })
+}
+
 /** Poll fallback snapshot for an in-flight download (`/download-progress/{download_id}`); null when unknown. */
 export async function fetchDownloadProgressSnapshot(
   downloadId: string,

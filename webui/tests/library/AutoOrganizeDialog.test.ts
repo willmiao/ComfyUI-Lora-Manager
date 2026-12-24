@@ -212,27 +212,22 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-dialog').textContent).not.toContain('DRY RUN')
   })
 
-  it('applies global exclusions from settings silently and shows informational note instead of input step', async () => {
+  it('includes global exclusions in apply payload emitted to parent', async () => {
     useUiStore(pinia).settings.auto_organize_exclusions = ['curated/*', '*_temp.safetensors']
     mockAutoOrganize.mockResolvedValueOnce(backendPreview())
-    mockAutoOrganize.mockResolvedValueOnce({ success: true, dry_run: false, summary: { total: 2, success: 2, skipped: 0, failures: 0 } })
     const wrapper = mountDialog({ filePaths: ['/root/loras/a.safetensors'] })
     await settle()
 
-    expect(maybeQ('auto-organize-exclusions')).toBeNull()
-    const note = q('auto-organize-global-exclusions')
-    expect(note.textContent).toContain('curated/*')
-    expect(note.textContent).toContain('*_temp.safetensors')
-    expect(mockAutoOrganize).toHaveBeenNthCalledWith(1, {
-      dryRun: true, filePaths: ['/root/loras/a.safetensors'], exclusionPatterns: ['curated/*', '*_temp.safetensors'],
-    })
-
+    expect(q('auto-organize-global-exclusions').textContent).toContain('curated/*')
     q('auto-organize-apply').click()
     await settle()
-    expect(mockAutoOrganize).toHaveBeenNthCalledWith(2, {
-      dryRun: false, filePaths: ['/root/loras/a.safetensors'], exclusionPatterns: ['curated/*', '*_temp.safetensors'],
-    })
-    expect(wrapper.emitted('applied')).toHaveLength(1)
+
+    expect(wrapper.emitted('apply')).toEqual([[
+      { dryRun: false, filePaths: ['/root/loras/a.safetensors'], exclusionPatterns: ['curated/*', '*_temp.safetensors'] },
+    ]])
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    // Apply itself is executed by the external runner, not inside the dialog.
+    expect(mockAutoOrganize).toHaveBeenCalledTimes(1)
   })
 
   it('renders scope label for selected file paths and legacy top-level mock counters', async () => {
@@ -351,108 +346,98 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-apply').textContent).not.toContain('[TODO')
   })
 
-  it('applies directly in one step without a red confirm banner, emits applied and close on full success', async () => {
+  it('emits apply and closes immediately on Organize click without blocking on apply API', async () => {
     mockAutoOrganize.mockResolvedValueOnce(backendPreview())
-    mockAutoOrganize.mockResolvedValueOnce({
-      success: true, dry_run: false,
-      summary: { total: 5, success: 2, skipped: 2, failures: 0 },
-      message: 'Moved 2 files',
-    })
-    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     const wrapper = mountDialog({ filePaths: ['/root/loras/a.safetensors'] })
     await settle()
 
     q('auto-organize-apply').click()
     await settle()
 
-    expect(mockAutoOrganize).toHaveBeenCalledTimes(2)
-    expect(mockAutoOrganize).toHaveBeenNthCalledWith(2, {
-      dryRun: false, filePaths: ['/root/loras/a.safetensors'], exclusionPatterns: undefined,
-    })
-    expect(wrapper.emitted('applied')).toHaveLength(1)
+    expect(wrapper.emitted('apply')).toEqual([[
+      { dryRun: false, filePaths: ['/root/loras/a.safetensors'], exclusionPatterns: undefined },
+    ]])
     expect(wrapper.emitted('close')).toHaveLength(1)
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['loras'] })
-    expect(useToastStore(pinia).items.some((i) => i.kind === 'success')).toBe(true)
-    expect(useTaskStore(pinia).items.find((i) => i.id === 'auto-organize-apply')?.status).toBe('completed')
+    expect(mockAutoOrganize).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps dialog open on Issues tab with warning and reasons when apply has summary.failures > 0', async () => {
-    mockAutoOrganize.mockResolvedValueOnce(backendPreview())
-    mockAutoOrganize.mockResolvedValueOnce({
+  it('opens initialResult directly in result review mode without running dry-run preview', async () => {
+    const resultDto = {
       success: true, dry_run: false,
       summary: { total: 2, success: 1, skipped: 0, failures: 1 },
       results: [{ model: 'Beta', success: false, status: 'issue', reason: 'move_failed', message: 'Permission denied on target folder' }],
       message: 'Auto-organize partially failed',
-    })
-    const wrapper = mountDialog()
+    }
+    const wrapper = mountDialog({ initialResult: resultDto, filePaths: ['/root/loras/a.safetensors'] })
     await settle()
 
-    q('auto-organize-apply').click()
-    await settle()
-
-    expect(wrapper.emitted('close')).toBeUndefined()
-    expect(wrapper.emitted('applied')).toBeUndefined()
-    expect(maybeQ('auto-organize-preview-section')).not.toBeNull()
-    const warning = q('auto-organize-apply-warning')
-    expect(warning.textContent).toContain('Permission denied on target folder')
-    expect(warning.textContent).toContain('1')
-    expect(qAll('auto-organize-conflict-row')).toHaveLength(1)
-    expect(useToastStore(pinia).items.some((i) => i.kind === 'success')).toBe(false)
-    // Result state shows only apply results — no stale preview Moves tab or planned rows.
+    expect(mockAutoOrganize).not.toHaveBeenCalled()
+    expect(q('auto-organize-dialog').textContent).toContain('Auto-organize results')
     expect(maybeQ('auto-organize-tab-moves')).toBeNull()
     expect(maybeQ('auto-organize-preview-list')).toBeNull()
+    const warning = q('auto-organize-apply-warning')
+    expect(warning.textContent).toContain('Permission denied on target folder')
+    expect(qAll('auto-organize-conflict-row')).toHaveLength(1)
+    expect(q('auto-organize-tab-issues').getAttribute('aria-selected')).toBe('true')
     expect(q('auto-organize-apply').textContent).toContain('Close')
     expect(maybeQ('auto-organize-cancel')).toBeNull()
 
-    q('auto-organize-preview').click()
+    q('auto-organize-apply').click()
     await settle()
-    expect(maybeQ('auto-organize-apply-warning')).toBeNull()
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('reads legacy failure_count on partial apply failure', async () => {
-    mockAutoOrganize.mockResolvedValueOnce(backendPreview())
-    mockAutoOrganize.mockResolvedValueOnce({
+  it('supports Copy Report and Refresh Preview from initialResult mode (including legacy counters)', async () => {
+    const legacyDto = {
       dry_run: false, success_count: 1, failure_count: 1, total: 2,
       results: [{ model: 'Beta', success: false, message: 'Legacy conflict message' }],
-    })
-    const wrapper = mountDialog()
+    }
+    const wrapper = mountDialog({ initialResult: legacyDto })
     await settle()
-    q('auto-organize-apply').click()
-    await settle()
-    expect(wrapper.emitted('close')).toBeUndefined()
+
     expect(q('auto-organize-apply-warning').textContent).toContain('Legacy conflict message')
+    expect(q<HTMLButtonElement>('auto-organize-copy-report').disabled).toBe(false)
+    q('auto-organize-copy-report').click()
+    await settle()
+    expect(mockCopyText).toHaveBeenCalledWith(expect.stringContaining('=== Auto-Organize Result Report ==='))
+    expect(mockCopyText).toHaveBeenCalledWith(expect.stringContaining('Legacy conflict message'))
+
+    q('auto-organize-preview').click()
+    await settle()
+    expect(mockAutoOrganize).toHaveBeenCalledTimes(1)
+    expect(mockAutoOrganize).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }))
+    expect(maybeQ('auto-organize-preview-list')).not.toBeNull()
   })
 
-  it('shows error banner and keeps dialog open when apply API rejects', async () => {
-    mockAutoOrganize.mockResolvedValueOnce(backendPreview())
-    mockAutoOrganize.mockRejectedValueOnce(new Error('Disk write denied'))
-    const wrapper = mountDialog()
+  it('initialResult with clean summary opens on Issues empty state and Escape closes', async () => {
+    const cleanDto = {
+      success: true, dry_run: false,
+      summary: { total: 5, success: 3, skipped: 2, failures: 0 },
+      results: [], message: 'Done',
+    }
+    const wrapper = mountDialog({ initialResult: cleanDto })
     await settle()
-    q('auto-organize-apply').click()
+    expect(maybeQ('auto-organize-tab-moves')).toBeNull()
+    expect(maybeQ('auto-organize-apply-warning')).toBeNull()
+    expect(q('auto-organize-result-summary').textContent).toContain('3 moved')
+    expect(q('auto-organize-preview-section').textContent).toContain('No issues to review.')
+    q('auto-organize-tab-skipped').click()
     await settle()
-    expect(q('auto-organize-error').textContent).toContain('Disk write denied')
-    expect(wrapper.emitted('close')).toBeUndefined()
-    expect(q<HTMLButtonElement>('auto-organize-apply').disabled).toBe(false)
+    expect(q('auto-organize-empty-plan').textContent).not.toContain('No models will be skipped')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('closes once on Escape when idle and ignores when busy', async () => {
-    let resolveApply!: (value: AutoOrganizeResultDto) => void
-    mockAutoOrganize.mockResolvedValueOnce(backendPreview())
-    mockAutoOrganize.mockImplementationOnce(() => new Promise<AutoOrganizeResultDto>((r) => { resolveApply = r }))
+  it('closes on Escape even while preview dry-run is still loading (never traps user)', async () => {
+    mockAutoOrganize.mockImplementationOnce(() => new Promise(() => {}))
     const wrapper = mountDialog()
     await settle()
-
-    q('auto-organize-apply').click()
-    await settle()
-    expect(q<HTMLButtonElement>('auto-organize-cancel').disabled).toBe(true)
+    expect(q('auto-organize-apply').textContent).toContain('Calculating preview')
     const busyEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     window.dispatchEvent(busyEscape)
     await settle()
     expect(busyEscape.defaultPrevented).toBe(true)
-    expect(wrapper.emitted('close')).toBeUndefined()
-
-    resolveApply({ success: true, dry_run: false, summary: { total: 5, success: 2, skipped: 3, failures: 0 } })
-    await settle()
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 

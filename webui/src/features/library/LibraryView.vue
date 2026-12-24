@@ -53,6 +53,7 @@ const AutoOrganizeDialog = defineAsyncComponent(
 import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
+import { autoOrganizeSummaryModal, closeAutoOrganizeSummaryModal, runAutoOrganizeApply } from './autoOrganizeRunner'
 const ModelDetailSheet = defineAsyncComponent(
   () => import('@/features/detail/ModelDetailSheet.vue'),
 )
@@ -1180,8 +1181,14 @@ function onCheckUpdatesFirstRunConfirm(): void {
 const autoOrganizeState = reactive<{ open: boolean; filePaths: string[] }>({ open: false, filePaths: [] })
 
 function openAutoOrganizeModal(filePaths: string[] = []): void {
+  closeAutoOrganizeSummaryModal()
   autoOrganizeState.filePaths = [...filePaths]
   autoOrganizeState.open = true
+}
+
+function onAutoOrganizeApplyRequested(payload: { dryRun: false; filePaths?: string[]; exclusionPatterns?: string[] }): void {
+  autoOrganizeState.open = false
+  void runAutoOrganizeApply(payload, queryClient)
 }
 
 async function onDetailViewLocalVersions(payload: { modelId: number; label: string; baseModel: string; filterMode?: string }): Promise<void> {
@@ -3622,7 +3629,15 @@ function clearFilters(): void {
       :open="autoOrganizeState.open"
       :file-paths="autoOrganizeState.filePaths"
       @close="autoOrganizeState.open = false"
-      @applied="() => queryClient.invalidateQueries({ queryKey: ['loras'] })"
+      @apply="onAutoOrganizeApplyRequested"
+    />
+    <AutoOrganizeDialog
+      v-if="autoOrganizeSummaryModal.open && autoOrganizeSummaryModal.result"
+      :key="autoOrganizeSummaryModal.key"
+      :open="true"
+      :file-paths="autoOrganizeSummaryModal.filePaths"
+      :initial-result="autoOrganizeSummaryModal.result"
+      @close="closeAutoOrganizeSummaryModal"
     />
     <Teleport to="body">
       <div

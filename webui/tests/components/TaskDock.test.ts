@@ -218,3 +218,24 @@ describe('TaskDock F07 M5 controls and collapsed progress', () => {
     expect(retrySpy.mock.calls[0]?.[0]?.id).toBe('err-dl')
   })
 })
+
+describe('TaskDock actionLabel action button', () => {
+  it('renders actionLabel button when handler is registered and runs handler on click', async () => {
+    const store = useTaskStore(pinia)
+    const spy = vi.fn()
+    store.upsert(task('ao-1', { status: 'completed', actionLabel: 'Summary' }))
+    store.registerActionHandler('ao-1', spy)
+    const w = mountDock()
+    await settle()
+
+    const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="task-card"][data-task-id="ao-1"] [data-testid="task-action"]')!
+    expect(btn).toBeTruthy()
+    expect(btn.textContent).toContain('Summary')
+    btn.click()
+    expect(spy).toHaveBeenCalledTimes(1)
+
+    store.remove('ao-1')
+    expect(store.hasActionHandler('ao-1')).toBe(false)
+    w.unmount()
+  })
+})

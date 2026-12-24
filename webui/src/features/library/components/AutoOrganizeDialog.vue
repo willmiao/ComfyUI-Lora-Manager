@@ -24,15 +24,11 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
-import { useQueryClient } from '@tanstack/vue-query'
 import { autoOrganizeLoras } from '@/api/lora'
 import { buildMoveViewRows, dirOf, filenameTokens, type MoveViewRow } from '../autoOrganizePreview'
 import { t } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
-import { openDownloadProgressSocket } from '@/lib/wsProgress'
-import { runtime } from '@/runtime/adapter'
 import { useUiStore } from '@/stores/ui'
-import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 
 type ResultEntry = Record<string, unknown>
@@ -103,20 +99,21 @@ const props = withDefaults(
   defineProps<{
     open: boolean
     filePaths?: string[]
+    /** When supplied, opens directly into post-apply result review without running a dry-run preview. */
+    initialResult?: AutoOrganizeResultDto | null
   }>(),
   {
     filePaths: () => [],
+    initialResult: null,
   },
 )
 
 const emit = defineEmits<{
   close: []
-  applied: [summary: AutoOrganizeResultDto]
+  apply: [payload: { dryRun: false; filePaths?: string[]; exclusionPatterns?: string[] }]
 }>()
 
 const ui = useUiStore()
-const queryClient = useQueryClient()
-const taskStore = useTaskStore()
 const toast = useToastStore()
 
 const dialogRef = ref<HTMLElement | null>(null)
@@ -126,7 +123,7 @@ const filterTab = ref<PreviewTab>('moves')
 const preview = ref<AutoOrganizeResultDto | null>(null)
 const applyResult = ref<AutoOrganizeResultDto | null>(null)
 const running = ref(false)
-const runningMode = ref<'' | 'preview' | 'apply'>('')
+const runningMode = ref<'' | 'preview'>('')
 const errorMsg = ref('')
 const applySummaryMessage = ref('')
 
@@ -162,8 +159,7 @@ const issueRows = computed(() =>
 )
 const applyFailureCountValue = computed(() => {
   if (!applyResult.value) return 0
-  const c = summaryCounts(applyResult.value).failures
-  return c > 0 ? c : Math.max(issueRows.value.length, 1)
+  return Math.max(summaryCounts(applyResult.value).failures, issueRows.value.length)
 })
 const firstIssueRow = computed(() => issueRows.value[0] || null)
 
@@ -225,18 +221,25 @@ const visibleIssues = computed(() =>
   issueRows.value.filter((r) => matchesSearch([r.model, r.from, r.to, r.reasonLabel, r.message])),
 )
 
+const emptyPlanText = computed<string>(() => {
+  if (searchQuery.value.trim()) return tAo('emptySearch', {}, 'No results match your search.')
+  if (filterTab.value === 'moves') return tAo('emptyMoves', {}, 'No models need to be moved.')
+  if (filterTab.value === 'skipped') {
+    if (applyResult.value && skippedRows.value.length === 0 && counts.value.skipped > 0) {
+      return tAo('resultSkippedSummaryOnly', { count: counts.value.skipped }, `Skipped ${counts.value.skipped} item(s) in this run (per-item skip details are recorded in the preview only).`)
+    }
+    return tAo('emptySkipped', {}, 'No models will be skipped.')
+  }
+  return tAo('emptyIssues', {}, 'No issues to review.')
+})
+
 const applyDisabled = computed(
-  () => (applyResult.value ? running.value : running.value || !preview.value || applyCount.value <= 0),
+  () => (applyResult.value ? false : running.value || !preview.value || applyCount.value <= 0),
 )
 
 const applyButtonLabel = computed(() => {
   if (applyResult.value) return t('common.actions.close', {}, 'Close')
-  if (runningMode.value === 'apply') {
-    return tAo('apply', { count: applyCount.value }, 'Organize ({count})')
-  }
-  if (runningMode.value === 'preview' && !preview.value) {
-    return tAo('loadingTitle', {}, 'Calculating preview...')
-  }
+  if (running.value) return tAo('loadingTitle', {}, 'Calculating preview...')
   if (preview.value && applyCount.value <= 0) {
     return tAo('noMoves', {}, 'No Moves to Apply')
   }
@@ -245,13 +248,18 @@ const applyButtonLabel = computed(() => {
 
 /** Tooltip on disabled primary button explaining exactly why it cannot be clicked. */
 const applyDisabledReason = computed(() => {
-  if (runningMode.value === 'apply') return t('webui.library.autoOrganize.taskMoving', {}, 'Moving files on disk…')
   if (running.value) return tAo('loadingMessage', {}, 'No files are being changed.')
   if (errorMsg.value && !preview.value) return errorMsg.value
   if (!preview.value) return tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.')
   if (applyCount.value <= 0) return isAllAlreadyOrganized.value ? noticeText.value : tAo('emptyMoves', {}, 'No models need to be moved.')
   return ''
 })
+
+function requestPreviewClose(): void {
+  if (applyDisabled.value) return
+  emit('apply', requestPayload(false) as { dryRun: false; filePaths?: string[]; exclusionPatterns?: string[] })
+  emit('close')
+}
 
 function requestPayload(dryRun: boolean) {
   return {
@@ -267,15 +275,19 @@ watch(
   (open, wasOpen) => {
     if (open) {
       preview.value = null
-      applyResult.value = null
+      applyResult.value = props.initialResult
       errorMsg.value = ''
-      applySummaryMessage.value = ''
+      applySummaryMessage.value = props.initialResult?.message || ''
       searchQuery.value = ''
-      filterTab.value = 'moves'
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
       returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       if (!wasOpen) void nextTick(focusInitialTarget)
-      void runPreview()
+      if (props.initialResult) {
+        filterTab.value = 'issues'
+      } else {
+        filterTab.value = 'moves'
+        void runPreview()
+      }
     } else if (wasOpen) {
       previewSeq += 1
       restoreFocus()
@@ -306,7 +318,7 @@ function focusInitialTarget(): void {
 }
 
 function closeDialog(): void {
-  if (running.value) return
+  // Apply runs outside the dialog now; only dry-run preview uses `running`, so closing is always safe.
   emit('close')
 }
 
@@ -314,7 +326,6 @@ function onKeydown(event: KeyboardEvent): void {
   if (!props.open || event.key !== 'Escape') return
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (running.value) return
   closeDialog()
 }
 
@@ -363,20 +374,23 @@ async function runPreview(): Promise<void> {
 
 function buildReport(): string {
   const c = counts.value
+  const isResult = Boolean(applyResult.value)
   const lines = [
-    '=== Auto-Organize Preview Report ===',
+    isResult ? '=== Auto-Organize Result Report ===' : '=== Auto-Organize Preview Report ===',
     `Scope: ${scopeLabel.value}`,
-    `Total: ${c.total} · Will move: ${c.moved} · Skipped: ${c.skipped} · Issues: ${c.failures}`,
+    isResult
+      ? `Total: ${c.total} · Moved: ${c.moved} · Skipped: ${c.skipped} · Issues: ${c.failures}`
+      : `Total: ${c.total} · Will move: ${c.moved} · Skipped: ${c.skipped} · Issues: ${c.failures}`,
     '',
   ]
-  for (const m of moves.value) lines.push(`MOVE  ${m.from} -> ${m.to}`)
+  if (!isResult) for (const m of moves.value) lines.push(`MOVE  ${m.from} -> ${m.to}`)
   for (const r of skippedRows.value) lines.push(`SKIP  ${r.model} (${r.reasonLabel})`)
   for (const r of issueRows.value) lines.push(`ISSUE ${r.model}: ${r.message || r.reasonLabel}`)
   return lines.join('\n')
 }
 
 async function onCopyReport(): Promise<void> {
-  if (!preview.value) return
+  if (!preview.value && !applyResult.value) return
   try {
     await copyText(buildReport())
     toast.success(t('toast.api.copiedToClipboard', {}, 'Copied to clipboard'))
@@ -385,100 +399,6 @@ async function onCopyReport(): Promise<void> {
   }
 }
 
-async function runApply(): Promise<void> {
-  if (applyDisabled.value) return
-  running.value = true
-  runningMode.value = 'apply'
-  applyResult.value = null
-  errorMsg.value = ''
-  applySummaryMessage.value = ''
-
-  const taskId = 'auto-organize-apply'
-  taskStore.upsert({
-    id: taskId,
-    kind: 'bulk',
-    title: t('webui.library.autoOrganize.taskTitle', {}, 'Auto-organize library'),
-    status: 'running',
-    progress: 0,
-    detail: t('webui.library.autoOrganize.taskMoving', {}, 'Moving files on disk…'),
-    createdAt: Date.now(),
-  })
-
-  let socket: { close: () => void } = { close: () => {} }
-  try {
-    try {
-      socket = openDownloadProgressSocket(runtime.wsUrl('/ws/fetch-progress'), (msg: Record<string, unknown>) => {
-        const frame = msg as {
-          type?: unknown
-          progress?: unknown
-          processed?: unknown
-          total?: unknown
-          current_model?: unknown
-          model_name?: unknown
-          file_name?: unknown
-        }
-        if (!frame || frame.type !== 'auto_organize_progress') return
-        const patchValue: { progress?: number; detail?: string; currentLabel?: string } = {}
-        const rawProgress = Number(frame.progress)
-        if (Number.isFinite(rawProgress)) {
-          patchValue.progress = Math.min(100, Math.max(0, rawProgress))
-        } else {
-          const processed = Number(frame.processed)
-          const total = Number(frame.total)
-          if (Number.isFinite(processed) && Number.isFinite(total) && total > 0) {
-            patchValue.progress = Math.min(100, Math.max(0, Math.round((processed / total) * 100)))
-          }
-        }
-        const label = [frame.current_model, frame.model_name, frame.file_name].find(
-          (item): item is string => typeof item === 'string' && item.length > 0,
-        )
-        if (label) {
-          patchValue.currentLabel = label
-          patchValue.detail = label
-        }
-        taskStore.patch(taskId, patchValue)
-      })
-    } catch {
-      socket = { close: () => {} }
-    }
-
-    const res = await autoOrganizeLoras(requestPayload(false))
-    const failed = res.summary?.failures ?? res.failure_count ?? (res.success === false ? 1 : 0)
-    const partiallyFailed = failed > 0 || res.success === false
-    taskStore.patch(taskId, {
-      status: partiallyFailed ? 'error' : 'completed',
-      progress: 100,
-      detail:
-        res.message ||
-        (partiallyFailed
-          ? t('webui.library.autoOrganize.applyFailed', { count: failed }, '{count} moves failed')
-          : t('webui.library.autoOrganize.taskDone', {}, 'Done')),
-    })
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
-
-    if (!partiallyFailed) {
-      emit('applied', res)
-      toast.success(res.message || t('loras.bulkOperations.autoOrganizeProgress.complete', {}, 'Auto-organize complete'))
-      emit('close')
-    } else {
-      // Partial failure: keep dialog open, jump to Issues tab and show persistent reasons.
-      applyResult.value = res
-      filterTab.value = 'issues'
-      searchQuery.value = ''
-      applySummaryMessage.value = res.message || ''
-      toast.error(t('webui.library.autoOrganize.applyFailed', { count: failed || 1 }, '{count} moves failed'))
-    }
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error)
-    taskStore.patch(taskId, { status: 'error', detail: msg, errorText: msg })
-    errorMsg.value = msg
-    toast.error(msg)
-  } finally {
-    socket.close()
-    running.value = false
-    runningMode.value = ''
-  }
-}
 </script>
 
 <template>
@@ -503,9 +423,9 @@ async function runApply(): Promise<void> {
         <header class="flex flex-none items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div class="min-w-0">
             <h2 id="auto-organize-title" class="m-0 lm-t-h2 font-semibold text-ink">
-              {{ tAo('title', {}, 'Preview Auto-Organize') }}
+              {{ applyResult ? tAo('resultTitle', {}, 'Auto-organize results') : tAo('title', {}, 'Preview Auto-Organize') }}
             </h2>
-            <p v-if="preview" class="mt-1 text-xs text-muted" data-testid="auto-organize-scope">
+            <p v-if="preview || applyResult" class="mt-1 text-xs text-muted" data-testid="auto-organize-scope">
               {{ scopeText }}<template v-if="noticeKind === 'info' && !applyResult"> · {{ tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.') }}</template>
             </p>
           </div>
@@ -536,7 +456,7 @@ async function runApply(): Promise<void> {
 
           <!-- Partial apply failure persistent review -->
           <div
-            v-if="applyResult"
+            v-if="applyResult && applyFailureCountValue > 0"
             role="alert"
             class="rounded-xl border border-amber/40 bg-amber/10 px-3.5 py-3 text-xs text-ink"
             data-testid="auto-organize-apply-warning"
@@ -554,9 +474,19 @@ async function runApply(): Promise<void> {
             </p>
           </div>
 
+          <!-- Clean run result summary (no amber alert when 0 failures) -->
+          <div
+            v-else-if="applyResult"
+            class="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs font-medium text-success"
+            data-testid="auto-organize-result-summary"
+          >
+            <CheckCircle2 :size="15" class="flex-none" aria-hidden="true" />
+            <span>{{ tAo('resultCleanBanner', { moved: counts.moved, skipped: counts.skipped }, `Completed: ${counts.moved} moved · ${counts.skipped} skipped`) }}</span>
+          </div>
+
           <!-- Loading state -->
           <div
-            v-if="runningMode === 'preview' && !preview"
+            v-if="!applyResult && runningMode === 'preview' && !preview"
             class="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface px-4 py-10 text-center"
             data-testid="auto-organize-loading"
           >
@@ -567,7 +497,7 @@ async function runApply(): Promise<void> {
 
           <!-- Preview failed (no preview data): clear retry action -->
           <div
-            v-else-if="!preview && errorMsg"
+            v-else-if="!applyResult && !preview && errorMsg"
             class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-4 py-10 text-center"
             data-testid="auto-organize-preview-failed"
           >
@@ -581,7 +511,7 @@ async function runApply(): Promise<void> {
             >{{ tAo('retry', {}, 'Retry') }}</button>
           </div>
 
-          <template v-if="preview">
+          <template v-if="preview || applyResult">
             <!-- Status notice explaining current preview state -->
             <div
               v-if="!applyResult && noticeKind !== 'info'"
@@ -684,15 +614,7 @@ async function runApply(): Promise<void> {
                 class="rounded-xl border border-line px-3 py-6 text-center text-xs text-muted"
                 data-testid="auto-organize-empty-plan"
               >
-                {{
-                  searchQuery.trim()
-                    ? tAo('emptySearch', {}, 'No results match your search.')
-                    : filterTab === 'moves'
-                      ? tAo('emptyMoves', {}, 'No models need to be moved.')
-                      : filterTab === 'skipped'
-                        ? tAo('emptySkipped', {}, 'No models will be skipped.')
-                        : tAo('emptyIssues', {}, 'No issues to review.')
-                }}
+{{ emptyPlanText }}
               </p>
 
               <!-- 3-column comparison table: Filename · From dir → To dir (root prefix deduplicated) -->
@@ -770,7 +692,7 @@ async function runApply(): Promise<void> {
             <button
               type="button"
               class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-              :disabled="running || !preview"
+              :disabled="running || (!preview && !applyResult)"
               data-testid="auto-organize-copy-report"
               @click="onCopyReport"
             >
@@ -793,7 +715,6 @@ async function runApply(): Promise<void> {
               ref="cancelButtonRef"
               type="button"
               class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-              :disabled="running"
               data-testid="auto-organize-cancel"
               @click="closeDialog"
             >
@@ -803,12 +724,12 @@ async function runApply(): Promise<void> {
             <button
               type="button"
               class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-              :disabled="applyResult ? running : applyDisabled"
+              :disabled="applyDisabled"
               :title="!applyResult && applyDisabled ? applyDisabledReason : undefined"
               data-testid="auto-organize-apply"
-              @click="applyResult ? closeDialog() : runApply()"
+              @click="applyResult ? closeDialog() : requestPreviewClose()"
             >
-              <LoaderCircle v-if="runningMode === 'apply'" :size="13" class="animate-spin" aria-hidden="true" />
+              <LoaderCircle v-if="running" :size="13" class="animate-spin" aria-hidden="true" />
               {{ applyButtonLabel }}
             </button>
           </div>
