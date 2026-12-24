@@ -291,8 +291,8 @@ describe('ExampleActionsMenu — actions view', () => {
     // Viewport clamp uses estimatedHeight including the extra row (5 base rows + 1).
     await hiddenByDefault.setProps({ y: 99999 })
     await settle()
-    // estimatedHeight = 6 * 32 + 22 = 214 -> maxTop = innerHeight - 214 - 8
-    expect(parseFloat(q('example-actions-menu').style.top)).toBe(window.innerHeight - 214 - 8)
+    // estimatedHeight = 6 * 36 + 26 = 242 -> maxTop = innerHeight - 242 - 8
+    expect(parseFloat(q('example-actions-menu').style.top)).toBe(window.innerHeight - 242 - 8)
 
     await click(sendButton)
     expect(hiddenByDefault.emitted('send-image')).toEqual([['custom:abc123']])

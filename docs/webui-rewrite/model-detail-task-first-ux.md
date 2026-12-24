@@ -125,3 +125,18 @@ available from the card context menu).
     with filename-inferred `Suggested`, keyboard navigation and custom `Use "..."`.
 - Verification: `webui` Vitest suite, `npm run typecheck` / `npm run build`, and
   locale sync + `tests/i18n/` pytest suites.
+- Browser-verified hit-target and legibility pass (sandbox standalone instance
+  under `/tmp`, Playwright + Brave at 1440 / 1920 / 2560 widths):
+  - Context Copy/Send buttons 20×20 → 28×28 with bordered surface and 13px icons;
+    Send params pinned outside the horizontally scrolling chips row (always
+    visible, 28×28). Context rating buttons and example `…` / Set-as-preview
+    buttons 32px tall; Stage glass controls 36×36 / Fit 36px tall.
+  - Quiet field edit buttons 28 → 32px (14px icon) with resting opacity raised
+    from 0.38/0.30 to 0.62/0.50; trigger chip drag handle 24×28 and move/remove
+    24×24; tag editor move/remove buttons 16 → 20px; `ExampleActionsMenu` items
+    36px tall with 13px labels.
+  - Detail text sizes raised: prompt/negative bodies 11.5 → 12.5px, param values
+    10 → 11.5px (labels 10.5px), context link/labels 12px, rating value 11.5px,
+    Overview meta values / Usage / tag & trigger chips 12.5px, section headings
+    13.5px, inline inputs 13px. Context slot height 216 → 256px (measured 0px
+    internal overflow and 0px inspector page overflow at 1440×900).

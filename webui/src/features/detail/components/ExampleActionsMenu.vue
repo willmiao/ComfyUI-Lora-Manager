@@ -71,8 +71,8 @@ const emit = defineEmits<{
 
 const MENU_WIDTH = 224
 const VIEWPORT_MARGIN = 8
-const ITEM_HEIGHT = 32
-const MENU_CHROME_HEIGHT = 22
+const ITEM_HEIGHT = 36
+const MENU_CHROME_HEIGHT = 26
 
 const menuEl = ref<HTMLElement | null>(null)
 const view = ref<MenuView>(props.initialView)
@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
             v-if="showSendImage"
             type="button"
             role="menuitem"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="example-menu-send-image"
             @click="onSendImage"
           >
@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="previewDisabled"
             :aria-disabled="previewDisabled ? 'true' : undefined"
             data-testid="example-menu-set-preview"
@@ -455,7 +455,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="copyDisabled"
             :aria-disabled="copyDisabled ? 'true' : undefined"
             data-testid="example-menu-copy-prompt"
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="ratingDisabled"
             :aria-disabled="ratingDisabled ? 'true' : undefined"
             data-testid="example-menu-rating"
@@ -477,7 +477,7 @@ onBeforeUnmount(() => {
             <Shield :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
               {{ t('webui.detail.contentRating', {}, 'Content rating') }}
-            </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 font-mono lm-t-meta text-subtle">
+            </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 font-mono text-xs text-subtle">
               {{ currentRatingLabel }}
               <ChevronRight :size="11" :stroke-width="1.9" aria-hidden="true" />
             </span>
@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="openOriginalDisabled"
             :aria-disabled="openOriginalDisabled ? 'true' : undefined"
             data-testid="example-menu-open-original"
@@ -502,7 +502,7 @@ onBeforeUnmount(() => {
             v-if="isCustom"
             type="button"
             role="menuitem"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
             :disabled="deleteDisabled"
             :aria-disabled="deleteDisabled ? 'true' : undefined"
             data-testid="example-menu-delete"
@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
             <button
               v-if="fromActions && !ratingOnly"
               type="button"
-              class="grid size-6 shrink-0 place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
+              class="grid size-7 shrink-0 place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
               :aria-label="t('common.actions.back', {}, 'Back')"
               data-testid="example-menu-back"
               @click="onBack"
@@ -527,7 +527,7 @@ onBeforeUnmount(() => {
               <ArrowLeft :size="13" :stroke-width="1.8" aria-hidden="true" />
             </button>
             <span
-              class="min-w-0 flex-1 truncate px-1 lm-t-meta font-semibold text-ink-soft"
+              class="min-w-0 flex-1 truncate px-1 text-xs font-semibold text-ink-soft"
               data-testid="example-actions-title"
             >{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
           </div>
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitemradio"
             :aria-checked="currentLevel === option.level ? 'true' : 'false'"
-            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
             :class="currentLevel === option.level ? 'text-ink-strong' : 'text-ink-soft'"
             :disabled="ratingBusy"
             :data-testid="`example-rating-option-${option.level}`"

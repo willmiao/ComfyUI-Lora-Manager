@@ -3843,7 +3843,7 @@ watch(
                 <div class="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="inline-flex h-11 min-w-[46px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 font-mono lm-t-micro font-medium uppercase tracking-[0.06em] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-7"
+                    class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
                     :title="
                       stageFit === 'contain'
                         ? t('webui.detail.fillFrame', {}, 'Fill stage frame')
@@ -3863,25 +3863,25 @@ watch(
                   <button
                     v-if="stageImageSendable"
                     type="button"
-                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-8 lg:w-8"
+                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
                     :aria-label="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
                     :title="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
                     :disabled="imageSendBusy"
                     data-testid="detail-stage-send-image"
                     @click.stop="onLightboxSendImage(selectedKey)"
                   >
-                    <LoaderCircle v-if="imageSendBusy" :size="14" class="animate-spin" aria-hidden="true" />
-                    <Send v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
+                    <LoaderCircle v-if="imageSendBusy" :size="15" class="animate-spin" aria-hidden="true" />
+                    <Send v-else :size="15" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-8 lg:w-8"
+                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9 lg:w-9"
                     :aria-label="t('webui.detail.openViewer', {}, 'Open full-screen viewer')"
                     :title="t('webui.detail.openViewer', {}, 'Open full-screen viewer')"
                     data-testid="detail-stage-expand"
                     @click="openLightbox"
                   >
-                    <Maximize2 :size="14" :stroke-width="1.8" aria-hidden="true" />
+                    <Maximize2 :size="15" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -4070,7 +4070,7 @@ watch(
 
               <!-- Context: bounded-height slot on desktop so the stage above never reflows -->
               <div
-                class="lm-detail-context mt-3 lg:h-[216px] lg:min-h-[120px] lg:shrink lg:overflow-y-auto lg:pr-1"
+                class="lm-detail-context mt-3 lg:h-[256px] lg:min-h-[140px] lg:shrink lg:overflow-y-auto lg:pr-1"
                 data-testid="detail-context-slot"
               >
               <div
@@ -4080,11 +4080,11 @@ watch(
               >
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div v-if="activeExample" class="flex min-w-0 items-center gap-2">
-                    <span class="font-mono lm-t-micro font-semibold uppercase tracking-[0.1em] text-accent">
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">
                       {{ t('webui.detail.exampleLabel', {}, 'EXAMPLE') }} {{ exampleOrdinal(activeExample) }}
                     </span>
                     <span
-                      class="inline-flex h-[18px] items-center rounded border px-1.5 font-mono lm-t-micro uppercase tracking-[0.06em]"
+                      class="inline-flex h-5 items-center rounded border px-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em]"
                       :class="
                         activeExample.source === 'custom'
                           ? 'border-accent-border bg-accent-soft text-accent'
@@ -4093,12 +4093,12 @@ watch(
                     >{{ examplePlatformLabel(activeExample).toUpperCase() }}</span>
                   </div>
                   <div v-else class="flex min-w-0 items-center gap-2">
-                    <span class="font-mono lm-t-micro font-semibold uppercase tracking-[0.1em] text-accent">
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">
                       {{ t('webui.detail.previewBadge', {}, 'PREVIEW') }}
                     </span>
                     <span
                       v-if="previewSourceExample"
-                      class="inline-flex h-[18px] items-center rounded border border-line-strong bg-ground px-1.5 font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
+                      class="inline-flex h-5 items-center rounded border border-line-strong bg-ground px-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-subtle"
                     >{{ examplePlatformLabel(previewSourceExample).toUpperCase() }}</span>
                     <span v-else class="text-xs text-subtle">{{ t('webui.detail.localPreview', {}, 'Local preview') }}</span>
                   </div>
@@ -4106,7 +4106,7 @@ watch(
                   <div v-if="activeExample" class="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-micro font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-7"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-8"
                       :class="activeExampleIsPreviewSource ? 'border-line-strong bg-surface-2 text-subtle disabled:cursor-default disabled:opacity-100' : ''"
                       :disabled="previewBusy || !targetFilePath || activeExampleIsPreviewSource"
                       data-testid="detail-set-preview"
@@ -4137,7 +4137,7 @@ watch(
                     </button>
                     <button
                       type="button"
-                      class="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line-strong bg-ground text-ink-soft transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
+                      class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line-strong bg-ground text-ink-soft transition-colors hover:bg-hover hover:text-ink lg:h-8 lg:w-8"
                       :aria-label="t('webui.detail.moreExampleActions', {}, 'More example actions')"
                       :title="t('webui.detail.moreExampleActions', {}, 'More example actions')"
                       data-testid="detail-example-more"
@@ -4148,104 +4148,105 @@ watch(
                   </div>
                 </div>
 
-                <div
-                  v-if="contextParams.length"
-                  class="lm-chip-row mt-2 flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
-                  data-testid="detail-example-params"
-                >
+                <div v-if="contextParams.length" class="mt-1.5 flex items-center gap-2">
+                  <div
+                    class="lm-chip-row flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
+                    data-testid="detail-example-params"
+                  >
                   <div
                     v-for="param in contextParams"
                     :key="param.key"
-                    class="inline-flex max-w-[160px] shrink-0 items-baseline gap-1.5 rounded-md border border-line bg-surface-2 px-1.5 py-0.5"
+                    class="inline-flex max-w-[200px] shrink-0 items-baseline gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1"
                     data-testid="detail-example-param"
                     :data-param="param.key"
                   >
-                    <span class="shrink-0 font-mono lm-t-micro uppercase tracking-[0.08em] text-faint">{{ param.label }}</span>
+                    <span class="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.06em] text-subtle">{{ param.label }}</span>
                     {{ ' ' }}
                     <span
-                      class="min-w-0 truncate font-mono lm-t-micro font-medium text-ink"
+                      class="shrink-0 font-mono text-[11.5px] font-medium text-ink"
                       :title="param.value"
                     >{{ param.value }}</span>
+                  </div>
                   </div>
                   <button
                     v-if="Object.keys(contextSendableParams).length"
                     type="button"
-                    class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-1.5 text-subtle transition-colors hover:bg-accent-soft hover:text-accent"
+                    class="grid h-7 w-7 shrink-0 place-items-center self-start rounded-md border border-line bg-surface text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
                     :aria-label="t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')"
                     :title="t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')"
                     :disabled="genParamsSendBusy"
                     data-testid="detail-send-gen-params"
                     @click="onSendGenParamsToWorkflow"
                   >
-                    <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
+                    <Send :size="12.5" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
 
-                <div v-if="contextMeta?.prompt" class="mt-2" data-testid="detail-example-prompt">
+                <div v-if="contextMeta?.prompt" class="mt-1.5" data-testid="detail-example-prompt">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-sans lm-t-xs font-semibold text-muted">
+                    <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
                       {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
                     </span>
                     <div class="flex items-center gap-0.5">
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')"
                         :title="t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')"
                         :disabled="promptSendBusy"
                         data-testid="detail-send-prompt-workflow"
                         @click="onSendPromptToWorkflow(false, $event)"
                       >
-                        <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
+                        <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
                         :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
                         data-testid="detail-copy-prompt"
                         @click="contextExample && copyExamplePrompt(contextExample)"
                       >
-                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
                   <p
-                    class="clamp-2 mt-0.5 lm-t-xs leading-[1.45] text-ink-soft"
+                    class="clamp-2 mt-0.5 text-[12.5px] leading-[1.5] text-ink-soft"
                     :title="contextMeta.prompt"
                   >{{ contextMeta.prompt }}</p>
                 </div>
-                <div v-if="contextMeta?.negativePrompt" class="mt-1.5" data-testid="detail-example-negative">
+                <div v-if="contextMeta?.negativePrompt" class="mt-1" data-testid="detail-example-negative">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-sans lm-t-xs font-semibold text-muted">
+                    <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
                       {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
                     </span>
                     <div class="flex items-center gap-0.5">
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')"
                         :title="t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')"
                         :disabled="promptSendBusy"
                         data-testid="detail-send-negative-workflow"
                         @click="onSendPromptToWorkflow(true, $event)"
                       >
-                        <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
+                        <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
                         :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
                         data-testid="detail-copy-negative"
                         @click="contextExample && copyExampleNegative(contextExample)"
                       >
-                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                        <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
                   <p
-                    class="clamp-2 mt-0.5 lm-t-xs leading-[1.4] text-muted"
+                    class="clamp-2 mt-0.5 text-[12.5px] leading-[1.45] text-ink-soft"
                     :title="contextMeta.negativePrompt"
                   >{{ contextMeta.negativePrompt }}</p>
                 </div>
@@ -4259,11 +4260,11 @@ watch(
                     : t('webui.detail.noPreviewGenerationMeta', {}, 'No generation metadata found for this preview.')
                 }}</p>
 
-                <div class="mt-2 flex flex-nowrap items-center justify-between gap-2">
+                <div class="mt-1.5 flex flex-nowrap items-center justify-between gap-2">
                   <button
                     v-if="activeExample"
                     type="button"
-                    class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-7"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-8"
                     :disabled="!canManageExamples"
                     :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
                     :title="t('webui.detail.contentRating', {}, 'Content rating')"
@@ -4275,13 +4276,13 @@ watch(
                       {{ t('webui.detail.contentRating', {}, 'Content rating') }}
                     </span>
                     {{ ' ' }}
-                    <span class="font-mono lm-t-micro font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
+                    <span class="font-mono text-[11.5px] font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
                   <button
                     v-else
                     type="button"
-                    class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
                     :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
                     :disabled="previewRatingBusy"
                     data-testid="detail-preview-rating"
@@ -4290,7 +4291,7 @@ watch(
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
                     <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
-                    <span class="font-mono lm-t-micro font-semibold text-ink">{{ contextRatingLabel }}</span>
+                    <span class="font-mono text-[11.5px] font-semibold text-ink">{{ contextRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
                   <a
@@ -4298,7 +4299,7 @@ watch(
                     :href="contextLink.href"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 lm-t-micro font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-8"
                     data-testid="detail-example-source"
                   >
                     {{ contextLink.label }}
@@ -4312,7 +4313,7 @@ watch(
               <div class="mt-4 flex shrink-0 items-center justify-between gap-3 pt-2 lg:mt-auto">
                 <button
                   type="button"
-                  class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-[30px]"
+                  class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-3 text-xs font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
                   data-testid="detail-gallery-open"
                   @click="openExamples"
                 >
@@ -4323,7 +4324,7 @@ watch(
                       : t('webui.detail.allExamples', {}, 'All examples')
                   }}
                 </button>
-                <span class="font-mono text-[11px] text-subtle" aria-hidden="true" data-testid="detail-stage-nav-hint">← / →</span>
+                <span class="font-mono text-xs text-subtle" aria-hidden="true" data-testid="detail-stage-nav-hint">← / →</span>
               </div>
             </template>
           </div>
@@ -4593,20 +4594,20 @@ watch(
                   <span
                     v-for="tag in visibleTags"
                     :key="tag"
-                    class="inline-flex h-6 min-w-0 max-w-[120px] shrink items-center truncate rounded-md bg-surface-2 px-2 text-xs text-ink-soft"
+                    class="inline-flex h-7 min-w-0 max-w-[130px] shrink items-center truncate rounded-md bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
                     :title="tag"
                     data-testid="detail-tag"
                   >{{ tag }}</span>
                   <span
                     v-if="hiddenTagCount > 0"
-                    class="inline-flex h-6 shrink-0 items-center rounded-md bg-surface-2 px-1.5 font-mono lm-t-micro text-subtle"
+                    class="inline-flex h-7 shrink-0 items-center rounded-md bg-surface-2 px-2 font-mono text-xs text-subtle"
                     :title="hiddenTagTitles"
                     data-testid="detail-tags-more"
                   >+{{ hiddenTagCount }}</span>
                   <button
                     v-if="activeInlineField !== 'tags'"
                     type="button"
-                    class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     :aria-label="t('webui.detail.addTag', {}, 'Add tag')"
                     data-testid="detail-add-tag"
                     @click="startInlineEdit('tags', $event.currentTarget)"
@@ -4618,22 +4619,22 @@ watch(
 
                 <div v-if="activeInlineField === 'tags'" class="mt-2 rounded-lg border border-line bg-surface p-2.5" data-testid="detail-tags-editor">
                   <div class="flex max-h-[110px] flex-wrap items-center gap-1.5 overflow-y-auto">
-                    <span v-for="(tag, index) in tagDrafts" :key="tag" class="inline-flex h-6 items-center gap-1 rounded-md bg-accent-soft px-2 text-xs text-ink">
+                    <span v-for="(tag, index) in tagDrafts" :key="tag" class="inline-flex h-7 items-center gap-0.5 rounded-md bg-accent-soft px-2 text-[12.5px] text-ink">
                       <span>{{ tag }}</span>
-                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.tagMoveLeft', {}, 'Move tag left')" data-testid="detail-tag-move-prev" :data-index="index" @click="moveTagAt(index, index - 1)">
-                        <ChevronLeft :size="10" aria-hidden="true" />
+                      <button type="button" class="ml-0.5 grid size-5 place-items-center rounded text-subtle hover:bg-black/10 hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.tagMoveLeft', {}, 'Move tag left')" data-testid="detail-tag-move-prev" :data-index="index" @click="moveTagAt(index, index - 1)">
+                        <ChevronLeft :size="11" aria-hidden="true" />
                       </button>
-                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-ink disabled:opacity-30" :disabled="index === tagDrafts.length - 1" :aria-label="t('webui.detail.tagMoveRight', {}, 'Move tag right')" data-testid="detail-tag-move-next" :data-index="index" @click="moveTagAt(index, index + 1)">
-                        <ChevronRight :size="10" aria-hidden="true" />
+                      <button type="button" class="grid size-5 place-items-center rounded text-subtle hover:bg-black/10 hover:text-ink disabled:opacity-30" :disabled="index === tagDrafts.length - 1" :aria-label="t('webui.detail.tagMoveRight', {}, 'Move tag right')" data-testid="detail-tag-move-next" :data-index="index" @click="moveTagAt(index, index + 1)">
+                        <ChevronRight :size="11" aria-hidden="true" />
                       </button>
-                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tag }, `Remove ${tag}`)" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
-                        <X :size="11" aria-hidden="true" />
+                      <button type="button" class="grid size-5 place-items-center rounded text-subtle hover:bg-black/10 hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tag }, `Remove ${tag}`)" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
+                        <X :size="12" aria-hidden="true" />
                       </button>
                     </span>
                     <input
                       v-model="tagInputDraft"
                       type="text"
-                      class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-xs text-ink focus:border-accent focus:outline-none"
+                      class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-[12.5px] text-ink focus:border-accent focus:outline-none"
                       :placeholder="t('webui.detail.metaModal.addTagPlaceholder', {}, 'Add tag…')"
                       :aria-label="t('webui.detail.tagsLabel', {}, 'Tags')"
                       data-inline-input="true"
@@ -4647,7 +4648,7 @@ watch(
                       v-for="tag in allTagSuggestions"
                       :key="tag"
                       type="button"
-                      class="inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs transition-colors disabled:cursor-default disabled:opacity-50"
+                      class="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs transition-colors disabled:cursor-default disabled:opacity-50"
                       :class="tagDraftLowerSet.has(tag.toLowerCase()) ? 'border-line bg-surface-2 text-subtle' : 'border-line-strong bg-surface-2 text-ink-soft hover:border-accent hover:text-accent'"
                       :disabled="tagDraftLowerSet.has(tag.toLowerCase())"
                       :data-tag="tag"
@@ -4845,7 +4846,7 @@ watch(
                   <div v-if="activeInlineField !== 'base'" class="lm-context-row lm-context-row--three lm-lowfreq-row">
                     <span class="lm-context-label">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</span>
                     <div class="min-w-0">
-                      <span class="inline-flex h-6 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-xs font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
+                      <span class="inline-flex h-7 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
                         <span class="truncate" data-testid="detail-meta-base">{{ baseLabel }}</span>
                       </span>
                     </div>
@@ -4914,10 +4915,10 @@ watch(
                 <section v-if="capabilities.usageTips" class="lm-ov-usage @container" data-testid="detail-usage-tips-card">
                   <template v-if="activeInlineField !== 'usage'">
                     <div class="flex min-h-[42px] flex-wrap items-center gap-x-4 gap-y-1">
-                      <h2 class="shrink-0 font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}</h2>
+                      <h2 class="shrink-0 font-sans text-[13.5px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}</h2>
                       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                         <template v-if="usageTipChips.length">
-                          <span v-for="chip in usageTipChips" :key="chip.key" class="inline-flex items-baseline gap-1.5 text-xs" :title="chip.title" data-testid="detail-usage-tip">
+                          <span v-for="chip in usageTipChips" :key="chip.key" class="inline-flex items-baseline gap-1.5 text-[12.5px]" :title="chip.title" data-testid="detail-usage-tip">
                             <span class="text-muted">{{ chip.label }}</span>{{ ' ' }}
                             <span class="font-mono font-semibold text-ink">{{ chip.value }}</span>
                           </span>
@@ -5015,22 +5016,22 @@ watch(
                         data-trigger-sort-chip="true"
                       >
                         <span
-                          class="inline-flex h-6 w-5 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-subtle hover:bg-hover hover:text-ink"
+                          class="inline-flex h-7 w-6 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-subtle hover:bg-hover hover:text-ink"
                           :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')"
                           data-testid="detail-trigger-drag-handle"
                           @pointerdown.stop="onTriggerHandlePointerDown(slot.sourceIndex, $event)"
                         >
                           <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
                         </span>
-                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex - 1)">
-                          <ChevronLeft :size="11" aria-hidden="true" />
+                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-[12.5px] text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
+                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex - 1)">
+                          <ChevronLeft :size="12" aria-hidden="true" />
                         </button>
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === triggerDraft.length - 1" :aria-label="t('webui.detail.metaModal.moveTriggerRight', {}, 'Move trigger word right')" data-testid="detail-trigger-move-next" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex + 1)">
-                          <ChevronRight :size="11" aria-hidden="true" />
+                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-ink disabled:opacity-30" :disabled="slot.sourceIndex === triggerDraft.length - 1" :aria-label="t('webui.detail.metaModal.moveTriggerRight', {}, 'Move trigger word right')" data-testid="detail-trigger-move-next" :data-index="slot.sourceIndex" @click="moveTriggerAt(slot.sourceIndex, slot.sourceIndex + 1)">
+                          <ChevronRight :size="12" aria-hidden="true" />
                         </button>
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
-                          <X :size="11" aria-hidden="true" />
+                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
+                          <X :size="12" aria-hidden="true" />
                         </button>
                       </div>
                       </template>
@@ -5996,13 +5997,13 @@ video.lm-detail-media {
 }
 .lm-context-row {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) auto auto;
-  min-height: 29px;
+  grid-template-columns: 82px minmax(0, 1fr) auto auto;
+  min-height: 34px;
   align-items: center;
   gap: 10px;
 }
 .lm-context-row--three {
-  grid-template-columns: 74px minmax(0, 1fr) auto;
+  grid-template-columns: 82px minmax(0, 1fr) auto;
 }
 .lm-context-label {
   font-size: 12.5px;
@@ -6041,16 +6042,16 @@ video.lm-detail-media {
 }
 .lm-trig-chip {
   display: inline-flex;
-  height: 28px;
+  height: 30px;
   max-width: 100%;
   align-items: center;
   overflow: hidden;
   border: 1px solid var(--lm-line-strong);
   border-radius: 6px;
   background: var(--lm-ground);
-  padding: 0 8px;
+  padding: 0 10px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--lm-ink-soft);
   cursor: copy;
   transition: border-color 140ms ease, background-color 140ms ease;
@@ -6073,13 +6074,21 @@ video.lm-detail-media {
 .lm-trig-edit-chip {
   display: inline-flex;
   max-width: 100%;
-  min-height: 30px;
+  min-height: 34px;
   align-items: center;
   gap: 4px;
   border: 1px solid var(--lm-line-strong);
   border-radius: 6px;
   background: var(--lm-ground);
-  padding: 0 4px 0 6px;
+  padding: 0 5px 0 4px;
+}
+.lm-ov-root h2 {
+  font-size: 13.5px;
+  color: var(--lm-ink-soft);
+}
+.lm-ov-desc-details summary {
+  font-size: 13px;
+  color: var(--lm-ink-soft);
 }
 .lm-ov-text-block {
   min-width: 0;
@@ -6136,13 +6145,13 @@ video.lm-detail-media {
 }
 .lm-field-edit-btn {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: none;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  color: var(--lm-subtle);
+  color: var(--lm-muted);
   transition: background-color 140ms ease, color 140ms ease;
 }
 .lm-field-edit-btn:hover:not(:disabled),
@@ -6150,6 +6159,10 @@ video.lm-detail-media {
   background: var(--lm-hover);
   color: var(--lm-ink);
   outline: none;
+}
+.lm-field-edit-btn svg {
+  width: 14px;
+  height: 14px;
 }
 .lm-field-edit-btn:disabled {
   cursor: not-allowed;
@@ -6160,7 +6173,7 @@ video.lm-detail-media {
   border-radius: 7px;
   background: var(--lm-ground);
   color: var(--lm-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.4;
   padding: 5px 9px;
   outline: none;
@@ -6183,13 +6196,13 @@ video.lm-detail-media {
 .lm-inline-save-btn,
 .lm-inline-cancel-btn {
   display: inline-flex;
-  height: 32px;
+  height: 34px;
   flex: none;
   align-items: center;
   justify-content: center;
   border-radius: 7px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 12px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 .lm-inline-save-btn {
@@ -6348,10 +6361,10 @@ video.lm-detail-media {
   transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 .lm-edit-btn-quiet {
-  opacity: 0.38;
+  opacity: 0.62;
 }
 .lm-lowfreq-edit-btn {
-  opacity: 0.3;
+  opacity: 0.5;
 }
 .lm-lowfreq-row:hover .lm-lowfreq-edit-btn,
 .lm-lowfreq-row:focus-within .lm-lowfreq-edit-btn,
