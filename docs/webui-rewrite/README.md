@@ -71,7 +71,14 @@ Model Detail task-first Overview implementation: [model-detail-task-first-ux.md]
 
 ## Verification
 
-- `cd webui && npm run typecheck && npm test` — **290 tests across 26 files**
+- `cd webui && npm run typecheck && npm test` — **1,033 tests across 120 files**
+  (latest 2026-12-25 final regression after F09 contract and batches B–F; full
+  classic vitest 2,768 tests across 284 files; full backend `pytest` green with
+  new `llm_configured` contract snapshot updated to add only `'llm_configured': False`,
+  and 59 i18n tests passing). Every batch A–F also ran production-build browser
+  checks on isolated `8199` standalone sandboxes (`--settings-path` under `/tmp`,
+  all sandbox processes and directories cleaned afterwards).
+- Earlier historical verification baseline — **290 tests across 26 files** at initial slice
   (runtime adapter, APIs + detail/version/example-media clients, folder tree,
   formatting, description sanitizer, NSFW, syntax, media thumbnails, i18n,
   selection, URL state + detail deep-link helpers, UI store + density,

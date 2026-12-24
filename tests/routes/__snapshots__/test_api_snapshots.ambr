@@ -30,6 +30,7 @@
       'huggingface_api_key_set': False,
       'language': 'en',
       'llm_api_key_set': False,
+      'llm_configured': False,
       'other_models_paths_available': False,
       'proxy_password_set': False,
       'sidecar_storage_root': '/sidecars',
