@@ -329,9 +329,10 @@ export async function saveModelMetadata(
         | 'skip_metadata_refresh'
       >
     > & Record<string, unknown>,
+  prefix = 'loras',
   client: HttpClient = defaultHttp,
 ): Promise<SaveMetadataResponse> {
-  return client.post<SaveMetadataResponse>(LORA_ENDPOINTS.saveMetadata, {
+  return client.post<SaveMetadataResponse>(`/api/lm/${encodeURIComponent(prefix)}/save-metadata`, {
     body: { file_path: filePath, ...patch },
   })
 }

@@ -89,6 +89,8 @@ import {
   validateTriggerWords,
   type UsageDraftValues,
 } from './inlineEdit'
+import CreatorPickerPopover from './components/CreatorPickerPopover.vue'
+import type { CreatorSelection } from './creator'
 import ExampleActionsMenu from './components/ExampleActionsMenu.vue'
 import ExampleDeleteDialog from './components/ExampleDeleteDialog.vue'
 import ExampleImportDialog from './components/ExampleImportDialog.vue'
@@ -373,6 +375,7 @@ let overlayDismissed = false
 
 function resetTransientState(): void {
   activeTab.value = 'overview'
+  creatorPickerOpen.value = false
   heroRevealed.value = false
   previewFailed.value = false
   creatorImageFailed.value = false
@@ -408,7 +411,10 @@ const updatedLabel = computed(() => {
 })
 
 const hasCreatorRow = computed(() =>
-  Boolean(detail.value && (detail.value.creatorName || updatedLabel.value || detail.value.updateAvailable)),
+  Boolean(
+    detail.value &&
+      (supportsCreatorEditing.value || detail.value.creatorName || updatedLabel.value || detail.value.updateAvailable),
+  ),
 )
 
 const effectiveFavorite = computed(() => props.favorite ?? detail.value?.favorite ?? false)
@@ -440,6 +446,49 @@ const creatorProfileUrl = computed(() => {
   if (!name) return ''
   return `https://${civitaiHostFromSettings(props.settings)}/user/${encodeURIComponent(name)}`
 })
+
+const creatorPickerOpen = ref(false)
+const creatorChipWrapEl = ref<HTMLElement | null>(null)
+const supportsCreatorEditing = computed(() => props.resourceKind !== 'workflows')
+const creatorMetadataPrefix = computed(() =>
+  ['loras', 'checkpoints', 'embeddings'].includes(props.resourceKind) ? props.resourceKind : 'loras',
+)
+const currentCreator = computed<CreatorSelection | null>(() => {
+  const username = detail.value?.creatorName?.trim() || ''
+  if (!username) return null
+  return { username, image: detail.value?.creatorImage || null }
+})
+const creatorManualHint = computed(() =>
+  t('modals.model.metadata.creatorManualHint', {}, "Added manually. Metadata refresh won't overwrite it."),
+)
+
+function toggleCreatorPicker(): void {
+  creatorPickerOpen.value = !creatorPickerOpen.value
+}
+
+function onCreatorSaved(next: CreatorSelection | null): void {
+  const fp = targetFilePath.value
+  if (fp) {
+    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', fp], (old) => {
+      if (!old?.metadata) return old
+      const civitai = { ...(old.metadata.civitai || {}) }
+      if (next) {
+        civitai.creator = {
+          username: next.username,
+          ...(next.image ? { image: next.image } : {}),
+          source: 'manual',
+        }
+      } else {
+        delete civitai.creator
+      }
+      return { ...old, metadata: { ...old.metadata, civitai } }
+    })
+  }
+  void Promise.allSettled([
+    queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
+    queryClient.invalidateQueries({ queryKey: ['loras'] }),
+  ])
+}
 
 const versionHasUpdateOverride = ref<boolean | null>(null)
 const hasEffectiveUpdate = computed(
@@ -791,6 +840,7 @@ const activeGridKey = computed(() => activeExample.value?.key ?? effectivePrevie
 const previewBusy = computed(() => Boolean(previewBusyKey.value))
 const childOverlayOpen = computed(
   () =>
+    creatorPickerOpen.value ||
     importOpen.value ||
     exampleMenu.open ||
     Boolean(deleteTarget.value) ||
@@ -4324,32 +4374,73 @@ onBeforeUnmount(() => {
                     <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                   </button>
 
-                  <div v-if="hasCreatorRow" class="ml-auto flex min-w-0 items-center gap-1.5" data-testid="detail-creator-row">
-                    <template v-if="detail.creatorName">
-                      <a
-                        v-if="creatorProfileUrl"
-                        :href="creatorProfileUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex min-w-0 items-center gap-1.5 rounded hover:text-accent"
-                        data-testid="detail-creator-link"
-                      >
-                        <img
-                          v-if="detail.creatorImage && !creatorImageFailed"
-                          :src="detail.creatorImage"
-                          alt=""
-                          class="size-[18px] shrink-0 rounded-full object-cover"
-                          loading="lazy"
-                          decoding="async"
-                          data-testid="detail-creator-avatar"
-                          @error="creatorImageFailed = true"
+                  <div v-if="hasCreatorRow" class="ml-auto flex min-w-0 flex-wrap items-center gap-1.5" data-testid="detail-creator-row">
+                    <div ref="creatorChipWrapEl" class="relative flex min-w-0 items-center gap-0.5">
+                      <template v-if="detail.creatorName">
+                        <a
+                          v-if="creatorProfileUrl"
+                          :href="creatorProfileUrl"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex min-w-0 items-center gap-1.5 rounded hover:text-accent"
+                          data-testid="detail-creator-link"
                         >
-                        <span v-else class="grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold uppercase text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
-                        <span class="min-w-0 max-w-[130px] truncate text-xs font-medium text-ink-soft hover:text-accent" :title="detail.creatorName" data-testid="detail-creator-name">{{ detail.creatorName }}</span>
-                      </a>
-                      <span v-if="detail.creatorSource === 'manual'" class="inline-flex h-4 items-center rounded border border-line px-1 font-mono text-[9px] text-subtle" data-testid="detail-creator-manual">{{ t('webui.detail.creatorManual', {}, 'Manual') }}</span>
-                      <span v-if="updatedLabel" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
-                    </template>
+                          <img
+                            v-if="detail.creatorImage && !creatorImageFailed"
+                            :src="detail.creatorImage"
+                            alt=""
+                            class="size-[18px] shrink-0 rounded-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                            data-testid="detail-creator-avatar"
+                            @error="creatorImageFailed = true"
+                          >
+                          <span v-else class="grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold uppercase text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
+                          <span class="min-w-0 max-w-[130px] truncate text-xs font-medium text-ink-soft hover:text-accent" :title="detail.creatorName" data-testid="detail-creator-name">{{ detail.creatorName }}</span>
+                        </a>
+                        <span
+                          v-if="detail.creatorSource === 'manual'"
+                          class="ml-1 inline-flex h-4 items-center rounded border border-line px-1 font-mono text-[9px] text-subtle"
+                          :title="creatorManualHint"
+                          data-testid="detail-creator-manual"
+                        >{{ t('modals.model.metadata.creatorManual', {}, t('webui.detail.creatorManual', {}, 'Manual')) }}</span>
+                        <button
+                          v-if="supportsCreatorEditing"
+                          type="button"
+                          class="lm-field-edit-btn lm-lowfreq-edit-btn"
+                          :aria-label="t('modals.model.metadata.creatorEdit', {}, 'Edit creator')"
+                          :title="t('modals.model.metadata.creatorEdit', {}, 'Edit creator')"
+                          aria-haspopup="dialog"
+                          :aria-expanded="creatorPickerOpen"
+                          data-testid="detail-edit-creator"
+                          @click="toggleCreatorPicker"
+                        >
+                          <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        </button>
+                      </template>
+                      <button
+                        v-else-if="supportsCreatorEditing"
+                        type="button"
+                        class="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-strong px-2 text-xs text-subtle transition-colors hover:border-accent hover:text-accent"
+                        :title="t('modals.model.metadata.creatorAdd', {}, 'Add creator')"
+                        aria-haspopup="dialog"
+                        :aria-expanded="creatorPickerOpen"
+                        data-testid="detail-add-creator"
+                        @click="toggleCreatorPicker"
+                      >
+                        <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                        {{ t('modals.model.metadata.creatorAdd', {}, 'Add creator') }}
+                      </button>
+                      <CreatorPickerPopover
+                        v-model:open="creatorPickerOpen"
+                        :file-path="targetFilePath"
+                        :creator="currentCreator"
+                        :model-type-prefix="creatorMetadataPrefix"
+                        :anchor-el="creatorChipWrapEl"
+                        @saved="onCreatorSaved"
+                      />
+                    </div>
+                    <span v-if="updatedLabel && (detail.creatorName || supportsCreatorEditing)" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
                     <span v-if="updatedLabel" class="text-xs text-subtle" data-testid="detail-updated">{{ updatedLabel }}</span>
                     <span
                       v-if="hasEffectiveUpdate"

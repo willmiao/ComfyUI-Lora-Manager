@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildFolderTree,
   buildLoraListQuery,
   findFolder,
   folderAncestors,
   normalizeSort,
+  saveModelMetadata,
 } from '@/api/lora'
+import type { HttpClient } from '@/api/http'
 import type { FolderIndexNode } from '@/api/types'
 
 describe('buildLoraListQuery', () => {
@@ -146,5 +148,28 @@ describe('normalizeSort', () => {
     expect(normalizeSort('published:desc')).toBe('published:desc')
     expect(normalizeSort('nonsense')).toBe('name:asc')
     expect(normalizeSort(null)).toBe('name:asc')
+  })
+})
+
+describe('saveModelMetadata', () => {
+  it('routes to the requested model prefix and defaults to loras', async () => {
+    const client = {
+      post: vi.fn().mockResolvedValue({ success: true, auto_tags: [] }),
+    } as unknown as HttpClient
+    const postMock = client.post as ReturnType<typeof vi.fn>
+
+    await saveModelMetadata('/models/loras/a.safetensors', { civitai: { creator: null } }, undefined, client)
+    expect(postMock.mock.calls[0][0]).toBe('/api/lm/loras/save-metadata')
+
+    await saveModelMetadata(
+      '/models/checkpoints/a.safetensors',
+      { civitai: { creator: null } },
+      'checkpoints',
+      client,
+    )
+    expect(postMock.mock.calls[1][0]).toBe('/api/lm/checkpoints/save-metadata')
+    expect(postMock.mock.calls[1][1]).toEqual({
+      body: { file_path: '/models/checkpoints/a.safetensors', civitai: { creator: null } },
+    })
   })
 })

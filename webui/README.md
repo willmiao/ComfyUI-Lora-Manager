@@ -37,7 +37,9 @@ Implemented and verified against the live API and a sandbox library:
   context slot so stage geometry stays stable); selecting an example shows its
   generation metadata, `Set as preview`, rating, overflow menu and source link.
   Right header = semantic `model_name` H1 with inline pencil, inline Version name,
-  creator/update meta on the version line, compact Tags + inline tag editor, and
+  editable creator chip (pencil / `+ Add creator` opening the library-backed
+  creator picker popover with instant save/remove and Manual badge tooltip) +
+  update meta on the version line, compact Tags + inline tag editor, and
   primary actions (Send, View on source, Favorite) on the left with legacy License
   permission icons + neutral icon-only Delete anchored right. Top tabs stay
   `Overview` / `Examples` / `Versions` (non-Overview panels unchanged). Overview
