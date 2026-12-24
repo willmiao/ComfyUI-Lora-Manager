@@ -350,6 +350,65 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(textOf(source)).toContain('Open on CivitAI')
   })
 
+  it('shows source generation metadata for the Preview stage and links to the source example', async () => {
+    await mountReady(
+      buildMetadata({
+        images: [META_IMAGE],
+        preview_source: { type: 'civitai', index: 0, url: META_IMAGE.url },
+      }),
+    )
+
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(qExists('detail-preview-meta')).toBe(true)
+    expect(qExists('detail-example-meta')).toBe(false)
+    expect(qExists('detail-set-preview')).toBe(false)
+    expect(qExists('detail-preview-no-meta')).toBe(false)
+    expect(qa('detail-example-param').map((param) => param.getAttribute('data-param'))).toContain('seed')
+    expect(textOf(q('detail-example-prompt'))).toContain('A golden king on a ruined throne')
+
+    await click(q('detail-copy-prompt'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('A golden king on a ruined throne')
+    await click(q('detail-copy-negative'))
+    expect(clipboard.copyText).toHaveBeenLastCalledWith('blurry, low detail')
+
+    await click(q('detail-preview-context-source'))
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
+    expect(qExists('detail-example-meta')).toBe(true)
+  })
+
+  it('renders an explicit Preview metadata fallback for an independent uploaded preview', async () => {
+    await mountReady(
+      buildMetadata({
+        images: [META_IMAGE],
+        preview_source: { type: 'upload' },
+      }),
+    )
+
+    expect(qExists('detail-preview-meta')).toBe(true)
+    expect(qExists('detail-preview-no-meta')).toBe(true)
+    expect(textOf(q('detail-preview-no-meta'))).toBe('No generation metadata found for this preview.')
+    expect(qExists('detail-preview-rating')).toBe(true)
+    expect(qExists('detail-set-preview')).toBe(false)
+    expect(q<HTMLAnchorElement>('detail-example-source').getAttribute('href')).toContain(PREVIEW)
+  })
+
+  it('does not show the missing-metadata notice when an example only has numeric params', async () => {
+    const paramsOnly: CivitaiImage = {
+      url: 'https://image.civitai.com/x/99/original=true/99.jpeg',
+      nsfwLevel: 1,
+      type: 'image',
+      meta: { steps: 24, seed: 12345, sampler: 'Euler a' },
+    }
+    await mountReady(
+      buildMetadata({ images: [paramsOnly], preview_source: { type: 'upload' } }),
+    )
+    await click(qAExampleThumb('civitai:0'))
+
+    expect(qExists('detail-example-meta')).toBe(true)
+    expect(qExists('detail-example-params')).toBe(true)
+    expect(qExists('detail-example-no-meta')).toBe(false)
+  })
+
   it('pairs local files with CivitAI and custom examples, counts them and filters the grid', async () => {
     api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
     await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
@@ -470,13 +529,13 @@ describe('ModelDetailSheet — set as preview', () => {
       '/loras_static/images/updated.jpg',
     )
 
-    // Clicking the Preview filmstrip thumb or "Preview uses Example 02" caption
-    // opens the Preview role backed by that same media source.
+    // Clicking the Preview filmstrip thumb opens the Preview role; clicking the
+    // "Preview uses Example 02" caption navigates to the source example itself.
     await click(qa('detail-showcase-thumb')[0])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated.jpg')
     await click(q('detail-preview-source'))
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
 
     // PREVIEW badge follows Example 02 in the grid while Example 01 stays first.
     expect(qa('detail-example-preview-badge')).toHaveLength(1)

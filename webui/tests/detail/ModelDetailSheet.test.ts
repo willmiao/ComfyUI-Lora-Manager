@@ -311,8 +311,9 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
 
     const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.className).toContain('lg:w-[min(1264px,calc(100vw-64px))]')
-    expect(dialog.className).toContain('lg:h-[min(884px,calc(100vh-48px))]')
-    expect(q('detail-showcase').className).toContain('lg:w-[580px]')
+    expect(dialog.className).toContain('lg:h-[min(884px,calc(100dvh-48px))]')
+    expect(dialog.className).toContain('md:bottom-4')
+    expect(q('detail-showcase').className).toContain('lg:w-[clamp(440px,44vw,580px)]')
   })
 
   it('keeps H1 on model_name while card model_name_display prefers file_name', async () => {
@@ -402,7 +403,9 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-source-link')).toBe(false)
 
     expect(textOf(q('detail-no-trigger-words'))).toBe('No trigger word needed')
-    expect((q('detail-copy-all-trigger-words') as HTMLButtonElement).disabled).toBe(true)
+    expect(qExists('detail-copy-all-trigger-words')).toBe(false)
+    expect(qExists('detail-usage-add-param')).toBe(false)
+    expect(qExists('detail-edit-tags')).toBe(false)
     expect(textOf(q('detail-no-usage-tips'))).toBe('Not set')
     expect(qExists('detail-usage-tips-add')).toBe(true)
     expect(qExists('detail-notes')).toBe(true)
@@ -497,8 +500,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     const { toast } = await mountReady()
     await click(qa('detail-trigger-word')[0])
     expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style')
-    await click(q('detail-copy-all-trigger-words'))
-    expect(clipboard.copyText).toHaveBeenLastCalledWith('elden ring style, yoshitaka amano')
+    expect(qExists('detail-copy-all-trigger-words')).toBe(false)
 
     await click(q('detail-copy-location'))
     expect(clipboard.copyText).toHaveBeenLastCalledWith('/models/loras/Flux.1 D/style/')
@@ -731,7 +733,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(qa('detail-example-preview-badge')).toHaveLength(1)
     expect(textOf(q('detail-example-preview-badge'))).toBe('PREVIEW')
     expect(qa('detail-example-active')).toHaveLength(1)
-    expect(q('detail-examples-grid').classList.contains('grid-cols-3')).toBe(true)
+    expect(q('detail-examples-grid').classList.contains('@lg:grid-cols-3')).toBe(true)
     expect(tiles[0].parentElement?.classList.contains('aspect-square')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')
 
@@ -1335,5 +1337,175 @@ describe('ModelDetailSheet — close focus restoration', () => {
 
     matchesSpy.mockRestore()
     opener.remove()
+  })
+})
+
+describe('ModelDetailSheet — single-entry edit, dirty guards and panel persistence', () => {
+  it('uses a single tag entry and restores focus to the reopened trigger after Escape cancel', async () => {
+    await mountReady()
+    expect(qExists('detail-edit-tags')).toBe(false)
+    expect(qExists('detail-usage-add-param')).toBe(false)
+
+    await click(q('detail-add-tag'))
+    expect(qExists('detail-tags-editor')).toBe(true)
+    expect(qExists('detail-add-tag')).toBe(false)
+    expect(document.activeElement).toBe(q('detail-tag-input'))
+
+    await click(q('detail-tag-draft-remove'))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('detail-tags-editor')).toBe(false)
+    expect(qExists('detail-discard-dialog')).toBe(false)
+    expect(document.activeElement).toBe(q('detail-add-tag'))
+  })
+
+  it('confirms before discarding dirty inline drafts when switching fields or closing', async () => {
+    const { wrapper } = await mountReady()
+    await click(q('detail-notes-edit'))
+    const notesInput = q<HTMLTextAreaElement>('detail-notes-input')
+    notesInput.value = 'Unsaved note'
+    notesInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+
+    await click(q('detail-edit-model-name'))
+    expect(qExists('detail-discard-dialog')).toBe(true)
+    expect(qExists('detail-notes-input')).toBe(true)
+    expect(q<HTMLTextAreaElement>('detail-notes-input').value).toBe('Unsaved note')
+    expect(qExists('detail-model-name-input')).toBe(false)
+
+    await click(q('detail-discard-cancel'))
+    expect(qExists('detail-discard-dialog')).toBe(false)
+    expect(qExists('detail-notes-input')).toBe(true)
+
+    await click(q('detail-edit-model-name'))
+    await click(q('detail-discard-confirm'))
+    expect(qExists('detail-discard-dialog')).toBe(false)
+    expect(qExists('detail-notes-input')).toBe(false)
+    expect(qExists('detail-model-name-input')).toBe(true)
+
+    const nameInput = q<HTMLInputElement>('detail-model-name-input')
+    nameInput.value = 'Changed model'
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-close'))
+    expect(qExists('detail-discard-dialog')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('detail-discard-dialog')).toBe(false)
+    expect(qExists('detail-model-name-input')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    await click(q('detail-close'))
+    await click(q('detail-discard-confirm'))
+    expect(wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('handles Escape on non-Overview tabs and guards prev/next navigation on dirty drafts', async () => {
+    const { wrapper } = await mountReady({}, { hasPrev: true, hasNext: true })
+    await click(q('detail-notes-edit'))
+    const notesInput = q<HTMLTextAreaElement>('detail-notes-input')
+    notesInput.value = 'Dirty tab note'
+    notesInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+
+    await click(q('detail-tab-examples'))
+    expect(qExists('detail-notes-input')).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('detail-discard-dialog')).toBe(true)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await click(q('detail-discard-cancel'))
+
+    await click(q('detail-prev'))
+    expect(qExists('detail-discard-dialog')).toBe(true)
+    await click(q('detail-discard-confirm'))
+    expect(wrapper.emitted('prev')).toEqual([[]])
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    // A clean editor left open on Overview must not swallow Escape on another tab.
+    await click(q('detail-tab-overview'))
+    await click(q('detail-notes-edit'))
+    await click(q('detail-tab-examples'))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(qExists('detail-discard-dialog')).toBe(false)
+    expect(wrapper.emitted('close')).toEqual([[]])
+  })
+
+  it('edits half-open Usage ranges and validates min/max order and integer clipSkip inline', async () => {
+    await mountReady({ usage_tips: { strength_min: 0.6, custom_tip: 'keep' } })
+    await click(q('detail-usage-tips-add'))
+    expect(q<HTMLInputElement>('detail-usage-min').value).toBe('0.6')
+    expect(q<HTMLInputElement>('detail-usage-max').value).toBe('')
+
+    const strength = q<HTMLInputElement>('detail-usage-strength')
+    strength.value = '0.7'
+    strength.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-usage-save'))
+    const patch = api.saveModelMetadata.mock.calls.at(-1)?.[1] as { usage_tips: string }
+    expect(JSON.parse(patch.usage_tips)).toEqual({ strength_min: 0.6, strength: 0.7, custom_tip: 'keep' })
+
+    await click(q('detail-usage-tips-add'))
+    const minInput = q<HTMLInputElement>('detail-usage-min')
+    const maxInput = q<HTMLInputElement>('detail-usage-max')
+    minInput.value = '1.2'
+    minInput.dispatchEvent(new Event('input', { bubbles: true }))
+    maxInput.value = '0.8'
+    maxInput.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    const callsBefore = api.saveModelMetadata.mock.calls.length
+    await click(q('detail-usage-save'))
+    expect(textOf(q('detail-inline-error'))).toContain('less than or equal to max')
+    expect(api.saveModelMetadata.mock.calls.length).toBe(callsBefore)
+
+    minInput.value = '0.4'
+    minInput.dispatchEvent(new Event('input', { bubbles: true }))
+    const clipSkip = q<HTMLInputElement>('detail-usage-clip-skip')
+    clipSkip.value = '1.5'
+    clipSkip.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await click(q('detail-usage-save'))
+    expect(textOf(q('detail-inline-error'))).toContain('whole number')
+    expect(api.saveModelMetadata.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('reorders trigger phrases with explicit move buttons', async () => {
+    await mountReady()
+    await click(q('detail-edit-triggers'))
+    const moveNext = qa('detail-trigger-move-next').find((el) => el.getAttribute('data-index') === '0')!
+    await click(moveNext)
+    const values = qa<HTMLInputElement>('detail-trigger-chip-input').map((input) => input.value)
+    expect(values).toEqual(['yoshitaka amano', 'elden ring style'])
+    await click(q('detail-triggers-save'))
+    expect(api.saveModelMetadata).toHaveBeenLastCalledWith(DETAIL_PATH, {
+      civitai: { trainedWords: ['yoshitaka amano', 'elden ring style'] },
+    })
+  })
+
+  it('keeps Versions filter and loaded list when leaving and returning to the tab', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue({
+      modelId: 667004, shouldIgnore: false, hasUpdate: true,
+      versions: [
+        { versionId: 746484, name: 'V1', baseModel: 'Flux.1 D', isInLibrary: true, shouldIgnore: false, fileCount: 1, filePath: '/m/v1.safetensors' },
+        { versionId: 800000, name: 'V2', baseModel: 'SDXL 1.0', isInLibrary: false, shouldIgnore: false, fileCount: 2 },
+      ],
+    })
+    await mountReady()
+    await click(q('detail-tab-versions'))
+    await settle()
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledTimes(1)
+
+    await click(q('versions-filter-all'))
+    expect(q('versions-filter-all').getAttribute('aria-pressed')).toBe('true')
+    await click(q('detail-tab-overview'))
+    expect(q('detail-versions').style.display).toBe('none')
+    await click(q('detail-tab-versions'))
+
+    expect(q('detail-versions').style.display).not.toBe('none')
+    expect(q('versions-filter-all').getAttribute('aria-pressed')).toBe('true')
+    expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenCalledTimes(1)
   })
 })

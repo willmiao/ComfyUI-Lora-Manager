@@ -281,6 +281,7 @@ function retryDetails(): void {
  * ------------------------------------------------------------------------- */
 
 const activeTab = ref<DetailTab>('overview')
+const versionsTabMounted = ref(false)
 const tablistEl = ref<HTMLElement | null>(null)
 const inspectorEl = ref<HTMLElement | null>(null)
 
@@ -312,6 +313,7 @@ watch(availableTabs, (tabs) => {
 function activateTab(key: DetailTab): void {
   if (!availableTabs.value.some((tab) => tab.key === key)) return
   activeTab.value = key
+  if (key === 'versions') versionsTabMounted.value = true
   if (inspectorEl.value) inspectorEl.value.scrollTop = 0
 }
 
@@ -319,7 +321,14 @@ function openExamples(): void {
   // The footer button toggles between the management grid and the overview;
   // the Examples tab stays available even when empty so imports have a home.
   activateTab(activeTab.value === 'examples' ? 'overview' : 'examples')
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1023px)').matches) {
+    void nextTick(() => tablistEl.value?.scrollIntoView?.({ block: 'start' }))
+  }
 }
+
+watch(activeTab, (tab) => {
+  if (tab === 'versions') versionsTabMounted.value = true
+})
 
 function onTabKeydown(event: KeyboardEvent, index: number): void {
   const tabs = availableTabs.value
@@ -610,6 +619,9 @@ const exampleMenu = reactive<{
 }>({ open: false, key: '', x: 0, y: 0, initialView: 'actions' })
 
 const importOpen = ref(false)
+const discardConfirmOpen = ref(false)
+const discardCancelBtn = ref<HTMLButtonElement | null>(null)
+const discardConfirmBtn = ref<HTMLButtonElement | null>(null)
 const deleteTargetKey = ref<string | null>(null)
 const deleteBusy = ref(false)
 const deleteError = ref<string | null>(null)
@@ -663,6 +675,11 @@ const activeExample = computed<ModelDetailExample | null>(() => {
   return examples.value.find((example) => example.key === selectedKey.value) ?? null
 })
 
+/** Example whose generation metadata backs the current stage (Preview falls back to its source example). */
+const contextExample = computed<ModelDetailExample | null>(
+  () => activeExample.value ?? (selectedKey.value === 'preview' ? previewSourceExample.value : null),
+)
+
 interface ShowcaseItem {
   key: string
   kind: 'preview' | 'example'
@@ -711,6 +728,7 @@ const childOverlayOpen = computed(
     imageSendSelector.open ||
     modelSendSelector.open ||
     modelDelete.open ||
+    discardConfirmOpen.value ||
     downloadWizardState.open ||
     batchSummaryState.open,
 )
@@ -937,9 +955,9 @@ function revealByKey(key: string): void {
   else revealExample(key)
 }
 
-const activeExampleMeta = computed(() => activeExample.value?.meta ?? null)
-const activeExampleParams = computed(() => {
-  const meta = activeExampleMeta.value
+const contextMeta = computed(() => contextExample.value?.meta ?? null)
+const contextParams = computed(() => {
+  const meta = contextMeta.value
   if (!meta) return []
   const rows: { key: string; label: string; value: string }[] = [
     { key: 'steps', label: t('webui.detail.paramSteps', {}, 'STEPS'), value: meta.steps },
@@ -953,14 +971,22 @@ const activeExampleParams = computed(() => {
   return rows.filter((row) => row.value)
 })
 const activeExampleRatingLabel = computed(() => ratingLabel(activeExample.value?.nsfwLevel ?? 0))
-const activeExampleLink = computed<{ href: string; label: string } | null>(() => {
-  const example = activeExample.value
-  if (!example) return null
-  if (example.source === 'civitai' && detail.value?.civitaiUrl) {
-    return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }
+const contextRatingLabel = computed(() =>
+  ratingLabel(contextExample.value?.nsfwLevel ?? detail.value?.previewNsfwLevel ?? 0),
+)
+const contextLink = computed<{ href: string; label: string } | null>(() => {
+  const example = contextExample.value
+  if (example) {
+    if (example.source === 'civitai' && detail.value?.civitaiUrl) {
+      return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }
+    }
+    const href = runtime.mediaUrl(example.url)
+    return href ? { href, label: t('webui.detail.openOriginal', {}, 'Open original') } : null
   }
-  const href = runtime.mediaUrl(example.url)
-  return href ? { href, label: t('webui.detail.openOriginal', {}, 'Open original') } : null
+  const previewUrl = previewSrc.value
+  return previewUrl && !usingFallback.value
+    ? { href: previewUrl, label: t('webui.detail.openOriginal', {}, 'Open original') }
+    : null
 })
 
 function showcaseThumbSrc(example: ModelDetailExample | null | undefined): string {
@@ -1452,6 +1478,7 @@ function onImportOpenSettings(): void {
 }
 
 function resetShowcaseState(): void {
+  versionsTabMounted.value = false
   selectedKey.value = 'preview'
   previewSourceOverrideKey.value = undefined
   lightboxOpen.value = false
@@ -1486,15 +1513,6 @@ async function copyValue(value: string, message: string): Promise<boolean> {
 
 async function onCopyTriggerWord(word: string): Promise<void> {
   await copyValue(word, t('webui.detail.triggerWordCopied', { word }, `${word} copied`))
-}
-
-async function onCopyAllTriggerWords(): Promise<void> {
-  const words = detail.value?.triggerWords ?? []
-  if (!words.length) return
-  await copyValue(
-    words.join(', '),
-    t('webui.detail.triggerWordsCopied', { count: words.length }, `${words.length} trigger words copied`),
-  )
 }
 
 
@@ -1568,8 +1586,22 @@ const triggerDraft = ref<string[]>([])
 const triggerInputDraft = ref('')
 const triggerSuggestionsRaw = ref<string[]>([])
 const dragTriggerIndex = ref<number | null>(null)
-const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', range: '', clipSkip: '' })
+const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', strengthMin: '', strengthMax: '', clipSkip: '' })
 const baseModelOptions = ref<string[]>([])
+const inlineBaseline = ref('')
+let pendingDiscardAction: (() => void) | null = null
+let discardReturnFocus: HTMLElement | null = null
+
+const FIELD_RETURN_SELECTOR: Record<InlineField, string> = {
+  model: '[data-testid="detail-edit-model-name"]',
+  version: '[data-testid="detail-edit-version-name"]',
+  file: '[data-testid="detail-edit-file-name"]',
+  base: '[data-testid="detail-edit-base-model"]',
+  tags: '[data-testid="detail-add-tag"]',
+  triggers: '[data-testid="detail-edit-triggers"]',
+  usage: '[data-testid="detail-usage-tips-add"]',
+  notes: '[data-testid="detail-notes-edit"], [data-testid="detail-notes-empty"]',
+}
 
 const triggersExpanded = ref(false)
 const notesExpanded = ref(false)
@@ -1653,6 +1685,7 @@ function licenseIconStyle(icon: string): Record<string, string> {
 function clearInlineEditorState(): void {
   activeInlineField.value = null
   inlineDraft.value = ''
+  inlineBaseline.value = ''
   inlineError.value = ''
   tagDrafts.value = []
   tagInputDraft.value = ''
@@ -1665,6 +1698,9 @@ function clearInlineEditorState(): void {
 function resetInlineState(force = false): void {
   if (!force && inlineBusy.value) return
   inlineBusy.value = false
+  discardConfirmOpen.value = false
+  pendingDiscardAction = null
+  discardReturnFocus = null
   clearInlineEditorState()
 }
 
@@ -1677,7 +1713,83 @@ function checkInlineOverflows(): void {
   aboutOverflow.value = ab ? ab.scrollHeight > ab.clientHeight + 2 : false
 }
 
+function serializeInlineDraft(field: InlineField): string {
+  if (field === 'tags') return JSON.stringify({ tags: tagDrafts.value, input: tagInputDraft.value.trim() })
+  if (field === 'triggers') return JSON.stringify({ words: triggerDraft.value, input: triggerInputDraft.value.trim() })
+  if (field === 'usage') return JSON.stringify({ ...usageDraft })
+  return inlineDraft.value
+}
+
+const inlineDirty = computed(() =>
+  Boolean(activeInlineField.value) &&
+  serializeInlineDraft(activeInlineField.value as InlineField) !== inlineBaseline.value,
+)
+
+function restoreInlineTriggerFocus(field: InlineField | null, returnEl: HTMLElement | null): void {
+  const fallback = field
+    ? inspectorEl.value?.querySelector<HTMLElement>(FIELD_RETURN_SELECTOR[field]) ?? null
+    : null
+  const target = returnEl?.isConnected ? returnEl : fallback
+  target?.focus({ preventScroll: true })
+}
+
+function requestDiscardConfirmation(action: () => void): void {
+  if (discardConfirmOpen.value) return
+  pendingDiscardAction = action
+  discardReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : inlineReturnFocus
+  discardConfirmOpen.value = true
+  void nextTick(() => discardCancelBtn.value?.focus())
+}
+
+function cancelDiscardConfirm(): void {
+  if (!discardConfirmOpen.value) return
+  discardConfirmOpen.value = false
+  overlayDismissed = false
+  pendingDiscardAction = null
+  const returnEl = discardReturnFocus
+  discardReturnFocus = null
+  void nextTick(() => {
+    if (returnEl?.isConnected) returnEl.focus({ preventScroll: true })
+  })
+}
+
+function confirmDiscardAndRun(): void {
+  if (!discardConfirmOpen.value) return
+  const action = pendingDiscardAction
+  pendingDiscardAction = null
+  discardReturnFocus = null
+  discardConfirmOpen.value = false
+  resetInlineState(true)
+  action?.()
+}
+
+function trapDiscardTab(event: KeyboardEvent): void {
+  const buttons = [discardCancelBtn.value, discardConfirmBtn.value].filter(
+    (el): el is HTMLButtonElement => Boolean(el),
+  )
+  if (!buttons.length) return
+  const first = buttons[0]!
+  const last = buttons[buttons.length - 1]!
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || !buttons.includes(active as HTMLButtonElement))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (active === last || !buttons.includes(active as HTMLButtonElement))) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 function startInlineEdit(field: InlineField, trigger?: EventTarget | null): void {
+  if (activeInlineField.value === field) return
+  if (activeInlineField.value && inlineDirty.value) {
+    requestDiscardConfirmation(() => beginInlineEdit(field, trigger))
+    return
+  }
+  beginInlineEdit(field, trigger)
+}
+
+function beginInlineEdit(field: InlineField, trigger?: EventTarget | null): void {
   const current = detail.value
   if (!current || inlineBusy.value) return
   clearInlineEditorState()
@@ -1735,11 +1847,14 @@ function startInlineEdit(field: InlineField, trigger?: EventTarget | null): void
       inlineDraft.value = current.notes || ''
       break
   }
+  inlineBaseline.value = serializeInlineDraft(field)
 
   void nextTick(() => {
     let focusTarget: HTMLElement | null = null
     if (field === 'triggers') {
       focusTarget = inspectorEl.value?.querySelector<HTMLElement>('[data-testid="detail-trigger-add-input"]') ?? null
+    } else if (field === 'tags') {
+      focusTarget = inspectorEl.value?.querySelector<HTMLElement>('[data-testid="detail-tag-input"]') ?? null
     } else {
       focusTarget = inspectorEl.value?.querySelector<HTMLElement>('[data-inline-input="true"]') ?? null
     }
@@ -1751,9 +1866,10 @@ function startInlineEdit(field: InlineField, trigger?: EventTarget | null): void
 
 function cancelInlineEdit(): void {
   if (inlineBusy.value) return
+  const field = activeInlineField.value
   const returnEl = inlineReturnFocus
   clearInlineEditorState()
-  void nextTick(() => returnEl?.focus({ preventScroll: true }))
+  void nextTick(() => restoreInlineTriggerFocus(field, returnEl))
 }
 
 function startNotesEdit(event?: Event): void {
@@ -1792,6 +1908,15 @@ function addTriggerPhrase(): void {
 
 function removeTriggerAt(index: number): void {
   triggerDraft.value = triggerDraft.value.filter((_, idx) => idx !== index)
+}
+
+function moveTriggerAt(from: number, to: number): void {
+  if (from < 0 || from >= triggerDraft.value.length || to < 0 || to >= triggerDraft.value.length || from === to) return
+  const next = [...triggerDraft.value]
+  const [moved] = next.splice(from, 1)
+  if (moved === undefined) return
+  next.splice(to, 0, moved)
+  triggerDraft.value = next
 }
 
 function applyTriggerSuggestion(word: string): void {
@@ -1855,14 +1980,28 @@ async function saveInlineEdit(): Promise<void> {
     patch = { tags: [...tagDrafts.value] }
   } else if (field === 'triggers') {
     if (triggerInputDraft.value.trim()) addTriggerPhrase()
-    const result = validateTriggerWords(triggerDraft.value)
+    const result = validateTriggerWords(triggerDraft.value, {
+      tooMany: (max) => t('webui.detail.metaModal.triggerLimitReached', { max }, `Maximum ${max} trigger phrases reached.`),
+      tooLong: (max) => t('webui.detail.metaModal.triggerTooLong', { max }, `Trigger phrases can be at most ${max} characters.`),
+    })
     if (result.error) {
       inlineError.value = result.error
       return
     }
     patch = { civitai: { trainedWords: result.words } }
   } else if (field === 'usage') {
-    const result = buildUsageTipsFromDraft(current.usageTips, usageDraft)
+    const result = buildUsageTipsFromDraft(current.usageTips, usageDraft, {
+      labels: {
+        strength: t('modals.model.usageTips.strength', {}, 'Strength'),
+        clipStrength: t('modals.model.usageTips.clipStrength', {}, 'Clip strength'),
+        clipSkip: t('modals.model.usageTips.clipSkip', {}, 'Clip skip'),
+        min: t('modals.model.usageTips.strengthMin', {}, 'Strength Min'),
+        max: t('modals.model.usageTips.strengthMax', {}, 'Strength Max'),
+      },
+      number: (label) => t('webui.detail.usageNumberInvalid', { label }, `${label} must be a number.`),
+      integer: (label) => t('webui.detail.usageIntegerInvalid', { label }, `${label} must be a whole number.`),
+      rangeOrder: () => t('webui.detail.usageRangeOrderInvalid', {}, 'Strength range min must be less than or equal to max.'),
+    })
     if (result.error || !result.tips) {
       inlineError.value = result.error || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
       return
@@ -1889,7 +2028,9 @@ async function saveInlineEdit(): Promise<void> {
       queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
       queryClient.invalidateQueries({ queryKey: ['loras'] }),
     ])
+    const returnEl = inlineReturnFocus
     clearInlineEditorState()
+    void nextTick(() => restoreInlineTriggerFocus(field, returnEl))
     if (renamedPath && renamedPath !== fp) emit('path-changed', renamedPath)
     toast.success(t('webui.metadata.saved', {}, 'Metadata saved'))
   } catch (error) {
@@ -2347,21 +2488,34 @@ watch(
 
 function onPrevious(): void {
   if (!props.hasPrev) return
+  if (inlineDirty.value) {
+    requestDiscardConfirmation(() => emit('prev'))
+    return
+  }
   emit('prev')
 }
 
 function onNext(): void {
   if (!props.hasNext) return
+  if (inlineDirty.value) {
+    requestDiscardConfirmation(() => emit('next'))
+    return
+  }
   emit('next')
 }
 
 function onDialogOpenChange(value: boolean): void {
   if (value) return
-  emit('close')
+  requestClose()
 }
 
 function requestClose(): void {
+  if (discardConfirmOpen.value) return
   closeExampleMenu()
+  if (inlineDirty.value) {
+    requestDiscardConfirmation(() => emit('close'))
+    return
+  }
   emit('close')
 }
 
@@ -2376,8 +2530,7 @@ function onOverlayPointerDown(event: Event): void {
   if (childOverlayOpen.value) return
   event.stopPropagation()
   overlayDismissed = true
-  closeExampleMenu()
-  emit('close')
+  requestClose()
 }
 
 function onOverlayClick(event: MouseEvent): void {
@@ -2387,8 +2540,7 @@ function onOverlayClick(event: MouseEvent): void {
     overlayDismissed = false
     return
   }
-  closeExampleMenu()
-  emit('close')
+  requestClose()
 }
 
 /**
@@ -2406,17 +2558,21 @@ function onDialogEscapeKeyDown(event: Event): void {
 }
 
 let previousBodyOverflow = ''
+let previousHtmlScrollbarGutter = ''
 
 function lockBodyScroll(): void {
   if (typeof document === 'undefined') return
   previousBodyOverflow = document.body.style.overflow
+  previousHtmlScrollbarGutter = document.documentElement.style.scrollbarGutter
   document.body.style.overflow = 'hidden'
+  document.documentElement.style.scrollbarGutter = 'stable'
 }
 
 function unlockBodyScroll(): void {
   if (typeof document === 'undefined') return
   if (document.body.style.overflow === 'hidden') {
     document.body.style.overflow = previousBodyOverflow
+    document.documentElement.style.scrollbarGutter = previousHtmlScrollbarGutter
   }
 }
 
@@ -2492,6 +2648,16 @@ function onCloseAutoFocus(event: Event): void {
 
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented) return
+  if (discardConfirmOpen.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelDiscardConfirm()
+    } else if (event.key === 'Tab') {
+      trapDiscardTab(event)
+    }
+    return
+  }
   if (event.key === 'Tab') {
     if (childOverlayOpen.value || hasExternalModalOpen()) return
     trapSheetTab(event)
@@ -2531,18 +2697,18 @@ function onDocumentKeydown(event: KeyboardEvent): void {
       if (!props.hasPrev) return
       event.preventDefault()
       event.stopPropagation()
-      emit('prev')
+      onPrevious()
       return
     }
     if (!props.hasNext) return
     event.preventDefault()
     event.stopPropagation()
-    emit('next')
+    onNext()
     return
   }
   if (event.key !== 'Escape') return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
-  if (activeInlineField.value) {
+  if (activeInlineField.value && activeTab.value === 'overview') {
     event.preventDefault()
     event.stopPropagation()
     cancelInlineEdit()
@@ -2550,7 +2716,7 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   }
   event.preventDefault()
   event.stopPropagation()
-  emit('close')
+  requestClose()
 }
 
 /**
@@ -2560,8 +2726,14 @@ function onDocumentKeydown(event: KeyboardEvent): void {
  */
 function onWindowKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented || event.key !== 'Escape') return
+  if (discardConfirmOpen.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelDiscardConfirm()
+    return
+  }
   if (childOverlayOpen.value || hasExternalModalOpen()) return
-  if (activeInlineField.value) {
+  if (activeInlineField.value && activeTab.value === 'overview') {
     event.preventDefault()
     event.stopPropagation()
     cancelInlineEdit()
@@ -2569,7 +2741,7 @@ function onWindowKeydown(event: KeyboardEvent): void {
   }
   event.preventDefault()
   event.stopPropagation()
-  emit('close')
+  requestClose()
 }
 
 onMounted(() => {
@@ -2614,7 +2786,7 @@ watch(
         @click="onOverlayClick"
       />
       <DialogContent
-        class="lm-detail-dialog fixed left-0 top-0 z-[89] h-[100dvh] w-screen focus:outline-none sm:bottom-4 sm:left-4 sm:right-4 sm:top-4 sm:h-auto sm:w-auto lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:h-[min(884px,calc(100vh-48px))] lg:w-[min(1264px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2"
+        class="lm-detail-dialog fixed left-0 top-0 z-[89] h-[100dvh] w-screen focus:outline-none md:bottom-4 md:left-4 md:right-4 md:top-4 md:h-auto md:w-auto lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:h-[min(884px,calc(100dvh-48px))] lg:w-[min(1264px,calc(100vw-64px))] lg:-translate-x-1/2 lg:-translate-y-1/2"
         aria-modal="true"
         @open-auto-focus="onOpenAutoFocus"
         @close-auto-focus="onCloseAutoFocus"
@@ -2624,12 +2796,12 @@ watch(
         <section
           ref="sheetEl"
           data-testid="detail-sheet"
-          class="lm-detail-sheet relative flex h-full w-full flex-col overflow-y-auto overscroll-contain rounded-none border-0 bg-sheet text-ink shadow-[0_40px_120px_rgba(0,0,0,0.55)] sm:rounded-[20px] sm:border sm:border-line-strong lg:flex-row lg:overflow-hidden"
+          class="lm-detail-sheet relative flex h-full w-full flex-col overflow-y-auto overscroll-contain rounded-none border-0 bg-sheet text-ink shadow-[0_40px_120px_rgba(0,0,0,0.55)] md:rounded-[20px] md:border md:border-line-strong lg:flex-row lg:overflow-hidden"
         >
           <!-- Showcase -->
           <div
             data-testid="detail-showcase"
-            class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[580px] lg:shrink-0 lg:overflow-hidden lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
+            class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[clamp(440px,44vw,580px)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
           >
             <div class="flex items-center justify-between gap-2 max-lg:pr-12">
               <span class="font-sans text-xs font-semibold text-muted">
@@ -2677,7 +2849,7 @@ watch(
               <!-- Stage: Preview or the selected example -->
               <div
                 ref="stageEl"
-                class="lm-detail-hero relative mt-4 h-[260px] min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-none lg:min-h-[240px] lg:flex-1"
+                class="lm-detail-hero relative mt-4 h-[260px] min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-none lg:min-h-[200px] lg:flex-1"
                 data-testid="detail-hero"
                 :data-active-key="activeShowcaseKey"
               >
@@ -2953,7 +3125,7 @@ watch(
                   class="ml-auto inline-flex min-w-0 shrink-0 items-center rounded font-sans text-xs text-subtle transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   :title="t('webui.detail.selectExample', { index: exampleOrdinal(previewSourceExample) }, `View example ${exampleOrdinal(previewSourceExample)}`)"
                   data-testid="detail-preview-source"
-                  @click="selectShowcaseKey('preview')"
+                  @click="selectShowcaseKey(previewSourceExample.key)"
                 >{{ previewUsesLabel }}</button>
                 <span
                   v-else-if="previewUsesLabel"
@@ -2962,18 +3134,18 @@ watch(
                 >{{ previewUsesLabel }}</span>
               </div>
 
-              <!-- Context: fixed-height slot on desktop so the stage above never reflows -->
+              <!-- Context: bounded-height slot on desktop so the stage above never reflows -->
               <div
-                class="lm-detail-context mt-3 lg:h-[216px] lg:shrink-0 lg:overflow-y-auto lg:pr-1"
+                class="lm-detail-context mt-3 lg:h-[216px] lg:min-h-[120px] lg:shrink lg:overflow-y-auto lg:pr-1"
                 data-testid="detail-context-slot"
               >
               <div
-                v-if="activeExample"
+                v-if="activeExample || selectedKey === 'preview'"
                 class="border-t border-line pt-2.5"
-                data-testid="detail-example-meta"
+                :data-testid="activeExample ? 'detail-example-meta' : 'detail-preview-meta'"
               >
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex min-w-0 items-center gap-2">
+                  <div v-if="activeExample" class="flex min-w-0 items-center gap-2">
                     <span class="font-mono lm-t-micro font-semibold uppercase tracking-[0.1em] text-accent">
                       {{ t('webui.detail.exampleLabel', {}, 'EXAMPLE') }} {{ exampleOrdinal(activeExample) }}
                     </span>
@@ -2990,7 +3162,22 @@ watch(
                         : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
                     }}</span>
                   </div>
-                  <div class="flex shrink-0 items-center gap-1.5">
+                  <div v-else class="flex min-w-0 items-center gap-2">
+                    <span class="font-mono lm-t-micro font-semibold uppercase tracking-[0.1em] text-accent">
+                      {{ t('webui.detail.previewBadge', {}, 'PREVIEW') }}
+                    </span>
+                    <span
+                      v-if="previewSourceExample"
+                      class="inline-flex h-[18px] items-center rounded border border-line-strong bg-ground px-1.5 font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
+                    >{{
+                      previewSourceExample.source === 'custom'
+                        ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
+                        : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
+                    }}</span>
+                    <span v-else class="text-xs text-subtle">{{ t('webui.detail.localPreview', {}, 'Local preview') }}</span>
+                  </div>
+
+                  <div v-if="activeExample" class="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
                       class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-micro font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-7"
@@ -3033,15 +3220,22 @@ watch(
                       <Ellipsis :size="14" :stroke-width="1.7" aria-hidden="true" />
                     </button>
                   </div>
+                  <button
+                    v-else-if="previewSourceExample"
+                    type="button"
+                    class="inline-flex h-7 items-center rounded px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
+                    data-testid="detail-preview-context-source"
+                    @click="previewSourceExample && selectShowcaseKey(previewSourceExample.key)"
+                  >{{ t('webui.detail.selectExample', { index: exampleOrdinal(previewSourceExample) }, `View example ${exampleOrdinal(previewSourceExample)}`) }}</button>
                 </div>
 
                 <div
-                  v-if="activeExampleParams.length"
+                  v-if="contextParams.length"
                   class="lm-chip-row mt-2 flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
                   data-testid="detail-example-params"
                 >
                   <div
-                    v-for="param in activeExampleParams"
+                    v-for="param in contextParams"
                     :key="param.key"
                     class="inline-flex max-w-[160px] shrink-0 items-baseline gap-1.5 rounded-md border border-line bg-surface-2 px-1.5 py-0.5"
                     data-testid="detail-example-param"
@@ -3056,58 +3250,61 @@ watch(
                   </div>
                 </div>
 
-                <template v-if="activeExampleMeta && (activeExampleMeta.prompt || activeExampleMeta.negativePrompt)">
-                  <div v-if="activeExampleMeta.prompt" class="mt-2" data-testid="detail-example-prompt">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-sans lm-t-xs font-semibold text-muted">
-                        {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
-                      </span>
-                      <button
-                        type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
-                        :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
-                        :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
-                        data-testid="detail-copy-prompt"
-                        @click="activeExample && copyExamplePrompt(activeExample)"
-                      >
-                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <p
-                      class="clamp-2 mt-0.5 lm-t-xs leading-[1.45] text-ink-soft"
-                      :title="activeExampleMeta.prompt"
-                    >{{ activeExampleMeta.prompt }}</p>
+                <div v-if="contextMeta?.prompt" class="mt-2" data-testid="detail-example-prompt">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-sans lm-t-xs font-semibold text-muted">
+                      {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
+                    </span>
+                    <button
+                      type="button"
+                      class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                      :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                      :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                      data-testid="detail-copy-prompt"
+                      @click="contextExample && copyExamplePrompt(contextExample)"
+                    >
+                      <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                    </button>
                   </div>
-                  <div v-if="activeExampleMeta.negativePrompt" class="mt-1.5" data-testid="detail-example-negative">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-sans lm-t-xs font-semibold text-muted">
-                        {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
-                      </span>
-                      <button
-                        type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
-                        :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
-                        :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
-                        data-testid="detail-copy-negative"
-                        @click="activeExample && copyExampleNegative(activeExample)"
-                      >
-                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <p
-                      class="mt-0.5 truncate lm-t-xs leading-[1.4] text-muted"
-                      :title="activeExampleMeta.negativePrompt"
-                    >{{ activeExampleMeta.negativePrompt }}</p>
+                  <p
+                    class="clamp-2 mt-0.5 lm-t-xs leading-[1.45] text-ink-soft"
+                    :title="contextMeta.prompt"
+                  >{{ contextMeta.prompt }}</p>
+                </div>
+                <div v-if="contextMeta?.negativePrompt" class="mt-1.5" data-testid="detail-example-negative">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-sans lm-t-xs font-semibold text-muted">
+                      {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
+                    </span>
+                    <button
+                      type="button"
+                      class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                      :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                      :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                      data-testid="detail-copy-negative"
+                      @click="contextExample && copyExampleNegative(contextExample)"
+                    >
+                      <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                    </button>
                   </div>
-                </template>
+                  <p
+                    class="clamp-2 mt-0.5 lm-t-xs leading-[1.4] text-muted"
+                    :title="contextMeta.negativePrompt"
+                  >{{ contextMeta.negativePrompt }}</p>
+                </div>
                 <p
-                  v-else
+                  v-if="!contextMeta"
                   class="mt-2 lm-t-xs text-subtle"
-                  data-testid="detail-example-no-meta"
-                >{{ t('webui.detail.noGenerationMeta', {}, 'No generation metadata found for this example.') }}</p>
+                  :data-testid="activeExample ? 'detail-example-no-meta' : 'detail-preview-no-meta'"
+                >{{
+                  activeExample
+                    ? t('webui.detail.noGenerationMeta', {}, 'No generation metadata found for this example.')
+                    : t('webui.detail.noPreviewGenerationMeta', {}, 'No generation metadata found for this preview.')
+                }}</p>
 
                 <div class="mt-2 flex flex-nowrap items-center justify-between gap-2">
                   <button
+                    v-if="activeExample"
                     type="button"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-7"
                     :disabled="!canManageExamples"
@@ -3124,15 +3321,24 @@ watch(
                     <span class="font-mono lm-t-micro font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
+                  <span
+                    v-else
+                    class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-2/60 px-2.5 text-ink-soft"
+                    data-testid="detail-preview-rating"
+                  >
+                    <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                    <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
+                    <span class="font-mono lm-t-micro font-semibold text-ink">{{ contextRatingLabel }}</span>
+                  </span>
                   <a
-                    v-if="activeExampleLink"
-                    :href="activeExampleLink.href"
+                    v-if="contextLink"
+                    :href="contextLink.href"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2 lm-t-micro font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7"
                     data-testid="detail-example-source"
                   >
-                    {{ activeExampleLink.label }}
+                    {{ contextLink.label }}
                     <ExternalLink :size="11" :stroke-width="1.7" aria-hidden="true" />
                   </a>
                 </div>
@@ -3162,7 +3368,7 @@ watch(
           <!-- Inspector -->
           <div
             ref="inspectorEl"
-            class="flex min-h-0 min-w-0 flex-1 flex-col px-5 pb-6 pt-5 lg:overflow-y-auto lg:overscroll-contain lg:px-7 lg:pb-5 lg:pt-6"
+            class="lm-detail-inspector flex min-h-0 min-w-0 flex-1 flex-col px-5 pb-6 pt-5 lg:overflow-y-auto lg:overscroll-contain lg:px-7 lg:pb-5 lg:pt-6"
             data-testid="detail-inspector"
           >
             <!-- Top row: breadcrumb + navigation -->
@@ -3218,9 +3424,9 @@ watch(
 
             <!-- Dialog title: model_name identity (never card filename preference). -->
             <div v-if="detail" class="mt-2.5 min-w-0">
-              <div v-if="activeInlineField !== 'model'" class="flex min-w-0 items-center gap-1.5">
+              <div v-if="activeInlineField !== 'model'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
                 <DialogTitle as="h1" class="min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
-                <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.editModelName', {}, 'Edit model name')" :title="t('webui.detail.editModelName', {}, 'Edit model name')" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
+                <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.editModelName', {}, 'Edit model name')" :title="t('webui.detail.editModelName', {}, 'Edit model name')" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
                   <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
@@ -3357,12 +3563,12 @@ watch(
 
               <!-- Identity: version + creator meta on one line, tags without Base duplication, clean actions. -->
               <div class="mt-1.5 min-w-0" data-testid="detail-version-area">
-                <div v-if="activeInlineField !== 'version'" class="flex min-h-[28px] min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="detail-version-row">
+                <div v-if="activeInlineField !== 'version'" class="lm-lowfreq-row flex min-h-[28px] min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="detail-version-row">
                   <span class="text-xs text-subtle">{{ t('webui.detail.versionLabel', {}, 'Version') }}</span>
                   <span class="min-w-0 max-w-[260px] truncate text-[13px] font-medium text-ink" :title="detail.versionName || undefined" data-testid="detail-version-name">{{ detail.versionName || '—' }}</span>
                   <button
                     type="button"
-                    class="lm-field-edit-btn"
+                    class="lm-field-edit-btn lm-lowfreq-edit-btn"
                     :aria-label="t('webui.detail.editVersionName', {}, 'Edit version name')"
                     :title="t('webui.detail.editVersionName', {}, 'Edit version name')"
                     data-testid="detail-edit-version-name"
@@ -3425,6 +3631,7 @@ watch(
                     data-testid="detail-tags-more"
                   >+{{ hiddenTagCount }}</span>
                   <button
+                    v-if="activeInlineField !== 'tags'"
                     type="button"
                     class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     :aria-label="t('webui.detail.addTag', {}, 'Add tag')"
@@ -3434,24 +3641,13 @@ watch(
                     <Plus :size="11" :stroke-width="2" aria-hidden="true" />
                     <span>{{ t('webui.detail.addTag', {}, 'Add tag') }}</span>
                   </button>
-                  <button
-                    v-if="detail.tags.length && activeInlineField !== 'tags'"
-                    type="button"
-                    class="lm-field-edit-btn"
-                    :aria-label="t('webui.detail.editTags', {}, 'Edit tags')"
-                    :title="t('webui.detail.editTags', {}, 'Edit tags')"
-                    data-testid="detail-edit-tags"
-                    @click="startInlineEdit('tags', $event.currentTarget)"
-                  >
-                    <Pencil :size="11" :stroke-width="1.8" aria-hidden="true" />
-                  </button>
                 </div>
 
                 <div v-if="activeInlineField === 'tags'" class="mt-2 rounded-lg border border-line bg-surface p-2.5" data-testid="detail-tags-editor">
                   <div class="flex max-h-[88px] flex-wrap items-center gap-1.5 overflow-y-auto">
                     <span v-for="tag in tagDrafts" :key="tag" class="inline-flex h-6 items-center gap-1 rounded-md bg-accent-soft px-2 text-xs text-ink">
                       {{ tag }}
-                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-danger" :aria-label="`Remove tag ${tag}`" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
+                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tag }, `Remove ${tag}`)" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
                         <X :size="11" aria-hidden="true" />
                       </button>
                     </span>
@@ -3600,11 +3796,11 @@ watch(
               >
                 <!-- Common local context: 3 compact full-width rows. -->
                 <section class="lm-ov-context" data-testid="detail-file-info">
-                  <div v-if="activeInlineField !== 'file'" class="lm-context-row">
+                  <div v-if="activeInlineField !== 'file'" class="lm-context-row lm-lowfreq-row">
                     <span class="lm-context-label">{{ t('modals.model.metadata.fileName', {}, 'File name') }}</span>
-      <span class="lm-ov-mono-val truncate font-mono text-xs font-medium text-ink" :title="actualDiskFileName" data-testid="detail-meta-file">{{ displayFileStem || '—' }}</span>
+                    <span class="lm-ov-mono-val truncate font-mono text-xs font-medium text-ink" :title="actualDiskFileName" data-testid="detail-meta-file">{{ displayFileStem || '—' }}</span>
                     <span class="shrink-0 font-mono text-xs tabular-nums text-muted" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
-                    <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.renameFile', {}, 'Rename file')" :title="t('webui.detail.renameFile', {}, 'Rename file')" data-testid="detail-edit-file-name" @click="startInlineEdit('file', $event.currentTarget)">
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.renameFile', {}, 'Rename file')" :title="t('webui.detail.renameFile', {}, 'Rename file')" data-testid="detail-edit-file-name" @click="startInlineEdit('file', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
@@ -3632,14 +3828,14 @@ watch(
                     </button>
                   </div>
 
-                  <div v-if="activeInlineField !== 'base'" class="lm-context-row" style="grid-template-columns: 74px minmax(0, 1fr) auto">
+                  <div v-if="activeInlineField !== 'base'" class="lm-context-row lm-context-row--three lm-lowfreq-row">
                     <span class="lm-context-label">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</span>
                     <div class="min-w-0">
                       <span class="inline-flex h-6 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-xs font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
                         <span class="truncate" data-testid="detail-meta-base">{{ baseLabel }}</span>
                       </span>
                     </div>
-                    <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.changeBaseModel', {}, 'Change base model')" :title="t('webui.detail.changeBaseModel', {}, 'Change base model')" data-testid="detail-edit-base-model" @click="startInlineEdit('base', $event.currentTarget)">
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.changeBaseModel', {}, 'Change base model')" :title="t('webui.detail.changeBaseModel', {}, 'Change base model')" data-testid="detail-edit-base-model" @click="startInlineEdit('base', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
@@ -3658,25 +3854,21 @@ watch(
                 </section>
 
                 <!-- LoRA slot: Usage Tips compact strip. -->
-                <section v-if="capabilities.usageTips" class="lm-ov-usage" data-testid="detail-usage-tips-card">
+                <section v-if="capabilities.usageTips" class="lm-ov-usage @container" data-testid="detail-usage-tips-card">
                   <template v-if="activeInlineField !== 'usage'">
                     <div class="flex min-h-[42px] flex-wrap items-center gap-x-4 gap-y-1">
                       <h2 class="shrink-0 font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}</h2>
                       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                         <template v-if="usageTipChips.length">
                           <span v-for="chip in usageTipChips" :key="chip.key" class="inline-flex items-baseline gap-1.5 text-xs" :title="chip.title" data-testid="detail-usage-tip">
-              <span class="text-muted">{{ chip.label }}</span>{{ ' ' }}
+                            <span class="text-muted">{{ chip.label }}</span>{{ ' ' }}
                             <span class="font-mono font-semibold text-ink">{{ chip.value }}</span>
                           </span>
                         </template>
                         <span v-else class="text-xs text-subtle" data-testid="detail-no-usage-tips">{{ t('webui.detail.notSet', {}, 'Not set') }}</span>
                       </div>
                       <div class="ml-auto flex items-center gap-0.5">
-                        <button type="button" class="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-accent hover:bg-accent-soft" :aria-label="t('modals.model.usageTips.addPresetParameter', {}, 'Add preset parameter')" :title="t('modals.model.usageTips.addPresetParameter', {}, 'Add preset parameter')" data-testid="detail-usage-add-param" @click="startInlineEdit('usage', $event.currentTarget)">
-                          <Plus :size="11" :stroke-width="2" aria-hidden="true" />
-                          <span>{{ t('modals.model.usageTips.add', {}, 'Add') }}</span>
-                        </button>
-                        <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.editUsageTips', {}, 'Edit usage tips')" :title="t('webui.detail.editUsageTips', {}, 'Edit usage tips')" data-testid="detail-usage-tips-add" @click="startInlineEdit('usage', $event.currentTarget)">
+                        <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editUsageTips', {}, 'Edit usage tips')" :title="t('webui.detail.editUsageTips', {}, 'Edit usage tips')" data-testid="detail-usage-tips-add" @click="startInlineEdit('usage', $event.currentTarget)">
                           <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </div>
@@ -3684,7 +3876,7 @@ watch(
                   </template>
 
                   <div v-else class="py-2" data-testid="detail-usage-editor">
-                    <div class="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+                    <div class="grid grid-cols-2 gap-x-3 gap-y-2 @md:grid-cols-4">
                       <label class="text-xs text-muted">
                         <span>{{ t('modals.model.usageTips.strength', {}, 'Strength') }}</span>
                         <input v-model="usageDraft.strength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-inline-input="true" data-testid="detail-usage-strength">
@@ -3693,10 +3885,14 @@ watch(
                         <span>{{ t('modals.model.usageTips.clipSkip', {}, 'Clip skip') }}</span>
                         <input v-model="usageDraft.clipSkip" type="text" inputmode="numeric" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip-skip">
                       </label>
-                      <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.strengthRange', {}, 'Range') }}</span>
-                        <input v-model="usageDraft.range" type="text" placeholder="0.6-1.0" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-range">
-                      </label>
+                      <div class="text-xs text-muted">
+                        <span>{{ t('modals.model.usageTips.strengthRange', {}, 'Strength range') }}</span>
+                        <div class="mt-1 flex items-center gap-1">
+                          <input v-model="usageDraft.strengthMin" type="text" inputmode="decimal" placeholder="0.6" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMin', {}, 'Strength min')" data-testid="detail-usage-min">
+                          <span class="shrink-0 text-subtle" aria-hidden="true">–</span>
+                          <input v-model="usageDraft.strengthMax" type="text" inputmode="decimal" placeholder="0.9" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMax', {}, 'Strength max')" data-testid="detail-usage-max">
+                        </div>
+                      </div>
                       <label class="text-xs text-muted">
                         <span>{{ t('modals.model.usageTips.clipStrength', {}, 'Clip strength') }}</span>
                         <input v-model="usageDraft.clipStrength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip">
@@ -3730,19 +3926,16 @@ watch(
                         data-testid="detail-triggers-expand"
                         @click="triggersExpanded = !triggersExpanded"
                       >{{ triggersExpanded ? t('webui.detail.collapse', {}, 'Collapse') : t('webui.detail.expandAll', {}, 'Expand all') }}</button>
-                      <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.copyAllTriggerWords', {}, 'Copy all trigger words')" :title="t('webui.detail.copyAllTriggerWords', {}, 'Copy all trigger words')" :disabled="detail.triggerWords.length === 0" data-testid="detail-copy-all-trigger-words" @click="onCopyAllTriggerWords">
-                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
-                      </button>
                       <button
+                        v-if="activeInlineField !== 'triggers'"
                         type="button"
-                        class="lm-field-edit-btn"
+                        class="lm-field-edit-btn lm-edit-btn-quiet"
                         :aria-label="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')"
                         :title="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')"
                         data-testid="detail-edit-triggers"
-                        @click="activeInlineField === 'triggers' ? cancelInlineEdit() : startInlineEdit('triggers', $event.currentTarget)"
+                        @click="startInlineEdit('triggers', $event.currentTarget)"
                       >
-                        <X v-if="activeInlineField === 'triggers'" :size="13" aria-hidden="true" />
-                        <Pencil v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -3760,8 +3953,14 @@ watch(
                         @drop.prevent="onTriggerDrop(index)"
                       >
                         <GripVertical :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                        <input v-model="triggerDraft[index]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, word.length * 7.1 + 12)) + 'px' }" :aria-label="`Trigger phrase ${index + 1}`" data-testid="detail-trigger-chip-input">
-                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="`Remove trigger ${word}`" data-testid="detail-trigger-remove" :data-index="index" @click="removeTriggerAt(index)">
+                        <input v-model="triggerDraft[index]" type="text" class="h-6 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, word.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${index + 1}`" data-testid="detail-trigger-chip-input">
+                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.metaModal.moveTriggerLeft', {}, 'Move trigger word left')" data-testid="detail-trigger-move-prev" :data-index="index" @click="moveTriggerAt(index, index - 1)">
+                          <ChevronLeft :size="11" aria-hidden="true" />
+                        </button>
+                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-ink disabled:opacity-30" :disabled="index === triggerDraft.length - 1" :aria-label="t('webui.detail.metaModal.moveTriggerRight', {}, 'Move trigger word right')" data-testid="detail-trigger-move-next" :data-index="index" @click="moveTriggerAt(index, index + 1)">
+                          <ChevronRight :size="11" aria-hidden="true" />
+                        </button>
+                        <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="index" @click="removeTriggerAt(index)">
                           <X :size="11" aria-hidden="true" />
                         </button>
                       </div>
@@ -3810,7 +4009,7 @@ watch(
                   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <button v-for="word in detail.triggerWords" :key="word" type="button" class="lm-trig-chip" style="height:24px" :title="word" data-testid="detail-trigger-word" @click="onCopyTriggerWord(word)"><span class="truncate">{{ word }}</span></button>
                   </div>
-                  <button type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')" :title="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
+                  <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')" :title="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
                     <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
@@ -3819,7 +4018,7 @@ watch(
                 <section class="lm-ov-text-block" data-testid="detail-notes">
                   <div class="flex min-h-7 items-center justify-between gap-2">
                     <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.notes', {}, 'Notes') }}</h2>
-                    <button v-if="!notesEditing" type="button" class="lm-field-edit-btn" :aria-label="t('webui.detail.editNotes', {}, 'Edit notes')" :title="t('webui.detail.editNotes', {}, 'Edit notes')" data-testid="detail-notes-edit" @click="startNotesEdit($event)">
+                    <button v-if="!notesEditing" type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editNotes', {}, 'Edit notes')" :title="t('webui.detail.editNotes', {}, 'Edit notes')" data-testid="detail-notes-edit" @click="startNotesEdit($event)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
@@ -3867,7 +4066,7 @@ watch(
                 </details>
 
                 <!-- Low-priority hash/ID footnote: borderless, low contrast, copyable, omits missing values. -->
-                <div class="lm-hash-footnote" aria-label="Hashes and IDs" data-testid="detail-hash-footer">
+                <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {}, 'Hashes and IDs')" data-testid="detail-hash-footer">
                   <div class="lm-hash-left">
                     <span class="lm-hash-entry">
                       <span class="lm-hash-kind">SHA256</span>
@@ -3917,11 +4116,11 @@ watch(
 
               <!-- Examples -->
               <div
-                v-else-if="activeTab === 'examples'"
+                v-if="activeTab === 'examples'"
                 id="detail-panel-examples"
                 role="tabpanel"
                 aria-labelledby="detail-tab-examples"
-                class="mt-3.5 flex flex-1 flex-col"
+                class="@container mt-3.5 flex flex-1 flex-col"
                 data-testid="detail-examples"
               >
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4045,7 +4244,7 @@ watch(
                 <template v-else>
                   <div
                     v-if="filteredExamples.length"
-                    class="mt-3 grid grid-cols-3 gap-2.5"
+                    class="mt-3 grid grid-cols-2 gap-2.5 @lg:grid-cols-3"
                     data-testid="detail-examples-grid"
                   >
                     <div
@@ -4201,7 +4400,8 @@ watch(
               </div>
 
               <div
-                v-else-if="activeTab === 'versions'"
+                v-if="versionsTabMounted"
+                v-show="activeTab === 'versions'"
                 id="detail-panel-versions"
                 role="tabpanel"
                 aria-labelledby="detail-tab-versions"
@@ -4219,6 +4419,44 @@ watch(
                 />
               </div>
             </template>
+          </div>
+          <div
+            v-if="discardConfirmOpen"
+            class="fixed inset-0 z-[98] flex items-center justify-center bg-black/45 p-4"
+            data-testid="detail-discard-backdrop"
+            @pointerdown.stop.self="cancelDiscardConfirm"
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="detail-discard-title"
+              aria-describedby="detail-discard-body"
+              class="w-[min(360px,calc(100vw-32px))] rounded-xl border border-line-strong bg-sheet p-4 text-ink shadow-[var(--lm-shadow)]"
+              data-testid="detail-discard-dialog"
+            >
+              <h2 id="detail-discard-title" class="text-sm font-semibold text-ink">
+                {{ t('webui.detail.discardInlineTitle', {}, 'Discard unsaved changes?') }}
+              </h2>
+              <p id="detail-discard-body" class="mt-1.5 text-xs leading-relaxed text-muted">
+                {{ t('webui.detail.metaModal.discardBody', {}, 'Your edits since opening this editor will be lost.') }}
+              </p>
+              <div class="mt-4 flex justify-end gap-2">
+                <button
+                  ref="discardCancelBtn"
+                  type="button"
+                  class="lm-inline-cancel-btn"
+                  data-testid="detail-discard-cancel"
+                  @click="cancelDiscardConfirm"
+                >{{ t('webui.detail.metaModal.keepEditing', {}, 'Keep editing') }}</button>
+                <button
+                  ref="discardConfirmBtn"
+                  type="button"
+                  class="inline-flex h-8 items-center justify-center rounded-[7px] border border-danger/45 bg-danger/15 px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25"
+                  data-testid="detail-discard-confirm"
+                  @click="confirmDiscardAndRun"
+                >{{ t('webui.detail.metaModal.discardChanges', {}, 'Discard changes') }}</button>
+              </div>
+            </div>
           </div>
           <EditMetadataModal
             v-if="open && targetFilePath"
@@ -4402,6 +4640,7 @@ video.lm-detail-media {
 
 .lm-detail-context {
   scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
 
 .lm-chip-row {
@@ -4569,6 +4808,9 @@ video.lm-detail-media {
   min-height: 29px;
   align-items: center;
   gap: 10px;
+}
+.lm-context-row--three {
+  grid-template-columns: 74px minmax(0, 1fr) auto;
 }
 .lm-context-label {
   font-size: 12.5px;
@@ -4885,8 +5127,62 @@ video.lm-detail-media {
   background: var(--lm-accent-soft);
 }
 
+/* Keep scrollbars from reflowing headers/captions when switching tabs or examples. */
+@media (max-width: 1023.98px) {
+  .lm-detail-sheet {
+    scrollbar-gutter: stable;
+  }
+  .lm-field-edit-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .lm-hash-copy {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (min-width: 1024px) {
+  .lm-detail-inspector {
+    scrollbar-gutter: stable;
+  }
+  .lm-detail-showcase {
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Quiet, persistent edit affordances: legible without adding constant visual weight. */
+.lm-field-edit-btn {
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.lm-edit-btn-quiet {
+  opacity: 0.38;
+}
+.lm-lowfreq-edit-btn {
+  opacity: 0.3;
+}
+.lm-lowfreq-row:hover .lm-lowfreq-edit-btn,
+.lm-lowfreq-row:focus-within .lm-lowfreq-edit-btn,
+.lm-edit-btn-quiet:hover,
+.lm-edit-btn-quiet:focus-visible {
+  opacity: 1;
+}
+.lm-field-edit-btn:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 1px;
+}
+@media (hover: none) {
+  .lm-edit-btn-quiet,
+  .lm-lowfreq-edit-btn {
+    opacity: 0.65;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lm-detail-media {
+    transition: none;
+  }
+  .lm-field-edit-btn {
     transition: none;
   }
 }

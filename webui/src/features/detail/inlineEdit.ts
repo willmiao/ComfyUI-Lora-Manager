@@ -2,14 +2,26 @@ import {
   MAX_TRIGGER_LENGTH,
   MAX_TRIGGER_PHRASES,
   normalizeTriggerWords,
-  parseUsageRange,
 } from './editMetadata'
 
 export interface UsageDraftValues {
   strength: string
   clipStrength: string
-  range: string
+  strengthMin: string
+  strengthMax: string
   clipSkip: string
+}
+
+export interface TriggerValidationMessages {
+  tooMany?: (max: number) => string
+  tooLong?: (max: number) => string
+}
+
+export interface UsageValidationMessages {
+  labels?: Partial<Record<'strength' | 'clipStrength' | 'clipSkip' | 'min' | 'max', string>>
+  number?: (label: string) => string
+  integer?: (label: string) => string
+  rangeOrder?: () => string
 }
 
 export function compactLocation(location: string): string {
@@ -27,32 +39,47 @@ export function compactLocation(location: string): string {
   return `…/${parts.slice(-3).join('/')}${trailing}`
 }
 
-export function validateTriggerWords(input: string[]): { words: string[]; error: string } {
+export function validateTriggerWords(
+  input: string[],
+  messages: TriggerValidationMessages = {},
+): { words: string[]; error: string } {
   const words = normalizeTriggerWords(input)
   if (words.length > MAX_TRIGGER_PHRASES) {
-    return { words: [], error: `Keep trigger words to ${MAX_TRIGGER_PHRASES} phrases or fewer.` }
+    return {
+      words: [],
+      error:
+        messages.tooMany?.(MAX_TRIGGER_PHRASES) ||
+        `Keep trigger words to ${MAX_TRIGGER_PHRASES} phrases or fewer.`,
+    }
   }
   const tooLong = words.find((word) => word.length > MAX_TRIGGER_LENGTH)
   if (tooLong) {
-    return { words: [], error: `Each trigger phrase must be ${MAX_TRIGGER_LENGTH} characters or fewer.` }
+    return {
+      words: [],
+      error:
+        messages.tooLong?.(MAX_TRIGGER_LENGTH) ||
+        `Each trigger phrase must be ${MAX_TRIGGER_LENGTH} characters or fewer.`,
+    }
   }
   return { words, error: '' }
 }
 
 export function usageDraftFromTips(tips: Record<string, unknown>): UsageDraftValues {
   const text = (v: unknown) => (v === undefined || v === null ? '' : String(v))
-  const range = text(tips.strength_range).replace(/[–—]/g, '-')
+  let strengthMin = text(tips.strength_min).trim()
+  let strengthMax = text(tips.strength_max).trim()
+  if (!strengthMin && !strengthMax && typeof tips.strength_range === 'string' && tips.strength_range.trim()) {
+    const match = /^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(tips.strength_range)
+    if (match) {
+      strengthMin = match[1]
+      strengthMax = match[2]
+    }
+  }
   return {
     strength: text(tips.strength),
     clipStrength: text(tips.clip_strength ?? tips.clipStrength),
-    range:
-      range ||
-      (tips.strength_min !== undefined &&
-      tips.strength_min !== null &&
-      tips.strength_max !== undefined &&
-      tips.strength_max !== null
-        ? `${String(tips.strength_min)}-${String(tips.strength_max)}`
-        : ''),
+    strengthMin,
+    strengthMax,
     clipSkip: text(tips.clip_skip),
   }
 }
@@ -60,6 +87,7 @@ export function usageDraftFromTips(tips: Record<string, unknown>): UsageDraftVal
 export function buildUsageTipsFromDraft(
   existing: Record<string, unknown>,
   draft: UsageDraftValues,
+  messages: UsageValidationMessages = {},
 ): { tips?: Record<string, unknown>; error?: string } {
   const next: Record<string, unknown> = { ...existing }
   for (const key of [
@@ -73,27 +101,50 @@ export function buildUsageTipsFromDraft(
   ]) {
     delete next[key]
   }
-  const numberValue = (raw: string, label: string): { value?: number; error?: string } => {
+  const numberMessage = (label: string) =>
+    messages.number ? messages.number(label) : `${label} must be a number.`
+  const integerMessage = (label: string) =>
+    messages.integer ? messages.integer(label) : `${label} must be a whole number.`
+  const numberValue = (
+    raw: string,
+    label: string,
+  ): { value?: number; error?: string } => {
     const trimmed = raw.trim()
     if (!trimmed) return {}
     const value = Number(trimmed)
-    if (!Number.isFinite(value)) return { error: `${label} must be a number.` }
+    if (!Number.isFinite(value)) return { error: numberMessage(label) }
     return { value }
   }
-  const strength = numberValue(draft.strength, 'Strength')
-  if (strength.error) return { error: strength.error }
-  const clipStrength = numberValue(draft.clipStrength, 'Clip strength')
-  if (clipStrength.error) return { error: clipStrength.error }
-  const clipSkip = numberValue(draft.clipSkip, 'Clip skip')
-  if (clipSkip.error) return { error: clipSkip.error }
 
-  const rangeText = draft.range.trim().replace(/[–—]/g, '-')
-  if (rangeText) {
-    const range = parseUsageRange(rangeText)
-    if (!range) return { error: 'Strength range must look like 0.6-1.0.' }
-    next.strength_min = range.min
-    next.strength_max = range.max
+  const strengthLabel = messages.labels?.strength || 'Strength'
+  const clipStrengthLabel = messages.labels?.clipStrength || 'Clip strength'
+  const clipSkipLabel = messages.labels?.clipSkip || 'Clip skip'
+  const minLabel = messages.labels?.min || 'Strength min'
+  const maxLabel = messages.labels?.max || 'Strength max'
+
+  const strength = numberValue(draft.strength, strengthLabel)
+  if (strength.error) return { error: strength.error }
+  const clipStrength = numberValue(draft.clipStrength, clipStrengthLabel)
+  if (clipStrength.error) return { error: clipStrength.error }
+  const clipSkip = numberValue(draft.clipSkip, clipSkipLabel)
+  if (clipSkip.error) return { error: clipSkip.error }
+  if (clipSkip.value !== undefined && !Number.isInteger(clipSkip.value)) {
+    return { error: integerMessage(clipSkipLabel) }
   }
+  const min = numberValue(draft.strengthMin, minLabel)
+  if (min.error) return { error: min.error }
+  const max = numberValue(draft.strengthMax, maxLabel)
+  if (max.error) return { error: max.error }
+  if (min.value !== undefined && max.value !== undefined && min.value > max.value) {
+    return {
+      error:
+        messages.rangeOrder?.() ||
+        'Strength range min must be less than or equal to max.',
+    }
+  }
+
+  if (min.value !== undefined) next.strength_min = min.value
+  if (max.value !== undefined) next.strength_max = max.value
   if (strength.value !== undefined) next.strength = strength.value
   if (clipStrength.value !== undefined) next.clip_strength = clipStrength.value
   if (clipSkip.value !== undefined) next.clip_skip = clipSkip.value
