@@ -151,6 +151,47 @@ describe('TaskCenterPanel', () => {
     expect(wrapper.emitted('close')).toHaveLength(2)
   })
 
+  it('exposes dialog semantics and closes on Escape in capture before background bubble handlers', async () => {
+    const trigger = document.createElement('button')
+    trigger.dataset.testid = 'header-task-center-trigger'
+    document.body.appendChild(trigger)
+
+    // Simulate LibraryView's earlier-registered window bubble Escape listener exiting bulkMode.
+    let backgroundEscapeCount = 0
+    const bubbleListener = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) backgroundEscapeCount++
+    }
+    window.addEventListener('keydown', bubbleListener)
+
+    const wrapper = mountPanel(true)
+    await nextTick()
+    const root = wrapper.get('[data-testid="task-center"]')
+    expect(root.attributes('role')).toBe('dialog')
+    expect(root.attributes('data-state')).toBe('open')
+    expect(root.attributes('aria-label')).toBe('Tasks')
+    expect(root.element.closest('[role="dialog"]')).toBe(root.element)
+    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBe(root.element)
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    window.dispatchEvent(event)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(event.defaultPrevented).toBe(true)
+    expect(backgroundEscapeCount).toBe(0)
+    expect(document.activeElement).toBe(trigger)
+
+    // Does not close when a modal dialog with aria-modal is open above it.
+    const modal = document.createElement('div')
+    modal.setAttribute('role', 'dialog')
+    modal.setAttribute('aria-modal', 'true')
+    document.body.appendChild(modal)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    modal.remove()
+
+    window.removeEventListener('keydown', bubbleListener)
+    trigger.remove()
+  })
+
   it('formats relative timestamps and renders history error text with semantic text-danger', async () => {
     const now = new Date('2026-12-23T12:00:00Z').getTime()
     expect(formatRelativeTime(now - 10_000, now)).toBe('Just now')

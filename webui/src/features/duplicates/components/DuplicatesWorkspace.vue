@@ -74,19 +74,38 @@ watch(
   { deep: true },
 )
 
-async function loadGroups(): Promise<void> {
+let loadGroupsSeq = 0
+
+async function loadGroups(options: { preserveKeep?: boolean } = {}): Promise<void> {
+  const seq = ++loadGroupsSeq
   loading.value = true
   errorMsg.value = ''
   try {
     const res = await fetchDuplicateGroups({
       folder: scopeMode.value === 'folder' && props.activeFolder ? props.activeFolder : undefined,
     })
-    groups.value = Array.isArray(res.groups) ? res.groups : []
-    keepMap.value = buildInitialKeepMap(groups.value, strategy.value)
+    if (seq !== loadGroupsSeq) return
+    const nextGroups = Array.isArray(res.groups) ? res.groups : []
+    groups.value = nextGroups
+    if (options.preserveKeep) {
+      const nextKeep = buildInitialKeepMap(nextGroups, strategy.value)
+      for (const group of nextGroups) {
+        const prev = keepMap.value[group.hash]
+        if (!prev) continue
+        const paths = group.models.map((m) => m.file_path)
+        if (prev === KEEP_ALL || paths.includes(prev)) {
+          nextKeep[group.hash] = prev
+        }
+      }
+      keepMap.value = nextKeep
+    } else {
+      keepMap.value = buildInitialKeepMap(nextGroups, strategy.value)
+    }
   } catch (e) {
+    if (seq !== loadGroupsSeq) return
     errorMsg.value = (e as Error)?.message || t('webui.duplicates.loadFailed', {}, 'Could not load duplicates')
   } finally {
-    loading.value = false
+    if (seq === loadGroupsSeq) loading.value = false
   }
 }
 
@@ -233,30 +252,54 @@ function onImgError(m: LoraModel): void {
 }
 
 async function onVerify(): Promise<void> {
-  const paths = [...allVisiblePaths.value]
-  if (verifyBusy.value || !paths.length) return
+  // The backend compares every path in a request against file_paths[0]'s hash,
+  // so verification must run per duplicate group (never across groups).
+  const groupPathsList = visibleGroups.value
+    .map((g) => Array.from(new Set(g.models.map((m) => m.file_path).filter(Boolean))))
+    .filter((paths) => paths.length > 0)
+  if (verifyBusy.value || !groupPathsList.length) return
   verifyBusy.value = true
   try {
-    const res = await verifyDuplicateHashes(paths)
-    if (res.verified_as_duplicates !== false) {
-      toast.success(
-        t('webui.duplicates.verifySuccess', {}, 'All checked files verified with matching SHA256 hashes'),
-      )
-    } else {
-      const mismatchedCount = res.mismatched_files?.length || 0
+    const mismatched = new Set<string>()
+    const newHashMap: Record<string, string> = {}
+    let failedGroups = 0
+    let allVerified = true
+
+    for (const groupPaths of groupPathsList) {
+      try {
+        const res = await verifyDuplicateHashes(groupPaths)
+        if (res.verified_as_duplicates === false) allVerified = false
+        for (const p of res.mismatched_files || []) mismatched.add(p)
+        if (res.new_hash_map) Object.assign(newHashMap, res.new_hash_map)
+      } catch {
+        failedGroups++
+        allVerified = false
+      }
+    }
+    if (mismatched.size > 0) {
+      await loadGroups({ preserveKeep: true })
       toast.warning(
         t(
           'webui.duplicates.verifyMismatch',
-          { count: mismatchedCount },
+          { count: mismatched.size },
           '{count} file(s) had mismatched hashes — reloaded',
         ),
       )
-      await loadGroups()
+    } else if (allVerified && failedGroups === 0) {
+      toast.success(
+        t('webui.duplicates.verifySuccess', {}, 'All checked files verified with matching SHA256 hashes'),
+      )
     }
-  } catch (e) {
-    toast.error(
-      (e as Error)?.message || t('webui.duplicates.verifyFailed', {}, 'Hash verification failed'),
-    )
+
+    if (failedGroups > 0) {
+      toast.error(
+        t(
+          'webui.duplicates.verifyFailedGroups',
+          { count: failedGroups },
+          'Hash verification failed for {count} group(s)',
+        ),
+      )
+    }
   } finally {
     verifyBusy.value = false
   }
@@ -289,7 +332,7 @@ async function onConfirmDelete(): Promise<void> {
     confirmOpen.value = false
     emit('models-changed')
     void queryClient.invalidateQueries({ queryKey: ['loras'] })
-    await loadGroups()
+    await loadGroups({ preserveKeep: true })
 
     const stagedMessage =
       paths.length === 1
@@ -302,7 +345,7 @@ async function onConfirmDelete(): Promise<void> {
         onAction: async () => {
           try {
             for (const id of batchIds) await undoDeleteBatch(id)
-            await loadGroups()
+            await loadGroups({ preserveKeep: true })
             await queryClient.invalidateQueries({ queryKey: ['loras'] })
             emit('models-changed')
             toast.success(

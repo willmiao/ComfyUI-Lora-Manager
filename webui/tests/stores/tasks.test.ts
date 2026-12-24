@@ -62,7 +62,10 @@ describe('useTaskStore — basic state', () => {
     store.clearCompleted()
 
     expect(store.items.map((task) => task.id)).toEqual(['a', 'e'])
-    store.remove('a')
+    expect(store.remove('a')).toBe(false)
+    expect(store.items.map((task) => task.id)).toEqual(['a', 'e'])
+    store.patch('a', { status: 'cancelled' })
+    expect(store.remove('a')).toBe(true)
     expect(store.items.map((task) => task.id)).toEqual(['e'])
 
     expect(store.collapsed).toBe(false)
@@ -89,6 +92,34 @@ describe('useTaskStore — basic state', () => {
     await Promise.all([first, second])
     expect(handler).toHaveBeenCalledTimes(1)
     expect(store.items[0]?.status).toBe('cancelled')
+  })
+})
+
+describe('useTaskStore — remove lifecycle guard', () => {
+  it('refuses remove on running/paused tasks and keeps their cancel handlers', async () => {
+    const store = getStore()
+    const runCancel = vi.fn()
+    const pauseCancel = vi.fn()
+    store.upsert(entry('run-1', { status: 'running' }))
+    store.registerCancelHandler('run-1', runCancel)
+    store.upsert(entry('pause-1', { status: 'paused' }))
+    store.registerCancelHandler('pause-1', pauseCancel)
+
+    expect(store.remove('run-1')).toBe(false)
+    expect(store.remove('pause-1')).toBe(false)
+    expect(store.items.map((t) => t.id)).toEqual(['run-1', 'pause-1'])
+
+    await store.cancelTask('run-1')
+    expect(runCancel).toHaveBeenCalledTimes(1)
+
+    store.clearCompleted()
+    expect(store.items.map((t) => t.id)).toEqual(['run-1', 'pause-1'])
+
+    store.patch('run-1', { status: 'error' })
+    store.patch('pause-1', { status: 'completed' })
+    expect(store.remove('run-1')).toBe(true)
+    expect(store.remove('pause-1')).toBe(true)
+    expect(store.items).toEqual([])
   })
 })
 

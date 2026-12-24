@@ -252,6 +252,8 @@ function applyManual(patch: Partial<LibraryFilters>): void {
 
 function clearAllFilters(): void {
   clearActivePreset()
+  tagQuery.value = ''
+  baseQuery.value = ''
   void update(
     {
       baseModels: [],
@@ -486,15 +488,35 @@ function onWindowKeydown(event: KeyboardEvent): void {
     document.querySelectorAll<HTMLElement>('[aria-modal="true"], [role="alertdialog"]'),
   ).some((el) => !el.hidden && el.getClientRects().length > 0)
   if (hasVisibleModal) return
+  if (document.querySelector('[data-testid="context-menu-backdrop"]')) return
+  const hasOpenMenuOutsidePanel = Array.from(
+    document.querySelectorAll<HTMLElement>('[role="menu"]'),
+  ).some((el) => {
+    if (el.closest('[data-testid="filter-inspector"]')) return false
+    if (el.hidden || el.getAttribute('aria-hidden') === 'true' || el.getAttribute('data-state') === 'closed') return false
+    return el.getClientRects().length > 0 || el.getAttribute('data-state') === 'open'
+  })
+  if (hasOpenMenuOutsidePanel) return
+  if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
   if (presetInputOpen.value) {
     event.preventDefault()
     event.stopImmediatePropagation()
     closePresetInput()
     return
   }
+  if (event.target instanceof Element) {
+    const tag = event.target.tagName.toLowerCase()
+    const editable = targetIsContentEditable(event.target)
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || editable) return
+  }
   event.preventDefault()
   event.stopImmediatePropagation()
   emit('close')
+}
+
+function targetIsContentEditable(target: Element): boolean {
+  if (target instanceof HTMLElement && target.isContentEditable) return true
+  return Boolean(target.closest('[contenteditable]:not([contenteditable="false"])'))
 }
 
 onMounted(() => {
@@ -684,6 +706,7 @@ onBeforeUnmount(() => {
             data-testid="filter-base-search"
             :placeholder="t('header.filter.baseModelSearchPlaceholder', {}, 'Search base models...')"
             class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+            @keydown.esc.stop.prevent="baseQuery = ''"
           />
         </div>
         <div class="flex flex-wrap gap-1.5">
@@ -757,6 +780,7 @@ onBeforeUnmount(() => {
             data-testid="filter-tag-search"
             :placeholder="t('header.filter.tagSearchPlaceholder', {}, 'Search tags...')"
             class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-muted"
+            @keydown.esc.stop.prevent="tagQuery = ''"
           />
         </div>
         <div class="flex flex-wrap gap-1.5">

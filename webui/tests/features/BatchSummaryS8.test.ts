@@ -225,7 +225,7 @@ describe('task store cleanup and TaskCenterPanel cancelled retry', () => {
     store.upsert({ id: 't1', kind: 'download', title: 'T1', status: 'running', createdAt: Date.now() })
     store.registerRetryHandler('t1', handler)
     store.registerCancelHandler('t1', handler)
-    store.remove('t1')
+    store.remove('t1', { force: true })
     expect(store.hasRetryHandler('t1')).toBe(false)
     await store.cancelTask('t1')
     expect(handler).not.toHaveBeenCalled()

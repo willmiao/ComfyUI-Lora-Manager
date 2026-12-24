@@ -120,6 +120,35 @@ describe('TaskDock', () => {
     expect(qAll('task-card')).toHaveLength(1)
   })
 
+  it('only renders dismiss X on finished tasks (completed/error/cancelled), never running or paused', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('running', { status: 'running' }))
+    store.upsert(task('paused', { status: 'paused', canPause: true }))
+    store.upsert(task('completed', { status: 'completed', canCancel: false }))
+    store.upsert(task('error', { status: 'error', canCancel: false }))
+    store.upsert(task('cancelled', { status: 'cancelled', canCancel: false }))
+
+    mountDock()
+    await settle()
+
+    const cardFor = (id: string) =>
+      qAll('task-card').find((el) => el.dataset.taskId === id)!
+    for (const id of ['running', 'paused']) {
+      expect(cardFor(id).querySelector('[data-testid="task-dismiss"]')).toBeNull()
+    }
+    for (const id of ['completed', 'error', 'cancelled']) {
+      expect(cardFor(id).querySelector('[data-testid="task-dismiss"]')).not.toBeNull()
+    }
+
+    // store.remove itself also refuses non-terminal tasks.
+    expect(store.remove('running')).toBe(false)
+    expect(store.items.some((t) => t.id === 'running')).toBe(true)
+
+    ;(cardFor('error').querySelector('[data-testid="task-dismiss"]') as HTMLButtonElement).click()
+    await settle()
+    expect(store.items.some((t) => t.id === 'error')).toBe(false)
+  })
+
   it('lifts above the bulk bar in bulkMode and toggles collapse pill both ways', async () => {
     const store = useTaskStore(pinia)
     const selection = useSelectionStore(pinia)

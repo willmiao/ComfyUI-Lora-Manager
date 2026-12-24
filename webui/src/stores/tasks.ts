@@ -116,7 +116,10 @@ export const useTaskStore = defineStore('tasks', () => {
     if (FINISHED_STATUSES.has(next.status)) archiveHistory(next)
   }
 
-  function remove(id: string): void {
+  function remove(id: string, options?: { force?: boolean }): boolean {
+    const target = items.value.find((task) => task.id === id)
+    // Refuse to drop tracking (and cancel handlers) for non-terminal tasks unless forced for cleanup.
+    if (target && !options?.force && !FINISHED_STATUSES.has(target.status)) return false
     const timer = timers.get(id)
     if (timer !== undefined) {
       clearTimeout(timer)
@@ -128,6 +131,7 @@ export const useTaskStore = defineStore('tasks', () => {
     // History entries remain retryable via retryTask's history lookup (see tasksHistory.test.ts).
     if (!history.value.some((entry) => entry.id === id)) retryHandlers.delete(id)
     items.value = items.value.filter((task) => task.id !== id)
+    return true
   }
 
   function clearCompleted(): void {

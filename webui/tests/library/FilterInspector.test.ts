@@ -478,6 +478,67 @@ describe('FilterInspector', () => {
     }
   })
 
+  it('clears search text on Escape inside search inputs without closing the panel', async () => {
+    await mountInspector()
+
+    const tagInput = byTestId<HTMLInputElement>('filter-tag-search')
+    await setInput(tagInput, 'cyber')
+    const tagEsc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    tagInput.dispatchEvent(tagEsc)
+    await settle()
+    expect(tagEsc.defaultPrevented).toBe(true)
+    expect(tagInput.value).toBe('')
+    expect(closeSpy).not.toHaveBeenCalled()
+
+    const baseInput = byTestId<HTMLInputElement>('filter-base-search')
+    await setInput(baseInput, 'Pony')
+    baseInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle()
+    expect(baseInput.value).toBe('')
+    expect(closeSpy).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(closeSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears base and tag search boxes when top Reset is clicked', async () => {
+    await mountInspector()
+    const baseInput = byTestId<HTMLInputElement>('filter-base-search')
+    const tagInput = byTestId<HTMLInputElement>('filter-tag-search')
+    await setInput(baseInput, 'Pony')
+    await setInput(tagInput, 'cyber')
+
+    await click(byTestId('filter-reset'))
+
+    expect(baseInput.value).toBe('')
+    expect(tagInput.value).toBe('')
+    expect(closeSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not close the panel on Escape while a context menu or outside role=menu is open', async () => {
+    await mountInspector()
+
+    const backdrop = document.createElement('div')
+    backdrop.setAttribute('data-testid', 'context-menu-backdrop')
+    document.body.appendChild(backdrop)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(closeSpy).not.toHaveBeenCalled()
+    backdrop.remove()
+
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    menu.getClientRects = () => [new DOMRect(0, 0, 120, 80)] as unknown as DOMRectList
+    document.body.appendChild(menu)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(closeSpy).not.toHaveBeenCalled()
+
+    menu.getClientRects = () => [] as unknown as DOMRectList
+    menu.setAttribute('data-state', 'closed')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(closeSpy).toHaveBeenCalledTimes(1)
+    menu.remove()
+  })
+
   it('renders labels from translated header.filter.*, webui.filter.* and common.actions.* keys', async () => {
     setI18nMessagesForTests('zh-CN', {
       header: {

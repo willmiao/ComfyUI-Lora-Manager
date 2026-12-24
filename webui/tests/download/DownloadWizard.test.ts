@@ -151,7 +151,7 @@ describe('DownloadWizard', () => {
     expect(qAll('dl-url-error').some((el) => el.textContent?.includes('Mixed source families'))).toBe(true)
   })
 
-  it('loads versions on Review, renders badges and preselects URL modelVersionId', async () => {
+  it('loads versions on Review, renders badges and does not auto-select an On-site only modelVersionId', async () => {
     const versions = [
       singleFileVersion,
       {
@@ -173,8 +173,17 @@ describe('DownloadWizard', () => {
     expect(fetchCivitaiVersionsWithSource).toHaveBeenCalledWith('42', undefined)
     expect(maybe('dl-review-item')).not.toBeNull()
     expect(qAll('dl-version-card')).toHaveLength(2)
-    expect(bySelector('[data-version-id="202"]').getAttribute('aria-pressed')).toBe('true')
+    // On-site only target version is not auto-selected and its card is disabled.
+    expect(bySelector('[data-version-id="202"]').getAttribute('aria-pressed')).toBe('false')
+    expect((bySelector<HTMLButtonElement>('[data-version-id="202"]')).disabled).toBe(true)
     expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('false')
+    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(true)
+
+    // User can pick another downloadable version instead.
+    ;(bySelector('[data-version-id="101"]') as HTMLButtonElement).click()
+    await nextTick()
+    expect(bySelector('[data-version-id="101"]').getAttribute('aria-pressed')).toBe('true')
+    expect(q<HTMLButtonElement>('dl-next').disabled).toBe(false)
 
     expect(maybe('dl-badge-library')).not.toBeNull()
     expect(maybe('dl-badge-ea')).not.toBeNull()
@@ -385,14 +394,17 @@ describe('DownloadWizard', () => {
     ;(bySelector('[data-file="model-b.safetensors"]') as HTMLButtonElement).click()
     await nextTick()
 
+    // Multi-select: model-a stays preselected and model-b is added -> 2 sequential jobs.
     clickTestId('dl-next') // File -> Destination
     await settle()
     clickTestId('dl-start-downloads')
     await settle()
 
     const jobs = vi.mocked(runBatchDownloadJobs).mock.calls[0]![0]
-    expect(jobs[0]!.endpoint).toBe('source')
-    expect(jobs[0]!.body).toMatchObject({ platform: 'huggingface', repo: 'owner/repo', filename: 'model-b.safetensors' })
+    expect(jobs).toHaveLength(2)
+    expect(jobs.every((j) => j.endpoint === 'source')).toBe(true)
+    expect(jobs.map((j) => j.body.filename)).toEqual(['model-a.safetensors', 'model-b.safetensors'])
+    expect(jobs[0]!.body).toMatchObject({ platform: 'huggingface', repo: 'owner/repo' })
     expect(downloadWizardState.open).toBe(false)
   })
 

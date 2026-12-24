@@ -1,9 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import MoveModelDialog from '@/features/library/components/MoveModelDialog.vue'
 import type { FolderNode } from '@/api/types'
+import { resolveFolderOnDisk } from '@/api/lora'
 import { setI18nMessagesForTests } from '@/i18n'
+
+vi.mock('@/api/lora', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/lora')>()),
+  resolveFolderOnDisk: vi.fn(),
+}))
+
+const resolveFolderMock = vi.mocked(resolveFolderOnDisk)
 
 const TREE: FolderNode[] = [
   {
@@ -59,6 +67,7 @@ function nodeButton(path: string): HTMLButtonElement {
 
 beforeEach(() => {
   setI18nMessagesForTests('en', {})
+  resolveFolderMock.mockReset().mockImplementation(async () => ({ success: true, candidates: [] }))
 })
 
 afterEach(() => {
@@ -110,9 +119,11 @@ describe('MoveModelDialog', () => {
     expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
   })
 
-  it('useDefaultPath switch disables tree/select/new-folder and targets the root', async () => {
+  it('useDefaultPath switch disables tree/new-folder, keeps root select enabled, and targets the root', async () => {
     const wrapper = mountDialog()
     await settle()
+    expect(document.body.textContent).toContain('Move into the folder template under the selected root')
+    expect(document.body.textContent).not.toContain('Ignore subfolder and move to model root')
     nodeButton('realistic').click()
     await settle()
     expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras/realistic')
@@ -120,15 +131,126 @@ describe('MoveModelDialog', () => {
     ;(q('move-use-default') as HTMLButtonElement).click()
     await settle()
     expect(q('move-use-default').getAttribute('aria-checked')).toBe('true')
-    expect(q<HTMLSelectElement>('move-root-select').disabled).toBe(true)
+    expect(q<HTMLSelectElement>('move-root-select').disabled).toBe(false)
     expect(q<HTMLButtonElement>('move-new-folder-toggle').disabled).toBe(true)
     expect(qAll('move-tree-node').every((el) => (el as HTMLButtonElement).disabled)).toBe(true)
     expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras')
 
+    const rootSelect = q<HTMLSelectElement>('move-root-select')
+    rootSelect.value = '/data/extra-loras'
+    rootSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/extra-loras')
+
     ;(q('move-submit') as HTMLButtonElement).click()
     await settle()
     expect(wrapper.emitted('move')).toEqual([
-      [{ targetPath: '/data/loras', useDefaultPaths: true }],
+      [{ targetPath: '/data/extra-loras', useDefaultPaths: true }],
+    ])
+  })
+
+  it('resolves a unified tree folder on another root, ignores symlinks, and updates the Root select', async () => {
+    resolveFolderMock.mockResolvedValueOnce({
+      success: true,
+      candidates: [
+        { folder_path: '/data/loras/realistic', root: '/data/loras', is_symlink: true },
+        { folder_path: '/data/extra-loras/realistic', root: '/data/extra-loras', is_symlink: false },
+      ],
+    })
+    const wrapper = mountDialog()
+    await settle()
+
+    nodeButton('realistic').click()
+    await settle()
+
+    expect(resolveFolderMock).toHaveBeenCalledWith('realistic')
+    expect(q<HTMLSelectElement>('move-root-select').value).toBe('/data/extra-loras')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/extra-loras/realistic')
+    expect(q<HTMLButtonElement>('move-submit').disabled).toBe(false)
+
+    q('move-submit').click()
+    await settle()
+    expect(wrapper.emitted('move')).toEqual([
+      [{ targetPath: '/data/extra-loras/realistic', useDefaultPaths: false }],
+    ])
+  })
+
+  it('prefers the candidate under the current root when several non-symlink candidates exist', async () => {
+    resolveFolderMock.mockResolvedValueOnce({
+      success: true,
+      candidates: [
+        { folder_path: '/data/extra-loras/anime', root: '/data/extra-loras', is_symlink: false },
+        { folder_path: '/data/loras/anime', root: '/data/loras', is_symlink: false },
+      ],
+    })
+    mountDialog()
+    await settle()
+
+    nodeButton('anime').click()
+    await settle()
+
+    expect(q<HTMLSelectElement>('move-root-select').value).toBe('/data/loras')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras/anime')
+  })
+
+  it('re-resolves on manual root change so the user-picked root wins when the folder exists there', async () => {
+    resolveFolderMock
+      .mockResolvedValueOnce({
+        success: true,
+        candidates: [{ folder_path: '/data/extra-loras/realistic', root: '/data/extra-loras' }],
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        candidates: [
+          { folder_path: '/data/extra-loras/realistic', root: '/data/extra-loras' },
+          { folder_path: '/data/loras/realistic', root: '/data/loras' },
+        ],
+      })
+    mountDialog()
+    await settle()
+
+    nodeButton('realistic').click()
+    await settle()
+    expect(q<HTMLSelectElement>('move-root-select').value).toBe('/data/extra-loras')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/extra-loras/realistic')
+
+    const rootSelect = q<HTMLSelectElement>('move-root-select')
+    rootSelect.value = '/data/loras'
+    rootSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+
+    expect(resolveFolderMock).toHaveBeenCalledTimes(2)
+    expect(q<HTMLSelectElement>('move-root-select').value).toBe('/data/loras')
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/loras/realistic')
+  })
+
+  it('blocks Move while resolution is pending and ignores stale out-of-order responses', async () => {
+    let resolveFirst!: (value: { success: boolean; candidates: Array<{ folder_path: string; root: string }> }) => void
+    let resolveSecond!: (value: { success: boolean; candidates: Array<{ folder_path: string; root: string }> }) => void
+    resolveFolderMock
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve }))
+
+    const wrapper = mountDialog()
+    await settle()
+    nodeButton('anime').click()
+    await nextTick()
+    expect(q<HTMLButtonElement>('move-submit').disabled).toBe(true)
+    q('move-submit').click()
+    expect(wrapper.emitted('move')).toBeUndefined()
+
+    nodeButton('realistic').click()
+    await nextTick()
+    resolveSecond({ success: true, candidates: [{ folder_path: '/data/extra-loras/realistic', root: '/data/extra-loras' }] })
+    await settle()
+    resolveFirst({ success: true, candidates: [{ folder_path: '/data/loras/anime', root: '/data/loras' }] })
+    await settle()
+
+    expect(q('move-target-preview').textContent?.trim()).toBe('/data/extra-loras/realistic')
+    q('move-submit').click()
+    await settle()
+    expect(wrapper.emitted('move')).toEqual([
+      [{ targetPath: '/data/extra-loras/realistic', useDefaultPaths: false }],
     ])
   })
 

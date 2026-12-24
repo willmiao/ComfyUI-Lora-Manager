@@ -276,10 +276,137 @@ describe('DuplicatesWorkspace', () => {
     await q<HTMLButtonElement>('[data-testid="dup-verify"]').click()
     await settle()
 
-    const sentSecond = api.verifyDuplicateHashes.mock.calls[1]![0] as string[]
-    expect(sentSecond).toHaveLength(5)
+    // Each group is verified in its own request so group 2 is never compared to group 1's hash.
+    expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(3)
+    expect(api.verifyDuplicateHashes.mock.calls[1]![0]).toEqual(G1_PATHS)
+    expect(api.verifyDuplicateHashes.mock.calls[2]![0]).toEqual(G2_PATHS)
     expect(useToastStore().items.some((t) => t.kind === 'warning' && t.message.includes('1 file(s) had mismatched hashes'))).toBe(true)
     expect(api.fetchDuplicateGroups.mock.calls.length).toBeGreaterThan(fetchCallsBefore)
+  })
+
+  it('5b. Verify hashes checks each visible group separately with no false cross-group mismatch', async () => {
+    await mountWorkspace()
+
+    // Simulate real backend behavior: only files matching file_paths[0] hash match.
+    const groupHashes: Record<string, string> = {
+      [G1_PATHS[0]!]: 'hash-one',
+      [G1_PATHS[1]!]: 'hash-one',
+      [G1_PATHS[2]!]: 'hash-one',
+      [G2_PATHS[0]!]: 'hash-two',
+      [G2_PATHS[1]!]: 'hash-two',
+    }
+    api.verifyDuplicateHashes.mockImplementation(async (paths: string[]) => {
+      const firstHash = groupHashes[paths[0]!]
+      const mismatched = paths.filter((p) => groupHashes[p] !== firstHash)
+      return {
+        success: true,
+        verified_as_duplicates: mismatched.length === 0,
+        mismatched_files: mismatched,
+        new_hash_map: Object.fromEntries(mismatched.map((p) => [p, groupHashes[p]])),
+      }
+    })
+
+    const fetchCallsBefore = api.fetchDuplicateGroups.mock.calls.length
+    await q<HTMLButtonElement>('[data-testid="dup-verify"]').click()
+    await settle()
+
+    expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(2)
+    expect(api.verifyDuplicateHashes.mock.calls[0]![0]).toEqual(G1_PATHS)
+    expect(api.verifyDuplicateHashes.mock.calls[1]![0]).toEqual(G2_PATHS)
+    expect(useToastStore().items.some((t) => t.kind === 'success' && t.message === 'All checked files verified with matching SHA256 hashes')).toBe(true)
+    expect(useToastStore().items.some((t) => t.kind === 'warning')).toBe(false)
+    expect(useToastStore().items.some((t) => t.kind === 'error')).toBe(false)
+    expect(api.fetchDuplicateGroups.mock.calls.length).toBe(fetchCallsBefore)
+    expect(q<HTMLButtonElement>('[data-testid="dup-verify"]').disabled).toBe(false)
+  })
+
+  it('5c. Verify mismatch reload preserves valid manual keepMap and dedupes mismatched count', async () => {
+    await mountWorkspace()
+
+    // Manually pick copy_b in group h1 and KEEP_ALL in group h2.
+    q<HTMLElement>(`[data-testid="dup-candidate"][data-file-path="${G1_PATHS[2]}"]`).click()
+    groupAction('dup-keep-all', 'h2').click()
+    await settle()
+    expect(candidate(G1_PATHS[2]!).dataset.keep).toBe('true')
+
+    api.verifyDuplicateHashes
+      .mockResolvedValueOnce({
+        success: true,
+        verified_as_duplicates: false,
+        mismatched_files: [G1_PATHS[0], G1_PATHS[1]],
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        verified_as_duplicates: false,
+        mismatched_files: [G1_PATHS[1], G2_PATHS[1]],
+      })
+
+    await q<HTMLButtonElement>('[data-testid="dup-verify"]').click()
+    await settle()
+
+    expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(2)
+    expect(useToastStore().items.some((t) => t.kind === 'warning' && t.message.includes('3 file(s) had mismatched hashes'))).toBe(true)
+    expect(api.fetchDuplicateGroups.mock.calls.length).toBeGreaterThanOrEqual(2)
+    // Manual keep for h1 and KEEP_ALL for h2 survive the verification reload.
+    expect(candidate(G1_PATHS[2]!).dataset.keep).toBe('true')
+    expect(candidate(G2_PATHS[0]!).dataset.marked).toBe('false')
+    expect(candidate(G2_PATHS[1]!).dataset.marked).toBe('false')
+  })
+
+  it('5d. Verify continues remaining groups on network error, shows error toast and resets verifyBusy', async () => {
+    await mountWorkspace()
+
+    api.verifyDuplicateHashes
+      .mockRejectedValueOnce(new Error('Network unreachable'))
+      .mockResolvedValueOnce({ success: true, verified_as_duplicates: true })
+
+    await q<HTMLButtonElement>('[data-testid="dup-verify"]').click()
+    await settle()
+
+    expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(2)
+    const errorToasts = useToastStore().items.filter((t) => t.kind === 'error')
+    expect(errorToasts.some((t) => t.message.includes('1 group(s)'))).toBe(true)
+    expect(useToastStore().items.some((t) => t.kind === 'success')).toBe(false)
+    expect(useToastStore().items.some((t) => t.kind === 'warning')).toBe(false)
+    expect(q<HTMLButtonElement>('[data-testid="dup-verify"]').disabled).toBe(false)
+  })
+
+  it('11. loadGroups ignores out-of-order stale responses when scope changes quickly', async () => {
+    const w = await mountWorkspace({ activeFolder: '/f1' })
+    const staleGroups: DuplicateGroup[] = [
+      {
+        hash: 'stale-hash',
+        models: [model('/stale/a.safetensors', 10), model('/stale/b.safetensors', 10)],
+      },
+    ]
+    const freshGroups: DuplicateGroup[] = [
+      {
+        hash: 'fresh-hash',
+        models: [model('/fresh/a.safetensors', 10), model('/fresh/b.safetensors', 10)],
+      },
+    ]
+
+    let resolveStale!: (value: { groups: DuplicateGroup[]; count: number }) => void
+    const stalePromise = new Promise<{ groups: DuplicateGroup[]; count: number }>((r) => {
+      resolveStale = r
+    })
+    api.fetchDuplicateGroups
+      .mockReturnValueOnce(stalePromise)
+      .mockResolvedValueOnce({ groups: freshGroups, count: 1 })
+
+    await w.get('[data-testid="dup-scope-select"]').setValue('folder')
+    await w.setProps({ activeFolder: '/f2' })
+    await settle()
+
+    // Newer request resolved while stale request is still pending.
+    expect(qa('[data-testid="dup-group-card"]').map((el) => el.dataset.hash)).toEqual(['fresh-hash'])
+    expect(document.body.querySelector('[data-testid="dup-loading"]')).toBeNull()
+
+    resolveStale({ groups: staleGroups, count: 1 })
+    await settle()
+
+    expect(qa('[data-testid="dup-group-card"]').map((el) => el.dataset.hash)).toEqual(['fresh-hash'])
+    expect(document.body.querySelector('[data-testid="dup-loading"]')).toBeNull()
   })
 
   it('6. Preview cleanup confirms list, Cancel avoids delete, Confirm deletes, refetches, emits and supports Undo', async () => {

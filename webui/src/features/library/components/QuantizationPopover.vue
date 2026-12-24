@@ -31,6 +31,8 @@ const draft = ref('')
 let returnFocus: HTMLElement | null = null
 
 const isManual = computed(() => props.model?.quantization_source === 'manual')
+const originalValue = computed(() => props.model?.quantization || '')
+const isDirty = computed(() => draft.value.trim() !== originalValue.value)
 
 const position = computed(() => {
   const estimated = 300
@@ -55,16 +57,14 @@ function resetDraftAndFocus(): void {
 }
 
 function onSave(): void {
-  if (props.busy) return
+  if (props.busy || !isDirty.value) return
   const trimmed = draft.value.trim()
   emit('save', trimmed ? trimmed : null)
-  emit('close')
 }
 
 function onResetAuto(): void {
-  if (props.busy) return
+  if (props.busy || (!isManual.value && !originalValue.value)) return
   emit('save', null)
-  emit('close')
 }
 
 function onBackdropPointerDown(event: PointerEvent): void {
@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="false"
         :aria-label="t('webui.quantization.label', {}, 'Precision / Quantization')"
-        class="fixed z-[95] w-[320px] max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
+        class="fixed z-[95] max-h-[calc(100vh-16px)] w-[320px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         data-testid="quantization-popover"
         @pointerdown.stop
@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
             v-for="preset in PRESETS"
             :key="preset"
             type="button"
-            class="rounded-md border px-2 py-1 font-mono lm-t-micro transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
+            class="rounded-md border px-2 py-1 font-mono lm-t-xs transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
             :class="
               draft.trim().toUpperCase() === preset
                 ? 'border-accent-border bg-accent-soft text-accent'
@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <p class="mt-2.5 lm-t-xs leading-relaxed text-amber" data-testid="quant-manual-hint">
+        <p v-if="isManual" class="mt-2.5 lm-t-xs leading-relaxed text-amber" data-testid="quant-manual-hint">
           {{
             t(
               'webui.quantization.manualHint',
@@ -203,9 +203,9 @@ onBeforeUnmount(() => {
         <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
           <button
             type="button"
-            class="h-8 rounded-lg px-3 lm-t-xs text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="h-8 rounded-lg px-3 lm-t-sm text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="quant-reset-auto"
-            :disabled="busy"
+            :disabled="busy || (!isManual && !model?.quantization)"
             @click="onResetAuto"
           >
             {{ t('modelCard.footer.quantResetAuto', {}, 'Reset to Auto') }}
@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center gap-1.5">
             <button
               type="button"
-              class="h-8 rounded-lg px-3 lm-t-xs text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
+              class="h-8 rounded-lg px-3 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
               data-testid="quant-cancel"
               @click="emit('close')"
             >
@@ -222,9 +222,9 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="h-8 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
+              class="h-8 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
               data-testid="quant-save"
-              :disabled="busy"
+              :disabled="busy || !isDirty"
               @click="onSave"
             >
               {{ busy ? t('webui.quantization.setting', {}, 'Setting…') : t('common.actions.save', {}, 'Save') }}

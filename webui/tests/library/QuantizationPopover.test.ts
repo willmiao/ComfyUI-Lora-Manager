@@ -82,6 +82,7 @@ describe('QuantizationPopover', () => {
     const wrapper = mountPopover()
     await settle()
     expect(exists('quant-manual-badge')).toBe(false)
+    expect(exists('quant-manual-hint')).toBe(false)
 
     await wrapper.setProps({ model: makeModel({ quantization: 'Q4_K_M', file_path: '/models/loras/other.safetensors' }) })
     await settle()
@@ -95,15 +96,17 @@ describe('QuantizationPopover', () => {
     expect(q<HTMLInputElement>('quant-input').value).toBe('Q8_0')
   })
 
-  it('preset chips update the draft and Save emits trimmed value + close', async () => {
+  it('preset chips update the draft and Save emits trimmed value without closing early', async () => {
     const wrapper = mountPopover({ model: makeModel({ quantization: '' }) })
     await settle()
+    expect(q<HTMLButtonElement>('quant-save').disabled).toBe(true)
     const preset = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[data-testid="quant-preset"]')).find(
       (p) => p.dataset.value === 'Q5_K_M',
     )!
     preset.click()
     await settle()
     expect(q<HTMLInputElement>('quant-input').value).toBe('Q5_K_M')
+    expect(q<HTMLButtonElement>('quant-save').disabled).toBe(false)
 
     const input = q<HTMLInputElement>('quant-input')
     input.value = '  custom-quant  '
@@ -112,24 +115,42 @@ describe('QuantizationPopover', () => {
     q('quant-save').click()
     await settle()
     expect(wrapper.emitted('save')).toEqual([['custom-quant']])
-    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(exists('quantization-popover')).toBe(true)
   })
 
-  it('Save emits null for blank draft, and Reset to Auto emits null + close while Cancel only closes', async () => {
-    const wrapper = mountPopover({ model: makeModel({ quantization: '   ' }) })
+  it('does not emit save or close when Save is clicked unchanged or with an unchanged Enter press', async () => {
+    const wrapper = mountPopover({ model: makeModel({ quantization: 'FP8', quantization_source: 'auto' }) })
+    await settle()
+    expect(q<HTMLButtonElement>('quant-save').disabled).toBe(true)
+    q('quant-save').click()
+    q('quant-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle()
+    expect(wrapper.emitted('save')).toBeUndefined()
+    expect(wrapper.emitted('close')).toBeUndefined()
+  })
+
+  it('Save emits null for cleared dirty draft, and Reset to Auto emits null without close while Cancel only closes', async () => {
+    const wrapper = mountPopover({ model: makeModel({ quantization: 'FP8' }) })
+    await settle()
+    const input = q<HTMLInputElement>('quant-input')
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
     q('quant-save').click()
     await settle()
     expect(wrapper.emitted('save')).toEqual([[null]])
-    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toBeUndefined()
     wrapper.unmount()
 
-    const wrapper2 = mountPopover()
+    const wrapper2 = mountPopover({
+      model: makeModel({ quantization: 'FP8', quantization_source: 'manual' }),
+    })
     await settle()
     q('quant-reset-auto').click()
     await settle()
     expect(wrapper2.emitted('save')).toEqual([[null]])
-    expect(wrapper2.emitted('close')).toHaveLength(1)
+    expect(wrapper2.emitted('close')).toBeUndefined()
     wrapper2.unmount()
 
     const wrapper3 = mountPopover()
@@ -138,6 +159,24 @@ describe('QuantizationPopover', () => {
     await settle()
     expect(wrapper3.emitted('save')).toBeUndefined()
     expect(wrapper3.emitted('close')).toHaveLength(1)
+  })
+
+  it('disables Reset to Auto when nothing can be reset and keeps manual hint conditional on source', async () => {
+    const wrapper = mountPopover({
+      model: makeModel({ quantization: '', quantization_source: 'auto' }),
+    })
+    await settle()
+    expect(q<HTMLButtonElement>('quant-reset-auto').disabled).toBe(true)
+    expect(exists('quant-manual-hint')).toBe(false)
+    q('quant-reset-auto').click()
+    expect(wrapper.emitted('save')).toBeUndefined()
+
+    await wrapper.setProps({
+      model: makeModel({ quantization: 'FP8', quantization_source: 'manual' }),
+    })
+    await settle()
+    expect(q<HTMLButtonElement>('quant-reset-auto').disabled).toBe(false)
+    expect(exists('quant-manual-hint')).toBe(true)
   })
 
   it('disables Save and Reset when busy', () => {
@@ -156,9 +195,14 @@ describe('QuantizationPopover', () => {
     expect(q('quant-save').textContent).toContain('Save now')
     expect(q('quant-cancel').textContent).toContain('Cancel now')
     expect(q('quant-reset-auto').textContent).toContain('Auto reset')
+    expect(q('quantization-popover').className).toContain('max-h-[calc(100vh-16px)]')
+    expect(q('quantization-popover').className).toContain('overflow-y-auto')
+    const preset = document.body.querySelector<HTMLElement>('[data-testid="quant-preset"]')!
+    expect(preset.className).toContain('lm-t-xs')
+    expect(preset.className).not.toContain('lm-t-micro')
     for (const id of ['quant-save', 'quant-cancel', 'quant-reset-auto']) {
       expect(q(id).className).toContain('h-8')
-      expect(q(id).className).toContain('lm-t-xs')
+      expect(q(id).className).toContain('lm-t-sm')
     }
   })
 

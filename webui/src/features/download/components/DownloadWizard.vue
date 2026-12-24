@@ -9,6 +9,7 @@ import {
   fetchLoraRoots,
   fetchModelSourceFiles,
   fetchUnifiedFolderNodes,
+  resolveFolderOnDisk,
   type DownloadRoutingDecision,
 } from '@/api/lora'
 import type { FolderNode } from '@/api/types'
@@ -29,6 +30,7 @@ import {
   remainingWeightFiles,
   resolveLinkedFile,
   sanitizeRelativeSubfolder,
+  selectedExternalFilenamesFor,
   selectedVersionsForItem,
   toggleFileSelectionIds,
   toggleVersionSelectionIds,
@@ -63,6 +65,7 @@ interface ReviewItem {
   filesByVersion: Record<string, Array<string | number>>
   externalFiles: Array<{ filename: string; size?: number | null }>
   selectedExternalFilename: string
+  selectedExternalFilenames: string[]
   skipFileStep?: boolean
 }
 
@@ -77,6 +80,7 @@ const rootTouched = ref(false)
 const routing = ref<DownloadRoutingDecision | null>(null)
 const destinationLoading = ref(false)
 let destEpoch = 0
+let folderResolveSeq = 0
 const folderTree = ref<FolderNode[]>([])
 const newFolderName = ref('')
 const newFolderOpen = ref(false)
@@ -155,20 +159,29 @@ function selectedVersionFor(item: ReviewItem): WizardVersion | null {
 }
 
 function selectSingleVersion(item: ReviewItem, version: WizardVersion): void {
+  if (!isDownloadAllowedVersion(version)) {
+    toast.warning(t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only'))
+    return
+  }
   const prevIds = item.selectedVersionIds.length ? item.selectedVersionIds : (item.selectedVersionId !== null ? [item.selectedVersionId] : [])
   const sameSingle = prevIds.length === 1 && Number(prevIds[0]) === Number(version.id)
   item.selectedVersionId = version.id
   item.selectedVersionIds = [Number(version.id)]
-  // Clicking the already-selected version must NOT wipe chosen file variants!
-  if (!sameSingle) {
+  // Clicking the already-selected version must NOT wipe chosen file variants (but reseed when empty).
+  if (!sameSingle || currentItemFileIds(item).length === 0) {
     item.selectedFileIds = defaultSelectedFileIdsForVersion(version)
     item.selectedFile = defaultPrimaryRemainingFile(version)
+    item.filesByVersion = { ...item.filesByVersion, [String(version.id)]: [...item.selectedFileIds] }
   }
   if (item.error.startsWith('Linked file') || item.error.startsWith('File ')) item.error = ''
   item.parsed.fileId = null
 }
 
 function toggleVersionMulti(item: ReviewItem, version: WizardVersion): void {
+  if (!isDownloadAllowedVersion(version)) {
+    toast.warning(t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only'))
+    return
+  }
   const current = item.selectedVersionIds.length ? item.selectedVersionIds : (item.selectedVersionId !== null ? [Number(item.selectedVersionId)] : [])
   const next = toggleVersionSelectionIds(item.versions, current, version)
   item.selectedVersionIds = next.map(Number)
@@ -229,19 +242,21 @@ function itemPlanJobs(item: ReviewItem): DownloadJobSpec[] {
       selectedVersionId: item.selectedVersionId,
       selectedVersionIds: item.selectedVersionIds,
       selectedFile: item.selectedFile,
-      selectedFileIds: item.filesByVersion[selectedVersionFor(item)?.id ?? -1] ? undefined : item.selectedFileIds,
+      selectedFileIds: item.selectedFileIds,
       filesByVersion: item.filesByVersion,
       selectedExternalFilename: item.selectedExternalFilename,
+      selectedExternalFilenames: item.selectedExternalFilenames,
     }],
     { useDefaultPath: true, rootPath: '', subfolder: '' },
   )
 }
 
+const readyReviewItems = computed(() =>
+  reviewItems.value.filter((it) => it.enabled && !it.loading && !it.error),
+)
+
 const activeSelectedItems = computed(() =>
-  reviewItems.value.filter((it) => {
-    if (!it.enabled || it.loading || it.error) return false
-    return itemPlanJobs(it).length > 0
-  }),
+  readyReviewItems.value.filter((it) => itemPlanJobs(it).length > 0),
 )
 
 function itemNeedsFileStep(item: ReviewItem): boolean {
@@ -252,19 +267,26 @@ function itemNeedsFileStep(item: ReviewItem): boolean {
   return needsFileStepForVersion(vs[0], item.parsed.fileId)
 }
 
-const showFileStep = computed(() => activeSelectedItems.value.some((item) => itemNeedsFileStep(item)))
-const fileStepItems = computed(() => activeSelectedItems.value.filter((item) => itemNeedsFileStep(item)))
+// Derive file-step items from ready items (not job-producing items) so unchecking the last file keeps the step and cards visible.
+const showFileStep = computed(() => readyReviewItems.value.some((item) => itemNeedsFileStep(item)))
+const fileStepItems = computed(() => readyReviewItems.value.filter((item) => itemNeedsFileStep(item)))
 
 const reviewNextDisabled = computed(
-  () => activeSelectedItems.value.length === 0 || reviewItems.value.some((i) => i.enabled && i.loading),
+  () =>
+    reviewItems.value.some((i) => i.enabled && i.loading) ||
+    readyReviewItems.value.length === 0 ||
+    readyReviewItems.value.some((it) => itemPlanJobs(it).length === 0 && !itemNeedsFileStep(it)),
 )
 
 const fileStepIncomplete = computed(() =>
-  fileStepItems.value.some((it) => {
-    if (it.parsed.family === 'external') return !it.selectedExternalFilename
-    return currentItemFileIds(it).length === 0
-  }),
+  fileStepItems.value.length === 0 ||
+  fileStepItems.value.some((it) => isItemFileSelectionEmpty(it)),
 )
+
+function isItemFileSelectionEmpty(item: ReviewItem): boolean {
+  if (item.parsed.family === 'external') return selectedExternalFilenamesFor(item).length === 0
+  return currentItemFileIds(item).length === 0
+}
 
 const availableRoots = computed<string[]>(() => {
   const list = [...roots.value]
@@ -333,6 +355,7 @@ const finalJobs = computed<DownloadJobSpec[]>(() =>
       selectedFileIds: item.selectedFileIds,
       filesByVersion: item.filesByVersion,
       selectedExternalFilename: item.selectedExternalFilename,
+      selectedExternalFilenames: item.selectedExternalFilenames,
     })),
     destinationPathForBody.value,
   ),
@@ -350,9 +373,6 @@ const nextDisabled = computed(() => {
 const nextLabel = computed(() => {
   if (step.value === 'review' && nextDisabled.value) {
     const enabledItems = reviewItems.value.filter((i) => i.enabled && !i.loading)
-    if (enabledItems.length && enabledItems.some((i) => i.versions.some((v) => isVersionChosen(i, v) && !isDownloadAllowedVersion(v)))) {
-      return t('webui.download.wizard.onSiteOnlyNext', {}, 'On-site only')
-    }
     if (enabledItems.some((i) => i.versions.some((v) => v.existsLocally))) {
       return t('webui.download.wizard.alreadyInLibraryNext', {}, 'Already in library')
     }
@@ -374,15 +394,17 @@ const totalSelectedBytes = computed(() => {
   let bytes = 0
   for (const item of activeSelectedItems.value) {
     if (item.parsed.family === 'external') {
-      const size = item.externalFiles.find((f) => f.filename === item.selectedExternalFilename)?.size
-      if (typeof size === 'number' && Number.isFinite(size) && size > 0) bytes += size
+      for (const name of selectedExternalFilenamesFor(item)) {
+        const size = item.externalFiles.find((f) => f.filename === name)?.size
+        if (typeof size === 'number' && Number.isFinite(size) && size > 0) bytes += size
+      }
       continue
     }
     const vs = selectedVersionsOf(item)
     for (const v of vs) {
       const files = filesForVersionPlan(v, {
         selectedFile: vs.length === 1 ? item.selectedFile : null,
-        selectedFileIds: vs.length === 1 && !item.filesByVersion ? item.selectedFileIds : undefined,
+        selectedFileIds: vs.length === 1 ? item.selectedFileIds : undefined,
         filesByVersion: item.filesByVersion,
         parsedFileId: item.parsed.fileId && vs.length === 1 ? item.parsed.fileId : null,
       })
@@ -459,20 +481,34 @@ async function loadReviewItems(): Promise<void> {
             item.parsed.repo || '',
             item.parsed.revision || '',
           )
-          item.selectedExternalFilename =
+          const seedFilename =
             (item.parsed.preselectFilename && item.externalFiles.some((f) => f.filename === item.parsed.preselectFilename)
               ? item.parsed.preselectFilename
               : item.externalFiles[0]?.filename) || ''
+          item.selectedExternalFilenames = seedFilename ? [seedFilename] : []
+          item.selectedExternalFilename = seedFilename
           item.title = item.parsed.repo || item.parsed.rawUrl
           return
         }
         if (item.parsed.modelId) {
           const raw = await fetchCivitaiVersionsWithSource(item.parsed.modelId, item.parsed.source)
           item.versions = raw as unknown as WizardVersion[]
-          const explicit = item.parsed.modelVersionId
+          const explicitMatch = item.parsed.modelVersionId
             ? item.versions.find((v) => String(v.id) === String(item.parsed.modelVersionId))
             : undefined
-          const chosen = explicit || item.versions.find((v) => isVersionSelectableForBatch(v)) || item.versions[0]
+          const explicit = explicitMatch && isDownloadAllowedVersion(explicitMatch) ? explicitMatch : undefined
+          if (explicitMatch && !explicit) {
+            // Explicit URL points to an On-site only version: do not auto-select it (or a fallback); let user pick another.
+            item.selectedVersionId = null
+            item.selectedVersionIds = []
+            item.selectedFile = null
+            item.selectedFileIds = []
+            item.parsed.fileId = null
+            item.title = resolveModelTitle(item, explicitMatch)
+            toast.warning(t('webui.download.wizard.onSiteUrlNotSelected', {}, 'That version is On-site only and cannot be downloaded. Choose another version.'))
+            return
+          }
+          const chosen = explicit || item.versions.find((v) => isVersionSelectableForBatch(v)) || item.versions.find((v) => isDownloadAllowedVersion(v))
           if (chosen) {
             item.selectedVersionId = Number(chosen.id)
             item.selectedVersionIds = [Number(chosen.id)]
@@ -483,7 +519,7 @@ async function loadReviewItems(): Promise<void> {
               : defaultSelectedFileIdsForVersion(chosen)
             if (linked.error) item.error = linked.error
           }
-          item.title = resolveModelTitle(item, chosen || item.versions[0])
+          item.title = resolveModelTitle(item, chosen || explicitMatch || item.versions[0])
         } else if (item.parsed.modelVersionId) {
           const raw = await fetchCivitaiVersionById(item.parsed.modelVersionId)
           item.parsed.modelId = raw.modelId != null ? String(raw.modelId) : undefined
@@ -502,9 +538,18 @@ async function loadReviewItems(): Promise<void> {
           }
           item.versions = versions
           const version = versions.find((v) => Number(v.id) === Number(rawVersion.id)) || versions[0]!
+          item.title = resolveModelTitle(item, version)
+          if (!isDownloadAllowedVersion(version)) {
+            item.selectedVersionId = null
+            item.selectedVersionIds = []
+            item.selectedFile = null
+            item.selectedFileIds = []
+            item.parsed.fileId = null
+            toast.warning(t('webui.download.wizard.onSiteUrlNotSelected', {}, 'That version is On-site only and cannot be downloaded. Choose another version.'))
+            return
+          }
           item.selectedVersionId = Number(version.id)
           item.selectedVersionIds = [Number(version.id)]
-          item.title = resolveModelTitle(item, version)
           const linked = resolveLinkedFile(version, item.parsed.fileId)
           item.selectedFile = linked.file || defaultPrimaryRemainingFile(version)
           item.selectedFileIds = linked.file && !isFileAlreadyInLibrary(version, linked.file)
@@ -550,6 +595,7 @@ function handleUrlsNext(): void {
     filesByVersion: {},
     externalFiles: [],
     selectedExternalFilename: '',
+    selectedExternalFilenames: [],
     skipFileStep: Boolean(downloadWizardState.skipFileStep),
   }))
   step.value = 'review'
@@ -735,6 +781,17 @@ function toggleItemFile(item: ReviewItem, f: VersionFile): void {
   item.selectedFile = filterWeightFiles(v).find((w) => next.some((id) => String(id) === String(w.id))) || null
 }
 
+function toggleExternalFile(item: ReviewItem, filename: string): void {
+  const current = selectedExternalFilenamesFor(item)
+  const nextSet = new Set(current)
+  if (nextSet.has(filename)) nextSet.delete(filename)
+  else nextSet.add(filename)
+  // Keep repository listing order so job fan-out order is deterministic.
+  const ordered = item.externalFiles.map((f) => f.filename).filter((name) => nextSet.has(name))
+  item.selectedExternalFilenames = ordered
+  item.selectedExternalFilename = ordered[0] || ''
+}
+
 function activeGroupLabel(item: ReviewItem): string {
   const v = selectedVersionFor(item)
   if (!v) return ''
@@ -768,6 +825,7 @@ function startDownloads(): void {
 function resetWizard(): void {
   loadGeneration++
   destEpoch++
+  folderResolveSeq++
   destinationLoading.value = false
   urlText.value = downloadWizardState.initialUrls || ''
   urlErrors.value = []
@@ -825,10 +883,48 @@ const flatFolderRows = computed(() => {
   return rows
 })
 
-function selectTreeFolder(rel: string): void {
+async function selectTreeFolder(rel: string): Promise<void> {
+  const seq = ++folderResolveSeq
   destination.subfolder = rel
   if (destination.useDefaultPath) {
     destination.useDefaultPath = false
+  }
+  if (!rel) return
+  try {
+    const res = await resolveFolderOnDisk(rel)
+    if (seq !== folderResolveSeq || !downloadWizardState.open) return
+    const candidates = Array.isArray(res?.candidates) ? res.candidates : []
+    const nonSymlink = candidates.filter((c) => c && c.folder_path && !c.is_symlink)
+    if (!nonSymlink.length) return
+    const cleanRoot = (r?: string): string => (r || '').replace(/\\/g, '/').replace(/\/+$/, '')
+    const currentRoot = cleanRoot(destination.rootPath)
+    const underCurrent = (c: (typeof nonSymlink)[number]): boolean => {
+      if (currentRoot && cleanRoot(c.root) === currentRoot) return true
+      const fp = cleanRoot(c.folder_path)
+      return Boolean(currentRoot && (fp === currentRoot || fp.startsWith(`${currentRoot}/`)))
+    }
+    const chosen = nonSymlink.find(underCurrent) || nonSymlink[0]
+    if (!chosen || seq !== folderResolveSeq) return
+    const folderPath = cleanRoot(chosen.folder_path)
+    let root = cleanRoot(chosen.root)
+    const cleanRel = sanitizeRelativeSubfolder(rel) || rel
+    if (!root && folderPath.endsWith(`/${cleanRel}`)) {
+      root = folderPath.slice(0, folderPath.length - cleanRel.length - 1)
+    }
+    let sub = cleanRel
+    if (root && folderPath.startsWith(`${root}/`)) {
+      sub = folderPath.slice(root.length + 1)
+    } else if (!root && folderPath) {
+      return
+    }
+    if (root) {
+      destination.rootPath = root
+      rootTouched.value = true
+    }
+    destination.subfolder = sub
+    destination.useDefaultPath = false
+  } catch {
+    // Silent fallback to relative subfolder on current root (already applied above).
   }
 }
 
@@ -996,7 +1092,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p class="mt-1 text-xs text-muted">
-            {{ t('webui.download.wizard.sourceSubtitle', {}, 'CivitAI, CivArchive, Hugging Face, ModelScope') }}
+            {{ t('webui.download.wizard.sourceSubtitle', {}, 'CivitAI, CivArchive, Hugging Face, ModelScope, OpenModelDB') }}
           </p>
           <ol class="mt-3 flex items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-3 py-2">
             <template v-for="(s, idx) in visibleSteps" :key="s.key">
@@ -1059,7 +1155,7 @@ onBeforeUnmount(() => {
                 t(
                   'webui.download.wizard.urlHint',
                   {},
-                  'Supported: CivitAI, CivArchive, Hugging Face and ModelScope URLs. Use one source family (CivitAI/CivArchive or external repositories) per batch.',
+                  'Supported: CivitAI, CivArchive, Hugging Face (URL or owner/repo), ModelScope and OpenModelDB URLs. Use one source family (CivitAI/CivArchive or external repositories) per batch.',
                 )
               }}
             </p>
@@ -1072,9 +1168,9 @@ onBeforeUnmount(() => {
 
           <!-- Step 2: Review (includes version multi-select + per-item enable) -->
           <div v-else-if="step === 'review'" class="space-y-3">
-            <div v-if="urlErrors.length" class="rounded-xl border border-amber/35 bg-amber/10 p-2.5 text-xs text-amber" data-testid="dl-review-url-errors">
+            <div v-if="urlErrors.length" class="rounded-xl border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger" data-testid="dl-review-url-errors">
               <p class="font-medium">{{ t('webui.download.wizard.skippedLinesTitle', {}, 'Some lines were skipped (valid URLs continue below):') }}</p>
-              <p v-for="(e, idx) in urlErrors" :key="idx" class="mt-0.5 truncate" :title="`${e.line} ${e.error}`">{{ e.line }} — {{ e.error }}</p>
+              <p v-for="(e, idx) in urlErrors" :key="idx" class="mt-0.5 break-words" :title="`${e.line} ${e.error}`">{{ e.line }} — {{ e.error }}</p>
             </div>
 
             <p v-if="reviewItems.some((it) => it.versions.length > 1)" class="text-xs text-muted">
@@ -1111,6 +1207,13 @@ onBeforeUnmount(() => {
                 {{ t('webui.download.wizard.loading', {}, 'Loading…') }}
               </div>
               <p v-if="item.error" data-testid="dl-review-error" class="mt-2 text-xs text-danger">{{ item.error }}</p>
+              <p
+                v-if="item.enabled && !item.loading && !item.error && item.parsed.family === 'civitai' && item.versions.length && !selectedVersionsOf(item).length"
+                data-testid="dl-select-version-hint"
+                class="mt-2 text-xs text-amber"
+              >
+                {{ t('webui.download.wizard.selectVersionHint', {}, 'Select a downloadable version to continue') }}
+              </p>
 
               <div v-if="item.parsed.family === 'civitai' && item.versions.length" class="mt-3">
                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1163,7 +1266,9 @@ onBeforeUnmount(() => {
                       data-testid="dl-version-card"
                       :data-version-id="v.id"
                       :aria-pressed="isVersionChosen(item, v)"
-                      class="min-w-0 flex-1 text-left"
+                      :disabled="!isDownloadAllowedVersion(v)"
+                      :title="!isDownloadAllowedVersion(v) ? t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only') : undefined"
+                      class="min-w-0 flex-1 text-left disabled:cursor-not-allowed disabled:opacity-60"
                       @click="selectSingleVersion(item, v)"
                     >
                       <div class="flex flex-wrap items-center justify-between gap-1">
@@ -1186,8 +1291,8 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div v-else-if="item.parsed.family === 'external' && item.selectedExternalFilename" class="mt-2 text-xs text-ink-soft">
-                {{ item.selectedExternalFilename }}
+              <div v-else-if="item.parsed.family === 'external' && selectedExternalFilenamesFor(item).length" class="mt-2 text-xs text-ink-soft">
+                {{ selectedExternalFilenamesFor(item).join(', ') }}
               </div>
             </div>
           </div>
@@ -1203,10 +1308,13 @@ onBeforeUnmount(() => {
                   {{ item.title }}
                   <span v-if="item.parsed.family !== 'external' && selectedVersionFor(item)" class="ml-1.5 text-xs font-normal text-muted">· {{ selectedVersionFor(item)?.name }}</span>
                 </div>
-                <span v-if="item.parsed.family !== 'external'" class="text-xs font-medium text-accent" data-testid="dl-files-selected-count">
-                  {{ currentItemFileIds(item).length }} {{ t('webui.download.wizard.filesSelectedCount', {}, 'files selected') }}
+                <span class="text-xs font-medium text-accent" data-testid="dl-files-selected-count">
+                  {{ item.parsed.family === 'external' ? selectedExternalFilenamesFor(item).length : currentItemFileIds(item).length }} {{ t('webui.download.wizard.filesSelectedCount', {}, 'files selected') }}
                 </span>
               </div>
+              <p v-if="isItemFileSelectionEmpty(item)" class="text-xs text-danger" data-testid="dl-files-empty-hint">
+                {{ t('webui.download.selectAtLeastOneFile', {}, 'Select at least one file') }}
+              </p>
 
               <template v-if="item.parsed.family === 'external'">
                 <div class="grid gap-2 sm:grid-cols-2">
@@ -1216,15 +1324,26 @@ onBeforeUnmount(() => {
                     type="button"
                     data-testid="dl-file-card"
                     :data-file="f.filename"
-                    :aria-pressed="item.selectedExternalFilename === f.filename"
+                    :aria-pressed="selectedExternalFilenamesFor(item).includes(f.filename)"
                     :class="[
-                      'rounded-lg border p-2 text-left',
-                      item.selectedExternalFilename === f.filename ? 'border-accent-border bg-accent-soft' : 'border-line',
+                      'rounded-lg border p-2.5 text-left transition-colors',
+                      selectedExternalFilenamesFor(item).includes(f.filename) ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line bg-surface',
                     ]"
-                    @click="item.selectedExternalFilename = f.filename"
+                    @click="toggleExternalFile(item, f.filename)"
                   >
-                    <div class="break-all text-sm font-medium text-ink-strong">{{ f.filename }}</div>
-                    <div class="text-xs text-ink-soft">{{ formatFileSize(f.size) }}</div>
+                    <div class="flex items-start gap-2">
+                      <span
+                        class="mt-0.5 grid size-4 flex-none place-items-center rounded border"
+                        :class="selectedExternalFilenamesFor(item).includes(f.filename) ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong bg-surface'"
+                        aria-hidden="true"
+                      >
+                        <Check v-if="selectedExternalFilenamesFor(item).includes(f.filename)" :size="11" :stroke-width="3" />
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <div class="break-all text-sm font-medium text-ink-strong">{{ f.filename }}</div>
+                        <div class="mt-1 text-xs text-ink-soft">{{ formatFileSize(f.size) }}</div>
+                      </div>
+                    </div>
                   </button>
                 </div>
               </template>

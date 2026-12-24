@@ -187,6 +187,26 @@ const modelByPath = computed(() => {
   return map
 })
 
+// Last-seen model objects by file_path so cross-filter selections (D4) still have
+// folder/usage_tips/sha256/skip_metadata_refresh instead of path-only stubs.
+const selectedModelCache = reactive(new Map<string, LoraModel>())
+watch(
+  models,
+  (list) => {
+    for (const model of list) selectedModelCache.set(model.file_path, model)
+  },
+  { immediate: true },
+)
+watch(
+  () => [...selection.selected],
+  (selectedPaths) => {
+    const selectedSet = new Set(selectedPaths)
+    for (const key of [...selectedModelCache.keys()]) {
+      if (!selectedSet.has(key) && !modelByPath.value.has(key)) selectedModelCache.delete(key)
+    }
+  },
+)
+
 // ---------------------------------------------------------------------------
 // Model detail focus view + deep links (`?model=` and legacy `#model=`)
 // ---------------------------------------------------------------------------
@@ -292,7 +312,7 @@ function onGlobalMenuSelect(id: string): void {
     case 'global-excluded': enterExcludedView(); break
     case 'global-duplicates': enterDuplicatesMode(); break
     case 'global-auto-organize': openAutoOrganizeModal([]); break
-    case 'global-apply-template': filenameDialogScope.value = displayModels.value.map((m) => m.file_path); break
+    case 'global-apply-template': filenameDialogScope.value = []; break
     case 'global-fetch-all': void onFetchAllMetadata(); break
   }
 }
@@ -588,7 +608,6 @@ async function onQuantSave(value: string | null): Promise<void> {
   if (quantPop.busy) return
   const model = quantPop.model
   if (!model) return
-  quantPop.open = false
   quantPop.busy = true
   try {
     const result = await saveModelMetadata(model.file_path, { quantization: value })
@@ -602,6 +621,7 @@ async function onQuantSave(value: string | null): Promise<void> {
           : null
     patchModelInListCache(model.file_path, { quantization: nextQuant, quantization_source: nextSource })
     void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    quantPop.open = false
     toast.success(t('webui.card.quantSaved', {}, 'Precision updated'))
   } catch (error) {
     toast.error((error as Error)?.message || t('modelCard.favorites.updateFailed', {}, 'Could not save change'))
@@ -868,7 +888,8 @@ const footerImportState = reactive<{ open: boolean; model: LoraModel | null }>({
 
 const canDownloadChoice = computed(() => {
   const m = footerChoice.model as (LoraModel & { images?: unknown[] }) | null
-  if (!m) return false
+  if (!m || !String(m.sha256 || '').trim()) return false
+  if (!String(ui.settings.example_images_path || '').trim()) return false
   if (Array.isArray(m.images) && m.images.length > 0) return true
   return Boolean(m.civitai?.modelId || m.civitai?.model_id || m.civitai?.id)
 })
@@ -898,6 +919,10 @@ async function onFooterDownloadExamples(): Promise<void> {
   if (!model || footerChoice.busy) return
   if (!String(ui.settings.example_images_path || '').trim()) {
     toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    return
+  }
+  if (!model.sha256) {
+    toast.warning(t('webui.bulk.noExampleHashes', {}, 'Selected models have no hashes available for example download'))
     return
   }
   footerChoice.busy = true
@@ -1855,7 +1880,9 @@ function isBulkOverlayOpen(): boolean {
       batchSummaryState.open ||
       cardLinkDialog.open ||
       checkUpdatesConfirmOpen.value ||
-      autoOrganizeState.open
+      autoOrganizeState.open ||
+      autoOrganizeSummaryModal.open ||
+      Boolean(filenameDialogScope.value)
   )
 }
 
@@ -1877,7 +1904,7 @@ const selectedSkipCounts = computed(() => {
   let skip = 0
   let known = 0
   for (const p of selection.selected) {
-    const model = modelByPath.value.get(p)
+    const model = modelByPath.value.get(p) || selectedModelCache.get(p)
     if (model && model.skip_metadata_refresh !== undefined) {
       known += 1
       if (model.skip_metadata_refresh) skip += 1
@@ -1888,7 +1915,7 @@ const selectedSkipCounts = computed(() => {
 
 function selectedModelsWithFallback(): LoraModel[] {
   return selection.selected.map((p) => {
-    const existing = modelByPath.value.get(p)
+    const existing = modelByPath.value.get(p) || selectedModelCache.get(p)
     if (existing) return existing
     const fileName = p.split('/').pop() || p
     return {
@@ -2192,6 +2219,19 @@ async function onBulkDownloadExamples(): Promise<void> {
   const hashes = selectedModelsWithFallback()
     .map((m) => m.sha256 || '')
     .filter(Boolean)
+  if (!hashes.length) {
+    toast.warning(t('webui.bulk.noExampleHashes', {}, 'Selected models have no hashes available for example download'))
+    return
+  }
+  if (hashes.length < selection.count) {
+    toast.warning(
+      t(
+        'webui.bulk.examplePartialHashes',
+        { count: hashes.length },
+        `Only ${hashes.length} selected models have known hashes; downloading examples for those`,
+      ),
+    )
+  }
   try {
     await startExampleImagesDownload(hashes, false)
     toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
@@ -2588,6 +2628,8 @@ function exitBulk(): void {
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
   if (detailPath.value || cardMenu.value || bulkMenu.value || excludedCardMenu.value || globalMenu.value || isBulkOverlayOpen()) return
+  // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
+  if (ui.filterPanelOpen) return
   if (excludedMode.value) {
     if (event.key === 'Escape') {
       event.preventDefault()
@@ -2603,6 +2645,14 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.defaultPrevented || isTypingTarget(event.target) || hasOpenOverlay(event.target)) return
+  if (duplicatesMode.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      exitDuplicatesMode()
+    }
+    return
+  }
+  if (event.repeat) return
 
   const key = event.key.toLowerCase()
   const modifier = event.ctrlKey || event.metaKey

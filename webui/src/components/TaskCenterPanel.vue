@@ -61,20 +61,22 @@ function formatTime(createdAt: number): string {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  // Capture phase so an earlier window bubble listener (e.g. LibraryView bulk Escape) cannot win.
   if (props.open && event.key === 'Escape' && !event.defaultPrevented) {
     if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return
     event.preventDefault()
     event.stopImmediatePropagation()
     emit('close')
+    document.querySelector<HTMLElement>('[data-testid="header-task-center-trigger"]')?.focus()
   }
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('keydown', onKeydown, true)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('keydown', onKeydown, true)
 })
 function openWizardFromTaskCenter(): void {
   downloadWizardState.openWithUrls('')
@@ -85,6 +87,9 @@ function openWizardFromTaskCenter(): void {
 <template>
   <div
     v-if="open"
+    role="dialog"
+    :aria-label="t('webui.tasks.title', {}, 'Tasks')"
+    data-state="open"
     data-testid="task-center"
     class="flex w-[380px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-line-strong bg-surface text-ink shadow-[var(--lm-menu-shadow)]"
     @pointerdown.stop

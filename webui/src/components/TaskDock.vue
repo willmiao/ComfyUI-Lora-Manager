@@ -154,6 +154,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
                   {{ t('webui.tasks.cancel', {}, 'Cancel') }}
                 </button>
                 <button
+                  v-if="task.status === 'completed' || task.status === 'error' || task.status === 'cancelled'"
                   type="button"
                   class="grid size-5 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
                   :aria-label="t('webui.tasks.dismiss', {}, 'Dismiss task')"

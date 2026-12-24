@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, Folder, FolderPlus, LoaderCircle, X } from '@lucide/vue'
 import type { FolderNode } from '@/api/types'
+import { resolveFolderOnDisk, type ResolveFolderCandidate } from '@/api/lora'
 import { t } from '@/i18n'
 
 const FOCUSABLE_SELECTOR = [
@@ -60,19 +61,27 @@ const pendingNewRel = ref('')
 
 const selectedRoot = ref('')
 const selectedRel = ref('')
+const resolvedAbsTarget = ref('')
+const resolvedRel = ref('')
+const resolvingTarget = ref(false)
+let resolveSeq = 0
+let internalRootChange: string | null = null
 const useDefaultPath = ref(false)
 const expanded = ref<Set<string>>(new Set())
 const showNewFolder = ref(false)
 const newFolderDraft = ref('')
 const newFolderError = ref('')
 
-const cleanBase = computed(() => selectedRoot.value.replace(/\/+$/, ''))
-const cleanRel = computed(() => selectedRel.value.replace(/^\/+|\/+$/g, ''))
+const cleanBase = computed(() => normalizeSlashes(selectedRoot.value).replace(/\/+$/, ''))
+const cleanRel = computed(() => normalizeSlashes(selectedRel.value).replace(/^\/+|\/+$/g, ''))
 const targetPath = computed(() => {
   const base = cleanBase.value
   if (!base) return ''
   if (useDefaultPath.value) return base
-  return cleanRel.value ? `${base}/${cleanRel.value}` : base
+  const rel = cleanRel.value
+  if (!rel) return base
+  if (resolvedRel.value === rel && resolvedAbsTarget.value) return resolvedAbsTarget.value
+  return `${base}/${rel}`
 })
 const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
 
@@ -120,6 +129,7 @@ watch(
         ? props.defaultRoot
         : props.roots[0] || ''
     selectedRel.value = ''
+    resetResolution()
     useDefaultPath.value = props.useDefaultPathInitial
     expanded.value = new Set(props.tree.map((node) => node.path))
     showNewFolder.value = false
@@ -134,6 +144,90 @@ watch(
   { immediate: true },
 )
 
+watch(useDefaultPath, (enabled) => {
+  if (enabled) {
+    resetResolution()
+  } else if (cleanRel.value) {
+    void resolveSelectedFolder()
+  }
+})
+
+watch(selectedRoot, (root) => {
+  if (internalRootChange !== null) {
+    const isInternal = root === internalRootChange
+    internalRootChange = null
+    if (isInternal) return
+  }
+  if (props.open && cleanRel.value && !useDefaultPath.value) void resolveSelectedFolder()
+})
+
+function normalizeSlashes(path: string): string {
+  return path.replace(/\\/g, '/')
+}
+
+function stripTrailingSlashes(path: string): string {
+  return path.replace(/\/+$/, '')
+}
+
+function resetResolution(): void {
+  resolveSeq += 1
+  resolvedAbsTarget.value = ''
+  resolvedRel.value = ''
+  resolvingTarget.value = false
+}
+
+function candidateUnderRoot(candidate: ResolveFolderCandidate, root: string): boolean {
+  const cleanRoot = stripTrailingSlashes(normalizeSlashes(root))
+  if (!cleanRoot) return false
+  const candidateRoot = candidate.root ? stripTrailingSlashes(normalizeSlashes(candidate.root)) : ''
+  if (candidateRoot && candidateRoot === cleanRoot) return true
+  const folderPath = stripTrailingSlashes(normalizeSlashes(candidate.folder_path || ''))
+  return folderPath === cleanRoot || folderPath.startsWith(`${cleanRoot}/`)
+}
+
+function rootForCandidate(candidate: ResolveFolderCandidate, rel: string): string {
+  if (candidate.root) return stripTrailingSlashes(normalizeSlashes(candidate.root))
+  const folderPath = stripTrailingSlashes(normalizeSlashes(candidate.folder_path || ''))
+  const suffix = `/${rel}`
+  return folderPath.endsWith(suffix) ? folderPath.slice(0, -suffix.length) : ''
+}
+
+async function resolveSelectedFolder(): Promise<void> {
+  const rel = cleanRel.value
+  if (!props.open || !rel || useDefaultPath.value || !selectedRoot.value) {
+    resetResolution()
+    return
+  }
+  const seq = ++resolveSeq
+  resolvedAbsTarget.value = ''
+  resolvedRel.value = ''
+  resolvingTarget.value = true
+  try {
+    const response = await resolveFolderOnDisk(rel)
+    if (seq !== resolveSeq || !props.open || cleanRel.value !== rel || useDefaultPath.value) return
+    const candidates = (Array.isArray(response?.candidates) ? response.candidates : []).filter(
+      (candidate): candidate is ResolveFolderCandidate =>
+        Boolean(candidate && candidate.is_symlink !== true && candidate.folder_path),
+    )
+    const underCurrentRoot = candidates.find((candidate) => candidateUnderRoot(candidate, selectedRoot.value))
+    const chosen = underCurrentRoot || candidates[0]
+    if (!chosen) return
+    resolvedAbsTarget.value = stripTrailingSlashes(normalizeSlashes(chosen.folder_path))
+    resolvedRel.value = rel
+    if (!underCurrentRoot) {
+      const nextRoot = rootForCandidate(chosen, rel)
+      if (nextRoot && nextRoot !== selectedRoot.value) {
+        internalRootChange = nextRoot
+        selectedRoot.value = nextRoot
+      }
+    }
+  } catch {
+    // Keep the <selectedRoot>/<rel> fallback when resolution fails.
+  } finally {
+    if (seq === resolveSeq) resolvingTarget.value = false
+  }
+}
+
 function toggleExpand(path: string): void {
   const next = new Set(expanded.value)
   if (next.has(path)) next.delete(path)
@@ -144,6 +238,7 @@ function toggleExpand(path: string): void {
 function selectFolder(path: string): void {
   if (props.busy || useDefaultPath.value) return
   selectedRel.value = path
+  void resolveSelectedFolder()
 }
 
 function toggleNewFolder(): void {
@@ -188,6 +283,8 @@ watch(
       newFolderError.value = err
       return
     }
+    resolvedAbsTarget.value = ''
+    resolvedRel.value = ''
     selectedRel.value = pendingNewRel.value
     pendingNewRel.value = ''
     showNewFolder.value = false
@@ -220,7 +317,7 @@ function onOverlayClick(event: MouseEvent): void {
 }
 
 function onSubmit(): void {
-  if (props.busy || !targetPath.value) return
+  if (props.busy || resolvingTarget.value || !targetPath.value) return
   emit('move', {
     targetPath: targetPath.value,
     useDefaultPaths: useDefaultPath.value,
@@ -263,6 +360,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  resolveSeq += 1
   window.removeEventListener('keydown', onKeydown, true)
 })
 </script>
@@ -308,7 +406,7 @@ onBeforeUnmount(() => {
               {{ t('webui.library.moveUseDefault', {}, 'Use default path') }}
             </p>
             <p class="lm-t-xs text-muted">
-              {{ t('webui.library.moveUseDefaultHint', {}, 'Ignore subfolder and move to model root') }}
+              {{ t('webui.library.moveUseDefaultPathHint', {}, 'Move into the folder template under the selected root') }}
             </p>
           </div>
           <button
@@ -337,7 +435,7 @@ onBeforeUnmount(() => {
             ref="rootSelectEl"
             v-model="selectedRoot"
             class="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-xs text-ink disabled:opacity-50"
-            :disabled="useDefaultPath || busy"
+            :disabled="busy"
             data-testid="move-root-select"
           >
             <option v-for="root in roots" :key="root" :value="root">{{ root }}</option>
@@ -475,11 +573,11 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
-            :disabled="busy || !targetPath"
+            :disabled="busy || resolvingTarget || !targetPath"
             data-testid="move-submit"
             @click="onSubmit"
           >
-            <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
+            <LoaderCircle v-if="busy || resolvingTarget" :size="13" class="animate-spin" aria-hidden="true" />
             {{ count > 1 ? t('webui.library.moveSubmitMany', { count }, `Move ${count} items`) : t('common.actions.move', {}, 'Move') }}
           </button>
         </div>

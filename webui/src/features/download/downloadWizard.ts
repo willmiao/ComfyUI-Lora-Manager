@@ -25,10 +25,29 @@ const CIVARCHIVE_HOSTS = new Set(['civitaiarchive.com', 'civarchive.com'])
 const HF_HOSTS = new Set(['huggingface.co', 'www.huggingface.co', 'hf.co'])
 const MODELSCOPE_CN_HOSTS = new Set(['modelscope.cn', 'modelscope.com'])
 const MODELSCOPE_AI_HOSTS = new Set(['modelscope.ai'])
+const OPENMODELDB_HOSTS = new Set(['openmodeldb.info', 'www.openmodeldb.info'])
+
+/** Legacy bare `owner/repo` shorthand (Hugging Face only), matching backend source id rules. */
+function parseBareHuggingFaceRepo(trimmed: string): string | null {
+  if (trimmed.includes('://') || trimmed.includes('\\') || /\s/.test(trimmed)) return null
+  const match = trimmed.match(/^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/)
+  if (!match) return null
+  const parts = match[1]!.split('/')
+  const validPart = (part: string): boolean => part !== '.' && part !== '..' && /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(part)
+  if (!parts.every(validPart)) return null
+  return match[1]!
+}
 
 export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: ParsedDownloadUrl } | { ok: false; error: string } {
   const trimmed = (rawUrl || '').trim()
   if (!trimmed) return { ok: false, error: 'Empty URL' }
+  const bareRepo = parseBareHuggingFaceRepo(trimmed)
+  if (bareRepo) {
+    return {
+      ok: true,
+      value: { rawUrl: trimmed, family: 'external', platform: 'huggingface', repo: bareRepo, revision: '' },
+    }
+  }
   let u: URL
   try {
     u = new URL(trimmed)
@@ -130,7 +149,22 @@ export function classifyAndParseDownloadUrl(rawUrl: string): { ok: true; value: 
     }
   }
 
-  return { ok: false, error: 'Supported: CivitAI, CivArchive, Hugging Face or ModelScope URLs' }
+  if (OPENMODELDB_HOSTS.has(host)) {
+    const match = u.pathname.match(/^\/models\/([A-Za-z0-9_][A-Za-z0-9_.-]*)\/?$/)
+    if (!match) return { ok: false, error: 'Expected an OpenModelDB model URL like https://openmodeldb.info/models/4x-UltraSharp' }
+    return {
+      ok: true,
+      value: {
+        rawUrl: trimmed,
+        family: 'external',
+        platform: 'openmodeldb',
+        repo: match[1]!,
+        revision: '',
+      },
+    }
+  }
+
+  return { ok: false, error: 'Supported: CivitAI, CivArchive, Hugging Face (or owner/repo), ModelScope or OpenModelDB URLs' }
 }
 
 /** Splits whitespace/newlines, dedupes, and enforces single source-family per batch. */
@@ -403,13 +437,23 @@ export function selectedVersionsForItem(item: {
   selectedVersionId: number | null
 }): WizardVersion[] {
   const ids = item.selectedVersionIds
-  if (Array.isArray(ids) && ids.length > 0) {
+  if (Array.isArray(ids)) {
     const set = new Set(ids.map(Number))
-    const found = item.versions.filter((v) => set.has(Number(v.id)))
-    if (found.length) return found
+    return item.versions.filter((v) => set.has(Number(v.id)))
   }
   const one = item.versions.find((v) => Number(v.id) === Number(item.selectedVersionId)) || item.versions[0]
   return one ? [one] : []
+}
+
+/** Selected external repository filenames (migrates legacy single-string state). */
+export function selectedExternalFilenamesFor(item: {
+  selectedExternalFilenames?: string[]
+  selectedExternalFilename?: string
+}): string[] {
+  if (Array.isArray(item.selectedExternalFilenames)) {
+    return item.selectedExternalFilenames.filter((name) => typeof name === 'string' && Boolean(name))
+  }
+  return item.selectedExternalFilename ? [item.selectedExternalFilename] : []
 }
 
 /** Toggle a version checkbox in multi-version mode; keeps at least 1 selected per enabled item. */

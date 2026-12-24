@@ -4,9 +4,11 @@ import {
   buildExternalDownloadBody,
   defaultPrimaryRemainingFile,
   filterWeightFiles,
+  isDownloadAllowedVersion,
   isFileAlreadyInLibrary,
   remainingWeightFiles,
   resolveLinkedFile,
+  selectedExternalFilenamesFor,
   selectedVersionsForItem,
 } from './downloadWizard'
 import type { DownloadJobSpec } from './downloadUiState'
@@ -32,7 +34,8 @@ export interface PlanReviewItem {
   selectedFileIds?: Array<string | number>
   /** Per-version chosen file IDs map (used when adjusting a specific version's variants). */
   filesByVersion?: Record<string, Array<string | number>>
-  selectedExternalFilename: string
+  selectedExternalFilename?: string
+  selectedExternalFilenames?: string[]
 }
 
 /**
@@ -81,26 +84,28 @@ export function buildReviewDownloadJobs(
   for (const item of items || []) {
     if (!item.enabled) continue
     if (item.parsed.family === 'external') {
-      if (!item.selectedExternalFilename) continue
-      jobs.push({
-        sourceUrl: item.parsed.rawUrl || '',
-        key: `${item.key}:${item.selectedExternalFilename}`,
-        label: `${item.parsed.repo || item.title} · ${item.selectedExternalFilename}`,
-        endpoint: 'source',
-        body: buildExternalDownloadBody({
-          platform: item.parsed.platform || 'huggingface',
-          repo: item.parsed.repo || '',
-          filename: item.selectedExternalFilename,
-          revision: item.parsed.revision,
-          destination,
-          downloadId: '',
-        }),
-      })
+      for (const filename of selectedExternalFilenamesFor(item)) {
+        jobs.push({
+          sourceUrl: item.parsed.rawUrl || '',
+          key: `${item.key}:${filename}`,
+          label: `${item.parsed.repo || item.title} · ${filename}`,
+          endpoint: 'source',
+          body: buildExternalDownloadBody({
+            platform: item.parsed.platform || 'huggingface',
+            repo: item.parsed.repo || '',
+            filename,
+            revision: item.parsed.revision,
+            destination,
+            downloadId: '',
+          }),
+        })
+      }
       continue
     }
 
     const versions = selectedVersionsForItem(item)
     for (const version of versions) {
+      if (!isDownloadAllowedVersion(version)) continue
       if (version.existsLocally && Array.isArray(version.downloadedFiles) && remainingWeightFiles(version).length === 0) {
         // Never auto-download a version whose weight files are all already local.
         continue
@@ -108,7 +113,7 @@ export function buildReviewDownloadJobs(
       const weightCount = filterWeightFiles(version).length
       const files = filesForVersionPlan(version, {
         selectedFile: versions.length === 1 ? item.selectedFile : null,
-        selectedFileIds: versions.length === 1 && !item.filesByVersion ? item.selectedFileIds : undefined,
+        selectedFileIds: versions.length === 1 ? item.selectedFileIds : undefined,
         filesByVersion: item.filesByVersion,
         parsedFileId: item.parsed.fileId && versions.length === 1 ? item.parsed.fileId : null,
       })
