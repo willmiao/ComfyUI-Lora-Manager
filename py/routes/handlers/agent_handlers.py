@@ -24,6 +24,7 @@ class AgentHandler:
 
     def __init__(self, agent_service: AgentService | None = None) -> None:
         self._agent_service = agent_service
+        self._cancel_events: dict[str, asyncio.Event] = {}
 
     async def _ensure_service(self) -> AgentService:
         if self._agent_service is None:
@@ -98,6 +99,8 @@ class AgentHandler:
 
         # Launch execution in the background
         progress_reporter = AgentProgressReporter()
+        cancel_event = asyncio.Event()
+        self._cancel_events[skill_name] = cancel_event
         logger.info(
             "LLM enrichment '%s' starting for %d model(s)",
             skill_name, len(model_paths),
@@ -109,6 +112,7 @@ class AgentHandler:
                     skill_name=skill_name,
                     input_data={"model_paths": model_paths},
                     progress_callback=progress_reporter,
+                    cancel_event=cancel_event,
                 )
                 logger.info(
                     "LLM enrichment '%s' finished: success=%s, summary='%s', errors=%s",
@@ -134,9 +138,19 @@ class AgentHandler:
                         "error": str(exc),
                     }
                 )
+            finally:
+                if self._cancel_events.get(skill_name) is cancel_event:
+                    self._cancel_events.pop(skill_name, None)
 
         # Fire and forget — progress comes via WebSocket
-        asyncio.create_task(_run())
+        task = asyncio.create_task(_run())
+        # Keep a strong reference until the task settles so GC cannot drop it early.
+        background = getattr(self, "_background_tasks", None)
+        if background is None:
+            background = set()
+            self._background_tasks = background
+        background.add(task)
+        task.add_done_callback(background.discard)
 
         return web.json_response(
             {
@@ -151,15 +165,32 @@ class AgentHandler:
     # ------------------------------------------------------------------
 
     async def cancel_agent_skill(self, request: web.Request) -> web.Response:
-        """Cancel a running agent skill.
+        """Request cooperative cancellation of a running agent skill.
 
-        NOTE: Cancellation is a stub for now — the AgentService processes
-        models sequentially and does not yet support mid-execution
-        cancellation.  This endpoint exists for API completeness.
+        Sets the skill's cancel event; the running skill finishes the current
+        model (avoiding half-written sidecars) and then stops dequeuing more
+        models, emitting a terminal ``status: "cancelled"`` WS frame.
         """
 
-        # TODO: implement cooperative cancellation in AgentService
+        body: Dict[str, Any] = {}
+        if request.can_read_body:
+            try:
+                parsed = await request.json()
+                if isinstance(parsed, dict):
+                    body = parsed
+            except Exception:
+                body = {}
+        skill_name = (
+            str(body.get("skill_name") or request.query.get("skill_name") or "enrich_hf_metadata").strip()
+        )
+        event = self._cancel_events.get(skill_name)
+        if event is not None and not event.is_set():
+            event.set()
+            return web.json_response(
+                {"status": "cancelling", "skill": skill_name, "cancel_requested": True},
+                status=200,
+            )
         return web.json_response(
-            {"status": "acknowledged", "note": "Cancellation not yet implemented"},
+            {"status": "idle", "skill": skill_name, "cancel_requested": False},
             status=200,
         )

@@ -16,6 +16,7 @@ import {
   Star,
   Tags,
   Trash2,
+  WandSparkles,
   X,
 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -74,6 +75,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       }),
     )
   }
+  items.push(item('bulk-enrich-ai', 'loras.bulkOperations.enrichHfAgent', 'Enrich Metadata with AI', 0, WandSparkles))
 
   // 1. Workflow
   const sendChildren: ContextMenuActionItem[] = [

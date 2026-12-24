@@ -22,6 +22,7 @@ import {
   Star,
   Trash2,
   Link2,
+  WandSparkles,
 } from '@lucide/vue'
 import type { LoraModel } from '@/api/types'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -38,9 +39,10 @@ const props = withDefaults(
     favorite: boolean
     standalone?: boolean
     excluded?: boolean
+    enrichState?: { disabled?: boolean; disabledReason?: string; hint?: string }
     menuTestId?: string
   }>(),
-  { standalone: false, excluded: false, menuTestId: 'card-context-menu' },
+  { standalone: false, excluded: false, enrichState: undefined, menuTestId: 'card-context-menu' },
 )
 
 const emit = defineEmits<{
@@ -68,6 +70,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   trash: Trash2,
   eyeOff: EyeOff,
   link: Link2,
+  wand: WandSparkles,
   restore: RotateCcw,
 }
 
@@ -90,7 +93,11 @@ function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
 
 const items = computed(() => {
   return props.model
-    ? mapItems(buildCardMenuItems(cardMenuContext(props.model, props.favorite, props.standalone, props.excluded)))
+    ? mapItems(
+        buildCardMenuItems(
+          cardMenuContext(props.model, props.favorite, props.standalone, props.excluded, props.enrichState),
+        ),
+      )
     : []
 })
 </script>

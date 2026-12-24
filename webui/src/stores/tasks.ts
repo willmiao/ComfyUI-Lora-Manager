@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { t } from '@/i18n'
 import type { DownloadJobSpec } from '@/features/download/downloadUiState'
 
-export type TaskKind = 'scan' | 'metadata' | 'examples' | 'download' | 'bulk' | 'updates'
+export type TaskKind = 'scan' | 'metadata' | 'examples' | 'download' | 'bulk' | 'updates' | 'agent'
 export type TaskStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled'
 
 export interface TaskEntry {

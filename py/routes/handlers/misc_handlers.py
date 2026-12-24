@@ -1879,6 +1879,15 @@ class SettingsHandler:
             response_data["huggingface_api_key_set"] = bool(raw_hf_key)
             raw_llm_key = self._settings.get("llm_api_key")
             response_data["llm_api_key_set"] = bool(raw_llm_key)
+            try:
+                from ...services.llm_service import LLMService
+
+                response_data["llm_configured"] = bool(
+                    LLMService(self._settings).is_configured()
+                )
+            except Exception as llm_check_error:
+                logger.debug("Could not evaluate llm_configured: %s", llm_check_error)
+                response_data["llm_configured"] = False
             response_data["proxy_password_set"] = bool(
                 self._settings.get("proxy_password")
             )

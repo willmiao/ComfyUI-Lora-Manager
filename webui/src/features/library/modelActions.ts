@@ -19,6 +19,7 @@ export type CardMenuActionId =
   | 'link-model'
   | 'link-civitai'
   | 'link-source'
+  | 'enrich-hf-llm'
   | 'exclude'
   | 'restore'
   | 'delete'
@@ -43,6 +44,7 @@ export type CardMenuIcon =
   | 'trash'
   | 'eyeOff'
   | 'link'
+  | 'wand'
   | 'restore'
 
 export interface CardMenuItem {
@@ -69,6 +71,10 @@ export interface CardMenuContext {
   standalone: boolean
   /** Excluded view swaps Exclude Model -> Restore Model in place (classic parity). */
   excluded: boolean
+  /** Source-gated disabled state and optional setup hint for AI enrichment. */
+  enrichDisabled?: boolean
+  enrichDisabledReason?: string
+  enrichHint?: string
 }
 
 export function cardMenuContext(
@@ -76,6 +82,7 @@ export function cardMenuContext(
   favorite: boolean,
   standalone = false,
   excluded = false,
+  enrich?: { disabled?: boolean; disabledReason?: string; hint?: string },
 ): CardMenuContext {
   const target = getCivitaiTarget(model)
   return {
@@ -84,6 +91,9 @@ export function cardMenuContext(
     hasHash: Boolean(model.sha256),
     standalone,
     excluded: excluded || Boolean(model.exclude),
+    enrichDisabled: enrich?.disabled ?? false,
+    enrichDisabledReason: enrich?.disabledReason,
+    enrichHint: enrich?.hint,
   }
 }
 
@@ -147,6 +157,17 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       testid: 'card-menu-link-model',
       children: linkChildren,
     },
+    leaf({
+      id: 'enrich-hf-llm',
+      group: 0,
+      labelKey: 'loras.contextMenu.enrichHfAgent',
+      fallback: 'Enrich Metadata with AI',
+      icon: 'wand',
+      disabled: ctx.enrichDisabled,
+      disabledReason: ctx.enrichDisabledReason,
+      hint: ctx.enrichHint,
+      testid: 'card-menu-enrich-hf-llm',
+    }),
     // 1. Workflow — flat like classic sendappend/sendreplace
     leaf({ id: 'copy-syntax', group: 1, labelKey: 'loras.contextMenu.copySyntax', fallback: 'Copy LoRA Syntax', icon: 'copy' }),
     leaf({

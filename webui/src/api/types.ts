@@ -95,6 +95,11 @@ export interface AppSettings {
   sidecar_storage_mode?: 'alongside' | 'centralized' | string
   example_images_path?: string
   example_images_open_uri_template?: string
+  llm_configured?: boolean
+  llm_provider?: string
+  llm_model?: string
+  llm_api_base?: string
+  llm_api_key_set?: boolean
   [key: string]: unknown
 }
 

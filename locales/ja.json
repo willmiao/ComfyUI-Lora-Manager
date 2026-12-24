@@ -3655,6 +3655,15 @@
             "saveFailed": "[TODO: Translate] Could not save setting",
             "saving": "[TODO: Translate] Saving…"
         },
+        "agentEnrich": {
+            "setupTitle": "[TODO: Translate] Set up AI Provider for AI enrichment",
+            "setupHelp": "[TODO: Translate] Configure your LLM provider, model and API key. After saving, return to this tab and click Check again & run.",
+            "openSettings": "[TODO: Translate] Open AI Provider settings",
+            "checkAgain": "[TODO: Translate] Check again & run",
+            "setupHint": "[TODO: Translate] Setup…",
+            "skippedSources": "[TODO: Translate] {count} model(s) without a supported model source will be skipped",
+            "cancelledToast": "[TODO: Translate] AI metadata enrichment cancelled"
+        },
         "metadata": {
             "saved": "[TODO: Translate] Metadata saved",
             "saveFailed": "[TODO: Translate] Could not save metadata",

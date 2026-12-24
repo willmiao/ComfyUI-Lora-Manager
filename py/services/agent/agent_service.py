@@ -207,6 +207,7 @@ class AgentService:
         skill_name: str,
         input_data: Dict[str, Any],
         progress_callback: Optional[AgentProgressReporter] = None,
+        cancel_event: Optional[asyncio.Event] = None,
     ) -> SkillResult:
         """Execute a pipeline (skill) on the given models.
 
@@ -214,6 +215,8 @@ class AgentService:
             skill_name: Name of the pipeline to execute
             input_data: Input validated against the pipeline's ``input_schema``
             progress_callback: Optional WebSocket progress reporter
+            cancel_event: Optional event; checked between models so cancellation
+                never abandons an in-flight model write but stops dequeuing more
 
         Returns:
             :class:`SkillResult` with success status and updated model info
@@ -251,6 +254,7 @@ class AgentService:
         updated_models: List[Dict[str, Any]] = []
         errors: List[str] = []
         post_processor = PostProcessor()
+        cancelled = False
 
         await self._emit_progress(
             progress_callback, skill_name, status="started",
@@ -266,6 +270,9 @@ class AgentService:
         source_cache = ModelSourceCache()
 
         for model_path in model_paths:
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                break
             model_filename = os.path.basename(model_path)
             logger.info(
                 "[%s] [%d/%d] %s",
@@ -376,17 +383,23 @@ class AgentService:
                 updated_data=updated_data,
             )
 
+        summary = (
+            f"Cancelled after {processed}/{total} models, {success_count} succeeded, {skipped_count} skipped"
+            if cancelled
+            else f"Processed {processed}/{total} models, {success_count} succeeded, {skipped_count} skipped"
+        )
         result = SkillResult(
             success=success_count > 0,
             updated_models=updated_models,
             errors=errors,
-            summary=f"Processed {processed}/{total} models, {success_count} succeeded, {skipped_count} skipped",
+            summary=summary,
         )
 
         await self._emit_progress(
-            progress_callback, skill_name, status="completed",
+            progress_callback, skill_name,
+            status="cancelled" if cancelled else "completed",
             total=total, processed=processed, success=success_count,
-            skipped=skipped_count,
+            skipped=skipped_count, cancelled=cancelled,
             updated_models=updated_models, errors=errors, summary=result.summary,
         )
 

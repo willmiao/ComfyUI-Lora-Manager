@@ -111,6 +111,9 @@ import {
 import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
+import { fetchModelSources } from '@/api/lora'
+import { enrichSourceMenuState } from '@/lib/modelSource'
+import { requestEnrichModels } from './agentEnrichRunner'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { buildBulkMenuItems } from './bulkActions'
 import {
@@ -382,6 +385,29 @@ const cardMenuFavorite = computed(() => {
   return favoriteOverrides[model.file_path] ?? Boolean(model.favorite)
 })
 
+const modelSourcesQuery = useQuery({
+  queryKey: ['model-sources'],
+  queryFn: () => fetchModelSources(),
+  staleTime: 5 * 60 * 1000,
+})
+const cardMenuEnrichState = computed(() => {
+  const base = enrichSourceMenuState(cardMenuModel.value, modelSourcesQuery.data.value, t)
+  if (base.disabled) return base
+  return ui.settings.llm_configured === false
+    ? { disabled: false, hint: t('webui.agentEnrich.setupHint', {}, 'Setup…') }
+    : {}
+})
+
+function onRequestEnrichModels(models: LoraModel[]): void {
+  void requestEnrichModels(
+    models,
+    modelSourcesQuery.data.value,
+    ui.settings,
+    (next) => ui.setSettings(next),
+    { tasks: taskStore, toasts: toast, queryClient },
+  )
+}
+
 function closeCardMenu(): void {
   cardMenu.value = null
 }
@@ -455,6 +481,9 @@ function onCardMenuSelect(id: CardMenuActionId): void {
     return
   }
   switch (id) {
+    case 'enrich-hf-llm':
+      onRequestEnrichModels([model])
+      break
     case 'open-example-images':
       void onOpenExampleImagesSmart(model)
       break
@@ -2075,6 +2104,9 @@ function onBulkMenuSelect(id: string): void {
   const bulkAnchor = bulkMenu.value ? { x: bulkMenu.value.x, y: bulkMenu.value.y } : null
   closeBulkMenu()
   switch (id) {
+    case 'bulk-enrich-ai':
+      onRequestEnrichModels(selectedModelsWithFallback())
+      break
     case 'bulk-tags':
       openBulkTagsDialog()
       break
@@ -3919,6 +3951,7 @@ function clearFilters(): void {
       :excluded="cardMenuIsExcluded"
       :menu-test-id="cardMenuIsExcluded ? 'excluded-card-context-menu' : 'card-context-menu'"
       :standalone="Boolean(ui.settings.standalone_mode)"
+      :enrich-state="cardMenuEnrichState"
       @select="onCardMenuSelect"
       @close="closeCardMenu"
     />

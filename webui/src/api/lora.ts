@@ -296,6 +296,23 @@ export async function fetchSettings(client: HttpClient = defaultHttp): Promise<S
   return client.get<SettingsResponse>(GENERAL_ENDPOINTS.settings)
 }
 
+export async function executeAgentSkill(
+  skillName: string,
+  modelPaths: string[],
+  client: HttpClient = defaultHttp,
+): Promise<{ status?: string; skill?: string; model_count?: number }> {
+  return client.post(`/api/lm/agent/execute/${encodeURIComponent(skillName)}`, {
+    body: { model_paths: modelPaths, options: {} },
+  })
+}
+
+export async function cancelAgentSkill(
+  skillName: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ status?: string; cancel_requested?: boolean }> {
+  return client.post('/api/lm/agent/cancel', { body: { skill_name: skillName } })
+}
+
 export async function fetchCollectionOverview(client: HttpClient = defaultHttp): Promise<CollectionOverviewResponse> {
   return client.get<CollectionOverviewResponse>(GENERAL_ENDPOINTS.statsOverview)
 }

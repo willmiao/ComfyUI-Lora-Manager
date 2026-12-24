@@ -9,6 +9,16 @@ import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
+import AgentEnrichSetupDialog from '@/features/library/components/AgentEnrichSetupDialog.vue'
+import { useAgentEnrichStore } from '@/stores/agentEnrich'
+import { useToastStore } from '@/stores/toasts'
+import { fetchSettings } from '@/api/lora'
+import {
+  buildEnrichSettingsBridgeUrl,
+  handleAgentProgressMessage,
+  isLlmConfiguredSettings,
+  startAgentEnrichRun,
+} from '@/features/library/agentEnrichRunner'
 import { downloadWizardState, batchSummaryState } from '@/features/download/downloadUiState'
 
 const DownloadWizard = defineAsyncComponent(
@@ -41,6 +51,35 @@ import { runtime } from '@/runtime/adapter'
 
 const route = useRoute()
 const ui = useUiStore()
+const tasks = useTaskStore()
+const queryClient = useQueryClient()
+const agentStore = useAgentEnrichStore()
+const toast = useToastStore()
+
+function openAgentSettingsBridge(): void {
+  window.open(buildEnrichSettingsBridgeUrl(runtime.legacyUrl('/loras')), '_blank', 'noopener,noreferrer')
+}
+
+async function onAgentSetupRecheck(): Promise<void> {
+  if (agentStore.setupBusy) return
+  agentStore.setupBusy = true
+  try {
+    const fresh = await fetchSettings()
+    ui.setSettings(fresh.settings)
+    if (isLlmConfiguredSettings(fresh.settings)) {
+      const paths = [...agentStore.pendingPaths]
+      agentStore.setupBusy = false
+      agentStore.closeSetup()
+      await startAgentEnrichRun(paths, { tasks, toasts: toast, queryClient })
+    } else {
+      agentStore.recheckFailed = true
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.settings.saveFailed', {}, 'Could not load settings'))
+  } finally {
+    agentStore.setupBusy = false
+  }
+}
 const sidebar = useSidebarStore()
 const showLibraryChrome = computed(() => route.name === 'library')
 
@@ -70,10 +109,12 @@ const registeredPauseIds = new Set<string>()
 onMounted(() => {
   ui.init()
   disposeSelectionGuard = installNativeSelectionGuard()
-  const tasks = useTaskStore()
-  const queryClient = useQueryClient()
   hub = new FetchProgressHub({ url: runtime.wsUrl('/ws/fetch-progress') })
   unsubscribeHub = hub.onMessage((msg) => {
+    if (msg && typeof msg === 'object' && (msg as Record<string, unknown>).type === 'agent_progress') {
+      handleAgentProgressMessage(msg, { tasks, toasts: toast, queryClient })
+      return
+    }
     if (isModelsChangedMessage(msg)) {
       if (modelsChangedTimer) clearTimeout(modelsChangedTimer)
       modelsChangedTimer = setTimeout(() => {
@@ -196,6 +237,14 @@ onBeforeUnmount(() => {
     <ToastHost />
     <TaskDock />
     <AppSettingsDialog :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
+    <AgentEnrichSetupDialog
+      :open="agentStore.setupDialogOpen"
+      :busy="agentStore.setupBusy"
+      :recheck-failed="agentStore.recheckFailed"
+      @close="agentStore.closeSetup()"
+      @open-settings="openAgentSettingsBridge"
+      @recheck="void onAgentSetupRecheck()"
+    />
     <DownloadWizard v-if="wizardModalOpen" />
     <DownloadBatchSummaryDialog v-if="summaryModalOpen" />
     <FilenameTemplateDialog
