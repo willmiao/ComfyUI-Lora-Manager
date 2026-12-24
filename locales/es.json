@@ -4484,7 +4484,9 @@
             "createBtn": "[TODO: Translate] Create",
             "dropToMoveHint": "[TODO: Translate] Move {count} model(s) — drop on a folder",
             "scanned": "[TODO: Translate] Scanned folder: {name}",
-            "updatesChecked": "[TODO: Translate] Checked updates in folder: {count} update(s)"
+            "updatesChecked": "[TODO: Translate] Checked updates in folder: {count} update(s)",
+            "nameTooLong": "[TODO: Translate] Folder name is too long (max 120 characters)",
+            "nameExists": "[TODO: Translate] A folder with this name already exists here"
         },
         "duplicates": {
             "scopeFiltered": "[TODO: Translate] Current filter",

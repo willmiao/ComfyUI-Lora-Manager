@@ -1140,6 +1140,7 @@ export interface RenameFolderResponse {
   folder?: string
   previous_folder?: string
   folder_path?: string
+  code?: string
   error?: string
 }
 

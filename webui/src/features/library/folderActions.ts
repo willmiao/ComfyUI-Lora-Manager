@@ -5,10 +5,10 @@ import { t } from '@/i18n'
 
 export function validateFolderLeafName(name: string): string {
   const trimmed = (name || '').trim()
-  if (!trimmed) return 'Folder name is required'
-  if (trimmed.length > 120) return 'Folder name is too long (max 120 chars)'
+  if (!trimmed) return t('sidebar.dragDrop.emptyFolderName', {}, 'Please enter a folder name')
+  if (trimmed.length > 120) return t('webui.folder.nameTooLong', {}, 'Folder name is too long (max 120 characters)')
   if (trimmed === '.' || trimmed === '..' || /[\\/:*?"<>|]/.test(trimmed)) {
-    return 'Invalid characters in folder name (\\ / : * ? " < > |)'
+    return t('sidebar.dragDrop.invalidFolderName', {}, 'Folder name contains invalid characters')
   }
   return ''
 }

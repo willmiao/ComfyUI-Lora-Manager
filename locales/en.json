@@ -4484,7 +4484,9 @@
       "createBtn": "Create",
       "dropToMoveHint": "Move {count} model(s) — drop on a folder",
       "scanned": "Scanned folder: {name}",
-      "updatesChecked": "Checked updates in folder: {count} update(s)"
+      "updatesChecked": "Checked updates in folder: {count} update(s)",
+      "nameTooLong": "Folder name is too long (max 120 characters)",
+      "nameExists": "A folder with this name already exists here"
     },
     "duplicates": {
       "scopeFiltered": "Current filter",

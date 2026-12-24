@@ -86,39 +86,49 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-testid="folder-context-menu"]')).not.toBeNull()
     bq('folder-menu-folder-rename').click()
     await settle(10)
-    expect(document.body.querySelector('[data-testid="folder-inline-dialog"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="folder-inline-dialog"]')).toBeNull()
+    // Original folder row is replaced in place while editing.
+    expect(document.body.querySelector('[data-folder-rel="Flux.1 D"]')).toBeNull()
 
     const input = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
     input.value = 'Flux.1 Dv2'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle(5)
-    bq('folder-inline-confirm').click()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await settle(30)
 
     expect(api.renameModelFolder).toHaveBeenCalledWith('/models/loras/Flux.1 D', 'Flux.1 Dv2')
     expect(readLibraryFilters(router.currentRoute.value.query).folder).toBe('Flux.1 Dv2')
-    expect(document.body.querySelector('[data-testid="folder-inline-dialog"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
-  it('root New folder button creates folder via inline dialog and navigates to it', async () => {
+  it('header New folder button creates inline under selected folder and keeps current selection', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/loras', component: { template: '<div/>' } }] })
-    await router.push('/loras')
+    await router.push('/loras?folder=Flux.1%20D')
     await router.isReady()
     wrapper = mount(FolderRail, { attachTo: document.body, global: { plugins: [pinia, router, [VueQueryPlugin, { queryClient }]] } })
     await settle(30)
 
     bq('folder-new-root').click()
-    await settle(5)
-    const input = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
+    await settle(20)
+    const inlineRow = document.querySelector<HTMLElement>('[data-testid="folder-inline-row"]')!
+    expect(inlineRow).not.toBeNull()
+    const parentRow = document.querySelector<HTMLElement>('[data-folder-rel="Flux.1 D"]')!
+    expect(inlineRow.previousElementSibling).toBe(parentRow)
+    expect(document.querySelector('[data-testid="folder-inline-root-select"]')).toBeNull()
+
+    const input = inlineRow.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
     input.value = 'Concepts New'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle(5)
-    bq('folder-inline-confirm').click()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await settle(30)
-    expect(api.createModelFolder).toHaveBeenCalledWith('/models/loras/Concepts New')
+    expect(api.createModelFolder).toHaveBeenCalledWith('/models/loras/Flux.1 D/Concepts New')
+    expect(readLibraryFilters(router.currentRoute.value.query).folder).toBe('Flux.1 D')
   })
 
   async function mountRail(initialUrl = '/loras'): Promise<void> {
@@ -187,44 +197,108 @@ describe('FolderRail S6 folder context operations', () => {
     expect(wrapper!.emitted('delete-folder')).toEqual([['/models/loras/Flux.1 D']])
   })
 
-  it('4. multi-root rename and create show Root selector and target chosen candidate root', async () => {
+  it('4. create auto-picks root (never a root select); rename keeps multi-root select with symlink disabled', async () => {
     api.resolveFolderOnDisk.mockResolvedValue({
       success: true,
       candidates: [
-        { folder_path: '/models/loras/Flux.1 D', root: '/models/loras' },
-        { folder_path: '/models/other/Flux.1 D', root: '/models/other' },
+        { folder_path: '/models/loras/Flux.1 D', root: '/models/loras', is_symlink: false },
+        { folder_path: '/models/other/Flux.1 D', root: '/models/other', is_symlink: false },
+        { folder_path: '/models/link/Flux.1 D', root: '/models/link', is_symlink: true },
       ],
     })
     await mountRail('/loras')
 
+    // Create: no root select; ambiguous parent falls back to default root (roots[0] or default_lora_root).
     await openMenuFor('Flux.1 D')
     bq('folder-menu-folder-new-sub').click()
     await settle(15)
-    const createSelect = bq('folder-inline-root-select') as HTMLSelectElement
-    expect(createSelect).not.toBeNull()
-    createSelect.value = '/models/other/Flux.1 D'
-    createSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(document.body.querySelector('[data-testid="folder-inline-root-select"]')).toBeNull()
     const createInput = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
     createInput.value = 'ChildDir'
     createInput.dispatchEvent(new Event('input', { bubbles: true }))
-    bq('folder-inline-confirm').click()
+    createInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await settle(30)
-    expect(api.createModelFolder).toHaveBeenCalledWith('/models/other/Flux.1 D/ChildDir')
+    expect(api.createModelFolder).toHaveBeenCalledWith('/models/loras/Flux.1 D/ChildDir')
 
+    // Rename: inline root select only when multiple candidates, symlink option disabled.
     await openMenuFor('Flux.1 D')
     bq('folder-menu-folder-rename').click()
     await settle(15)
     const renameSelect = bq('folder-inline-root-select') as HTMLSelectElement
     expect(renameSelect).not.toBeNull()
-    expect(renameSelect.querySelectorAll('option')).toHaveLength(2)
+    expect(renameSelect.querySelectorAll('option')).toHaveLength(3)
+    const options = Array.from(renameSelect.querySelectorAll('option'))
+    expect(options[2]!.disabled).toBe(true)
+
+    // Moving focus to the inline root select must NOT cancel via blur.
+    renameSelect.focus()
+    await new Promise((r) => setTimeout(r, 150))
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).not.toBeNull()
+
     renameSelect.value = '/models/other/Flux.1 D'
     renameSelect.dispatchEvent(new Event('change', { bubbles: true }))
     const renameInput = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
     renameInput.value = 'FluxRenamed'
     renameInput.dispatchEvent(new Event('input', { bubbles: true }))
-    bq('folder-inline-confirm').click()
+    renameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await settle(30)
     expect(api.renameModelFolder).toHaveBeenCalledWith('/models/other/Flux.1 D', 'FluxRenamed')
+  })
+
+  it('rename errors stay inline with typed value preserved; unchanged name skips API; blur outside cancels', async () => {
+    api.renameModelFolder.mockResolvedValue({ success: false, code: 'target_exists', error: 'Target exists' })
+    await mountRail('/loras')
+    await openMenuFor('Flux.1 D')
+    bq('folder-menu-folder-rename').click()
+    await settle(15)
+
+    const input = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
+    input.value = 'ExistingSibling'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle(20)
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).not.toBeNull()
+    expect(input.value).toBe('ExistingSibling')
+    expect(bq('folder-inline-error').textContent).toContain('already exists')
+
+    // Unchanged name closes without calling rename API.
+    api.renameModelFolder.mockClear()
+    input.value = 'Flux.1 D'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle(5)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await settle(15)
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
+    expect(api.renameModelFolder).not.toHaveBeenCalled()
+
+    // Blur outside cancels inline create.
+    const outside = document.createElement('button')
+    outside.textContent = 'Outside'
+    document.body.appendChild(outside)
+    bq('folder-new-root').click()
+    await settle(15)
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).not.toBeNull()
+    outside.focus()
+    await new Promise((r) => setTimeout(r, 150))
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
+  })
+
+  it('rename on missing-on-disk or symlink-only folder warns and does not leave inline row open', async () => {
+    api.resolveFolderOnDisk.mockResolvedValueOnce({ success: true, candidates: [] })
+    await mountRail('/loras')
+    await openMenuFor('Flux.1 D')
+    bq('folder-menu-folder-rename').click()
+    await settle(30)
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
+
+    api.resolveFolderOnDisk.mockResolvedValueOnce({
+      success: true,
+      candidates: [{ folder_path: '/link/Flux.1 D', root: '/link', is_symlink: true }],
+    })
+    await openMenuFor('Flux.1 D')
+    bq('folder-menu-folder-rename').click()
+    await settle(30)
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
   it('5. Show empty folders defaults true (merging unified-tree empty folders) and toggles off with persisted false', async () => {

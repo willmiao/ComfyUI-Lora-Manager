@@ -9,11 +9,13 @@ import {
   ChevronsDownUp,
   EyeOff,
   Files,
+  FolderPlus,
   FolderInput,
   House,
   Folder,
   FolderOpen,
   LoaderCircle,
+  Pencil,
   RefreshCw,
   SlidersHorizontal,
   TriangleAlert,
@@ -82,6 +84,7 @@ import { queryWithDetailModel, readDetailModelQuery } from '@/features/library/d
 import {
   cardDragSession,
   endCardDragSession,
+  combineRootAndRelativePath,
   partitionPathsForTargetDir,
   resolveDropDestinationAbs,
 } from '@/features/library/cardDragMove'
@@ -207,6 +210,7 @@ function setRouteRecursiveWithoutPersist(recursive: boolean): void {
 }
 
 function setViewMode(mode: 'tree' | 'list'): void {
+  if (folderInline.open && !folderInline.busy) closeFolderInline(false)
   viewMode.value = mode
   writeStorage(DISPLAY_MODE_STORAGE_KEY, mode)
   // List view uses a flat (non-recursive) route filter without clobbering the
@@ -309,108 +313,221 @@ const folderInline = reactive({
   mode: 'new-sub' as 'new-sub' | 'rename',
   parentRel: '',
   oldRel: '',
+  initialValue: '',
   value: '',
-  candidates: [] as Array<{ folder_path: string; root?: string }>,
+  candidates: [] as ResolveFolderCandidate[],
   selectedCandidatePath: '',
   loadingCandidates: false,
   busy: false,
   error: '',
+  targetHint: '',
+  showTargetHint: false,
 })
 
-const folderInlinePath = computed(() =>
-  (folderInline.mode === 'rename' ? folderInline.oldRel : folderInline.parentRel) || '',
-)
-const folderInlinePathSegments = computed(() =>
-  folderInlinePath.value ? folderInlinePath.value.split('/') : [],
-)
-
-function onFolderInlineKeydown(event: KeyboardEvent): void {
-  if (!folderInline.open || event.defaultPrevented) return
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    if (!folderInline.busy) folderInline.open = false
-    return
-  }
-  if (event.key === 'Tab') {
-    const root = document.querySelector<HTMLElement>('[data-testid="folder-inline-dialog"]')
-    if (!root) return
-    const focusables = Array.from(root.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]), button:not([disabled])'))
-    if (!focusables.length) return
-    event.preventDefault()
-    const active = document.activeElement as HTMLElement
-    let idx = focusables.indexOf(active)
-    idx = idx < 0 ? 0 : (idx + (event.shiftKey ? -1 : 1) + focusables.length) % focusables.length
-    focusables[idx]?.focus()
-  }
-}
 watch(() => folderInline.open, (open) => {
   if (!open) return
   nextTick(() => {
+    const row = document.querySelector<HTMLElement>('[data-testid="folder-inline-row"]')
+    row?.scrollIntoView?.({ block: 'nearest' })
     const el = document.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')
     el?.focus()
     el?.select()
   })
 })
-onMounted(() => window.addEventListener('keydown', onFolderInlineKeydown, true))
-onBeforeUnmount(() => window.removeEventListener('keydown', onFolderInlineKeydown, true))
-
 
 let inlineCandidatesSeq = 0
+let blurTimer: ReturnType<typeof setTimeout> | null = null
 
-function candidateRootLabel(c: { folder_path: string; root?: string }): string {
-  return c.root || c.folder_path
+type RailRow =
+  | ({ kind: 'folder' } & FlatFolder)
+  | { kind: 'edit'; depth: number }
+
+/** Folder rows with the inline edit row spliced into its exact creation/rename slot. */
+const railRows = computed<RailRow[]>(() => {
+  const base: RailRow[] = flatFolders.value.map((item) => ({ kind: 'folder', ...item }))
+  if (!folderInline.open) return base
+  if (folderInline.mode === 'rename') {
+    const idx = base.findIndex((r) => r.kind === 'folder' && r.node.path === folderInline.oldRel)
+    const depth = idx >= 0 ? base[idx]!.depth : 0
+    const editRow: RailRow = { kind: 'edit', depth }
+    if (idx >= 0) base.splice(idx, 1, editRow)
+    else base.unshift(editRow)
+    return base
+  }
+  if (!folderInline.parentRel) return [{ kind: 'edit', depth: 0 }, ...base]
+  const parentIdx = base.findIndex((r) => r.kind === 'folder' && r.node.path === folderInline.parentRel)
+  if (parentIdx < 0) return [{ kind: 'edit', depth: 0 }, ...base]
+  const parentRow = base[parentIdx]!
+  const depth = viewMode.value === 'list' ? 0 : parentRow.depth + 1
+  base.splice(parentIdx + 1, 0, { kind: 'edit', depth })
+  return base
+})
+
+function closeFolderInline(restoreFocus = false): void {
+  const returnRel = folderInline.mode === 'rename' ? folderInline.oldRel : folderInline.parentRel
+  const wasOpen = folderInline.open
+  inlineCandidatesSeq += 1
+  if (blurTimer) {
+    clearTimeout(blurTimer)
+    blurTimer = null
+  }
+  folderInline.open = false
+  folderInline.busy = false
+  folderInline.error = ''
+  folderInline.candidates = []
+  folderInline.selectedCandidatePath = ''
+  if (restoreFocus && wasOpen) {
+    nextTick(() => {
+      const rowEl = returnRel
+        ? Array.from(document.querySelectorAll<HTMLElement>('[data-folder-rel]')).find(
+            (el) => el.getAttribute('data-folder-rel') === returnRel,
+          )
+        : undefined
+      const target = rowEl?.querySelector<HTMLElement>('button') || null
+      const fallback = document.querySelector<HTMLElement>('[data-testid="folder-new-root"]')
+      ;(target || fallback)?.focus({ preventScroll: true })
+    })
+  }
+}
+
+function onInlineFocusout(event: FocusEvent): void {
+  const container = event.currentTarget as HTMLElement | null
+  if (!container) return
+  const nextTarget = event.relatedTarget as Node | null
+  if (nextTarget && container.contains(nextTarget)) return
+  if (blurTimer) clearTimeout(blurTimer)
+  blurTimer = setTimeout(() => {
+    blurTimer = null
+    if (!folderInline.open || folderInline.busy) return
+    if (container.contains(document.activeElement)) return
+    closeFolderInline(false)
+  }, 100)
+}
+
+function onInlineFocusin(): void {
+  if (blurTimer) {
+    clearTimeout(blurTimer)
+    blurTimer = null
+  }
+}
+
+onBeforeUnmount(() => {
+  if (blurTimer) clearTimeout(blurTimer)
+})
+
+function normalizeRootPath(p: string): string {
+  return String(p || '').replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
+function resolveDefaultRootFromRoots(roots: string[]): string {
+  const cleanRoots = (roots || []).filter(Boolean)
+  const configured = String(ui.settings.default_lora_root || '')
+  const confNorm = normalizeRootPath(configured)
+  if (confNorm) {
+    const match = cleanRoots.find((r) => normalizeRootPath(r) === confNorm)
+    if (match) return match
+  }
+  return cleanRoots[0] || configured
 }
 
 function preferredCandidate(candidates: ResolveFolderCandidate[]): ResolveFolderCandidate | undefined {
-  if (!candidates.length) return undefined
-  const nonSymlinks = candidates.filter((c) => !c.is_symlink)
-  const pool = nonSymlinks.length ? nonSymlinks : candidates
-  const defaultRoot = String(ui.settings.default_lora_root || '').replace(/[\\/]+$/, '')
+  // Symlinked directories cannot be renamed or deleted from here.
+  const nonSymlinks = candidates.filter((c) => c && !c.is_symlink && Boolean(c.folder_path))
+  if (!nonSymlinks.length) return undefined
+  const defaultRoot = normalizeRootPath(String(ui.settings.default_lora_root || ''))
   if (defaultRoot) {
-    const match = pool.find((c) => c.root && c.root.replace(/[\\/]+$/, '') === defaultRoot)
+    const match = nonSymlinks.find((c) => c.root && normalizeRootPath(c.root) === defaultRoot)
     if (match) return match
   }
-  return pool[0]
+  return nonSymlinks[0]
 }
 
-async function loadInlineCandidates(): Promise<void> {
+function expandForCreateParent(parentRel: string): void {
+  if (!parentRel) return
+  const next = new Set(expanded.value)
+  next.add(parentRel)
+  for (const ancestor of folderAncestors(parentRel)) next.add(ancestor)
+  expanded.value = next
+}
+
+async function loadCreateContext(parentRel: string): Promise<void> {
   const seq = ++inlineCandidatesSeq
   folderInline.loadingCandidates = true
   try {
-    let cands: Array<{ folder_path: string; root?: string }> = []
-    if (folderInline.mode === 'new-sub') {
-      if (folderInline.parentRel) {
-        const res = await resolveFolderOnDisk(folderInline.parentRel)
-        cands = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
-      } else {
-        const res = await fetchLoraRoots()
-        cands = (Array.isArray(res?.roots) ? res.roots : []).filter(Boolean).map((r) => ({ folder_path: r, root: r }))
-      }
-    } else if (folderInline.oldRel) {
-      const res = await resolveFolderOnDisk(folderInline.oldRel)
-      cands = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
-    }
-    if (seq !== inlineCandidatesSeq) return
+    const [rootsRes, parentRes] = await Promise.all([
+      fetchLoraRoots().catch(() => ({ roots: [] as string[] })),
+      parentRel ? resolveFolderOnDisk(parentRel).catch(() => null) : Promise.resolve(null),
+    ])
+    if (seq !== inlineCandidatesSeq || !folderInline.open || folderInline.mode !== 'new-sub' || folderInline.parentRel !== parentRel) return
+    const roots = (Array.isArray(rootsRes?.roots) ? rootsRes.roots : []).filter(Boolean)
+    folderInline.showTargetHint = roots.length > 1
+    const cands = Array.isArray(parentRes?.candidates)
+      ? parentRes.candidates.filter((c) => Boolean(c?.folder_path))
+      : []
     folderInline.candidates = cands
-    folderInline.selectedCandidatePath = preferredCandidate(cands)?.folder_path || ''
-  } catch {
-    if (seq === inlineCandidatesSeq) {
-      folderInline.candidates = []
-      folderInline.selectedCandidatePath = ''
+    let targetRoot = resolveDefaultRootFromRoots(roots)
+    if (parentRel) {
+      const nonSymlinks = cands.filter((c) => !c.is_symlink)
+      if (nonSymlinks.length === 1 && nonSymlinks[0]!.root) targetRoot = nonSymlinks[0]!.root!
     }
+    folderInline.targetHint = targetRoot ? combineRootAndRelativePath(targetRoot, parentRel) : ''
   } finally {
-    if (seq === inlineCandidatesSeq) folderInline.loadingCandidates = false
+    if (seq === inlineCandidatesSeq && folderInline.open) folderInline.loadingCandidates = false
   }
 }
 
-function openNewFolderInline(parentRel: string): void {
+function openNewFolderInline(parentRel: string | null = null): void {
   closeFolderMenu()
+  const base = parentRel !== null ? parentRel : (filters.value.folder || '')
   Object.assign(folderInline, {
-    open: true, mode: 'new-sub', parentRel, oldRel: '', value: '',
-    candidates: [], selectedCandidatePath: '', busy: false, error: '',
+    open: true, mode: 'new-sub', parentRel: base, oldRel: '', initialValue: '', value: '',
+    candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
+    targetHint: '', showTargetHint: false,
   })
-  void loadInlineCandidates()
+  // Ensure parent (and its ancestors) is expanded so the inline row is visible.
+  expandForCreateParent(base)
+  void loadCreateContext(base)
+}
+
+async function loadRenameCandidates(oldRel: string): Promise<void> {
+  const seq = ++inlineCandidatesSeq
+  folderInline.loadingCandidates = true
+  try {
+    const res = await resolveFolderOnDisk(oldRel)
+    if (seq !== inlineCandidatesSeq || !folderInline.open || folderInline.mode !== 'rename' || folderInline.oldRel !== oldRel) return
+    const cands = (Array.isArray(res?.candidates) ? res.candidates : []).filter((c) => Boolean(c?.folder_path))
+    if (!cands.length) {
+      closeFolderInline(true)
+      toast.warning(t('sidebar.renameFolderResult.missing', {}, 'This folder no longer exists on disk.'))
+      return
+    }
+    const pref = preferredCandidate(cands)
+    if (!pref) {
+      closeFolderInline(true)
+      toast.warning(t('sidebar.renameFolderResult.symlink', {}, 'This folder is a symbolic link; it cannot be renamed from the sidebar.'))
+      return
+    }
+    folderInline.candidates = cands
+    folderInline.selectedCandidatePath = pref.folder_path
+  } catch {
+    if (seq === inlineCandidatesSeq && folderInline.open) {
+      folderInline.error = t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.')
+    }
+  } finally {
+    if (seq === inlineCandidatesSeq && folderInline.open) folderInline.loadingCandidates = false
+  }
+}
+
+function openRenameFolderInline(rel: string): void {
+  closeFolderMenu()
+  if (!rel || folderInline.busy) return
+  const leaf = rel.split('/').pop() || rel
+  Object.assign(folderInline, {
+    open: true, mode: 'rename', parentRel: '', oldRel: rel, initialValue: leaf, value: leaf,
+    candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
+    targetHint: '', showTargetHint: false,
+  })
+  void loadRenameCandidates(rel)
 }
 
 function onFolderMenuSelect(id: string): void {
@@ -422,11 +539,7 @@ function onFolderMenuSelect(id: string): void {
       break
     case 'folder-rename':
       if (!rel) return
-      Object.assign(folderInline, {
-        open: true, mode: 'rename', parentRel: '', oldRel: rel,
-        value: rel.split('/').pop() || rel, candidates: [], selectedCandidatePath: '', busy: false, error: '',
-      })
-      void loadInlineCandidates()
+      openRenameFolderInline(rel)
       break
     case 'folder-scan':
       void runFolderScan(rel)
@@ -503,12 +616,26 @@ function onFolderMenuApplyTemplate(rel: string): void {
     .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
 }
 
+function onInlineEnter(event: KeyboardEvent): void {
+  if (event.isComposing) return
+  event.preventDefault()
+  void submitFolderInline()
+}
+
+function cancelInlineFromKeyboard(): void {
+  if (!folderInline.busy) closeFolderInline(true)
+}
+
 async function submitFolderInline(): Promise<void> {
-  if (folderInline.busy) return
+  if (folderInline.busy || folderInline.loadingCandidates || !folderInline.open) return
   const leaf = folderInline.value.trim()
   const nameErr = validateFolderLeafName(leaf)
   if (nameErr) {
     folderInline.error = nameErr
+    return
+  }
+  if (folderInline.mode === 'rename' && leaf === folderInline.initialValue) {
+    closeFolderInline(false)
     return
   }
   folderInline.busy = true
@@ -516,24 +643,33 @@ async function submitFolderInline(): Promise<void> {
   try {
     if (folderInline.mode === 'new-sub') {
       const parentRel = folderInline.parentRel
+      // Classic _createFolderRoot: unique non-symlink parent candidate -> its root;
+      // root-level or ambiguous parent -> default root. Never a user root picker.
       let absParent = ''
-      const chosen = folderInline.candidates.find((c) => c.folder_path === folderInline.selectedCandidatePath)
-      if (chosen?.folder_path) {
-        absParent = chosen.folder_path.replace(/[\/]+$/, '')
-      } else if (parentRel) {
-        const resolved = await resolveFolderOnDisk(parentRel)
-        const cand = preferredCandidate(resolved.candidates || [])
-        if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
-        absParent = cand.folder_path.replace(/[\/]+$/, '')
-      } else {
-        const rootsRes = await fetchLoraRoots()
-        absParent = (rootsRes.roots[0] || String(ui.settings.default_lora_root || '')).replace(/[\/]+$/, '')
+      if (parentRel) {
+        let candidates = folderInline.candidates
+        if (!candidates.length) {
+          const res = await resolveFolderOnDisk(parentRel).catch(() => null)
+          candidates = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
+        }
+        const nonSymlinks = candidates.filter((c) => !c.is_symlink)
+        if (nonSymlinks.length === 1) absParent = nonSymlinks[0]!.folder_path.replace(/[\\/]+$/, '')
       }
-      if (!absParent) throw new Error('No model library root configured')
-      await createModelFolder(`${absParent}/${leaf}`)
+      if (!absParent) {
+        const rootsRes = await fetchLoraRoots().catch(() => ({ roots: [] as string[] }))
+        const root = resolveDefaultRootFromRoots(Array.isArray(rootsRes?.roots) ? rootsRes.roots : [])
+        if (!root) throw new Error(t('sidebar.createFolderResult.noRoot', {}, 'No model root is configured'))
+        absParent = parentRel ? combineRootAndRelativePath(root, parentRel) : root
+      }
+      const absTarget = combineRootAndRelativePath(absParent, leaf)
+      const created = await createModelFolder(absTarget)
+      if (created && created.created === false) {
+        folderInline.error = t('webui.folder.nameExists', {}, 'A folder with this name already exists here')
+        return
+      }
       const newRel = joinRelativeSubfolder(parentRel, leaf)
       sessionValidFolders.add(newRel)
-      localExtraFolders.value = [...localExtraFolders.value, newRel]
+      localExtraFolders.value = [...new Set([...localExtraFolders.value, newRel])]
       showEmptyFolders.value = true
       writeStorage(SHOW_EMPTY_STORAGE_KEY, 'true')
       await Promise.all([
@@ -541,20 +677,25 @@ async function submitFolderInline(): Promise<void> {
         queryClient.invalidateQueries({ queryKey: ['loras', 'unified-folder-tree'] }),
       ])
       expandAncestors(newRel)
-      folderInline.open = false
+      closeFolderInline(false)
       toast.success(t('webui.folder.created', {}, 'Folder created'))
-      selectFolder(newRel)
+      // Keep current selection/grid so the user can drag models into the new folder.
     } else {
       const oldRel = folderInline.oldRel
-      let absOld = folderInline.candidates.find((c) => c.folder_path === folderInline.selectedCandidatePath)?.folder_path || ''
+      const chosen = folderInline.candidates.find(
+        (c) => c.folder_path === folderInline.selectedCandidatePath && !c.is_symlink,
+      )
+      let absOld = chosen?.folder_path || ''
       if (!absOld) {
-        const resolved = await resolveFolderOnDisk(oldRel)
-        const cand = preferredCandidate(resolved.candidates || [])
-        if (!resolved.success || !cand?.folder_path) throw new Error(resolved.error || 'Folder path not found on disk')
+        const resolved = await resolveFolderOnDisk(oldRel).catch(() => null)
+        const cand = preferredCandidate(resolved?.candidates || [])
+        if (!cand?.folder_path) throw new Error(t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.'))
         absOld = cand.folder_path
       }
       const res = await renameModelFolder(absOld, leaf)
-      if (!res.success) throw new Error(res.error || 'Could not rename folder')
+      if (!res.success) {
+        throw Object.assign(new Error(res.error || 'Could not rename folder'), { code: res.code || '' })
+      }
       const newRel = (res.folder || joinRelativeSubfolder(oldRel.includes('/') ? oldRel.slice(0, oldRel.lastIndexOf('/') + 1) : '', leaf)).replace(/^\/+|\/+$/g, '')
       const nextFolder = rekeyFolderPath(filters.value.folder || '', oldRel, newRel)
       sessionValidFolders.add(newRel)
@@ -574,11 +715,24 @@ async function submitFolderInline(): Promise<void> {
       if (nextFolder !== (filters.value.folder || '')) {
         update({ folder: nextFolder }, { push: true })
       }
-      folderInline.open = false
+      closeFolderInline(false)
       toast.success(t('webui.folder.renamed', {}, 'Folder renamed'))
     }
   } catch (error) {
-    folderInline.error = (error as Error)?.message || 'Folder operation failed'
+    const err = error as { message?: string; code?: string; body?: { code?: string } }
+    const code = err?.code || err?.body?.code || ''
+    if (code === 'target_exists') {
+      folderInline.error = t('sidebar.renameFolderResult.targetExists', {}, 'A folder with that name already exists here')
+    } else if (code === 'busy') {
+      folderInline.error = t('sidebar.renameFolderResult.busy', {}, 'A deletion is still pending inside this folder. Wait for the undo window to expire.')
+    } else if (code === 'missing') {
+      folderInline.error = t('sidebar.renameFolderResult.missing', {}, 'This folder no longer exists on disk. Refresh the sidebar and try again.')
+    } else if (code === 'unresolved') {
+      folderInline.error = t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.')
+    } else {
+      // Keep inline row open and preserve typed input so user can retry.
+      folderInline.error = err?.message || 'Folder operation failed'
+    }
   } finally {
     folderInline.busy = false
   }
@@ -1014,9 +1168,9 @@ const {
           :aria-label="t('sidebar.createFolder', {}, 'New folder')"
           :title="t('sidebar.createFolder', {}, 'New folder')"
           data-testid="folder-new-root"
-          @click="openNewFolderInline('')"
+          @click="openNewFolderInline()"
         >
-          <FolderOpen :size="14" :stroke-width="1.7" aria-hidden="true" />
+          <FolderPlus :size="14" :stroke-width="1.7" aria-hidden="true" />
         </button>
         <DropdownMenuRoot v-model:open="viewOptionsOpen">
           <DropdownMenuTrigger as-child>
@@ -1153,69 +1307,140 @@ const {
         </button>
       </div>
 
-      <div v-else-if="flatFolders.length === 0" class="px-2 pt-1 lm-t-xs leading-relaxed text-subtle">
+      <div v-else-if="railRows.length === 0" class="px-2 pt-1 lm-t-xs leading-relaxed text-subtle">
         {{ t('sidebar.noFolders', {}, 'No subfolders yet.') }}
       </div>
 
       <div v-else class="flex flex-col gap-px" role="tree" aria-label="Folder tree">
-        <div
-          v-for="item in flatFolders"
-          :key="item.node.path"
-          class="group flex h-[29px] items-center rounded-[7px] pr-1 transition-colors"
-          :class="[
-            filters.folder === item.node.path ? 'bg-accent-soft' : 'hover:bg-hover',
-            dropTargetRel === item.node.path ? 'is-drop-target bg-accent-soft' : '',
-          ]"
-          role="treeitem"
-          :data-folder-rel="item.node.path"
-          :data-empty="item.isEmpty ? 'true' : 'false'"
-          :data-drop-folder-rel="item.node.path"
-          :data-drop-target="dropTargetRel === item.node.path ? 'true' : undefined"
-          :aria-expanded="item.hasChildren ? item.isExpanded : undefined"
-          @mousedown="onFolderRowMouseDown"
-          @contextmenu="onFolderRowContextMenu($event, item.node.path)"
-          :aria-selected="filters.folder === item.node.path"
-          :style="{ paddingLeft: `${Math.min(item.depth, 4) * 13 + 4}px` }"
-        >
-          <button
-            v-if="item.hasChildren"
-            type="button"
-            class="grid size-5 flex-none place-items-center rounded text-subtle transition-colors hover:bg-active hover:text-ink"
-            :aria-label="`${item.isExpanded ? 'Collapse' : 'Expand'} ${item.node.name}`"
-            @click.stop="toggleExpanded(item.node.path)"
+        <template v-for="row in railRows" :key="row.kind === 'edit' ? '__folder_inline_edit__' : row.node.path">
+          <div
+            v-if="row.kind === 'edit'"
+            class="flex flex-col rounded-[7px] border border-accent-border bg-accent-soft/40 py-1 pr-1"
+            :style="{ paddingLeft: `${Math.min(row.depth, 4) * 13 + 4}px` }"
+            data-testid="folder-inline-row"
+            @contextmenu.prevent
+            @focusin="onInlineFocusin"
+            @focusout="onInlineFocusout"
           >
-            <component :is="item.isExpanded ? ChevronDown : ChevronRight" :size="12" :stroke-width="2" aria-hidden="true" />
-          </button>
-          <span v-else class="size-5 flex-none" aria-hidden="true" />
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left lm-t-rail transition-colors"
-            :class="filters.folder === item.node.path ? 'font-medium text-ink-strong' : 'text-muted group-hover:text-ink'"
-            :title="item.node.path"
-            @click="selectFolder(item.node.path)"
+            <div class="flex min-h-[30px] items-center gap-1.5 pr-1">
+              <span class="size-5 flex-none" aria-hidden="true" />
+              <LoaderCircle v-if="folderInline.busy" :size="14" :stroke-width="1.8" class="flex-none animate-spin text-accent" aria-hidden="true" />
+              <component
+                v-else
+                :is="folderInline.mode === 'new-sub' ? FolderPlus : Pencil"
+                :size="14"
+                :stroke-width="1.7"
+                class="flex-none text-accent"
+                aria-hidden="true"
+              />
+              <input
+                v-model="folderInline.value"
+                type="text"
+                class="h-7 min-w-0 flex-1 rounded-md border bg-ground px-2 lm-t-sm text-ink outline-none placeholder:text-subtle disabled:opacity-60"
+                :class="folderInline.error ? 'border-danger' : 'border-accent'"
+                data-testid="folder-inline-input"
+                :aria-label="folderInline.mode === 'rename' ? t('sidebar.renameFolder', {}, 'Rename folder') : t('sidebar.createFolder', {}, 'New folder')"
+                :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
+                :disabled="folderInline.busy"
+                autocomplete="off"
+                spellcheck="false"
+                @keydown.enter.prevent="onInlineEnter"
+                @keydown.escape.stop.prevent="cancelInlineFromKeyboard"
+              />
+            </div>
+            <div
+              v-if="folderInline.mode === 'rename' && folderInline.candidates.length > 1"
+              class="mt-1 flex items-center pl-[46px] pr-1"
+            >
+              <select
+                v-model="folderInline.selectedCandidatePath"
+                class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-ground px-1.5 lm-t-micro font-mono text-ink outline-none focus:border-accent disabled:opacity-60"
+                data-testid="folder-inline-root-select"
+                :aria-label="t('sidebar.folderRoot.chooseTitle', {}, 'This folder exists in more than one model root')"
+                :title="t('sidebar.folderRoot.chooseTitle', {}, 'This folder exists in more than one model root')"
+                :disabled="folderInline.busy"
+                @keydown.escape.stop.prevent="cancelInlineFromKeyboard"
+                @keydown.enter.stop
+              >
+                <option
+                  v-for="c in folderInline.candidates"
+                  :key="c.folder_path"
+                  :value="c.folder_path"
+                  :disabled="Boolean(c.is_symlink)"
+                >{{ c.folder_path }}{{ c.is_symlink ? ` (${t('sidebar.folderRoot.symlinkOption', {}, 'symbolic link')})` : '' }}</option>
+              </select>
+            </div>
+            <p
+              v-if="folderInline.error"
+              class="mt-1 break-words pl-[46px] pr-1 lm-t-micro leading-snug text-danger"
+              data-testid="folder-inline-error"
+            >{{ folderInline.error }}</p>
+            <p
+              v-else-if="folderInline.mode === 'new-sub' && folderInline.showTargetHint && folderInline.targetHint"
+              class="mt-0.5 truncate pl-[46px] pr-1 lm-t-micro text-faint"
+              data-testid="folder-inline-target-hint"
+              :title="folderInline.targetHint"
+            >{{ folderInline.targetHint }}</p>
+          </div>
+
+          <div
+            v-else
+            class="group flex h-[29px] items-center rounded-[7px] pr-1 transition-colors"
+            :class="[
+              filters.folder === row.node.path ? 'bg-accent-soft' : 'hover:bg-hover',
+              dropTargetRel === row.node.path ? 'is-drop-target bg-accent-soft' : '',
+            ]"
+            role="treeitem"
+            :data-folder-rel="row.node.path"
+            :data-empty="row.isEmpty ? 'true' : 'false'"
+            :data-drop-folder-rel="row.node.path"
+            :data-drop-target="dropTargetRel === row.node.path ? 'true' : undefined"
+            :aria-expanded="row.hasChildren ? row.isExpanded : undefined"
+            @mousedown="onFolderRowMouseDown"
+            @contextmenu="onFolderRowContextMenu($event, row.node.path)"
+            :aria-selected="filters.folder === row.node.path"
+            :style="{ paddingLeft: `${Math.min(row.depth, 4) * 13 + 4}px` }"
           >
-            <component
-              :is="item.isExpanded && item.hasChildren ? FolderOpen : Folder"
-              :size="14"
-              :stroke-width="1.6"
-              class="folder-icon flex-none"
-              :class="[
-                filters.folder === item.node.path ? 'text-accent' : 'text-faint group-hover:text-subtle',
-                item.isEmpty && filters.folder !== item.node.path ? 'opacity-45' : '',
-              ]"
-              aria-hidden="true"
-            />
-            <span
-              class="folder-name min-w-0 flex-1 truncate"
-              :class="item.isEmpty && filters.folder !== item.node.path ? 'opacity-55 italic' : ''"
-            >{{ viewMode === 'list' ? item.node.path : item.node.name }}</span>
-            <span
-              v-if="viewMode !== 'list'"
-              class="flex-none pr-1 font-mono lm-t-micro tabular-nums"
-              :class="filters.folder === item.node.path ? 'text-accent' : 'text-faint'"
-            >{{ formatCountLocalized(item.node.count) }}</span>
-          </button>
-        </div>
+            <button
+              v-if="row.hasChildren"
+              type="button"
+              class="grid size-5 flex-none place-items-center rounded text-subtle transition-colors hover:bg-active hover:text-ink"
+              :aria-label="`${row.isExpanded ? 'Collapse' : 'Expand'} ${row.node.name}`"
+              @click.stop="toggleExpanded(row.node.path)"
+            >
+              <component :is="row.isExpanded ? ChevronDown : ChevronRight" :size="12" :stroke-width="2" aria-hidden="true" />
+            </button>
+            <span v-else class="size-5 flex-none" aria-hidden="true" />
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left lm-t-rail transition-colors"
+              :class="filters.folder === row.node.path ? 'font-medium text-ink-strong' : 'text-muted group-hover:text-ink'"
+              :title="row.node.path"
+              @click="selectFolder(row.node.path)"
+            >
+              <component
+                :is="row.isExpanded && row.hasChildren ? FolderOpen : Folder"
+                :size="14"
+                :stroke-width="1.6"
+                class="folder-icon flex-none"
+                :class="[
+                  filters.folder === row.node.path ? 'text-accent' : 'text-faint group-hover:text-subtle',
+                  row.isEmpty && filters.folder !== row.node.path ? 'opacity-45' : '',
+                ]"
+                aria-hidden="true"
+              />
+              <span
+                class="folder-name min-w-0 flex-1 truncate"
+                :class="row.isEmpty && filters.folder !== row.node.path ? 'opacity-55 italic' : ''"
+              >{{ viewMode === 'list' ? row.node.path : row.node.name }}</span>
+              <span
+                v-if="viewMode !== 'list'"
+                class="flex-none pr-1 font-mono lm-t-micro tabular-nums"
+                :class="filters.folder === row.node.path ? 'text-accent' : 'text-faint'"
+              >{{ formatCountLocalized(row.node.count) }}</span>
+            </button>
+          </div>
+        </template>
       </div>
     </div>
 
@@ -1366,51 +1591,6 @@ const {
       @select="onFolderMenuSelect"
       @close="closeFolderMenu"
     />
-    <Teleport to="body">
-      <div
-        v-if="folderInline.open"
-        class="fixed inset-0 z-[115] grid place-items-center bg-[var(--lm-overlay)] p-4"
-        data-testid="folder-inline-overlay"
-        @pointerdown.self="!folderInline.busy && (folderInline.open = false)"
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          class="w-[380px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
-          data-testid="folder-inline-dialog"
-        >
-          <h3 class="lm-t-h2 font-semibold">{{ folderInline.mode === 'rename' ? t('sidebar.renameFolder', {}, 'Rename folder') : t('sidebar.createFolder', {}, 'New folder') }}</h3>
-          <p v-if="folderInlinePath" class="mt-1 break-words font-mono lm-t-xs leading-relaxed text-muted" :title="folderInlinePath">
-            <template v-for="(segment, index) in folderInlinePathSegments" :key="index"><span v-if="index > 0">/<wbr></span>{{ segment }}</template>
-          </p>
-          <div v-if="folderInline.candidates.length > 1" class="mt-3">
-            <label for="folder-inline-root-select" class="block lm-t-xs font-medium text-ink-soft">{{ t('webui.folderOps.rootLabel', {}, 'Root') }}:</label>
-            <select
-              id="folder-inline-root-select"
-              v-model="folderInline.selectedCandidatePath"
-              class="mt-1 h-9 w-full rounded-lg border border-line-strong bg-ground px-2 lm-t-xs font-mono text-ink outline-none focus:border-accent"
-              data-testid="folder-inline-root-select"
-              :disabled="folderInline.busy"
-            >
-              <option v-for="c in folderInline.candidates" :key="c.folder_path" :value="c.folder_path">{{ candidateRootLabel(c) }}</option>
-            </select>
-          </div>
-          <input
-            v-model="folderInline.value"
-            type="text"
-            class="mt-3 h-9 w-full rounded-lg border border-line-strong bg-ground px-2.5 lm-t-sm text-ink outline-none focus:border-accent"
-            data-testid="folder-inline-input"
-            :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
-            @keydown.enter.prevent="submitFolderInline"
-          />
-          <p v-if="folderInline.error" class="mt-2 text-xs text-danger" data-testid="folder-inline-error">{{ folderInline.error }}</p>
-          <div class="mt-4 flex justify-end gap-2">
-            <button type="button" class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover" :disabled="folderInline.busy" data-testid="folder-inline-cancel" @click="folderInline.open = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
-            <button type="button" class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50" :disabled="folderInline.busy" data-testid="folder-inline-confirm" @click="submitFolderInline">{{ folderInline.busy ? 'Working…' : (folderInline.mode === 'rename' ? t('common.actions.save', {}, 'Save') : t('settings.directoryPicker.create', {}, 'Create')) }}</button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
   </aside>
 </template>
 

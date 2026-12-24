@@ -136,7 +136,7 @@ describe('FolderRail context menu and View options (Batch 3)', () => {
     expect(api.scanLoras).toHaveBeenCalledWith(expect.objectContaining({ folder: null }))
   })
 
-  it('Root context menu New subfolder opens inline dialog with root picker for empty parent', async () => {
+  it('Root context menu New subfolder inserts inline tree row without modal or root picker', async () => {
     await mountRail('/loras')
     const rootRow = document.querySelector<HTMLElement>('[data-testid="folder-root-row"]')!
     rootRow.dispatchEvent(new MouseEvent('contextmenu', { bubbles: false, cancelable: true }))
@@ -144,10 +144,16 @@ describe('FolderRail context menu and View options (Batch 3)', () => {
     bq('folder-menu-folder-new-sub').click()
     await settle(20)
 
-    expect(document.querySelector('[data-testid="folder-inline-dialog"]')).not.toBeNull()
-    const select = document.querySelector<HTMLSelectElement>('[data-testid="folder-inline-root-select"]')
-    expect(select).not.toBeNull()
-    expect(select!.querySelectorAll('option')).toHaveLength(2)
+    const inlineRow = document.querySelector<HTMLElement>('[data-testid="folder-inline-row"]')
+    expect(inlineRow).not.toBeNull()
+    expect(inlineRow?.closest('[role="tree"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="folder-inline-dialog"]')).toBeNull()
+    expect(document.querySelector('[data-testid="folder-inline-root-select"]')).toBeNull()
+
+    const input = bq('folder-inline-input')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle(10)
+    expect(document.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
   it('normal folder context menu has no Open folder item and separates Delete from Rename', async () => {

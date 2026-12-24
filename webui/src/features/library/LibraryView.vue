@@ -2762,7 +2762,6 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     }
     return
   }
-  if (document.querySelector('[data-testid="folder-inline-dialog"]')) return
   if (event.key === 'Escape' && marqueeSession?.active) {
     event.preventDefault()
     event.stopPropagation()

@@ -110,16 +110,18 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).toBeNull()
 
     bq('folder-new-root').click()
-    await settle(10)
+    await settle(20)
     const input = bq('folder-inline-input') as HTMLInputElement
     input.value = 'FreshEmpty'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle(5)
-    bq('folder-inline-confirm').click()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await settle(40)
 
     expect(api.createModelFolder).toHaveBeenCalledWith('/models/loras/FreshEmpty')
     expect(localStorage.getItem('lora_manager_loras_showEmptyFolders')).toBe('true')
+    expect(document.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
+    expect(document.querySelector('[data-testid="folder-inline-dialog"]')).toBeNull()
     expect(document.querySelector('[data-folder-rel="FreshEmpty"]')).not.toBeNull()
   })
 
