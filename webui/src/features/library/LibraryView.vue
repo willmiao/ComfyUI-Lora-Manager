@@ -108,6 +108,7 @@ import {
   undoDeleteBatch,
   type BaseModelOption,
 } from '@/api/lora'
+import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
@@ -1123,6 +1124,7 @@ onBeforeUnmount(() => { ui.duplicatesModeActive = false })
 
 function onDuplicatesModelsChanged(): void {
   void queryClient.invalidateQueries({ queryKey: ['loras'] })
+  void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
 }
 
 function enterExcludedView(): void {
@@ -1176,6 +1178,7 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
     )
     void queryClient.invalidateQueries({ queryKey: ['loras', 'excluded-list'] })
     void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     toast.info(t('webui.excluded.restoredToast', {}, 'Restored to library'), {
       duration: 20000,
       actionLabel: t('webui.bulk.undo', {}, 'Undo'),
@@ -1184,6 +1187,7 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
           await setModelExcluded(filePath, true)
           await queryClient.invalidateQueries({ queryKey: ['loras', 'excluded-list'] })
           void queryClient.invalidateQueries({ queryKey: ['loras'] })
+          void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
           toast.success(t('webui.excluded.reExcludedToast', {}, 'Excluded again'))
         } catch (err) {
           toast.error((err as Error)?.message || 'Could not undo restore')
@@ -1427,6 +1431,7 @@ function onDetailPathChanged(newFilePath: string): void {
   pushDetail(newFilePath, 'replace')
   void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', newFilePath] })
   void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
 }
 
 function onOpenVersions(model: LoraModel): void {
@@ -1606,9 +1611,10 @@ const breadcrumbs = computed(() => {
   return crumbs
 })
 
-// Breadcrumb sibling switcher shares FolderRail's folder-index query cache.
+// Breadcrumb sibling switcher shares FolderRail's lightweight folder tree query cache
+// (outside the ['loras'] list prefix so list invalidations never trigger tree refetches).
 const crumbFolderIndexQuery = useQuery({
-  queryKey: ['loras', 'folder-index'],
+  queryKey: [...FOLDER_TREE_QUERY_KEY, 'index'],
   queryFn: () => fetchFolderIndex(),
   staleTime: 60_000,
 })
@@ -1768,6 +1774,7 @@ const refreshMutation = useMutation({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['loras'] }),
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
+      queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
     ])
     toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
   },
@@ -2213,7 +2220,7 @@ async function onMoveCreateFolder(absPath: string): Promise<void> {
   try {
     await createModelFolder(absPath)
     await loadMoveData(true)
-    void queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] })
+    void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     toast.success(t('webui.bulk.folderCreated', {}, 'Folder created'))
   } catch (error) {
     moveState.createError = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {}, 'Could not create folder')
@@ -2233,9 +2240,11 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
       toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
       moveState.open = false
       await queryClient.invalidateQueries({ queryKey: ['loras'] })
+      await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     } else {
       const summary = await moveModelsToFolderBulk(paths, payload.targetPath, payload.useDefaultPaths)
       await queryClient.invalidateQueries({ queryKey: ['loras'] })
+      await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
       if (summary.failure_count > 0) {
         const failedItems = summary.results.filter((r) => !r.success)
         const failedPaths = failedItems.map((r) => String(r.original_file_path || '')).filter(Boolean)
@@ -2411,6 +2420,7 @@ async function onConfirmAction(): Promise<void> {
       await setModelExcluded(paths[0]!, true)
       confirmState.open = false
       void queryClient.invalidateQueries({ queryKey: ['loras'] })
+      void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
       toast.success(t('webui.bulk.excludedOk', {}, 'Model excluded from library'))
       return
     }
@@ -2435,6 +2445,7 @@ async function onConfirmAction(): Promise<void> {
     if (detailPath.value && removedSet.has(detailPath.value)) closeDetail()
     confirmState.open = false
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     const failedCount = Math.max(0, paths.length - totalDeleted)
     if (kind === 'bulk-delete' && failedCount === 0) selection.exitBulk()
 
@@ -2466,6 +2477,7 @@ async function onConfirmAction(): Promise<void> {
           try {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
             await queryClient.invalidateQueries({ queryKey: ['loras'] })
+            await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
             toast.success(t('toast.undo.restored', {}, 'Item restored'))
           } catch (error) {
             undoUsed = false

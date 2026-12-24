@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from aiohttp import web
 from safetensors import safe_open
@@ -24,37 +25,51 @@ def _is_truthy(value: Any) -> bool:
     return str(value or "").strip().lower() in _TRUTHY_VALUES
 
 
-def _build_lora_folder_index(models):
-    root = {"count": 0, "folders": {}, "items": []}
+def _build_lora_folder_index(models, include_items: bool = True):
+    root = {"count": 0, "folders": {}}
+    if include_items:
+        root["items"] = []
     for model in models:
         file_name = model.get("file_name", "")
         if not file_name or model.get("exclude"):
             continue
         folder = str(model.get("folder", "")).replace("\\", "/").strip("/")
-        relative_path = f"{folder}/{file_name}" if folder else file_name
-        item = {
-            "relative_path": relative_path,
-            "model_name": model.get("model_name") or file_name,
-        }
         node = root
         node["count"] += 1
         for part in filter(None, folder.split("/")):
-            node = node["folders"].setdefault(
-                part, {"count": 0, "folders": {}, "items": []}
-            )
+            child = node["folders"].get(part)
+            if child is None:
+                child = {"count": 0, "folders": {}}
+                if include_items:
+                    child["items"] = []
+                node["folders"][part] = child
+            node = child
             node["count"] += 1
-        node["items"].append(item)
+        if include_items:
+            relative_path = f"{folder}/{file_name}" if folder else file_name
+            node["items"].append(
+                {
+                    "relative_path": relative_path,
+                    "model_name": model.get("model_name") or file_name,
+                }
+            )
 
     def sort_node(node):
-        node["items"].sort(
-            key=lambda item: (item["model_name"].lower(), item["relative_path"].lower())
-        )
+        if include_items:
+            node["items"].sort(
+                key=lambda item: (item["model_name"].lower(), item["relative_path"].lower())
+            )
         node["folders"] = dict(sorted(node["folders"].items(), key=lambda pair: pair[0].lower()))
         for child in node["folders"].values():
             sort_node(child)
 
     sort_node(root)
     return root
+
+
+def _build_lora_folder_index_json(models, include_items: bool = False) -> str:
+    root = _build_lora_folder_index(models, include_items=include_items)
+    return json.dumps({"success": True, "root": root}, ensure_ascii=False)
 
 
 class LoraRoutes(BaseModelRoutes):
@@ -286,16 +301,43 @@ class LoraRoutes(BaseModelRoutes):
 
         With ``use_active_filters=true`` the tree is built from the subset
         matching the LoRA Manager page's active filters (synced server-side),
-        so the Quick Pick folder view mirrors the page.
+        so the Quick Pick folder view mirrors the page. With
+        ``include_items=false`` the response carries only ``count`` and
+        ``folders`` (no per-model ``items`` arrays) and is cached by scanner
+        ``cache_version`` for large libraries.
         """
         try:
+            include_items = str(request.query.get("include_items", "")).strip().lower() not in (
+                "false",
+                "0",
+                "no",
+                "off",
+            )
             if _is_truthy(request.query.get("use_active_filters")):
                 models = await self.service.get_active_filtered_models()
-            else:
-                cache = await self.service.scanner.get_cached_data()
-                models = cache.raw_data
-            root = _build_lora_folder_index(models)
-            return web.json_response({"success": True, "root": root})
+                root = await asyncio.to_thread(_build_lora_folder_index, models, include_items)
+                return web.json_response({"success": True, "root": root})
+
+            scanner = self.service.scanner
+            cache = await scanner.get_cached_data()
+            models = cache.raw_data
+
+            if include_items:
+                root = await asyncio.to_thread(_build_lora_folder_index, models, include_items)
+                return web.json_response({"success": True, "root": root})
+
+            cache_version = getattr(scanner, "cache_version", None)
+            if isinstance(cache_version, int):
+                key = (id(scanner), cache_version)
+                cached = getattr(self, "_light_folder_index_cache", None)
+                if cached and cached[0] == key:
+                    return web.Response(text=cached[1], content_type="application/json")
+                text = await asyncio.to_thread(_build_lora_folder_index_json, models, False)
+                self._light_folder_index_cache = (key, text)
+                return web.Response(text=text, content_type="application/json")
+
+            text = await asyncio.to_thread(_build_lora_folder_index_json, models, False)
+            return web.Response(text=text, content_type="application/json")
         except Exception as e:
             logger.error(f"Error building lora folder index: {e}", exc_info=True)
             return web.json_response({"success": False, "error": str(e)}, status=500)

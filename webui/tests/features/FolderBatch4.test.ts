@@ -199,6 +199,25 @@ describe('Folder sidebar Batch 4 polish', () => {
     expect(document.activeElement?.closest('[data-folder-rel]')?.getAttribute('data-folder-rel')).toBe('Alpha/One')
   })
 
+  it('list query invalidation under [loras] never refetches folder tree; folder tree key invalidation does', async () => {
+    await mountRail('/loras')
+    api.fetchFolderIndex.mockClear()
+    api.fetchUnifiedFolderNodes.mockClear()
+
+    // Pure metadata/favorite list invalidations must not touch folder counts query.
+    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await settle(30)
+    expect(api.fetchFolderIndex).not.toHaveBeenCalled()
+    expect(api.fetchUnifiedFolderNodes).not.toHaveBeenCalled()
+
+    // Explicit structural invalidation on FOLDER_TREE_QUERY_KEY refetches both tree sources.
+    const { FOLDER_TREE_QUERY_KEY } = await import('@/api/queryKeys')
+    await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+    await settle(30)
+    expect(api.fetchFolderIndex).toHaveBeenCalledTimes(1)
+    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalledTimes(1)
+  })
+
   it('empty library shows inline New folder action in empty state', async () => {
     api.fetchFolderIndex.mockResolvedValue({ success: true, root: { count: 0, folders: {} } })
     await mountRail('/loras')

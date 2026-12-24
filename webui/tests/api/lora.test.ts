@@ -173,3 +173,23 @@ describe('saveModelMetadata', () => {
     })
   })
 })
+
+import { fetchFolderIndex } from '@/api/lora'
+
+describe('fetchFolderIndex light payload option', () => {
+  it('requests include_items=false by default and can opt back into items', async () => {
+    const get = vi.fn().mockResolvedValue({ success: true, root: { count: 0, folders: {} } })
+    const client = { get } as unknown as HttpClient
+    await fetchFolderIndex(client)
+    expect(get).toHaveBeenCalledTimes(1)
+    const query = get.mock.calls[0]![1] as { query: URLSearchParams }
+    expect(query.query.get('include_items')).toBe('false')
+    expect(query.query.get('use_active_filters')).toBeNull()
+
+    get.mockClear()
+    await fetchFolderIndex(client, { useActiveFilters: true, includeItems: true })
+    const query2 = get.mock.calls[0]![1] as { query: URLSearchParams }
+    expect(query2.query.get('use_active_filters')).toBe('true')
+    expect(query2.query.get('include_items')).toBeNull()
+  })
+})

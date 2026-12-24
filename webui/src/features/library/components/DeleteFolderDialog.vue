@@ -10,6 +10,7 @@ import {
   type DeleteFolderResultDto,
   type ResolveFolderCandidate,
 } from '@/api/lora'
+import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 
@@ -349,8 +350,7 @@ function rootRowStatusText(row: RootCandidateRow): string {
 
 async function invalidateAfterDelete(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: ['loras'] })
-  await queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] })
-  await queryClient.invalidateQueries({ queryKey: ['loras', 'unified-folder-tree'] })
+  await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
 }
 
 function makeUndoAction(absPaths: string[]) {

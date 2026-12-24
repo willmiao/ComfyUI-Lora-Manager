@@ -53,6 +53,7 @@ import {
   scanLoras,
   type ResolveFolderCandidate,
 } from '@/api/lora'
+import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import DeleteFolderDialog from '@/features/library/components/DeleteFolderDialog.vue'
 import {
@@ -111,7 +112,7 @@ const queryClient = useQueryClient()
 // parity): facet changes never collapse the tree to a skeleton or mark folders
 // whose models fall outside the filter as count-0 "empty".
 const folderQuery = useQuery({
-  queryKey: ['loras', 'folder-index'],
+  queryKey: [...FOLDER_TREE_QUERY_KEY, 'index'],
   queryFn: () => fetchFolderIndex(),
   staleTime: 60_000,
   placeholderData: keepPreviousData,
@@ -135,11 +136,11 @@ const showEmptyFolders = ref(
 )
 
 const unifiedTreeQuery = useQuery({
-  queryKey: ['loras', 'unified-folder-tree'],
+  queryKey: [...FOLDER_TREE_QUERY_KEY, 'unified'],
   queryFn: () => fetchUnifiedFolderNodes(),
   // Always loaded so Show empty folders is an instant client-side filter.
   enabled: true,
-  staleTime: 30_000,
+  staleTime: 60_000,
 })
 
 const serverFolderPaths = computed<Set<string>>(() => {
@@ -695,8 +696,7 @@ async function submitFolderInline(): Promise<void> {
       showEmptyFolders.value = true
       writeStorage(SHOW_EMPTY_STORAGE_KEY, 'true')
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] }),
-        queryClient.invalidateQueries({ queryKey: ['loras', 'unified-folder-tree'] }),
+        queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
       ])
       expandAncestors(newRel)
       closeFolderInline(false)
@@ -726,7 +726,7 @@ async function submitFolderInline(): Promise<void> {
       // Refresh folder tree BEFORE updating the route so FolderRail's existence
       // validation sees the new path and never resets it to root.
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] }),
+        queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ['loras'] }),
         queryClient.invalidateQueries({ queryKey: ['stats'] }),
       ])
@@ -796,7 +796,10 @@ async function runFolderScan(rel: string): Promise<void> {
   try {
     await scanLoras({ fullRebuild: false, folder: rel || null })
     tasks.patch('ws-scan', { status: 'completed', progress: 100, canCancel: false })
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+      queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
+    ])
     toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
   } catch (error) {
     const msg = (error as Error)?.message || 'Could not scan folder'
@@ -1155,6 +1158,7 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['loras'] }),
         queryClient.invalidateQueries({ queryKey: ['stats'] }),
+        queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
       ])
     }
 
@@ -1192,6 +1196,7 @@ const rescanMutation = useMutation({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['loras'] }),
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
+      queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
     ])
     toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
   },

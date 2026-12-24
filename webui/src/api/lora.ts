@@ -124,14 +124,14 @@ export async function fetchLoras(
 
 export async function fetchFolderIndex(
   client: HttpClient = defaultHttp,
-  options?: { useActiveFilters?: boolean },
+  options?: { useActiveFilters?: boolean; includeItems?: boolean },
 ): Promise<FolderIndexResponse> {
-  if (options?.useActiveFilters) {
-    return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex, {
-      query: new URLSearchParams({ use_active_filters: 'true' }),
-    })
-  }
-  return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex)
+  const query = new URLSearchParams()
+  if (options?.useActiveFilters) query.set('use_active_filters', 'true')
+  // Sidebar/breadcrumb only consume folder counts and names; skip heavy per-model items.
+  if (!options?.includeItems) query.set('include_items', 'false')
+  if (query.size === 0) return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex)
+  return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex, { query })
 }
 
 export async function fetchLoraDetails(

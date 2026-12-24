@@ -326,3 +326,55 @@ async def test_get_lora_block_weight_schema(monkeypatch, routes):
     assert payload["success"] is True
     assert payload["schema"]["kind"] == "flux"
     assert [block["id"] for block in payload["schema"]["blocks"]] == ["D00", "S01"]
+
+
+def test_build_lora_folder_index_without_items_keeps_counts_and_omits_items():
+    root = _build_lora_folder_index(
+        [
+            {"file_name": "root.safetensors", "folder": "", "model_name": "Root"},
+            {"file_name": "one.safetensors", "folder": "a/b", "model_name": "One"},
+            {"file_name": "excluded.safetensors", "folder": "a", "exclude": True},
+        ],
+        include_items=False,
+    )
+    assert root["count"] == 2
+    assert root["folders"]["a"]["count"] == 1
+    assert root["folders"]["a"]["folders"]["b"]["count"] == 1
+    assert "items" not in root
+    assert "items" not in root["folders"]["a"]
+    assert "items" not in root["folders"]["a"]["folders"]["b"]
+
+
+async def test_light_folder_index_caches_by_scanner_cache_version(routes):
+    routes.service.cache_version = 1
+    routes.service.cache_models = [
+        {"file_name": "a.safetensors", "folder": "Style", "model_name": "A"},
+    ]
+    first = await routes.get_lora_folder_index(DummyRequest(query={"include_items": "false"}))
+    assert first.content_type == "application/json"
+    first_payload = json.loads(first.text)
+    assert first_payload["root"]["folders"]["Style"]["count"] == 1
+    assert "items" not in first_payload["root"]["folders"]["Style"]
+
+    # Same cache_version returns cached payload even if underlying list changed.
+    routes.service.cache_models = [
+        {"file_name": "b.safetensors", "folder": "Other", "model_name": "B"},
+    ]
+    second = await routes.get_lora_folder_index(DummyRequest(query={"include_items": "false"}))
+    assert second.text == first.text
+
+    # Version bump recomputes.
+    routes.service.cache_version = 2
+    third = await routes.get_lora_folder_index(DummyRequest(query={"include_items": "false"}))
+    third_payload = json.loads(third.text)
+    assert third_payload["root"]["folders"]["Other"]["count"] == 1
+    assert "Style" not in third_payload["root"]["folders"]
+
+
+async def test_default_folder_index_still_includes_items_for_canvas(routes):
+    routes.service.cache_models = [
+        {"file_name": "a.safetensors", "folder": "Style", "model_name": "A"},
+    ]
+    response = await routes.get_lora_folder_index(DummyRequest())
+    payload = json.loads(response.text)
+    assert payload["root"]["folders"]["Style"]["items"][0]["relative_path"] == "Style/a.safetensors"

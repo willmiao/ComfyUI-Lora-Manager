@@ -56,6 +56,7 @@ import {
   setPreviewFromUrl,
   undoDeleteBatch,
 } from '@/api/lora'
+import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import type {
   AppSettings,
   ExampleImageFile,
@@ -1745,6 +1746,7 @@ function onRichVersionsBatchDownload(versionIds: number[]): void {
 async function onRichVersionDeleted(filePath: string, replacementFilePath?: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['loras'] }),
+    queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
   ])
   if (filePath && (filePath === targetFilePath.value || filePath === props.filePath)) {
     if (replacementFilePath && replacementFilePath !== filePath) {
@@ -2651,6 +2653,7 @@ async function confirmModelDelete(): Promise<void> {
       detail.value?.title || detail.value?.fileName || path.split(/[\\/]/).pop() || ''
     modelDelete.open = false
     void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     emit('close')
     if (batchIds.length) {
       toast.info(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`), {
@@ -2660,6 +2663,7 @@ async function confirmModelDelete(): Promise<void> {
           try {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
             await queryClient.invalidateQueries({ queryKey: ['loras'] })
+            await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
             toast.success(t('toast.undo.restored', {}, 'Item restored'))
           } catch (error) {
             const message = (error as Error)?.message || ''
