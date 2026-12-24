@@ -153,7 +153,6 @@
       "viewOnSource": "View on {source}",
       "sendToWorkflow": "Send to ComfyUI (Click: Append, Shift+Click: Replace)",
       "copyLoRASyntax": "Copy LoRA Syntax",
-      "moreActions": "More actions",
       "checkpointNameCopied": "Checkpoint name copied",
       "toggleBlur": "Toggle blur",
       "show": "Show",

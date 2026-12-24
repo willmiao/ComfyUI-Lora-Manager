@@ -145,7 +145,7 @@
     "modelCard": {
         "actions": {
             "addToFavorites": "加入收藏",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "更多操作",
             "removeFromFavorites": "移除收藏",
             "viewOnCivitai": "在 CivitAI 查看",
             "notAvailableFromCivitai": "CivitAI 不提供",
@@ -153,7 +153,6 @@
             "viewOnSource": "在 {source} 查看",
             "sendToWorkflow": "傳送到 ComfyUI（點擊：附加，Shift+點擊：取代）",
             "copyLoRASyntax": "複製 LoRA 語法",
-            "moreActions": "更多操作",
             "checkpointNameCopied": "Checkpoint 名稱已複製",
             "toggleBlur": "切換模糊",
             "show": "顯示",

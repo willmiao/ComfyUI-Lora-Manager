@@ -145,7 +145,7 @@
     "modelCard": {
         "actions": {
             "addToFavorites": "Añadir a favoritos",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "Más acciones",
             "removeFromFavorites": "Eliminar de favoritos",
             "viewOnCivitai": "Ver en CivitAI",
             "notAvailableFromCivitai": "No disponible en CivitAI",
@@ -153,7 +153,6 @@
             "viewOnSource": "Ver en {source}",
             "sendToWorkflow": "Enviar a ComfyUI (Clic: Añadir, Shift+Clic: Reemplazar)",
             "copyLoRASyntax": "Copiar sintaxis de LoRA",
-            "moreActions": "Más acciones",
             "checkpointNameCopied": "Nombre del checkpoint copiado",
             "toggleBlur": "Alternar difuminado",
             "show": "Mostrar",

@@ -145,7 +145,7 @@
     "modelCard": {
         "actions": {
             "addToFavorites": "즐겨찾기에 추가",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "추가 작업",
             "removeFromFavorites": "즐겨찾기에서 제거",
             "viewOnCivitai": "CivitAI에서 보기",
             "notAvailableFromCivitai": "CivitAI에서 사용할 수 없음",
@@ -153,7 +153,6 @@
             "viewOnSource": "{source}에서 보기",
             "sendToWorkflow": "ComfyUI로 전송 (클릭: 추가, Shift+클릭: 교체)",
             "copyLoRASyntax": "LoRA 문법 복사",
-            "moreActions": "추가 작업",
             "checkpointNameCopied": "Checkpoint 이름 복사됨",
             "toggleBlur": "블러 토글",
             "show": "보기",

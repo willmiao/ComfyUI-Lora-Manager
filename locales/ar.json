@@ -153,7 +153,6 @@
             "viewOnSource": "عرض على {source}",
             "sendToWorkflow": "إرسال إلى ComfyUI (نقرة: إلحاق، Shift + نقرة: استبدال)",
             "copyLoRASyntax": "نسخ صيغة LoRA",
-            "moreActions": "[TODO: Translate] More actions",
             "checkpointNameCopied": "تم نسخ اسم Checkpoint",
             "toggleBlur": "تبديل التمويه",
             "show": "إظهار",
