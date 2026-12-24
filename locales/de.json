@@ -3935,7 +3935,6 @@
             "loadErrorTitle": "[TODO: Translate] Could not load model details",
             "loadWarning": "[TODO: Translate] Could not refresh details. Showing the saved information.",
             "loading": "[TODO: Translate] Loading model details",
-            "localPreview": "[TODO: Translate] Local preview",
             "moreActions": "[TODO: Translate] More actions",
             "moreExampleActions": "[TODO: Translate] More example actions",
             "negativePrompt": "[TODO: Translate] NEGATIVE",
@@ -3968,7 +3967,6 @@
             "paramSteps": "[TODO: Translate] STEPS",
             "pathCopied": "[TODO: Translate] File path copied to clipboard.",
             "previewBadge": "[TODO: Translate] PREVIEW",
-            "previewUses": "[TODO: Translate] Preview uses Example {index}",
             "previousExample": "[TODO: Translate] Previous example",
             "previousModel": "[TODO: Translate] Previous model",
             "promptCopied": "[TODO: Translate] Prompt copied to clipboard.",
@@ -4187,9 +4185,7 @@
             "genParamsSent": "[TODO: Translate] Generation parameters sent to workflow",
             "genParamsPartial": "[TODO: Translate] Partially updated ({sent} ok, {failed} failed)",
             "genParamsSendFailed": "[TODO: Translate] Failed to update generation parameters",
-            "workflowPartialSend": "[TODO: Translate] Partially sent ({sent} ok, {failed} failed)",
-            "dropToSetPreview": "[TODO: Translate] Drop image to set as cover",
-            "previewDropInvalid": "[TODO: Translate] Please drop an image file (PNG, JPEG, WebP or GIF)."
+            "workflowPartialSend": "[TODO: Translate] Partially sent ({sent} ok, {failed} failed)"
         },
         "common": {
             "cancel": "[TODO: Translate] Cancel",

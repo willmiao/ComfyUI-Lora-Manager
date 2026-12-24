@@ -133,6 +133,16 @@ function qExists(testId: string): boolean {
   return Boolean(document.body.querySelector(`[data-testid="${testId}"]`))
 }
 
+async function previewSourceTileKey(): Promise<string | null> {
+  const opened = Boolean(document.body.querySelector('[data-testid="detail-examples"]'))
+  const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="detail-gallery-open"]')
+  if (!opened && btn) { btn.click(); await nextTick() }
+  const badge = document.body.querySelector('[data-testid="detail-example-preview-badge"]')
+  const key = badge?.closest('[data-example-key]')?.getAttribute('data-example-key') ?? null
+  if (!opened && btn) { btn.click(); await nextTick() }
+  return key
+}
+
 function textOf(element: Element): string {
   return (element.textContent || '').replace(/\s+/g, ' ').trim()
 }
@@ -312,7 +322,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     await click(qa('detail-showcase-thumb')[1])
 
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
-    expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 01 · CIVITAI')
+    expect(textOf(q('detail-example-meta'))).toContain('EXAMPLE 01')
     expect(qExists('detail-the-look')).toBe(false)
     expect(qExists('detail-example-meta')).toBe(true)
 
@@ -372,7 +382,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(clipboard.copyText).toHaveBeenLastCalledWith('blurry, low detail')
 
     expect(qExists('detail-preview-context-source')).toBe(false)
-    expect(textOf(q('detail-preview-source'))).toContain('Preview uses Example 01')
+    expect(await previewSourceTileKey()).toBe('civitai:0')
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
   })
 
@@ -415,7 +425,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
 
     expect(api.fetchExampleImageFiles).toHaveBeenCalledWith(HASH, undefined, expect.any(Object))
     expect(textOf(q('detail-examples-count'))).toBe('4 EXAMPLES · 1 CUSTOM')
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
+    expect(await previewSourceTileKey()).toBe('civitai:0')
     // Preview role + 3 non-source examples (source civitai:0 deduplicated).
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
     expect(qa('detail-showcase-thumb')[0].getAttribute('data-preview')).toBe('true')
@@ -464,7 +474,8 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     await click(customTile as HTMLElement)
 
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('custom:abc')
-    expect(textOf(q('detail-stage-badge'))).toBe('EXAMPLE 04 · CUSTOM')
+    expect(textOf(q('detail-example-meta'))).toContain('EXAMPLE 04')
+    expect(textOf(q('detail-example-meta'))).toContain('CUSTOM')
     expect(qa('detail-example-param').map((param) => textOf(param))).toEqual([
       'STEPS 20',
       'SAMPLER Euler',
@@ -519,7 +530,7 @@ describe('ModelDetailSheet — set as preview', () => {
     const currentButton = q<HTMLButtonElement>('detail-set-preview')
     expect(currentButton.disabled).toBe(true)
     expect(textOf(currentButton)).toBe('Current preview')
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(await previewSourceTileKey()).toBe('civitai:1')
     // Example 02 is now the Preview source and is represented by the Preview tile.
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
@@ -529,13 +540,13 @@ describe('ModelDetailSheet — set as preview', () => {
       '/loras_static/images/updated.jpg',
     )
 
-    // Clicking the Preview filmstrip thumb opens the Preview role; clicking the
-    // "Preview uses Example 02" caption navigates to the source example itself.
+    // Caption jump link is removed; Preview thumb opens Preview role, filmstrip switches examples.
+    expect(qExists('detail-preview-source')).toBe(false)
     await click(qa('detail-showcase-thumb')[0])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated.jpg')
-    await click(q('detail-preview-source'))
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
+    await click(qa('detail-showcase-thumb').find((el) => el.getAttribute('data-example-key') === 'civitai:0')!)
+    expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
 
     // PREVIEW badge follows Example 02 in the grid while Example 01 stays first.
     expect(qa('detail-example-preview-badge')).toHaveLength(1)
@@ -564,7 +575,7 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(api.setPreviewFromUrl).not.toHaveBeenCalled()
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
     expect(textOf(q('detail-set-preview'))).toBe('Current preview')
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 03')
+    expect(await previewSourceTileKey()).toBe('civitai:2')
     await click(qa('detail-showcase-thumb')[0])
     expect(q('detail-hero-image').getAttribute('src')).toBe('/loras_static/images/updated-local.png')
     expect(toastMessages(toast)).toContain('Preview updated successfully')
@@ -582,7 +593,7 @@ describe('ModelDetailSheet — set as preview', () => {
     await click(exampleTile('civitai:1'))
     await click(q('detail-set-preview'))
     await settle()
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(await previewSourceTileKey()).toBe('civitai:1')
 
     // Simulate a reload: backend returns the updated preview and persisted source.
     first.wrapper.unmount()
@@ -603,7 +614,7 @@ describe('ModelDetailSheet — set as preview', () => {
     mountSheet()
     await settle()
 
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(await previewSourceTileKey()).toBe('civitai:1')
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
       'civitai:0',
@@ -617,7 +628,7 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(qa('detail-example-source-badge')).toHaveLength(2)
   })
 
-  it('treats explicit upload/external sources as Local preview and ignores legacy localStorage hints', async () => {
+  it('treats explicit upload/external sources as independent cover (no source badge) and ignores legacy localStorage hints', async () => {
     localStorage.setItem(
       'lora_manager_preview_source_hints',
       JSON.stringify({ [HASH]: { key: 'civitai:1', previewUrl: PREVIEW } }),
@@ -636,7 +647,7 @@ describe('ModelDetailSheet — set as preview', () => {
         preview_source: { type: 'upload' },
       }),
     )
-    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
+    expect(await previewSourceTileKey()).toBeNull()
     expect(qa('detail-showcase-thumb').map((thumb) => thumb.getAttribute('data-example-key'))).toEqual([
       'preview',
       'civitai:0',
@@ -666,7 +677,7 @@ describe('ModelDetailSheet — set as preview', () => {
     )
     // Legacy model (no preview_source): preview matches the first safe example, not images[0];
     // that source example is deduplicated into the Preview filmstrip tile.
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 02')
+    expect(await previewSourceTileKey()).toBe('civitai:1')
     expect(qa('detail-showcase-thumb')).toHaveLength(2)
 
     // If the preview's NSFW level disagrees, treat it as an independent Local preview.
@@ -682,7 +693,7 @@ describe('ModelDetailSheet — set as preview', () => {
     })
     mountSheet({ settings })
     await settle()
-    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
+    expect(await previewSourceTileKey()).toBeNull()
   })
 
   it('disables the control while pending and reports a failed preview update', async () => {
@@ -713,7 +724,7 @@ describe('ModelDetailSheet — set as preview', () => {
     expect(retryButton.disabled).toBe(false)
     expect(textOf(retryButton)).toContain('Set as preview')
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 01')
+    expect(await previewSourceTileKey()).toBe('civitai:0')
     expect(toastMessages(toast).some((message) => message.includes('CivitAI download failed'))).toBe(true)
   })
 })
@@ -836,7 +847,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(toastMessages(toast)).toContain('Example deleted')
   })
 
-  it('keeps the local preview and shows Local preview when its custom source is deleted', async () => {
+  it('keeps the local preview independent (no source tile) when its custom source is deleted', async () => {
     api.fetchExampleImageFiles.mockResolvedValue(LOCAL_FILES)
     const first = await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), {
       settings: LOCAL_SETTINGS,
@@ -845,7 +856,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     await click(exampleTile('custom:abc'))
     await click(q('detail-set-preview'))
     await settle()
-    expect(textOf(q('detail-preview-source'))).toBe('Preview uses Example 04')
+    expect(await previewSourceTileKey()).toBe('custom:abc')
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('custom:abc')
 
     await click(moreButton('custom:abc'))
@@ -867,7 +878,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
 
     // The preview image itself remains; it simply no longer maps to an example,
     // so all remaining CivitAI examples return to the filmstrip.
-    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
+    expect(await previewSourceTileKey()).toBeNull()
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(qa('detail-example-tile')).toHaveLength(3)
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
@@ -890,7 +901,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     )
     mountSheet({ settings: LOCAL_SETTINGS })
     await settle()
-    expect(textOf(q('detail-preview-source'))).toBe('Local preview')
+    expect(await previewSourceTileKey()).toBeNull()
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
   })
 

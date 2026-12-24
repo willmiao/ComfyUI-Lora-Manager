@@ -187,46 +187,19 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     expect(document.body.querySelector('[data-testid="detail-sheet"]')).not.toBeNull()
   })
 
-  it('drops an image file onto Stage to upload an independent local cover preview', async () => {
-    api.replacePreview.mockResolvedValueOnce({
-      success: true,
-      preview_url: '/loras_static/images/dropped-cover.png',
-      preview_nsfw_level: 1,
-      preview_source: { type: 'upload' },
-    })
+  it('no longer uploads dropped files onto Stage (Stage cover-drop removed)', async () => {
     await mountSheet()
     const hero = q('detail-hero')
-    const dt = { types: ['Files'], dropEffect: 'copy', files: [new File(['img'], 'cover.png', { type: 'image/png' })] }
-    const fireDrag = (type: string) => {
-      const ev = new Event(type, { bubbles: true, cancelable: true })
-      Object.defineProperty(ev, 'dataTransfer', { value: dt })
-      hero.dispatchEvent(ev)
+    for (const file of [new File(['img'], 'cover.png', { type: 'image/png' }), new File(['txt'], 'notes.txt', { type: 'text/plain' })]) {
+      const dt = { types: ['Files'], dropEffect: 'copy', files: [file] }
+      for (const type of ['dragover', 'drop']) {
+        const ev = new Event(type, { bubbles: true, cancelable: true })
+        Object.defineProperty(ev, 'dataTransfer', { value: dt })
+        hero.dispatchEvent(ev)
+        await settle()
+        expect(document.body.querySelector('[data-testid="detail-stage-drop-overlay"]')).toBeNull()
+      }
     }
-    fireDrag('dragover')
-    await settle()
-    expect(document.body.querySelector('[data-testid="detail-stage-drop-overlay"]')).not.toBeNull()
-
-    fireDrag('drop')
-    await settle()
-    expect(api.replacePreview).toHaveBeenCalledTimes(1)
-    expect(api.replacePreview.mock.calls[0]?.[0]).toBe(FILE)
-    expect((api.replacePreview.mock.calls[0]?.[1] as File).name).toBe('cover.png')
-    expect(document.body.querySelector('[data-testid="detail-stage-drop-overlay"]')).toBeNull()
-    expect(q('detail-preview-source').textContent).toContain('Local preview')
-    expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
-  })
-
-  it('rejects non-image drop on Stage with a warning and does not upload', async () => {
-    await mountSheet()
-    const hero = q('detail-hero')
-    const dt = { types: ['Files'], dropEffect: 'copy', files: [new File(['txt'], 'notes.txt', { type: 'text/plain' })] }
-    const fireDrag = (type: string) => {
-      const ev = new Event(type, { bubbles: true, cancelable: true })
-      Object.defineProperty(ev, 'dataTransfer', { value: dt })
-      hero.dispatchEvent(ev)
-    }
-    fireDrag('drop')
-    await settle()
     expect(api.replacePreview).not.toHaveBeenCalled()
   })
 

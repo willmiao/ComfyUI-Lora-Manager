@@ -847,21 +847,7 @@ const examplesCountLabel = computed(() => {
   return parts.join(' · ')
 })
 
-const previewUsesLabel = computed(() => {
-  if (previewSourceExample.value) {
-    const ordinal = exampleOrdinal(previewSourceExample.value)
-    return t('webui.detail.previewUses', { index: ordinal }, `Preview uses Example ${ordinal}`)
-  }
-  if (detail.value?.previewUrl) return t('webui.detail.localPreview', {}, 'Local preview')
-  return ''
-})
 
-const stageBadgeLabel = computed(() => {
-  const example = activeExample.value
-  if (!example) return t('webui.detail.previewBadge', {}, 'PREVIEW')
-  const source = examplePlatformLabel(example).toUpperCase()
-  return `${t('webui.detail.exampleLabel', {}, 'EXAMPLE')} ${exampleOrdinal(example)} · ${source}`
-})
 
 const stageShowVideo = computed(() => {
   if (activeExample.value) return activeExample.value.isVideo && !stageMediaFailed.value
@@ -977,7 +963,7 @@ const lightboxItems = computed(() =>
         blurred: heroBlurActive.value,
         nsfwLabel: heroNsfwLabel.value,
         badgeLabel: t('webui.detail.previewBadge', {}, 'PREVIEW'),
-        caption: previewUsesLabel.value || heroAlt.value,
+        caption: heroAlt.value,
         originalHref: previewSrc.value || undefined,
       }
     }
@@ -2941,77 +2927,7 @@ async function onModelNodeExclude(comfyClass: string): Promise<void> {
 
 /* Lightbox Send image (image-capable workflow nodes; marked precedence). */
 const imageSendBusy = ref(false)
-const stageDragActive = ref(false)
-const previewUploadBusy = ref(false)
 
-function isExternalFileDrag(event: DragEvent): boolean {
-  return Array.from(event.dataTransfer?.types || []).includes('Files')
-}
-
-function onStageDragOverFiles(event: DragEvent): void {
-  if (!isExternalFileDrag(event)) return
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
-  stageDragActive.value = true
-}
-
-function onStageDragLeaveFiles(event: DragEvent): void {
-  const current = event.currentTarget as HTMLElement | null
-  const related = event.relatedTarget as Node | null
-  if (current && related && current.contains(related)) return
-  stageDragActive.value = false
-}
-
-async function onStageDropFile(event: DragEvent): Promise<void> {
-  if (!isExternalFileDrag(event)) return
-  stageDragActive.value = false
-  const file = event.dataTransfer?.files?.[0]
-  if (!file) return
-  if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.name)) {
-    toast.warning(t('webui.detail.previewDropInvalid', {}, 'Please drop an image file (PNG, JPEG, WebP or GIF).'))
-    return
-  }
-  await uploadLocalPreviewFile(file)
-}
-
-async function uploadLocalPreviewFile(file: File): Promise<void> {
-  if (previewUploadBusy.value) return
-  const modelPath = targetFilePath.value
-  if (!modelPath) return
-  previewUploadBusy.value = true
-  const rating = detail.value?.previewNsfwLevel ?? 1
-  try {
-    const result = await replacePreview(modelPath, file, rating, file.name || 'preview.png', undefined)
-    const previewUrl = result.preview_url || ''
-    const previewLevel = result.preview_nsfw_level ?? rating
-    const source: PreviewSource = result.preview_source || { type: 'upload' }
-    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', modelPath], (old) =>
-      old?.metadata
-        ? {
-            ...old,
-            metadata: {
-              ...old.metadata,
-              preview_url: previewUrl,
-              preview_nsfw_level: previewLevel,
-              preview_source: source,
-            },
-          }
-        : old,
-    )
-    // Uploaded local file is an independent cover (`type: 'upload'`), never an example copy.
-    previewSourceOverrideKey.value = null
-    previewFailed.value = false
-    stageMediaFailed.value = false
-    heroRevealed.value = false
-    selectedKey.value = 'preview'
-    toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
-    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
-  } catch (error) {
-    const message = (error as Error)?.message || String(error)
-    toast.error(t('webui.detail.setPreviewFailed', { message }, `Failed to set preview: ${message}`))
-  } finally {
-    previewUploadBusy.value = false
-  }
-}
 const imageSendSelector = reactive({
   open: false,
   x: 0,
@@ -3423,7 +3339,6 @@ async function onWorkflowTextParamExclude(comfyClass: string): Promise<void> {
 watch(
   () => props.filePath,
   () => {
-    stageDragActive.value = false
     imageSendSelector.open = false
     workflowTextParamSelector.open = false
     modelSendSelector.open = false
@@ -3830,22 +3745,7 @@ onBeforeUnmount(() => {
                 class="lm-detail-hero relative mt-4 h-[260px] min-h-0 shrink-0 overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-none lg:min-h-[200px] lg:flex-1"
                 data-testid="detail-hero"
                 :data-active-key="activeShowcaseKey"
-                @dragenter.prevent="onStageDragOverFiles"
-                @dragover.prevent="onStageDragOverFiles"
-                @dragleave.prevent="onStageDragLeaveFiles"
-                @drop.prevent="onStageDropFile"
               >
-                <div
-                  v-if="stageDragActive || previewUploadBusy"
-                  class="lm-stage-drop-overlay"
-                  :class="{ 'is-busy': previewUploadBusy }"
-                  data-testid="detail-stage-drop-overlay"
-                  aria-hidden="true"
-                >
-                  <LoaderCircle v-if="previewUploadBusy" :size="22" class="animate-spin text-accent" />
-                  <Images v-else :size="24" class="text-accent" :stroke-width="1.8" />
-                  <span class="text-xs font-semibold text-ink">{{ previewUploadBusy ? t('webui.detail.settingPreview', {}, 'Setting…') : t('webui.detail.dropToSetPreview', {}, 'Drop image to set as cover') }}</span>
-                </div>
                 <div v-if="stageBackdropSrc" class="lm-stage-backdrop" aria-hidden="true">
                   <img :src="stageBackdropSrc" alt="" class="lm-stage-backdrop-img" loading="eager" draggable="false" />
                 </div>
@@ -3902,14 +3802,6 @@ onBeforeUnmount(() => {
                       <span>{{ t('webui.detail.stageLoading', {}, 'Loading media…') }}</span>
                     </div>
                   </div>
-                </div>
-
-                <div
-                  class="pointer-events-none absolute left-2.5 top-2.5 z-20 inline-flex h-[26px] max-w-[calc(100%-8.5rem)] items-center gap-1.5 rounded-[7px] border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 font-sans text-xs font-semibold leading-none text-[var(--lm-on-art)] backdrop-blur-md"
-                  data-testid="detail-stage-badge"
-                >
-                  <Eye v-if="!activeExample" :size="12" :stroke-width="1.8" class="shrink-0 text-accent" aria-hidden="true" />
-                  <span class="truncate">{{ stageBadgeLabel }}</span>
                 </div>
 
                 <div class="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5">
@@ -4125,19 +4017,6 @@ onBeforeUnmount(() => {
                   class="truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
                   data-testid="detail-examples-count"
                 >{{ examplesCountLabel }}</span>
-                <button
-                  v-if="previewSourceExample"
-                  type="button"
-                  class="ml-auto inline-flex min-w-0 shrink-0 items-center rounded font-sans text-xs text-subtle transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                  :title="t('webui.detail.selectExample', { index: exampleOrdinal(previewSourceExample) }, `View example ${exampleOrdinal(previewSourceExample)}`)"
-                  data-testid="detail-preview-source"
-                  @click="selectShowcaseKey(previewSourceExample.key)"
-                >{{ previewUsesLabel }}</button>
-                <span
-                  v-else-if="previewUsesLabel"
-                  class="ml-auto min-w-0 truncate font-sans text-xs text-faint"
-                  data-testid="detail-preview-source"
-                >{{ previewUsesLabel }}</span>
               </div>
 
               <!-- Context: bounded-height slot on desktop so the stage above never reflows -->
@@ -4150,7 +4029,7 @@ onBeforeUnmount(() => {
                 class="border-t border-line pt-2.5"
                 :data-testid="activeExample ? 'detail-example-meta' : 'detail-preview-meta'"
               >
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div v-if="activeExample" class="flex flex-wrap items-center justify-between gap-2">
                   <div v-if="activeExample" class="flex min-w-0 items-center gap-2">
                     <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">
                       {{ t('webui.detail.exampleLabel', {}, 'EXAMPLE') }} {{ exampleOrdinal(activeExample) }}
@@ -4163,16 +4042,6 @@ onBeforeUnmount(() => {
                           : 'border-line-strong bg-ground text-subtle'
                       "
                     >{{ examplePlatformLabel(activeExample).toUpperCase() }}</span>
-                  </div>
-                  <div v-else class="flex min-w-0 items-center gap-2">
-                    <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">
-                      {{ t('webui.detail.previewBadge', {}, 'PREVIEW') }}
-                    </span>
-                    <span
-                      v-if="previewSourceExample"
-                      class="inline-flex h-5 items-center rounded border border-line-strong bg-ground px-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-subtle"
-                    >{{ examplePlatformLabel(previewSourceExample).toUpperCase() }}</span>
-                    <span v-else class="text-xs text-subtle">{{ t('webui.detail.localPreview', {}, 'Local preview') }}</span>
                   </div>
 
                   <div v-if="activeExample" class="flex shrink-0 items-center gap-1.5">
@@ -6454,21 +6323,6 @@ video.lm-detail-media {
   border: 1.5px dashed var(--lm-accent);
   border-radius: 8px;
   background: var(--lm-accent-soft);
-  pointer-events: none;
-}
-.lm-stage-drop-overlay {
-  position: absolute;
-  inset: 8px;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 2px dashed var(--lm-accent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--lm-ground) 78%, transparent);
-  backdrop-filter: blur(2px);
   pointer-events: none;
 }
 .lm-trig-drag-ghost {

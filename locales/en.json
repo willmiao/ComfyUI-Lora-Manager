@@ -3935,7 +3935,6 @@
       "loadErrorTitle": "Could not load model details",
       "loadWarning": "Could not refresh details. Showing the saved information.",
       "loading": "Loading model details",
-      "localPreview": "Local preview",
       "moreActions": "More actions",
       "moreExampleActions": "More example actions",
       "negativePrompt": "NEGATIVE",
@@ -3968,7 +3967,6 @@
       "paramSteps": "STEPS",
       "pathCopied": "File path copied to clipboard.",
       "previewBadge": "PREVIEW",
-      "previewUses": "Preview uses Example {index}",
       "previousExample": "Previous example",
       "previousModel": "Previous model",
       "promptCopied": "Prompt copied to clipboard.",
@@ -4187,9 +4185,7 @@
       "genParamsSent": "Generation parameters sent to workflow",
       "genParamsPartial": "Partially updated ({sent} ok, {failed} failed)",
       "genParamsSendFailed": "Failed to update generation parameters",
-      "workflowPartialSend": "Partially sent ({sent} ok, {failed} failed)",
-      "dropToSetPreview": "Drop image to set as cover",
-      "previewDropInvalid": "Please drop an image file (PNG, JPEG, WebP or GIF)."
+      "workflowPartialSend": "Partially sent ({sent} ok, {failed} failed)"
     },
     "common": {
       "cancel": "Cancel",
