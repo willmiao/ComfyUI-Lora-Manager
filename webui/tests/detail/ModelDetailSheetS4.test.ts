@@ -134,32 +134,24 @@ afterEach(() => {
 })
 
 describe('ModelDetailSheet S4 native metadata, rename, link and image send', () => {
-  it('bridges pendingEditPath + section into Overview inline Notes editor and saves via saveModelMetadata', async () => {
+  it('edits Overview inline Notes directly and saves via saveModelMetadata without full modal', async () => {
     await mountSheet()
-    useUiStore().pendingEditSection = 'notes'
-    useUiStore().pendingEditPath = FILE
-    await settle()
+    await click(q('detail-notes-edit'))
     expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
-    expect(useUiStore().pendingEditPath).toBe('')
-    expect(useUiStore().pendingEditSection).toBe('')
-
     const notes = q<HTMLTextAreaElement>('detail-notes-input')
     notes.value = 'S4 inline note'
     notes.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
-
     await click(q<HTMLButtonElement>('detail-notes-save'))
     expect(api.saveModelMetadata).toHaveBeenCalledTimes(1)
     expect(api.saveModelMetadata.mock.calls[0]).toEqual([FILE, { notes: 'S4 inline note' }])
     expect(document.body.querySelector('[data-testid="detail-notes-input"]')).toBeNull()
   })
 
-  it('keeps inline editor open and shows persistent error when inline Save fails', async () => {
+  it('keeps inline Notes editor open with persistent error when save fails', async () => {
     api.saveModelMetadata.mockRejectedValueOnce(new Error('Disk full'))
     await mountSheet()
-    useUiStore().pendingEditSection = 'notes'
-    useUiStore().pendingEditPath = FILE
-    await settle()
+    await click(q('detail-notes-edit'))
     const notes = q<HTMLTextAreaElement>('detail-notes-input')
     notes.value = 'will fail'
     notes.dispatchEvent(new Event('input', { bubbles: true }))
@@ -169,32 +161,24 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     expect(document.body.querySelector('[data-testid="detail-notes-input"]')).not.toBeNull()
   })
 
-  it('bridges file section to inline rename and emits path-changed with new_file_path', async () => {
+  it('renames file stem via Overview inline rename and emits path-changed with new_file_path', async () => {
     const w = await mountSheet()
-    useUiStore().pendingEditSection = 'file'
-    useUiStore().pendingEditPath = FILE
-    await settle()
-    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
+    await click(q('detail-edit-file-name'))
     const input = q<HTMLInputElement>('detail-file-name-input')
     input.value = 'renamed_stem'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
     await click(q('detail-file-name-save'))
-
     expect(api.renameModelFile).toHaveBeenCalledWith(FILE, 'renamed_stem')
     expect(w.emitted('path-changed')).toEqual([['/m/renamed_stem.safetensors']])
     expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
   })
 
-  it('bridges triggers section to inline chips editor without stacking a second modal and Escape closes only editor', async () => {
+  it('opens Trigger inline chips editor without stacking a second modal and Escape closes only editor', async () => {
     await mountSheet()
-    useUiStore().pendingEditSection = 'triggers'
-    useUiStore().pendingEditPath = FILE
-    await settle()
+    await click(q('detail-edit-triggers'))
     expect(document.body.querySelector('[data-testid="detail-trigger-chip-input"]')).not.toBeNull()
-    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
     expect(document.querySelectorAll('[role="dialog"]').length).toBe(1)
-
     document.body.querySelector('[data-testid="detail-trigger-chip-input"]')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     )
@@ -249,45 +233,9 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
   it('shows a partial warning toast instead of success when some workflow image nodes fail', async () => {
     wf.sendImageToWorkflow.mockResolvedValueOnce({ success: true, partialFailure: true, succeededCount: 1, failedCount: 1 })
     const { useToastStore } = await import('@/stores/toasts')
-    const { pinia } = await mountSheetWithPinia()
+    await mountSheet()
     await click(q('detail-stage-send-image'))
-    const toasts = useToastStore(pinia)
+    const toasts = useToastStore()
     expect(toasts.items.some((item) => item.message.includes('Partially sent (1 ok, 1 failed)'))).toBe(true)
-  })
-})
-
-async function mountSheetWithPinia() {
-  const pinia = createPinia()
-  setActivePinia(pinia)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
-  clients.push(queryClient)
-  const wrapper = mount(ModelDetailSheet, {
-    props: { open: true, filePath: FILE, initialModel: makeListModel(), settings: makeSettings(), hasPrev: true, hasNext: true },
-    global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] },
-    attachTo: document.body,
-  })
-  wrappers.push(wrapper)
-  await settle()
-  return { wrapper, pinia }
-}
-
-describe('pendingEditPath auto-open bridge', () => {
-  it('opens default Overview inline editor automatically when ui.pendingEditPath matches and clears bridge state', async () => {
-    const pinia = createPinia()
-    setActivePinia(pinia)
-    useUiStore(pinia).pendingEditPath = FILE
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
-    clients.push(queryClient)
-    const w = mount(ModelDetailSheet, {
-      props: { open: true, filePath: FILE, initialModel: makeListModel(), settings: makeSettings() },
-      global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] },
-      attachTo: document.body,
-    })
-    wrappers.push(w)
-    await settle()
-    expect(useUiStore(pinia).pendingEditPath).toBe('')
-    expect(document.body.querySelector('[data-testid="detail-tags-editor"]')).not.toBeNull()
-    expect(document.body.querySelector('[data-testid="edit-metadata-modal"]')).toBeNull()
-    useUiStore(pinia).pendingEditPath = ''
   })
 })

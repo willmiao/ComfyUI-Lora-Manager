@@ -163,7 +163,8 @@ describe('AutoOrganizeDialog', () => {
 
     expect(qAll('auto-organize-move-row')).toHaveLength(2)
     expect(qAll('auto-organize-move-row')[0].textContent).toContain('Alpha')
-    expect(q('auto-organize-move-row').textContent).toContain('a.safetensors')
+    expect(q('auto-organize-move-row').textContent).toContain('a')
+    expect(q('auto-organize-move-row').textContent).not.toContain('.safetensors')
     expect(q('auto-organize-move-to').textContent).toContain('SDXL')
     expect(q('auto-organize-base-dir').textContent).toContain('/root/loras')
 
@@ -203,8 +204,8 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-scope').textContent).toContain('Preview only')
     const rows = qAll('auto-organize-move-row')
     expect(rows).toHaveLength(2)
-    expect(rows[0].textContent).toContain('v4.safetensors')
-    expect(rows[1].textContent).toContain('v5.safetensors')
+    expect(rows[0].textContent).toContain('v4')
+    expect(rows[1].textContent).not.toContain('.safetensors')
     expect(rows[0].textContent).toContain('Flux.2 Klein 9B/character')
     expect(rows[0].textContent).toContain('Pony/anime')
     expect(rows[0].textContent).not.toContain('/m/loras/Flux.2')
@@ -397,6 +398,11 @@ describe('AutoOrganizeDialog', () => {
     expect(warning.textContent).toContain('1')
     expect(qAll('auto-organize-conflict-row')).toHaveLength(1)
     expect(useToastStore(pinia).items.some((i) => i.kind === 'success')).toBe(false)
+    // Result state shows only apply results — no stale preview Moves tab or planned rows.
+    expect(maybeQ('auto-organize-tab-moves')).toBeNull()
+    expect(maybeQ('auto-organize-preview-list')).toBeNull()
+    expect(q('auto-organize-apply').textContent).toContain('Close')
+    expect(maybeQ('auto-organize-cancel')).toBeNull()
 
     q('auto-organize-preview').click()
     await settle()
@@ -460,5 +466,22 @@ describe('AutoOrganizeDialog', () => {
     expect(escape.defaultPrevented).toBe(true)
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(wrapper.emitted('applied')).toBeUndefined()
+  })
+})
+
+describe('AutoOrganizeDialog — directory diff emphasis and rule row', () => {
+  it('highlights only changed directory segments and removes the sample target arrow', async () => {
+    const wrapper = mountDialog()
+    await settle()
+    // backendPreview default first move changes folder segment; inspect segments with data-hl markers
+    const fromSegs = qAll('auto-organize-from-seg')
+    const toSegs = qAll('auto-organize-to-seg')
+    expect(fromSegs.length).toBeGreaterThan(0)
+    expect(toSegs.length).toBeGreaterThan(0)
+    const rule = q('auto-organize-rule').textContent || ''
+    expect(rule).toContain('Organizing with:')
+    expect(rule).not.toContain('→')
+    const toCell = q('auto-organize-move-to')
+    expect(toCell.getAttribute('title')).not.toContain('.safetensors')
   })
 })

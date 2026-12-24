@@ -123,12 +123,12 @@ describe('ModelCard — overlay title and fixed meta', () => {
 })
 
 describe('ModelCard — subtype badge and update chip', () => {
-  it('shows the subtype badge at top-left with the full name as tooltip', () => {
+  it('shows the subtype badge fixed at top-right with the full name as tooltip', () => {
     const { wrapper } = mountCard()
     const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(badge.text()).toBe('LORA')
     expect(badge.attributes('title')).toBe('LoRA')
-    expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(badge.element.closest('[data-slot="top-right"]')).not.toBeNull()
     expect(badge.classes()).toContain('bg-[var(--lm-glass)]')
   })
 
@@ -152,15 +152,13 @@ describe('ModelCard — subtype badge and update chip', () => {
     expect(hidden.find('[data-testid="card-update-chip"]').exists()).toBe(true)
   })
 
-  it('renders the UPDATE chip beside the badge at top-left in normal mode', () => {
+  it('renders UPDATE and subtype badge together at top-right in normal mode with no top-left slot', () => {
     const { wrapper } = mountCard({ update_available: true })
     const chip = wrapper.get('[data-testid="card-update-chip"]')
+    const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(chip.text().toUpperCase()).toBe('UPDATE')
-    expect(chip.attributes('title')).toBe('Update available')
-    expect(chip.classes()).toContain('uppercase')
-    expect(chip.element.closest('[data-slot="top-left"]')).not.toBeNull()
-    expect(wrapper.get('[data-testid="card-type-badge"]').element.closest('[data-slot="top-left"]')).not.toBeNull()
-    expect(wrapper.find('[data-slot="top-right"]').exists()).toBe(false)
+    expect(chip.element.closest('[data-slot="top-right"]')).toBe(badge.element.closest('[data-slot="top-right"]'))
+    expect(wrapper.find('[data-slot="top-left"]').exists()).toBe(false)
   })
 
   it('renders the UPDATE chip beside the badge at top-right in bulk mode', () => {
@@ -253,7 +251,7 @@ describe('ModelCard — activation and keyboard', () => {
 })
 
 describe('ModelCard — bulk mode', () => {
-  it('moves the badge to top-right, shows a checkbox top-left and no hover pill', () => {
+  it('keeps badge fixed at top-right, shows a checkbox top-left and no hover pill in bulk mode', () => {
     const { wrapper } = mountCard({}, makeSettings(), { bulkMode: true })
     expect(wrapper.find('[data-testid="card-type-badge"]').element.closest('[data-slot="top-right"]')).not.toBeNull()
     const checkbox = wrapper.get('[data-testid="card-checkbox"]')
@@ -300,38 +298,26 @@ describe('ModelCard — bulk mode', () => {
     expect(wrapper.emitted('activate')).toEqual([[model, { shiftKey: true }]])
   })
 
-  it('hides the meta favorite star in bulk mode even for favorites', () => {
+  it('has a single favorite control even in bulk mode or for favorited cards', () => {
     const { wrapper } = mountCard({ favorite: true }, makeSettings(), { bulkMode: true })
     expect(wrapper.find('[data-testid="card-meta-favorite"]').exists()).toBe(false)
   })
 })
 
 describe('ModelCard — favorite, source, copy actions', () => {
-  it('renders the meta favorite star only when favorite && !bulkMode && showFavorite', () => {
-    const fav = mountCard({ favorite: true }).wrapper
-    const star = fav.get('[data-testid="card-meta-favorite"]')
+  it('has no second favorite star in the meta row and toggles favorite only from the hover pill', async () => {
+    const fav = mountCard({ favorite: true })
+    expect(fav.wrapper.find('[data-testid="card-meta-favorite"]').exists()).toBe(false)
+    const star = fav.wrapper.get('[data-testid="card-favorite"]')
     expect(star.attributes('aria-label')).toBe('Remove from favorites')
-    expect(star.attributes('title')).toBe('Remove from favorites')
     expect(star.attributes('aria-pressed')).toBe('true')
     expect(star.find('svg').attributes('fill')).toBe('currentColor')
+    expect(mountCard({ favorite: false }).wrapper.find('[data-testid="card-favorite"]').attributes('aria-pressed')).toBe('false')
 
-    expect(mountCard({ favorite: false }).wrapper.find('[data-testid="card-meta-favorite"]').exists()).toBe(false)
-    expect(
-      mountCard({ favorite: true }, makeSettings(), { showFavorite: false }).wrapper.find('[data-testid="card-meta-favorite"]').exists(),
-    ).toBe(false)
-  })
-
-  it('emits toggle-favorite from the hover pill and the meta star without activating', async () => {
     const { wrapper, model } = mountCard({ favorite: true })
     const parentClick = spyOnMountParent(wrapper)
-
     await wrapper.get('[data-testid="card-favorite"]').trigger('click')
     expect(wrapper.emitted('toggle-favorite')).toEqual([[model]])
-    expect(wrapper.emitted('activate')).toBeUndefined()
-    expect(parentClick).not.toHaveBeenCalled()
-
-    await wrapper.get('[data-testid="card-meta-favorite"]').trigger('click')
-    expect(wrapper.emitted('toggle-favorite')).toEqual([[model], [model]])
     expect(wrapper.emitted('activate')).toBeUndefined()
     expect(parentClick).not.toHaveBeenCalled()
   })
@@ -359,14 +345,10 @@ describe('ModelCard — favorite, source, copy actions', () => {
   it('disables favorite controls while favoritePending and ignores clicks', async () => {
     const { wrapper } = mountCard({ favorite: true }, makeSettings(), { favoritePending: true })
     const pillFav = wrapper.get('[data-testid="card-favorite"]')
-    const metaFav = wrapper.get('[data-testid="card-meta-favorite"]')
     expect(pillFav.attributes('disabled')).toBeDefined()
-    expect(metaFav.attributes('disabled')).toBeDefined()
     expect(pillFav.attributes('aria-busy')).toBe('true')
-    expect(metaFav.attributes('aria-busy')).toBe('true')
 
     await pillFav.trigger('click')
-    await metaFav.trigger('click')
     expect(wrapper.emitted('toggle-favorite')).toBeUndefined()
     expect(wrapper.emitted('activate')).toBeUndefined()
   })

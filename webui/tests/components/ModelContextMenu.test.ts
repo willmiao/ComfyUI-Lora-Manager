@@ -103,18 +103,17 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(send.textContent).toContain('Standalone')
   })
 
-  it('emits edit-metadata and check-updates action ids from group 2 leaves', async () => {
+  it('emits check-updates and edit-precision action ids from group 2 leaves without full metadata edit', async () => {
     const w = mountMenu()
-    const edit = byTestId<HTMLButtonElement>('card-menu-edit-metadata')!
+    expect(byTestId('card-menu-edit-metadata')).toBeNull()
+    const precision = byTestId<HTMLButtonElement>('card-menu-edit-precision')!
     const check = byTestId<HTMLButtonElement>('card-menu-check-updates')!
-    expect(edit).not.toBeNull()
+    expect(precision).not.toBeNull()
     expect(check).not.toBeNull()
-    expect(edit.textContent).toContain('Edit metadata')
-    expect(check.textContent).toContain('Check Updates')
-    edit.click()
     check.click()
+    precision.click()
     await w.vm.$nextTick()
-    expect(w.emitted('select')).toEqual([['edit-metadata'], ['check-updates']])
+    expect(w.emitted('select')).toEqual([['check-updates'], ['edit-precision']])
   })
 
   it('closes on backdrop click and Escape', async () => {

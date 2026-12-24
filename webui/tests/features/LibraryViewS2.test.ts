@@ -254,6 +254,43 @@ describe('LibraryView S2 bulk & lifecycle integration', () => {
     expect(api.undoDeleteBatch).toHaveBeenCalledWith('b1')
   })
 
+  it('partial bulk delete reports real deleted count and keeps only failed items selected', async () => {
+    api.bulkDeleteModelsByPath.mockResolvedValueOnce({
+      success: true,
+      total_deleted: 1,
+      total_attempted: 2,
+      batch_id: 'b1',
+      undo_expires_in_ms: 18000,
+      results: [
+        { file_path: '/m/alpha.safetensors', success: true },
+        { file_path: '/m/beta.safetensors', success: false, error: 'file locked' },
+      ],
+    })
+    await mountLibrary()
+    enterBulkViaKey()
+    await selectCard(0)
+    await selectCard(1)
+    q('bulk-actions-trigger').click()
+    await settle(5)
+    q('bulk-menu-bulk-delete').click()
+    await settle(5)
+    q('model-confirm-accept').click()
+    await settle(30)
+
+    const selection = useSelectionStore()
+    expect(selection.count).toBe(1)
+    expect(selection.selected).toContain('/m/beta.safetensors')
+    expect(selection.selected).not.toContain('/m/alpha.safetensors')
+    expect(selection.bulkMode).toBe(true)
+
+    const toast = useToastStore()
+    const partial = toast.items.find((item) => item.message.includes('Deleted 1 of 2 items'))
+    expect(partial).toBeTruthy()
+    expect(partial!.kind).toBe('warning')
+    expect(partial!.fixedDeadline).toBe(true)
+    expect(partial!.duration).toBe(18000)
+  })
+
   it('opens single Delete and Exclude confirms from card context menu', async () => {
     await mountLibrary()
     const card = document.body.querySelector('[data-testid="model-card"]')!

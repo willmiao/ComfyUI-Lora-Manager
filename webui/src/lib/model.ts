@@ -121,11 +121,24 @@ export function stripRedundantVersionPrefix(base: string, version: string): stri
   return version.slice(endOffset).replace(/^[\s\-_.:]+/, '').trim()
 }
 
+/** Drop trailing `[Base]` tag in version when it duplicates the Base track label (`v1.0 [Illustrious]`). */
+export function stripRedundantBaseBracketSuffix(base: string, version: string): string {
+  const match = /\s*\[([^\]]+)\]\s*$/.exec(version || '')
+  if (!match) return version
+  const norm = (text: string): string =>
+    text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, '')
+  const inner = norm(match[1] || '')
+  const b = norm(base || '')
+  if (!inner || !b || inner !== b) return version
+  return version.slice(0, match.index).trim()
+}
+
 /** Structured 3-part meta for fixed-track layout so Base, Version and Size never truncate as one blob. */
 export function getModelMetaParts(model: LoraModel, settings?: AppSettings): ModelMetaParts {
   const base = (model.base_model || 'Unknown').trim().toUpperCase() || 'UNKNOWN'
   const versionFull = settings?.show_version_on_card !== false ? (getVersionName(model) || '').trim() : ''
-  const version = versionFull ? stripRedundantVersionPrefix(base, versionFull) : ''
+  const strippedPrefix = versionFull ? stripRedundantVersionPrefix(base, versionFull) : ''
+  const version = strippedPrefix ? stripRedundantBaseBracketSuffix(base, strippedPrefix) : ''
   const rawSize = formatFileSize(model.file_size)
   const size = rawSize && rawSize !== '—' ? rawSize : ''
   const fullText = [base, ...(versionFull ? [versionFull] : []), ...(size ? [size] : [])].join(' · ')

@@ -5,7 +5,7 @@ import {
   usageDraftFromTips,
   validateTriggerWords,
 } from '@/features/detail/inlineEdit'
-import { MAX_TRIGGER_PHRASES } from '@/features/detail/editMetadata'
+import { MAX_TRIGGER_PHRASES, stripModelExtension, USAGE_RANGE_RE, validateFileStem } from '@/features/detail/inlineEdit'
 
 describe('Overview inline editing helpers', () => {
   it('compacts long model paths from the models segment and leaves short paths alone', () => {
@@ -82,5 +82,22 @@ describe('Overview inline editing helpers', () => {
         rangeOrder: () => 'min exceeds max',
       }).error,
     ).toBe('min exceeds max')
+  })
+})
+
+describe('shared field validators folded from removed modal helper module', () => {
+  it('validates usage ranges with tilde, dashes and decimals', () => {
+    expect(USAGE_RANGE_RE.test('0.6-1.0')).toBe(true)
+    expect(USAGE_RANGE_RE.test('0.6 ~ 1.0')).toBe(true)
+    expect(USAGE_RANGE_RE.test('.5—1.2')).toBe(true)
+    expect(USAGE_RANGE_RE.test('abc')).toBe(false)
+  })
+
+  it('strips model extensions and validates file stems', () => {
+    expect(stripModelExtension('foo.safetensors')).toBe('foo')
+    expect(stripModelExtension('foo.ckpt')).toBe('foo')
+    expect(validateFileStem('good-name_1')).toBe('')
+    expect(validateFileStem('')).toBeTruthy()
+    expect(validateFileStem('../bad')).toBeTruthy()
   })
 })

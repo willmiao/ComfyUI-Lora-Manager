@@ -709,146 +709,119 @@ onBeforeUnmount(stopCycle)
         data-testid="card-selected-ring"
       />
 
-      <!-- Bulk controls: checkbox top-left, badge/update top-right -->
-      <template v-if="bulkMode">
+      <!-- Unified badges: UPDATE + subtype always fixed top-right (only checkbox appears top-left in bulk) -->
+      <button
+        v-if="bulkMode"
+        type="button"
+        role="checkbox"
+        :aria-checked="selected ? 'true' : 'false'"
+        :aria-label="checkboxLabel"
+        :title="checkboxLabel"
+        class="lm-card-checkbox absolute left-[9px] top-[9px] z-40 grid place-items-center rounded-full transition-colors"
+        :class="
+          selected
+            ? 'bg-[var(--lm-accent)] text-[var(--lm-accent-ink)] shadow-[0_3px_10px_rgba(0,0,0,0.35)]'
+            : 'border-[1.5px] border-white/70 bg-[rgba(7,10,14,0.42)] text-transparent backdrop-blur-[6px]'
+        "
+        data-testid="card-checkbox"
+        data-slot="top-left"
+        @click="onCheckboxClick"
+      >
+        <Check v-if="selected" :size="14" :stroke-width="2.6" aria-hidden="true" />
+      </button>
+
+      <div
+        v-if="showSubtype || model.update_available"
+        class="lm-card-top-badges absolute right-[9px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
+        data-slot="top-right"
+      >
+        <span
+          v-if="model.update_available"
+          class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+          :title="updateTitle"
+          :aria-label="updateTitle"
+          data-testid="card-update-chip"
+        >{{ updateLabel }}</span>
+        <span
+          v-if="showSubtype"
+          class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
+          :class="
+            isDiffusion
+              ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
+              : 'border-[var(--lm-glass-border)] bg-[var(--lm-glass)] font-medium text-[var(--lm-on-art)]'
+          "
+          :title="subtype.full"
+          data-testid="card-type-badge"
+        >{{ subtype.badge }}</span>
+      </div>
+
+      <!-- Hover action capsule takes over top-right while pointer hovers cover or pill -->
+      <div
+        v-if="!bulkMode"
+        class="lm-card-hover-pill absolute right-[8px] top-[8px] z-40 flex items-center gap-px rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] p-[3px] backdrop-blur-[10px]"
+        data-testid="card-hover-pill"
+        @click.stop
+      >
+        <button
+          v-if="showFavorite"
+          type="button"
+          class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+          :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
+          :aria-label="favoriteLabel"
+          :title="favoriteLabel"
+          :aria-pressed="isFavorite ? 'true' : 'false'"
+          :aria-busy="favoritePending ? 'true' : undefined"
+          :disabled="favoritePending"
+          data-testid="card-favorite"
+          @click="onFavoriteClick"
+        >
+          <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+        </button>
         <button
           type="button"
-          role="checkbox"
-          :aria-checked="selected ? 'true' : 'false'"
-          :aria-label="checkboxLabel"
-          :title="checkboxLabel"
-          class="lm-card-checkbox absolute left-[9px] top-[9px] z-40 grid place-items-center rounded-full transition-colors"
-          :class="
-            selected
-              ? 'bg-[var(--lm-accent)] text-[var(--lm-accent-ink)] shadow-[0_3px_10px_rgba(0,0,0,0.35)]'
-              : 'border-[1.5px] border-white/70 bg-[rgba(7,10,14,0.42)] text-transparent backdrop-blur-[6px]'
-          "
-          data-testid="card-checkbox"
-          data-slot="top-left"
-          @click="onCheckboxClick"
+          class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+          :aria-label="sourceLabel"
+          :title="sourceLabel"
+          :aria-disabled="!sourceAvailable ? 'true' : undefined"
+          :disabled="!sourceAvailable"
+          data-testid="card-open-source"
+          @click="onOpenSource"
         >
-          <Check v-if="selected" :size="14" :stroke-width="2.6" aria-hidden="true" />
+          <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
         </button>
-
-        <div
-          v-if="showSubtype || model.update_available"
-          class="absolute right-[9px] top-[10px] z-40 flex items-center gap-1.5"
-          data-slot="top-right"
+        <button
+          type="button"
+          class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+          :aria-label="sendLabel"
+          :title="sendLabel"
+          :disabled="sendDisabled"
+          data-testid="card-send"
+          @click="onSendClick"
         >
-          <span
-            v-if="model.update_available"
-            class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
-            :title="updateTitle"
-            :aria-label="updateTitle"
-            data-testid="card-update-chip"
-          >{{ updateLabel }}</span>
-          <span
-            v-if="showSubtype"
-            class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
-            :class="
-              isDiffusion
-                ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
-                : 'border-[var(--lm-glass-border)] bg-[var(--lm-glass)] font-medium text-[var(--lm-on-art)]'
-            "
-            :title="subtype.full"
-            data-testid="card-type-badge"
-          >{{ subtype.badge }}</span>
-        </div>
-      </template>
-
-      <!-- Normal controls: badge/update top-left, hover action pill top-right -->
-      <template v-else>
-        <div
-          v-if="showSubtype || model.update_available"
-          class="absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5"
-          data-slot="top-left"
+          <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+          :aria-label="copyLabel"
+          :title="copyLabel"
+          data-testid="card-copy-syntax"
+          @click="onCopySyntax"
         >
-          <span
-            v-if="showSubtype"
-            class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
-            :class="
-              isDiffusion
-                ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
-                : 'border-[var(--lm-glass-border)] bg-[var(--lm-glass)] font-medium text-[var(--lm-on-art)]'
-            "
-            :title="subtype.full"
-            data-testid="card-type-badge"
-          >{{ subtype.badge }}</span>
-          <span
-            v-if="model.update_available"
-            class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
-            :title="updateTitle"
-            :aria-label="updateTitle"
-            data-testid="card-update-chip"
-          >{{ updateLabel }}</span>
-        </div>
-
-        <div
-          class="lm-card-hover-pill absolute right-[8px] top-[8px] z-40 flex items-center gap-px rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] p-[3px] backdrop-blur-[10px]"
-          data-testid="card-hover-pill"
-          @click.stop
+          <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
+        </button>
+        <button
+          v-if="nsfwBlurred && !blurActive"
+          type="button"
+          class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
+          :aria-label="reblurLabel"
+          :title="reblurLabel"
+          data-testid="card-nsfw-reblur"
+          @click="reblurNsfw"
         >
-          <button
-            v-if="showFavorite"
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-            :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
-            :aria-label="favoriteLabel"
-            :title="favoriteLabel"
-            :aria-pressed="isFavorite ? 'true' : 'false'"
-            :aria-busy="favoritePending ? 'true' : undefined"
-            :disabled="favoritePending"
-            data-testid="card-favorite"
-            @click="onFavoriteClick"
-          >
-            <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-            :aria-label="sourceLabel"
-            :title="sourceLabel"
-            :aria-disabled="!sourceAvailable ? 'true' : undefined"
-            :disabled="!sourceAvailable"
-            data-testid="card-open-source"
-            @click="onOpenSource"
-          >
-            <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-            :aria-label="sendLabel"
-            :title="sendLabel"
-            :disabled="sendDisabled"
-            data-testid="card-send"
-            @click="onSendClick"
-          >
-            <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-            :aria-label="copyLabel"
-            :title="copyLabel"
-            data-testid="card-copy-syntax"
-            @click="onCopySyntax"
-          >
-            <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-          <button
-            v-if="nsfwBlurred && !blurActive"
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
-            :aria-label="reblurLabel"
-            :title="reblurLabel"
-            data-testid="card-nsfw-reblur"
-            @click="reblurNsfw"
-          >
-            <EyeOff :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-        </div>
-      </template>
+          <EyeOff :size="14" :stroke-width="1.7" aria-hidden="true" />
+        </button>
+      </div>
     </div>
 
     <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
@@ -889,20 +862,6 @@ onBeforeUnmount(stopCycle)
         </div>
         </template>
       </div>
-      <button
-        v-if="!bulkMode && showFavorite && isFavorite"
-        type="button"
-        class="lm-card-meta-fav grid shrink-0 place-items-center rounded-full text-[var(--lm-gold)] transition-colors hover:bg-[var(--lm-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-        :aria-label="favoriteLabel"
-        :title="favoriteLabel"
-        aria-pressed="true"
-        :aria-busy="favoritePending ? 'true' : undefined"
-        :disabled="favoritePending"
-        data-testid="card-meta-favorite"
-        @click="onFavoriteClick"
-      >
-        <Star :size="13" fill="currentColor" :stroke-width="0" aria-hidden="true" />
-      </button>
           </div>
         <!-- Touch-only single menu button per F05/F07 -->
         <button
@@ -984,11 +943,6 @@ onBeforeUnmount(stopCycle)
   height: var(--lm-card-checkbox);
 }
 
-.lm-card-meta-fav {
-  width: var(--lm-card-star);
-  height: var(--lm-card-star);
-}
-
 .lm-card-nsfw {
   background: rgba(7, 10, 14, 0.3);
 }
@@ -1005,6 +959,10 @@ onBeforeUnmount(stopCycle)
 .lm-model-card:has(.lm-card-hover-pill button:focus-visible) .lm-card-hover-pill {
   opacity: 1;
   pointer-events: auto;
+}
+.lm-model-card:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-top-badges,
+.lm-model-card:has(.lm-card-hover-pill button:focus-visible) .lm-card-top-badges {
+  opacity: 0;
 }
 
 /* Override global [tabindex]:focus-visible outline on the outer article so keyboard focus

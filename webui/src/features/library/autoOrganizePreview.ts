@@ -11,8 +11,10 @@ export interface MoveViewRow {
   modelSubtitle: string
   currentDir: string
   currentSegs: string[]
+  currentHighlight: boolean[]
   targetDir: string
   targetSegs: string[]
+  targetHighlight: boolean[]
   fullFrom: string
   fullTo: string
 }
@@ -87,26 +89,60 @@ function stemOf(fileName: string): string {
   return idx > 0 ? fileName.slice(0, idx) : fileName
 }
 
+/**
+ * Mark which display segments actually differ between From and To relative dirs,
+ * keeping common leading and trailing segments (`character`) unhighlighted.
+ */
+export function computeDirSegmentHighlights(
+  currentSegs: string[],
+  targetSegs: string[],
+): { currentHighlight: boolean[]; targetHighlight: boolean[] } {
+  const isPlaceholder = (seg: string): boolean => seg === './' || seg === '/'
+  const aIdx = currentSegs.map((s, i) => (isPlaceholder(s) ? -1 : i)).filter((i) => i >= 0)
+  const bIdx = targetSegs.map((s, i) => (isPlaceholder(s) ? -1 : i)).filter((i) => i >= 0)
+  const a = aIdx.map((i) => currentSegs[i])
+  const b = bIdx.map((i) => targetSegs[i])
+  let prefix = 0
+  while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++
+  let suffix = 0
+  while (
+    suffix < a.length - prefix &&
+    suffix < b.length - prefix &&
+    a[a.length - 1 - suffix] === b[b.length - 1 - suffix]
+  ) suffix++
+  const currentHighlight = currentSegs.map(() => false)
+  const targetHighlight = targetSegs.map(() => false)
+  for (let k = prefix; k < a.length - suffix; k++) currentHighlight[aIdx[k]!] = true
+  for (let k = prefix; k < b.length - suffix; k++) targetHighlight[bIdx[k]!] = true
+  return { currentHighlight, targetHighlight }
+}
+
 /** Convert planned_moves into a filename-first 3-column comparison view model with deduplicated root prefix. */
 export function buildMoveViewRows(moves: MoveLike[]): { baseDir: string; rows: MoveViewRow[] } {
   const baseDir = commonBaseDir(moves.flatMap((m) => [m.from || '', m.to || '']).filter(Boolean))
   const rows = moves.map((m, idx) => {
     const fullFrom = m.from || ''
     const fullTo = m.to || ''
-    const fileName = fileNameOf(fullFrom || fullTo) || m.model || 'file'
+    const rawFileName = fileNameOf(fullFrom || fullTo) || m.model || 'file'
+    const fileName = stemOf(rawFileName)
     const rawModel = (m.model || '').trim()
     const modelSubtitle =
-      rawModel && rawModel !== fileName && rawModel !== stemOf(fileName) ? rawModel : ''
+      rawModel && rawModel !== rawFileName && rawModel !== fileName ? rawModel : ''
     const currentDir = relativeDirLabel(dirOf(fullFrom), baseDir)
     const targetDir = relativeDirLabel(dirOf(fullTo), baseDir)
+    const currentSegs = segmentsOfRel(currentDir)
+    const targetSegs = segmentsOfRel(targetDir)
+    const { currentHighlight, targetHighlight } = computeDirSegmentHighlights(currentSegs, targetSegs)
     return {
       key: `${idx}-${fileName}-${fullTo}`,
       fileName,
       modelSubtitle,
       currentDir,
-      currentSegs: segmentsOfRel(currentDir),
+      currentSegs,
+      currentHighlight,
       targetDir,
-      targetSegs: segmentsOfRel(targetDir),
+      targetSegs,
+      targetHighlight,
       fullFrom,
       fullTo,
     }

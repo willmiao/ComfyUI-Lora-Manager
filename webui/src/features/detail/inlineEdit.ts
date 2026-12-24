@@ -1,8 +1,21 @@
-import {
-  MAX_TRIGGER_PHRASES,
-  USAGE_RANGE_RE,
-} from './editMetadata'
+export const MAX_MODEL_NAME_LENGTH = 100
+export const MAX_TRIGGER_PHRASES = 100
 
+/** Classic-compatible range parser (`0.6-1.0`, `0.6 ~ 1.0`, en/em dashes, `.5`, negatives). */
+export const USAGE_RANGE_RE = /^\s*(-?\d*\.?\d+)\s*[-~–—]\s*(-?\d*\.?\d+)\s*$/
+
+export function stripModelExtension(fileName: string): string {
+  return (fileName || '').trim().replace(/\.(safetensors|ckpt|pt|pth|bin|gguf)$/i, '')
+}
+
+export function validateFileStem(stem: string): string {
+  const trimmed = stripModelExtension(stem)
+  if (!trimmed) return 'File name is required'
+  if (trimmed === '.' || trimmed === '..' || /[\\/:*?"<>|]/.test(trimmed) || /[\u0000-\u001f]/.test(trimmed)) {
+    return 'File name contains invalid characters (\\ / : * ? " < > |)'
+  }
+  return ''
+}
 /** Classic TriggerWords limit: whitespace-separated tokens per phrase, not characters. */
 export const MAX_TRIGGER_WORDS_PER_GROUP = 500
 
@@ -198,38 +211,3 @@ export type InlineEditField =
   | 'usage'
   | 'notes'
   | 'modelDescription'
-
-/** Map legacy `pendingEditSection` hints to Overview inline editor fields (default tags). */
-export function inlineFieldForEditSection(section: unknown): InlineEditField {
-  const key = typeof section === 'string' ? section.trim().toLowerCase().replace(/[_\-\s]/g, '') : ''
-  switch (key) {
-    case 'model':
-    case 'modelname':
-    case 'name':
-      return 'model'
-    case 'version':
-    case 'versionname':
-      return 'version'
-    case 'file':
-    case 'filename':
-    case 'rename':
-      return 'file'
-    case 'base':
-    case 'basemodel':
-      return 'base'
-    case 'triggers':
-    case 'trigger':
-    case 'triggerwords':
-      return 'triggers'
-    case 'usage':
-    case 'usagetips':
-      return 'usage'
-    case 'notes':
-    case 'note':
-      return 'notes'
-    case 'modeldescription':
-      return 'modelDescription'
-    default:
-      return 'tags'
-  }
-}

@@ -34,14 +34,27 @@ describe('autoOrganizePreview helpers', () => {
       },
     ])
     expect(baseDir).toBe('/home/u/models/loras')
-    expect(rows.map((r) => r.fileName)).toEqual(['Afrobull_PDXL_v4.safetensors', 'Afrobull_PDXL_v5.safetensors'])
+    expect(rows.map((r) => r.fileName)).toEqual(['Afrobull_PDXL_v4', 'Afrobull_PDXL_v5'])
     expect(rows[0].currentDir).toBe('Flux.2 Klein 9B/character')
     expect(rows[0].targetDir).toBe('Pony/anime')
     expect(rows[0].currentSegs).toEqual(['Flux.2 Klein 9B', 'character'])
+    expect(rows[0].currentHighlight).toEqual([true, true])
+    expect(rows[0].targetHighlight).toEqual([true, true])
     expect(rows[0].modelSubtitle).toBe('Afrobull (Artist Style) [MOSS | ANI | IL]')
     // Full path preserved for tooltip
     expect(rows[1].fullTo).toContain('Afrobull_PDXL_v5.safetensors')
     expect(filenameTokens('moss_base_v2.safetensors')).toEqual(['moss_', 'base_', 'v2.', 'safetensors'])
     expect(fileNameOf('C:\\models\\loras\\foo.safetensors')).toBe('foo.safetensors')
+  })
+})
+
+describe('computeDirSegmentHighlights partial unchanged segments', () => {
+  it('keeps shared trailing directory segment unhighlighted', () => {
+    const { rows } = buildMoveViewRows([
+      { model: 'A', from: '/m/loras/Flux.2 Klein 9B/character/a.safetensors', to: '/m/loras/Anima/character/a.safetensors' },
+    ])
+    expect(rows[0]!.fileName).toBe('a')
+    expect(rows[0]!.currentHighlight).toEqual([true, false])
+    expect(rows[0]!.targetHighlight).toEqual([true, false])
   })
 })

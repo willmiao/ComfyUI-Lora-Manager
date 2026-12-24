@@ -168,7 +168,7 @@ function focusSearch(): void {
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (!isLibrary.value || event.defaultPrevented) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-    if (document.querySelector('[aria-modal="true"], [role="alertdialog"], [data-testid="edit-metadata-drawer"], [data-testid="folder-inline-dialog"]')) return
+    if (document.querySelector('[aria-modal="true"], [role="alertdialog"], [data-testid="folder-inline-dialog"]')) return
     event.preventDefault()
     focusSearch()
   }

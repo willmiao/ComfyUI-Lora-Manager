@@ -2552,3 +2552,26 @@ async def test_n_empty_manifestless_batch_is_dropped_not_quarantined(
     await service.purge_expired(scan_roots=True)
 
     assert not staging.exists()
+
+
+@pytest.mark.asyncio
+async def test_remaining_undo_ms_uses_earliest_manifest_expiry(tmp_path: Path, monkeypatch) -> None:
+    service = PendingDeleteService()
+    now = int(time.time())
+    dirs: Dict[str, str] = {}
+    for bid, offset in (("early", 9), ("late", 18)):
+        bdir = tmp_path / bid
+        bdir.mkdir()
+        _write_batch_manifest(
+            bdir, batch_id=bid, kind="model", expires_at=now + offset, entries=[]
+        )
+        dirs[bid] = str(bdir)
+
+    async def _fake_find(batch_id: str) -> Optional[str]:
+        return dirs.get(batch_id)
+
+    monkeypatch.setattr(service, "_find_batch_dir", _fake_find)
+    ms = await service.remaining_undo_ms(["late", "early"])
+    assert ms is not None and 8000 <= ms <= 9100
+    assert await service.remaining_undo_ms(["missing"]) is None
+    assert await service.remaining_undo_ms([]) is None

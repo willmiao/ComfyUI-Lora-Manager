@@ -72,12 +72,6 @@ import {
   type ModelDetailExample,
 } from './modelDetail'
 import { exampleToPreviewSource, resolvePreviewSourceKey } from './previewSource'
-import {
-  MAX_MODEL_NAME_LENGTH,
-  stripModelExtension,
-  USAGE_RANGE_RE,
-  validateFileStem,
-} from './editMetadata'
 import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { inferBaseModelsFromFilename } from './baseModelInference'
 import { buildLicenseIcons } from './licenseIcons'
@@ -85,7 +79,10 @@ import { overviewCapabilityFlags, type DetailResourceKind } from './overviewCapa
 import {
   buildUsageTipsFromDraft,
   compactLocation,
-  inlineFieldForEditSection,
+  MAX_MODEL_NAME_LENGTH,
+  stripModelExtension,
+  USAGE_RANGE_RE,
+  validateFileStem,
   type InlineEditField,
   usageDraftFromTips,
   validateTriggerWords,
@@ -3753,37 +3750,6 @@ onBeforeUnmount(() => {
   unlockBodyScroll()
 })
 
-watch(
-  [() => props.open, () => props.filePath, () => detail.value, () => ui.pendingEditPath, () => ui.pendingEditSection],
-  ([isOpen]) => {
-    if (isOpen && detail.value && ui.pendingEditPath && props.filePath === ui.pendingEditPath) {
-      ui.pendingEditPath = ''
-      const requestedSection = ui.pendingEditSection
-      ui.pendingEditSection = ''
-      openInlineFieldFromBridge(inlineFieldForEditSection(requestedSection))
-    }
-  },
-  { immediate: true },
-)
-
-/**
- * External "Edit metadata" deep-links (`ui.pendingEditPath` / `pendingEditSection`)
- * land directly on the matching Overview inline editor — never on the full modal.
- */
-function openInlineFieldFromBridge(field: InlineField): void {
-  activeTab.value = 'overview'
-  const resolved: InlineField =
-    field === 'usage' && !capabilities.value.usageTips
-      ? 'tags'
-      : field === 'modelDescription' && !showModelDescription.value
-        ? 'tags'
-        : field
-  startInlineEdit(resolved, null)
-  void nextTick(() => {
-    const input = inspectorEl.value?.querySelector<HTMLElement>('[data-inline-input="true"]')
-    input?.focus({ preventScroll: true })
-  })
-}
 </script>
 
 <template>

@@ -14,7 +14,6 @@ export type CardMenuActionId =
   | 'refresh-metadata'
   | 'check-updates'
   | 'edit-precision'
-  | 'edit-metadata'
   | 'move-model'
   | 'link-model'
   | 'link-civitai'
@@ -197,13 +196,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       labelKey: 'loras.contextMenu.editPrecision',
       fallback: 'Edit Precision',
       icon: 'gauge',
-    }),
-    leaf({
-      id: 'edit-metadata',
-      group: 2,
-      labelKey: 'webui.card.editMetadata',
-      fallback: 'Edit metadata',
-      icon: 'edit',
     }),
   )
 

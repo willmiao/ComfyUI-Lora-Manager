@@ -56,9 +56,6 @@ import ModelRatingPopover from './components/ModelRatingPopover.vue'
 const ModelDetailSheet = defineAsyncComponent(
   () => import('@/features/detail/ModelDetailSheet.vue'),
 )
-const EditMetadataModal = defineAsyncComponent(
-  () => import('@/features/detail/components/EditMetadataModal.vue'),
-)
 const FilenameTemplateDialog = defineAsyncComponent(
   () => import('@/features/library/components/FilenameTemplateDialog.vue'),
 )
@@ -269,20 +266,11 @@ function consumeLegacyModelHash(): void {
 const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
 const globalMenu = ref<{ x: number; y: number } | null>(null)
 const excludedCardMenu = ref<{ filePath: string; x: number; y: number; model: LoraModel } | null>(null)
-const editModalPath = ref('')
 const filenameDialogScope = ref<string[] | null>(null)
 
 function closeGlobalMenu(): void { globalMenu.value = null }
 function closeExcludedCardMenu(): void { excludedCardMenu.value = null }
 
-function openEditModalFor(filePath: string): void {
-  if (filePath) editModalPath.value = filePath
-}
-
-function onEditModalPathChanged(): void {
-  void queryClient.invalidateQueries({ queryKey: ['loras'] })
-  void queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] })
-}
 
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
   { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0 },
@@ -398,10 +386,6 @@ function onCardMenuSelect(id: CardMenuActionId): void {
   const menuPos = cardMenu.value ? { x: cardMenu.value.x, y: cardMenu.value.y } : undefined
   closeCardMenu()
   if (!model) return
-  if (String(id) === 'edit-metadata') {
-    openEditModalFor(model.file_path)
-    return
-  }
   if (String(id) === 'check-updates') {
     void onSingleCardCheckUpdates(model)
     return
@@ -1817,6 +1801,14 @@ async function onBulkFavorite(): Promise<void> {
 // ---------------------------------------------------------------------------
 // Bulk mode controls
 // ---------------------------------------------------------------------------
+const hiddenSelectedCount = computed(() => {
+  const visiblePaths = new Set(displayModels.value.map((m) => m.file_path))
+  let hidden = 0
+  for (const p of selection.selected) {
+    if (!visiblePaths.has(p)) hidden++
+  }
+  return hidden
+})
 const allLoadedSelected = computed(
   () => displayModels.value.length > 0 && displayModels.value.every((model) => selection.isSelected(model.file_path)),
 )
@@ -2245,42 +2237,68 @@ async function onConfirmAction(): Promise<void> {
     }
     const res = kind === 'bulk-delete' ? await bulkDeleteModelsByPath(paths) : await deleteModelByPath(paths[0]!)
     const batchIds = collectBatchIds(res)
-    const removedSet = new Set(paths)
-    for (const p of paths) selection.removeSelected(p)
+    const entries = Array.isArray(res.results) ? res.results : []
+    const okPaths = entries
+      .filter((entry) => entry && entry.success === true && typeof entry.file_path === 'string')
+      .map((entry) => entry.file_path as string)
+    const totalDeleted =
+      typeof res.total_deleted === 'number'
+        ? res.total_deleted
+        : typeof res.deleted_count === 'number'
+          ? res.deleted_count
+          : entries.length
+            ? okPaths.length
+            : paths.length
+    // Only remove genuinely deleted paths from the selection so failed items stay selected.
+    const removedPaths = okPaths.length ? okPaths : totalDeleted >= paths.length ? paths : []
+    const removedSet = new Set(removedPaths)
+    for (const p of removedPaths) selection.removeSelected(p)
     if (detailPath.value && removedSet.has(detailPath.value)) closeDetail()
     confirmState.open = false
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
-    if (kind === 'bulk-delete') selection.exitBulk()
+    const failedCount = Math.max(0, paths.length - totalDeleted)
+    if (kind === 'bulk-delete' && failedCount === 0) selection.exitBulk()
 
+    // Backend Undo TTL is fixed (~20s): never pause or extend countdown on hover.
+    const rawWindow = res.undo_expires_in_ms
+    const undoDurationMs =
+      typeof rawWindow === 'number' && rawWindow > 0 ? Math.min(20000, Math.max(500, rawWindow)) : 20000
     if (batchIds.length) {
-      // Reuse classic toast.undo.* strings (already translated) and give the
-      // 20s backend undo window a visible countdown + progress bar in ToastHost.
+      let undoUsed = false
       const deletedName =
         confirmState.targets[0]?.model_name ||
         confirmState.targets[0]?.file_name ||
         paths[0]?.split('/').pop() ||
         ''
-      toast.info(
-        kind === 'bulk-delete'
-          ? t('toast.undo.deletedBulk', { count: paths.length }, `Deleted ${paths.length} item(s)`)
-          : t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`),
-        {
-          duration: 20000,
-          actionLabel: t('toast.undo.action', {}, 'Undo'),
-          onAction: async () => {
-            try {
-              for (const batchId of batchIds) await undoDeleteBatch(batchId)
-              await queryClient.invalidateQueries({ queryKey: ['loras'] })
-              toast.success(t('toast.undo.restored', {}, 'Item restored'))
-            } catch (error) {
-              const message = (error as Error)?.message || ''
-              toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
-            }
-          },
+      const message =
+        failedCount > 0
+          ? t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`)
+          : kind === 'bulk-delete'
+            ? t('toast.undo.deletedBulk', { count: totalDeleted }, `Deleted ${totalDeleted} item(s)`)
+            : t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`)
+      const pushToast = failedCount > 0 ? toast.warning.bind(toast) : toast.info.bind(toast)
+      pushToast(message, {
+        duration: undoDurationMs,
+        fixedDeadline: true,
+        actionLabel: t('toast.undo.action', {}, 'Undo'),
+        onAction: async () => {
+          if (undoUsed) return
+          undoUsed = true
+          try {
+            for (const batchId of batchIds) await undoDeleteBatch(batchId)
+            await queryClient.invalidateQueries({ queryKey: ['loras'] })
+            toast.success(t('toast.undo.restored', {}, 'Item restored'))
+          } catch (error) {
+            undoUsed = false
+            const message = (error as Error)?.message || ''
+            toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
+          }
         },
-      )
+      })
+    } else if (failedCount > 0) {
+      toast.warning(t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`))
     } else {
-      toast.success(t('webui.bulk.deletedToastCount', { count: paths.length }, `${paths.length} deleted`))
+      toast.success(t('webui.bulk.deletedToastCount', { count: totalDeleted }, `${totalDeleted} deleted`))
     }
   } catch (error) {
     confirmState.error = (error as Error)?.message || 'Operation failed'
@@ -3035,9 +3053,10 @@ function clearFilters(): void {
           </div>
 
           <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
-            <span class="flex items-center gap-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
+            <span class="flex flex-wrap items-center gap-x-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
               <span class="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" />
               <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`) }}</span>
+              <span v-if="hiddenSelectedCount > 0" class="lm-t-xs font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }, `(${hiddenSelectedCount} outside filter)`) }}</span>
             </span>
             <button
               type="button"
@@ -3071,7 +3090,13 @@ function clearFilters(): void {
             >
               {{ t('loras.bulkOperations.clear', {}, 'Clear Selection') }}
             </button>
-            <span class="hidden lm-t-xs xl:inline">{{ t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee') }}</span>
+            <button
+              type="button"
+              class="grid size-7 place-items-center rounded-full border border-line-strong bg-surface lm-t-xs font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              :aria-label="t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee')"
+              :title="t('webui.bulk.hint', {}, 'Click to select · Shift-click for range · drag to marquee')"
+              data-testid="bulk-shortcut-help"
+            >?</button>
           </div>
         </div>
 
@@ -3638,13 +3663,6 @@ function clearFilters(): void {
       :width="232"
       @select="onExcludedCardMenuSelect"
       @close="closeExcludedCardMenu"
-    />
-    <EditMetadataModal
-      v-if="editModalPath"
-      :open="true"
-      :file-path="editModalPath"
-      @close="editModalPath = ''"
-      @path-changed="onEditModalPathChanged"
     />
     <FilenameTemplateDialog
       v-if="filenameDialogScope"

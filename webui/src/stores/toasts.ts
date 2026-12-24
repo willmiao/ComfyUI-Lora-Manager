@@ -3,12 +3,21 @@ import { defineStore } from 'pinia'
 
 export type ToastKind = 'success' | 'error' | 'info' | 'warning'
 
+export interface ToastPushOptions {
+  actionLabel?: string
+  onAction?: () => void | Promise<void>
+  duration?: number
+  /** When true, hover/focus never pauses or extends the deadline (e.g. backend Undo TTL). */
+  fixedDeadline?: boolean
+}
+
 export interface ToastItem {
   id: number
   message: string
   kind: ToastKind
   actionLabel?: string
   onAction?: () => void | Promise<void>
+  fixedDeadline?: boolean
   /** Auto-dismiss lifetime in ms; 0 keeps the toast until dismissed manually. */
   duration: number
   remainingMs: number
@@ -46,7 +55,7 @@ export const useToastStore = defineStore('toasts', () => {
     message: string,
     kind: ToastKind = 'info',
     duration = 3600,
-    options: { actionLabel?: string; onAction?: () => void | Promise<void> } = {},
+    options: ToastPushOptions = {},
   ): number {
     const id = nextId++
     const ms = Math.max(0, duration)
@@ -61,7 +70,7 @@ export const useToastStore = defineStore('toasts', () => {
   /** Freeze the auto-dismiss countdown (e.g. while the pointer is over the toast). */
   function pause(id: number): void {
     const item = items.value.find((entry) => entry.id === id)
-    if (!item || item.paused || item.duration <= 0) return
+    if (!item || item.paused || item.duration <= 0 || item.fixedDeadline) return
     item.remainingMs = Math.max(0, item.expiresAt - Date.now())
     item.paused = true
     clearTimer(id)
@@ -81,28 +90,28 @@ export const useToastStore = defineStore('toasts', () => {
 
   function success(
     message: string,
-    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+    options: ToastPushOptions = {},
   ): number {
     return push(message, 'success', options.duration ?? 3600, options)
   }
 
   function error(
     message: string,
-    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+    options: ToastPushOptions = {},
   ): number {
     return push(message, 'error', options.duration ?? 5200, options)
   }
 
   function warning(
     message: string,
-    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+    options: ToastPushOptions = {},
   ): number {
     return push(message, 'warning', options.duration ?? 4600, options)
   }
 
   function info(
     message: string,
-    options: { actionLabel?: string; onAction?: () => void | Promise<void>; duration?: number } = {},
+    options: ToastPushOptions = {},
   ): number {
     return push(message, 'info', options.duration ?? 4000, options)
   }

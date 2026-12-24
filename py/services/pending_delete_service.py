@@ -1177,6 +1177,35 @@ class PendingDeleteService:
                 pass
             raise
 
+    async def remaining_undo_ms(self, batch_ids: Sequence[str]) -> Optional[int]:
+        """Return remaining undo window in ms for the earliest-expiring active batch.
+
+        Follows ``merged_into`` pointers so merged deletes report the winning
+        manifest's real expiry. Returns None when no readable manifest is found.
+        """
+        expiries: list[float] = []
+        for raw_id in dict.fromkeys(batch_ids):
+            if not isinstance(raw_id, str) or not raw_id:
+                continue
+            batch_dir = await self._find_batch_dir(raw_id)
+            seen: set[str] = set()
+            while batch_dir and batch_dir not in seen:
+                seen.add(batch_dir)
+                manifest = self._read_manifest(batch_dir)
+                if not manifest:
+                    break
+                merged_into = manifest.get("merged_into")
+                if isinstance(merged_into, str) and merged_into:
+                    batch_dir = await self._find_batch_dir(merged_into)
+                    continue
+                expires_at = manifest.get("expires_at")
+                if isinstance(expires_at, (int, float)) and manifest.get("state") != "restored":
+                    expiries.append(float(expires_at))
+                break
+        if not expiries:
+            return None
+        return max(0, int(round((min(expiries) - time.time()) * 1000)))
+
     def _read_manifest(self, batch_dir: str) -> Optional[Dict[str, Any]]:
         manifest_path = os.path.join(batch_dir, MANIFEST_FILE_NAME)
         try:

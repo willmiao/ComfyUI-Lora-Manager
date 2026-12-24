@@ -59,8 +59,6 @@ export const useUiStore = defineStore('ui', () => {
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
   const detailOverlayOpen = ref(false)
-  const pendingEditPath = ref('')
-  const pendingEditSection = ref('')
   const excludedModeActive = ref(false)
   const duplicatesModeActive = ref(false)
   const isDark = computed(() => resolvedTheme.value === 'dark')
@@ -111,8 +109,6 @@ export const useUiStore = defineStore('ui', () => {
     searchOptions,
     filterPanelOpen,
     detailOverlayOpen,
-    pendingEditPath,
-    pendingEditSection,
     excludedModeActive,
     duplicatesModeActive,
     isDark,

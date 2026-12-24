@@ -31,6 +31,7 @@ from ...services.model_file_service import (
 )
 from ...services.model_lifecycle_service import _require_path_in_library_roots
 from ...services.model_scanner import ReconcileScope
+from ...services.pending_delete_service import get_pending_delete_service
 from ...services.preview_asset_service import PreviewAssetService
 from ...services.service_registry import ServiceRegistry
 from ...services.settings_manager import SettingsManager, get_settings_manager
@@ -545,6 +546,28 @@ class ModelManagementHandler:
         self._tag_update_service = tag_update_service
         self._lifecycle_service = lifecycle_service
 
+    @staticmethod
+    async def _attach_undo_window_ms(result: object) -> None:
+        """Attach authoritative backend Undo window remaining ms when batch exists."""
+        if not isinstance(result, dict):
+            return
+        batch_ids: list[str] = []
+        single = result.get("batch_id")
+        if isinstance(single, str) and single:
+            batch_ids.append(single)
+        multi = result.get("batch_ids")
+        if isinstance(multi, list):
+            batch_ids.extend(b for b in multi if isinstance(b, str) and b)
+        if not batch_ids:
+            return
+        try:
+            service = await get_pending_delete_service()
+            remaining_ms = await service.remaining_undo_ms(batch_ids)
+            if remaining_ms is not None:
+                result["undo_expires_in_ms"] = remaining_ms
+        except Exception:  # pragma: no cover - defensive best-effort metadata
+            return
+
     async def delete_model(self, request: web.Request) -> web.Response:
         try:
             data = await request.json()
@@ -553,6 +576,7 @@ class ModelManagementHandler:
                 return web.Response(text="Model path is required", status=400)
 
             result = await self._lifecycle_service.delete_model(file_path)
+            await self._attach_undo_window_ms(result)
             _broadcast_models_changed()
             return web.json_response(result)
         except ValueError as exc:
@@ -1265,6 +1289,7 @@ class ModelManagementHandler:
                 )
 
             result = await self._lifecycle_service.bulk_delete_models(file_paths)
+            await self._attach_undo_window_ms(result)
             _broadcast_models_changed()
             return web.json_response(result)
         except ValueError as exc:

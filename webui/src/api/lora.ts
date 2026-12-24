@@ -663,6 +663,10 @@ export interface DeleteResponse {
   batch_id?: string
   batch_ids?: string[]
   deleted_count?: number
+  total_deleted?: number
+  total_attempted?: number
+  results?: Array<{ file_path?: string; success?: boolean; error?: string; already_missing?: boolean }>
+  undo_expires_in_ms?: number
   freed_bytes?: number
   [key: string]: unknown
 }

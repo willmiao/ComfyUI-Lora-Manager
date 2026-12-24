@@ -23,7 +23,7 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowRight, CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
+import { CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { autoOrganizeLoras } from '@/api/lora'
 import { buildMoveViewRows, dirOf, filenameTokens, type MoveViewRow } from '../autoOrganizePreview'
@@ -142,7 +142,7 @@ const globalExclusions = computed<string[]>(() => {
 })
 
 const moves = computed(() => preview.value?.planned_moves ?? [])
-const counts = computed(() => summaryCounts(preview.value))
+const counts = computed(() => summaryCounts(applyResult.value || preview.value))
 const applyCount = computed(() => counts.value.moved)
 
 /** Results rows: after a partial apply prefer the apply response's results. */
@@ -165,7 +165,7 @@ const applyFailureCountValue = computed(() => {
   const c = summaryCounts(applyResult.value).failures
   return c > 0 ? c : Math.max(issueRows.value.length, 1)
 })
-const applyFailureIssuesTop = computed(() => issueRows.value.slice(0, 20))
+const firstIssueRow = computed(() => issueRows.value[0] || null)
 
 
 const scopeLabel = computed(() =>
@@ -207,7 +207,6 @@ function matchesSearch(fields: string[]): boolean {
 
 const moveTable = computed(() => buildMoveViewRows(moves.value))
 const baseDirLabel = computed(() => moveTable.value.baseDir || '/')
-const targetExampleDir = computed(() => moveTable.value.rows[0]?.targetDir || '')
 const rawTemplateLabel = computed(() => {
   const summary = preview.value?.summary as Record<string, unknown> | undefined
   const tpl = typeof summary?.path_template === 'string' ? summary.path_template : ''
@@ -227,10 +226,11 @@ const visibleIssues = computed(() =>
 )
 
 const applyDisabled = computed(
-  () => running.value || !preview.value || applyCount.value <= 0,
+  () => (applyResult.value ? running.value : running.value || !preview.value || applyCount.value <= 0),
 )
 
 const applyButtonLabel = computed(() => {
+  if (applyResult.value) return t('common.actions.close', {}, 'Close')
   if (runningMode.value === 'apply') {
     return tAo('apply', { count: applyCount.value }, 'Organize ({count})')
   }
@@ -506,7 +506,7 @@ async function runApply(): Promise<void> {
               {{ tAo('title', {}, 'Preview Auto-Organize') }}
             </h2>
             <p v-if="preview" class="mt-1 text-xs text-muted" data-testid="auto-organize-scope">
-              {{ scopeText }}<template v-if="noticeKind === 'info'"> · {{ tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.') }}</template>
+              {{ scopeText }}<template v-if="noticeKind === 'info' && !applyResult"> · {{ tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.') }}</template>
             </p>
           </div>
           <button
@@ -545,12 +545,13 @@ async function runApply(): Promise<void> {
               <TriangleAlert :size="14" class="mt-0.5 flex-none" aria-hidden="true" />
               <span>{{ tAo('issuesTab', { count: applyFailureCountValue }, `Issues (${applyFailureCountValue})`) }}</span>
             </div>
-            <p v-if="applySummaryMessage" class="mt-1 text-muted">{{ applySummaryMessage }}</p>
-            <ul v-if="applyFailureIssuesTop.length" class="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
-              <li v-for="item in applyFailureIssuesTop" :key="item.key" class="break-words">
-                <span class="font-medium">{{ item.model }}:</span> {{ item.message || item.reasonLabel }}
-              </li>
-            </ul>
+            <p v-if="firstIssueRow" class="mb-0 mt-1 text-ink-soft">
+              <span class="font-medium">{{ firstIssueRow.model }}:</span> {{ firstIssueRow.message || firstIssueRow.reasonLabel }}
+            </p>
+            <p v-if="applySummaryMessage" class="mb-0 mt-1 text-muted">{{ applySummaryMessage }}</p>
+            <p v-if="applyResult.results_truncated" class="mb-0 mt-1 text-muted">
+              {{ tAo('resultsTruncatedNote', {}, 'Result list is truncated; showing the first reported rows above.') }}
+            </p>
           </div>
 
           <!-- Loading state -->
@@ -583,7 +584,7 @@ async function runApply(): Promise<void> {
           <template v-if="preview">
             <!-- Status notice explaining current preview state -->
             <div
-              v-if="noticeKind !== 'info'"
+              v-if="!applyResult && noticeKind !== 'info'"
               class="flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed"
               :class="{
                 'border-line bg-surface text-muted': noticeKind === 'neutral',
@@ -619,6 +620,7 @@ async function runApply(): Promise<void> {
               <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1" role="tablist" :aria-label="tAo('detailsLabel', {}, 'Preview details')">
                   <button
+                    v-if="!applyResult"
                     type="button"
                     role="tab"
                     :aria-selected="filterTab === 'moves'"
@@ -638,7 +640,7 @@ async function runApply(): Promise<void> {
                     data-testid="auto-organize-tab-skipped"
                     @click="filterTab = 'skipped'"
                   >
-                    {{ tAo('skippedTab', { count: skippedRows.length }, `Skipped (${skippedRows.length})`) }}
+                    {{ tAo('skippedTab', { count: applyResult ? Math.max(counts.skipped, skippedRows.length) : skippedRows.length }, `Skipped (${skippedRows.length})`) }}
                   </button>
                   <button
                     type="button"
@@ -649,7 +651,7 @@ async function runApply(): Promise<void> {
                     data-testid="auto-organize-tab-issues"
                     @click="filterTab = 'issues'"
                   >
-                    {{ tAo('issuesTab', { count: issueRows.length }, `Issues (${issueRows.length})`) }}
+                    {{ tAo('issuesTab', { count: applyResult ? Math.max(counts.failures, issueRows.length) : issueRows.length }, `Issues (${issueRows.length})`) }}
                   </button>
                 </div>
 
@@ -669,10 +671,6 @@ async function runApply(): Promise<void> {
                 <div class="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="auto-organize-rule">
                   <span>{{ tAo('organizingWith', {}, 'Organizing with:') }}</span>
                   <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink">{{ rawTemplateLabel }}</code>
-                  <template v-if="targetExampleDir && targetExampleDir !== './'">
-                    <span class="text-faint" aria-hidden="true">→</span>
-                    <span class="font-mono text-[11.5px] text-ink-soft">{{ targetExampleDir }}/</span>
-                  </template>
                 </div>
                 <div class="flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px]" :title="baseDirLabel" data-testid="auto-organize-base-dir">
                   <FolderOpen :size="13" class="flex-none text-muted" aria-hidden="true" />
@@ -717,18 +715,15 @@ async function runApply(): Promise<void> {
                       </div>
                       <p v-if="r.modelSubtitle" class="mb-0 mt-0.5 truncate text-[11.5px] leading-snug text-muted" :title="r.modelSubtitle">{{ r.modelSubtitle }}</p>
                     </div>
-                    <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullFrom)">
+                    <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullFrom)" data-testid="auto-organize-move-from">
                       <span class="inline-flex flex-wrap items-center">
-                        <template v-for="(seg, si) in r.currentSegs" :key="si"><span class="text-ink-soft">{{ seg }}</span><span v-if="si < r.currentSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                        <template v-for="(seg, si) in r.currentSegs" :key="si"><span :class="r.currentHighlight[si] ? 'font-semibold text-amber' : 'text-muted'" data-testid="auto-organize-from-seg" :data-hl="r.currentHighlight[si] ? 'true' : 'false'">{{ seg }}</span><span v-if="si < r.currentSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
                       </span>
                     </div>
-                    <div class="min-w-0 text-xs leading-relaxed" :title="r.fullTo" data-testid="auto-organize-move-to">
-                      <div class="flex items-start gap-1.5">
-                        <ArrowRight :size="13" class="mt-0.5 flex-none text-accent" aria-hidden="true" />
-                        <span class="inline-flex flex-wrap items-center">
-                          <template v-for="(seg, si) in r.targetSegs" :key="si"><span class="font-medium text-ink">{{ seg }}</span><span v-if="si < r.targetSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
-                        </span>
-                      </div>
+                    <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullTo)" data-testid="auto-organize-move-to">
+                      <span class="inline-flex flex-wrap items-center">
+                        <template v-for="(seg, si) in r.targetSegs" :key="si"><span :class="r.targetHighlight[si] ? 'font-semibold text-accent' : 'text-muted'" data-testid="auto-organize-to-seg" :data-hl="r.targetHighlight[si] ? 'true' : 'false'">{{ seg }}</span><span v-if="si < r.targetSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                      </span>
                     </div>
                   </li>
                 </ul>
@@ -768,7 +763,7 @@ async function runApply(): Promise<void> {
         <!-- Footer -->
         <footer class="flex flex-none flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
           <p class="m-0 max-w-[360px] text-xs leading-relaxed text-muted" data-testid="auto-organize-footer-note">
-            {{ tAo('replanNote', {}, 'Execution recalculates from the latest library state, so actual results may differ from this preview.') }}
+            {{ applyResult ? tAo('resultStateNote', {}, 'Results above reflect this execution run. Use Refresh Preview to re-plan remaining items.') : tAo('replanNote', {}, 'Execution recalculates from the latest library state, so actual results may differ from this preview.') }}
           </p>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -794,6 +789,7 @@ async function runApply(): Promise<void> {
             </button>
 
             <button
+              v-if="!applyResult"
               ref="cancelButtonRef"
               type="button"
               class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
@@ -807,10 +803,10 @@ async function runApply(): Promise<void> {
             <button
               type="button"
               class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-              :disabled="applyDisabled"
-              :title="applyDisabled ? applyDisabledReason : undefined"
+              :disabled="applyResult ? running : applyDisabled"
+              :title="!applyResult && applyDisabled ? applyDisabledReason : undefined"
               data-testid="auto-organize-apply"
-              @click="runApply"
+              @click="applyResult ? closeDialog() : runApply()"
             >
               <LoaderCircle v-if="runningMode === 'apply'" :size="13" class="animate-spin" aria-hidden="true" />
               {{ applyButtonLabel }}

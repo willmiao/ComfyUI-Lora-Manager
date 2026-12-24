@@ -6,6 +6,7 @@ import {
   getModelMeta,
   getModelMetaParts,
   stripRedundantVersionPrefix,
+  stripRedundantBaseBracketSuffix,
   getSubtypeBadge,
   hasCivitaiData,
   loraPath,
@@ -148,6 +149,13 @@ describe('stripRedundantVersionPrefix & getModelMetaParts', () => {
     expect(stripRedundantVersionPrefix('Illustrious', 'Illustrious')).toBe('')
     expect(stripRedundantVersionPrefix('Pony', 'PonyDiffusionXL')).toBe('PonyDiffusionXL')
     expect(stripRedundantVersionPrefix('SDXL 1.0', 'V2')).toBe('V2')
+  })
+
+  it('strips trailing [Base] bracket tag only when it duplicates the Base label', () => {
+    expect(stripRedundantBaseBracketSuffix('ILLUSTRIOUS', 'v1.0 [Illustrious]')).toBe('v1.0')
+    expect(stripRedundantBaseBracketSuffix('FLUX.1 D', 'v2.1 [Flux.1 D]')).toBe('v2.1')
+    expect(stripRedundantBaseBracketSuffix('ILLUSTRIOUS', 'v1.0 [Pruned]')).toBe('v1.0 [Pruned]')
+    expect(getModelMetaParts(makeModel({ base_model: 'Illustrious', civitai: { name: 'v1.0 [Illustrious]' } }), {}).version).toBe('v1.0')
   })
 
   it('getModelMetaParts always exposes size and keeps full original version in tooltip fields', () => {
