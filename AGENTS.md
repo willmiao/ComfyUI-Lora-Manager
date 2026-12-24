@@ -68,7 +68,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 
 ## UI Verification
 
-- Look-and-feel decisions belong to the user; ask them to review subjective visual changes.
+- Agents are expected to perform UI visual and interaction verification themselves using browser automation, screenshots, and DOM measurements when changes affect layout, density, controls, or visual behavior. Do not defer browser verification to the user by rule.
 - Read `docs/testing/ui-verification.md` before browser, headless, or E2E verification.
 - Sandbox live checks with `--settings-path <sandbox>/settings` and model folders under `/tmp`; never write real settings, model libraries, workflows, caches, or other user state.
 

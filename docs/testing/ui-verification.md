@@ -1,10 +1,10 @@
 # UI Verification
 
-Split the question before reaching for a browser: look-and-feel review and integration verification have different costs and require different evidence.
+Use browser verification directly for layout, control sizing, typography, interaction flows, and integration checks. Always isolate live checks from real user state.
 
-## Look and Feel
+## Visual and Interaction Checks
 
-Alignment, density, spacing, and whether the UI reads well are the user's call. Ask them to look. Do not spin up a sandbox, standalone server, or browser automation to argue an aesthetic judgement. The full E2E ceremony is slow and token-heavy, and it cannot settle a subjective question.
+For changes affecting look-and-feel or interaction behavior (density, alignment, spacing, clipping, overflow, hit-target sizes, font sizes, drag-and-drop, popovers, editors), spin up a sandboxed instance and verify with browser automation, screenshots, and measured bounding boxes / computed styles. Iterate on issues you find before handing back. Subjective taste remains open for user feedback, but it is never a reason to skip browser verification.
 
 ## Integration Facts
 
@@ -14,7 +14,7 @@ Headless checks are allowed only under these rules:
 
 - Keep checks read-only or fully reversible. Never write user state such as `settings.json`, userdata, workflows, model files, or caches. Any persistent change must be restored and called out.
 - Prefer a static harness or sandboxed instance over the instance the user is currently running.
-- Report what was verified and how separately from what was inferred from source. A passing check never stands in for an aesthetic judgement.
+- Report what was verified and how (viewport, flow, screenshots, measured sizes) separately from what was inferred from source.
 
 ## Live Server Checks
 
