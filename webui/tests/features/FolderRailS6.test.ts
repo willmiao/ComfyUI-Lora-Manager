@@ -287,6 +287,30 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
+  it('create target hint is hidden when parent has unique root even in multi-root, shown only for root-level fallback, with no title tooltip', async () => {
+    api.fetchLoraRoots.mockResolvedValue({ roots: ['/models/loras', '/models/loras2'] })
+    // Parent Flux.1 D uniquely resolves to /models/loras/Flux.1 D (single non-symlink candidate).
+    await mountRail('/loras')
+    await openMenuFor('Flux.1 D')
+    bq('folder-menu-folder-new-sub').click()
+    await settle(30)
+    expect(document.body.querySelector('[data-testid="folder-inline-row"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="folder-inline-target-hint"]')).toBeNull()
+
+    // Cancel then create at root level: multi-root default-root fallback shows plain text hint without title attr.
+    const input = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle(10)
+    bq('folder-root-row').click()
+    await settle(20)
+    bq('folder-new-root').click()
+    await settle(30)
+    const hint = document.querySelector<HTMLElement>('[data-testid="folder-inline-target-hint"]')
+    expect(hint).not.toBeNull()
+    expect(hint!.textContent?.trim()).toBe('/models/loras')
+    expect(hint!.getAttribute('title')).toBeNull()
+  })
+
   it('Enter pressed while rename candidates are still loading waits for load and submits once', async () => {
     let resolveProbe!: (v: unknown) => void
     api.resolveFolderOnDisk.mockImplementationOnce(() => new Promise((r) => { resolveProbe = r }))

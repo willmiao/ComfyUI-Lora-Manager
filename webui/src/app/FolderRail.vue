@@ -330,8 +330,8 @@ const folderInline = reactive({
   loadingCandidates: false,
   busy: false,
   error: '',
-  targetHint: '',
-  showTargetHint: false,
+  isMultiRoot: false,
+  targetRootAbs: '',
 })
 
 watch(() => folderInline.open, (open) => {
@@ -352,6 +352,16 @@ let blurTimer: ReturnType<typeof setTimeout> | null = null
 type RailRow =
   | ({ kind: 'folder' } & FlatFolder)
   | { kind: 'edit'; depth: number }
+
+/** Target root hint only when create falls back to default root (top-level multi-root or ambiguous parent). */
+const createTargetHintText = computed(() => {
+  if (folderInline.mode !== 'new-sub' || folderInline.loadingCandidates || !folderInline.isMultiRoot) return ''
+  if (!folderInline.targetRootAbs) return ''
+  if (!folderInline.parentRel) return folderInline.targetRootAbs
+  const nonSymlinks = folderInline.candidates.filter((c) => !c.is_symlink)
+  if (nonSymlinks.length === 1) return ''
+  return combineRootAndRelativePath(folderInline.targetRootAbs, folderInline.parentRel)
+})
 
 /** Folder rows with the inline edit row spliced into its exact creation/rename slot. */
 const railRows = computed<RailRow[]>(() => {
@@ -471,7 +481,7 @@ async function loadCreateContext(parentRel: string): Promise<void> {
     ])
     if (seq !== inlineCandidatesSeq || !folderInline.open || folderInline.mode !== 'new-sub' || folderInline.parentRel !== parentRel) return
     const roots = (Array.isArray(rootsRes?.roots) ? rootsRes.roots : []).filter(Boolean)
-    folderInline.showTargetHint = roots.length > 1
+    folderInline.isMultiRoot = roots.length > 1
     const cands = Array.isArray(parentRes?.candidates)
       ? parentRes.candidates.filter((c) => Boolean(c?.folder_path))
       : []
@@ -481,7 +491,7 @@ async function loadCreateContext(parentRel: string): Promise<void> {
       const nonSymlinks = cands.filter((c) => !c.is_symlink)
       if (nonSymlinks.length === 1 && nonSymlinks[0]!.root) targetRoot = nonSymlinks[0]!.root!
     }
-    folderInline.targetHint = targetRoot ? combineRootAndRelativePath(targetRoot, parentRel) : ''
+    folderInline.targetRootAbs = targetRoot || ''
   } finally {
     if (seq === inlineCandidatesSeq && folderInline.open) folderInline.loadingCandidates = false
   }
@@ -493,7 +503,7 @@ function openNewFolderInline(parentRel: string | null = null): void {
   Object.assign(folderInline, {
     open: true, mode: 'new-sub', parentRel: base, oldRel: '', initialValue: '', value: '',
     candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
-    targetHint: '', showTargetHint: false,
+    isMultiRoot: false, targetRootAbs: '',
   })
   // Ensure parent (and its ancestors) is expanded so the inline row is visible.
   expandForCreateParent(base)
@@ -537,7 +547,7 @@ function openRenameFolderInline(rel: string): void {
   Object.assign(folderInline, {
     open: true, mode: 'rename', parentRel: '', oldRel: rel, initialValue: leaf, value: leaf,
     candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
-    targetHint: '', showTargetHint: false,
+    isMultiRoot: false, targetRootAbs: '',
   })
   inlineCandidatesPromise = loadRenameCandidates(rel)
 }
@@ -1504,11 +1514,10 @@ const {
               data-testid="folder-inline-error"
             >{{ folderInline.error }}</p>
             <p
-              v-else-if="folderInline.mode === 'new-sub' && folderInline.showTargetHint && folderInline.targetHint"
+              v-else-if="createTargetHintText"
               class="mt-0.5 truncate pl-[46px] pr-1 lm-t-micro text-faint"
               data-testid="folder-inline-target-hint"
-              :title="folderInline.targetHint"
-            >{{ folderInline.targetHint }}</p>
+            >{{ createTargetHintText }}</p>
           </div>
 
           <div
