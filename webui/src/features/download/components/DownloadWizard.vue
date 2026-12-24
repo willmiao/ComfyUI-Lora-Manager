@@ -13,6 +13,7 @@ import {
   type DownloadRoutingDecision,
 } from '@/api/lora'
 import type { FolderNode } from '@/api/types'
+import FolderTree from '@/components/FolderTree.vue'
 import {
   activeRoutingGroupForSelection,
   defaultFileForVersion,
@@ -669,7 +670,10 @@ async function prepareDestination(): Promise<void> {
   }
   if (!folderTree.value.length) {
     fetchUnifiedFolderNodes()
-      .then((nodes) => { folderTree.value = nodes })
+      .then((nodes) => {
+        folderTree.value = nodes
+        folderTreeExpanded.value = new Set(collectFolderPaths(nodes))
+      })
       .catch(() => { folderTree.value = [] })
   }
 }
@@ -835,6 +839,7 @@ function resetWizard(): void {
   folderTree.value = []
   newFolderName.value = ''
   newFolderOpen.value = false
+  folderTreeExpanded.value = new Set()
   createFolderError.value = ''
   expandedVersions.value = {}
   visitedSteps.value = new Set(['urls'])
@@ -871,17 +876,33 @@ watch(
   },
 )
 
-const flatFolderRows = computed(() => {
-  const rows: Array<{ path: string; name: string; depth: number }> = []
-  const walk = (nodes: FolderNode[], depth: number) => {
-    for (const n of nodes || []) {
-      rows.push({ path: n.path, name: n.name, depth })
-      if (n.children?.length && depth < 5) walk(n.children, depth + 1)
-    }
+const folderTreeExpanded = ref<Set<string>>(new Set())
+const dlFolderTreeRef = ref<InstanceType<typeof FolderTree> | null>(null)
+
+function collectFolderPaths(nodes: FolderNode[]): string[] {
+  const out: string[] = []
+  for (const n of nodes || []) {
+    out.push(n.path)
+    if (n.children?.length) out.push(...collectFolderPaths(n.children))
   }
-  walk(folderTree.value, 0)
-  return rows
-})
+  return out
+}
+
+function toggleWizardNewFolder(): void {
+  newFolderOpen.value = !newFolderOpen.value
+  createFolderError.value = ''
+  if (!newFolderOpen.value) newFolderName.value = ''
+}
+
+function closeWizardNewFolder(): void {
+  newFolderOpen.value = false
+  newFolderName.value = ''
+  createFolderError.value = ''
+}
+
+function onSubfolderInputCommit(): void {
+  dlFolderTreeRef.value?.reveal(subfolderClean.value)
+}
 
 async function selectTreeFolder(rel: string): Promise<void> {
   const seq = ++folderResolveSeq
@@ -943,6 +964,8 @@ async function onCreateWizardFolder(): Promise<void> {
     newFolderName.value = ''
     toast.success(t('webui.folder.created', {}, 'Folder created'))
     folderTree.value = await fetchUnifiedFolderNodes()
+    folderTreeExpanded.value = new Set(collectFolderPaths(folderTree.value))
+    dlFolderTreeRef.value?.reveal(targetRel)
   } catch (error) {
     createFolderError.value = (error as Error)?.message || 'Could not create folder'
   } finally {
@@ -1500,7 +1523,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="text-xs font-medium text-accent hover:underline"
                   data-testid="dl-new-folder-toggle"
-                  @click="newFolderOpen = !newFolderOpen"
+                  @click="toggleWizardNewFolder"
                 >{{ t('webui.download.wizard.newFolderAction', {}, '+ New folder') }}</button>
               </div>
               <input
@@ -1510,48 +1533,36 @@ onBeforeUnmount(() => {
                 :disabled="destination.useDefaultPath"
                 :placeholder="t('webui.download.wizard.subfolderPlaceholder', {}, 'Optional relative subfolder e.g. Flux.1 D/style')"
                 class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink disabled:opacity-60"
+                @blur="onSubfolderInputCommit"
+                @keydown.enter.prevent="onSubfolderInputCommit"
               />
-              <div v-if="newFolderOpen" class="flex items-center gap-2 pt-1">
-                <input
-                  v-model="newFolderName"
-                  type="text"
-                  class="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-accent-border disabled:opacity-60"
-                  :placeholder="t('webui.download.wizard.newFolderPlaceholder', {}, 'New folder name (created inside current subfolder)')"
-                  :disabled="destination.useDefaultPath"
-                  data-testid="dl-new-folder-input"
-                  @keydown.enter.prevent="onCreateWizardFolder"
-                />
-                <button
-                  type="button"
-                  class="h-8 flex-none rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50"
-                  :disabled="destination.useDefaultPath || !destination.rootPath || !newFolderName.trim() || createFolderBusy"
-                  data-testid="dl-create-folder"
-                  @click="onCreateWizardFolder"
-                >{{ createFolderBusy ? t('webui.download.wizard.creatingFolder', {}, 'Creating…') : t('webui.download.wizard.newFolderAction', {}, '+ New folder') }}</button>
-              </div>
               <p v-if="createFolderError" class="text-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
             </div>
 
-            <!-- Folder tree browser (relative paths) -->
-            <div v-if="!destination.useDefaultPath" class="space-y-2" data-testid="dl-folder-browser">
-              <div class="flex items-center justify-between text-xs text-ink-soft">
-                <span>{{ t('webui.download.wizard.pickFromTree', {}, 'Browse existing folders') }}</span>
-                <button type="button" class="text-accent hover:underline" @click="selectTreeFolder('')">{{ t('webui.download.wizard.rootFolderShort', {}, 'Root folder') }}</button>
-              </div>
-              <div class="max-h-36 overflow-y-auto rounded-lg border border-line bg-surface p-1">
-                <button
-                  v-for="row in flatFolderRows"
-                  :key="row.path"
-                  type="button"
-                  class="block w-full truncate rounded px-2 py-1 text-left text-xs hover:bg-hover"
-                  :class="subfolderClean === row.path ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-soft'"
-                  :style="{ paddingLeft: `${8 + row.depth * 14}px` }"
-                  :data-rel="row.path"
-                  data-testid="dl-tree-folder"
-                  @click="selectTreeFolder(row.path)"
-                >{{ row.name }}</button>
-                <p v-if="!flatFolderRows.length" class="px-2 py-2 text-xs text-muted">{{ t('webui.download.wizard.emptyFolderTree', {}, 'No subfolders yet — type a new subfolder above') }}</p>
-              </div>
+            <!-- Shared collapsible folder tree browser with inline New folder row -->
+            <div class="space-y-2" data-testid="dl-folder-browser">
+              <span class="block text-xs text-ink-soft">{{ t('webui.download.wizard.pickFromTree', {}, 'Browse existing folders') }}</span>
+              <FolderTree
+                ref="dlFolderTreeRef"
+                v-model:expanded="folderTreeExpanded"
+                :nodes="folderTree"
+                :selected-path="subfolderClean"
+                :disabled="destination.useDefaultPath"
+                :root-label="t('webui.download.wizard.rootFolderShort', {}, 'Root folder')"
+                root-test-id="dl-tree-root"
+                node-test-id="dl-tree-folder"
+                expand-test-id="dl-tree-expand"
+                :new-row-open="newFolderOpen"
+                :new-row-parent="subfolderClean"
+                v-model:new-row-value="newFolderName"
+                :new-row-busy="createFolderBusy"
+                new-row-input-test-id="dl-new-folder-input"
+                new-row-create-test-id="dl-create-folder"
+                :empty-label="t('webui.download.wizard.emptyFolderTree', {}, 'No subfolders yet — type a new subfolder above')"
+                @select="selectTreeFolder"
+                @submit-new-row="onCreateWizardFolder"
+                @cancel-new-row="closeWizardNewFolder"
+              />
             </div>
 
             <div v-if="routing" class="space-y-2 rounded-xl border border-line bg-hover/40 p-3 text-xs">

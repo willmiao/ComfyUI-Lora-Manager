@@ -181,6 +181,6 @@
    - 报告数据来源同时接 HTTP 返回与 `/ws/fetch-progress` 终态帧（`completed` / `cancelled` / `rate_limited` 帧已带 `failures` 与计数），两者幂等合并；归一化函数显式按 `status` 字段判断取消/限流（WS 帧的 `success` 是成功计数整数而非布尔）。失败明细超前端上限截断时 CSV 注明截断。
 5. **F07 M4 `FolderTree.vue` 抽取修订（Download Destination 与 Move 共用）**：
    - 抽轻量展示型受控树组件（`FolderTree.vue`），**不**直接复用侧栏 `FolderRail`。复用 Move 弹窗已有的 `expanded` 集合 + 仅遍历展开节点的扁平化逻辑：可展开 caret、行高 **29px**、滚动区 max-height **240px**、根行 sticky 置顶、截断行带完整相对路径 `title`。
-   - Download Destination **按当前 `rootPath` 单根渲染子树**（不再把多个根的同名相对目录合并成同一行导致点击后异步跳根）；点树节点写回 `destination.subfolder`（清除 `useDefaultPath`）。
+   - Download Destination 与 Move 共用同一棵 `<FolderTree>` 渲染结构（根行 + 可折叠节点行）；因后端 unified tree 接口本身返回跨根合并的相对目录树，点树节点仍沿用 Download 既有的 `resolveFolderOnDisk(rel)` 解析物理目录并优先当前 root（保留竞态守卫），选中高亮按 `subfolderClean` 相对路径同步。
    - 保留手动 `Subfolder` 输入框并与树双向同步：手动输入/回车合法相对路径后自动展开其祖先节点并高亮；`+ New folder` 在树内当前选中节点（或根）下方插入 **inline 新建行**（与侧栏 inline 新建一致的 Enter 保存 / Esc 取消），不另弹 modal 或大块独立表单。
    - **视觉 Token 收口**：`FilterInspector.vue` 内写死的 `text-xs` 全部收编为 `.lm-t-*` / 对应 `--lm-fs-*` token（保持 28px chip 高度），并清理 `bridge.ts` 零调用的 `exitPreview` / `exitPreviewUrl` / `legacyDetailUrl` / `openLegacyDetail` 导出与 `FolderRail` 无监听者的 `lm:open-duplicates` 死派发。

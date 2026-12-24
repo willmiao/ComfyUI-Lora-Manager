@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, ChevronRight, Folder, FolderPlus, LoaderCircle, X } from '@lucide/vue'
+import { FolderPlus, LoaderCircle, X } from '@lucide/vue'
 import type { FolderNode } from '@/api/types'
 import { resolveFolderOnDisk, type ResolveFolderCandidate } from '@/api/lora'
 import { t } from '@/i18n'
+import FolderTree from '@/components/FolderTree.vue'
 
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled]):not([tabindex="-1"])',
@@ -15,13 +16,6 @@ const FOCUSABLE_SELECTOR = [
 ].join(',')
 
 const INVALID_FOLDER_CHARS = /[\\/:*?"<>|]/
-
-interface FlatFolder {
-  node: FolderNode
-  depth: number
-  hasChildren: boolean
-  isExpanded: boolean
-}
 
 const props = withDefaults(
   defineProps<{
@@ -56,7 +50,6 @@ const emit = defineEmits<{
 
 const dialogEl = ref<HTMLElement | null>(null)
 const rootSelectEl = ref<HTMLSelectElement | null>(null)
-const newFolderInputEl = ref<HTMLInputElement | null>(null)
 const pendingNewRel = ref('')
 
 const selectedRoot = ref('')
@@ -84,20 +77,6 @@ const targetPath = computed(() => {
   return `${base}/${rel}`
 })
 const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
-
-const flatFolders = computed<FlatFolder[]>(() => {
-  const result: FlatFolder[] = []
-  const walk = (nodes: FolderNode[], depth: number): void => {
-    for (const node of nodes) {
-      const hasChildren = Boolean(node.children && node.children.length)
-      const isExpanded = hasChildren && expanded.value.has(node.path)
-      result.push({ node, depth, hasChildren, isExpanded })
-      if (isExpanded) walk(node.children, depth + 1)
-    }
-  }
-  walk(props.tree, 0)
-  return result
-})
 
 const titleText = computed(() =>
   props.count > 1
@@ -228,27 +207,24 @@ async function resolveSelectedFolder(): Promise<void> {
   }
 }
 
-function toggleExpand(path: string): void {
-  const next = new Set(expanded.value)
-  if (next.has(path)) next.delete(path)
-  else next.add(path)
-  expanded.value = next
-}
-
 function selectFolder(path: string): void {
   if (props.busy || useDefaultPath.value) return
   selectedRel.value = path
   void resolveSelectedFolder()
 }
 
+function closeNewFolder(): void {
+  showNewFolder.value = false
+  newFolderDraft.value = ''
+  newFolderError.value = ''
+}
+
 function toggleNewFolder(): void {
   if (props.busy || useDefaultPath.value || !selectedRoot.value) return
-  showNewFolder.value = !showNewFolder.value
-  newFolderError.value = ''
-  if (showNewFolder.value) {
-    void nextTick(() => newFolderInputEl.value?.focus())
-  } else {
-    newFolderDraft.value = ''
+  if (showNewFolder.value) closeNewFolder()
+  else {
+    newFolderError.value = ''
+    showNewFolder.value = true
   }
 }
 
@@ -459,100 +435,39 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div
-            class="max-h-[240px] overflow-y-auto rounded-xl border border-line bg-surface-2 p-1.5"
-            :class="{ 'opacity-50': useDefaultPath }"
-            data-testid="move-folder-tree"
-          >
-            <button
-              type="button"
-              class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left lm-t-xs transition-colors disabled:pointer-events-none"
-              :class="selectedRel === '' ? 'bg-accent-soft text-accent ring-1 ring-accent-border' : 'text-ink-soft hover:bg-hover'"
+          <div data-testid="move-folder-tree" :class="{ 'opacity-50': useDefaultPath }">
+            <FolderTree
+              :nodes="tree"
+              :selected-path="selectedRel"
+              :expanded="expanded"
               :disabled="useDefaultPath || busy"
-              data-testid="move-tree-root"
-              @click="selectFolder('')"
-            >
-              <Folder :size="13" aria-hidden="true" />
-              <span>{{ t('webui.library.moveTreeRoot', {}, 'Root (no subfolder)') }}</span>
-            </button>
-
-            <div
-              v-for="entry in flatFolders"
-              :key="entry.node.path"
-              class="mt-0.5 flex items-center gap-1"
-              :style="{ paddingLeft: `${entry.depth * 16 + 4}px` }"
-            >
-              <button
-                v-if="entry.hasChildren"
-                type="button"
-                class="grid size-5 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink disabled:opacity-40"
-                :disabled="useDefaultPath || busy"
-                :aria-label="entry.isExpanded ? t('webui.library.moveCollapseFolder', {}, 'Collapse folder') : t('webui.library.moveExpandFolder', {}, 'Expand folder')"
-                :aria-expanded="entry.isExpanded ? 'true' : 'false'"
-                data-testid="move-tree-expand"
-                :data-path="entry.node.path"
-                @click.stop="toggleExpand(entry.node.path)"
-              >
-                <ChevronDown v-if="entry.isExpanded" :size="13" aria-hidden="true" />
-                <ChevronRight v-else :size="13" aria-hidden="true" />
-              </button>
-              <span v-else class="size-5 shrink-0" aria-hidden="true" />
-
-              <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left lm-t-xs transition-colors disabled:pointer-events-none"
-                :class="selectedRel === entry.node.path
-                  ? 'bg-accent-soft text-accent ring-1 ring-accent-border'
-                  : 'text-ink-soft hover:bg-hover'"
-                :disabled="useDefaultPath || busy"
-                :aria-pressed="selectedRel === entry.node.path ? 'true' : 'false'"
-                data-testid="move-tree-node"
-                :data-path="entry.node.path"
-                @click="selectFolder(entry.node.path)"
-              >
-                <Folder :size="13" class="shrink-0" aria-hidden="true" />
-                <span class="truncate">{{ entry.node.name }}</span>
-                <span v-if="entry.node.count > 0" class="ml-auto shrink-0 font-mono text-[10px] text-muted">{{ entry.node.count }}</span>
-              </button>
-            </div>
-
-            <p v-if="!tree.length" class="px-2 py-2 lm-t-meta text-muted">
-              {{ t('webui.library.moveNoSubfolders', {}, 'No subfolders yet') }}
-            </p>
+              :root-label="t('webui.library.moveTreeRoot', {}, 'Root (no subfolder)')"
+              root-test-id="move-tree-root"
+              node-test-id="move-tree-node"
+              expand-test-id="move-tree-expand"
+              show-counts
+              :new-row-open="showNewFolder"
+              :new-row-parent="cleanRel"
+              :new-row-value="newFolderDraft"
+              :new-row-busy="createBusy"
+              new-row-input-test-id="move-new-folder-input"
+              new-row-create-test-id="move-new-folder-create"
+              :empty-label="t('webui.library.moveNoSubfolders', {}, 'No subfolders yet')"
+              @update:expanded="expanded = $event"
+              @select="selectFolder"
+              @update:new-row-value="newFolderDraft = $event"
+              @submit-new-row="onCreateFolder"
+              @cancel-new-row="closeNewFolder"
+            />
           </div>
-
-          <div v-if="showNewFolder" class="mt-2 rounded-lg border border-line bg-surface-2 p-2.5">
-            <div class="flex items-center gap-2">
-              <input
-                ref="newFolderInputEl"
-                v-model="newFolderDraft"
-                type="text"
-                class="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-mono lm-t-sm text-ink focus:border-accent-border focus:outline-none"
-                :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
-                :disabled="busy || createBusy"
-                data-testid="move-new-folder-input"
-                @keydown.enter.prevent="onCreateFolder"
-              >
-              <button
-                type="button"
-                class="inline-flex h-9 items-center gap-1 rounded-md bg-accent px-3 lm-t-xs font-semibold text-accent-ink disabled:opacity-45"
-                :disabled="busy || createBusy"
-                data-testid="move-new-folder-create"
-                @click="onCreateFolder"
-              >
-                <LoaderCircle v-if="createBusy" :size="12" class="animate-spin" aria-hidden="true" />
-                {{ t('settings.directoryPicker.create', {}, 'Create') }}
-              </button>
-            </div>
-            <p
-              v-if="newFolderError"
-              role="alert"
-              class="mt-1.5 lm-t-meta text-danger"
-              data-testid="move-new-folder-error"
-            >
-              {{ newFolderError }}
-            </p>
-          </div>
+          <p
+            v-if="newFolderError"
+            role="alert"
+            class="mt-1.5 lm-t-meta text-danger"
+            data-testid="move-new-folder-error"
+          >
+            {{ newFolderError }}
+          </p>
         </div>
 
         <div class="mt-4 rounded-lg bg-surface-2 px-3 py-2">
