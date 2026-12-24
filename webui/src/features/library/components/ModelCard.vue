@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Copy, Eye, EyeOff, Globe, Send, Star } from '@lucide/vue'
+import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge } from '@/lib/model'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
@@ -43,6 +43,8 @@ const props = withDefaults(
     favoritePending?: boolean
     eager?: boolean
     groupByModel?: boolean
+    /** When the active library sort is usage-based, surface usage_count as `N×`. */
+    usageSort?: boolean
     showSubtype?: boolean
     showFavorite?: boolean
     draggableCard?: boolean
@@ -55,6 +57,7 @@ const props = withDefaults(
     favoritePending: false,
     eager: false,
     groupByModel: undefined,
+    usageSort: false,
     showSubtype: true,
     showFavorite: true,
     draggableCard: true,
@@ -430,6 +433,46 @@ const versionsLinkLabel = computed(() => {
   const count = Number(props.model.version_count || 0)
   return t('modelCard.footer.versionCount', { count }, `${count} versions`)
 })
+const versionsLinkTitle = computed(() => t('modelCard.footer.viewAllVersions', {}, 'View all local versions'))
+
+const showQuantChip = computed(
+  () => Boolean(props.model.quantization) && props.settings?.show_quantization_on_card !== false && !showVersionsLink.value,
+)
+const hlTags = computed<string[]>(() => {
+  if (showVersionsLink.value) return []
+  const tags = Array.isArray(props.model.auto_tags) ? props.model.auto_tags : []
+  const found: string[] = []
+  for (const raw of tags) {
+    const value = String(raw || '').trim().toUpperCase()
+    if ((value === 'HIGH' || value === 'LOW') && !found.includes(value)) found.push(value)
+    if (found.length >= 2) break
+  }
+  return found
+})
+function hlLabel(tag: string): string {
+  const density = props.settings?.display_density || 'default'
+  if (density === 'medium' || density === 'compact') return tag === 'HIGH' ? 'H' : 'L'
+  return tag
+}
+const hasMiddleSlot = computed(
+  () => showVersionsLink.value || Boolean(metaParts.value.version) || hlTags.value.length > 0,
+)
+const showUsageCount = computed(
+  () => props.usageSort && typeof props.model.usage_count === 'number' && Number.isFinite(props.model.usage_count),
+)
+const usageTitle = computed(() => t('modelCard.usage.timesUsed', {}, 'Times used'))
+const skipRefreshTitle = computed(() => t('modelCard.badges.skipRefresh', {}, 'Metadata refresh skipped'))
+const metaRowTitle = computed(() => {
+  const parts = [metaParts.value.base]
+  if (showVersionsLink.value) parts.push(versionsLinkLabel.value)
+  else {
+    if (hlTags.value.length) parts.push(hlTags.value.join('/'))
+    if (metaParts.value.versionFull) parts.push(metaParts.value.versionFull)
+  }
+  if (metaParts.value.size) parts.push(metaParts.value.size)
+  if (showUsageCount.value) parts.push(`${props.model.usage_count}×`)
+  return parts.join(' · ')
+})
 
 function onVersionsClick(event: MouseEvent): void {
   event.stopPropagation()
@@ -707,14 +750,6 @@ onBeforeUnmount(stopCycle)
         data-testid="card-title"
       >{{ title }}</span>
 
-      <!-- Selection ring (bulk) -->
-      <span
-        v-if="bulkMode && selected"
-        class="pointer-events-none absolute inset-0 z-30 rounded-[11px] border-2 border-[var(--lm-accent)]"
-        aria-hidden="true"
-        data-testid="card-selected-ring"
-      />
-
       <!-- Unified badges fixed top-left (subtype first, then UPDATE); yield to top-right hover capsule on hover -->
       <button
         v-if="bulkMode"
@@ -737,7 +772,7 @@ onBeforeUnmount(stopCycle)
       </button>
 
       <div
-        v-if="showSubtype || model.update_available || isExcludedCard"
+        v-if="showSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh"
         class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
         data-slot="top-left"
       >
@@ -764,6 +799,15 @@ onBeforeUnmount(stopCycle)
           :aria-label="updateTitle"
           data-testid="card-update-chip"
         >{{ updateLabel }}</span>
+        <span
+          v-if="model.skip_metadata_refresh"
+          class="inline-grid size-[18px] place-items-center rounded-[5px] border border-[#F2B563]/45 bg-[rgba(12,15,19,0.8)] text-[#F2B563]"
+          :title="skipRefreshTitle"
+          :aria-label="skipRefreshTitle"
+          data-testid="card-skip-refresh-badge"
+        >
+          <Ban :size="11" :stroke-width="2.2" aria-hidden="true" />
+        </span>
       </div>
 
       <!-- Desktop hover action capsule at familiar top-right slot -->
@@ -839,16 +883,7 @@ onBeforeUnmount(stopCycle)
     <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
       <div class="flex min-w-0 flex-1 items-center gap-1.5">
         <button
-          v-if="showVersionsLink"
-          type="button"
-          class="min-w-0 truncate font-mono lm-t-card-meta font-semibold leading-none text-accent underline-offset-2 hover:underline"
-          :title="versionsLinkLabel"
-          data-testid="card-versions-link"
-          @click="onVersionsClick"
-        >{{ versionsLinkLabel }}</button>
-        <template v-else>
-        <button
-          v-if="model.quantization"
+          v-if="showQuantChip"
           type="button"
           class="shrink-0 rounded border border-accent-border bg-accent-soft px-1 py-px font-mono lm-t-micro font-semibold leading-none text-accent transition-colors hover:border-accent"
           :title="`${model.quantization} — ${quantLabel}`"
@@ -858,20 +893,46 @@ onBeforeUnmount(stopCycle)
         >{{ model.quantization }}</button>
         <div
           class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
-          :title="metaParts.fullText"
+          :title="metaRowTitle"
           data-testid="card-meta"
         >
           <span class="max-w-[45%] shrink truncate" :title="metaParts.base" data-testid="card-meta-base">{{ metaParts.base }}</span>
-          <template v-if="metaParts.version">
+          <template v-if="hasMiddleSlot">
             <span class="shrink-0 opacity-50" aria-hidden="true">·</span>
-            <span class="min-w-0 flex-1 truncate" :title="metaParts.versionFull" data-testid="card-meta-version">{{ metaParts.version }}</span>
+            <button
+              v-if="showVersionsLink"
+              type="button"
+              class="min-w-0 flex-1 truncate text-left font-mono lm-t-card-meta font-semibold leading-none text-accent underline-offset-2 hover:underline"
+              :title="versionsLinkTitle"
+              data-testid="card-versions-link"
+              @click="onVersionsClick"
+            >{{ versionsLinkLabel }}</button>
+            <template v-else>
+              <span
+                v-for="tag in hlTags"
+                :key="tag"
+                class="lm-hl-badge shrink-0 rounded-[3px] px-1 py-[2px] font-sans font-semibold leading-none tracking-normal"
+                :class="tag === 'HIGH' ? 'lm-hl-high' : 'lm-hl-low'"
+                :title="tag"
+                :data-testid="`card-hl-${tag.toLowerCase()}`"
+              >{{ hlLabel(tag) }}</span>
+              <span
+                v-if="metaParts.version"
+                class="min-w-0 flex-1 truncate"
+                :title="metaParts.versionFull"
+                data-testid="card-meta-version"
+              >{{ metaParts.version }}</span>
+            </template>
           </template>
           <template v-if="metaParts.size">
-            <span v-if="metaParts.version" class="shrink-0 opacity-50" aria-hidden="true">·</span>
-            <span class="shrink-0 tabular-nums" :class="{ 'ml-auto': !metaParts.version }" data-testid="card-meta-size">{{ metaParts.size }}</span>
+            <span v-if="hasMiddleSlot" class="shrink-0 opacity-50" aria-hidden="true">·</span>
+            <span class="shrink-0 tabular-nums" :class="{ 'ml-auto': !metaParts.version && !showVersionsLink }" data-testid="card-meta-size">{{ metaParts.size }}</span>
+          </template>
+          <template v-if="showUsageCount">
+            <span class="shrink-0 opacity-50" aria-hidden="true">·</span>
+            <span class="shrink-0 tabular-nums text-ink-soft" :title="usageTitle" data-testid="card-usage-count">{{ model.usage_count }}×</span>
           </template>
         </div>
-        </template>
       </div>
           </div>
         <!-- Touch-only single menu button per F05/F07 -->
@@ -991,8 +1052,29 @@ onBeforeUnmount(stopCycle)
   border-color: var(--lm-accent);
 }
 
-.lm-model-card.is-selected .lm-card-cover {
+.lm-model-card.is-selected .lm-card-cover,
+.lm-model-card.is-selected:hover .lm-card-cover {
   border-color: var(--lm-accent);
+  box-shadow: 0 0 0 2px var(--lm-accent);
+}
+
+.lm-hl-badge {
+  font-size: 9.5px;
+}
+@media (min-width: 1600px) {
+  .lm-hl-badge {
+    font-size: 10px;
+  }
+}
+.lm-hl-high {
+  color: color-mix(in srgb, var(--lm-accent) 86%, var(--lm-ink-strong));
+  background: color-mix(in srgb, var(--lm-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lm-accent) 34%, transparent);
+}
+.lm-hl-low {
+  color: color-mix(in srgb, var(--lm-success) 86%, var(--lm-ink-strong));
+  background: color-mix(in srgb, var(--lm-success) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lm-success) 36%, transparent);
 }
 
 .lm-card-pill-btn:hover:not(:disabled) {

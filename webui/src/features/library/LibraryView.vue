@@ -3771,6 +3771,7 @@ function clearFilters(): void {
                   :favorite-pending="pendingFavorites.has(cell.model.file_path)"
                   :eager="cell.index < 10"
                   :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
+                  :usage-sort="filters.sort.startsWith('usage')"
                   :excluded="Boolean(cell.model.exclude)"
                   @open-versions="onOpenVersions"
                   @activate="onActivate"

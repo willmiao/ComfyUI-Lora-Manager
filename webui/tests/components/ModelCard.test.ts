@@ -262,7 +262,7 @@ describe('ModelCard — bulk mode', () => {
     expect(checkbox.attributes('aria-checked')).toBe('false')
     expect(checkbox.element.closest('[data-slot="top-right"]')).not.toBeNull()
     expect(wrapper.find('[data-testid="card-hover-pill"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="card-selected-ring"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="model-card"]').classes()).not.toContain('is-selected')
     expect(wrapper.get('[data-testid="model-card"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.get('[data-testid="model-card"]').attributes('data-bulk-mode')).toBe('true')
   })
@@ -274,7 +274,8 @@ describe('ModelCard — bulk mode', () => {
     expect(card.attributes('data-selected')).toBe('true')
     expect(card.attributes('aria-pressed')).toBe('true')
     expect(card.attributes('aria-label')).toBe('Deselect Anime Style LoRA')
-    expect(wrapper.find('[data-testid="card-selected-ring"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="card-selected-ring"]').exists()).toBe(false)
+    expect(wrapper.findAll('.lm-card-cover')).toHaveLength(1)
 
     const checkbox = wrapper.get('[data-testid="card-checkbox"]')
     expect(checkbox.attributes('aria-checked')).toBe('true')
@@ -642,5 +643,67 @@ describe('ModelCard — mouse vs keyboard focus retention', () => {
     await send.trigger('click', { detail: 0 })
     expect(document.activeElement).toBe(sendEl)
     wrapper.unmount()
+  })
+})
+
+describe('ModelCard — 2B badges and meta parity', () => {
+  it('shows a skip-metadata-refresh icon in the top-left group whenever flag is set', () => {
+    const { wrapper } = mountCard({ skip_metadata_refresh: true }, makeSettings(), { showSubtype: false })
+    const badge = wrapper.get('[data-testid="card-skip-refresh-badge"]')
+    expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(badge.attributes('title')).toBe('Metadata refresh skipped')
+
+    const clean = mountCard({ skip_metadata_refresh: false }).wrapper
+    expect(clean.find('[data-testid="card-skip-refresh-badge"]').exists()).toBe(false)
+    clean.unmount()
+  })
+
+  it('honors show_quantization_on_card for the card quant chip', () => {
+    const on = mountCard({ quantization: 'Q6_K' }, makeSettings({ show_quantization_on_card: true })).wrapper
+    expect(on.get('[data-testid="card-quant-badge"]').text()).toBe('Q6_K')
+    on.unmount()
+
+    const off = mountCard({ quantization: 'Q6_K' }, makeSettings({ show_quantization_on_card: false })).wrapper
+    expect(off.find('[data-testid="card-quant-badge"]').exists()).toBe(false)
+    off.unmount()
+  })
+
+  it('keeps BASE and SIZE tracks in group-by-model mode with versions link replacing only VERSION', () => {
+    const { wrapper } = mountCard(
+      { quantization: 'Q8_0', auto_tags: ['HIGH'], version_count: 3, file_size: 1024 * 1024 * 24 },
+      makeSettings({ group_by_model: true }),
+      { groupByModel: true },
+    )
+    expect(wrapper.get('[data-testid="card-meta-base"]').text().length).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="card-meta-size"]').text().length).toBeGreaterThan(0)
+    const link = wrapper.get('[data-testid="card-versions-link"]')
+    expect(link.text()).toBe('3 versions')
+    expect(link.element.closest('[data-testid="card-meta"]')).not.toBeNull()
+    expect(wrapper.find('[data-testid="card-quant-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="card-hl-high"]').exists()).toBe(false)
+  })
+
+  it('renders HIGH/LOW chips with density short labels outside group mode', () => {
+    const full = mountCard({ auto_tags: ['HIGH', 'LOW', 'STYLE'] }).wrapper
+    expect(full.get('[data-testid="card-hl-high"]').text()).toBe('HIGH')
+    expect(full.get('[data-testid="card-hl-low"]').text()).toBe('LOW')
+    full.unmount()
+
+    const compact = mountCard({ auto_tags: ['LOW'] }, makeSettings({ display_density: 'compact' })).wrapper
+    expect(compact.find('[data-testid="card-hl-high"]').exists()).toBe(false)
+    const low = compact.get('[data-testid="card-hl-low"]')
+    expect(low.text()).toBe('L')
+    expect(low.attributes('title')).toBe('LOW')
+    compact.unmount()
+  })
+
+  it('shows usage_count only when usageSort is active', () => {
+    const on = mountCard({ usage_count: 12 }, makeSettings(), { usageSort: true }).wrapper
+    expect(on.get('[data-testid="card-usage-count"]').text()).toBe('12×')
+    on.unmount()
+
+    const off = mountCard({ usage_count: 12 }).wrapper
+    expect(off.find('[data-testid="card-usage-count"]').exists()).toBe(false)
+    off.unmount()
   })
 })
