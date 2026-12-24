@@ -147,7 +147,7 @@
             "viewOnSource": "Открыть {source}",
             "sendToWorkflow": "Отправить в ComfyUI (Клик: Добавить, Shift+Клик: Заменить)",
             "copyLoRASyntax": "Копировать синтаксис LoRA",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "Другие действия",
             "checkpointNameCopied": "Имя checkpoint скопировано",
             "toggleBlur": "Переключить размытие",
             "show": "Показать",
@@ -1091,10 +1091,10 @@
                 "action": "Массово"
             },
             "selectAll": {
-                "action": "[TODO: Translate] Select all",
-                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
-                "deselectAll": "[TODO: Translate] Deselect all",
-                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
+                "action": "Выбрать все",
+                "selectAllTitle": "Выбрать все отфильтрованные модели (Ctrl/Cmd+A)",
+                "deselectAll": "Снять выделение со всех",
+                "deselectAllTitle": "Очистить текущий выбор"
             },
             "duplicates": {
                 "title": "Найти дубликаты",

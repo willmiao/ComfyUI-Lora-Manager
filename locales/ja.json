@@ -147,7 +147,7 @@
             "viewOnSource": "{source} で見る",
             "sendToWorkflow": "ComfyUIに送信（クリック：追加、Shift+クリック：置換）",
             "copyLoRASyntax": "LoRA構文をコピー",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "その他の操作",
             "checkpointNameCopied": "Checkpointの名前をコピーしました",
             "toggleBlur": "ぼかしの切り替え",
             "show": "表示",
@@ -1091,10 +1091,10 @@
                 "action": "一括"
             },
             "selectAll": {
-                "action": "[TODO: Translate] Select all",
-                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
-                "deselectAll": "[TODO: Translate] Deselect all",
-                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
+                "action": "すべて選択",
+                "selectAllTitle": "絞り込んだモデルをすべて選択 (Ctrl/Cmd+A)",
+                "deselectAll": "すべての選択を解除",
+                "deselectAllTitle": "現在の選択をクリア"
             },
             "duplicates": {
                 "title": "重複を検索",

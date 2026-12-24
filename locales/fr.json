@@ -147,7 +147,7 @@
             "viewOnSource": "Voir sur {source}",
             "sendToWorkflow": "Envoyer vers ComfyUI (Clic: Ajouter, Maj+Clic: Remplacer)",
             "copyLoRASyntax": "Copier la syntaxe LoRA",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "Plus d'actions",
             "checkpointNameCopied": "Nom du checkpoint copié",
             "toggleBlur": "Basculer le flou",
             "show": "Afficher",
@@ -1091,10 +1091,10 @@
                 "action": "Groupé"
             },
             "selectAll": {
-                "action": "[TODO: Translate] Select all",
-                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
-                "deselectAll": "[TODO: Translate] Deselect all",
-                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
+                "action": "Tout sélectionner",
+                "selectAllTitle": "Sélectionner tous les modèles filtrés (Ctrl/Cmd+A)",
+                "deselectAll": "Tout désélectionner",
+                "deselectAllTitle": "Effacer la sélection actuelle"
             },
             "duplicates": {
                 "title": "Trouver les doublons",

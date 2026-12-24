@@ -147,7 +147,7 @@
             "viewOnSource": "{source}에서 보기",
             "sendToWorkflow": "ComfyUI로 전송 (클릭: 추가, Shift+클릭: 교체)",
             "copyLoRASyntax": "LoRA 문법 복사",
-            "moreActions": "[TODO: Translate] More actions",
+            "moreActions": "추가 작업",
             "checkpointNameCopied": "Checkpoint 이름 복사됨",
             "toggleBlur": "블러 토글",
             "show": "보기",
@@ -1091,10 +1091,10 @@
                 "action": "일괄"
             },
             "selectAll": {
-                "action": "[TODO: Translate] Select all",
-                "selectAllTitle": "[TODO: Translate] Select all filtered models (Ctrl/Cmd+A)",
-                "deselectAll": "[TODO: Translate] Deselect all",
-                "deselectAllTitle": "[TODO: Translate] Clear the current selection"
+                "action": "모두 선택",
+                "selectAllTitle": "필터링된 모델 모두 선택 (Ctrl/Cmd+A)",
+                "deselectAll": "모두 선택 해제",
+                "deselectAllTitle": "현재 선택 지우기"
             },
             "duplicates": {
                 "title": "중복 찾기",
