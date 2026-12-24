@@ -4490,7 +4490,8 @@
             "runningShort": "[TODO: Translate] Running…",
             "expandAria": "[TODO: Translate] Expand {name}",
             "collapseAria": "[TODO: Translate] Collapse {name}",
-            "switchFolderAria": "[TODO: Translate] Switch folder"
+            "switchFolderAria": "[TODO: Translate] Switch folder",
+            "symlinkParentError": "[TODO: Translate] Subfolders cannot be created inside a symbolic link folder"
         },
         "duplicates": {
             "scopeFiltered": "[TODO: Translate] Current filter",

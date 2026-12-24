@@ -287,9 +287,15 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-testid="folder-inline-row"]')).toBeNull()
   })
 
-  it('create target hint is hidden when parent has unique root even in multi-root, shown only for root-level fallback, with no title tooltip', async () => {
+  it('create shows no root path hint and keeps subfolder in a root that already holds the parent', async () => {
     api.fetchLoraRoots.mockResolvedValue({ roots: ['/models/loras', '/models/loras2'] })
-    // Parent Flux.1 D uniquely resolves to /models/loras/Flux.1 D (single non-symlink candidate).
+    api.resolveFolderOnDisk.mockResolvedValue({
+      success: true,
+      candidates: [
+        { folder_path: '/models/loras2/Flux.1 D', root: '/models/loras2', is_symlink: false },
+        { folder_path: '/models/loras/Flux.1 D', root: '/models/loras', is_symlink: false },
+      ],
+    })
     await mountRail('/loras')
     await openMenuFor('Flux.1 D')
     bq('folder-menu-folder-new-sub').click()
@@ -297,18 +303,15 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-testid="folder-inline-row"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="folder-inline-target-hint"]')).toBeNull()
 
-    // Cancel then create at root level: multi-root default-root fallback shows plain text hint without title attr.
+    // default_lora_root is '/models/loras' (or roots[0] fallback): picks the candidate root that holds parent,
+    // never jumping to a root where parent does not exist. Root scanner order puts loras2 first -> picks /models/loras2
+    // when default_lora_root does not match any candidate root.
     const input = document.body.querySelector<HTMLInputElement>('[data-testid="folder-inline-input"]')!
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
-    await settle(10)
-    bq('folder-root-row').click()
-    await settle(20)
-    bq('folder-new-root').click()
+    input.value = 'Child'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     await settle(30)
-    const hint = document.querySelector<HTMLElement>('[data-testid="folder-inline-target-hint"]')
-    expect(hint).not.toBeNull()
-    expect(hint!.textContent?.trim()).toBe('/models/loras')
-    expect(hint!.getAttribute('title')).toBeNull()
+    expect(api.createModelFolder).toHaveBeenCalledWith('/models/loras2/Flux.1 D/Child')
   })
 
   it('Enter pressed while rename candidates are still loading waits for load and submits once', async () => {

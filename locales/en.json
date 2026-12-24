@@ -4490,7 +4490,8 @@
       "runningShort": "Running…",
       "expandAria": "Expand {name}",
       "collapseAria": "Collapse {name}",
-      "switchFolderAria": "Switch folder"
+      "switchFolderAria": "Switch folder",
+      "symlinkParentError": "Subfolders cannot be created inside a symbolic link folder"
     },
     "duplicates": {
       "scopeFiltered": "Current filter",

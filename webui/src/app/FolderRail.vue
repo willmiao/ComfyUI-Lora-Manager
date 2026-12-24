@@ -330,8 +330,6 @@ const folderInline = reactive({
   loadingCandidates: false,
   busy: false,
   error: '',
-  isMultiRoot: false,
-  targetRootAbs: '',
 })
 
 watch(() => folderInline.open, (open) => {
@@ -352,16 +350,6 @@ let blurTimer: ReturnType<typeof setTimeout> | null = null
 type RailRow =
   | ({ kind: 'folder' } & FlatFolder)
   | { kind: 'edit'; depth: number }
-
-/** Target root hint only when create falls back to default root (top-level multi-root or ambiguous parent). */
-const createTargetHintText = computed(() => {
-  if (folderInline.mode !== 'new-sub' || folderInline.loadingCandidates || !folderInline.isMultiRoot) return ''
-  if (!folderInline.targetRootAbs) return ''
-  if (!folderInline.parentRel) return folderInline.targetRootAbs
-  const nonSymlinks = folderInline.candidates.filter((c) => !c.is_symlink)
-  if (nonSymlinks.length === 1) return ''
-  return combineRootAndRelativePath(folderInline.targetRootAbs, folderInline.parentRel)
-})
 
 /** Folder rows with the inline edit row spliced into its exact creation/rename slot. */
 const railRows = computed<RailRow[]>(() => {
@@ -475,23 +463,11 @@ async function loadCreateContext(parentRel: string): Promise<void> {
   const seq = ++inlineCandidatesSeq
   folderInline.loadingCandidates = true
   try {
-    const [rootsRes, parentRes] = await Promise.all([
-      fetchLoraRoots().catch(() => ({ roots: [] as string[] })),
-      parentRel ? resolveFolderOnDisk(parentRel).catch(() => null) : Promise.resolve(null),
-    ])
+    const parentRes = parentRel ? await resolveFolderOnDisk(parentRel).catch(() => null) : null
     if (seq !== inlineCandidatesSeq || !folderInline.open || folderInline.mode !== 'new-sub' || folderInline.parentRel !== parentRel) return
-    const roots = (Array.isArray(rootsRes?.roots) ? rootsRes.roots : []).filter(Boolean)
-    folderInline.isMultiRoot = roots.length > 1
-    const cands = Array.isArray(parentRes?.candidates)
+    folderInline.candidates = Array.isArray(parentRes?.candidates)
       ? parentRes.candidates.filter((c) => Boolean(c?.folder_path))
       : []
-    folderInline.candidates = cands
-    let targetRoot = resolveDefaultRootFromRoots(roots)
-    if (parentRel) {
-      const nonSymlinks = cands.filter((c) => !c.is_symlink)
-      if (nonSymlinks.length === 1 && nonSymlinks[0]!.root) targetRoot = nonSymlinks[0]!.root!
-    }
-    folderInline.targetRootAbs = targetRoot || ''
   } finally {
     if (seq === inlineCandidatesSeq && folderInline.open) folderInline.loadingCandidates = false
   }
@@ -503,7 +479,6 @@ function openNewFolderInline(parentRel: string | null = null): void {
   Object.assign(folderInline, {
     open: true, mode: 'new-sub', parentRel: base, oldRel: '', initialValue: '', value: '',
     candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
-    isMultiRoot: false, targetRootAbs: '',
   })
   // Ensure parent (and its ancestors) is expanded so the inline row is visible.
   expandForCreateParent(base)
@@ -547,7 +522,6 @@ function openRenameFolderInline(rel: string): void {
   Object.assign(folderInline, {
     open: true, mode: 'rename', parentRel: '', oldRel: rel, initialValue: leaf, value: leaf,
     candidates: [], selectedCandidatePath: '', loadingCandidates: false, busy: false, error: '',
-    isMultiRoot: false, targetRootAbs: '',
   })
   inlineCandidatesPromise = loadRenameCandidates(rel)
 }
@@ -685,8 +659,9 @@ async function submitFolderInline(): Promise<void> {
   try {
     if (folderInline.mode === 'new-sub') {
       const parentRel = folderInline.parentRel
-      // Classic _createFolderRoot: unique non-symlink parent candidate -> its root;
-      // root-level or ambiguous parent -> default root. Never a user root picker.
+      // Subfolder creation always stays in a root that actually holds the parent
+      // directory (preferring default root when parent exists in multiple roots).
+      // Never jumps to a different root just because the parent is ambiguous.
       let absParent = ''
       if (parentRel) {
         let candidates = folderInline.candidates
@@ -694,8 +669,13 @@ async function submitFolderInline(): Promise<void> {
           const res = await resolveFolderOnDisk(parentRel).catch(() => null)
           candidates = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
         }
-        const nonSymlinks = candidates.filter((c) => !c.is_symlink)
-        if (nonSymlinks.length === 1) absParent = nonSymlinks[0]!.folder_path.replace(/[\\/]+$/, '')
+        const prefParent = preferredCandidate(candidates)
+        if (prefParent) {
+          absParent = prefParent.folder_path.replace(/[\\/]+$/, '')
+        } else if (candidates.length > 0) {
+          folderInline.error = t('webui.folder.symlinkParentError', {}, 'Subfolders cannot be created inside a symbolic link folder')
+          return
+        }
       }
       if (!absParent) {
         const rootsRes = await fetchLoraRoots().catch(() => ({ roots: [] as string[] }))
@@ -1513,11 +1493,7 @@ const {
               class="mt-1 break-words pl-[46px] pr-1 lm-t-micro leading-snug text-danger"
               data-testid="folder-inline-error"
             >{{ folderInline.error }}</p>
-            <p
-              v-else-if="createTargetHintText"
-              class="mt-0.5 truncate pl-[46px] pr-1 lm-t-micro text-faint"
-              data-testid="folder-inline-target-hint"
-            >{{ createTargetHintText }}</p>
+
           </div>
 
           <div
