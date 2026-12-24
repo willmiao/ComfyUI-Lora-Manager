@@ -558,6 +558,12 @@ class LoraService(BaseModelService):
 
         # Build folder filter
         if include_folders or exclude_folders:
+
+            def is_in_folder(folder: str, parent: str) -> bool:
+                # Match whole path segments so "flux" does not match "flux2"
+                parent = parent.rstrip("/")
+                return folder == parent or folder.startswith(f"{parent}/")
+
             filtered = []
             for lora in available_loras:
                 folder = lora.get("folder", "")
@@ -565,7 +571,7 @@ class LoraService(BaseModelService):
                 # Check exclude folders first
                 excluded = False
                 for exclude_folder in exclude_folders:
-                    if folder.startswith(exclude_folder):
+                    if is_in_folder(folder, exclude_folder):
                         excluded = True
                         break
 
@@ -576,7 +582,7 @@ class LoraService(BaseModelService):
                 if include_folders:
                     included = False
                     for include_folder in include_folders:
-                        if folder.startswith(include_folder):
+                        if is_in_folder(folder, include_folder):
                             included = True
                             break
                     if not included:

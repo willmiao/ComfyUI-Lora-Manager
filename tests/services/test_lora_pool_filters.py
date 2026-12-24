@@ -266,6 +266,32 @@ async def test_pool_filter_folders(lora_service):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "folders, expected",
+    [
+        ({"include": ["flux"], "exclude": []}, ["ink", "anna"]),
+        ({"include": ["flux/people"], "exclude": []}, ["anna"]),
+        ({"include": [], "exclude": ["flux"]}, ["klein", "dust", "root"]),
+    ],
+)
+async def test_pool_filter_folders_ignore_shared_name_prefix(
+    lora_service, folders, expected
+):
+    """A folder must not match siblings whose name starts with the same text."""
+    loras = [
+        {"file_name": "ink", "folder": "flux"},
+        {"file_name": "anna", "folder": "flux/people"},
+        {"file_name": "klein", "folder": "flux2"},
+        {"file_name": "dust", "folder": "flux_old"},
+        {"file_name": "root", "folder": ""},
+    ]
+
+    filtered = await lora_service._apply_pool_filters(loras, {"folders": folders})
+
+    assert [lora["file_name"] for lora in filtered] == expected
+
+
+@pytest.mark.asyncio
 async def test_pool_filter_tags(lora_service):
     """Test filtering by tags."""
     lora_service.filter_set.apply = Mock(side_effect=lambda data, criteria: data)
