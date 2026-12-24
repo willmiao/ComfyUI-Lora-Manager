@@ -28,6 +28,7 @@ import {
   FolderOpen,
   FolderTree,
   Layers,
+  PanelLeft,
   Shield,
 } from '@lucide/vue'
 import {
@@ -70,7 +71,7 @@ const DuplicatesWorkspace = defineAsyncComponent(() => import('@/features/duplic
 const ExampleImportDialog = defineAsyncComponent(
   () => import('@/features/detail/components/ExampleImportDialog.vue'),
 )
-import FolderPicker from '@/app/FolderPicker.vue'
+import { useSidebarStore } from '@/stores/sidebar'
 import {
   addModelTags,
   bulkDeleteModelsByPath,
@@ -161,6 +162,7 @@ const queryClient = useQueryClient()
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
+const sidebar = useSidebarStore()
 const selection = useSelectionStore()
 const toast = useToastStore()
 const taskStore = useTaskStore()
@@ -3120,7 +3122,17 @@ function clearFilters(): void {
         <!-- Breadcrumb + view controls -->
         <div v-show="!excludedMode && !duplicatesMode" class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div class="flex min-w-0 items-center gap-2">
-            <FolderPicker />
+            <button
+              v-if="sidebar.isNarrow || sidebar.hidden"
+              type="button"
+              class="grid size-8 flex-none place-items-center rounded-lg border border-line-strong bg-surface text-muted transition-colors hover:bg-hover hover:text-ink"
+              :data-testid="sidebar.isNarrow ? 'sidebar-drawer-trigger' : 'sidebar-restore-button'"
+              :aria-label="t('sidebar.showSidebar', {}, 'Show sidebar')"
+              :title="t('sidebar.showSidebar', {}, 'Show sidebar')"
+              @click="sidebar.isNarrow ? sidebar.openDrawer() : sidebar.setHidden(false)"
+            >
+              <PanelLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
+            </button>
             <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" aria-label="Breadcrumb">
             <House :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
             <button

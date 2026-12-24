@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   scanLoras: vi.fn(),
   refreshLoraUpdates: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  deleteFolderByPath: vi.fn(),
+  forgetModelFolder: vi.fn(),
 }))
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -59,6 +61,8 @@ beforeEach(() => {
   api.scanLoras.mockReset().mockResolvedValue({ success: true })
   api.refreshLoraUpdates.mockReset().mockResolvedValue({ success: true, records: [], events: [] })
   api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([])
+  api.deleteFolderByPath.mockReset().mockResolvedValue({ success: true, dry_run: true, model_count: 0, file_count: 0, dir_count: 0, restorable: true })
+  api.forgetModelFolder.mockReset().mockResolvedValue({ success: true })
 })
 
 afterEach(() => {
@@ -193,8 +197,8 @@ describe('FolderRail S6 folder context operations', () => {
 
     await openMenuFor('Flux.1 D')
     bq('folder-menu-delete-folder').click()
-    await settle(15)
-    expect(wrapper!.emitted('delete-folder')).toEqual([['/models/loras/Flux.1 D']])
+    await settle(20)
+    expect(document.body.querySelector('[data-testid="delete-folder-dialog"]')).not.toBeNull()
   })
 
   it('4. create auto-picks root (never a root select); rename keeps multi-root select with symlink disabled', async () => {

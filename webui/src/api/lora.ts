@@ -1375,6 +1375,24 @@ export async function deleteFolderByPath(
   }
 }
 
+/** POST forget-folder; drops recorded folder/cache entries for a folder absent on disk. */
+export async function forgetModelFolder(
+  relFolder: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; code?: string; error?: string; folder?: string }> {
+  try {
+    return await client.post<{ success?: boolean; code?: string; error?: string; folder?: string }>(
+      '/api/lm/loras/forget-folder',
+      { body: { folder: relFolder } },
+    )
+  } catch (err) {
+    if (err instanceof ApiError && err.body && typeof err.body === 'object') {
+      return err.body as { success?: boolean; code?: string; error?: string }
+    }
+    throw err
+  }
+}
+
 export interface FilenameTemplateRunDto {
   success?: boolean
   dry_run?: boolean

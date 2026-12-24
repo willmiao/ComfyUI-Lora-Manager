@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
+import { ChevronRight } from '@lucide/vue'
 import { t } from '@/i18n'
 import AppHeader from '@/app/AppHeader.vue'
 import FolderRail from '@/app/FolderRail.vue'
@@ -16,23 +17,12 @@ const DownloadWizard = defineAsyncComponent(
 const DownloadBatchSummaryDialog = defineAsyncComponent(
   () => import('@/features/download/components/DownloadBatchSummaryDialog.vue'),
 )
-const DeleteFolderDialog = defineAsyncComponent(
-  () => import('@/features/library/components/DeleteFolderDialog.vue'),
-)
 const FilenameTemplateDialog = defineAsyncComponent(
   () => import('@/features/library/components/FilenameTemplateDialog.vue'),
 )
 
-const railDeleteOpen = ref(false)
-const railDeletePath = ref('')
 const railTemplateOpen = ref(false)
 const railTemplatePaths = ref<string[]>([])
-
-function onRailDeleteFolder(folderPath: string): void {
-  if (!folderPath) return
-  railDeletePath.value = folderPath
-  railDeleteOpen.value = true
-}
 
 function onRailApplyTemplate(folderPath: string | string[]): void {
   const paths = Array.isArray(folderPath) ? folderPath.filter(Boolean) : folderPath ? [folderPath] : []
@@ -42,6 +32,7 @@ function onRailApplyTemplate(folderPath: string | string[]): void {
 const wizardModalOpen = computed(() => downloadWizardState.open)
 const summaryModalOpen = computed(() => batchSummaryState.open)
 import { useUiStore } from '@/stores/ui'
+import { migrateLegacySidebarPrefs, useSidebarStore } from '@/stores/sidebar'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { cancelCurrentLoraTask, pauseExampleImagesSync, resumeExampleImagesSync, stopExampleImagesSync } from '@/api/lora'
 import { FetchProgressHub, classifyFetchProgress, isModelsChangedMessage } from '@/lib/wsProgress'
@@ -50,7 +41,24 @@ import { runtime } from '@/runtime/adapter'
 
 const route = useRoute()
 const ui = useUiStore()
+const sidebar = useSidebarStore()
 const showLibraryChrome = computed(() => route.name === 'library')
+
+migrateLegacySidebarPrefs(ui.settings.show_folder_sidebar as boolean | undefined)
+sidebar.syncFromStorage()
+sidebar.bindViewport()
+
+watch(
+  () => route.query.folder,
+  () => sidebar.closeDrawer(),
+)
+
+function onDrawerKeydown(event: KeyboardEvent): void {
+  if (!sidebar.mobileDrawerOpen || event.key !== 'Escape' || event.defaultPrevented) return
+  event.preventDefault()
+  sidebar.closeDrawer()
+}
+window.addEventListener('keydown', onDrawerKeydown)
 
 let hub: FetchProgressHub | null = null
 let unsubscribeHub: (() => void) | null = null
@@ -131,6 +139,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onDrawerKeydown)
+  sidebar.unbindViewport()
   disposeSelectionGuard?.()
   disposeSelectionGuard = null
   if (modelsChangedTimer) clearTimeout(modelsChangedTimer)
@@ -151,22 +161,43 @@ onBeforeUnmount(() => {
     </a>
     <AppHeader />
     <div class="flex min-h-0 flex-1">
-      <FolderRail v-if="showLibraryChrome" @delete-folder="onRailDeleteFolder" @apply-template="onRailApplyTemplate" />
+      <FolderRail v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden" @apply-template="onRailApplyTemplate" />
       <main id="library-main" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <RouterView />
       </main>
+    </div>
+    <button
+      v-if="showLibraryChrome && sidebar.hidden && !sidebar.isNarrow"
+      type="button"
+      class="fixed left-0 top-[104px] z-40 flex h-12 w-5 items-center justify-center rounded-r-md border border-l-0 border-line-strong bg-surface text-muted shadow-md transition-colors hover:bg-hover hover:text-ink"
+      :title="t('sidebar.showSidebar', {}, 'Show sidebar')"
+      :aria-label="t('sidebar.showSidebar', {}, 'Show sidebar')"
+      data-testid="sidebar-edge-restore"
+      @click="sidebar.setHidden(false)"
+    >
+      <ChevronRight :size="12" aria-hidden="true" />
+    </button>
+    <div
+      v-if="showLibraryChrome && sidebar.isNarrow && sidebar.mobileDrawerOpen"
+      class="fixed inset-0 z-[120]"
+      data-testid="sidebar-drawer-overlay"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="t('sidebar.foldersTitle', {}, 'FOLDERS')"
+    >
+      <div class="fixed inset-0 bg-[var(--lm-overlay)]" data-testid="sidebar-drawer-backdrop" @click="sidebar.closeDrawer()" />
+      <div
+        class="relative flex h-full w-[min(320px,calc(100vw-32px))] flex-col shadow-2xl"
+        style="--folder-rail-w: 100%"
+      >
+        <FolderRail @apply-template="onRailApplyTemplate" />
+      </div>
     </div>
     <ToastHost />
     <TaskDock />
     <AppSettingsDialog :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
     <DownloadWizard v-if="wizardModalOpen" />
     <DownloadBatchSummaryDialog v-if="summaryModalOpen" />
-    <DeleteFolderDialog
-      v-if="railDeleteOpen"
-      :open="railDeleteOpen"
-      :folder-path="railDeletePath"
-      @close="railDeleteOpen = false"
-    />
     <FilenameTemplateDialog
       v-if="railTemplateOpen"
       :open="railTemplateOpen"

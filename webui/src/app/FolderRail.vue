@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronsDownUp,
   EyeOff,
@@ -52,6 +53,7 @@ import {
   type ResolveFolderCandidate,
 } from '@/api/lora'
 import AppContextMenu from '@/components/AppContextMenu.vue'
+import DeleteFolderDialog from '@/features/library/components/DeleteFolderDialog.vue'
 import {
   buildFolderMenuItems,
   collectFolderPaths,
@@ -78,6 +80,7 @@ import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
+import { useSidebarStore } from '@/stores/sidebar'
 import { useSelectionStore } from '@/stores/selection'
 import { useRoute, useRouter } from 'vue-router'
 import { queryWithDetailModel, readDetailModelQuery } from '@/features/library/detailLink'
@@ -90,7 +93,6 @@ import {
 } from '@/features/library/cardDragMove'
 
 const emit = defineEmits<{
-  'delete-folder': [folderPath: string]
   'apply-template': [folderPaths: string[]]
 }>()
 
@@ -99,6 +101,7 @@ const router = useRouter()
 const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
 const ui = useUiStore()
+const sidebar = useSidebarStore()
 const queryClient = useQueryClient()
 
 // Folder membership and emptiness stay unfiltered by facet filters (classic
@@ -584,10 +587,21 @@ async function resolveAbsFolderPath(rel: string): Promise<string> {
   return rel
 }
 
+const deleteFolderOpen = ref(false)
+const deleteFolderRel = ref('')
+
 function onFolderMenuDeleteFolder(rel: string): void {
-  void resolveAbsFolderPath(rel)
-    .then((abs) => { if (abs) emit('delete-folder', abs) })
-    .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
+  if (!rel) return
+  deleteFolderRel.value = rel
+  deleteFolderOpen.value = true
+}
+
+function onFolderDeleted(folderRel: string, removedAll: boolean): void {
+  if (!removedAll || !folderRel) return
+  const isInSubtree = (p: string) => p === folderRel || p.startsWith(`${folderRel}/`)
+  localExtraFolders.value = localExtraFolders.value.filter((p) => !isInSubtree(p))
+  const nextExpanded = new Set([...expanded.value].filter((p) => !isInSubtree(p)))
+  expanded.value = nextExpanded
 }
 
 async function resolveAbsFolderPaths(rel: string): Promise<string[]> {
@@ -1148,7 +1162,7 @@ const {
 <template>
   <aside
     ref="railRootEl"
-    class="folder-rail flex h-full min-h-0 w-[232px] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]"
+    class="folder-rail flex h-full min-h-0 w-[var(--folder-rail-w,232px)] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]"
     :class="{ 'is-card-drag-active': cardDragSession.active }"
     aria-label="Folders"
     data-testid="folder-rail"
@@ -1255,6 +1269,16 @@ const {
           @click="collapseAll"
         >
           <ChevronsDownUp :size="14" :stroke-width="1.8" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+          :aria-label="sidebar.isNarrow ? t('common.actions.close', {}, 'Close') : t('sidebar.hideOnThisPage', {}, 'Hide sidebar on this page')"
+          :title="sidebar.isNarrow ? t('common.actions.close', {}, 'Close') : t('sidebar.hideOnThisPage', {}, 'Hide sidebar on this page')"
+          data-testid="sidebar-hide-toggle"
+          @click="sidebar.isNarrow ? sidebar.closeDrawer() : sidebar.setHidden(true)"
+        >
+          <ChevronLeft :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -1591,6 +1615,12 @@ const {
       @select="onFolderMenuSelect"
       @close="closeFolderMenu"
     />
+    <DeleteFolderDialog
+      :open="deleteFolderOpen"
+      :folder-rel="deleteFolderRel"
+      @close="deleteFolderOpen = false"
+      @deleted="onFolderDeleted"
+    />
   </aside>
 </template>
 
@@ -1608,11 +1638,5 @@ const {
 
 .folder-rail .is-drop-target {
   box-shadow: inset 0 0 0 1.5px var(--lm-accent);
-}
-
-@media (max-width: 1119px) {
-  .folder-rail {
-    display: none;
-  }
 }
 </style>

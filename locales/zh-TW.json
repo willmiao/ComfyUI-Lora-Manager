@@ -4662,6 +4662,8 @@
                 "refusedFallback": "[TODO: Translate] The server refused to delete this folder.",
                 "deleteFailed": "[TODO: Translate] Folder could not be deleted. It may have changed on disk.",
                 "permanentBody": "[TODO: Translate] Everything on disk in this folder — including non-model files, previews and metadata sidecars — is deleted immediately with no Undo.",
+                "restorableBody": "[TODO: Translate] This folder is completely empty. You can recreate it from the toast Undo action within 20 seconds.",
+                "subtitleRestorable": "[TODO: Translate] Empty folder · Undo available in toast for 20 seconds",
                 "excludedHint": "[TODO: Translate] Some ({count}) are hidden excluded models — use “Manage excluded” in the sidebar to reveal them before moving or deleting."
             }
         },

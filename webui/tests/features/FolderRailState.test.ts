@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   scanLoras: vi.fn(),
   refreshLoraUpdates: vi.fn(),
   fetchUnifiedFolderNodes: vi.fn(),
+  deleteFolderByPath: vi.fn(),
+  forgetModelFolder: vi.fn(),
 }))
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -83,6 +85,15 @@ beforeEach(() => {
   api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([
     { name: 'EmptyDeep', path: 'EmptyDeep', count: 0, children: [] },
   ])
+  api.deleteFolderByPath.mockReset().mockImplementation(async (_p: string, dryRun: boolean) => ({
+    success: true,
+    dry_run: dryRun,
+    model_count: 0,
+    file_count: 0,
+    dir_count: 0,
+    restorable: true,
+  }))
+  api.forgetModelFolder.mockReset().mockResolvedValue({ success: true })
 })
 
 afterEach(() => {
@@ -219,19 +230,25 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     expect(localStorage.getItem('lora_manager_loras_recursiveSearch')).toBe('false')
   })
 
-  it('preferredCandidate avoids symlinks for single-path delete even when default root matches symlink', async () => {
+  it('delete context action opens DeleteFolderDialog directly and prunes expanded subtree on delete', async () => {
     api.resolveFolderOnDisk.mockResolvedValue({
       success: true,
-      candidates: [
-        { folder_path: '/linkroot/Style', root: '/linkroot', is_symlink: true },
-        { folder_path: '/realroot/Style', root: '/realroot', is_symlink: false },
-      ],
+      candidates: [{ folder_path: '/realroot/Style', root: '/realroot', is_symlink: false }],
     })
+    writeStorage('loras_expandedNodes', JSON.stringify(['Style', 'Style/Anime']))
     await mountRail('/loras')
     await openMenuFor('Style')
     bq('folder-menu-delete-folder').click()
-    await settle(20)
-    expect(wrapper!.emitted('delete-folder')).toEqual([['/realroot/Style']])
+    await settle(30)
+    expect(document.querySelector('[data-testid="delete-folder-dialog"]')).not.toBeNull()
+    expect(api.deleteFolderByPath).toHaveBeenCalledWith('/realroot/Style', true)
+
+    bq('delete-folder-confirm').click()
+    await settle(30)
+    expect(api.deleteFolderByPath).toHaveBeenCalledWith('/realroot/Style', false)
+    expect(document.querySelector('[data-testid="delete-folder-dialog"]')).toBeNull()
+    const expandedRaw = localStorage.getItem('lora_manager_loras_expandedNodes') || '[]'
+    expect(JSON.parse(expandedRaw)).not.toContain('Style')
   })
 
   it('apply-template emits all non-symlink candidate root paths (deduped) and single-root as array', async () => {
@@ -250,11 +267,13 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     await settle(20)
     expect(wrapper!.emitted('apply-template')).toEqual([[['/models/loras/Style', '/models/loras2/Style']]])
 
-    // Delete scope stays a single preferred path.
+    // Delete menu item opens the delete dialog scoped to relative folder resolution.
     await openMenuFor('Style')
     bq('folder-menu-delete-folder').click()
     await settle(20)
-    expect(wrapper!.emitted('delete-folder')).toEqual([['/models/loras/Style']])
+    expect(document.querySelector('[data-testid="delete-folder-dialog"]')).not.toBeNull()
+    bq('delete-folder-cancel').click()
+    await settle(10)
 
     // Single root also emits an array with one element.
     api.resolveFolderOnDisk.mockResolvedValue({
