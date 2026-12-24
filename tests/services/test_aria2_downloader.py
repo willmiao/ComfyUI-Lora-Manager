@@ -1380,3 +1380,73 @@ async def test_download_file_preresolves_huggingface_redirect_and_strips_token(
         "https://cdn-lfs.huggingface.co/signed/model.safetensors?sig=abc"
     ]
     assert "header" not in rpc_calls[0][1][1]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_downloads_to_same_save_path_are_serialized(tmp_path, monkeypatch):
+    """Two download_ids sharing save_path must never run overlapping gids."""
+    downloader = Aria2Downloader()
+    downloader._rpc_url = "http://127.0.0.1/jsonrpc"
+    downloader._rpc_secret = "secret"
+    downloader._poll_interval = 0
+
+    save_path = tmp_path / "downloads" / "model.safetensors"
+    add_uri_urls = []
+    tell_status_gids = []
+    first_polling = asyncio.Event()
+    release_first = asyncio.Event()
+
+    async def fake_rpc_call(method, params, **_kwargs):
+        if method == "aria2.addUri":
+            add_uri_urls.append(params[0][0])
+            gid = f"gid-{len(add_uri_urls)}"
+            return gid
+        if method == "aria2.tellStatus":
+            gid = params[0]
+            tell_status_gids.append(gid)
+            if gid == "gid-1":
+                first_polling.set()
+                await release_first.wait()
+            return {
+                "gid": gid,
+                "status": "complete",
+                "completedLength": "10",
+                "totalLength": "10",
+                "downloadSpeed": "0",
+                "files": [{"path": str(save_path)}],
+            }
+        raise AssertionError(f"Unexpected RPC method: {method}")
+
+    monkeypatch.setattr(downloader, "_ensure_process", AsyncMock())
+    monkeypatch.setattr(downloader, "_rpc_call", fake_rpc_call)
+
+    task1 = asyncio.create_task(
+        downloader.download_file("https://example.com/1", str(save_path), download_id="d1")
+    )
+    await asyncio.wait_for(first_polling.wait(), timeout=2.0)
+
+    task2 = asyncio.create_task(
+        downloader.download_file("https://example.com/2", str(save_path), download_id="d2")
+    )
+    await asyncio.sleep(0.05)
+
+    # Task 2 must still be waiting on the save_path lock, not in aria2.
+    assert add_uri_urls == ["https://example.com/1"]
+
+    release_first.set()
+    res1, res2 = await asyncio.wait_for(asyncio.gather(task1, task2), timeout=5.0)
+
+    assert res1[0] is True and res2[0] is True
+    assert add_uri_urls == ["https://example.com/1", "https://example.com/2"]
+    assert tell_status_gids == ["gid-1", "gid-2"]
+
+
+@pytest.mark.asyncio
+async def test_save_path_lock_normalizes_path_forms(tmp_path):
+    """Equivalent target paths (relative segments / separators) share one lock."""
+    import os
+
+    downloader = Aria2Downloader()
+    p1 = str(tmp_path / "sub" / "model.safetensors")
+    p2 = os.path.join(str(tmp_path), "sub", "..", "sub", "model.safetensors")
+    assert downloader._get_save_path_lock(p1) is downloader._get_save_path_lock(p2)

@@ -141,6 +141,7 @@ class Aria2Downloader:
         self._process_lock = asyncio.Lock()
         self._register_lock = asyncio.Lock()
         self._transfers: Dict[str, Aria2Transfer] = {}
+        self._save_path_locks: Dict[str, asyncio.Lock] = {}
         self._poll_interval = 0.5
         self._state_store = Aria2TransferStateStore()
         self._stderr_reader_task: Optional[asyncio.Task[Any]] = None
@@ -149,6 +150,15 @@ class Aria2Downloader:
     @property
     def is_running(self) -> bool:
         return self._process is not None and self._process.returncode is None
+
+    def _get_save_path_lock(self, save_path: str) -> asyncio.Lock:
+        """Return a per-target-path lock shared across download_ids.
+
+        Keys are normalized with ``normcase`` so case-insensitive filesystems
+        (e.g. Windows drive letters) serialize on the same physical file.
+        """
+        key = os.path.normcase(os.path.abspath(save_path))
+        return self._save_path_locks.setdefault(key, asyncio.Lock())
 
     async def download_file(
         self,
@@ -160,6 +170,10 @@ class Aria2Downloader:
         headers: Optional[Dict[str, str]] = None,
     ) -> Tuple[bool, str]:
         """Download a file using aria2 RPC and wait for completion.
+
+        Transfers to the same target path are serialized so concurrent
+        download_ids cannot share one ``.aria2`` control file and cause
+        aria2 error 13 ("file exists, but a control file does not exist").
 
         The poll loop is self-healing: when the in-memory transfer entry
         disappears (e.g. another download restarted the daemon and
@@ -176,7 +190,24 @@ class Aria2Downloader:
         by the daemon while the caller is being cancelled is removed again
         before the ``CancelledError`` propagates.
         """
+        async with self._get_save_path_lock(save_path):
+            return await self._download_file_locked(
+                url,
+                save_path,
+                download_id=download_id,
+                progress_callback=progress_callback,
+                headers=headers,
+            )
 
+    async def _download_file_locked(
+        self,
+        url: str,
+        save_path: str,
+        *,
+        download_id: str,
+        progress_callback=None,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> Tuple[bool, str]:
         await self._ensure_process()
         save_path = os.path.abspath(save_path)
 

@@ -1161,6 +1161,44 @@ class DownloadManager:
                     exc,
                 )
 
+    async def _is_target_file_complete(
+        self,
+        save_path: str,
+        metadata,
+        download_id: Optional[str] = None,
+    ) -> bool:
+        """Check whether ``save_path`` on disk already holds the complete file.
+
+        Uses the CivitAI SHA256 when available so a transfer failure (for
+        example aria2 error 13 when a concurrent writer finished and removed
+        the ``.aria2`` control file) is not reported as a failed download of a
+        perfectly good file.  Falls back to an exact ``total_bytes`` size check
+        only when no ``.aria2`` control file indicates an unfinished download.
+        """
+        if not save_path or not os.path.isfile(save_path):
+            return False
+
+        expected_sha256 = (getattr(metadata, "sha256", "") or "").strip().lower()
+        if expected_sha256:
+            try:
+                actual_sha256 = await calculate_sha256(save_path)
+            except Exception as exc:
+                logger.debug("Failed to hash existing target %s: %s", save_path, exc)
+                return False
+            return bool(actual_sha256) and actual_sha256.lower() == expected_sha256
+
+        if os.path.exists(f"{save_path}.aria2"):
+            return False
+
+        info = self._active_downloads.get(download_id) if download_id else None
+        total_bytes = info.get("total_bytes") if isinstance(info, dict) else None
+        if isinstance(total_bytes, (int, float)) and total_bytes > 0:
+            try:
+                return os.path.getsize(save_path) == int(total_bytes)
+            except OSError:
+                return False
+        return False
+
     async def _cleanup_cancelled_download_files(
         self,
         download_id: str,
@@ -2952,8 +2990,10 @@ class DownloadManager:
                     _ = self._path_slots.pop(target_key, None)
 
     def _target_slot_key(self, save_dir: str, metadata) -> str:
-        return os.path.abspath(
-            os.path.join(save_dir, os.path.basename(metadata.file_path))
+        return os.path.normcase(
+            os.path.abspath(
+                os.path.join(save_dir, os.path.basename(metadata.file_path))
+            )
         )
 
     async def _execute_download(
@@ -3191,52 +3231,83 @@ class DownloadManager:
                 if download_id and download_id in self._active_downloads:
                     self._active_downloads[download_id]["status"] = "downloading"
             last_error = None
-            for download_url in download_urls:
-                download_url = normalize_civitai_download_url(download_url)
-                if download_url is None:
-                    continue
-                use_auth = download_url.startswith(CIVITAI_DOWNLOAD_URL_PREFIXES)
-                if transfer_backend == "aria2" and download_id:
-                    await self._persist_aria2_state(
-                        download_id,
-                        extra={
-                            "status": self._active_downloads.get(download_id, {}).get(
-                                "status", "downloading"
-                            ),
-                            "save_path": save_path,
-                            "file_path": save_path,
-                            "url": download_url,
-                        },
-                    )
-                success, result = await self._download_model_file(
-                    download_url,
+            transfer_succeeded = False
+            if not os.path.exists(f"{save_path}.aria2") and (
+                await self._is_target_file_complete(save_path, metadata, download_id)
+            ):
+                logger.info(
+                    "Target file already verified on disk, skipping download: %s",
                     save_path,
-                    backend=transfer_backend,
-                    progress_callback=lambda progress, snapshot=None: (
-                        self._handle_download_progress(
-                            progress,
-                            progress_callback,
-                            snapshot,
-                        )
-                    ),
-                    use_auth=use_auth,
-                    download_id=download_id,
-                    pause_control=pause_control,
                 )
-
-                if success:
-                    break
-
-                last_error = result
-                if transfer_backend == "aria2":
-                    self._reconcile_failed_aria2_partial(save_path)
-                elif os.path.exists(save_path):
-                    try:
-                        os.remove(save_path)
-                    except Exception as e:
-                        logger.warning(
-                            f"Failed to remove incomplete file {save_path}: {e}"
+                transfer_succeeded = True
+            else:
+                for download_url in download_urls:
+                    download_url = normalize_civitai_download_url(download_url)
+                    if download_url is None:
+                        continue
+                    use_auth = download_url.startswith(CIVITAI_DOWNLOAD_URL_PREFIXES)
+                    if transfer_backend == "aria2" and download_id:
+                        await self._persist_aria2_state(
+                            download_id,
+                            extra={
+                                "status": self._active_downloads.get(
+                                    download_id, {}
+                                ).get("status", "downloading"),
+                                "save_path": save_path,
+                                "file_path": save_path,
+                                "url": download_url,
+                            },
                         )
+                    success, result = await self._download_model_file(
+                        download_url,
+                        save_path,
+                        backend=transfer_backend,
+                        progress_callback=lambda progress, snapshot=None: (
+                            self._handle_download_progress(
+                                progress,
+                                progress_callback,
+                                snapshot,
+                            )
+                        ),
+                        use_auth=use_auth,
+                        download_id=download_id,
+                        pause_control=pause_control,
+                    )
+
+                    if success:
+                        transfer_succeeded = True
+                        break
+
+                    last_error = result
+                    if transfer_backend == "aria2":
+                        self._reconcile_failed_aria2_partial(save_path)
+                    elif os.path.exists(save_path):
+                        try:
+                            os.remove(save_path)
+                        except Exception as e:
+                            logger.warning(
+                                f"Failed to remove incomplete file {save_path}: {e}"
+                            )
+
+                if not transfer_succeeded and await self._is_target_file_complete(
+                    save_path, metadata, download_id
+                ):
+                    # Another writer finished the file (e.g. an overlapping
+                    # aria2 gid that removed the .aria2 control file when it
+                    # completed), so this failure is a false negative.
+                    logger.info(
+                        "Transfer reported failure but target file is complete and verified: %s",
+                        save_path,
+                    )
+                    transfer_succeeded = True
+
+            if transfer_succeeded:
+                # A complete file never needs an .aria2 control file; leaving a
+                # stale one behind would make future attempts try to resume it.
+                if transfer_backend == "aria2":
+                    control_path = f"{save_path}.aria2"
+                    if os.path.exists(control_path):
+                        await self._delete_file_with_retries(control_path)
             else:
                 # Clean up files on failure, but preserve .part file for resume
                 cleanup_files = [metadata_path]
@@ -3255,7 +3326,6 @@ class DownloadManager:
                 if transfer_backend == "python" and os.path.exists(part_path):
                     logger.info(f"Preserving partial download for resume: {part_path}")
                 elif transfer_backend == "aria2" and os.path.exists(f"{save_path}.aria2"):
-                    logger.info("Preserving aria2 partial download for resume: %s", save_path)
                     if download_id:
                         await self._persist_aria2_state(
                             download_id,
