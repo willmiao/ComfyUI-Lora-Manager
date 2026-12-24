@@ -303,7 +303,7 @@ function closeGlobalMenu(): void { globalMenu.value = null }
 function closeExcludedCardMenu(): void { excludedCardMenu.value = null }
 
 
-const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink disabled:opacity-50'
+const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
 
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
   { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0, icon: Shield },
@@ -2929,14 +2929,14 @@ function clearFilters(): void {
                     align="end"
                     :side-offset="8"
                     :collision-padding="10"
-                    class="z-[70] min-w-[228px] rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
+                    class="z-[70] min-w-[228px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
                     @close-auto-focus="onRefreshMenuCloseAutoFocus"
                   >
                     <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
                       {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
                     </DropdownMenuLabel>
                     <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                       @select="refresh(false)"
                     >
                       <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
@@ -2944,7 +2944,7 @@ function clearFilters(): void {
                       <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                       :title="t('loras.controls.refresh.fullTooltip', {}, 'Reload all model details from metadata files—use if the library looks out of date or after manual edits.')"
                       @select="refresh(true)"
                     >
@@ -2952,14 +2952,14 @@ function clearFilters(): void {
                       <span class="flex-1">{{ t('loras.controls.refresh.full', {}, 'Rebuild Cache') }}</span>
                     </DropdownMenuItem>
                     <template v-if="loraRootOptions.length">
-                      <DropdownMenuSeparator class="my-1 h-px bg-line" />
+                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                       <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
                         {{ t('webui.library.scanRoots', {}, 'Scan individual root') }}
                       </DropdownMenuLabel>
                       <DropdownMenuItem
                         v-for="root in loraRootOptions"
                         :key="root"
-                        class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                        class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                         :title="root"
                         data-testid="refresh-root-option"
                         @select="scanSingleRoot(root)"
@@ -3025,7 +3025,7 @@ function clearFilters(): void {
                   align="end"
                   :side-offset="8"
                   :collision-padding="10"
-                  class="z-[70] min-w-[236px] rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
+                  class="z-[70] min-w-[236px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
                   @close-auto-focus="onMoreMenuCloseAutoFocus"
                 >
                   <DropdownMenuItem
@@ -3046,7 +3046,7 @@ function clearFilters(): void {
                     <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
                   </DropdownMenuItem>
 
-                  <DropdownMenuSeparator class="my-1 h-px bg-line" />
+                  <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                   <DropdownMenuItem
                     :class="moreItemClass"
                     data-testid="more-auto-organize"
@@ -3105,7 +3105,7 @@ function clearFilters(): void {
                     <span class="flex-1">{{ t('webui.updates.checkAll', {}, 'Check updates for all') }}</span>
                   </DropdownMenuItem>
 
-                  <DropdownMenuSeparator class="my-1 h-px bg-line" />
+                  <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                   <DropdownMenuItem
                     v-if="!excludedMode"
                     :class="moreItemClass"
@@ -3187,10 +3187,10 @@ function clearFilters(): void {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
+                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
                   <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
                     data-testid="model-type-option-all"
                     @select="clearQuickModelTypes"
                   >
@@ -3200,7 +3200,7 @@ function clearFilters(): void {
                   <DropdownMenuItem
                     v-for="option in subtypeQuickOptions"
                     :key="option.value"
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
                     :data-testid="`model-type-option-${option.value}`"
                     @select.prevent="toggleQuickModelType(option.value)"
                   >
@@ -3232,7 +3232,7 @@ function clearFilters(): void {
                   align="end"
                   :side-offset="8"
                   :collision-padding="10"
-                  class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
+                  class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
                   @close-auto-focus="onSortMenuCloseAutoFocus"
                 >
                   <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
@@ -3240,7 +3240,7 @@ function clearFilters(): void {
                   </DropdownMenuLabel>
                   <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
                     <template v-for="(group, index) in sortGroups" :key="group.titleKey">
-                      <div v-if="index > 0" class="my-1 h-px bg-line" aria-hidden="true" />
+                      <div v-if="index > 0" class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" aria-hidden="true" />
                       <div class="px-2 pb-0.5 pt-1.5 lm-t-xs font-medium text-muted">
                         {{ t(group.titleKey, {}, group.fallback) }}
                       </div>
@@ -3248,7 +3248,7 @@ function clearFilters(): void {
                         v-for="option in group.options"
                         :key="option.value"
                         :value="option.value"
-                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                       >
                         <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
                         <Check v-if="isSortSelected(option.value)" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
@@ -3314,9 +3314,9 @@ function clearFilters(): void {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]">
+                <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
                     data-testid="updates-menu-only"
                     @select="setUpdatesOnly(!filters.updatesOnly)"
                   >
@@ -3324,7 +3324,7 @@ function clearFilters(): void {
                     <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink-soft outline-none data-[highlighted]:bg-hover"
+                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
                     data-testid="updates-menu-check-all"
                     @select="runCheckUpdatesAll()"
                   >

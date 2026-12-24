@@ -305,7 +305,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuPortal>
-          <DropdownMenuContent align="start" :side-offset="8" class="z-[70] min-w-[196px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]">
+          <DropdownMenuContent align="start" :side-offset="8" class="z-[70] min-w-[196px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
             <DropdownMenuItem
               v-for="item in navItems"
               :key="item.key"
@@ -465,7 +465,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               align="end"
               :side-offset="8"
               :collision-padding="10"
-              class="z-[70] min-w-[176px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+              class="z-[70] min-w-[176px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
               @close-auto-focus="onThemeMenuCloseAutoFocus"
             >
               <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
@@ -476,7 +476,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   v-for="option in themeOptions"
                   :key="option.value"
                   :value="option.value"
-                  class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-2 lm-t-menu text-ink-soft outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-ink"
+                  class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-2 lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                 >
                   <component :is="option.icon" :size="14" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
                   <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>

@@ -1048,7 +1048,7 @@ const {
           </button>
           <div
             v-if="viewOptionsOpen"
-            class="absolute right-0 top-[30px] z-[60] w-[224px] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
+            class="absolute right-0 top-[30px] z-[60] w-[224px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
               role="menu"
               data-testid="sidebar-view-options-menu"
             >
@@ -1056,7 +1056,7 @@ const {
                 type="button"
                 role="menuitemradio"
                 :aria-checked="viewMode === 'tree'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover"
+                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)]"
                 data-testid="view-mode-tree"
                 @click="setViewMode('tree')"
               >
@@ -1068,7 +1068,7 @@ const {
                 type="button"
                 role="menuitemradio"
                 :aria-checked="viewMode === 'list'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover"
+                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)]"
                 data-testid="view-mode-list"
                 @click="setViewMode('list')"
               >
@@ -1082,7 +1082,7 @@ const {
                 role="menuitemcheckbox"
                 :aria-checked="filters.recursive ? 'true' : 'false'"
                 :disabled="viewMode === 'list'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover disabled:opacity-40"
+                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)] disabled:opacity-40"
                 data-testid="toggle-recursive"
                 @click="toggleViewRecursive"
               >
@@ -1094,7 +1094,7 @@ const {
                 type="button"
                 role="menuitemcheckbox"
                 :aria-checked="showEmptyFolders ? 'true' : 'false'"
-                class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-menu text-ink-soft hover:bg-hover"
+                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)]"
                 data-testid="toggle-show-empty-folders"
                 @click="toggleShowEmptyFolders"
               >

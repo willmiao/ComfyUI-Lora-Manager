@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
         ref="menuEl"
         role="menu"
         :aria-label="title || t('webui.menu.title', {}, 'Context menu')"
-        class="fixed z-[150] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
+        class="ctx-menu-panel fixed z-[150] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         :data-testid="menuTestId || 'context-menu'"
         @pointerdown.stop
@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="title"
-          class="lm-t-menu mb-1 flex items-center justify-between gap-2 border-b border-line px-2.5 pt-2 pb-2 font-semibold text-ink"
+          class="ctx-menu-header lm-t-menu mb-1 flex items-center justify-between gap-2 px-2.5 pt-1.5 pb-2 font-semibold text-ink"
           :data-testid="`${testIdPrefix}-title`"
         >
           <span class="min-w-0 truncate">{{ title }}</span>
@@ -452,7 +452,7 @@ onBeforeUnmount(() => {
         <template v-for="(item, index) in items" :key="item.id">
           <div
             v-if="hasGroupSeparator(index)"
-            class="my-1 h-px bg-line"
+            class="ctx-menu-sep mx-1.5 my-1.5 h-px"
             role="separator"
             aria-hidden="true"
           />
@@ -462,14 +462,14 @@ onBeforeUnmount(() => {
             :aria-checked="item.checked !== undefined ? (item.checked ? 'true' : 'false') : undefined"
             :aria-haspopup="hasChildren(item) ? 'menu' : undefined"
             :aria-expanded="hasChildren(item) ? (openParentId === item.id ? 'true' : 'false') : undefined"
-            class="ctx-menu-item flex w-full items-center text-left transition-colors outline-none focus-visible:bg-hover"
+            class="ctx-menu-item flex w-full items-center text-left outline-none transition-colors duration-100"
             :class="[
               item.danger
-                ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
+                ? 'ctx-item-danger text-danger'
                 : item.accent
-                  ? 'text-accent hover:bg-accent-soft focus-visible:bg-accent-soft'
-                  : 'text-ink-soft hover:bg-hover',
-              openParentId === item.id ? 'bg-hover text-ink-strong' : '',
+                  ? 'ctx-item-accent text-accent hover:bg-accent-soft focus-visible:bg-accent-soft'
+                  : 'ctx-item-normal text-ink',
+              openParentId === item.id ? 'ctx-item-open' : '',
               item.disabled ? 'cursor-not-allowed opacity-40' : '',
             ]"
             :aria-disabled="item.disabled ? 'true' : undefined"
@@ -482,34 +482,34 @@ onBeforeUnmount(() => {
           >
             <Check
               v-if="item.checked"
-              :size="15"
+              :size="16"
               :stroke-width="1.8"
               class="flex-none text-accent"
               aria-hidden="true"
             />
             <span
               v-else-if="item.checked === false"
-              class="size-[15px] flex-none"
+              class="size-4 flex-none"
               aria-hidden="true"
             />
             <component
               :is="iconComponent(item.icon)"
               v-if="!item.checked && iconComponent(item.icon)"
-              :size="15"
-              :stroke-width="1.8"
-              class="flex-none"
+              :size="16"
+              :stroke-width="1.75"
+              class="ctx-item-icon flex-none"
               :class="item.danger ? 'text-danger' : item.accent ? 'text-accent' : 'text-muted'"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
             <span
               v-if="rightHint(item)"
-              class="ml-1 max-w-[84px] shrink-0 truncate text-[11px] text-muted"
+              class="lm-t-micro max-w-[88px] shrink-0 truncate font-normal text-muted"
             >{{ rightHint(item) }}</span>
             <ChevronRight
-              v-if="hasChildren(item)"
-              :size="13"
-              :stroke-width="1.9"
+              v-if="hasChildren(item) && !item.disabled"
+              :size="14"
+              :stroke-width="1.8"
               class="flex-none text-muted"
               aria-hidden="true"
             />
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
         ref="flyoutEl"
         role="menu"
         :aria-label="activeParent.label"
-        class="fixed z-[151] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-[5px] shadow-[var(--lm-menu-shadow)]"
+        class="ctx-menu-panel fixed z-[151] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="flyoutStyle"
         data-testid="context-menu-flyout"
         @pointerdown.stop
@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
         <template v-for="(child, childIndex) in submenuItems" :key="child.id">
           <div
             v-if="childIndex > 0 && (child.group ?? 0) !== (submenuItems[childIndex - 1]?.group ?? 0)"
-            class="my-1 h-px bg-line"
+            class="ctx-menu-sep mx-1.5 my-1.5 h-px"
             role="separator"
             aria-hidden="true"
           />
@@ -541,13 +541,14 @@ onBeforeUnmount(() => {
             type="button"
             :role="child.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'"
             :aria-checked="child.checked !== undefined ? (child.checked ? 'true' : 'false') : undefined"
-            class="ctx-menu-item flex w-full items-center text-left transition-colors outline-none focus-visible:bg-hover"
+            class="ctx-menu-item flex w-full items-center text-left outline-none transition-colors duration-100"
             :class="[
               child.danger
-                ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
+                ? 'ctx-item-danger text-danger'
                 : child.accent
-                  ? 'text-accent hover:bg-accent-soft focus-visible:bg-accent-soft'
-                  : 'text-ink-soft hover:bg-hover',
+                  ? 'ctx-item-accent text-accent hover:bg-accent-soft focus-visible:bg-accent-soft'
+                  : 'ctx-item-normal text-ink',
+              openParentId !== null && openParentId === child.id ? 'ctx-item-open' : '',
               child.disabled ? 'cursor-not-allowed opacity-40' : '',
             ]"
             :aria-disabled="child.disabled ? 'true' : undefined"
@@ -559,27 +560,27 @@ onBeforeUnmount(() => {
           >
             <Check
               v-if="child.checked"
-              :size="15"
+              :size="16"
               :stroke-width="1.8"
               class="flex-none text-accent"
               aria-hidden="true"
             />
             <span
               v-else-if="child.checked === false"
-              class="size-[15px] flex-none"
+              class="size-4 flex-none"
               aria-hidden="true"
             />
             <component
               :is="iconComponent(child.icon)"
               v-if="!child.checked && iconComponent(child.icon)"
-              :size="15"
-              :stroke-width="1.8"
-              class="flex-none"
+              :size="16"
+              :stroke-width="1.75"
+              class="ctx-item-icon flex-none"
               :class="child.danger ? 'text-danger' : child.accent ? 'text-accent' : 'text-muted'"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
-            <span v-if="rightHint(child)" class="ml-1 max-w-[84px] shrink-0 truncate text-[11px] text-muted">{{ rightHint(child) }}</span>
+            <span v-if="rightHint(child)" class="lm-t-micro max-w-[88px] shrink-0 truncate font-normal text-muted">{{ rightHint(child) }}</span>
           </button>
         </template>
       </div>
@@ -588,15 +589,69 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.ctx-menu-panel {
+  background-color: var(--lm-menu-bg);
+  border: 1px solid var(--lm-menu-border);
+}
+
+.ctx-menu-header {
+  border-bottom: 1px solid var(--lm-menu-sep);
+}
+
+.ctx-menu-sep {
+  background-color: var(--lm-menu-sep);
+}
+
 .ctx-menu-item {
-  height: 32px;
-  min-height: 32px;
-  padding-left: 9px;
-  padding-right: 9px;
-  gap: 8px;
-  border-radius: 7px;
+  height: 34px;
+  min-height: 34px;
+  padding-left: 10px;
+  padding-right: 10px;
+  gap: 9px;
+  border-radius: 8px;
   font-size: var(--lm-fs-menu);
-  line-height: 1.35;
+  line-height: 1.4;
+}
+
+.ctx-menu-item.ctx-item-normal {
+  color: var(--lm-ink);
+}
+
+.ctx-menu-item.ctx-item-danger {
+  color: var(--lm-menu-danger);
+}
+
+.ctx-menu-item .ctx-item-icon {
+  color: var(--lm-menu-icon);
+}
+
+.ctx-menu-item.ctx-item-accent .ctx-item-icon {
+  color: var(--lm-accent);
+}
+
+.ctx-menu-item.ctx-item-danger .ctx-item-icon {
+  color: var(--lm-menu-danger);
+}
+
+.ctx-menu-item:not([aria-disabled='true']):hover,
+.ctx-menu-item:not([aria-disabled='true']):focus,
+.ctx-menu-item.ctx-item-open {
+  background-color: var(--lm-menu-hover);
+}
+
+.ctx-menu-item.ctx-item-normal:not([aria-disabled='true']):hover,
+.ctx-menu-item.ctx-item-normal:not([aria-disabled='true']):focus {
+  color: var(--lm-ink-strong);
+}
+
+.ctx-menu-item.ctx-item-normal:not([aria-disabled='true']):hover .ctx-item-icon,
+.ctx-menu-item.ctx-item-normal:not([aria-disabled='true']):focus .ctx-item-icon {
+  color: var(--lm-accent);
+}
+
+.ctx-menu-item.ctx-item-danger:not([aria-disabled='true']):hover,
+.ctx-menu-item.ctx-item-danger:not([aria-disabled='true']):focus {
+  background-color: color-mix(in srgb, var(--lm-menu-danger) 16%, transparent);
 }
 
 @media (pointer: coarse) {

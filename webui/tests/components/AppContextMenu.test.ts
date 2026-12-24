@@ -89,7 +89,7 @@ describe('AppContextMenu', () => {
     const menu = q('bulk-context-menu')
     expect(menu.getAttribute('role')).toBe('menu')
     expect(menu.style.width).toBe('248px')
-    expect(menu.className).toContain('p-[5px]')
+    expect(menu.className).toContain('p-1.5')
     expect(exists('context-menu')).toBe(false)
     expect(exists('ctx-menu-title')).toBe(true)
     expect(q('ctx-menu-title').textContent).toContain('4 selected')
@@ -100,15 +100,15 @@ describe('AppContextMenu', () => {
     expect(q('ctx-menu-title').className).not.toContain('uppercase')
     expect(q('ctx-menu-title').querySelector('.text-\\[10\\.5px\\]')).not.toBeNull()
 
-    // Menu item sizing contract: shared ctx-menu-item row styling (32px rows,
-    // --lm-fs-menu text, 7px radius, 8px gap, 9px horizontal padding).
+    // Menu item sizing contract: shared ctx-menu-item row styling (34px rows,
+    // --lm-fs-menu text, 8px radius, 9px gap, 10px horizontal padding).
     const openRow = q('ctx-menu-open')
     expect(openRow.className).toContain('ctx-menu-item')
     expect(openRow.className).not.toContain('text-xs')
-    expect(openRow.querySelector('svg')?.getAttribute('width')).toBe('15')
-    expect(openRow.querySelector('svg')?.getAttribute('height')).toBe('15')
-    expect(openRow.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.8')
-    expect(q('ctx-menu-fav').querySelector('svg')?.getAttribute('width')).toBe('15')
+    expect(openRow.querySelector('svg')?.getAttribute('width')).toBe('16')
+    expect(openRow.querySelector('svg')?.getAttribute('height')).toBe('16')
+    expect(openRow.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.75')
+    expect(q('ctx-menu-fav').querySelector('svg')?.getAttribute('width')).toBe('16')
 
     const separators = menu.querySelectorAll('[role="separator"]')
     expect(separators).toHaveLength(2)
@@ -278,7 +278,7 @@ describe('AppContextMenu', () => {
 
     const danger = q('custom-delete')
     expect(danger.className).toContain('text-danger')
-    expect(danger.className).toContain('hover:bg-danger/10')
+    expect(danger.className).toContain('ctx-item-danger')
   })
 
   it('shows compact hint for long standalone disabledReason while tooltip keeps full reason, and never renders both check and icon', () => {
@@ -349,7 +349,7 @@ describe('AppContextMenu', () => {
     expect(both.querySelector('svg')?.classList.contains('text-danger')).toBe(true)
 
     const normal = q('ctx-menu-normal-item')
-    expect(normal.className).toContain('text-ink-soft')
+    expect(normal.className).toContain('text-ink')
     expect(normal.className).not.toContain('text-accent')
 
     q('ctx-menu-sub').click()

@@ -55,6 +55,12 @@
   --lm-focus: rgba(39, 86, 232, 0.55);
   --lm-nav-active: #1d45c4;
   --lm-menu-shadow: 0 16px 44px rgba(30, 27, 20, 0.16), 0 2px 8px rgba(30, 27, 20, 0.08);
+  --lm-menu-bg: #ffffff;
+  --lm-menu-border: #d9d3c8;
+  --lm-menu-sep: #e5e1d8;
+  --lm-menu-hover: rgba(39, 86, 232, 0.09);
+  --lm-menu-danger: #bd303c;
+  --lm-menu-icon: #68707c;
   --lm-overlay: rgba(28, 25, 20, 0.38);
   --lm-bulkbar: rgba(251, 250, 247, 0.97);
   --lm-bulkbar-border: #d5d0c6;
@@ -112,6 +118,12 @@
   --lm-focus: rgba(149, 179, 255, 0.65);
   --lm-nav-active: #dce7ff;
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --lm-menu-bg: #171c24;
+  --lm-menu-border: #2d3644;
+  --lm-menu-sep: #29313d;
+  --lm-menu-hover: rgba(136, 171, 255, 0.16);
+  --lm-menu-danger: #ff8d97;
+  --lm-menu-icon: #b2b9c4;
   --lm-overlay: rgba(4, 6, 9, 0.68);
   --lm-bulkbar: rgba(18, 22, 28, 0.96);
   --lm-bulkbar-border: #2b3440;
@@ -137,7 +149,7 @@
   --lm-fs-sm: 12.5px;
   --lm-fs-section: 13.5px;
   --lm-fs-label: 12px;
-  --lm-fs-menu: 12.5px;
+  --lm-fs-menu: 13px;
   --lm-fs-base: 13px;
   --lm-fs-h1: 24px;
   --lm-fs-h2: 17px;
@@ -166,7 +178,6 @@
     --lm-fs-meta: 11px;
     --lm-fs-xs: 12.5px;
     --lm-fs-sm: 13px;
-    --lm-fs-menu: 13px;
     --lm-fs-base: 13.5px;
     --lm-fs-h1: 27px;
     --lm-fs-h2: 18px;
