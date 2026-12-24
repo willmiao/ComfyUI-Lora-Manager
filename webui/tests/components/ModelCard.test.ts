@@ -123,12 +123,12 @@ describe('ModelCard — overlay title and fixed meta', () => {
 })
 
 describe('ModelCard — subtype badge and update chip', () => {
-  it('shows the subtype badge fixed at top-right with the full name as tooltip', () => {
+  it('shows the subtype badge fixed at top-left with the full name as tooltip', () => {
     const { wrapper } = mountCard()
     const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(badge.text()).toBe('LORA')
     expect(badge.attributes('title')).toBe('LoRA')
-    expect(badge.element.closest('[data-slot="top-right"]')).not.toBeNull()
+    expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
     expect(badge.classes()).toContain('bg-[var(--lm-glass)]')
   })
 
@@ -152,26 +152,29 @@ describe('ModelCard — subtype badge and update chip', () => {
     expect(hidden.find('[data-testid="card-update-chip"]').exists()).toBe(true)
   })
 
-  it('renders UPDATE and subtype badge together at top-right in normal mode with no top-left slot', () => {
+  it('renders UPDATE and subtype badge together at top-left in normal mode with top-right free', () => {
     const { wrapper } = mountCard({ update_available: true })
     const chip = wrapper.get('[data-testid="card-update-chip"]')
     const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(chip.text().toUpperCase()).toBe('UPDATE')
-    expect(chip.element.closest('[data-slot="top-right"]')).toBe(badge.element.closest('[data-slot="top-right"]'))
-    expect(wrapper.find('[data-slot="top-left"]').exists()).toBe(false)
+    expect(chip.element.closest('[data-slot="top-left"]')).toBe(badge.element.closest('[data-slot="top-left"]'))
+    // Subtype badge first (LORA), UPDATE chip to its right.
+    const kids = Array.from(badge.element.parentElement!.children)
+    expect(kids.indexOf(badge.element)).toBeLessThan(kids.indexOf(chip.element))
+    expect(wrapper.find('[data-slot="top-right"]').exists()).toBe(false)
   })
 
-  it('renders the UPDATE chip beside the badge at top-right in bulk mode', () => {
+  it('keeps badges at top-left and checkbox at top-right in bulk mode', () => {
     const { wrapper } = mountCard({ update_available: true }, makeSettings(), { bulkMode: true })
     const chip = wrapper.get('[data-testid="card-update-chip"]')
     const badge = wrapper.get('[data-testid="card-type-badge"]')
-    expect(chip.element.closest('[data-slot="top-right"]')).not.toBeNull()
-    expect(badge.element.closest('[data-slot="top-right"]')).not.toBeNull()
-    expect(chip.element.closest('[data-slot="top-right"]')).toBe(badge.element.closest('[data-slot="top-right"]'))
-    expect(badge.element.closest('[data-slot="top-left"]')).toBeNull()
-    expect(chip.element.closest('[data-slot="top-left"]')).toBeNull()
-    // Top-left is reserved for the bulk checkbox.
-    expect(wrapper.get('[data-slot="top-left"]').attributes('data-testid')).toBe('card-checkbox')
+    expect(chip.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(chip.element.closest('[data-slot="top-left"]')).toBe(badge.element.closest('[data-slot="top-left"]'))
+    expect(badge.element.closest('[data-slot="top-right"]')).toBeNull()
+    expect(chip.element.closest('[data-slot="top-right"]')).toBeNull()
+    // Top-right is reserved for the bulk checkbox.
+    expect(wrapper.get('[data-slot="top-right"]').attributes('data-testid')).toBe('card-checkbox')
   })
 
   it('omits the UPDATE chip when no update is available', () => {
@@ -251,13 +254,13 @@ describe('ModelCard — activation and keyboard', () => {
 })
 
 describe('ModelCard — bulk mode', () => {
-  it('keeps badge fixed at top-right, shows a checkbox top-left and no hover pill in bulk mode', () => {
+  it('keeps badge fixed at top-left, shows a checkbox top-right and no hover pill in bulk mode', () => {
     const { wrapper } = mountCard({}, makeSettings(), { bulkMode: true })
-    expect(wrapper.find('[data-testid="card-type-badge"]').element.closest('[data-slot="top-right"]')).not.toBeNull()
+    expect(wrapper.find('[data-testid="card-type-badge"]').element.closest('[data-slot="top-left"]')).not.toBeNull()
     const checkbox = wrapper.get('[data-testid="card-checkbox"]')
     expect(checkbox.attributes('role')).toBe('checkbox')
     expect(checkbox.attributes('aria-checked')).toBe('false')
-    expect(checkbox.element.closest('[data-slot="top-left"]')).not.toBeNull()
+    expect(checkbox.element.closest('[data-slot="top-right"]')).not.toBeNull()
     expect(wrapper.find('[data-testid="card-hover-pill"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="card-selected-ring"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="model-card"]').attributes('aria-pressed')).toBe('false')

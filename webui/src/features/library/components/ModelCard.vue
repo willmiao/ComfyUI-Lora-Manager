@@ -709,7 +709,7 @@ onBeforeUnmount(stopCycle)
         data-testid="card-selected-ring"
       />
 
-      <!-- Unified badges: UPDATE + subtype always fixed top-right (only checkbox appears top-left in bulk) -->
+      <!-- Unified badges fixed top-left (subtype first, then UPDATE); yield to top-right hover capsule on hover -->
       <button
         v-if="bulkMode"
         type="button"
@@ -717,14 +717,14 @@ onBeforeUnmount(stopCycle)
         :aria-checked="selected ? 'true' : 'false'"
         :aria-label="checkboxLabel"
         :title="checkboxLabel"
-        class="lm-card-checkbox absolute left-[9px] top-[9px] z-40 grid place-items-center rounded-full transition-colors"
+        class="lm-card-checkbox absolute right-[9px] top-[9px] z-40 grid place-items-center rounded-full transition-colors"
         :class="
           selected
             ? 'bg-[var(--lm-accent)] text-[var(--lm-accent-ink)] shadow-[0_3px_10px_rgba(0,0,0,0.35)]'
             : 'border-[1.5px] border-white/70 bg-[rgba(7,10,14,0.42)] text-transparent backdrop-blur-[6px]'
         "
         data-testid="card-checkbox"
-        data-slot="top-left"
+        data-slot="top-right"
         @click="onCheckboxClick"
       >
         <Check v-if="selected" :size="14" :stroke-width="2.6" aria-hidden="true" />
@@ -732,16 +732,9 @@ onBeforeUnmount(stopCycle)
 
       <div
         v-if="showSubtype || model.update_available"
-        class="lm-card-top-badges absolute right-[9px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
-        data-slot="top-right"
+        class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
+        data-slot="top-left"
       >
-        <span
-          v-if="model.update_available"
-          class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
-          :title="updateTitle"
-          :aria-label="updateTitle"
-          data-testid="card-update-chip"
-        >{{ updateLabel }}</span>
         <span
           v-if="showSubtype"
           class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
@@ -753,9 +746,16 @@ onBeforeUnmount(stopCycle)
           :title="subtype.full"
           data-testid="card-type-badge"
         >{{ subtype.badge }}</span>
+        <span
+          v-if="model.update_available"
+          class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+          :title="updateTitle"
+          :aria-label="updateTitle"
+          data-testid="card-update-chip"
+        >{{ updateLabel }}</span>
       </div>
 
-      <!-- Hover action capsule takes over top-right while pointer hovers cover or pill -->
+      <!-- Desktop hover action capsule at familiar top-right slot -->
       <div
         v-if="!bulkMode"
         class="lm-card-hover-pill absolute right-[8px] top-[8px] z-40 flex items-center gap-px rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] p-[3px] backdrop-blur-[10px]"
@@ -953,8 +953,7 @@ onBeforeUnmount(stopCycle)
   transition: opacity 140ms ease;
 }
 
-/* Hover shows on pointer hover or real keyboard Tab INTO pill buttons — never just
-   programmatic card focus restored after Esc closes the detail modal. */
+/* Hover shows top-right capsule and yields top-left badges so narrow cards never overlap */
 .lm-model-card:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-hover-pill,
 .lm-model-card:has(.lm-card-hover-pill button:focus-visible) .lm-card-hover-pill {
   opacity: 1;
@@ -1001,8 +1000,8 @@ onBeforeUnmount(stopCycle)
   .lm-card-touch-menu {
     display: grid;
     position: absolute;
-    top: 2px;
-    right: 2px;
+    top: 4px;
+    right: 4px;
     z-index: 45;
     width: 44px;
     height: 44px;
