@@ -4,11 +4,16 @@ import {
   addNodeClassExclusion,
   fetchWorkflowRegistry,
   filterLoraTargetNodes,
+  injectPromptTextToNodes,
   isNodeEnabled,
   isNodeExcludedFromSendTargets,
+  resolveImageSendTargetKeys,
   resolveNodeReference,
+  resolvePromptSendTargetKeys,
   sendImageToWorkflow,
   sendLoraToNodes,
+  sendWidgetValueToNodes,
+  stripLoraTags,
   updateLoraCode,
 } from '@/api/workflow'
 import type { WorkflowNode } from '@/api/workflow'
@@ -376,5 +381,151 @@ describe('LoRA workflow mutations', () => {
     await expect(
       sendImageToWorkflow('/tmp/img.png', nodeIds, mockClient({ post: postFail })),
     ).rejects.toThrow('No target')
+  })
+})
+
+describe('stripLoraTags', () => {
+  it('strips raw and HTML-escaped lora tags and cleans punctuation/whitespace', () => {
+    expect(stripLoraTags('masterpiece, <lora:foo:1>, bar')).toBe('masterpiece, bar')
+    expect(stripLoraTags('<lora:foo:0.8>girl &lt;lora:bar:1.2&gt; in rain')).toBe('girl in rain')
+    expect(stripLoraTags('a, <lora:x:1>, <lora:y:1>, b')).toBe('a, b')
+    expect(stripLoraTags('<lora:x:1>, a, <lora:y:1>')).toBe('a')
+    expect(stripLoraTags('Keep <LORA:UPPER:1>  this')).toBe('Keep this')
+    expect(stripLoraTags('plain prompt')).toBe('plain prompt')
+    expect(stripLoraTags('')).toBe('')
+  })
+})
+
+describe('resolvePromptSendTargetKeys', () => {
+  it('filters enabled unconnected text nodes plus marked prompt targets and applies exclusions', () => {
+    const nodes: Record<string, WorkflowNode> = {
+      a: { id: 1, capabilities: { has_text_widget: true } },
+      connected: { id: 2, capabilities: { has_text_widget: true, text_widget_connected: true } },
+      marked: { id: 3, marker_role: 'send_prompt_target', capabilities: { has_text_widget: false } },
+      disabledMarked: { id: 4, mode: 2, marker_role: 'send_prompt_target' },
+      noText: { id: 5, capabilities: { has_text_widget: false } },
+      excluded: { id: 6, exclude_send: true, capabilities: { has_text_widget: true } },
+    }
+    const res = resolvePromptSendTargetKeys(nodes)
+    expect(res.allKeys).toEqual(['a', 'marked'])
+    expect(res.markerCount).toBe(1)
+    expect(res.keys).toEqual(['marked'])
+    expect(res.error).toBeUndefined()
+    expect(res.negativeTargetMatched).toBeUndefined()
+  })
+
+  it('uses all text node keys when no marked target exists and supports negative option', () => {
+    const nodes: Record<string, WorkflowNode> = {
+      a: { id: 1, capabilities: { has_text_widget: true } },
+      b: { id: 2, capabilities: { has_text_widget: true } },
+      // meta_negative_prompt is a metadata hint mark, not a prompt-send marker role.
+      metaNeg: { id: 3, marker_role: 'meta_negative_prompt' },
+    }
+    expect(resolvePromptSendTargetKeys(nodes)).toEqual({
+      keys: ['a', 'b'],
+      allKeys: ['a', 'b'],
+      markerCount: 0,
+    })
+    const neg = resolvePromptSendTargetKeys(nodes, { negative: true })
+    expect(neg.keys).toEqual(['a', 'b'])
+    expect(neg.markerCount).toBe(0)
+    expect(neg.negativeTargetMatched).toBe(false)
+  })
+
+  it('returns error when no eligible text targets exist', () => {
+    const res = resolvePromptSendTargetKeys({
+      x: { mode: 4, capabilities: { has_text_widget: true } },
+    })
+    expect(res.keys).toEqual([])
+    expect(res.allKeys).toEqual([])
+    expect(res.markerCount).toBe(0)
+    expect(res.error).toContain('No compatible prompt targets')
+    expect(resolvePromptSendTargetKeys(undefined).error).toBeTruthy()
+  })
+})
+
+describe('widget/text update endpoints', () => {
+  it('injectPromptTextToNodes posts inject_text body with default replace and custom append modes', async () => {
+    const post = vi.fn().mockResolvedValue({ success: true })
+    const client = mockClient({ post })
+    const refs = [{ node_id: 12, graph_id: 'g1' }, { node_id: 5, graph_id: null }]
+
+    await injectPromptTextToNodes('a cat', refs, 'replace', client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/update-node-widget', {
+      body: { action: 'inject_text', value: 'a cat', mode: 'replace', node_ids: refs },
+    })
+
+    await injectPromptTextToNodes('<lora:a:1>', refs, 'append', client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/update-node-widget', {
+      body: { action: 'inject_text', value: '<lora:a:1>', mode: 'append', node_ids: refs },
+    })
+
+    await injectPromptTextToNodes('default mode', refs, undefined, client)
+    expect(post).toHaveBeenLastCalledWith('/api/lm/update-node-widget', {
+      body: { action: 'inject_text', value: 'default mode', mode: 'replace', node_ids: refs },
+    })
+  })
+
+  it('sendWidgetValueToNodes posts widget_name/value body and both throw on failure', async () => {
+    const post = vi.fn().mockResolvedValue({ success: true })
+    const refs = [{ node_id: 9, graph_id: null }]
+    await sendWidgetValueToNodes('steps', 28, refs, mockClient({ post }))
+    expect(post).toHaveBeenCalledWith('/api/lm/update-node-widget', {
+      body: { widget_name: 'steps', value: 28, node_ids: refs },
+    })
+
+    const failPost = vi.fn().mockResolvedValue({ success: false, error: 'Bad widget' })
+    await expect(
+      sendWidgetValueToNodes('cfg', 7, refs, mockClient({ post: failPost })),
+    ).rejects.toThrow('Bad widget')
+    await expect(
+      injectPromptTextToNodes('hi', refs, 'replace', mockClient({ post: failPost })),
+    ).rejects.toThrow('Bad widget')
+
+    const nullPost = vi.fn().mockResolvedValue(null)
+    await expect(
+      sendWidgetValueToNodes('cfg', 7, refs, mockClient({ post: nullPost })),
+    ).rejects.toThrow('Failed to update workflow node')
+    await expect(
+      injectPromptTextToNodes('hi', refs, 'replace', mockClient({ post: nullPost })),
+    ).rejects.toThrow('Failed to send text to workflow')
+  })
+})
+
+describe('resolveImageSendTargetKeys markerIgnored', () => {
+  it('flags markerIgnored and warning when marked node lacks image capability and fallback succeeds', () => {
+    const nodes: Record<string, WorkflowNode> = {
+      badMarked: { id: 1, title: 'My Text Box', marker_role: 'send_image_target', capabilities: { has_text_widget: true } },
+      autoLoad: { id: 2, capabilities: { has_image_widget: true, image_folder: 'input' } },
+    }
+    const res = resolveImageSendTargetKeys(nodes)
+    expect(res.keys).toEqual(['autoLoad'])
+    expect(res.error).toBeUndefined()
+    expect(res.markerIgnored).toBe(true)
+    expect(res.warningTitle).toBe('My Text Box')
+    expect(res.warning).toContain('My Text Box')
+
+    const nonStringTitle = resolveImageSendTargetKeys({
+      badMarked: { id: 9, comfy_class: 'CLIPTextEncode', marker_role: 'send_image_target' },
+      autoLoad: { id: 2, capabilities: { has_image_widget: true } },
+    })
+    expect(nonStringTitle.markerIgnored).toBe(true)
+    expect(nonStringTitle.warningTitle).toBe('CLIPTextEncode')
+  })
+
+  it('omits markerIgnored when fallback fails or marked image nodes exist', () => {
+    const noAuto = resolveImageSendTargetKeys({
+      badMarked: { id: 1, marker_role: 'send_image_target' },
+    })
+    expect(noAuto.keys).toEqual([])
+    expect(noAuto.error).toBeTruthy()
+    expect(noAuto.markerIgnored).toBeUndefined()
+
+    const goodMarked = resolveImageSendTargetKeys({
+      badMarked: { id: 1, marker_role: 'send_image_target' },
+      goodMarked: { id: 3, marker_role: 'send_image_target', capabilities: { has_image_widget: true } },
+      autoLoad: { id: 2, capabilities: { has_image_widget: true } },
+    })
+    expect(goodMarked).toEqual({ keys: ['goodMarked'] })
   })
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, Download, Image as ImageIcon, RefreshCw, SquareCheck } from '@lucide/vue'
+import { Check, Download, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck } from '@lucide/vue'
 import {
   collectBatchIds,
   deleteModelByPath,
@@ -27,18 +27,27 @@ import { useTaskStore } from '@/stores/tasks'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import { isVideoPreviewUrl } from '@/lib/media'
+import { formatFileSize } from '@/lib/format'
+import { buildCivitaiVersionUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
+import type { DownloadDestinationChoice } from '@/features/download/downloadWizard'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelId: number | null
   currentVersionId: number | null
   baseModel: string
-}>()
+  currentModelFilePath?: string | null
+  currentModelBaseModel?: string | null
+}>(), {
+  currentModelFilePath: '',
+  currentModelBaseModel: '',
+})
 
 const emit = defineEmits<{
   'open-version-wizard': [version: UpdateVersionItem, target: 'review' | 'files' | 'destination']
   'download-versions-batch': [versionIds: number[]]
-  'view-local-versions': [payload?: { filterMode?: 'same-base' | 'all' }]
-  'deleted-local': [filePath: string]
+  'view-local-versions': [payload?: { filterMode?: 'same-base' | 'all'; baseModel?: string }]
+  'deleted-local': [filePath: string, replacementFilePath?: string]
+  'update-availability': [hasUpdate: boolean]
 }>()
 
 const toast = useToastStore()
@@ -64,9 +73,49 @@ const deleteTarget = ref<UpdateVersionItem | null>(null)
 const deleteBusy = ref(false)
 const deleteError = ref('')
 
-const filtered = computed(() =>
-  filterRichVersions(record.value?.versions || [], filterMode.value, props.baseModel),
+const civitaiHost = computed(() => civitaiHostFromSettings(uiStore.settings as { civitai_host?: unknown }))
+const hasUpdate = computed(() => Boolean(record.value?.hasUpdate))
+const effectiveCurrentBaseModel = computed(
+  () => record.value?.versions.find((v) => v.versionId === props.currentVersionId)?.baseModel || props.baseModel,
 )
+
+const filtered = computed(() =>
+  filterRichVersions(record.value?.versions || [], filterMode.value, effectiveCurrentBaseModel.value),
+)
+
+const localDividerIndex = computed<number | null>(() => {
+  const list = filtered.value
+  const firstRemoteIdx = list.findIndex((v) => !v.isInLibrary)
+  if (firstRemoteIdx <= 0) return null
+  const hasLocalAbove = list.slice(0, firstRemoteIdx).some((v) => v.isInLibrary)
+  const hasRemoteBelow = list.slice(firstRemoteIdx).some((v) => !v.isInLibrary)
+  return hasLocalAbove && hasRemoteBelow ? firstRemoteIdx : null
+})
+
+const maxLocalVersionIdByBase = computed<Map<string, number>>(() => {
+  const map = new Map<string, number>()
+  for (const v of record.value?.versions || []) {
+    if (!v.isInLibrary) continue
+    const key = String(v.baseModel ?? '').trim().toLowerCase()
+    const prev = map.get(key)
+    if (prev === undefined || v.versionId > prev) map.set(key, v.versionId)
+  }
+  return map
+})
+
+function maxLocalVersionIdFor(v: UpdateVersionItem): number | null {
+  const key = String(v.baseModel ?? '').trim().toLowerCase()
+  return maxLocalVersionIdByBase.value.get(key) ?? null
+}
+
+watch(
+  () => record.value,
+  (next) => {
+    emit('update-availability', Boolean(next?.hasUpdate))
+  },
+)
+
+defineExpose({ hasUpdate })
 
 const eligibleCount = computed(() => filtered.value.filter(isRowSelectableForBatch).length)
 
@@ -127,15 +176,16 @@ watch(
 )
 
 function formatSize(bytes?: number | null): string {
-  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return ''
-  const mb = bytes / 1048576
-  return `${mb % 1 === 0 ? mb.toFixed(0) : mb.toFixed(1)} MB`
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) return ''
+  return formatFileSize(bytes)
 }
 
 function formatDate(value?: string | null): string {
   if (!value) return ''
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function inlineFor(v: UpdateVersionItem): InlineVersionDownloadState | null {
@@ -156,6 +206,8 @@ function onDirectDownload(v: UpdateVersionItem): void {
   void startInlineVersionDownload({
     version: v,
     modelId: props.modelId,
+    destination: resolveInlineDestination(v),
+    host: civitaiHost.value,
     onSettled: async () => {
       await Promise.all([
         load(false),
@@ -167,12 +219,93 @@ function onDirectDownload(v: UpdateVersionItem): void {
   })
 }
 
+function hasDownloadPathTemplate(value: unknown): boolean {
+  if (typeof value === 'string') return Boolean(value.trim())
+  if (Array.isArray(value)) return value.length > 0
+  if (value && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some((entry) =>
+      typeof entry === 'string' ? Boolean(entry.trim()) : Boolean(entry),
+    )
+  }
+  return false
+}
+
+function normalizeSlashes(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
+function configuredModelRoots(settings: Record<string, unknown>): string[] {
+  const roots: string[] = []
+  const collect = (value: unknown): void => {
+    if (typeof value === 'string' && value.trim()) roots.push(value.trim())
+    else if (Array.isArray(value)) for (const item of value) collect(item)
+  }
+  for (const key of ['default_lora_root', 'default_checkpoint_root', 'default_unet_root', 'default_embedding_root']) {
+    collect(settings[key])
+  }
+  for (const key of ['folder_paths', 'extra_folder_paths']) {
+    const group = settings[key]
+    if (group && typeof group === 'object' && !Array.isArray(group)) {
+      for (const value of Object.values(group as Record<string, unknown>)) collect(value)
+    } else {
+      collect(group)
+    }
+  }
+  return roots
+}
+
+/**
+ * Target the current model's containing directory: backend uses model_root as save_dir and appends
+ * relative_path when use_default_paths is false. Cross-base with a download path template falls back
+ * to default paths (classic ModelVersionsTab rule).
+ */
+function resolveInlineDestination(v: UpdateVersionItem): DownloadDestinationChoice {
+  const defaultDestination: DownloadDestinationChoice = { useDefaultPath: true, rootPath: '', subfolder: '' }
+  const settings = (uiStore.settings || {}) as Record<string, unknown>
+  const currentBase = String(props.currentModelBaseModel || effectiveCurrentBaseModel.value || props.baseModel || '')
+    .trim()
+    .toLowerCase()
+  const targetBase = String(v.baseModel || '').trim().toLowerCase()
+  if (hasDownloadPathTemplate(settings.download_path_templates) && currentBase && targetBase && currentBase !== targetBase) {
+    return defaultDestination
+  }
+
+  const filePath = normalizeSlashes(String(props.currentModelFilePath || '').trim())
+  if (!filePath) return defaultDestination
+  const lastSlash = filePath.lastIndexOf('/')
+  const parentDir = lastSlash > 0 ? filePath.slice(0, lastSlash) : ''
+  if (!parentDir) return defaultDestination
+
+  const fileLower = filePath.toLowerCase()
+  let matchedRoot = ''
+  for (const rawRoot of configuredModelRoots(settings)) {
+    const root = normalizeSlashes(rawRoot)
+    const rootLower = root.toLowerCase()
+    if ((fileLower === rootLower || fileLower.startsWith(`${rootLower}/`)) && root.length > matchedRoot.length) {
+      matchedRoot = root
+    }
+  }
+  if (!matchedRoot) return { useDefaultPath: false, rootPath: parentDir, subfolder: '' }
+
+  const relativeFile = filePath.slice(matchedRoot.length).replace(/^\/+/, '')
+  const relSlash = relativeFile.lastIndexOf('/')
+  return {
+    useDefaultPath: false,
+    rootPath: matchedRoot,
+    subfolder: relSlash > 0 ? relativeFile.slice(0, relSlash) : '',
+  }
+}
+
 function onCancelInline(st: InlineVersionDownloadState): void {
   if (st.taskId) void taskStore.cancelTask(st.taskId)
 }
 
 function badgesFor(v: UpdateVersionItem): Array<{ kind: string; label: string }> {
-  const badges = richVersionBadges(v, (key, params, fallback) => t(key, params, fallback))
+  const badges = richVersionBadges(
+    v,
+    (key, params, fallback) => t(key, params, fallback),
+    { maxLocalVersionId: maxLocalVersionIdFor(v) },
+  )
   if (v.versionId === props.currentVersionId) return badges.filter((b) => b.kind !== 'library')
   return badges
 }
@@ -197,12 +330,36 @@ function isOnSiteOnly(v: UpdateVersionItem): boolean {
 }
 
 function civitaiVersionUrl(v: UpdateVersionItem): string {
-  return `https://civitai.com/models/${props.modelId}?modelVersionId=${v.versionId}`
+  return buildCivitaiVersionUrl(props.modelId, v.versionId, civitaiHost.value) || ''
 }
 
 function eaBuzz(v: UpdateVersionItem): number {
   const buzz = Number((v as UpdateVersionItem & { priceBuzz?: number }).priceBuzz || 0)
   return Number.isFinite(buzz) ? buzz : 0
+}
+
+function buzzTooltip(v: UpdateVersionItem): string {
+  const dateLabel = formatDate(v.earlyAccessEndsAt)
+  const base = v.isEarlyAccess
+    ? dateLabel
+      ? t(
+          'modals.model.versions.badges.earlyAccessTooltipUntil',
+          { date: dateLabel },
+          'Early access until {date}, free to download after that',
+        )
+      : t('modals.model.versions.badges.earlyAccessTooltip', {}, 'This version currently requires CivitAI early access')
+    : t('modals.model.versions.badges.paidTooltip', {}, 'This version requires payment to download')
+  const parts = [base]
+  const listPrice = Number((v as UpdateVersionItem & { listPriceBuzz?: number }).listPriceBuzz)
+  if (Number.isFinite(listPrice) && listPrice > eaBuzz(v)) {
+    parts.push(
+      t('modals.model.versions.badges.priceSaleTooltip', { list: listPrice.toLocaleString() }, `On sale, normally ${listPrice.toLocaleString()} Buzz`),
+    )
+  }
+  if ((v as UpdateVersionItem & { acceptsBlueBuzz?: boolean }).acceptsBlueBuzz) {
+    parts.push(t('modals.model.versions.badges.priceBlueBuzzTooltip', {}, 'Can also be paid with Blue Buzz'))
+  }
+  return parts.join(' · ')
 }
 
 function isRowSelectableForBatch(v: UpdateVersionItem): boolean {
@@ -302,10 +459,23 @@ function cancelDelete(): void {
   deleteError.value = ''
 }
 
+function emitDeletedLocal(path: string, replacementPath?: string): void {
+  if (replacementPath) emit('deleted-local', path, replacementPath)
+  else emit('deleted-local', path)
+}
+
 async function confirmDelete(): Promise<void> {
   const target = deleteTarget.value
   if (!target || !target.filePath || deleteBusy.value) return
   const path = target.filePath
+  const deletedBase = String(target.baseModel ?? '').trim().toLowerCase()
+  const candidates = (record.value?.versions || []).filter(
+    (item) => item.isInLibrary && Boolean(item.filePath) && item.filePath !== path,
+  )
+  const sameBaseCandidate = candidates.find(
+    (item) => String(item.baseModel ?? '').trim().toLowerCase() === deletedBase,
+  )
+  const replacementPath = (sameBaseCandidate || candidates[0])?.filePath || undefined
   deleteBusy.value = true
   deleteError.value = ''
   try {
@@ -320,13 +490,13 @@ async function confirmDelete(): Promise<void> {
           for (const id of batchIds) await undoDeleteBatch(id)
           toast.success(t('webui.detail.versions.restored', {}, 'Restored local file'))
           await load(false)
-          emit('deleted-local', path)
+          emitDeletedLocal(path, replacementPath)
         } catch {
           toast.error(t('webui.detail.versions.undoFailed', {}, 'Could not undo delete'))
         }
       },
     })
-    emit('deleted-local', path)
+    emitDeletedLocal(path, replacementPath)
     await load(false)
   } catch (err) {
     deleteError.value = err instanceof Error ? err.message : String(err)
@@ -483,7 +653,7 @@ watch(() => batchSummaryState.summary, (s) => {
             :disabled="modelId == null"
             :title="t('modals.model.versions.actions.viewLocalTooltip', {}, 'Filter library to local versions of this model')"
             data-testid="versions-view-local"
-            @click="emit('view-local-versions', { filterMode: filterMode })"
+            @click="emit('view-local-versions', { filterMode: filterMode, baseModel: effectiveCurrentBaseModel })"
           >
             {{ t('webui.detail.versions.viewLocal', {}, 'View local versions') }}
           </button>
@@ -549,10 +719,15 @@ watch(() => batchSummaryState.summary, (s) => {
         </div>
 
         <ul v-else class="space-y-2" data-testid="rich-versions-list">
-          <li
-            v-for="v in filtered"
-            :key="v.versionId"
-            class="flex items-center gap-3 rounded-xl border px-3 py-2.5"
+          <template v-for="(v, idx) in filtered" :key="v.versionId">
+            <li
+              v-if="idx === localDividerIndex"
+              role="separator"
+              class="my-1 border-t border-line"
+              data-testid="versions-local-divider"
+            />
+            <li
+              class="flex items-center gap-3 rounded-xl border px-3 py-2.5"
             :class="[
               v.versionId === currentVersionId
                 ? 'border-accent-border bg-accent-soft/30'
@@ -612,6 +787,18 @@ watch(() => batchSummaryState.summary, (s) => {
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[13px] font-semibold text-ink">{{ v.name }}</span>
+                <a
+                  :href="civitaiVersionUrl(v)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center text-muted transition-colors hover:text-accent"
+                  :title="t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View version on CivitAI')"
+                  :aria-label="t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View version on CivitAI')"
+                  data-testid="version-civitai-link"
+                  @click.stop
+                >
+                  <ExternalLink :size="13" aria-hidden="true" />
+                </a>
                 <span
                   v-if="v.versionId === currentVersionId"
                   class="inline-flex items-center rounded-[5px] bg-accent px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-accent-ink"
@@ -635,9 +822,10 @@ watch(() => batchSummaryState.summary, (s) => {
                 <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
                 <span v-if="formatSize(v.sizeBytes)"> · {{ formatSize(v.sizeBytes) }}</span>
                 <span
-                  v-if="eaBuzz(v) > 0"
+                  v-if="!v.isInLibrary && eaBuzz(v) > 0"
                   data-testid="version-buzz-price"
                   class="text-amber"
+                  :title="buzzTooltip(v)"
                 > · {{ eaBuzz(v) }} Buzz</span>
               </p>
 
@@ -707,7 +895,7 @@ watch(() => batchSummaryState.summary, (s) => {
 
                 <!-- Normal row action buttons inside right column -->
                 <div v-else class="mt-2 flex flex-wrap items-center gap-1.5">
-                  <!-- On-site-only: disabled Download with reason + View on CivitAI, no Ignore -->
+                  <!-- On-site-only: disabled Download with reason + Ignore / Unignore -->
                   <template v-if="isOnSiteOnly(v)">
                     <button
                       type="button"
@@ -719,16 +907,23 @@ watch(() => batchSummaryState.summary, (s) => {
                       <Download :size="13" aria-hidden="true" />
                       <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }}</span>
                     </button>
-                    <a
-                      :href="civitaiVersionUrl(v)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover hover:text-ink"
-                      data-testid="version-open-civitai"
-                    >{{ t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View on CivitAI') }} ↗</a>
+                    <button
+                      type="button"
+                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+                      :disabled="busyAction"
+                      :data-version-id="v.versionId"
+                      :data-ignored="v.shouldIgnore ? 'true' : 'false'"
+                      :title="v.shouldIgnore
+                        ? t('modals.model.versions.actions.unignoreTooltip', {}, 'Resume update notifications for this version')
+                        : t('modals.model.versions.actions.ignoreTooltip', {}, 'Ignore update notifications for this version')"
+                      data-testid="version-ignore"
+                      @click="toggleIgnoreVersion(v)"
+                    >
+                      {{ v.shouldIgnore ? t('modals.model.versions.actions.unignore', {}, 'Unignore') : t('modals.model.versions.actions.ignore', {}, 'Ignore version') }}
+                    </button>
                   </template>
 
-                  <!-- In library: Delete + Ignore version / Unignore -->
+                  <!-- In library: Delete + optional N files + Ignore version / Unignore -->
                   <template v-else-if="v.isInLibrary">
                     <button
                       v-if="v.filePath"
@@ -741,6 +936,16 @@ watch(() => batchSummaryState.summary, (s) => {
                     >
                       {{ t('modals.model.versions.actions.delete', {}, 'Delete') }}
                     </button>
+                    <button
+                      v-if="versionDownloadMode(v) !== 'hidden' && v.fileCount && v.fileCount > 1"
+                      type="button"
+                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                      :data-mode="'files'"
+                      :data-version-id="v.versionId"
+                      data-testid="version-download-files"
+                      :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {}, 'Choose which files to download')"
+                      @click="emit('open-version-wizard', v, 'files')"
+                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}, 'files') }}</button>
                     <button
                       type="button"
                       class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
@@ -785,6 +990,7 @@ watch(() => batchSummaryState.summary, (s) => {
               </template>
             </div>
           </li>
+          </template>
         </ul>
       </template>
     </template>

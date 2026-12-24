@@ -757,7 +757,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(qExists('example-menu-delete')).toBe(true)
     expect(qExists('example-menu-set-preview')).toBe(true)
     expect(qExists('example-menu-copy-prompt')).toBe(true)
-    expect(document.activeElement).toBe(q('example-menu-set-preview'))
+    expect(document.activeElement).toBe(q('example-menu-send-image'))
 
     // Copy prompt directly from the overflow menu.
     await click(q('example-menu-copy-prompt'))

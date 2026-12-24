@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Image as ImageIcon,
+  Send,
   Shield,
   Trash2,
 } from '@lucide/vue'
@@ -38,6 +39,7 @@ const props = withDefaults(
     example: ModelDetailExample | null
     isPreviewSource?: boolean
     canManage?: boolean
+    canSendImage?: boolean
     initialView?: 'actions' | 'rating'
     /** Open directly on a standalone Content rating view (e.g. for the cover preview). */
     ratingOnly?: boolean
@@ -48,6 +50,7 @@ const props = withDefaults(
   {
     isPreviewSource: false,
     canManage: false,
+    canSendImage: false,
     initialView: 'actions',
     ratingOnly: false,
     targetKey: '',
@@ -59,6 +62,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   close: []
   'set-preview': [key: string]
+  'send-image': [key: string]
   'copy-prompt': [key: string]
   'set-rating': [key: string, level: number]
   'open-original': [key: string]
@@ -82,6 +86,9 @@ let backdropDismissed = false
 
 const exampleKey = computed(() => props.example?.key || props.targetKey || '')
 const isCustom = computed(() => props.example?.source === 'custom')
+const showSendImage = computed(() =>
+  Boolean(props.canSendImage && props.example && !props.example.isVideo),
+)
 
 /* ---------------------------------------------------------------------------
  * Labels and state
@@ -124,7 +131,9 @@ const deleteDisabled = computed(() => !props.canManage)
 
 const estimatedHeight = computed(() => {
   const rows =
-    view.value === 'rating' ? ratingOptions.value.length + 1 : 4 + (isCustom.value ? 1 : 0)
+    view.value === 'rating'
+      ? ratingOptions.value.length + 1
+      : 4 + (isCustom.value ? 1 : 0) + (showSendImage.value ? 1 : 0)
   return rows * ITEM_HEIGHT + MENU_CHROME_HEIGHT
 })
 
@@ -327,6 +336,12 @@ function onSetPreview(): void {
   emit('close')
 }
 
+function onSendImage(): void {
+  if (!showSendImage.value || !props.example) return
+  emit('send-image', props.example.key)
+  emit('close')
+}
+
 function onCopyPrompt(): void {
   const example = props.example
   if (!example || !example.meta?.prompt) return
@@ -405,6 +420,20 @@ onBeforeUnmount(() => {
       >
         <!-- Actions view -->
         <template v-if="view === 'actions' && !ratingOnly">
+          <button
+            v-if="showSendImage"
+            type="button"
+            role="menuitem"
+            class="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            data-testid="example-menu-send-image"
+            @click="onSendImage"
+          >
+            <Send :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">
+              {{ t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow') }}
+            </span>
+          </button>
+
           <button
             type="button"
             role="menuitem"

@@ -1,5 +1,6 @@
 import {
   MAX_TRIGGER_PHRASES,
+  USAGE_RANGE_RE,
 } from './editMetadata'
 
 /** Classic TriggerWords limit: whitespace-separated tokens per phrase, not characters. */
@@ -96,7 +97,7 @@ export function usageDraftFromTips(tips: Record<string, unknown>): UsageDraftVal
   let strengthMin = text(tips.strength_min).trim()
   let strengthMax = text(tips.strength_max).trim()
   if (!strengthMin && !strengthMax && typeof tips.strength_range === 'string' && tips.strength_range.trim()) {
-    const match = /^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(tips.strength_range)
+    const match = USAGE_RANGE_RE.exec(tips.strength_range)
     if (match) {
       strengthMin = match[1]
       strengthMax = match[2]
@@ -175,5 +176,14 @@ export function buildUsageTipsFromDraft(
   if (strength.value !== undefined) next.strength = strength.value
   if (clipStrength.value !== undefined) next.clip_strength = clipStrength.value
   if (clipSkip.value !== undefined) next.clip_skip = clipSkip.value
+  // Keep an unparsable legacy strength_range string unless user supplied min/max values.
+  if (
+    min.value === undefined &&
+    max.value === undefined &&
+    typeof existing.strength_range === 'string' &&
+    existing.strength_range.trim()
+  ) {
+    next.strength_range = existing.strength_range
+  }
   return { tips: next }
 }

@@ -7,6 +7,7 @@ import {
   versionDownloadMode,
 } from '@/features/download/inlineVersionDownloads'
 import { useTaskStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
 
 afterEach(() => {
   for (const k of Object.keys(inlineVersionDownloads)) delete inlineVersionDownloads[k]
@@ -66,5 +67,58 @@ describe('inlineVersionDownloads direct detail download manager', () => {
     expect(inlineVersionDownloads['556']?.earlyAccessUrl).toContain('modelVersionId=556')
     dismissInlineVersionDownload(556)
     expect(inlineVersionDownloads['556']).toBeUndefined()
+  })
+
+  it('forwards explicit host and destination into download body and page URLs', async () => {
+    setActivePinia(createPinia())
+    const bodies: Record<string, unknown>[] = []
+    let settledSourceUrl = ''
+    const version = { versionId: 777, name: 'v7', baseModel: 'SDXL', isInLibrary: false, shouldIgnore: false }
+
+    await startInlineVersionDownload({
+      version,
+      modelId: 99,
+      host: 'civitai.green',
+      destination: { useDefaultPath: false, rootPath: '/models/loras', subfolder: 'SDXL/characters' },
+      executeCivitai: async (body) => {
+        bodies.push(body)
+        return { success: true }
+      },
+      cancelDownload: async () => ({ success: true }),
+      openProgress: () => vi.fn(),
+      onSettled: (summary) => {
+        settledSourceUrl =
+          (summary as unknown as { results?: Array<{ sourceUrl?: string }> }).results?.[0]?.sourceUrl || ''
+      },
+    })
+
+    expect(bodies[0]).toMatchObject({
+      model_id: 99,
+      model_version_id: 777,
+      use_default_paths: false,
+      model_root: '/models/loras',
+      relative_path: 'SDXL/characters',
+    })
+    expect(bodies[0]).not.toHaveProperty('file_params')
+    expect(inlineVersionDownloads['777']?.earlyAccessUrl).toBe('https://civitai.green/models/99?modelVersionId=777')
+    expect(settledSourceUrl).toBe('https://civitai.green/models/99?modelVersionId=777')
+  })
+
+  it('defaults host from ui store civitai_host setting when opts.host is omitted', async () => {
+    setActivePinia(createPinia())
+    useUiStore().settings = { civitai_host: 'civitai.red' }
+    const version = { versionId: 778, name: 'EA red', baseModel: 'X', isInLibrary: false, shouldIgnore: false }
+    const eaErr = Object.assign(new Error('Early Access Restriction'), { status: 401 })
+
+    await startInlineVersionDownload({
+      version,
+      modelId: 77,
+      executeCivitai: async () => { throw eaErr },
+      openProgress: () => vi.fn(),
+      cancelDownload: async () => ({}),
+    })
+
+    expect(inlineVersionDownloads['778']?.status).toBe('error')
+    expect(inlineVersionDownloads['778']?.earlyAccessUrl).toBe('https://civitai.red/models/77?modelVersionId=778')
   })
 })

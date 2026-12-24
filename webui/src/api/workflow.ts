@@ -303,10 +303,17 @@ export interface ImageSourceInput {
   path?: string
 }
 
-/** Classic image target rules (uiHelpers.js:1430-1495): marked targets win over auto targets. */
+/**
+ * Classic image target rules (uiHelpers.js:1430-1505): marked targets win over
+ * auto targets. Markers on non-image-capable nodes are ignored (with
+ * `markerIgnored` + `warning`) when falling back to auto targets.
+ */
 export function resolveImageSendTargetKeys(nodesMap: Record<string, WorkflowNode> | undefined): {
   keys: string[]
   error?: string
+  markerIgnored?: boolean
+  warning?: string
+  warningTitle?: string
 } {
   const nodes = nodesMap && typeof nodesMap === 'object' ? nodesMap : {}
   const isTargetable = (node: WorkflowNode): boolean => {
@@ -324,6 +331,10 @@ export function resolveImageSendTargetKeys(nodesMap: Record<string, WorkflowNode
     const cap = node.capabilities
     return Boolean(cap && typeof cap === 'object' && cap.has_image_widget === true)
   })
+  const markedNonImageEntries = markedEntries.filter(([, node]) => {
+    const cap = node.capabilities
+    return !(cap && typeof cap === 'object' && cap.has_image_widget === true)
+  })
   let keys: string[]
   if (markedImageEntries.length > 0) {
     const usableMarked = markedImageEntries.filter(([, node]) => isTargetable(node)).map(([k]) => k)
@@ -338,6 +349,22 @@ export function resolveImageSendTargetKeys(nodesMap: Record<string, WorkflowNode
   }
   if (!keys.length) {
     return { keys: [], error: 'No compatible image targets in the workflow. Mark a Load Image node as Send Image Target in ComfyUI.' }
+  }
+  // Classic warns on imageMarkerIgnored only when auto fallback found targets.
+  if (markedImageEntries.length === 0 && markedNonImageEntries.length > 0) {
+    const [firstKey, ignoredNode] = markedNonImageEntries[0]
+    const trimmedTitle = typeof ignoredNode.title === 'string' ? ignoredNode.title.trim() : ''
+    const title =
+      trimmedTitle ||
+      (ignoredNode.comfy_class as string) ||
+      (ignoredNode.type_name as string) ||
+      String(ignoredNode.id ?? firstKey)
+    return {
+      keys,
+      markerIgnored: true,
+      warningTitle: title,
+      warning: `Ignored the Send Image Target marker on "${title}": the node has no image input. Sending to another image node instead.`,
+    }
   }
   return { keys }
 }
@@ -355,6 +382,160 @@ export async function sendImageToWorkflow(
   )
   if (!response || response.success === false) {
     throw new Error(response?.error || 'Could not send image to workflow')
+  }
+  return response
+}
+
+/**
+ * Classic `stripLoraTags` (uiHelpers.js:716): strips `<lora:...>` tags (raw or
+ * HTML-escaped) and tidies residual commas and whitespace.
+ */
+export function stripLoraTags(text: string): string {
+  if (typeof text !== 'string') return ''
+  return text
+    .replace(/<lora:[^>]*>/gi, '')
+    .replace(/&lt;lora:[^&]*&gt;/gi, '')
+    .replace(/,(\s*,)+/g, ',')
+    .replace(/^,\s*/, '')
+    .replace(/,\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+export interface PromptSendTargetResolution {
+  /** Marked prompt targets when present, otherwise all eligible text nodes. */
+  keys: string[]
+  /** All eligible text-capable nodes (including marked ones). */
+  allKeys: string[]
+  /** Number of eligible enabled nodes marked `send_prompt_target`. */
+  markerCount: number
+  /** True only when a dedicated negative-prompt marker target was matched. */
+  negativeTargetMatched?: boolean
+  error?: string
+}
+
+const PROMPT_TARGET_ERROR =
+  'No compatible prompt targets in the workflow.\nRight-click a node in ComfyUI → Mark as → Send Prompt Target'
+
+/**
+ * Classic prompt target filter (uiHelpers.js:1278-1292) plus marked-target
+ * precedence for the selector default. There is no `send_negative_prompt_target`
+ * role in the backend (`node_marker.js` SEND_ROLES only has
+ * `send_prompt_target`, `send_gen_params`, `send_image_target`), so negative
+ * prompts use the same text-node targets unless a future role appears.
+ */
+export function resolvePromptSendTargetKeys(
+  nodesMap: Record<string, WorkflowNode> | undefined,
+  options?: { negative?: boolean; settings?: AppSettings },
+): PromptSendTargetResolution {
+  const nodes = nodesMap && typeof nodesMap === 'object' ? nodesMap : {}
+  const isEligibleTextNode = (node: WorkflowNode): boolean => {
+    if (!node || typeof node !== 'object') return false
+    if (!isNodeEnabled(node)) return false
+    // Classic filterRegistryNodes applies send exclusions (per-node exclude_send
+    // wins; explicit markers bypass global class/title exclusion lists).
+    if (isNodeExcludedFromSendTargets(node, options?.settings)) return false
+    const cap = node.capabilities
+    if (cap && typeof cap === 'object' && cap.text_widget_connected === true) return false
+    const hasTextWidget = Boolean(cap && typeof cap === 'object' && cap.has_text_widget === true)
+    return hasTextWidget || node.marker_role === 'send_prompt_target'
+  }
+
+  const entries = Object.entries(nodes)
+  const allKeys = entries.filter(([, node]) => isEligibleTextNode(node)).map(([key]) => key)
+  const markedKeys = allKeys.filter(
+    (key) => nodes[key]?.marker_role === 'send_prompt_target',
+  )
+
+  let negativeTargetMatched: boolean | undefined
+  if (options?.negative === true) {
+    const negativeMarkedKeys = entries
+      .filter(
+        ([, node]) =>
+          node &&
+          (node.marker_role === 'send_negative_prompt_target' ||
+            node.marker_role === 'negative_prompt_target') &&
+          isNodeEnabled(node) &&
+          !isNodeExcludedFromSendTargets(node, options?.settings),
+      )
+      .map(([key]) => key)
+    negativeTargetMatched = negativeMarkedKeys.length > 0
+    if (negativeMarkedKeys.length > 0) {
+      return {
+        keys: negativeMarkedKeys,
+        allKeys: Array.from(new Set([...negativeMarkedKeys, ...allKeys])),
+        markerCount: negativeMarkedKeys.length,
+        negativeTargetMatched,
+      }
+    }
+  }
+
+  const keys = markedKeys.length > 0 ? markedKeys : allKeys
+  return {
+    keys,
+    allKeys,
+    markerCount: markedKeys.length,
+    ...(options?.negative === true ? { negativeTargetMatched: Boolean(negativeTargetMatched) } : {}),
+    ...(keys.length ? {} : { error: PROMPT_TARGET_ERROR }),
+  }
+}
+
+export interface UpdateNodeWidgetResponse {
+  success: boolean
+  error?: string
+  [key: string]: unknown
+}
+
+/**
+ * Classic `sendTextToNodes` -> POST `/api/lm/update-node-widget` with
+ * `{ action: 'inject_text', value, mode, node_ids }`.
+ * `nodeIds` are resolved `NodeReference` objects (see `resolveNodeReference`).
+ */
+export async function injectPromptTextToNodes(
+  text: string,
+  nodeIds: NodeReference[],
+  mode: 'replace' | 'append' = 'replace',
+  client: HttpClient = defaultHttp,
+): Promise<UpdateNodeWidgetResponse> {
+  const response = await client.post<UpdateNodeWidgetResponse>(
+    '/api/lm/update-node-widget',
+    {
+      body: {
+        action: 'inject_text',
+        value: text,
+        mode,
+        node_ids: nodeIds,
+      },
+    },
+  )
+  if (!response || response.success === false) {
+    throw new Error(response?.error || 'Failed to send text to workflow')
+  }
+  return response
+}
+
+/**
+ * Classic `sendWidgetValueToNodes` -> POST `/api/lm/update-node-widget` with
+ * `{ widget_name, value, node_ids }`.
+ */
+export async function sendWidgetValueToNodes(
+  widgetName: string,
+  value: unknown,
+  nodeIds: NodeReference[],
+  client: HttpClient = defaultHttp,
+): Promise<UpdateNodeWidgetResponse> {
+  const response = await client.post<UpdateNodeWidgetResponse>(
+    '/api/lm/update-node-widget',
+    {
+      body: {
+        widget_name: widgetName,
+        value,
+        node_ids: nodeIds,
+      },
+    },
+  )
+  if (!response || response.success === false) {
+    throw new Error(response?.error || 'Failed to update workflow node')
   }
   return response
 }

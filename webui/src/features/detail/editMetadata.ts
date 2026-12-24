@@ -5,8 +5,8 @@ export const MAX_CREATOR_LENGTH = 64
 export const MAX_TRIGGER_PHRASES = 100
 export const MAX_TRIGGER_LENGTH = 500
 
-/** Classic-compatible range parser (`0.6-1.0`, `0.6 ~ 1.0`, negatives like `-1.0 ~ -0.5`). */
-export const USAGE_RANGE_RE = /^\s*(-?\d*\.?\d+)\s*[-~]\s*(-?\d*\.?\d+)\s*$/
+/** Classic-compatible range parser (`0.6-1.0`, `0.6 ~ 1.0`, en/em dashes, `.5`, negatives). */
+export const USAGE_RANGE_RE = /^\s*(-?\d*\.?\d+)\s*[-~–—]\s*(-?\d*\.?\d+)\s*$/
 
 export interface MetadataEditorState {
   modelName: string

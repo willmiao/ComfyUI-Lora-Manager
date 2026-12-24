@@ -12,6 +12,7 @@ interface MenuProps {
   example: ModelDetailExample | null
   isPreviewSource?: boolean
   canManage?: boolean
+  canSendImage?: boolean
   initialView?: 'actions' | 'rating'
 }
 
@@ -263,6 +264,54 @@ describe('ExampleActionsMenu — actions view', () => {
 
     // Each action closes the menu (parent handlers are idempotent).
     expect(wrapper.emitted('close')).toHaveLength(3)
+  })
+
+  it('shows Send image above Set as preview only when canSendImage and non-video, and emits send-image + close once', async () => {
+    const hiddenByDefault = mountMenu()
+    await settle()
+    expect(qExists('example-menu-send-image')).toBe(false)
+
+    await hiddenByDefault.setProps({ canSendImage: true })
+    await settle()
+    const items = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[data-testid="example-actions-menu"] [role="menuitem"]'),
+    )
+    expect(items.map((item) => item.dataset.testid)).toEqual([
+      'example-menu-send-image',
+      'example-menu-set-preview',
+      'example-menu-copy-prompt',
+      'example-menu-rating',
+      'example-menu-open-original',
+      'example-menu-delete',
+    ])
+    const sendButton = q<HTMLButtonElement>('example-menu-send-image')
+    expect(textOf(sendButton)).toBe('Send image to workflow')
+    expect(sendButton.querySelector('svg')).not.toBeNull()
+
+    // Viewport clamp uses estimatedHeight including the extra row (5 base rows + 1).
+    await hiddenByDefault.setProps({ y: 99999 })
+    await settle()
+    // estimatedHeight = 6 * 32 + 22 = 214 -> maxTop = innerHeight - 214 - 8
+    expect(parseFloat(q('example-actions-menu').style.top)).toBe(window.innerHeight - 214 - 8)
+
+    await click(sendButton)
+    expect(hiddenByDefault.emitted('send-image')).toEqual([['custom:abc123']])
+    expect(hiddenByDefault.emitted('set-preview')).toBeUndefined()
+    expect(hiddenByDefault.emitted('close')).toEqual([[]])
+
+    // Video examples never offer Send image even with canSendImage=true.
+    cleanup()
+    const videoMenu = mountMenu({
+      canSendImage: true,
+      example: makeExample({ isVideo: true }),
+    })
+    await settle()
+    expect(qExists('example-menu-send-image')).toBe(false)
+
+    // Null example hides it as well.
+    await videoMenu.setProps({ example: null })
+    await settle()
+    expect(qExists('example-menu-send-image')).toBe(false)
   })
 
   it('disables Content rating and Delete when management is not allowed', async () => {

@@ -43,6 +43,7 @@ import {
   fetchBaseModels,
   fetchExampleImageFiles,
   fetchLoraDetails,
+  fetchPriorityTags,
   fetchTrainedWords,
   deleteModelByPath,
   openModelFileLocation,
@@ -73,10 +74,12 @@ import {
 import { exampleToPreviewSource, resolvePreviewSourceKey } from './previewSource'
 import {
   MAX_MODEL_NAME_LENGTH,
-  normalizeTags,
   stripModelExtension,
+  USAGE_RANGE_RE,
   validateFileStem,
 } from './editMetadata'
+import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
+import { inferBaseModelsFromFilename } from './baseModelInference'
 import { buildLicenseIcons } from './licenseIcons'
 import { overviewCapabilityFlags, type DetailResourceKind } from './overviewCapabilities'
 import {
@@ -111,14 +114,21 @@ import {
   addNodeClassExclusion,
   fetchWorkflowRegistry,
   filterLoraTargetNodes,
+  injectPromptTextToNodes,
   resolveImageSendTargetKeys,
+  resolveNodeReference,
+  resolvePromptSendTargetKeys,
   sendImageToWorkflow,
+  sendWidgetValueToNodes,
+  stripLoraTags,
   updateLoraCode,
   WorkflowBridgeError,
   type ImageSourceInput,
   type LoraTargetNode,
   type NodeReference,
+  type WorkflowNode,
 } from '@/api/workflow'
+import { buildNodeGenParamUpdates, extractSendableGenParams, resolveGenParamsSendTargetKeys } from './genParams'
 
 /**
  * LoRA Model Detail focus sheet (Studio Console).
@@ -245,6 +255,7 @@ const detail = computed<ModelDetailData | null>(() =>
     props.settings?.model_name_display,
     exampleFiles.value,
     props.settings?.show_only_sfw === true,
+    civitaiHostFromSettings(props.settings),
   ),
 )
 
@@ -408,15 +419,39 @@ const favoriteLabel = computed(() =>
     : t('modelCard.actions.addToFavorites', {}, 'Add to favorites'),
 )
 
-const sourceLinkLabel = computed(() => {
-  const label = detail.value?.sourceLabel
-  if (!label) return ''
-  if (label === 'CivitAI') return t('modelCard.actions.viewOnCivitai', {}, 'View on CivitAI')
-  if (label === 'Hugging Face') return t('modelCard.actions.viewOnHuggingFace', {}, 'View on Hugging Face')
-  return t('modelCard.actions.viewOnSource', { source: label }, `View on ${label}`)
+const civitaiHeaderLink = computed(() =>
+  detail.value?.civitaiPageUrl
+    ? { href: detail.value.civitaiPageUrl, label: t('modelCard.actions.viewOnCivitai', {}, 'View on CivitAI') }
+    : null,
+)
+
+const sourceHeaderLink = computed(() => {
+  const current = detail.value
+  if (!current?.sourcePageUrl) return null
+  const label = current.sourcePageLabel || 'Source'
+  const text =
+    label === 'Hugging Face'
+      ? t('modelCard.actions.viewOnHuggingFace', {}, 'View on Hugging Face')
+      : t('modelCard.actions.viewOnSource', { source: label }, `View on ${label}`)
+  return { href: current.sourcePageUrl, label: text }
 })
 
-const hasSourceLink = computed(() => Boolean(detail.value?.sourceUrl))
+const creatorProfileUrl = computed(() => {
+  const name = detail.value?.creatorName?.trim() || ''
+  if (!name) return ''
+  return `https://${civitaiHostFromSettings(props.settings)}/user/${encodeURIComponent(name)}`
+})
+
+const versionHasUpdateOverride = ref<boolean | null>(null)
+const hasEffectiveUpdate = computed(
+  () => versionHasUpdateOverride.value ?? Boolean(detail.value?.updateAvailable),
+)
+
+function onVersionsUpdateAvailability(hasUpdate: boolean): void {
+  if (versionHasUpdateOverride.value === hasUpdate) return
+  versionHasUpdateOverride.value = hasUpdate
+  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+}
 
 function formatTipValue(value: unknown): string {
   if (Array.isArray(value)) return value.map((item) => String(item)).join(', ')
@@ -763,6 +798,7 @@ const childOverlayOpen = computed(
     lightboxOpen.value ||
     editDrawerOpen.value ||
     imageSendSelector.open ||
+    workflowTextParamSelector.open ||
     modelSendSelector.open ||
     modelDelete.open ||
     discardConfirmOpen.value ||
@@ -1543,6 +1579,7 @@ function onImportOpenSettings(): void {
 
 function resetShowcaseState(): void {
   versionsTabMounted.value = false
+  versionHasUpdateOverride.value = null
   previewRatingBusy.value = false
   clearTriggerCopyTimers()
   selectedKey.value = 'preview'
@@ -1667,7 +1704,7 @@ function onEditModalPathChanged(newFilePath: string): void {
 function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 'files' | 'destination' = 'review'): void {
   const modelId = detail.value?.modelId
   if (!modelId) return
-  const url = `https://civitai.com/models/${modelId}?modelVersionId=${version.versionId}`
+  const url = buildCivitaiModelUrl(modelId, version.versionId, civitaiHostFromSettings(props.settings)) || ''
   const folder = detail.value?.folder || ''
   const modelName = detail.value?.modelName || detail.value?.title || ''
   downloadWizardState.openForVersion(url, folder, target, modelName)
@@ -1676,25 +1713,31 @@ function onRichVersionOpenWizard(version: UpdateVersionItem, target: 'review' | 
 function onRichVersionsBatchDownload(versionIds: number[]): void {
   const modelId = detail.value?.modelId
   if (!modelId || !versionIds.length) return
-  const urls = versionIds.map((id) => `https://civitai.com/models/${modelId}?modelVersionId=${id}`)
+  const urls = versionIds
+    .map((id) => buildCivitaiModelUrl(modelId, id, civitaiHostFromSettings(props.settings)))
+    .filter((url): url is string => Boolean(url))
   const folder = detail.value?.folder || ''
   const modelName = detail.value?.modelName || detail.value?.title || ''
   downloadWizardState.openMultiVersions(urls, folder, modelName)
 }
 
-async function onRichVersionDeleted(filePath: string): Promise<void> {
+async function onRichVersionDeleted(filePath: string, replacementFilePath?: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['loras'] }),
   ])
   if (filePath && (filePath === targetFilePath.value || filePath === props.filePath)) {
-    emit('close')
+    if (replacementFilePath && replacementFilePath !== filePath) {
+      emit('path-changed', replacementFilePath)
+    } else {
+      emit('close')
+    }
   } else {
     void detailsQuery.refetch()
   }
 }
 
 /* Field-scoped inline editing on Overview (one field open at a time). */
-type InlineField = 'model' | 'version' | 'file' | 'base' | 'tags' | 'triggers' | 'usage' | 'notes'
+type InlineField = 'model' | 'version' | 'file' | 'base' | 'tags' | 'triggers' | 'usage' | 'notes' | 'modelDescription'
 
 const activeInlineField = ref<InlineField | null>(null)
 const inlineDraft = ref('')
@@ -1704,6 +1747,11 @@ let inlineReturnFocus: HTMLElement | null = null
 
 const tagDrafts = ref<string[]>([])
 const tagInputDraft = ref('')
+const tagPrioritySuggestions = ref<string[]>([])
+const tagSuggestionsLoading = ref(false)
+const baseComboOpen = ref(false)
+const baseFilterText = ref('')
+const baseHighlightIndex = ref(0)
 const triggerDraft = ref<string[]>([])
 const triggerInputDraft = ref('')
 const triggerSuggestionsRaw = ref<Array<{ word: string; frequency: number; isClassToken: boolean }>>([])
@@ -1754,6 +1802,134 @@ const triggerRenderSlots = computed<Array<{ key: string; isPlaceholder: boolean;
 })
 const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', strengthMin: '', strengthMax: '', clipSkip: '' })
 const baseModelOptions = ref<string[]>([])
+
+const inferredBaseModels = computed(() => {
+  const current = detail.value
+  const text = `${current?.fileName || ''} ${current?.modelName || ''}`
+  return inferBaseModelsFromFilename(text)
+})
+
+const baseOptionChoices = computed(() => {
+  const query = baseFilterText.value.trim().toLowerCase()
+  const suggested = inferredBaseModels.value.filter(
+    (value) => !query || value.toLowerCase().includes(query),
+  )
+  const seen = new Set(suggested.map((value) => value.toLowerCase()))
+  const others: string[] = []
+  for (const value of baseModelOptions.value) {
+    const key = value.toLowerCase()
+    if (seen.has(key)) continue
+    if (query && !key.includes(query)) continue
+    seen.add(key)
+    others.push(value)
+  }
+  const trimmed = inlineDraft.value.trim()
+  const trimmedLower = trimmed.toLowerCase()
+  const hasExact = [...suggested, ...others].some((value) => value.toLowerCase() === trimmedLower)
+  const custom = trimmed && !hasExact ? trimmed : ''
+  return { suggested, others, custom }
+})
+
+const baseFlatOptions = computed<Array<{ value: string; kind: 'option' | 'custom' }>>(() => [
+  ...baseOptionChoices.value.suggested.map((value) => ({ value, kind: 'option' as const })),
+  ...baseOptionChoices.value.others.map((value) => ({ value, kind: 'option' as const })),
+  ...(baseOptionChoices.value.custom
+    ? [{ value: baseOptionChoices.value.custom, kind: 'custom' as const }]
+    : []),
+])
+
+type BaseMenuRow =
+  | { key: string; header: string }
+  | { key: string; value: string; index: number; custom: boolean }
+
+const baseMenuRows = computed<BaseMenuRow[]>(() => {
+  const choices = baseOptionChoices.value
+  const rows: BaseMenuRow[] = []
+  let index = 0
+  if (choices.suggested.length) {
+    rows.push({ key: 'header-suggested', header: t('webui.detail.suggestedBaseModels', {}, 'Suggested') })
+    for (const value of choices.suggested) {
+      rows.push({ key: `s-${value}`, value, index: index++, custom: false })
+    }
+  }
+  for (const value of choices.others) {
+    rows.push({ key: `o-${value}`, value, index: index++, custom: false })
+  }
+  if (choices.custom) {
+    rows.push({ key: 'custom-input', value: choices.custom, index: index++, custom: true })
+  }
+  return rows
+})
+
+function onBaseComboFocus(): void {
+  baseComboOpen.value = true
+  baseFilterText.value = ''
+  baseHighlightIndex.value = 0
+}
+
+function onBaseComboInput(): void {
+  baseComboOpen.value = true
+  baseFilterText.value = inlineDraft.value
+  baseHighlightIndex.value = 0
+}
+
+function selectBaseOption(value: string): void {
+  inlineDraft.value = value
+  baseComboOpen.value = false
+  void nextTick(() => inspectorEl.value?.querySelector<HTMLInputElement>('[data-testid="detail-base-input"]')?.focus())
+}
+
+function onBaseComboKeydown(event: KeyboardEvent): void {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    event.stopPropagation()
+    const count = baseFlatOptions.value.length
+    if (!count) return
+    baseComboOpen.value = true
+    const delta = event.key === 'ArrowDown' ? 1 : -1
+    baseHighlightIndex.value = (baseHighlightIndex.value + delta + count) % count
+    return
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (baseComboOpen.value && baseFlatOptions.value.length) {
+      const index = Math.min(Math.max(0, baseHighlightIndex.value), baseFlatOptions.value.length - 1)
+      const chosen = baseFlatOptions.value[index]
+      if (chosen) selectBaseOption(chosen.value)
+      return
+    }
+    void saveInlineEdit()
+    return
+  }
+  if (event.key === 'Tab') {
+    baseComboOpen.value = false
+  }
+}
+
+function onBaseComboBlur(): void {
+  setTimeout(() => {
+    baseComboOpen.value = false
+  }, 120)
+}
+
+function handleBaseComboEscape(event: KeyboardEvent): boolean {
+  if (event.key !== 'Escape' || !baseComboOpen.value) return false
+  const target = event.target as HTMLElement | null
+  if (target?.getAttribute('data-testid') !== 'detail-base-input') return false
+  baseComboOpen.value = false
+  event.preventDefault()
+  event.stopPropagation()
+  return true
+}
+
+function onUsageRangeFieldInput(event: Event): void {
+  const raw = (event.target as HTMLInputElement | null)?.value || ''
+  const match = USAGE_RANGE_RE.exec(raw)
+  if (!match) return
+  usageDraft.strengthMin = match[1]!
+  usageDraft.strengthMax = match[2]!
+}
 const inlineBaseline = ref('')
 let pendingDiscardAction: (() => void) | null = null
 let discardReturnFocus: HTMLElement | null = null
@@ -1767,6 +1943,7 @@ const FIELD_RETURN_SELECTOR: Record<InlineField, string> = {
   triggers: '[data-testid="detail-edit-triggers"]',
   usage: '[data-testid="detail-usage-tips-add"]',
   notes: '[data-testid="detail-notes-edit"], [data-testid="detail-notes-empty"]',
+  modelDescription: '[data-testid="detail-model-description-edit"]',
 }
 
 const triggersExpanded = ref(false)
@@ -1861,6 +2038,8 @@ function clearInlineEditorState(): void {
   triggerSuggestionsError.value = false
   tagDrafts.value = []
   tagInputDraft.value = ''
+  tagSuggestionsLoading.value = false
+  baseComboOpen.value = false
   triggerDraft.value = []
   triggerInputDraft.value = ''
   cleanupTriggerSort()
@@ -1985,6 +2164,9 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focus
       break
     case 'base': {
       inlineDraft.value = current.baseModel || ''
+      baseComboOpen.value = false
+      baseFilterText.value = ''
+      baseHighlightIndex.value = 0
       const currentOption = inlineDraft.value
       baseModelOptions.value = currentOption ? [currentOption] : []
       void fetchBaseModels()
@@ -1995,9 +2177,20 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focus
         .catch(() => {})
       break
     }
-    case 'tags':
+    case 'tags': {
       tagDrafts.value = [...current.tags]
+      tagPrioritySuggestions.value = []
+      tagSuggestionsLoading.value = true
+      void fetchPriorityTags(undefined, priorityTagModelType.value)
+        .then((tags) => {
+          if (activeInlineField.value === 'tags') tagPrioritySuggestions.value = tags || []
+        })
+        .catch(() => {})
+        .finally(() => {
+          tagSuggestionsLoading.value = false
+        })
       break
+    }
     case 'triggers': {
       triggerDraft.value = [...current.triggerWords]
       triggerSuggestionsRaw.value = []
@@ -2040,6 +2233,9 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focus
     case 'notes':
       inlineDraft.value = current.notes || ''
       break
+    case 'modelDescription':
+      inlineDraft.value = current.modelDescription || ''
+      break
   }
   inlineBaseline.value = serializeInlineDraft(field)
 
@@ -2076,14 +2272,89 @@ function cancelNotesEdit(): void {
   cancelInlineEdit()
 }
 
-function addTagInputTokens(): void {
+const priorityTagModelType = computed(() => {
+  if (props.resourceKind === 'checkpoints') return 'checkpoint'
+  if (props.resourceKind === 'embeddings') return 'embedding'
+  return 'lora'
+})
+
+const tagCustomSuggestions = computed(() => {
+  const settingsRecord = (props.settings || ui.settings || {}) as Record<string, unknown>
+  const raw = typeof settingsRecord.tag_sort_order === 'string' ? settingsRecord.tag_sort_order : ''
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const part of raw.replace(/\n/g, ',').split(',')) {
+    const tag = part.trim()
+    const key = tag.toLowerCase()
+    if (!tag || seen.has(key)) continue
+    seen.add(key)
+    out.push(tag)
+  }
+  return out
+})
+
+const allTagSuggestions = computed(() => {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const tag of [...tagCustomSuggestions.value, ...tagPrioritySuggestions.value]) {
+    const key = tag.trim().toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(tag.trim())
+  }
+  return out
+})
+
+const tagDraftLowerSet = computed(() => new Set(tagDrafts.value.map((tag) => tag.toLowerCase())))
+
+function appendTagValues(rawValues: string[]): boolean {
+  const incoming = rawValues.map((value) => value.trim().toLowerCase()).filter(Boolean)
+  if (!incoming.length) return true
+  if (incoming.some((tag) => tag.length > 30)) {
+    inlineError.value = t('modelTags.validation.maxLength', {}, 'Tag should not exceed 30 characters')
+    return false
+  }
+  const seenBatch = new Set<string>()
+  for (const tag of incoming) {
+    if (seenBatch.has(tag) || tagDraftLowerSet.value.has(tag)) {
+      inlineError.value = t('modelTags.validation.duplicate', {}, 'This tag already exists')
+      return false
+    }
+    seenBatch.add(tag)
+  }
+  if (tagDrafts.value.length + incoming.length > 30) {
+    inlineError.value = t('modelTags.validation.maxCount', {}, 'Maximum 30 tags allowed')
+    return false
+  }
+  tagDrafts.value = [...tagDrafts.value, ...incoming]
+  inlineError.value = ''
+  return true
+}
+
+function addTagInputTokens(): boolean {
   const parts = tagInputDraft.value.split(',').map((part) => part.trim()).filter(Boolean)
-  tagDrafts.value = normalizeTags([...tagDrafts.value, ...parts])
+  if (!parts.length) return true
+  if (!appendTagValues(parts)) return false
   tagInputDraft.value = ''
+  return true
+}
+
+function applyTagSuggestion(tag: string): void {
+  if (!appendTagValues([tag])) return
+  void nextTick(() => inspectorEl.value?.querySelector<HTMLInputElement>('[data-testid="detail-tag-input"]')?.focus())
+}
+
+function moveTagAt(from: number, to: number): void {
+  if (from < 0 || from >= tagDrafts.value.length || to < 0 || to >= tagDrafts.value.length || from === to) return
+  const next = [...tagDrafts.value]
+  const [moved] = next.splice(from, 1)
+  if (moved !== undefined) next.splice(to, 0, moved)
+  tagDrafts.value = next
 }
 
 function removeTagDraft(tag: string): void {
   tagDrafts.value = tagDrafts.value.filter((item) => item !== tag)
+  inlineError.value = ''
 }
 
 function onTagDraftKeydown(event: KeyboardEvent): void {
@@ -2347,8 +2618,14 @@ async function saveInlineEdit(): Promise<void> {
   } else if (field === 'base') {
     patch = { base_model: inlineDraft.value.trim() }
   } else if (field === 'tags') {
-    if (tagInputDraft.value.trim()) addTagInputTokens()
+    if (tagInputDraft.value.trim() && !addTagInputTokens()) return
+    if (!inlineDirty.value) {
+      cancelInlineEdit()
+      return
+    }
     patch = { tags: [...tagDrafts.value] }
+  } else if (field === 'modelDescription') {
+    patch = { modelDescription: inlineDraft.value }
   } else if (field === 'triggers') {
     if (triggerInputDraft.value.trim() && !addTriggerPhrase()) return
     const result = validateTriggerWords(triggerDraft.value, triggerValidationMessages())
@@ -2702,7 +2979,7 @@ const imageSelectorNodes = computed<LoraTargetNode[]>(() =>
         id,
         title: node.title || node.comfy_class || String(id),
         graphName: node.graph_name || '',
-        comfyClass: node.comfy_class || node.type || '',
+        comfyClass: String(node.comfy_class || node.type || ''),
         bgcolor: node.bgcolor || '',
         graph_id: graphId,
       } as LoraTargetNode
@@ -2770,6 +3047,15 @@ async function onLightboxSendImage(key: string): Promise<void> {
       toast.warning(resolved.error || t('uiHelpers.workflow.noImageTargets', {}, 'No compatible image targets in the workflow'))
       return
     }
+    if (resolved.markerIgnored) {
+      toast.warning(
+        t(
+          'uiHelpers.workflow.imageMarkerIgnored',
+          { title: resolved.warningTitle || '' },
+          resolved.warning || 'Ignored the Send Image Target marker on this node; sending to another image node instead.',
+        ),
+      )
+    }
     imageRegistryNodes.value = nodesMap || {}
     if (resolved.keys.length === 1) {
       const nodes = imageSelectorNodesFromKeys(resolved.keys)
@@ -2807,7 +3093,7 @@ function imageSelectorNodesFromKeys(keys: string[]): LoraTargetNode[] {
         id,
         title: node.title || node.comfy_class || String(id),
         graphName: node.graph_name || '',
-        comfyClass: node.comfy_class || node.type || '',
+        comfyClass: String(node.comfy_class || node.type || ''),
         bgcolor: node.bgcolor || '',
         graph_id: graphId,
       }
@@ -2839,11 +3125,240 @@ async function onImageNodeExclude(comfyClass: string): Promise<void> {
   }
 }
 
+/* -------------------------------------------------------------------------
+ * Send Prompt / Negative / Gen Params to ComfyUI workflow (classic parity).
+ * ------------------------------------------------------------------------- */
+const workflowTextParamSelector = reactive({
+  open: false,
+  x: 0,
+  y: 0,
+  mode: 'replace' as 'append' | 'replace',
+  actionLabel: '',
+  kind: 'prompt' as 'prompt' | 'params',
+  text: '',
+  params: {} as Record<string, unknown>,
+  keys: [] as string[],
+})
+const workflowTextNodesMap = ref<Record<string, WorkflowNode>>({})
+const promptSendBusy = ref(false)
+const genParamsSendBusy = ref(false)
+
+const workflowTextParamNodes = computed(() =>
+  workflowTextParamSelector.keys
+    .map((key) => {
+      const node = workflowTextNodesMap.value[key]
+      if (!node) return null
+      const id = node.id !== undefined && node.id !== null ? node.id : key
+      const graphId = typeof node.graph_id === 'string' && node.graph_id ? node.graph_id : null
+      return {
+        key,
+        id,
+        title: node.title || node.comfy_class || node.type_name || String(id),
+        graphName: node.graph_name || '',
+        comfyClass: String(node.comfy_class || node.type || ''),
+        bgcolor: node.bgcolor || '',
+        graph_id: graphId,
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item)),
+)
+
+const contextSendableParams = computed(() =>
+  extractSendableGenParams(contextMeta.value),
+)
+const stageImageSendable = computed(() => Boolean(imageSourceForKey(selectedKey.value)))
+
+function selectorAnchorPosition(event?: MouseEvent): { x: number; y: number } {
+  const target = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const rect = target?.getBoundingClientRect()
+  return rect
+    ? { x: Math.max(8, rect.left), y: rect.bottom + 6 }
+    : { x: Math.max(8, Math.floor(window.innerWidth / 2 - 160)), y: 88 }
+}
+
+function selectorRefs(keys: string[]): NodeReference[] {
+  return keys
+    .map((key) => resolveNodeReference(key, workflowTextNodesMap.value))
+    .filter((ref): ref is NodeReference => Boolean(ref))
+}
+
+function handleWorkflowFetchError(error: unknown): void {
+  const msg = (error as Error)?.message || ''
+  if (msg.includes('Standalone Mode Active')) {
+    toast.warning(t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'))
+  } else {
+    toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
+  }
+}
+
+async function performPromptInject(text: string, keys: string[]): Promise<void> {
+  const refs = selectorRefs(keys)
+  if (!refs.length || !text) return
+  promptSendBusy.value = true
+  try {
+    await injectPromptTextToNodes(text, refs, 'replace')
+    toast.success(t('uiHelpers.workflow.promptSent', {}, 'Prompt sent to workflow'))
+  } catch (error) {
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.promptFailed', {}, 'Failed to send prompt'))
+  } finally {
+    promptSendBusy.value = false
+  }
+}
+
+async function onSendPromptToWorkflow(negative: boolean, event: MouseEvent): Promise<void> {
+  if (props.settings.standalone_mode || ui.settings.standalone_mode) {
+    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    return
+  }
+  let promptText = (negative ? contextMeta.value?.negativePrompt : contextMeta.value?.prompt) || ''
+  if (!promptText.trim()) {
+    toast.warning(t('toast.recipes.noPromptToSend', {}, 'No prompt to send'))
+    return
+  }
+  if (props.settings.strip_lora_on_copy || ui.settings.strip_lora_on_copy) promptText = stripLoraTags(promptText)
+  if (!promptText.trim()) return
+
+  promptSendBusy.value = true
+  try {
+    const nodesMap = await fetchWorkflowRegistry()
+    workflowTextNodesMap.value = nodesMap || {}
+    const resolved = resolvePromptSendTargetKeys(nodesMap, { negative })
+    if (resolved.error || !resolved.keys.length) {
+      toast.warning(resolved.error || t('uiHelpers.workflow.noPromptTargets', {}, 'No compatible prompt targets in the workflow'))
+      return
+    }
+    if (resolved.keys.length === 1) {
+      promptSendBusy.value = false
+      await performPromptInject(promptText, resolved.keys)
+      return
+    }
+    const pos = selectorAnchorPosition(event)
+    workflowTextParamSelector.x = pos.x
+    workflowTextParamSelector.y = pos.y
+    workflowTextParamSelector.mode = 'replace'
+    workflowTextParamSelector.kind = 'prompt'
+    workflowTextParamSelector.text = promptText
+    workflowTextParamSelector.actionLabel = negative
+      ? t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')
+      : t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')
+    workflowTextParamSelector.keys = [...resolved.keys]
+    workflowTextParamSelector.open = true
+  } catch (error) {
+    handleWorkflowFetchError(error)
+  } finally {
+    promptSendBusy.value = false
+  }
+}
+
+async function performGenParamsSend(params: Record<string, unknown>, keys: string[]): Promise<void> {
+  const map = workflowTextNodesMap.value
+  genParamsSendBusy.value = true
+  let sentCount = 0
+  let failedCount = 0
+  try {
+    for (const key of keys) {
+      const node = map[key]
+      if (!node) continue
+      const updates = buildNodeGenParamUpdates(node, params)
+      if (!updates.length) {
+        failedCount++
+        continue
+      }
+      const refs = selectorRefs([key])
+      if (!refs.length) {
+        failedCount++
+        continue
+      }
+      for (const update of updates) {
+        try {
+          await sendWidgetValueToNodes(update.widgetName, update.value, refs)
+          sentCount++
+        } catch {
+          failedCount++
+        }
+      }
+    }
+    if (sentCount > 0 && failedCount === 0) {
+      toast.success(t('webui.detail.genParamsSent', {}, 'Generation parameters sent to workflow'))
+    } else if (sentCount > 0) {
+      toast.warning(
+        t('webui.detail.genParamsPartial', { sent: sentCount, failed: failedCount }, `Partially updated (${sentCount} ok, ${failedCount} failed)`),
+      )
+    } else {
+      toast.error(t('webui.detail.genParamsSendFailed', {}, 'Failed to update generation parameters'))
+    }
+  } finally {
+    genParamsSendBusy.value = false
+  }
+}
+
+async function onSendGenParamsToWorkflow(event: MouseEvent): Promise<void> {
+  if (props.settings.standalone_mode || ui.settings.standalone_mode) {
+    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    return
+  }
+  const params = contextSendableParams.value
+  if (!Object.keys(params).length) {
+    toast.warning(t('webui.detail.noSendableGenParams', {}, 'No sendable generation parameters found.'))
+    return
+  }
+  try {
+    const nodesMap = await fetchWorkflowRegistry()
+    workflowTextNodesMap.value = nodesMap || {}
+    const resolved = resolveGenParamsSendTargetKeys(nodesMap)
+    if (resolved.error || !resolved.keys.length) {
+      toast.warning(resolved.error || t('uiHelpers.workflow.noGenParamsTargets', {}, 'No node marked as Send Gen Params Target'))
+      return
+    }
+    if (resolved.keys.length === 1) {
+      await performGenParamsSend(params, resolved.keys)
+      return
+    }
+    const pos = selectorAnchorPosition(event)
+    workflowTextParamSelector.x = pos.x
+    workflowTextParamSelector.y = pos.y
+    workflowTextParamSelector.mode = 'replace'
+    workflowTextParamSelector.kind = 'params'
+    workflowTextParamSelector.params = { ...params }
+    workflowTextParamSelector.actionLabel = t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')
+    workflowTextParamSelector.keys = [...resolved.keys]
+    workflowTextParamSelector.open = true
+  } catch (error) {
+    handleWorkflowFetchError(error)
+  }
+}
+
+async function onWorkflowTextParamSelect(keys: string[]): Promise<void> {
+  const kind = workflowTextParamSelector.kind
+  const text = workflowTextParamSelector.text
+  const params = { ...workflowTextParamSelector.params }
+  workflowTextParamSelector.open = false
+  if (!keys.length) return
+  if (kind === 'prompt') await performPromptInject(text, keys)
+  else await performGenParamsSend(params, keys)
+}
+
+async function onWorkflowTextParamExclude(comfyClass: string): Promise<void> {
+  try {
+    const updated = await addNodeClassExclusion(comfyClass, ui.settings)
+    ui.settings.send_to_workflow_exclusions = updated
+    workflowTextParamSelector.keys = workflowTextParamSelector.keys.filter((key) => {
+      const node = workflowTextNodesMap.value[key]
+      return (node?.comfy_class || node?.type || '') !== comfyClass
+    })
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    if (!workflowTextParamSelector.keys.length) workflowTextParamSelector.open = false
+  } catch (error) {
+    toast.error((error as Error)?.message || 'Could not save node exclusion')
+  }
+}
+
 watch(
   () => props.filePath,
   () => {
     editDrawerOpen.value = false
     imageSendSelector.open = false
+    workflowTextParamSelector.open = false
     modelSendSelector.open = false
     modelDelete.open = false
     modelDelete.error = ''
@@ -3032,7 +3547,7 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     finishTriggerSort(false)
     return
   }
-  if (handleChipInputEscape(event)) return
+  if (handleBaseComboEscape(event) || handleChipInputEscape(event)) return
   if (event.key === 'Tab') {
     if (childOverlayOpen.value || hasExternalModalOpen()) return
     trapSheetTab(event)
@@ -3134,7 +3649,7 @@ function onWindowKeydown(event: KeyboardEvent): void {
     finishTriggerSort(false)
     return
   }
-  if (handleChipInputEscape(event)) return
+  if (handleBaseComboEscape(event) || handleChipInputEscape(event)) return
   if (childOverlayOpen.value || hasExternalModalOpen()) return
   if ((event.target as HTMLElement | null)?.tagName === 'SELECT') return
   if (activeInlineField.value && activeTab.value === 'overview') {
@@ -3344,6 +3859,19 @@ watch(
                     @click="toggleStageFit"
                   >
                     {{ stageFit === 'contain' ? t('webui.detail.fitShort', {}, 'Fit') : t('webui.detail.fillShort', {}, 'Fill') }}
+                  </button>
+                  <button
+                    v-if="stageImageSendable"
+                    type="button"
+                    class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-8 lg:w-8"
+                    :aria-label="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
+                    :title="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
+                    :disabled="imageSendBusy"
+                    data-testid="detail-stage-send-image"
+                    @click.stop="onLightboxSendImage(selectedKey)"
+                  >
+                    <LoaderCircle v-if="imageSendBusy" :size="14" class="animate-spin" aria-hidden="true" />
+                    <Send v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -3639,6 +4167,18 @@ watch(
                       :title="param.value"
                     >{{ param.value }}</span>
                   </div>
+                  <button
+                    v-if="Object.keys(contextSendableParams).length"
+                    type="button"
+                    class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-1.5 text-subtle transition-colors hover:bg-accent-soft hover:text-accent"
+                    :aria-label="t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')"
+                    :title="t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')"
+                    :disabled="genParamsSendBusy"
+                    data-testid="detail-send-gen-params"
+                    @click="onSendGenParamsToWorkflow"
+                  >
+                    <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
                 </div>
 
                 <div v-if="contextMeta?.prompt" class="mt-2" data-testid="detail-example-prompt">
@@ -3646,16 +4186,29 @@ watch(
                     <span class="font-sans lm-t-xs font-semibold text-muted">
                       {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
                     </span>
-                    <button
-                      type="button"
-                      class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
-                      :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
-                      :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
-                      data-testid="detail-copy-prompt"
-                      @click="contextExample && copyExamplePrompt(contextExample)"
-                    >
-                      <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
-                    </button>
+                    <div class="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        :aria-label="t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')"
+                        :title="t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')"
+                        :disabled="promptSendBusy"
+                        data-testid="detail-send-prompt-workflow"
+                        @click="onSendPromptToWorkflow(false, $event)"
+                      >
+                        <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                        :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                        data-testid="detail-copy-prompt"
+                        @click="contextExample && copyExamplePrompt(contextExample)"
+                      >
+                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                   <p
                     class="clamp-2 mt-0.5 lm-t-xs leading-[1.45] text-ink-soft"
@@ -3667,16 +4220,29 @@ watch(
                     <span class="font-sans lm-t-xs font-semibold text-muted">
                       {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
                     </span>
-                    <button
-                      type="button"
-                      class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
-                      :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
-                      :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
-                      data-testid="detail-copy-negative"
-                      @click="contextExample && copyExampleNegative(contextExample)"
-                    >
-                      <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
-                    </button>
+                    <div class="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')"
+                        :title="t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')"
+                        :disabled="promptSendBusy"
+                        data-testid="detail-send-negative-workflow"
+                        @click="onSendPromptToWorkflow(true, $event)"
+                      >
+                        <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-5 lg:w-5"
+                        :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                        :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                        data-testid="detail-copy-negative"
+                        @click="contextExample && copyExampleNegative(contextExample)"
+                      >
+                        <Copy :size="12" :stroke-width="1.7" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                   <p
                     class="clamp-2 mt-0.5 lm-t-xs leading-[1.4] text-muted"
@@ -3976,23 +4542,33 @@ watch(
 
                   <div v-if="hasCreatorRow" class="ml-auto flex min-w-0 items-center gap-1.5" data-testid="detail-creator-row">
                     <template v-if="detail.creatorName">
-                      <img
-                        v-if="detail.creatorImage && !creatorImageFailed"
-                        :src="detail.creatorImage"
-                        alt=""
-                        class="size-[18px] shrink-0 rounded-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                        data-testid="detail-creator-avatar"
-                        @error="creatorImageFailed = true"
+                      <a
+                        v-if="creatorProfileUrl"
+                        :href="creatorProfileUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex min-w-0 items-center gap-1.5 rounded hover:text-accent"
+                        data-testid="detail-creator-link"
                       >
-                      <span v-else class="grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold uppercase text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
-                      <span class="min-w-0 max-w-[130px] truncate text-xs font-medium text-ink-soft" :title="detail.creatorName" data-testid="detail-creator-name">{{ detail.creatorName }}</span>
+                        <img
+                          v-if="detail.creatorImage && !creatorImageFailed"
+                          :src="detail.creatorImage"
+                          alt=""
+                          class="size-[18px] shrink-0 rounded-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                          data-testid="detail-creator-avatar"
+                          @error="creatorImageFailed = true"
+                        >
+                        <span v-else class="grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold uppercase text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
+                        <span class="min-w-0 max-w-[130px] truncate text-xs font-medium text-ink-soft hover:text-accent" :title="detail.creatorName" data-testid="detail-creator-name">{{ detail.creatorName }}</span>
+                      </a>
+                      <span v-if="detail.creatorSource === 'manual'" class="inline-flex h-4 items-center rounded border border-line px-1 font-mono text-[9px] text-subtle" data-testid="detail-creator-manual">{{ t('webui.detail.creatorManual', {}, 'Manual') }}</span>
                       <span v-if="updatedLabel" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
                     </template>
                     <span v-if="updatedLabel" class="text-xs text-subtle" data-testid="detail-updated">{{ updatedLabel }}</span>
                     <span
-                      v-if="detail.updateAvailable"
+                      v-if="hasEffectiveUpdate"
                       class="inline-flex h-5 items-center rounded-[5px] bg-amber/15 px-1.5 font-mono lm-t-micro font-semibold text-amber"
                       :title="t('modelCard.badges.updateAvailable', {}, 'Update available')"
                       :aria-label="t('modelCard.badges.updateAvailable', {}, 'Update available')"
@@ -4041,9 +4617,15 @@ watch(
                 </div>
 
                 <div v-if="activeInlineField === 'tags'" class="mt-2 rounded-lg border border-line bg-surface p-2.5" data-testid="detail-tags-editor">
-                  <div class="flex max-h-[88px] flex-wrap items-center gap-1.5 overflow-y-auto">
-                    <span v-for="tag in tagDrafts" :key="tag" class="inline-flex h-6 items-center gap-1 rounded-md bg-accent-soft px-2 text-xs text-ink">
-                      {{ tag }}
+                  <div class="flex max-h-[110px] flex-wrap items-center gap-1.5 overflow-y-auto">
+                    <span v-for="(tag, index) in tagDrafts" :key="tag" class="inline-flex h-6 items-center gap-1 rounded-md bg-accent-soft px-2 text-xs text-ink">
+                      <span>{{ tag }}</span>
+                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-ink disabled:opacity-30" :disabled="index === 0" :aria-label="t('webui.detail.tagMoveLeft', {}, 'Move tag left')" data-testid="detail-tag-move-prev" :data-index="index" @click="moveTagAt(index, index - 1)">
+                        <ChevronLeft :size="10" aria-hidden="true" />
+                      </button>
+                      <button type="button" class="grid size-4 place-items-center text-subtle hover:text-ink disabled:opacity-30" :disabled="index === tagDrafts.length - 1" :aria-label="t('webui.detail.tagMoveRight', {}, 'Move tag right')" data-testid="detail-tag-move-next" :data-index="index" @click="moveTagAt(index, index + 1)">
+                        <ChevronRight :size="10" aria-hidden="true" />
+                      </button>
                       <button type="button" class="grid size-4 place-items-center text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tag }, `Remove ${tag}`)" data-testid="detail-tag-draft-remove" :data-tag="tag" @click="removeTagDraft(tag)">
                         <X :size="11" aria-hidden="true" />
                       </button>
@@ -4058,6 +4640,23 @@ watch(
                       data-testid="detail-tag-input"
                       @keydown="onTagDraftKeydown"
                     >
+                  </div>
+                  <div v-if="tagSuggestionsLoading || allTagSuggestions.length" class="mt-2 flex max-h-[96px] flex-wrap items-center gap-1.5 overflow-y-auto" data-testid="detail-tag-suggestions">
+                    <span class="w-full text-[11px] text-subtle">{{ t('webui.detail.suggestionsLabel', {}, 'Suggestions') }}</span>
+                    <button
+                      v-for="tag in allTagSuggestions"
+                      :key="tag"
+                      type="button"
+                      class="inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs transition-colors disabled:cursor-default disabled:opacity-50"
+                      :class="tagDraftLowerSet.has(tag.toLowerCase()) ? 'border-line bg-surface-2 text-subtle' : 'border-line-strong bg-surface-2 text-ink-soft hover:border-accent hover:text-accent'"
+                      :disabled="tagDraftLowerSet.has(tag.toLowerCase())"
+                      :data-tag="tag"
+                      data-testid="detail-tag-suggestion"
+                      @click="applyTagSuggestion(tag)"
+                    >
+                      <Check v-if="tagDraftLowerSet.has(tag.toLowerCase())" :size="10" aria-hidden="true" />
+                      <span>{{ tag }}</span>
+                    </button>
                   </div>
                   <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   <div class="mt-2 flex justify-end gap-1.5">
@@ -4082,16 +4681,28 @@ watch(
                   </button>
 
                   <a
-                    v-if="hasSourceLink && detail.civitaiUrl"
-                    :href="detail.civitaiUrl"
+                    v-if="civitaiHeaderLink"
+                    :href="civitaiHeaderLink.href"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-flex h-[36px] items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                    :title="sourceLinkLabel"
+                    :title="civitaiHeaderLink.label"
                     data-testid="detail-source-link"
                   >
                     <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
-                    {{ sourceLinkLabel }}
+                    {{ civitaiHeaderLink.label }}
+                  </a>
+                  <a
+                    v-if="sourceHeaderLink"
+                    :href="sourceHeaderLink.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex h-[36px] items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                    :title="sourceHeaderLink.label"
+                    :data-testid="civitaiHeaderLink ? 'detail-external-source-link' : 'detail-source-link'"
+                  >
+                    <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
+                    {{ sourceHeaderLink.label }}
                   </a>
 
                   <button
@@ -4180,6 +4791,11 @@ watch(
                     class="font-mono lm-t-micro font-normal text-faint"
                     data-testid="detail-tab-count"
                   >{{ tab.count }}</span>
+                  <span
+                    v-if="tab.key === 'versions' && hasEffectiveUpdate"
+                    class="rounded bg-amber/15 px-1 font-mono text-[10px] font-semibold leading-4 text-amber"
+                    data-testid="detail-versions-update-badge"
+                  >{{ t('modelCard.badges.update', {}, 'Update') }}</span>
                 </button>
               </div>
 
@@ -4239,11 +4855,54 @@ watch(
                   </div>
                   <div v-else class="py-1">
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <label for="detail-base-input" class="sr-only">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</label>
-                      <select id="detail-base-input" v-model="inlineDraft" class="lm-inline-input min-w-[150px] flex-1" data-inline-input="true" data-testid="detail-base-input">
-                        <option v-if="inlineDraft && !baseModelOptions.includes(inlineDraft)" :value="inlineDraft">{{ inlineDraft }}</option>
-                        <option v-for="opt in baseModelOptions" :key="opt" :value="opt">{{ opt }}</option>
-                      </select>
+                    <label for="detail-base-input" class="sr-only">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</label>
+                      <div class="relative min-w-[150px] flex-1">
+                        <input
+                          id="detail-base-input"
+                          v-model="inlineDraft"
+                          type="text"
+                          class="lm-inline-input w-full"
+                          data-inline-input="true"
+                          data-testid="detail-base-input"
+                          role="combobox"
+                          aria-autocomplete="list"
+                          aria-controls="detail-base-listbox"
+                          :aria-expanded="baseComboOpen ? 'true' : 'false'"
+                          :aria-activedescendant="baseComboOpen && baseMenuRows.some((r) => 'index' in r && r.index === baseHighlightIndex) ? `base-option-${baseHighlightIndex}` : undefined"
+                          autocomplete="off"
+                          @focus="onBaseComboFocus"
+                          @input="onBaseComboInput"
+                          @keydown="onBaseComboKeydown"
+                          @blur="onBaseComboBlur"
+                        >
+                        <ul
+                          v-show="baseComboOpen"
+                          id="detail-base-listbox"
+                          role="listbox"
+                          class="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line-strong bg-surface p-1 shadow-[var(--lm-menu-shadow)]"
+                          data-testid="detail-base-options"
+                        >
+                          <template v-for="row in baseMenuRows" :key="row.key">
+                            <li v-if="'header' in row" class="px-2 pb-0.5 pt-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-subtle" role="presentation">{{ row.header }}</li>
+                            <li
+                              v-else
+                              :id="`base-option-${row.index}`"
+                              role="option"
+                              :aria-selected="row.index === baseHighlightIndex ? 'true' : 'false'"
+                              class="flex cursor-pointer items-center justify-between rounded-md px-2 py-1 text-xs text-ink-soft transition-colors"
+                              :class="row.index === baseHighlightIndex ? 'bg-accent-soft text-accent' : 'hover:bg-hover'"
+                              data-testid="detail-base-option"
+                              :data-value="row.value"
+                              @mousedown.prevent
+                              @mouseenter="baseHighlightIndex = row.index"
+                              @click="selectBaseOption(row.value)"
+                            >
+                              <span class="truncate">{{ row.custom ? t('webui.detail.useCustomBaseModel', { value: row.value }, `Use "${row.value}"`) : row.value }}</span>
+                              <Star v-if="!row.custom && inferredBaseModels.includes(row.value)" :size="11" class="ml-2 shrink-0 text-gold" aria-hidden="true" />
+                            </li>
+                          </template>
+                        </ul>
+                      </div>
                       <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
                       <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
                     </div>
@@ -4277,23 +4936,23 @@ watch(
                     <div class="grid grid-cols-2 gap-x-3 gap-y-2 @md:grid-cols-4">
                       <label class="text-xs text-muted">
                         <span>{{ t('modals.model.usageTips.strength', {}, 'Strength') }}</span>
-                        <input v-model="usageDraft.strength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-inline-input="true" data-testid="detail-usage-strength">
+                        <input v-model="usageDraft.strength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-inline-input="true" data-testid="detail-usage-strength" @keydown.enter.prevent="saveInlineEdit">
                       </label>
                       <label class="text-xs text-muted">
                         <span>{{ t('modals.model.usageTips.clipSkip', {}, 'Clip skip') }}</span>
-                        <input v-model="usageDraft.clipSkip" type="text" inputmode="numeric" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip-skip">
+                        <input v-model="usageDraft.clipSkip" type="text" inputmode="numeric" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip-skip" @keydown.enter.prevent="saveInlineEdit">
                       </label>
                       <div class="text-xs text-muted">
                         <span>{{ t('modals.model.usageTips.strengthRange', {}, 'Strength range') }}</span>
                         <div class="mt-1 flex items-center gap-1">
-                          <input v-model="usageDraft.strengthMin" type="text" inputmode="decimal" placeholder="0.6" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMin', {}, 'Strength min')" data-testid="detail-usage-min">
+                          <input v-model="usageDraft.strengthMin" type="text" inputmode="decimal" placeholder="0.6" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMin', {}, 'Strength min')" data-testid="detail-usage-min" @input="onUsageRangeFieldInput($event)" @keydown.enter.prevent="saveInlineEdit">
                           <span class="shrink-0 text-subtle" aria-hidden="true">–</span>
-                          <input v-model="usageDraft.strengthMax" type="text" inputmode="decimal" placeholder="0.9" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMax', {}, 'Strength max')" data-testid="detail-usage-max">
+                          <input v-model="usageDraft.strengthMax" type="text" inputmode="decimal" placeholder="0.9" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMax', {}, 'Strength max')" data-testid="detail-usage-max" @input="onUsageRangeFieldInput($event)" @keydown.enter.prevent="saveInlineEdit">
                         </div>
                       </div>
                       <label class="text-xs text-muted">
                         <span>{{ t('modals.model.usageTips.clipStrength', {}, 'Clip strength') }}</span>
-                        <input v-model="usageDraft.clipStrength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip">
+                        <input v-model="usageDraft.clipStrength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip" @keydown.enter.prevent="saveInlineEdit">
                       </label>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
@@ -4500,6 +5159,7 @@ watch(
                       @keydown.meta.enter.prevent="saveInlineEdit"
                       @keydown.ctrl.enter.prevent="saveInlineEdit"
                     />
+                    <p class="mt-1 text-[11px] text-subtle">{{ t('webui.detail.notesShortcutHint', {}, 'Ctrl/Cmd + Enter to save · Esc to cancel') }}</p>
                     <p v-if="notesError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-notes-error">{{ notesError }}</p>
                     <div class="mt-2 flex justify-end gap-1.5">
                       <button type="button" class="lm-inline-cancel-btn" :disabled="notesBusy" data-testid="detail-notes-cancel" @click="cancelNotesEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
@@ -4524,11 +5184,26 @@ watch(
 
                 <!-- Local model-level description kept accessible without touching non-Overview tabs. -->
                 <details v-if="showModelDescription" class="lm-ov-desc-details" data-testid="detail-model-description-card">
-                  <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-muted hover:text-ink">
+                  <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-muted hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
                     <span>{{ t('modals.model.tabs.description', {}, 'Model Description') }}</span>
-                    <ChevronDown :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    <span class="inline-flex items-center gap-1">
+                      <ChevronDown :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    </span>
                   </summary>
-                  <div class="lm-detail-description mt-2 rounded-lg border border-line bg-surface px-3 py-2.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
+                  <div v-if="activeInlineField !== 'modelDescription'" class="mt-2 flex items-start justify-between gap-2">
+                    <div class="lm-detail-description min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('webui.detail.modelDescriptionEdit', {}, 'Edit model description')" :title="t('webui.detail.modelDescriptionEdit', {}, 'Edit model description')" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
+                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div v-else class="mt-2" data-testid="detail-model-description-editor">
+                    <textarea v-model="inlineDraft" rows="3" class="lm-inline-textarea w-full" :aria-label="t('modals.model.tabs.description', {}, 'Model Description')" data-inline-input="true" data-testid="detail-model-description-input" @keydown.meta.enter.prevent="saveInlineEdit" @keydown.ctrl.enter.prevent="saveInlineEdit" />
+                    <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
+                    <div class="mt-2 flex justify-end gap-1.5">
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-model-description-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-description-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
+                    </div>
+                  </div>
                 </details>
 
                 <!-- Low-priority hash/ID footnote: borderless, low contrast, copyable, omits missing values. -->
@@ -4890,10 +5565,13 @@ watch(
                   :model-id="detail?.modelId ?? null"
                   :current-version-id="detail?.versionId ?? null"
                   :base-model="detail?.baseModel || ''"
+                  :current-model-file-path="props.filePath"
+                  :current-model-base-model="detail?.baseModel || ''"
                   @open-version-wizard="onRichVersionOpenWizard"
                   @download-versions-batch="onRichVersionsBatchDownload"
-                  @view-local-versions="(p) => emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: detail?.baseModel || '', filterMode: p?.filterMode })"
+                  @view-local-versions="(p) => emit('view-local-versions', { modelId: detail?.modelId || 0, label: detail?.title || detail?.modelName || '', baseModel: p?.baseModel || detail?.baseModel || '', filterMode: p?.filterMode })"
                   @deleted-local="onRichVersionDeleted"
+                  @update-availability="onVersionsUpdateAvailability"
                 />
               </div>
             </template>
@@ -4975,6 +5653,7 @@ watch(
     :is-preview-source="exampleMenuIsPreviewSource"
     :can-manage="exampleMenu.ratingOnly ? Boolean(targetFilePath) : canManageExamples"
     :initial-view="exampleMenu.initialView"
+    :can-send-image="!props.settings.standalone_mode && !ui.settings.standalone_mode"
     :rating-only="exampleMenu.ratingOnly"
     :target-key="exampleMenu.key"
     :rating-level="exampleMenu.ratingOnly ? detail?.previewNsfwLevel ?? null : null"
@@ -4982,6 +5661,7 @@ watch(
     @close="onExampleMenuClose"
     @set-preview="onExampleMenuSetPreview"
     @copy-prompt="onExampleMenuCopyPrompt"
+    @send-image="onLightboxSendImage"
     @set-rating="onExampleMenuSetRating"
     @open-original="onExampleMenuOpenOriginal"
     @delete="onExampleMenuDelete"
@@ -5001,14 +5681,27 @@ watch(
     :open="imageSendSelector.open"
     :x="imageSendSelector.x"
     :y="imageSendSelector.y"
-    mode="append"
-    action-label="Send image"
+    mode="replace"
+    :action-label="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
     :elevated="true"
     :nodes="imageSelectorNodes"
     :can-send-all="imageSelectorNodes.length > 1"
     @select="onImageNodeSelect"
     @exclude-class="onImageNodeExclude"
     @close="imageSendSelector.open = false"
+  />
+  <NodeSelectorPopover
+    :open="workflowTextParamSelector.open"
+    :x="workflowTextParamSelector.x"
+    :y="workflowTextParamSelector.y"
+    :mode="workflowTextParamSelector.mode"
+    :action-label="workflowTextParamSelector.actionLabel"
+    :elevated="true"
+    :nodes="workflowTextParamNodes"
+    :can-send-all="workflowTextParamNodes.length > 1"
+    @select="onWorkflowTextParamSelect"
+    @exclude-class="onWorkflowTextParamExclude"
+    @close="workflowTextParamSelector.open = false"
   />
   <NodeSelectorPopover
     :open="modelSendSelector.open"

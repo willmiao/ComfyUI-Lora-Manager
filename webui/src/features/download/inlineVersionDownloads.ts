@@ -6,7 +6,9 @@ import {
   type UpdateVersionItem,
 } from '@/api/lora'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
 import { runtime } from '@/runtime/adapter'
+import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { runSequentialDownloadBatch, defaultOpenDownloadProgress } from './downloadRunner'
 import { buildCivitaiDownloadBody, type DownloadDestinationChoice } from './downloadWizard'
 import type { DownloadJobSpec } from './downloadUiState'
@@ -49,6 +51,7 @@ export interface StartInlineDownloadOptions {
   version: UpdateVersionItem
   modelId: number
   destination?: DownloadDestinationChoice
+  host?: string
   onSettled?: (summary: { succeeded: number; failed: number; cancelled: number }) => void | Promise<void>
   /** Test injection overrides for transport/WS. */
   executeCivitai?: (body: Record<string, unknown>) => Promise<unknown>
@@ -65,12 +68,22 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
   const existing = inlineVersionDownloads[key]
   if (existing && (existing.status === 'running' || existing.status === 'completed')) return
 
+  let host = opts.host
+  if (!host) {
+    try {
+      host = civitaiHostFromSettings(useUiStore().settings as { civitai_host?: unknown })
+    } catch {
+      host = undefined
+    }
+  }
+  const versionUrl = buildCivitaiModelUrl(opts.modelId, opts.version.versionId, host) || ''
+
   const job: DownloadJobSpec = {
     key: `inline-${key}-${Date.now()}`,
     label: opts.version.name || `Version ${opts.version.versionId}`,
     endpoint: 'civitai',
-    earlyAccessUrl: `https://civitai.com/models/${opts.modelId}?modelVersionId=${opts.version.versionId}`,
-    sourceUrl: `https://civitai.com/models/${opts.modelId}?modelVersionId=${opts.version.versionId}`,
+    earlyAccessUrl: versionUrl,
+    sourceUrl: versionUrl,
     body: buildCivitaiDownloadBody({
       modelId: opts.modelId,
       modelVersionId: opts.version.versionId,

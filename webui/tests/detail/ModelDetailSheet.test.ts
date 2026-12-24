@@ -1164,10 +1164,11 @@ describe('ModelDetailSheet — deep links, errors and versions', () => {
     await click(q('versions-filter-all'))
     const rows = qa('rich-version-row')
     expect(rows).toHaveLength(2)
-    expect(textOf(rows[0])).toContain('V1')
-    expect(textOf(rows[0])).toContain('FLUX.1 D')
-    expect(rows[0].getAttribute('data-current')).toBe('true')
-    expect(rows[1].getAttribute('data-current')).toBe('false')
+    expect(textOf(rows[0])).toContain('V2 Full Name')
+    expect(textOf(rows[1])).toContain('V1')
+    expect(textOf(rows[1])).toContain('FLUX.1 D')
+    expect(rows[1].getAttribute('data-current')).toBe('true')
+    expect(rows[0].getAttribute('data-current')).toBe('false')
   })
 
   it('shows a rich versions error with retry, then recovers', async () => {
@@ -1669,12 +1670,16 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     expect(qExists('model-confirm-dialog')).toBe(false)
     await click(q('detail-notes-cancel'))
 
-    // Escape on a native select does not cancel the whole inline editor.
+    // Escape on an open Base combobox closes only the dropdown first; second Escape cancels the field.
     await click(q('detail-edit-base-model'))
-    const select = document.body.querySelector<HTMLSelectElement>('select')!
-    dispatchKey(select, 'Escape')
+    const baseInput = q<HTMLInputElement>('detail-base-input')
+    dispatchKey(baseInput, 'Escape')
     await settle()
-    expect(select.isConnected).toBe(true)
+    expect(baseInput.isConnected).toBe(true)
+    expect(baseInput.getAttribute('aria-expanded')).toBe('false')
+    dispatchKey(baseInput, 'Escape')
+    await settle()
+    expect(qExists('detail-base-input')).toBe(false)
   })
 
   it('renders single-sided Usage range labels and avoids duplicate Range chips', async () => {

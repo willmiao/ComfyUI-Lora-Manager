@@ -97,5 +97,31 @@ available from the card context menu).
   - Trigger drag-and-drop uses Pointer Events (5px threshold) with a floating
     chip ghost and a real in-flow dashed placeholder that tracks the drop slot in
     real time; Escape cancels the drag without touching order.
+- Batch 2 parity features:
+  - Context Prompt / Negative / Gen params chips row and Stage glass toolbar send
+    to ComfyUI workflow (`inject_text` via `/api/lm/update-node-widget`, Gen params
+    widget matching ported from classic `genParamsMapper`, marked-target
+    precedence, multi-target `NodeSelectorPopover`, `strip_lora_on_copy`,
+    `imageMarkerIgnored` warning toast and `ExampleActionsMenu` Send image item).
+  - Versions: per-row CivitAI icon link (`civitai_host`), in-library `N files`,
+    direct inline download into current model directory (cross-base template
+    fallback), Same base / VLM from current version record `baseModel`,
+    `versionId` desc sort + local divider, `Downloaded` / `Newer Version` badges,
+    year date + adaptive size, Buzz only when not in library, on-site Ignore,
+    `update-availability` sync to header and Versions tab Update badges, and
+    switch to a remaining local version when deleting the currently open file.
+  - Tags: custom `tag_sort_order` + per-model-type priority tag suggestions with
+    persistent ✓, 30-character / 30-tag / duplicate validation via existing
+    `modelTags.validation.*` keys, lowercase only newly added tags, left/right
+    move buttons, and no-op Save closes without an API request.
+  - Usage: Enter in any of the 5 fields saves, `USAGE_RANGE_RE` unified across
+    helpers, pasted `a-b` / `a~b` ranges auto-split into min/max, unparsable legacy
+    `strength_range` strings are preserved when min/max remain empty.
+  - Links/Creator/Text: `civitaiPageUrl` and `sourcePageUrl` coexist (host from
+    `civitai_host`, `/model-versions/<id>` and OpenModelDB fallbacks), Creator
+    homepage link to `/user/<username>` plus `Manual` badge, Model Description
+    local-only (no `model.description` fallback) with inline textarea editor,
+    Notes Ctrl/Cmd+Enter / Esc shortcut hint, and Base Model searchable combobox
+    with filename-inferred `Suggested`, keyboard navigation and custom `Use "..."`.
 - Verification: `webui` Vitest suite, `npm run typecheck` / `npm run build`, and
   locale sync + `tests/i18n/` pytest suites.

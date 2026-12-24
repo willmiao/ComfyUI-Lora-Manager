@@ -4162,7 +4162,21 @@
       "triggerEmptyPhrase": "Trigger phrase #{index} is empty. Remove the chip or enter text.",
       "triggerDuplicatePhrase": "Duplicate trigger phrase: \"{word}\".",
       "showAllSuggestions": "Show all ({count})",
-      "remoteSourceFilter": "Remote"
+      "remoteSourceFilter": "Remote",
+      "tagMoveLeft": "Move tag left",
+      "tagMoveRight": "Move tag right",
+      "suggestedBaseModels": "Suggested",
+      "useCustomBaseModel": "Use \"{value}\"",
+      "notesShortcutHint": "Ctrl/Cmd + Enter to save · Esc to cancel",
+      "creatorManual": "Manual",
+      "modelDescriptionEdit": "Edit model description",
+      "sendPromptToWorkflow": "Send prompt to workflow",
+      "sendNegativePromptToWorkflow": "Send negative prompt to workflow",
+      "sendParamsToWorkflow": "Send parameters to workflow",
+      "noSendableGenParams": "No sendable generation parameters found.",
+      "genParamsSent": "Generation parameters sent to workflow",
+      "genParamsPartial": "Partially updated ({sent} ok, {failed} failed)",
+      "genParamsSendFailed": "Failed to update generation parameters"
     },
     "common": {
       "cancel": "Cancel",

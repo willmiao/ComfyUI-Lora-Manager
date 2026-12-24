@@ -38,8 +38,10 @@ export function filterRichVersions(
   currentBaseModel: string,
 ): UpdateVersionItem[] {
   const target = String(currentBaseModel ?? '').trim().toLowerCase()
-  if (mode === 'all' || !target) return versions
-  return versions.filter((v) => String(v.baseModel ?? '').trim().toLowerCase() === target)
+  const list = mode === 'all' || !target
+    ? [...versions]
+    : versions.filter((v) => String(v.baseModel ?? '').trim().toLowerCase() === target)
+  return list.sort((a, b) => (Number(b.versionId) || 0) - (Number(a.versionId) || 0))
 }
 
 export type VersionBadgeTranslator = (
@@ -64,11 +66,24 @@ export function formatEaCountdown(endsAt?: string | null, nowMs: number = Date.n
 export function richVersionBadges(
   v: UpdateVersionItem,
   tFn?: VersionBadgeTranslator,
+  options?: { maxLocalVersionId?: number | null },
 ): Array<{ kind: string; label: string }> {
   const tr: VersionBadgeTranslator = tFn ?? ((_key, _params, fallback) => fallback)
   const out: Array<{ kind: string; label: string }> = []
   if (v.isInLibrary) {
     out.push({ kind: 'library', label: tr('modals.model.versions.badges.inLibrary', {}, 'In library') })
+  }
+  if (!v.isInLibrary && v.hasBeenDownloaded) {
+    out.push({ kind: 'downloaded', label: tr('modals.model.versions.badges.downloaded', {}, 'Downloaded') })
+  }
+  if (
+    !v.isInLibrary &&
+    !v.shouldIgnore &&
+    typeof options?.maxLocalVersionId === 'number' &&
+    Number.isFinite(options.maxLocalVersionId) &&
+    v.versionId > options.maxLocalVersionId
+  ) {
+    out.push({ kind: 'newer', label: tr('modals.model.versions.badges.newer', {}, 'Newer Version') })
   }
   if (v.shouldIgnore) {
     out.push({ kind: 'ignored', label: tr('modals.model.versions.badges.ignored', {}, 'Ignored') })

@@ -63,8 +63,8 @@ describe('S6 update check helpers', () => {
       versionId: id, name: `V${id}`, baseModel: base, isInLibrary: false, shouldIgnore: false, ...over,
     })
     const list = [mk(1, 'FLUX.1 D'), mk(2, 'Pony'), mk(3, 'flux.1 d', { isEarlyAccess: true, shouldIgnore: true }), mk(4, '  Flux.1 D ')]
-    expect(filterRichVersions(list, 'same-base', 'FLUX.1 D').map((v) => v.versionId)).toEqual([1, 3, 4])
-    expect(filterRichVersions(list, 'same-base', '  FlUx.1 d ').map((v) => v.versionId)).toEqual([1, 3, 4])
+    expect(filterRichVersions(list, 'same-base', 'FLUX.1 D').map((v) => v.versionId)).toEqual([4, 3, 1])
+    expect(filterRichVersions(list, 'same-base', '  FlUx.1 d ').map((v) => v.versionId)).toEqual([4, 3, 1])
     expect(filterRichVersions(list, 'same-base', '   ')).toHaveLength(4)
     expect(filterRichVersions(list, 'all', 'FLUX.1 D')).toHaveLength(4)
   })

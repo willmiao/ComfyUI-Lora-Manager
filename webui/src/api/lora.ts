@@ -539,9 +539,13 @@ export async function addModelTags(
   )
 }
 
-export async function fetchPriorityTags(client: HttpClient = defaultHttp): Promise<string[]> {
+export async function fetchPriorityTags(
+  client: HttpClient = defaultHttp,
+  modelType = 'lora',
+): Promise<string[]> {
   const data = await client.get<{ tags?: Record<string, string[]> }>(LIFECYCLE_ENDPOINTS.priorityTags)
-  return Array.isArray(data?.tags?.lora) ? data.tags.lora.filter((t): t is string => typeof t === 'string') : []
+  const list = data?.tags?.[modelType]
+  return Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string') : []
 }
 
 export interface BaseModelOption {

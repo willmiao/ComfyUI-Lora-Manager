@@ -10,6 +10,7 @@ import { sanitizeDescriptionHtml } from '@/lib/descriptionHtml'
 import { getCivitaiTarget, getDisplayName } from '@/lib/model'
 import { civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
 import { parseUsageTips } from '@/lib/syntax'
+import { buildCivitaiModelUrl, buildCivitaiUrl } from '@/lib/civitaiUrl'
 
 export type ExampleSource = 'civitai' | 'custom'
 
@@ -127,6 +128,7 @@ export interface ModelDetailData {
   versionName: string
   creatorName: string
   creatorImage: string
+  creatorSource: string
   modifiedAt: number | null
   updatedAt: string
   publishedAt: string
@@ -138,6 +140,7 @@ export interface ModelDetailData {
   usageTips: Record<string, unknown>
   notes: string
   descriptionHtml: string
+  modelDescription: string
   modelDescriptionHtml: string
   descriptionText: string
   examples: ModelDetailExample[]
@@ -155,6 +158,9 @@ export interface ModelDetailData {
   civitaiUrl: string | null
   sourceLabel: string | null
   sourceUrl: string | null
+  civitaiPageUrl: string | null
+  sourcePageUrl: string | null
+  sourcePageLabel: string | null
   hfUrl: string
   autov3: string
   fromCivitai: boolean
@@ -373,6 +379,7 @@ export function normalizeModelDetail(
   displayMode?: string | null,
   exampleFiles?: ExampleImageFile[],
   showOnlySfw = false,
+  civitaiHost = '',
 ): ModelDetailData | null {
   if (!initial && !raw) return null
   const list = initial || ({} as Partial<LoraModel>)
@@ -388,7 +395,8 @@ export function normalizeModelDetail(
   const subtype = (list.sub_type || detail.sub_type || 'lora') as LoraSubtype
 
   const descriptionHtml = sanitizeDescriptionHtml(detail.description || civitai.description || '')
-  const modelDescriptionHtml = sanitizeDescriptionHtml(detail.modelDescription || model.description || '')
+  const modelDescriptionRaw = String(detail.modelDescription || '')
+  const modelDescriptionHtml = sanitizeDescriptionHtml(modelDescriptionRaw)
   const descriptionText = plainTextFromHtml(descriptionHtml || modelDescriptionHtml).slice(0, 320)
 
   const previewUrl = String(detail.preview_url || list.preview_url || '')
@@ -410,6 +418,7 @@ export function normalizeModelDetail(
   const creator = civitai.creator || {}
   const creatorName = typeof creator.username === 'string' ? creator.username : ''
   const creatorImage = typeof creator.image === 'string' ? creator.image : ''
+  const creatorSource = String((creator as Record<string, unknown>).source || '')
 
   const allExamples = extractExamples(
     civitai,
@@ -432,6 +441,29 @@ export function normalizeModelDetail(
     { model_name_display: displayMode || 'model_name' },
   )
 
+  const modelId = numericId(civitai.modelId ?? civitai.model_id)
+  const versionId = numericId(civitai.id)
+  const civitaiPageUrl = buildCivitaiModelUrl(modelId, versionId, civitaiHost || undefined)
+  const sourcePlatform = String(detail.source_platform || list.source_platform || '').trim().toLowerCase()
+  const rawSourceUrl = String(detail.source_url || list.source_url || '').trim()
+  const hfUrlValue = String(detail.hf_url || list.hf_url || '').trim()
+  const openModelDbRecord = (civitai as Record<string, unknown>).openmodeldb as { url?: unknown } | undefined
+  const openModelDbUrl =
+    openModelDbRecord && typeof openModelDbRecord.url === 'string' ? openModelDbRecord.url.trim() : ''
+  const isCivitaiPageHost = (url: string) => /^https?:\/\/([^/]*\.)?civitai\.(com|red|green)\//i.test(url)
+  let sourcePageUrl: string | null = null
+  let sourcePageLabel: string | null = null
+  if (rawSourceUrl && !isCivitaiPageHost(rawSourceUrl) && rawSourceUrl !== civitaiPageUrl) {
+    sourcePageUrl = rawSourceUrl
+    sourcePageLabel = examplePlatformLabel({ source: 'civitai', platform: sourcePlatform || 'source' })
+  } else if (hfUrlValue && hfUrlValue !== civitaiPageUrl) {
+    sourcePageUrl = hfUrlValue
+    sourcePageLabel = 'Hugging Face'
+  } else if (openModelDbUrl && openModelDbUrl !== civitaiPageUrl) {
+    sourcePageUrl = openModelDbUrl
+    sourcePageLabel = 'OpenModelDB'
+  }
+
   return {
     filePath,
     fileName,
@@ -444,6 +476,7 @@ export function normalizeModelDetail(
     versionName: String(civitai.name || list.civitai?.name || ''),
     creatorName,
     creatorImage,
+    creatorSource,
     modifiedAt,
     updatedAt: String(civitai.updatedAt || ''),
     publishedAt: String(civitai.publishedAt || ''),
@@ -455,6 +488,7 @@ export function normalizeModelDetail(
     usageTips: parseUsageTips(detail.usage_tips ?? list.usage_tips),
     notes: String(detail.notes ?? list.notes ?? ''),
     descriptionHtml,
+    modelDescription: modelDescriptionRaw,
     modelDescriptionHtml,
     descriptionText,
     examples,
@@ -466,11 +500,14 @@ export function normalizeModelDetail(
     updateAvailable: Boolean(detail.update_available ?? list.update_available ?? false),
     quantization: String(detail.quantization ?? list.quantization ?? ''),
     usageCount: Number(list.usage_count ?? 0) || 0,
-    versionId: numericId(civitai.id),
-    modelId: numericId(civitai.modelId ?? civitai.model_id),
-    civitaiUrl: target?.url || null,
+    versionId,
+    modelId,
+    civitaiUrl: civitaiPageUrl || target?.url || null,
     sourceLabel: target?.label || null,
     sourceUrl: target?.url || null,
+    civitaiPageUrl,
+    sourcePageUrl,
+    sourcePageLabel,
     hfUrl: String(detail.hf_url || list.hf_url || ''),
     autov3: String(detail.autov3 || list.autov3 || ''),
     fromCivitai: Boolean(detail.from_civitai ?? list.from_civitai ?? false),
