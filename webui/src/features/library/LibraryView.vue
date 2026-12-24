@@ -2035,6 +2035,7 @@ function selectedModelsWithFallback(): LoraModel[] {
 }
 
 function onBulkMenuSelect(id: string): void {
+  const bulkAnchor = bulkMenu.value ? { x: bulkMenu.value.x, y: bulkMenu.value.y } : null
   closeBulkMenu()
   switch (id) {
     case 'bulk-tags':
@@ -2050,8 +2051,8 @@ function onBulkMenuSelect(id: string): void {
       openBaseModelDialog()
       break
     case 'bulk-rating':
-      bulkRatingPop.x = Math.max(12, window.innerWidth / 2 - 120)
-      bulkRatingPop.y = 140
+      bulkRatingPop.x = bulkAnchor ? bulkAnchor.x : Math.max(12, window.innerWidth / 2 - 120)
+      bulkRatingPop.y = bulkAnchor ? bulkAnchor.y : 140
       bulkRatingPop.open = true
       break
     case 'bulk-send-append':
@@ -2227,17 +2228,26 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
       await queryClient.invalidateQueries({ queryKey: ['loras'] })
     } else {
       const summary = await moveModelsToFolderBulk(paths, payload.targetPath, payload.useDefaultPaths)
-      moveState.open = false
       await queryClient.invalidateQueries({ queryKey: ['loras'] })
-      const firstFailed = summary.results.find((r) => !r.success)?.original_file_path || ''
       if (summary.failure_count > 0) {
+        const failedItems = summary.results.filter((r) => !r.success)
+        const failedPaths = failedItems.map((r) => String(r.original_file_path || '')).filter(Boolean)
+        const names = failedPaths.slice(0, 3).map((p) => p.split('/').pop() || p).join(', ')
+        const more = failedPaths.length > 3 ? ` +${failedPaths.length - 3} more` : ''
+        const reason = String(failedItems[0]?.message || '').trim()
+        const details = `${names}${more}${reason ? ` — ${reason}` : ''}`
         toast.warning(
-          t('webui.bulk.movePartial', { ok: summary.success_count, fail: summary.failure_count, name: firstFailed.split('/').pop() || '' }, `${summary.success_count} moved, ${summary.failure_count} failed (${firstFailed.split('/').pop() || ''})`),
+          t('webui.bulk.movePartialDetail', { ok: summary.success_count, fail: summary.failure_count, details }, `${summary.success_count} moved, ${summary.failure_count} failed: ${details}`),
+          { duration: 9000, fixedDeadline: true },
         )
+        // Keep failed items selected and the dialog open so the user can retry them immediately.
+        moveState.filePaths = failedPaths.length ? failedPaths : paths
+        selection.selectIds(moveState.filePaths, false)
       } else {
+        moveState.open = false
         toast.success(t('webui.bulk.movedMany', { count: summary.success_count }, `${summary.success_count} models moved`))
+        selection.exitBulk()
       }
-      selection.exitBulk()
     }
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.bulk.moveFailed', {}, 'Move failed'))
@@ -2284,6 +2294,10 @@ async function onBulkRatingSelect(level: number): Promise<void> {
     saveModelMetadata(p, { preview_nsfw_level: level }).then(() => undefined),
   )
 }
+
+const bulkRatingValues = computed(() =>
+  selectedModelsWithFallback().map((model) => Number(model.preview_nsfw_level ?? 0) || 0),
+)
 
 async function onBulkCheckUpdates(): Promise<void> {
   const ids = selectedModelsWithFallback()
@@ -3765,8 +3779,8 @@ function clearFilters(): void {
       :open="bulkRatingPop.open"
       :x="bulkRatingPop.x"
       :y="bulkRatingPop.y"
-      :current-level="null"
-      :subtitle="t('modals.contentRating.multiple', {}, 'Multiple values')"
+      :current-level="bulkRatingValues.length && bulkRatingValues.every((v) => v === bulkRatingValues[0]) ? bulkRatingValues[0] : null"
+      :ratings="bulkRatingValues"
       @select="onBulkRatingSelect"
       @close="bulkRatingPop.open = false"
     />
@@ -3813,7 +3827,8 @@ function clearFilters(): void {
       :open="ratingPop.open"
       :x="ratingPop.x"
       :y="ratingPop.y"
-      :current-level="ratingPop.model?.preview_nsfw_level ?? null"
+      :current-level="ratingPop.model?.preview_nsfw_level ?? 0"
+      :ratings="[Number(ratingPop.model?.preview_nsfw_level ?? 0) || 0]"
       @select="onModelRatingSelect"
       @close="ratingPop.open = false"
     />
@@ -3821,43 +3836,55 @@ function clearFilters(): void {
     <Teleport to="body">
       <div
         v-if="footerChoice.open"
-        class="fixed inset-0 z-[110] grid place-items-center bg-black/55 p-4 backdrop-blur-[2px]"
+        class="fixed inset-0 z-[110] grid place-items-center bg-[var(--lm-overlay)] p-4 backdrop-blur-[2px]"
         data-testid="example-access-overlay"
         @pointerdown.self="!footerChoice.busy && (footerChoice.open = false)"
       >
         <div
-          class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
+          class="w-[460px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
           role="dialog"
           aria-modal="true"
           data-testid="example-access-dialog"
         >
-          <h2 class="lm-t-h2 font-semibold">{{ t('modals.exampleAccess.title', {}, 'Example images') }}</h2>
-          <p class="mt-1.5 lm-t-base leading-relaxed text-muted">{{ t('modals.exampleAccess.message', {}, 'Example images have not been downloaded for this model yet. Choose how to add them.') }}</p>
-          <div class="mt-4 grid grid-cols-2 gap-3">
+          <h2 class="lm-t-h2 font-semibold">{{ t('modals.exampleAccess.title', {}, 'Local Example Images') }}</h2>
+          <p class="mt-1.5 lm-t-base leading-relaxed text-muted">{{ t('modals.exampleAccess.message', {}, 'No local example images found for this model. View options:') }}</p>
+          <div class="mt-4 flex flex-col gap-2.5">
             <button
               type="button"
-              class="flex flex-col items-start gap-1.5 rounded-xl border border-line-strong bg-surface-2 p-3 text-left transition-colors hover:border-accent-border hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
+              class="flex w-full items-center gap-3 rounded-xl border border-line-strong bg-surface-2 px-4 py-3 text-left transition-colors hover:border-accent-border hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
               :disabled="footerChoice.busy || !canDownloadChoice"
               data-testid="example-access-download"
               @click="onFooterDownloadExamples"
             >
-              <Download :size="16" class="text-accent" aria-hidden="true" />
-              <span class="lm-t-sm font-semibold">{{ t('modals.exampleAccess.downloadOption.title', {}, 'Download from CivitAI') }}</span>
+              <span class="grid size-10 flex-none place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+                <Download :size="18" :stroke-width="1.9" />
+              </span>
+              <span class="min-w-0">
+                <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.downloadOption.title', {}, 'Download from CivitAI') }}</span>
+                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.downloadOption.description', {}, 'Save remote examples locally for offline use and faster loading') }}</span>
+              </span>
             </button>
             <button
               type="button"
-              class="flex flex-col items-start gap-1.5 rounded-xl border border-line-strong bg-surface-2 p-3 text-left transition-colors hover:border-accent-border hover:bg-accent-soft"
+              class="flex w-full items-center gap-3 rounded-xl border border-line-strong bg-surface-2 px-4 py-3 text-left transition-colors hover:border-accent-border hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
+              :disabled="footerChoice.busy"
               data-testid="example-access-import"
               @click="onFooterImportExamples"
             >
-              <Upload :size="16" class="text-accent" aria-hidden="true" />
-              <span class="lm-t-sm font-semibold">{{ t('modals.exampleAccess.importOption.title', {}, 'Import from computer') }}</span>
+              <span class="grid size-10 flex-none place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+                <Upload :size="18" :stroke-width="1.9" />
+              </span>
+              <span class="min-w-0">
+                <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.importOption.title', {}, 'Import Your Own') }}</span>
+                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.importOption.description', {}, 'Add your own custom examples for this model') }}</span>
+              </span>
             </button>
           </div>
+          <p class="mt-3 lm-t-xs leading-relaxed text-subtle">{{ t('modals.exampleAccess.footerNote', {}, 'Remote examples are still viewable in the model details even without local copies') }}</p>
           <div class="mt-4 flex justify-end">
             <button
               type="button"
-              class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover"
+              class="h-[34px] rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover"
               data-testid="example-access-cancel"
               @click="footerChoice.open = false"
             >{{ t('common.cancel', {}, 'Cancel') }}</button>
@@ -3903,7 +3930,7 @@ function clearFilters(): void {
     <Teleport to="body">
       <div
         v-if="checkUpdatesConfirmOpen"
-        class="fixed inset-0 z-[115] grid place-items-center bg-black/50 p-4"
+        class="fixed inset-0 z-[115] grid place-items-center bg-[var(--lm-overlay)] p-4"
         data-testid="check-updates-confirm-overlay"
         @pointerdown.self="checkUpdatesConfirmOpen = false"
       >

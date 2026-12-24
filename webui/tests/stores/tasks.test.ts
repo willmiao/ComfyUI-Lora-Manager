@@ -215,7 +215,8 @@ describe('useTaskStore — runBulkTask', () => {
     const taskId = store.items[0]?.id
     expect(taskId).toBeTruthy()
     await store.cancelTask(taskId!)
-    expect(store.items[0]?.status).toBe('cancelled')
+    // Cancel stops dequeuing new work immediately, but status only becomes cancelled after in-flight workers settle.
+    expect(store.items[0]?.status).toBe('running')
     expect(store.items[0]?.canCancel).toBe(false)
 
     for (const done of release.splice(0)) done()

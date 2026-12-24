@@ -2,7 +2,7 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { LoaderCircle, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { runFilenameTemplate, type FilenameTemplateRunDto } from '@/api/lora'
+import { cancelCurrentLoraTask, runFilenameTemplate, type FilenameTemplateRunDto } from '@/api/lora'
 import { t } from '@/i18n'
 import { openDownloadProgressSocket } from '@/lib/wsProgress'
 import { openLegacy } from '@/runtime/bridge'
@@ -45,8 +45,11 @@ const runningMode = ref<'' | 'preview' | 'apply'>('')
 const errorMsg = ref('')
 const applySummaryMessage = ref('')
 const applyProgress = ref<number | null>(null)
+const cancelRequested = ref(false)
+const cancelledNotice = ref(false)
 
 let requestSeq = 0
+let cancelSentForRun = false
 let returnFocus: HTMLElement | null = null
 let returnFocusVisible = false
 
@@ -83,8 +86,10 @@ const scopeText = computed(() => {
   return t('webui.library.autoOrganize.scopeAll', {}, 'All library models')
 })
 
+const activeResult = computed(() => applyResult.value ?? preview.value)
+
 const summaryCounts = computed(() => {
-  const p = preview.value
+  const p = activeResult.value
   const moves = Array.isArray(p?.planned_moves) ? p?.planned_moves.length ?? 0 : 0
   return {
     success: p?.summary?.success ?? moves,
@@ -94,35 +99,98 @@ const summaryCounts = computed(() => {
   }
 })
 
-const renameCount = computed(() => summaryCounts.value.success)
-
-const plannedMoves = computed(() => preview.value?.planned_moves ?? [])
-const showTruncatedNote = computed(
-  () => Boolean(preview.value?.results_truncated) || plannedMoves.value.length > 300 || issues.value.length > 300,
-)
+// Keep the Apply button tied to preview renameability, while summary cards reflect apply results.
+const renameCount = computed(() => {
+  const p = preview.value
+  return p?.summary?.success ?? (Array.isArray(p?.planned_moves) ? p.planned_moves.length : 0)
+})
 
 function readStr(entry: Record<string, unknown>, key: string): string {
   const value = entry[key]
   return typeof value === 'string' ? value : ''
 }
 
-function extractIssues(dto: FilenameTemplateRunDto | null): RenameIssue[] {
-  if (!dto || !Array.isArray(dto.results)) return []
-  return dto.results
-    .filter((entry) => entry && entry.success === false)
-    .map((entry, idx) => ({
-      key: `${idx}-${readStr(entry, 'model')}`,
-      model: readStr(entry, 'model') || readStr(entry, 'from') || t('webui.folderOps.filenameTemplate.unknownFile', {}, 'Unknown file'),
-      message:
-        readStr(entry, 'message') ||
-        readStr(entry, 'error') ||
-        readStr(entry, 'reason') ||
-        t('webui.folderOps.filenameTemplate.unknownIssue', {}, 'Could not rename this file'),
-    }))
+function isFailureEntry(entry: Record<string, unknown>): boolean {
+  if (entry.success === false) return true
+  const status = readStr(entry, 'status')
+  return status === 'error' || status === 'failed' || status === 'failure'
 }
 
-const issues = computed(() => (applyResult.value ? extractIssues(applyResult.value) : extractIssues(preview.value)))
+/** Merge results and sample_results (deduped) so truncated runs never drop sampled failures. */
+function collectResultEntries(dto: FilenameTemplateRunDto | null): Array<Record<string, unknown>> {
+  if (!dto) return []
+  const rawResults = Array.isArray(dto.results) ? (dto.results as Array<Record<string, unknown>>) : []
+  const sampleResults = Array.isArray(dto.sample_results)
+    ? (dto.sample_results as Array<Record<string, unknown>>)
+    : []
+  const merged: Array<Record<string, unknown>> = []
+  const seenPaths = new Set<string>()
+  const seenSignatures = new Set<string>()
+  for (const entry of [...rawResults, ...sampleResults]) {
+    if (!entry || typeof entry !== 'object') continue
+    const filePath = readStr(entry, 'file_path') || readStr(entry, 'from') || readStr(entry, 'path')
+    const model = readStr(entry, 'model')
+    const message = readStr(entry, 'message') || readStr(entry, 'error') || readStr(entry, 'reason')
+    const signature = `${model}\u0000${message}`
+    if ((filePath && seenPaths.has(filePath)) || seenSignatures.has(signature)) continue
+    if (filePath) seenPaths.add(filePath)
+    seenSignatures.add(signature)
+    merged.push(entry)
+  }
+  return merged
+}
+
+const plannedMoves = computed<Array<{ model?: string; from?: string; to?: string }>>(() => {
+  const res = applyResult.value
+  if (!res) return preview.value?.planned_moves ?? []
+  if (Array.isArray(res.planned_moves) && res.planned_moves.length) return res.planned_moves
+  // Real apply runs omit planned_moves; surface any non-failure rows reported in results instead.
+  return collectResultEntries(res)
+    .filter((entry) => !isFailureEntry(entry))
+    .map((entry) => ({
+      model: readStr(entry, 'model') || readStr(entry, 'file_path') || readStr(entry, 'from'),
+      from: readStr(entry, 'from') || readStr(entry, 'file_path'),
+      to: readStr(entry, 'to'),
+    }))
+})
+
+const showTruncatedNote = computed(
+  () =>
+    Boolean(applyResult.value?.results_truncated) ||
+    Boolean(preview.value?.results_truncated) ||
+    plannedMoves.value.length > 300 ||
+    issues.value.length > 300,
+)
+
+function extractIssues(dto: FilenameTemplateRunDto | null): RenameIssue[] {
+  return collectResultEntries(dto)
+    .filter(isFailureEntry)
+    .map((entry, idx) => {
+      const path = readStr(entry, 'file_path') || readStr(entry, 'from')
+      return {
+        key: `${path || idx}-${readStr(entry, 'model')}`,
+        model:
+          readStr(entry, 'model') ||
+          path ||
+          t('webui.folderOps.filenameTemplate.unknownFile', {}, 'Unknown file'),
+        message:
+          readStr(entry, 'message') ||
+          readStr(entry, 'error') ||
+          readStr(entry, 'reason') ||
+          t('webui.folderOps.filenameTemplate.unknownIssue', {}, 'Could not rename this file'),
+      }
+    })
+}
+
+const issues = computed(() => extractIssues(activeResult.value))
 const partialFailureCount = computed(() => applyResult.value?.summary?.failures ?? issues.value.length)
+const isCancelledApply = computed(() => applyResult.value?.status === 'cancelled')
+const showCancelledBanner = computed(() => cancelledNotice.value || isCancelledApply.value)
+const emptyResultText = computed(() =>
+  applyResult.value
+    ? t('webui.folderOps.filenameTemplate.applyNoRows', {}, 'No per-file failures reported for this run — see summary counts above.')
+    : t('webui.folderOps.filenameTemplate.emptyPlan', {}, 'All matching filenames already follow the template — nothing to rename.'),
+)
 
 const applyDisabled = computed(() => running.value || !preview.value || renameCount.value <= 0)
 
@@ -170,6 +238,9 @@ watch(
       errorMsg.value = ''
       applySummaryMessage.value = ''
       applyProgress.value = null
+      cancelRequested.value = false
+      cancelledNotice.value = false
+      cancelSentForRun = false
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
       returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       if (!wasOpen) {
@@ -186,10 +257,26 @@ watch(
 
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open || event.key !== 'Escape') return
+  // Let a Settings modal opened above this dialog own its Escape key.
+  if (uiStore.settingsDialogOpen) return
   event.preventDefault()
   event.stopImmediatePropagation()
+  // Never emit close underneath an active run; busy users can use the Cancel button to cancel.
   if (running.value) return
   closeDialog()
+}
+
+function requestCancelOrClose(): void {
+  if (!running.value) {
+    closeDialog()
+    return
+  }
+  if (cancelSentForRun || cancelRequested.value) return
+  cancelSentForRun = true
+  cancelRequested.value = true
+  void cancelCurrentLoraTask().catch(() => {
+    // Best-effort cancel request; the in-flight task response will settle the dialog state.
+  })
 }
 
 function trapTab(event: KeyboardEvent): void {
@@ -231,9 +318,18 @@ async function runPreview(): Promise<void> {
   errorMsg.value = ''
   applyResult.value = null
   applySummaryMessage.value = ''
+  cancelRequested.value = false
+  cancelledNotice.value = false
+  cancelSentForRun = false
   try {
     const res = await runFilenameTemplate(requestPayload(true))
     if (seq !== requestSeq || !props.open) return
+    if (res.status === 'cancelled') {
+      preview.value = res
+      cancelledNotice.value = true
+      toast.warning(t('webui.filename.cancelledNotice', {}, 'Rename/move task cancelled — partial results are shown below'))
+      return
+    }
     if (res.success === false && !res.summary && !res.planned_moves?.length) {
       preview.value = null
       errorMsg.value = res.error || res.message || t('webui.folderOps.filenameTemplate.previewError', {}, 'Could not compute rename preview')
@@ -267,6 +363,9 @@ async function runApply(): Promise<void> {
   applyResult.value = null
   applySummaryMessage.value = ''
   applyProgress.value = 0
+  cancelRequested.value = false
+  cancelledNotice.value = false
+  cancelSentForRun = false
 
   let socket: { close: () => void } = { close: () => {} }
   try {
@@ -290,6 +389,16 @@ async function runApply(): Promise<void> {
     }
 
     const res = await runFilenameTemplate(requestPayload(false))
+
+    if (res.status === 'cancelled') {
+      applyResult.value = res
+      cancelledNotice.value = true
+      applySummaryMessage.value = res.message || ''
+      toast.warning(t('webui.filename.cancelledNotice', {}, 'Rename/move task cancelled — partial results are shown below'))
+      await queryClient.invalidateQueries({ queryKey: ['loras'] })
+      return
+    }
+
     const failures = res.summary?.failures ?? 0
     const hardFailure = res.success === false && !res.summary
     const partialFailure = !hardFailure && (failures > 0 || res.success === false)
@@ -415,7 +524,20 @@ function openSettings(): void {
           </div>
 
           <div
-            v-if="applyResult"
+            v-if="showCancelledBanner"
+            class="rounded-xl border border-amber/40 bg-amber/10 px-4 py-3 text-xs text-amber"
+            role="status"
+            data-testid="filename-template-cancelled-banner"
+          >
+            <div class="flex items-start gap-2 font-semibold">
+              <TriangleAlert :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
+              <span>{{ t('webui.filename.cancelledNotice', {}, 'Rename/move task cancelled — partial results are shown below') }}</span>
+            </div>
+            <p v-if="applySummaryMessage" class="mb-0 mt-1 text-amber/90">{{ applySummaryMessage }}</p>
+          </div>
+
+          <div
+            v-else-if="applyResult"
             class="rounded-xl border border-amber/35 bg-amber/10 px-4 py-3 text-xs text-amber"
             data-testid="filename-template-apply-warning"
           >
@@ -434,14 +556,14 @@ function openSettings(): void {
             <p v-if="applySummaryMessage" class="mt-1 text-amber/90">{{ applySummaryMessage }}</p>
           </div>
 
-          <section v-if="preview" class="space-y-3.5" data-testid="filename-template-preview-section">
+          <section v-if="preview || applyResult" class="space-y-3.5" data-testid="filename-template-preview-section">
             <div class="grid grid-cols-4 gap-2" data-testid="filename-template-summary">
               <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
                 <div class="font-mono text-lg font-semibold text-accent" data-testid="filename-template-stat-success">
                   {{ summaryCounts.success }}
                 </div>
                 <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ t('webui.folderOps.filenameTemplate.statWillRename', {}, 'Will rename') }}
+                  {{ applyResult ? t('webui.folderOps.filenameTemplate.statRenamed', {}, 'Renamed') : t('webui.folderOps.filenameTemplate.statWillRename', {}, 'Will rename') }}
                 </div>
               </div>
               <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
@@ -483,7 +605,7 @@ function openSettings(): void {
               class="rounded-xl border border-line px-3 py-5 text-center text-xs text-muted"
               data-testid="filename-template-empty"
             >
-              {{ t('webui.folderOps.filenameTemplate.emptyPlan', {}, 'All matching filenames already follow the template — nothing to rename.') }}
+              {{ emptyResultText }}
             </p>
 
             <ul
@@ -539,8 +661,8 @@ function openSettings(): void {
           </div>
 
           <div v-if="runningMode === 'apply'" class="space-y-1.5">
-            <p class="text-xs text-muted">
-              {{ t('webui.folderOps.filenameTemplate.applying', {}, 'Renaming files on disk…') }}
+            <p class="text-xs text-muted" data-testid="filename-template-progress-label">
+              {{ cancelRequested ? t('webui.filename.canceling', {}, 'Canceling…') : t('webui.folderOps.filenameTemplate.applying', {}, 'Renaming files on disk…') }}
             </p>
             <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">
               <div
@@ -561,11 +683,10 @@ function openSettings(): void {
               ref="cancelButtonRef"
               type="button"
               class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-              :disabled="running"
               data-testid="filename-template-cancel"
-              @click="closeDialog"
+              @click="requestCancelOrClose"
             >
-              {{ t('common.actions.cancel', {}, 'Cancel') }}
+              {{ running && cancelRequested ? t('webui.filename.canceling', {}, 'Canceling…') : t('common.actions.cancel', {}, 'Cancel') }}
             </button>
 
             <button

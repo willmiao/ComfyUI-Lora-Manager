@@ -123,10 +123,32 @@ class DownloadCoordinator:
         )
 
     async def cancel_download(self, download_id: str) -> Dict[str, Any]:
-        """Cancel an active download and emit a broadcast event."""
+        """Cancel an active download and broadcast ``cancelled`` only on success."""
 
         download_manager = await self._download_manager_factory()
         result = await download_manager.cancel_download(download_id)
+
+        if isinstance(result, dict):
+            response: Dict[str, Any] = dict(result)
+            success = bool(response.get("success"))
+            response["success"] = success
+        elif result is True:
+            success = True
+            response = {"success": True}
+        else:
+            success = False
+            response = {
+                "success": False,
+                "error": "Download task could not be cancelled",
+            }
+
+        if not success:
+            logger.info(
+                "Download %s was not cancelled: %s",
+                download_id,
+                response.get("error") or result,
+            )
+            return response
 
         await self._ws_manager.broadcast_download_progress(
             download_id,
@@ -138,7 +160,7 @@ class DownloadCoordinator:
             },
         )
 
-        return result
+        return response
 
     async def has_active_download(self, download_id: str) -> bool:
         """Return whether any backend worker still tracks ``download_id``."""

@@ -234,6 +234,8 @@ export async function runSequentialDownloadBatch(
           status: 'error',
           canCancel: false,
           canRetry: true,
+          retryKind: 'download-batch',
+          retryData: job,
           errorText: friendly,
           detail: friendly,
         })

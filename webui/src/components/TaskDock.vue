@@ -190,7 +190,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
             </p>
             <p v-if="task.detail && task.detail !== task.errorText" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
             <p v-if="hasCounters(task)" class="mt-0.5 font-mono text-[11px] text-muted">
-              OK {{ task.counters?.ok ?? 0 }} · Fail {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · Skip {{ task.counters.skip }}</template>
+              {{ t('webui.tasks.okShort', {}, 'OK') }} {{ task.counters?.ok ?? 0 }} · {{ t('webui.tasks.failShort', {}, 'Fail') }} {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · {{ t('webui.tasks.skipShort', {}, 'Skip') }} {{ task.counters.skip }}</template>
             </p>
             <p v-if="task.bytesLabel" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.bytesLabel }}</p>
             <p v-if="task.errorText" class="mt-1 break-words lm-t-meta text-danger">{{ task.errorText }}</p>

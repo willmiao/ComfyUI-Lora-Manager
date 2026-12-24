@@ -47,10 +47,21 @@ function retryFailed(): void {
   void runBatchDownloadJobs(retry)
 }
 
+function isApiDownloadUrl(url: string): boolean {
+  return /^https?:\/\/[^/]+\/api\/download\//i.test(url) || url.startsWith('/api/download/')
+}
+
 function eaLinkHref(r: BatchDownloadResultItem): string {
-  if (r.sourceUrl) return r.sourceUrl
-  if (r.retryJob.sourceUrl) return r.retryJob.sourceUrl
-  if (r.retryJob.earlyAccessUrl) return r.retryJob.earlyAccessUrl
+  // Early access links must open a CivitAI page to buy/unlock, never a direct
+  // or backend /api/download/... endpoint.
+  const earlyAccessUrl = r.retryJob.earlyAccessUrl?.trim()
+  if (earlyAccessUrl && !isApiDownloadUrl(earlyAccessUrl)) return earlyAccessUrl
+
+  for (const candidate of [r.sourceUrl, r.retryJob.sourceUrl]) {
+    const trimmed = candidate?.trim()
+    if (trimmed && !isApiDownloadUrl(trimmed)) return trimmed
+  }
+
   const mid = r.retryJob.body?.model_id
   const vid = r.retryJob.body?.model_version_id
   if (mid) return `https://civitai.com/models/${mid}${vid ? `?modelVersionId=${vid}` : ''}`

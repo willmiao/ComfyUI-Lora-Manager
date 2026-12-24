@@ -73,7 +73,13 @@ const bodyText = computed(() => {
 })
 
 const warningText = computed(() => {
-  if (isExclude.value) return ''
+  if (isExclude.value) {
+    return t(
+      'webui.confirm.excludeNonDestructiveHint',
+      {},
+      'Files stay on disk. You can restore them anytime from Excluded models.',
+    )
+  }
   return t('modals.deleteModel.recoverableWarning', {}, 'This will permanently delete the file after 20 seconds unless you undo.')
 })
 
@@ -186,7 +192,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[94] flex items-center justify-center bg-[rgba(4,6,9,0.68)] p-3 backdrop-blur-[3px]"
+      class="fixed inset-0 z-[94] flex items-center justify-center bg-[var(--lm-overlay)] p-3 backdrop-blur-[3px]"
       data-testid="model-confirm-overlay"
       @pointerdown="onOverlayPointerDown"
       @click="onOverlayClick"
@@ -228,7 +234,7 @@ onBeforeUnmount(() => {
             v-if="previewUrl"
             :src="previewUrl"
             alt=""
-            class="size-14 shrink-0 rounded-lg border border-line object-cover"
+            class="h-16 w-[52px] shrink-0 rounded-lg border border-line object-cover object-top"
           >
           <div class="min-w-0 flex-1">
             <p v-if="modelName" class="break-words lm-t-sm font-semibold text-ink">{{ modelName }}</p>
@@ -265,7 +271,7 @@ onBeforeUnmount(() => {
           <button
             ref="cancelButton"
             type="button"
-            class="inline-flex h-9 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-[34px] items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="model-confirm-cancel"
             @click="onCancel"
@@ -275,10 +281,10 @@ onBeforeUnmount(() => {
           <button
             ref="acceptButton"
             type="button"
-            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
+            class="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
             :class="isExclude
               ? 'border border-amber/40 bg-amber/10 text-amber hover:bg-amber/20'
-              : 'bg-[#b6535c] text-white shadow-[0_2px_8px_rgba(182,83,92,0.28)] hover:bg-[#9f414b]'"
+              : 'bg-danger-solid text-danger-solid-ink shadow-[0_2px_8px_rgba(169,71,82,0.28)] hover:bg-danger-solid/90'"
             :disabled="busy"
             :aria-busy="busy ? 'true' : undefined"
             data-testid="model-confirm-accept"

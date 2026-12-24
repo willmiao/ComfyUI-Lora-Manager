@@ -818,7 +818,7 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div
         v-if="confirmOpen"
-        class="fixed inset-0 z-[115] grid place-items-center bg-black/60 p-4"
+        class="fixed inset-0 z-[115] grid place-items-center bg-[var(--lm-overlay)] p-4"
         data-testid="dup-confirm-overlay"
         @click.self="closeConfirm()"
       >

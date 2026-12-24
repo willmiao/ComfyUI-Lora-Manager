@@ -1375,7 +1375,7 @@ const {
     <Teleport to="body">
       <div
         v-if="folderInline.open"
-        class="fixed inset-0 z-[115] grid place-items-center bg-black/50 p-4"
+        class="fixed inset-0 z-[115] grid place-items-center bg-[var(--lm-overlay)] p-4"
         data-testid="folder-inline-overlay"
         @pointerdown.self="!folderInline.busy && (folderInline.open = false)"
       >

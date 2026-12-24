@@ -369,7 +369,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(4,6,9,0.68)] p-3 backdrop-blur-[3px]"
+      class="fixed inset-0 z-[90] flex items-center justify-center bg-[var(--lm-overlay)] p-3 backdrop-blur-[3px]"
       data-testid="move-model-overlay"
       @pointerdown="onOverlayPointerDown"
       @click="onOverlayClick"
@@ -563,7 +563,7 @@ onBeforeUnmount(() => {
         <div class="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
-            class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-[34px] items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="move-cancel"
             @click="onCancel"
@@ -572,7 +572,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy || resolvingTarget || !targetPath"
             data-testid="move-submit"
             @click="onSubmit"

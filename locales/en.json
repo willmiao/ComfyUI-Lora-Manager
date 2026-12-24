@@ -3678,6 +3678,17 @@
     "search": {
       "placeholder": "Search LoRAs, tags, trigger words…"
     },
+    "rating": {
+      "currentLabel": "Current: {value}",
+      "unrated": "Unrated"
+    },
+    "filename": {
+      "cancelledNotice": "Rename/move task cancelled — partial results are shown below",
+      "canceling": "Canceling…"
+    },
+    "confirm": {
+      "excludeNonDestructiveHint": "Files stay on disk. You can restore them anytime from Excluded models."
+    },
     "filters": {
       "done": "Done",
       "noTags": "No tags",
@@ -3814,6 +3825,8 @@
       "examplesMissing": "Missing examples",
       "examplesForce": "All examples (Force)",
       "hintInline": "Click or drag to select · Shift-click for range",
+      "tagDialogSummary": "{count} model(s) · {tags} tag(s)",
+      "movePartialDetail": "{ok} moved, {fail} failed: {details}",
       "favorite": "Favorite",
       "more": "More",
       "hint": "Click to select · Shift-click for range · drag to marquee",
@@ -4008,6 +4021,7 @@
       "paramSize": "SIZE",
       "paramSteps": "STEPS",
       "pathCopied": "File path copied to clipboard.",
+      "mainGraph": "Main graph",
       "previewBadge": "PREVIEW",
       "previousExample": "Previous example",
       "previousModel": "Previous model",
@@ -4269,6 +4283,9 @@
       "statusCompleted": "Completed",
       "statusFailed": "Failed",
       "statusCancelled": "Cancelled",
+      "okShort": "OK",
+      "failShort": "Fail",
+      "skipShort": "Skip",
       "close": "Close",
       "tabActive": "Active",
       "tabHistory": "History",
@@ -4453,7 +4470,8 @@
       "checkDone": "{count} update(s) available"
     },
     "autoOrganize": {
-      "title": "Auto-organize…"
+      "title": "Auto-organize…",
+      "resultsExpired": "Detailed results for this run are no longer in memory — run Auto-organize preview again for a fresh summary"
     },
     "folder": {
       "created": "Folder created",
@@ -4610,7 +4628,9 @@
         "applyingShort": "Renaming…",
         "renameAction": "Rename {count} files",
         "partialTitle": "Partial rename: {count} file(s) failed. Review reasons and retry or close.",
-        "truncatedNote": "Detailed per-file results are capped; counts above reflect all {count} files in scope."
+        "truncatedNote": "Detailed per-file results are capped; counts above reflect all {count} files in scope.",
+        "applyNoRows": "No per-file failures reported for this run — see summary counts above.",
+        "statRenamed": "Renamed"
       },
       "deleteFolder": {
         "removingShort": "Removing…",

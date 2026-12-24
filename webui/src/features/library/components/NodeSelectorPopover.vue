@@ -39,7 +39,7 @@ const emit = defineEmits<{
 
 const POPOVER_WIDTH = 320
 const VIEWPORT_MARGIN = 8
-const ACTION_SELECTOR = '[data-node-action="true"]:not([disabled])'
+const ACTION_SELECTOR = '[data-node-action]:not([disabled])'
 
 const popoverEl = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
@@ -54,12 +54,18 @@ const modeLabel = computed(() =>
 const headerTitle = computed(() => props.actionLabel || t('modals.model.actions.sendToWorkflow', {}, 'Send to ComfyUI'))
 
 function nodeMetaLine(node: NodeSelectorItem): string {
-  return [node.graphName || node.graph_id || 'Main graph', node.comfyClass].filter(Boolean).join(' · ')
+  return [node.graphName || node.graph_id || t('webui.detail.mainGraph', {}, 'Main graph'), node.comfyClass]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 const excludeLabel = computed(() =>
   t('uiHelpers.nodeSelector.excludeNodeType', {}, 'Never suggest this node type'),
 )
+
+function excludeLabelFor(node: NodeSelectorItem): string {
+  return `${excludeLabel.value} (${node.comfyClass})`
+}
 
 const position = computed(() => {
   const estimated = Math.min(320, Math.max(1, props.nodes.length) * 46) + 124
@@ -251,10 +257,11 @@ onBeforeUnmount(() => {
               v-if="node.comfyClass"
               type="button"
               class="grid size-7 flex-none place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-surface hover:text-danger focus-visible:bg-hover focus-visible:text-danger"
+              data-node-action="true"
               data-testid="node-selector-exclude"
               :data-class="node.comfyClass"
-              :aria-label="excludeLabel"
-              :title="excludeLabel"
+              :aria-label="excludeLabelFor(node)"
+              :title="excludeLabelFor(node)"
               @click.stop="onExclude(node)"
             >
               <EyeOff :size="13" :stroke-width="1.7" aria-hidden="true" />

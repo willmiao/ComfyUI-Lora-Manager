@@ -192,3 +192,71 @@ async def test_pause_download_does_not_broadcast_on_failure():
 
     assert result == {"success": False, "error": "nope"}
     assert ws_manager.broadcasts == []
+
+
+@pytest.mark.asyncio
+async def test_cancel_download_broadcasts_cancelled_on_success():
+    ws_manager = StubWebSocketManager()
+    download_manager = AsyncMock()
+    download_manager.cancel_download = AsyncMock(
+        return_value={"success": True, "message": "Download cancelled successfully"}
+    )
+
+    async def factory():
+        return download_manager
+
+    coordinator = DownloadCoordinator(ws_manager=ws_manager, download_manager_factory=factory)
+
+    result = await coordinator.cancel_download("dl")
+
+    download_manager.cancel_download.assert_awaited_once_with("dl")
+    assert result["success"] is True
+    assert ws_manager.broadcasts == [
+        (
+            "dl",
+            {
+                "status": "cancelled",
+                "progress": 0,
+                "download_id": "dl",
+                "message": "Download cancelled by user",
+            },
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_cancel_download_does_not_broadcast_when_already_completed():
+    ws_manager = StubWebSocketManager()
+    download_manager = AsyncMock()
+    download_manager.cancel_download = AsyncMock(
+        return_value={"success": False, "error": "Download task not found"}
+    )
+
+    async def factory():
+        return download_manager
+
+    coordinator = DownloadCoordinator(ws_manager=ws_manager, download_manager_factory=factory)
+
+    result = await coordinator.cancel_download("dl")
+
+    download_manager.cancel_download.assert_awaited_once_with("dl")
+    assert result == {"success": False, "error": "Download task not found"}
+    assert ws_manager.broadcasts == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("manager_result", [False, None, {"error": "missing success"}])
+async def test_cancel_download_does_not_broadcast_for_unsuccessful_returns(manager_result):
+    ws_manager = StubWebSocketManager()
+    download_manager = AsyncMock()
+    download_manager.cancel_download = AsyncMock(return_value=manager_result)
+
+    async def factory():
+        return download_manager
+
+    coordinator = DownloadCoordinator(ws_manager=ws_manager, download_manager_factory=factory)
+
+    result = await coordinator.cancel_download("dl")
+
+    assert result["success"] is False
+    assert ws_manager.broadcasts == []

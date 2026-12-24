@@ -117,6 +117,85 @@ describe('DownloadBatchSummaryDialog', () => {
     expect(eaLinks[0]?.getAttribute('target')).toBe('_blank')
   })
 
+  it('prefers earlyAccessUrl over an API sourceUrl for purchase links', async () => {
+    const summary: BatchDownloadSummary = {
+      total: 1,
+      succeeded: 0,
+      failed: 1,
+      cancelled: 0,
+      results: [
+        {
+          key: 'ea-api',
+          label: 'EA with API sourceUrl',
+          ok: false,
+          cancelled: false,
+          error: 'Early Access required',
+          earlyAccess: true,
+          sourceUrl: '/api/download/models/333',
+          retryJob: job('333', {
+            earlyAccessUrl: '  https://civitai.com/models/99?modelVersionId=333  ',
+            sourceUrl: '/api/download/models/333',
+            body: { model_id: 99, model_version_id: 333 },
+          }),
+        },
+      ],
+    }
+    await mountDialog(summary)
+
+    const link = q<HTMLAnchorElement>('dl-summary-ea-link')
+    expect(link.getAttribute('href')).toBe('https://civitai.com/models/99?modelVersionId=333')
+    expect(link.getAttribute('href')).not.toContain('/api/download/')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('never points purchase links at /api/download/ URLs when earlyAccessUrl is missing', async () => {
+    const summary: BatchDownloadSummary = {
+      total: 2,
+      succeeded: 0,
+      failed: 2,
+      cancelled: 0,
+      results: [
+        {
+          key: 'ea-api-only',
+          label: 'EA API only',
+          ok: false,
+          cancelled: false,
+          error: 'Early Access required',
+          earlyAccess: true,
+          sourceUrl: '/api/download/models/555',
+          retryJob: job('555', {
+            sourceUrl: '/api/download/models/555',
+            body: { model_id: 77, model_version_id: 555 },
+          }),
+        },
+        {
+          key: 'ea-abs-api',
+          label: 'EA absolute API only',
+          ok: false,
+          cancelled: false,
+          error: 'Early Access required',
+          earlyAccess: true,
+          sourceUrl: 'http://127.0.0.1:8188/api/download/models/777',
+          retryJob: job('777', {
+            sourceUrl: 'http://127.0.0.1:8188/api/download/models/777',
+            body: {},
+          }),
+        },
+      ],
+    }
+    await mountDialog(summary)
+
+    const links = document.body.querySelectorAll<HTMLAnchorElement>('[data-testid="dl-summary-ea-link"]')
+    expect(links).toHaveLength(2)
+    expect(links[0]?.getAttribute('href')).toBe('https://civitai.com/models/77?modelVersionId=555')
+    expect(links[1]?.getAttribute('href')).toBe('https://civitai.com')
+    for (const link of links) {
+      expect(link.getAttribute('href')).not.toContain('/api/download/')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+  })
+
   it('retries failed and cancelled retryJob items and disables while running', async () => {
     await mountDialog(sampleSummary())
 

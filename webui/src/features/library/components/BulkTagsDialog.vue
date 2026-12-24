@@ -39,7 +39,7 @@ const draft = ref('')
 const dialogEl = ref<HTMLElement | null>(null)
 const inputEl = ref<HTMLInputElement | null>(null)
 
-const chipSet = computed(() => new Set(chips.value))
+const chipSet = computed(() => new Set(chips.value.map((tag) => tag.trim().toLowerCase())))
 
 const filteredSuggestions = computed(() => {
   const query = draft.value.trim().toLowerCase()
@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(4,6,9,0.68)] p-3 backdrop-blur-[3px]"
+      class="fixed inset-0 z-[90] flex items-center justify-center bg-[var(--lm-overlay)] p-3 backdrop-blur-[3px]"
       data-testid="bulk-tags-overlay"
       @click="onOverlayClick"
       @pointerdown.self.stop
@@ -324,13 +324,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-3">
-          <span class="font-mono text-[11px] uppercase tracking-wide text-muted">
-            {{ count }} MODELS · {{ chips.length }} TAGS
+          <span class="font-mono text-[11px] tracking-wide text-muted" data-testid="bulk-tags-summary">
+            {{ t('webui.bulk.tagDialogSummary', { count, tags: chips.length }, `${count} model(s) · ${chips.length} tag(s)`) }}
           </span>
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-[34px] items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
               :disabled="busy"
               data-testid="bulk-tags-cancel"
               @click="onCancel"
@@ -339,7 +339,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
               :disabled="!canSubmit"
               :aria-busy="busy ? 'true' : undefined"
               data-testid="bulk-tags-submit"

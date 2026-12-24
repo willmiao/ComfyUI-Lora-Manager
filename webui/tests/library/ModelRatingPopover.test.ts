@@ -52,7 +52,7 @@ afterEach(() => {
 })
 
 describe('ModelRatingPopover', () => {
-  it('renders the 5 rating options with clean labels, default title and active highlight on currentLevel', async () => {
+  it('renders the 5 rating options plus Unrated with clean labels, default title and active highlight on currentLevel', async () => {
     mountPopover()
     await settle()
     const pop = q('model-rating-popover')
@@ -62,9 +62,16 @@ describe('ModelRatingPopover', () => {
     expect(q('model-rating-backdrop').className).toContain('z-[94]')
 
     const opts = options()
-    expect(opts.map((o) => o.dataset.level)).toEqual(['1', '2', '4', '8', '16'])
-    expect(opts.map((o) => o.textContent?.trim())).toEqual(['PG', 'PG-13', 'R', 'X', 'XXX'])
-    expect(opts.map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false', 'false'])
+    expect(opts.map((o) => o.dataset.level)).toEqual(['1', '2', '4', '8', '16', '0'])
+    expect(opts.map((o) => o.textContent?.trim())).toEqual(['PG', 'PG-13', 'R', 'X', 'XXX', 'Unrated (0)'])
+    expect(opts.map((o) => o.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+      'false',
+      'false',
+    ])
     expect(opts[0]!.getAttribute('role')).toBe('menuitemradio')
     expect(opts[2]!.className).toContain('bg-accent-soft')
     expect(opts[2]!.className).toContain('text-accent')

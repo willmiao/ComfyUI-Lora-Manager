@@ -10,6 +10,7 @@ import { useToastStore } from '@/stores/toasts'
 import {
   autoOrganizeSummaryModal,
   closeAutoOrganizeSummaryModal,
+  openResultForTask,
   runAutoOrganizeApply,
 } from '@/features/library/autoOrganizeRunner'
 
@@ -183,5 +184,42 @@ describe('runAutoOrganizeApply — background Task Dock orchestration', () => {
     resolveApply({ success: true, summary: { total: 1, success: 1, skipped: 0, failures: 0 } })
     await first
     await flushPromises()
+  })
+
+  it('shows info toast instead of silent no-op when Summary is clicked for an evicted task result', async () => {
+    const qc = new QueryClient()
+    const store = useTaskStore()
+    const taskIds: string[] = []
+    // MAX_STORED_RESULTS is 6: run 7 sequential tasks so the oldest entry is evicted.
+    for (let i = 0; i < 7; i += 1) {
+      const res: AutoOrganizeResultDto = {
+        success: true, dry_run: false,
+        summary: { total: 1, success: 1, skipped: 0, failures: 0 },
+        message: `Run ${i}`,
+      }
+      mockApply.mockResolvedValueOnce(res)
+      const before = new Set(store.items.map((t) => t.id))
+      await runAutoOrganizeApply({ dryRun: false, filePaths: [`/m/run-${i}.safetensors`] }, qc)
+      const created = store.items.find((t) => !before.has(t.id))
+      expect(created).toBeTruthy()
+      taskIds.push(created!.id)
+    }
+
+    useToastStore().clearAll()
+    closeAutoOrganizeSummaryModal()
+
+    // Oldest task was evicted from resultsByTaskId: Dock Summary action must inform the user.
+    store.runActionHandler(taskIds[0])
+    expect(autoOrganizeSummaryModal.open).toBe(false)
+    expect(useToastStore().items.some((t) => t.kind === 'info' && t.message.includes('no longer in memory'))).toBe(true)
+
+    // Direct helper with an unknown task id behaves the same way.
+    expect(openResultForTask('missing-task-id')).toBe(false)
+    expect(autoOrganizeSummaryModal.open).toBe(false)
+
+    // Newest task result is still cached and opens normally with context filePaths.
+    expect(openResultForTask(taskIds[taskIds.length - 1])).toBe(true)
+    expect(autoOrganizeSummaryModal.open).toBe(true)
+    expect(autoOrganizeSummaryModal.filePaths).toEqual(['/m/run-6.safetensors'])
   })
 })

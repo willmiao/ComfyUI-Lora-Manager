@@ -38,7 +38,7 @@
   --lm-accent-softer: rgba(39, 86, 232, 0.05);
   --lm-accent-border: rgba(39, 86, 232, 0.3);
   --lm-gold: #c58b22;
-  --lm-amber: #b9781f;
+  --lm-amber: #996119;
   --lm-success: #2f7b54;
   --lm-danger: #a94953;
   --lm-danger-solid: #a94752;
@@ -135,6 +135,8 @@
   --lm-fs-meta: 10.5px;
   --lm-fs-xs: 11.5px;
   --lm-fs-sm: 12.5px;
+  --lm-fs-section: 13.5px;
+  --lm-fs-label: 12px;
   --lm-fs-menu: 12.5px;
   --lm-fs-base: 13px;
   --lm-fs-h1: 24px;
@@ -416,10 +418,13 @@
 .lm-t-meta { font-size: var(--lm-fs-meta); }
 .lm-t-xs { font-size: var(--lm-fs-xs); }
 .lm-t-sm { font-size: var(--lm-fs-sm); }
+.lm-t-section { font-size: var(--lm-fs-section); }
+.lm-t-label { font-size: var(--lm-fs-label); }
 .lm-t-menu { font-size: var(--lm-fs-menu); }
 .lm-t-base { font-size: var(--lm-fs-base); }
 .lm-t-h1 { font-size: var(--lm-fs-h1); }
 .lm-t-h2 { font-size: var(--lm-fs-h2); }
+.lm-t-dialog { font-size: var(--lm-fs-dialog); }
 .lm-t-detail { font-size: var(--lm-fs-detail); }
 .lm-t-stat { font-size: var(--lm-fs-stat); }
 .lm-t-brand { font-size: var(--lm-fs-brand); }
@@ -470,9 +475,15 @@
   border-color: var(--lm-line);
 }
 
-/* Design finalization F00: mono machine facts never apply tracking letter-spacing to CJK locales. */
+/* Design finalization F00: CJK labels never apply uppercase transform or mono tracking to CJK scripts. */
 html[lang^="zh"] .font-mono,
 html[lang^="ja"] .font-mono,
 html[lang^="ko"] .font-mono {
   letter-spacing: normal;
+  text-transform: none !important;
+}
+html[lang^="zh"] .uppercase,
+html[lang^="ja"] .uppercase,
+html[lang^="ko"] .uppercase {
+  text-transform: none !important;
 }

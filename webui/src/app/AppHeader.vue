@@ -428,7 +428,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           <Filter :size="14" :stroke-width="1.8" aria-hidden="true" />
           <span
             v-if="headerFilterCount > 0"
-            class="absolute -right-1.5 -top-1.5 grid min-w-[15px] place-items-center rounded-full border-2 border-surface bg-accent px-0.5 font-mono text-[8px] font-semibold leading-none text-accent-ink"
+            class="absolute -right-1.5 -top-1.5 grid min-w-[17px] place-items-center rounded-full border-2 border-surface bg-accent px-0.5 font-mono lm-t-micro font-semibold leading-none text-accent-ink"
             style="height: 15px;"
             data-testid="header-filter-count"
           >{{ headerFilterCount }}</span>
@@ -500,7 +500,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             <Bell :size="17" :stroke-width="1.6" aria-hidden="true" />
             <span
               v-if="taskStore.activeCount > 0"
-              class="absolute -right-1 -top-1 grid min-w-[14px] place-items-center rounded-full bg-accent px-0.5 font-mono text-[9px] font-semibold leading-[14px] text-accent-ink"
+              class="absolute -right-1 -top-1 grid min-w-[16px] place-items-center rounded-full bg-accent px-0.5 font-mono lm-t-micro font-semibold leading-[14px] text-accent-ink"
               data-testid="header-task-count"
             >{{ taskStore.activeCount }}</span>
           </button>

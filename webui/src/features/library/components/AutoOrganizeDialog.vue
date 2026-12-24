@@ -25,7 +25,7 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
 import { autoOrganizeLoras } from '@/api/lora'
-import { buildMoveViewRows, dirOf, filenameTokens, type MoveViewRow } from '../autoOrganizePreview'
+import { buildMoveViewRows, dirOf, fileNameOf, filenameTokens, normalizeSlashes, type MoveViewRow } from '../autoOrganizePreview'
 import { t } from '@/i18n'
 import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
@@ -42,6 +42,21 @@ interface RowItem {
   reason: string
   reasonLabel: string
   message: string
+  /** Resolved `.safetensors` filename when the failure row only carried a model title. */
+  file?: string
+  /** Full/relative path for tooltip when resolved unambiguously. */
+  filePath?: string
+  /** Ambiguous candidate paths when a label matched more than one input file. */
+  candidatePaths?: string[]
+}
+
+function filePathBasename(path: string): string {
+  return fileNameOf(path)
+}
+
+function fileStemOf(fileName: string): string {
+  const idx = fileName.lastIndexOf('.')
+  return idx > 0 ? fileName.slice(0, idx) : fileName
 }
 
 const REASON_FALLBACKS: Record<string, string> = {
@@ -117,6 +132,7 @@ const ui = useUiStore()
 const toast = useToastStore()
 
 const dialogRef = ref<HTMLElement | null>(null)
+const closeButtonRef = ref<HTMLButtonElement | null>(null)
 const cancelButtonRef = ref<HTMLButtonElement | null>(null)
 const searchQuery = ref('')
 const filterTab = ref<PreviewTab>('moves')
@@ -138,7 +154,7 @@ const globalExclusions = computed<string[]>(() => {
   return raw.map((item) => String(item || '').trim()).filter(Boolean)
 })
 
-const moves = computed(() => preview.value?.planned_moves ?? [])
+const moves = computed(() => preview.value?.planned_moves ?? applyResult.value?.planned_moves ?? [])
 const counts = computed(() => summaryCounts(applyResult.value || preview.value))
 const applyCount = computed(() => counts.value.moved)
 
@@ -151,11 +167,105 @@ const resultEntries = computed<ResultEntry[]>(() => {
   return Array.isArray(sample) ? (sample as ResultEntry[]) : []
 })
 
+/**
+ * Lookup index from model title / stem / filename to known `.safetensors` paths from
+ * input context (`filePaths`), planned moves, and skipped/result rows carrying `from`.
+ */
+const fileLookupMaps = computed(() => {
+  const exact = new Map<string, Set<string>>()
+  const lower = new Map<string, Set<string>>()
+  const add = (key: string, path: string) => {
+    const cleanKey = key.trim()
+    const cleanPath = normalizeSlashes(path).trim()
+    if (!cleanKey || !cleanPath) return
+    let set = exact.get(cleanKey)
+    if (!set) {
+      set = new Set()
+      exact.set(cleanKey, set)
+    }
+    set.add(cleanPath)
+    const lowKey = cleanKey.toLowerCase()
+    let lowSet = lower.get(lowKey)
+    if (!lowSet) {
+      lowSet = new Set()
+      lower.set(lowKey, lowSet)
+    }
+    lowSet.add(cleanPath)
+  }
+  const addPath = (path: string) => {
+    const base = filePathBasename(path)
+    if (!base) return
+    add(base, path)
+    add(fileStemOf(base), path)
+  }
+
+  for (const p of props.filePaths) addPath(p)
+  for (const m of moves.value) {
+    const from = typeof m?.from === 'string' ? m.from : ''
+    if (!from) continue
+    addPath(from)
+    if (typeof m?.model === 'string' && m.model) add(m.model, from)
+  }
+  for (const entry of resultEntries.value) {
+    const from = readStr(entry, 'from') || readStr(entry, 'file_path') || readStr(entry, 'path')
+    if (from) addPath(from)
+    const modelLabel = readStr(entry, 'model') || readStr(entry, 'model_name')
+    if (from && modelLabel) add(modelLabel, from)
+  }
+  return { exact, lower }
+})
+
+function resolveFailureFile(
+  entry: ResultEntry,
+  modelLabel: string,
+  from: string,
+): { file: string; filePath: string; candidatePaths: string[] } {
+  const empty = { file: '', filePath: '', candidatePaths: [] as string[] }
+  // 1. Row already carries a real path or explicit .safetensors filename.
+  if (from && (from.includes('/') || from.includes('\\') || /\.safetensors$/i.test(from))) {
+    return { file: filePathBasename(from), filePath: from, candidatePaths: [] }
+  }
+  const explicitName = readStr(entry, 'filename') || readStr(entry, 'file_name')
+  const { exact, lower } = fileLookupMaps.value
+
+  const uniqueLookup = (map: Map<string, Set<string>>, key: string): string[] => {
+    const set = map.get(key)
+    return set ? Array.from(set) : []
+  }
+
+  if (explicitName && /\.safetensors$/i.test(explicitName)) {
+    const matches = uniqueLookup(lower, explicitName.toLowerCase()).filter(
+      (p) => filePathBasename(p).toLowerCase() === explicitName.toLowerCase(),
+    )
+    if (matches.length === 1) return { file: filePathBasename(matches[0]), filePath: matches[0], candidatePaths: [] }
+    return { file: explicitName, filePath: matches[0] || explicitName, candidatePaths: matches.length > 1 ? matches : [] }
+  }
+
+  // 2. Match label (model title) against known paths; only resolve when unambiguous.
+  const labels = [modelLabel, readStr(entry, 'model'), readStr(entry, 'model_name'), explicitName].filter(Boolean)
+  for (const label of labels) {
+    const candidates = exact.has(label) ? uniqueLookup(exact, label) : uniqueLookup(lower, label.toLowerCase())
+    if (candidates.length === 1) {
+      return { file: filePathBasename(candidates[0]), filePath: candidates[0], candidatePaths: [] }
+    }
+    if (candidates.length > 1) {
+      return { file: '', filePath: '', candidatePaths: candidates }
+    }
+  }
+  return empty
+}
+
+function toEnrichedRow(entry: ResultEntry, idx: number): RowItem {
+  const row = toRow(entry, idx)
+  const resolved = resolveFailureFile(entry, row.model, row.from)
+  return { ...row, ...resolved }
+}
+
 const skippedRows = computed(() =>
-  resultEntries.value.filter(isSkippedResult).map((e, i) => toRow(e, i)),
+  resultEntries.value.filter(isSkippedResult).map((e, i) => toEnrichedRow(e, i)),
 )
 const issueRows = computed(() =>
-  resultEntries.value.filter((e) => !isSkippedResult(e)).map((e, i) => toRow(e, i)),
+  resultEntries.value.filter((e) => !isSkippedResult(e)).map((e, i) => toEnrichedRow(e, i)),
 )
 const applyFailureCountValue = computed(() => {
   if (!applyResult.value) return 0
@@ -215,11 +325,36 @@ const visibleMoveRows = computed<MoveViewRow[]>(() =>
   ),
 )
 const visibleSkipped = computed(() =>
-  skippedRows.value.filter((r) => matchesSearch([r.model, r.from, r.reasonLabel, r.message])),
+  skippedRows.value.filter((r) =>
+    matchesSearch([r.model, r.from, r.reasonLabel, r.message, r.file || '', r.filePath || '']),
+  ),
 )
 const visibleIssues = computed(() =>
-  issueRows.value.filter((r) => matchesSearch([r.model, r.from, r.to, r.reasonLabel, r.message])),
+  issueRows.value.filter((r) =>
+    matchesSearch([r.model, r.from, r.to, r.reasonLabel, r.message, r.file || '', r.filePath || '', ...(r.candidatePaths || [])]),
+  ),
 )
+
+/** Truncation notice for the active tab (Issues / Skipped / Moves), not only the failure banner. */
+const showActiveTabTruncatedNote = computed(() => {
+  const src = (applyResult.value || preview.value) as
+    | (AutoOrganizeResultDto & Record<string, unknown>)
+    | null
+  if (!src) return false
+  const resultsTruncated = Boolean(src.results_truncated)
+  if (filterTab.value === 'skipped') {
+    return (
+      resultsTruncated ||
+      Boolean(src.skipped_truncated) ||
+      skippedRows.value.length < counts.value.skipped ||
+      visibleSkipped.value.length > 300
+    )
+  }
+  if (filterTab.value === 'issues') {
+    return resultsTruncated || issueRows.value.length < counts.value.failures || visibleIssues.value.length > 300
+  }
+  return visibleMoveRows.value.length > 300
+})
 
 const emptyPlanText = computed<string>(() => {
   if (searchQuery.value.trim()) return tAo('emptySearch', {}, 'No results match your search.')
@@ -283,7 +418,7 @@ watch(
       returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
       if (!wasOpen) void nextTick(focusInitialTarget)
       if (props.initialResult) {
-        filterTab.value = 'issues'
+        filterTab.value = defaultResultTab(props.initialResult)
       } else {
         filterTab.value = 'moves'
         void runPreview()
@@ -310,11 +445,45 @@ function restoreFocus(): void {
   })
 }
 
+function defaultResultTab(dto: AutoOrganizeResultDto): PreviewTab {
+  const summary = summaryCounts(dto)
+  const failureCount = Math.max(summary.failures, issueRows.value.length)
+  if (failureCount > 0) return 'issues'
+  const skippedCount = Math.max(skippedRows.value.length, summary.skipped)
+  const moveCount = moves.value.length
+  // Clean run: open a tab that actually has content instead of an empty Issues list.
+  if (skippedCount > 0 || moveCount > 0) {
+    return skippedCount >= moveCount ? 'skipped' : 'moves'
+  }
+  return 'issues'
+}
+
 function focusInitialTarget(): void {
   if (!props.open) return
   const cancel = cancelButtonRef.value
   if (cancel && !cancel.disabled) cancel.focus()
+  else if (closeButtonRef.value && !closeButtonRef.value.disabled) closeButtonRef.value.focus()
   else dialogRef.value?.focus()
+}
+
+function trapTab(event: KeyboardEvent): void {
+  if (!props.open || event.key !== 'Tab' || !dialogRef.value) return
+  const focusables = Array.from(
+    dialogRef.value.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    ),
+  )
+  if (!focusables.length) return
+  const first = focusables[0]
+  const last = focusables[focusables.length - 1]
+  const active = document.activeElement as HTMLElement | null
+  if (event.shiftKey && (active === first || !dialogRef.value.contains(active))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (active === last || !dialogRef.value.contains(active))) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 
 function closeDialog(): void {
@@ -409,6 +578,7 @@ async function onCopyReport(): Promise<void> {
       style="background: var(--lm-overlay); backdrop-filter: blur(4px);"
       data-testid="auto-organize-overlay"
       @mousedown.self="closeDialog"
+      @keydown="trapTab"
     >
       <div
         ref="dialogRef"
@@ -430,6 +600,7 @@ async function onCopyReport(): Promise<void> {
             </p>
           </div>
           <button
+            ref="closeButtonRef"
             type="button"
             class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
             :disabled="running"
@@ -466,7 +637,7 @@ async function onCopyReport(): Promise<void> {
               <span>{{ tAo('issuesTab', { count: applyFailureCountValue }, `Issues (${applyFailureCountValue})`) }}</span>
             </div>
             <p v-if="firstIssueRow" class="mb-0 mt-1 text-ink-soft">
-              <span class="font-medium">{{ firstIssueRow.model }}:</span> {{ firstIssueRow.message || firstIssueRow.reasonLabel }}
+              <span class="font-medium" :title="firstIssueRow.filePath || undefined">{{ firstIssueRow.file || firstIssueRow.model }}:</span> {{ firstIssueRow.message || firstIssueRow.reasonLabel }}
             </p>
             <p v-if="applySummaryMessage" class="mb-0 mt-1 text-muted">{{ applySummaryMessage }}</p>
             <p v-if="applyResult.results_truncated" class="mb-0 mt-1 text-muted">
@@ -550,7 +721,7 @@ async function onCopyReport(): Promise<void> {
               <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1" role="tablist" :aria-label="tAo('detailsLabel', {}, 'Preview details')">
                   <button
-                    v-if="!applyResult"
+                    v-if="!applyResult || moves.length > 0"
                     type="button"
                     role="tab"
                     :aria-selected="filterTab === 'moves'"
@@ -674,10 +845,25 @@ async function onCopyReport(): Promise<void> {
                     <span class="break-words">{{ r.model }}</span>
                     <span class="rounded-full bg-amber/15 px-2 py-0.5 text-[11px] font-medium text-amber">{{ r.reasonLabel }}</span>
                   </div>
+                  <div
+                    v-if="r.file"
+                    class="break-words font-mono text-xs font-medium text-ink"
+                    :title="r.filePath || r.file"
+                    data-testid="auto-organize-issue-file"
+                  >{{ r.file }}</div>
                   <p v-if="r.message && r.reason !== 'already_organized'" class="m-0 break-words text-xs text-ink-soft">{{ r.message }}</p>
-                  <div v-if="r.from" class="break-words font-mono text-[11px] text-muted">{{ r.from }}</div>
+                  <div v-if="r.from && r.from !== r.filePath" class="break-words font-mono text-[11px] text-muted" :title="r.from">{{ r.from }}</div>
+                  <p
+                    v-if="r.candidatePaths?.length"
+                    class="m-0 break-words font-mono text-[11px] text-muted"
+                    data-testid="auto-organize-issue-candidates"
+                  >{{ r.candidatePaths.join(' · ') }}</p>
                 </li>
               </ul>
+
+              <p v-if="showActiveTabTruncatedNote" class="text-xs text-muted" data-testid="auto-organize-truncated-note">
+                {{ tAo('resultsTruncatedNote', {}, 'Result list is truncated; showing the first reported rows above.') }}
+              </p>
             </section>
           </template>
         </div>

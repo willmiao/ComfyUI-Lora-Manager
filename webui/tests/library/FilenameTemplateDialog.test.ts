@@ -282,7 +282,7 @@ describe('FilenameTemplateDialog', () => {
     expect(maybeQ('filename-template-truncated')).not.toBeNull()
   })
 
-  it('closes on Escape when idle, ignores Escape during apply and restores focus on close', async () => {
+  it('closes on Escape when idle, ignores Escape during apply and restores focus on close (Cancel stays enabled for cancel requests)', async () => {
     const trigger = document.createElement('button')
     trigger.textContent = 'trigger'
     document.body.appendChild(trigger)
@@ -303,7 +303,7 @@ describe('FilenameTemplateDialog', () => {
 
     q('filename-template-apply').click()
     await settle()
-    expect(q<HTMLButtonElement>('filename-template-cancel').disabled).toBe(true)
+    expect(q<HTMLButtonElement>('filename-template-cancel').disabled).toBe(false)
 
     const busyEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     window.dispatchEvent(busyEscape)

@@ -1,5 +1,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '@/i18n'
+import type { DownloadJobSpec } from '@/features/download/downloadUiState'
 
 export type TaskKind = 'scan' | 'metadata' | 'examples' | 'download' | 'bulk' | 'updates'
 export type TaskStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled'
@@ -18,6 +20,9 @@ export interface TaskEntry {
   canCancel?: boolean
   canPause?: boolean
   canRetry?: boolean
+  /** Serializable retry descriptor so retry still works from persisted History after reload. */
+  retryKind?: string
+  retryData?: unknown
   /** Optional action button label rendered on the Task Dock card (handler kept in memory). */
   actionLabel?: string
   createdAt: number
@@ -105,7 +110,10 @@ export const useTaskStore = defineStore('tasks', () => {
     const index = items.value.findIndex((task) => task.id === entry.id)
     if (index >= 0) items.value[index] = { ...entry }
     else items.value.push({ ...entry })
-    if (FINISHED_STATUSES.has(entry.status)) archiveHistory(entry)
+    if (FINISHED_STATUSES.has(entry.status)) {
+      archiveHistory(entry)
+      scheduleAutoRemove(entry.id, entry.status)
+    }
   }
 
   function patch(id: string, patchValue: Partial<TaskEntry>): void {
@@ -113,7 +121,21 @@ export const useTaskStore = defineStore('tasks', () => {
     if (index < 0) return
     const next = { ...items.value[index], ...patchValue, id }
     items.value[index] = next
-    if (FINISHED_STATUSES.has(next.status)) archiveHistory(next)
+    if (FINISHED_STATUSES.has(next.status)) {
+      archiveHistory(next)
+      scheduleAutoRemove(id, next.status)
+    }
+  }
+
+  function scheduleAutoRemove(id: string, status: TaskStatus): void {
+    const prev = timers.get(id)
+    if (prev !== undefined) clearTimeout(prev)
+    const delay = status === 'completed' ? 3500 : 8000
+    const timer = setTimeout(() => {
+      timers.delete(id)
+      remove(id)
+    }, delay)
+    timers.set(id, timer)
   }
 
   function remove(id: string, options?: { force?: boolean }): boolean {
@@ -208,7 +230,8 @@ export const useTaskStore = defineStore('tasks', () => {
     let cancelled = false
     registerCancelHandler(taskId, () => {
       cancelled = true
-      patch(taskId, { status: 'cancelled', canCancel: false })
+      // Keep status running until in-flight workers settle; only stop dequeuing new items.
+      patch(taskId, { canCancel: false, currentLabel: t('webui.download.cancelling', {}, 'Cancelling…') })
     })
 
     const concurrency = Math.min(12, Math.max(1, Math.floor(options.concurrency || 6) || 1))
@@ -252,16 +275,10 @@ export const useTaskStore = defineStore('tasks', () => {
       progress: 100,
       counters: { ok: succeeded, fail: failed },
       detail: `${processed} / ${total}`,
+      currentLabel: '',
     }
     if (failed > 0) finalPatch.errorText = `${failed} failed`
     patch(taskId, finalPatch)
-
-    const delay = status === 'completed' ? 3500 : 8000
-    const timer = setTimeout(() => {
-      timers.delete(taskId)
-      remove(taskId)
-    }, delay)
-    timers.set(taskId, timer)
 
     return summary
   }
@@ -283,14 +300,32 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   function hasRetryHandler(id: string): boolean {
-    return retryHandlers.has(id)
+    if (retryHandlers.has(id)) return true
+    const target = items.value.find((t) => t.id === id) || history.value.find((h) => h.id === id)
+    return Boolean(target?.retryKind && target.retryData && retryFallbacks.has(target.retryKind))
   }
 
   async function retryTask(id: string, entry?: TaskEntry): Promise<void> {
     const handler = retryHandlers.get(id)
     const target = entry || items.value.find((t) => t.id === id) || history.value.find((t) => t.id === id)
     if (handler && target) await handler(target)
+    else if (target?.retryKind && target.retryData) {
+      const fallback = retryFallbacks.get(target.retryKind)
+      if (fallback) await fallback(target)
+    }
   }
+
+  const retryFallbacks = new Map<string, (entry: TaskEntry) => Promise<void>>([
+    [
+      'download-batch',
+      async (entry) => {
+        const job = entry.retryData as DownloadJobSpec | undefined
+        if (!job || typeof job !== 'object' || !job.body) return
+        const mod = await import('@/features/download/useDownloadController')
+        await mod.runBatchDownloadJobs([job])
+      },
+    ],
+  ])
 
   const actionHandlers = new Map<string, () => void>()
 

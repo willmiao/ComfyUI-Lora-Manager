@@ -409,7 +409,7 @@ describe('AutoOrganizeDialog', () => {
     expect(maybeQ('auto-organize-preview-list')).not.toBeNull()
   })
 
-  it('initialResult with clean summary opens on Issues empty state and Escape closes', async () => {
+  it('initialResult with clean summary opens on Skipped tab instead of empty Issues and Escape closes', async () => {
     const cleanDto = {
       success: true, dry_run: false,
       summary: { total: 5, success: 3, skipped: 2, failures: 0 },
@@ -420,8 +420,8 @@ describe('AutoOrganizeDialog', () => {
     expect(maybeQ('auto-organize-tab-moves')).toBeNull()
     expect(maybeQ('auto-organize-apply-warning')).toBeNull()
     expect(q('auto-organize-result-summary').textContent).toContain('3 moved')
-    expect(q('auto-organize-preview-section').textContent).toContain('No issues to review.')
-    q('auto-organize-tab-skipped').click()
+    expect(q('auto-organize-tab-skipped').getAttribute('aria-selected')).toBe('true')
+    expect(q('auto-organize-tab-issues').getAttribute('aria-selected')).toBe('false')
     await settle()
     expect(q('auto-organize-empty-plan').textContent).not.toContain('No models will be skipped')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))

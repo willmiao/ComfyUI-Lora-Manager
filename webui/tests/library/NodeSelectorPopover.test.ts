@@ -105,8 +105,9 @@ describe('NodeSelectorPopover', () => {
     const excludes = qAll('node-selector-exclude')
     expect(excludes).toHaveLength(3)
     expect(excludes[0]!.dataset.class).toBe('LoraLoader')
-    expect(excludes[0]!.getAttribute('aria-label')).toBe('Never suggest this node type')
-    expect(excludes[0]!.getAttribute('title')).toBe('Never suggest this node type')
+    expect(excludes[0]!.dataset.nodeAction).toBe('true')
+    expect(excludes[0]!.getAttribute('aria-label')).toBe('Never suggest this node type (LoraLoader)')
+    expect(excludes[0]!.getAttribute('title')).toBe('Never suggest this node type (LoraLoader)')
 
     await wrapper.setProps({ mode: 'replace' })
     await settle()
@@ -139,7 +140,7 @@ describe('NodeSelectorPopover', () => {
     expect(q('node-selector').textContent).toContain('Choose node')
     expect(q('node-selector').textContent).toContain('3 compatible custom')
     expect(q('node-selector-send-all').textContent).toContain('Send 3 now')
-    expect(qAll('node-selector-exclude')[0]!.getAttribute('aria-label')).toBe('Exclude node type')
+    expect(qAll('node-selector-exclude')[0]!.getAttribute('aria-label')).toBe('Exclude node type (LoraLoader)')
   })
 
   it('emits select with single row key and closes on row click; Send to All emits all keys', async () => {
@@ -175,7 +176,7 @@ describe('NodeSelectorPopover', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
   })
 
-  it('roves focus with ArrowUp/ArrowDown over rows + Send to All and activates with Enter; Escape closes', async () => {
+  it('roves focus with ArrowUp/ArrowDown over rows + exclude buttons + Send to All and activates with Enter; Escape closes', async () => {
     const wrapper = mountPopover()
     await settle()
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('node-selector-item')
@@ -184,9 +185,16 @@ describe('NodeSelectorPopover', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
 
     key('ArrowDown')
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('node-selector-exclude')
+    expect(document.activeElement?.getAttribute('data-class')).toBe('LoraLoader')
+    key('ArrowDown')
     expect(document.activeElement?.getAttribute('data-key')).toBe('n2')
     key('ArrowDown')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('node-selector-exclude')
+    key('ArrowDown')
     expect(document.activeElement?.getAttribute('data-key')).toBe('n3')
+    key('ArrowDown')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('node-selector-exclude')
     key('ArrowDown')
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('node-selector-send-all')
     key('ArrowDown')

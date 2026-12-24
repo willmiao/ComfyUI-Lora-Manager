@@ -3678,6 +3678,17 @@
         "search": {
             "placeholder": "[TODO: Translate] Search LoRAs, tags, trigger words…"
         },
+        "rating": {
+            "currentLabel": "[TODO: Translate] Current: {value}",
+            "unrated": "[TODO: Translate] Unrated"
+        },
+        "filename": {
+            "cancelledNotice": "[TODO: Translate] Rename/move task cancelled — partial results are shown below",
+            "canceling": "[TODO: Translate] Canceling…"
+        },
+        "confirm": {
+            "excludeNonDestructiveHint": "[TODO: Translate] Files stay on disk. You can restore them anytime from Excluded models."
+        },
         "filters": {
             "done": "[TODO: Translate] Done",
             "noTags": "[TODO: Translate] No tags",
@@ -3814,6 +3825,8 @@
             "examplesMissing": "[TODO: Translate] Missing examples",
             "examplesForce": "[TODO: Translate] All examples (Force)",
             "hintInline": "[TODO: Translate] Click or drag to select · Shift-click for range",
+            "tagDialogSummary": "[TODO: Translate] {count} model(s) · {tags} tag(s)",
+            "movePartialDetail": "[TODO: Translate] {ok} moved, {fail} failed: {details}",
             "favorite": "[TODO: Translate] Favorite",
             "more": "[TODO: Translate] More",
             "hint": "[TODO: Translate] Click to select · Shift-click for range · drag to marquee",
@@ -4008,6 +4021,7 @@
             "paramSize": "[TODO: Translate] SIZE",
             "paramSteps": "[TODO: Translate] STEPS",
             "pathCopied": "[TODO: Translate] File path copied to clipboard.",
+            "mainGraph": "[TODO: Translate] Main graph",
             "previewBadge": "[TODO: Translate] PREVIEW",
             "previousExample": "[TODO: Translate] Previous example",
             "previousModel": "[TODO: Translate] Previous model",
@@ -4269,6 +4283,9 @@
             "statusCompleted": "[TODO: Translate] Completed",
             "statusFailed": "[TODO: Translate] Failed",
             "statusCancelled": "[TODO: Translate] Cancelled",
+            "okShort": "[TODO: Translate] OK",
+            "failShort": "[TODO: Translate] Fail",
+            "skipShort": "[TODO: Translate] Skip",
             "close": "[TODO: Translate] Close",
             "tabActive": "[TODO: Translate] Active",
             "tabHistory": "[TODO: Translate] History",
@@ -4453,7 +4470,8 @@
             "checkDone": "[TODO: Translate] {count} update(s) available"
         },
         "autoOrganize": {
-            "title": "[TODO: Translate] Auto-organize…"
+            "title": "[TODO: Translate] Auto-organize…",
+            "resultsExpired": "[TODO: Translate] Detailed results for this run are no longer in memory — run Auto-organize preview again for a fresh summary"
         },
         "folder": {
             "created": "[TODO: Translate] Folder created",
@@ -4610,7 +4628,9 @@
                 "applyingShort": "[TODO: Translate] Renaming…",
                 "renameAction": "[TODO: Translate] Rename {count} files",
                 "partialTitle": "[TODO: Translate] Partial rename: {count} file(s) failed. Review reasons and retry or close.",
-                "truncatedNote": "[TODO: Translate] Detailed per-file results are capped; counts above reflect all {count} files in scope."
+                "truncatedNote": "[TODO: Translate] Detailed per-file results are capped; counts above reflect all {count} files in scope.",
+                "applyNoRows": "[TODO: Translate] No per-file failures reported for this run — see summary counts above.",
+                "statRenamed": "[TODO: Translate] Renamed"
             },
             "deleteFolder": {
                 "removingShort": "[TODO: Translate] Removing…",

@@ -168,11 +168,11 @@ onBeforeUnmount(() => {
 
         <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('webui.fetchAll.statUpdated', {}, 'Updated') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('webui.fetchAll.statUpdated', {}, 'Updated') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-updated">{{ summary.succeeded }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('modals.metadataFetchSummary.statFailed', {}, 'Failed') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statFailed', {}, 'Failed') }}</div>
             <div
               class="mt-0.5 font-mono text-lg font-semibold tabular-nums"
               :class="summary.failedCount > 0 ? 'text-danger' : 'text-ink'"
@@ -180,15 +180,15 @@ onBeforeUnmount(() => {
             >{{ summary.failedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('modals.metadataFetchSummary.statSkipped', {}, 'Skipped') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statSkipped', {}, 'Skipped') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-skipped">{{ summary.skippedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('webui.fetchAll.statTotalScanned', {}, 'Total scanned') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('webui.fetchAll.statTotalScanned', {}, 'Total scanned') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-total">{{ summary.total || summary.processed }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="text-[11px] font-medium uppercase tracking-[0.06em] text-subtle">{{ t('modals.metadataFetchSummary.statDuration', {}, 'Duration') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statDuration', {}, 'Duration') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-duration">{{ Math.round(summary.elapsedSeconds) }}s</div>
           </div>
         </div>

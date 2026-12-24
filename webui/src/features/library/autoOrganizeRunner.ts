@@ -46,6 +46,27 @@ export function openAutoOrganizeSummaryModal(result: AutoOrganizeResultDto, file
   autoOrganizeSummaryModal.open = true
 }
 
+/**
+ * Open the Summary dialog for a finished Dock task. When the detailed DTO was
+ * evicted from the bounded in-memory cache (or lost on reload), surface a toast
+ * instead of silently no-oping so the permanent Summary button always responds.
+ */
+export function openResultForTask(taskId: string): boolean {
+  const dto = resultsByTaskId.get(taskId)
+  if (!dto) {
+    useToastStore().info(
+      t(
+        'webui.autoOrganize.resultsExpired',
+        {},
+        'Detailed results for this run are no longer in memory — run Auto-organize preview again for a fresh summary',
+      ),
+    )
+    return false
+  }
+  openAutoOrganizeSummaryModal(dto, pathsByTaskId.get(taskId) || [])
+  return true
+}
+
 function pruneStoredResults(): void {
   while (resultsByTaskId.size > MAX_STORED_RESULTS) {
     const oldest = resultsByTaskId.keys().next().value
@@ -152,8 +173,7 @@ export function runAutoOrganizeApply(
           ? t('webui.library.autoOrganize.reviewFailuresAction', {}, 'Review failures')
           : t('webui.library.autoOrganize.summaryAction', {}, 'Summary')
       taskStore.registerActionHandler(taskId, () => {
-        const dto = resultsByTaskId.get(taskId)
-        if (dto) openAutoOrganizeSummaryModal(dto, pathsByTaskId.get(taskId) || [])
+        openResultForTask(taskId)
       })
       taskStore.patch(taskId, {
         status,
