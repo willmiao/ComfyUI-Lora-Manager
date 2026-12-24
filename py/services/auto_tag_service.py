@@ -8,7 +8,7 @@ from filename, base_model, and CivitAI version name — no manual tagging requir
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Pattern, Set, Tuple
 
 # ── Tag category definitions ──────────────────────────────────────────
 # Each category maps a display label to a regex pattern.
@@ -50,6 +50,28 @@ AUTO_TAG_GROUPS = {
 
 # Default enabled categories
 DEFAULT_ENABLED_GROUPS = {"mode", "video"}
+
+# ── Precompiled regex patterns ──────────────────────────────────────────
+# HIGH/LOW use a case-insensitive character class + case-sensitive boundary,
+# so "HighNoise" (camelCase) matches but "highlight" doesn't.
+# Compiled once at import time so extract_auto_tags does no per-call re.compile.
+def _build_precompiled_patterns() -> List[Tuple[str, Pattern[str], bool]]:
+    compiled: List[Tuple[str, Pattern[str], bool]] = []
+    for label, pattern in AUTO_TAG_CATEGORIES.items():
+        if label in ("HIGH", "LOW"):
+            ci = "".join(f"[{c.lower()}{c.upper()}]" for c in label)
+            if label == "LOW":
+                regex = re.compile(r"(?<![Ff])" + ci + r"(?![a-z])")
+            else:
+                regex = re.compile(ci + r"(?![a-z])")
+            compiled.append((label, regex, True))
+        else:
+            compiled.append((label, re.compile(pattern, re.IGNORECASE), False))
+    return compiled
+
+
+_PRECOMPILED_PATTERNS = _build_precompiled_patterns()
+_LABEL_MAP = {label.lower(): label for label in AUTO_TAG_CATEGORIES}
 
 
 def _collect_sources(model_data: Dict[str, Any]) -> List[str]:
@@ -102,21 +124,10 @@ def extract_auto_tags(model_data: Dict[str, Any]) -> List[str]:
 
     # ── Layer 1: regex-based detection ────────────────────────────
     if sources:
-        for label, pattern in AUTO_TAG_CATEGORIES.items():
+        for label, regex, wan_only in _PRECOMPILED_PATTERNS:
             # HIGH/LOW are Wan-specific — skip for non-Wan to avoid noise
-            if label in ("HIGH", "LOW"):
-                if not is_wan:
-                    continue
-                # Use case-insensitive character class + case-sensitive boundary,
-                # so "HighNoise" (camelCase) matches but "highlight" doesn't.
-                # Boundary: not followed by lowercase letter (= word has ended).
-                ci = "".join(f"[{c.lower()}{c.upper()}]" for c in label)
-                if label == "LOW":
-                    regex = re.compile(r"(?<![Ff])" + ci + r"(?![a-z])")
-                else:
-                    regex = re.compile(ci + r"(?![a-z])")
-            else:
-                regex = re.compile(pattern, re.IGNORECASE)
+            if wan_only and not is_wan:
+                continue
             for source in sources:
                 if regex.search(source):
                     found.add(label)
@@ -130,9 +141,10 @@ def extract_auto_tags(model_data: Dict[str, Any]) -> List[str]:
     # "high"/"High"/"HIGH" all resolve to the canonical label.
     user_tags = model_data.get("tags")
     if user_tags:
-        label_map = {label.lower(): label for label in AUTO_TAG_CATEGORIES}
         for t in user_tags:
-            canonical = label_map.get(t.lower())
+            if not isinstance(t, str):
+                continue
+            canonical = _LABEL_MAP.get(t.lower())
             if canonical:
                 found.add(canonical)
 

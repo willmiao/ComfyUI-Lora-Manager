@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import (
     Any,
     Dict,
@@ -20,6 +20,7 @@ from ..utils.constants import MODEL_FILE_EXTENSIONS, NSFW_LEVELS
 from ..utils.trigger_words import iter_trigger_words
 from ..utils.utils import fuzzy_match as default_fuzzy_match
 from .wildcard_parser import SUPPORTED_ARTIFACT_EXTENSIONS
+from .auto_tag_service import extract_auto_tags
 import time
 import logging
 
@@ -107,6 +108,11 @@ class FilterCriteria:
     search_options: Optional[Dict[str, Any]] = None
     model_types: Optional[Sequence[str]] = None
     tag_logic: str = "any"  # "any" (OR) or "all" (AND)
+    # Optional precomputed auto_tags lookup supplied by ModelCache (excluded
+    # from equality so FilterCriteria comparisons stay value-only).
+    auto_tags_getter: Optional[Callable[[Dict[str, Any]], List[str]]] = field(
+        default=None, compare=False, repr=False
+    )
 
 
 class ModelCacheRepository:
@@ -165,6 +171,26 @@ class ModelFilterSet:
     ) -> List[Dict[str, Any]]:
         """Return items that satisfy the provided criteria."""
         overall_start = time.perf_counter()
+        options = criteria.search_options or {}
+        recursive = bool(options.get("recursive", True))
+        folder = criteria.folder
+        folder_inactive = folder is None or (recursive and not folder)
+
+        # Fast path: no filter branch can change membership or order.
+        # Return the input list as-is to avoid an O(N) pointer copy per request.
+        if (
+            not self._settings.get("show_only_sfw", False)
+            and not criteria.favorites_only
+            and not any(criteria.folder_exclude or ())
+            and folder_inactive
+            and not criteria.folder_include
+            and not criteria.base_models
+            and not criteria.tags
+            and not criteria.model_types
+            and not criteria.auto_tags
+        ):
+            return data if isinstance(data, list) else list(data)
+
         items = list(data)
         initial_count = len(items)
 
@@ -188,11 +214,8 @@ class ModelFilterSet:
             favorites_duration = time.perf_counter() - t0
 
         folder_duration = 0
-        folder = criteria.folder
         folder_include = criteria.folder_include or []
         folder_exclude = criteria.folder_exclude or []
-        options = criteria.search_options or {}
-        recursive = bool(options.get("recursive", True))
 
         # Apply folder exclude filters first
         if folder_exclude:
@@ -232,42 +255,45 @@ class ModelFilterSet:
         # Apply folder include filters
         if folder_include:
             t0 = time.perf_counter()
-            matched_items = []
+            # Normalize non-empty include folders once and match each item in a
+            # single pass, assigning it to its earliest matching include slot so
+            # output order matches the historical grouped-then-deduped order.
+            include_specs: List[Tuple[str, str]] = []
             for include_folder in folder_include:
                 if include_folder:
-                    if recursive:
-                        # Normalize folder for prefix matching (similar to exclude logic)
-                        if not include_folder.endswith("/"):
-                            folder_prefix = f"{include_folder}/"
-                        else:
-                            folder_prefix = include_folder
-                        folder_items = [
-                            item
-                            for item in items
-                            if item.get("folder") == include_folder
-                            or item.get("folder", "").startswith(folder_prefix)
-                        ]
+                    if recursive and not include_folder.endswith("/"):
+                        folder_prefix = f"{include_folder}/"
                     else:
-                        folder_items = [
-                            item
-                            for item in items
-                            if item.get("folder") == include_folder
-                        ]
-                    matched_items.extend(folder_items)
+                        folder_prefix = include_folder
+                    include_specs.append((include_folder, folder_prefix))
+
+            buckets: List[List[Dict[str, Any]]] = [[] for _ in include_specs]
+            if recursive:
+                for item in items:
+                    item_folder = item.get("folder", "")
+                    for idx, (inc_folder, inc_prefix) in enumerate(include_specs):
+                        if item_folder == inc_folder or item_folder.startswith(inc_prefix):
+                            buckets[idx].append(item)
+                            break
+            else:
+                for item in items:
+                    item_folder = item.get("folder")
+                    for idx, (inc_folder, _) in enumerate(include_specs):
+                        if item_folder == inc_folder:
+                            buckets[idx].append(item)
+                            break
+
             # Remove duplicates while preserving order
             seen = set()
-            items = []
-            for item in matched_items:
-                # Use sha256 or id as unique identifier if available, otherwise use tuple representation
-                item_id = item.get("sha256") or item.get("id")
-                if item_id is not None:
-                    identifier = item_id
-                else:
-                    # For items without explicit id, use a tuple of key values
-                    identifier = tuple(sorted((k, str(v)) for k, v in item.items()))
-                if identifier not in seen:
-                    seen.add(identifier)
-                    items.append(item)
+            deduped_items: List[Dict[str, Any]] = []
+            for bucket in buckets:
+                for item in bucket:
+                    file_path = item.get("file_path")
+                    identifier = file_path if file_path else ("__id__", id(item))
+                    if identifier not in seen:
+                        seen.add(identifier)
+                        deduped_items.append(item)
+            items = deduped_items
             folder_duration = time.perf_counter() - t0 + folder_duration
         # Apply folder include filters (legacy single folder)
         elif folder is not None:
@@ -395,16 +421,26 @@ class ModelFilterSet:
                 else:
                     include_at.add(tag)
 
+            auto_tags_getter = criteria.auto_tags_getter
+
+            def item_auto_tags(item: Dict[str, Any]) -> List[str]:
+                if auto_tags_getter is not None:
+                    return auto_tags_getter(item) or []
+                cached_tags = item.get("auto_tags")
+                if cached_tags is not None:
+                    return cached_tags
+                return extract_auto_tags(item)
+
             if include_at:
                 items = [
                     item for item in items
-                    if any(tag in include_at for tag in (item.get("auto_tags") or []))
+                    if not include_at.isdisjoint(item_auto_tags(item))
                 ]
 
             if exclude_at:
                 items = [
                     item for item in items
-                    if not any(tag in exclude_at for tag in (item.get("auto_tags") or []))
+                    if not exclude_at.isdisjoint(item_auto_tags(item))
                 ]
             auto_tags_duration = time.perf_counter() - t0
 

@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 import asyncio
 import re
 import random
-from typing import Any, Awaitable, Dict, List, Optional, Type, Union, TYPE_CHECKING, cast
+from typing import Any, Awaitable, Dict, List, NamedTuple, Optional, Type, Union, TYPE_CHECKING, cast
 import logging
 import os
 import time
@@ -22,8 +22,9 @@ from .model_query import (
     strip_model_file_extension,
 )
 from .settings_manager import get_settings_manager
+from .auto_tag_service import extract_auto_tags
 from .model_sources import source_group_key
-from .model_cache import sort_by_published_at, sort_by_tag_order
+from .model_cache import ModelCache, sort_by_published_at, sort_by_tag_order
 from ..utils.civitai_utils import (
     LICENSE_PERMISSION_BITS,
     build_civitai_model_page_url,
@@ -37,6 +38,16 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from .model_scanner import ReconcileScope
     from .model_update_service import ModelUpdateService
+
+
+class _UpdateFlagContext(NamedTuple):
+    """Bulk update-check results shared by pre-filtering and page annotation."""
+
+    resolved: Optional[Dict[int, bool]]
+    records: Optional[Dict[int, Any]]
+    same_base_mode: bool
+    hide_early_access: bool
+    hide_paid: bool
 
 
 class BaseModelService(ABC):
@@ -112,11 +123,8 @@ class BaseModelService(ABC):
             sorted_data = await self._fetch_with_usage_sort(sort_params)
         else:
             sorted_data = await self.cache_repository.fetch_sorted(sort_params)
-        # Pre-compute auto_tags for every item — needed for both filtering
-        # and display. Computation is cheap (string regex on 2-3 fields).
-        from .auto_tag_service import extract_auto_tags
-        for item in sorted_data:
-            item["auto_tags"] = extract_auto_tags(item)
+        # auto_tags are served from ModelCache's side table for filters; page
+        # items are filled below after pagination so no full-list regex pass runs.
         fetch_duration = time.perf_counter() - t0
         initial_count = len(sorted_data)
 
@@ -277,6 +285,7 @@ class BaseModelService(ABC):
             )
 
         t1 = time.perf_counter()
+        auto_tags_getter = await self._get_auto_tags_getter() if auto_tags else None
         if hash_filters:
             filtered_data = await self._apply_hash_filters(sorted_data, hash_filters)
         else:
@@ -292,6 +301,7 @@ class BaseModelService(ABC):
                 favorites_only=favorites_only,
                 search_options=search_options,
                 tag_logic=tag_logic,
+                auto_tags_getter=auto_tags_getter,
             )
 
             if search:
@@ -322,13 +332,44 @@ class BaseModelService(ABC):
         filter_duration = time.perf_counter() - t1
         post_filter_count = len(filtered_data)
 
-        annotated_for_filter: Optional[List[Dict[str, Any]]] = None
         t2 = time.perf_counter()
+        update_context: Optional[_UpdateFlagContext] = None
+        highest_cache: Dict[int, Dict[str, int]] = {}
         if update_available_only:
-            annotated_for_filter = await self._annotate_update_flags(filtered_data)
-            filtered_data = [
-                item for item in annotated_for_filter if item.get("update_available")
-            ]
+            if self.update_service is None:
+                filtered_data = []
+            else:
+                ordered_ids: List[int] = []
+                seen_ids = set()
+                item_model_ids: List[Optional[int]] = []
+                im_append = item_model_ids.append
+                dget = dict.get
+                for item in filtered_data:
+                    civitai = dget(item, "civitai")
+                    model_id = (
+                        dget(civitai, "modelId") if isinstance(civitai, dict) else None
+                    )
+                    if model_id is not None and type(model_id) is not int:
+                        try:
+                            model_id = int(model_id)
+                        except (TypeError, ValueError):
+                            model_id = None
+                    im_append(model_id)
+                    if model_id is not None and model_id not in seen_ids:
+                        seen_ids.add(model_id)
+                        ordered_ids.append(model_id)
+                if ordered_ids:
+                    update_context = await self._resolve_update_bulk_context(ordered_ids)
+                    # Filter original item references without dict(item) copies;
+                    # shallow copies are made only for the final page below.
+                    filtered_data = self._filter_update_available_items(
+                        filtered_data,
+                        item_model_ids,
+                        update_context,
+                        highest_cache,
+                    )
+                else:
+                    filtered_data = []
         update_filter_duration = time.perf_counter() - t2
         final_count = len(filtered_data)
 
@@ -337,13 +378,28 @@ class BaseModelService(ABC):
         pagination_duration = time.perf_counter() - t3
 
         t4 = time.perf_counter()
+        page_items = paginated["items"]
+        # Refresh auto_tags for only the page items (<= page_size) on shallow
+        # response copies so original ModelCache item dicts stay untouched.
         if update_available_only:
-            # Items already include update flags thanks to the pre-filter annotation.
-            paginated["items"] = list(paginated["items"])
+            # Attach flags from the pre-filter resolution to page copies only,
+            # never mutating ModelCache item dicts or re-querying update_service.
+            annotated_page: List[Dict[str, Any]] = []
+            for item in page_items:
+                copied = dict(item)
+                copied["auto_tags"] = extract_auto_tags(item)
+                copied["update_available"] = (
+                    self._compute_item_update_flag(item, update_context, highest_cache)
+                    if update_context is not None
+                    else False
+                )
+                annotated_page.append(copied)
+            paginated["items"] = annotated_page
         else:
-            paginated["items"] = await self._annotate_update_flags(
-                paginated["items"],
-            )
+            annotated_page = await self._annotate_update_flags(page_items)
+            for item in annotated_page:
+                item["auto_tags"] = extract_auto_tags(item)
+            paginated["items"] = annotated_page
         annotate_duration = time.perf_counter() - t4
 
         overall_duration = time.perf_counter() - overall_start
@@ -573,6 +629,7 @@ class BaseModelService(ABC):
         favorites_only: bool = False,
         search_options: dict[str, Any] | None = None,
         tag_logic: str = "any",
+        auto_tags_getter=None,
     ) -> List[Dict[str, Any]]:
         """Apply common filters that work across all model types"""
         normalized_options = self.search_strategy.normalize_options(search_options)
@@ -587,8 +644,19 @@ class BaseModelService(ABC):
             favorites_only=favorites_only,
             search_options=normalized_options,
             tag_logic=tag_logic,
+            auto_tags_getter=auto_tags_getter,
         )
         return self.filter_set.apply(data, criteria)
+
+    async def _get_auto_tags_getter(self):
+        """Return ModelCache's precomputed auto_tags lookup when available."""
+        try:
+            cache = await self.cache_repository.get_cache()
+        except Exception:
+            return None
+        if isinstance(cache, ModelCache):
+            return cache.get_auto_tags_for_item
+        return None
 
     async def _apply_search_filters(
         self,
@@ -738,21 +806,40 @@ class BaseModelService(ABC):
                 item["update_available"] = False
             return annotated
 
-        id_to_items: Dict[int, List[Dict[str, Any]]] = {}
+        seen_ids = set()
         ordered_ids: List[int] = []
         for item in annotated:
             model_id = self._extract_model_id(item)
             if model_id is None:
                 item["update_available"] = False
                 continue
-            if model_id not in id_to_items:
-                id_to_items[model_id] = []
+            if model_id not in seen_ids:
+                seen_ids.add(model_id)
                 ordered_ids.append(model_id)
-            id_to_items[model_id].append(item)
 
         if not ordered_ids:
             return annotated
 
+        context = await self._resolve_update_bulk_context(ordered_ids)
+        highest_cache: Dict[int, Dict[str, int]] = {}
+        for item in annotated:
+            item["update_available"] = self._compute_item_update_flag(
+                item, context, highest_cache
+            )
+
+        return annotated
+
+    async def _resolve_update_bulk_context(
+        self,
+        ordered_ids: List[int],
+    ) -> _UpdateFlagContext:
+        """Resolve bulk update flags/records for ``ordered_ids`` (shared helper).
+
+        Caller must ensure ``self.update_service is not None`` and ``ordered_ids``
+        is non-empty. Fallback behavior on bulk errors matches historical
+        ``_annotate_update_flags`` semantics (per-id ``has_update`` gather).
+        """
+        assert self.update_service is not None
         same_base_mode = self._resolve_version_grouping() == "same_base"
 
         # Check user setting for hiding early access updates
@@ -839,36 +926,81 @@ class BaseModelService(ABC):
                     continue
                 resolved[model_id] = bool(result)
 
-        for model_id, items_for_id in id_to_items.items():
-            default_flag = bool(resolved.get(model_id, False)) if resolved else False
-            record = records.get(model_id) if records else None
-            base_highest_versions = (
-                self._build_highest_local_versions_by_base(record)
-                if same_base_mode and record
-                else {}
-            )
-            for item in items_for_id:
-                if same_base_mode and record is not None:
-                    base_model = self._extract_base_model(item)
-                    normalized_base = self._normalize_base_model_name(base_model)
-                    threshold_version = (
-                        base_highest_versions.get(normalized_base)
-                        if normalized_base
-                        else None
-                    )
-                    if threshold_version is None:
-                        threshold_version = self._extract_version_id(item)
-                    flag = record.has_update_for_base(
-                        threshold_version,
-                        base_model,
-                        hide_early_access=hide_early_access,
-                        hide_paid=hide_paid,
-                    )
-                else:
-                    flag = default_flag
-                item["update_available"] = flag
+        return _UpdateFlagContext(
+            resolved=resolved,
+            records=records,
+            same_base_mode=same_base_mode,
+            hide_early_access=hide_early_access,
+            hide_paid=hide_paid,
+        )
 
-        return annotated
+    def _compute_item_update_flag(
+        self,
+        item: Dict[str, Any],
+        context: _UpdateFlagContext,
+        highest_cache: Optional[Dict[int, Dict[str, int]]] = None,
+    ) -> bool:
+        """Compute ``update_available`` for a single item from a bulk context."""
+        model_id = self._extract_model_id(item)
+        if model_id is None:
+            return False
+
+        default_flag = (
+            bool(context.resolved.get(model_id, False)) if context.resolved else False
+        )
+        record = context.records.get(model_id) if context.records else None
+        if context.same_base_mode and record is not None:
+            if highest_cache is not None and model_id in highest_cache:
+                base_highest_versions = highest_cache[model_id]
+            else:
+                base_highest_versions = self._build_highest_local_versions_by_base(record)
+                if highest_cache is not None:
+                    highest_cache[model_id] = base_highest_versions
+            base_model = self._extract_base_model(item)
+            normalized_base = self._normalize_base_model_name(base_model)
+            threshold_version = (
+                base_highest_versions.get(normalized_base) if normalized_base else None
+            )
+            if threshold_version is None:
+                threshold_version = self._extract_version_id(item)
+            return bool(
+                record.has_update_for_base(
+                    threshold_version,
+                    base_model,
+                    hide_early_access=context.hide_early_access,
+                    hide_paid=context.hide_paid,
+                )
+            )
+        return default_flag
+
+    def _filter_update_available_items(
+        self,
+        items: List[Dict[str, Any]],
+        item_model_ids: List[Optional[int]],
+        context: _UpdateFlagContext,
+        highest_cache: Dict[int, Dict[str, int]],
+    ) -> List[Dict[str, Any]]:
+        """Filter original item refs by update flag with minimal per-item overhead."""
+        resolved_bool = (
+            {mid: bool(value) for mid, value in context.resolved.items()}
+            if context.resolved
+            else {}
+        )
+        resolved_get = resolved_bool.get
+        records = context.records
+        same_base = context.same_base_mode and bool(records)
+        result: List[Dict[str, Any]] = []
+        append = result.append
+        compute_flag = self._compute_item_update_flag
+        for item, mid in zip(items, item_model_ids):
+            if mid is None:
+                continue
+            if same_base and mid in records:
+                if compute_flag(item, context, highest_cache):
+                    append(item)
+            elif resolved_get(mid, False):
+                append(item)
+        return result
 
     @staticmethod
     def _extract_source_group_key(item: Dict[str, Any]) -> Optional[str]:
@@ -1645,15 +1777,9 @@ class BaseModelService(ABC):
         Shared by the autocomplete search and the LoRA folder index so the
         ComfyUI side filters exactly like the manager page does.
         """
-        # Auto-tags are not stored in the scanner cache — they are computed
-        # on the fly. Pre-compute them only when an auto-tag filter is
-        # active to avoid mutating cache entries unnecessarily.
-        if auto_tags:
-            from .auto_tag_service import extract_auto_tags
-
-            for item in data:
-                if not item.get("auto_tags"):
-                    item["auto_tags"] = extract_auto_tags(item)
+        # Auto-tags live in ModelCache's side table (or are computed on demand
+        # by ModelFilterSet) so cache item dicts are never mutated in place.
+        auto_tags_getter = await self._get_auto_tags_getter() if auto_tags else None
 
         criteria = FilterCriteria(
             folder=folder,
@@ -1665,6 +1791,7 @@ class BaseModelService(ABC):
             auto_tags=auto_tags,
             search_options={"recursive": recursive},
             tag_logic=tag_logic,
+            auto_tags_getter=auto_tags_getter,
         )
         filtered = self.filter_set.apply(data, criteria)
         if credit_required is not None:

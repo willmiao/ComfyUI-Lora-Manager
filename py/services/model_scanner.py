@@ -5363,6 +5363,12 @@ class ModelScanner:
             if old_size != int(desired_entry.get("size", 0) or 0):
                 need_resort = True
 
+        # Non-MRU sort slots in the LRU could be ordered by changed fields even
+        # when the MRU sort key itself is unaffected. Keep MRU only when the
+        # tracked MRU sort fields are provably unchanged and being handled here.
+        keep_mru_sort = (not need_resort) and sort_key in ("name", "date", "size")
+        cache.invalidate_non_mru_sorts(keep_mru=keep_mru_sort)
+
         if need_resort:
             await cache.resort()
 
