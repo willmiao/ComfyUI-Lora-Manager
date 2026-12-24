@@ -111,7 +111,7 @@ const currentLevel = computed(() =>
 
 const currentRatingLabel = computed(() => {
   const match = ratingOptions.value.find((option) => option.level === currentLevel.value)
-  return match ? match.label : t('webui.detail.ratingUnrated', {}, 'Unrated')
+  return match ? match.label : t('webui.rating.unrated', {}, 'Unrated')
 })
 
 const previewDisabled = computed(() => props.isPreviewSource || !props.example)
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
           >
             <Send :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
-              {{ t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow') }}
+              {{ t('modals.model.showcase.sendImage', {}, 'Send image to workflow') }}
             </span>
           </button>
 

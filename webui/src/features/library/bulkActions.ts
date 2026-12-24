@@ -59,7 +59,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   const items: ContextMenuActionItem[] = [
     // 0. Metadata
     item('bulk-refresh', 'webui.menu.refreshMetadata', 'Refresh metadata', 0, RefreshCw),
-    item('bulk-check-updates', 'webui.bulk.checkUpdates', 'Check updates for selected', 0, FileCheck),
+    item('bulk-check-updates', 'loras.bulkOperations.checkUpdates', 'Check updates for selected', 0, FileCheck),
   ]
 
   const skipCount = state.skipCount ?? 0
@@ -116,7 +116,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       disabled: disabled || Boolean(state.favoriteBusy),
       testid: 'bulk-menu-bulk-favorite',
     }),
-    item('bulk-rating', 'webui.bulk.setRating', 'Set content rating…', 2, Shield),
+    item('bulk-rating', 'loras.contextMenu.setContentRating', 'Set content rating…', 2, Shield),
   )
 
   // 3. Download
@@ -139,12 +139,12 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       hint: state.count > 0 ? String(state.count) : undefined,
     }),
     item('bulk-auto-organize', 'webui.bulk.autoOrganize', 'Auto-organize…', 4, FolderTree),
-    item('bulk-move', 'webui.bulk.moveToFolderMenu', 'Move to folder…', 4, Folder),
+    item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 4, Folder),
   )
 
   // 5. Selection housekeeping
   if (state.count > 0) {
-    items.push(item('bulk-clear-selection', 'webui.bulk.clearSelection', 'Clear selection', 5, X))
+    items.push(item('bulk-clear-selection', 'loras.bulkOperations.clear', 'Clear selection', 5, X))
   }
 
   // 6. Destructive

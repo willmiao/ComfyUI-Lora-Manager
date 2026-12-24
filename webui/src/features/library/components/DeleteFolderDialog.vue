@@ -156,7 +156,7 @@ const confirmLabel = computed(() => {
       ? t('webui.folderOps.deleteFolder.removingShort', {}, 'Removing…')
       : t('sidebar.deleteFolderModal.removeFromList', {}, 'Remove from list')
   }
-  if (busy.value) return t('webui.folderOps.deleteFolder.deletingShort', {}, 'Deleting…')
+  if (busy.value) return t('sidebar.deleteFolderModal.deleting', {}, 'Deleting…')
   if (viewState.value === 'multi' && selectedRootRows.value.length > 1) {
     return t(
       'sidebar.deleteFolderModal.confirmMulti',
@@ -164,7 +164,7 @@ const confirmLabel = computed(() => {
       `Delete ${selectedRootRows.value.length} folders`,
     )
   }
-  return t('webui.folderOps.deleteFolder.confirmLabel', {}, 'Delete folder')
+  return t('sidebar.deleteFolderModal.confirm', {}, 'Delete folder')
 })
 
 function restoreFocus(): void {
@@ -519,7 +519,7 @@ async function runConfirm(): Promise<void> {
             <div class="flex items-center gap-2">
               <Trash2 :size="16" class="flex-none text-danger" aria-hidden="true" />
               <h2 :id="titleId" class="lm-t-h2 font-semibold text-ink">
-                {{ viewState === 'symlink' ? t('sidebar.deleteFolderModal.symlinkTitle', {}, 'Folder is a symbolic link') : t('webui.folderOps.deleteFolder.title', {}, 'Delete folder') }}
+                {{ viewState === 'symlink' ? t('sidebar.deleteFolderModal.symlinkTitle', {}, 'Folder is a symbolic link') : t('sidebar.deleteFolder', {}, 'Delete folder') }}
               </h2>
             </div>
             <p :id="descId" class="text-xs text-muted">

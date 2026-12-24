@@ -34,7 +34,7 @@ const retryLabel = computed(() => {
 
 function statusLabel(r: BatchDownloadResultItem): string {
   if (r.skipped) return t('recipes.batchImport.skipped', {}, 'Skipped')
-  if (r.cancelled) return t('webui.download.summary.statusCancelled', {}, 'Cancelled')
+  if (r.cancelled) return t('webui.tasks.statusCancelled', {}, 'Cancelled')
   if (r.ok) return t('webui.download.summary.statusDone', {}, 'Done')
   return t('modals.downloadBatchSummary.statFailed', {}, 'Failed')
 }

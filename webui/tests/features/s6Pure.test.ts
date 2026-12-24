@@ -112,6 +112,6 @@ describe('S6 update check helpers', () => {
     })
     expect(translated.map((b) => b.label)).toEqual(['T:Ignored', 'T:EA · 3d', 'T:On-site only'])
     expect(calls).toContain('modals.model.versions.badges.ignored')
-    expect(calls).toContain('webui.detail.versions.badges.onsiteOnly')
+    expect(calls).toContain('modals.model.versions.badges.onSiteOnly')
   })
 })

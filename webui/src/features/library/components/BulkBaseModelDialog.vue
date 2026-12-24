@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
             @click="onSubmit"
           >
             <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
-            {{ busy ? t('webui.library.baseModelSaving', {}, 'Working…') : t('common.actions.save', {}, 'Save') }}
+            {{ busy ? t('webui.library.confirmWorking', {}, 'Working…') : t('common.actions.save', {}, 'Save') }}
           </button>
         </div>
       </div>

@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-skipped">{{ summary.skippedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="lm-t-label font-medium text-subtle">{{ t('webui.fetchAll.statTotalScanned', {}, 'Total scanned') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statTotal', {}, 'Total scanned') }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-total">{{ summary.total || summary.processed }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
             @click="onCopyReport"
           >
             <Copy :size="13" :stroke-width="1.8" aria-hidden="true" />
-            {{ t('webui.fetchAll.copyReport', {}, 'Copy report') }}
+            {{ t('modals.metadataFetchSummary.copyReport', {}, 'Copy report') }}
           </button>
           <button
             v-if="hasFailures"

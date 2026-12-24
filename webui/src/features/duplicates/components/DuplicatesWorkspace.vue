@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
     <div class="rounded-xl border border-line-strong bg-surface p-4" data-testid="dup-summary-bar">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0 space-y-1">
-          <h2 class="text-sm font-semibold text-ink">{{ t('webui.duplicates.title', {}, 'Find duplicates') }}</h2>
+          <h2 class="text-sm font-semibold text-ink">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</h2>
           <p data-testid="dup-summary-text" class="text-xs text-ink-soft">
             {{ t('webui.duplicates.summaryLine', { groups: summary.visibleGroups, copies: summary.extraCopiesCount, bytes: formatReclaimBytes(summary.potentialBytes) }, '{groups} groups · {copies} extra copies · {bytes} reclaimable') }}
           </p>

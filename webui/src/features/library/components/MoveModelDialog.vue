@@ -102,7 +102,7 @@ const flatFolders = computed<FlatFolder[]>(() => {
 const titleText = computed(() =>
   props.count > 1
     ? t('webui.library.moveTitleMany', { count: props.count }, `Move ${props.count} LoRAs to folder`)
-    : t('webui.library.moveTitleOne', {}, 'Move to folder'),
+    : t('loras.contextMenu.moveToFolder', {}, 'Move to folder'),
 )
 
 watch(
@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
         <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5">
           <div>
             <p class="lm-t-xs font-medium text-ink-strong">
-              {{ t('webui.library.moveUseDefault', {}, 'Use default path') }}
+              {{ t('modals.download.useDefaultPath', {}, 'Use default path') }}
             </p>
             <p class="lm-t-xs text-muted">
               {{ t('webui.library.moveUseDefaultPathHint', {}, 'Move into the folder template under the selected root') }}

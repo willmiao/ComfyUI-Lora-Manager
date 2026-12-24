@@ -133,7 +133,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
                   data-testid="task-retry"
                   @click="void store.retryTask(task.id, task)"
                 >
-                  {{ t('webui.tasks.retry', {}, 'Retry') }}
+                  {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
                 </button>
                 <button
                   v-if="task.actionLabel && store.hasActionHandler(task.id)"
@@ -151,7 +151,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
                   data-testid="task-cancel"
                   @click="store.cancelTask(task.id)"
                 >
-                  {{ t('webui.tasks.cancel', {}, 'Cancel') }}
+                  {{ t('common.actions.cancel', {}, 'Cancel') }}
                 </button>
                 <button
                   v-if="task.status === 'completed' || task.status === 'error' || task.status === 'cancelled'"
@@ -182,7 +182,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
               </div>
             </div>
             <div v-else class="mt-1.5 text-xs font-medium" :class="task.status === 'error' ? 'text-danger' : task.status === 'completed' ? 'text-success' : 'text-muted'" data-testid="task-finished-status">
-              {{ task.status === 'completed' ? t('webui.tasks.statusCompleted', {}, 'Completed') : task.status === 'error' ? t('webui.tasks.statusFailed', {}, 'Failed') : t('webui.tasks.statusCancelled', {}, 'Cancelled') }}
+              {{ task.status === 'completed' ? t('settings.metadataArchive.completed', {}, 'Completed') : task.status === 'error' ? t('modals.downloadBatchSummary.statFailed', {}, 'Failed') : t('webui.tasks.statusCancelled', {}, 'Cancelled') }}
             </div>
 
             <p v-if="task.currentLabel" class="mt-1 truncate lm-t-meta text-muted" :title="task.currentLabel">

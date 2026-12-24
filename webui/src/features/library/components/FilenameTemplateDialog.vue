@@ -571,7 +571,7 @@ function openSettings(): void {
                   {{ summaryCounts.skipped }}
                 </div>
                 <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ t('webui.folderOps.filenameTemplate.statSkipped', {}, 'Skipped') }}
+                  {{ t('modals.metadataFetchSummary.statSkipped', {}, 'Skipped') }}
                 </div>
               </div>
               <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
@@ -591,7 +591,7 @@ function openSettings(): void {
                   {{ summaryCounts.total }}
                 </div>
                 <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ t('webui.folderOps.filenameTemplate.statTotal', {}, 'Total') }}
+                  {{ t('modals.downloadBatchSummary.statTotal', {}, 'Total') }}
                 </div>
               </div>
             </div>
@@ -662,7 +662,7 @@ function openSettings(): void {
 
           <div v-if="runningMode === 'apply'" class="space-y-1.5">
             <p class="text-xs text-muted" data-testid="filename-template-progress-label">
-              {{ cancelRequested ? t('webui.filename.canceling', {}, 'Canceling…') : t('webui.folderOps.filenameTemplate.applying', {}, 'Renaming files on disk…') }}
+              {{ cancelRequested ? t('common.status.cancelling', {}, 'Canceling…') : t('webui.folderOps.filenameTemplate.applying', {}, 'Renaming files on disk…') }}
             </p>
             <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">
               <div
@@ -686,7 +686,7 @@ function openSettings(): void {
               data-testid="filename-template-cancel"
               @click="requestCancelOrClose"
             >
-              {{ running && cancelRequested ? t('webui.filename.canceling', {}, 'Canceling…') : t('common.actions.cancel', {}, 'Cancel') }}
+              {{ running && cancelRequested ? t('common.status.cancelling', {}, 'Canceling…') : t('common.actions.cancel', {}, 'Cancel') }}
             </button>
 
             <button
@@ -697,7 +697,7 @@ function openSettings(): void {
               @click="runPreview"
             >
               <LoaderCircle v-if="runningMode === 'preview'" :size="13" class="animate-spin" aria-hidden="true" />
-              {{ t('webui.folderOps.autoOrganize.refreshPreview', {}, 'Refresh preview') }}
+              {{ t('modals.autoOrganizePreview.refresh', {}, 'Refresh preview') }}
             </button>
 
             <button
@@ -711,7 +711,7 @@ function openSettings(): void {
               {{
                 runningMode === 'apply'
                   ? t('webui.folderOps.filenameTemplate.applyingShort', {}, 'Renaming…')
-                  : t('webui.folderOps.filenameTemplate.renameAction', { count: renameCount }, 'Rename {count} files')
+                  : t('modals.filenameTemplateConfirm.renameCountButton', { count: renameCount }, 'Rename {count} files')
               }}
             </button>
           </div>

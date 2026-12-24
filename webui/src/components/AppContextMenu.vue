@@ -102,7 +102,7 @@ function rightHint(item: ContextMenuActionItem): string {
     if (item.disabledReason.length <= 20) return item.disabledReason
     return /standalone/i.test(item.disabledReason)
       ? t('webui.menu.standaloneShort', {}, 'Standalone')
-      : t('webui.menu.unavailableShort', {}, 'Unavailable')
+      : t('settings.about.unavailable', {}, 'Unavailable')
   }
   return item.hint || ''
 }

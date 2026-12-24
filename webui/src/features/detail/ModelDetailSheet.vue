@@ -884,7 +884,7 @@ function exampleAltFor(example: ModelDetailExample): string {
 function ratingLabel(level: number | null | undefined): string {
   const normalized = normalizedExampleRating(level)
   const option = EXAMPLE_RATING_OPTIONS.find((entry) => entry.level === normalized)
-  return option ? t(option.labelKey, {}, option.fallback) : t('webui.detail.ratingUnrated', {}, 'Unrated')
+  return option ? t(option.labelKey, {}, option.fallback) : t('webui.rating.unrated', {}, 'Unrated')
 }
 
 const examplesCountLabel = computed(() => {
@@ -1853,7 +1853,7 @@ const baseMenuRows = computed<BaseMenuRow[]>(() => {
   const rows: BaseMenuRow[] = []
   let index = 0
   if (choices.suggested.length) {
-    rows.push({ key: 'header-suggested', header: t('webui.detail.suggestedBaseModels', {}, 'Suggested') })
+    rows.push({ key: 'header-suggested', header: t('modals.model.metadata.baseModelSuggested', {}, 'Suggested') })
     for (const value of choices.suggested) {
       rows.push({ key: `s-${value}`, value, index: index++, custom: false })
     }
@@ -3724,8 +3724,8 @@ onBeforeUnmount(() => {
                     v-if="stageImageSendable"
                     type="button"
                     class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
-                    :aria-label="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
-                    :title="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
+                    :aria-label="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
+                    :title="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
                     :disabled="imageSendBusy"
                     data-testid="detail-stage-send-image"
                     @click.stop="onLightboxSendImage(selectedKey)"
@@ -3966,7 +3966,7 @@ onBeforeUnmount(() => {
                       <Star v-else :size="11" :stroke-width="1.9" aria-hidden="true" />
                       <span>{{
                         previewBusy
-                          ? t('webui.detail.settingPreview', {}, 'Setting…')
+                          ? t('webui.quantization.setting', {}, 'Setting…')
                           : activeExampleIsPreviewSource
                             ? t('webui.detail.currentPreview', {}, 'Current preview')
                             : t('webui.detail.setAsPreview', {}, 'Set as preview')
@@ -4227,7 +4227,7 @@ onBeforeUnmount(() => {
             <div v-if="detail" class="mt-2.5 min-w-0">
               <div v-if="activeInlineField !== 'model'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
                 <DialogTitle as="h1" class="min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
-                <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.editModelName', {}, 'Edit model name')" :title="t('webui.detail.editModelName', {}, 'Edit model name')" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
+                <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('modals.model.actions.editModelName', {}, 'Edit model name')" :title="t('modals.model.actions.editModelName', {}, 'Edit model name')" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
                   <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
@@ -4365,13 +4365,13 @@ onBeforeUnmount(() => {
               <!-- Identity: version + creator meta on one line, tags without Base duplication, clean actions. -->
               <div class="mt-1.5 min-w-0" data-testid="detail-version-area">
                 <div v-if="activeInlineField !== 'version'" class="lm-lowfreq-row flex min-h-[28px] min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="detail-version-row">
-                  <span class="text-xs text-subtle">{{ t('webui.detail.versionLabel', {}, 'Version') }}</span>
+                  <span class="text-xs text-subtle">{{ t('modals.model.metadata.version', {}, 'Version') }}</span>
                   <span class="min-w-0 max-w-[260px] truncate text-[13px] font-medium text-ink" :title="detail.versionName || undefined" data-testid="detail-version-name">{{ detail.versionName || '—' }}</span>
                   <button
                     type="button"
                     class="lm-field-edit-btn lm-lowfreq-edit-btn"
-                    :aria-label="t('webui.detail.editVersionName', {}, 'Edit version name')"
-                    :title="t('webui.detail.editVersionName', {}, 'Edit version name')"
+                    :aria-label="t('modals.model.actions.editVersionName', {}, 'Edit version name')"
+                    :title="t('modals.model.actions.editVersionName', {}, 'Edit version name')"
                     data-testid="detail-edit-version-name"
                     @click="startInlineEdit('version', $event.currentTarget)"
                   >
@@ -4407,7 +4407,7 @@ onBeforeUnmount(() => {
                           class="ml-1 inline-flex h-4 items-center rounded border border-line px-1 font-mono text-[9px] text-subtle"
                           :title="creatorManualHint"
                           data-testid="detail-creator-manual"
-                        >{{ t('modals.model.metadata.creatorManual', {}, t('webui.detail.creatorManual', {}, 'Manual')) }}</span>
+                        >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}, 'Manual')) }}</span>
                         <button
                           v-if="supportsCreatorEditing"
                           type="button"
@@ -4532,8 +4532,8 @@ onBeforeUnmount(() => {
                       v-model="tagInputDraft"
                       type="text"
                       class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-[12.5px] text-ink focus:border-accent focus:outline-none"
-                      :placeholder="t('webui.detail.metaModal.addTagPlaceholder', {}, 'Add tag…')"
-                      :aria-label="t('webui.detail.tagsLabel', {}, 'Tags')"
+                      :placeholder="t('webui.library.bulkTagsPlaceholder', {}, 'Add tag…')"
+                      :aria-label="t('header.filter.modelTags', {}, 'Tags')"
                       data-inline-input="true"
                       data-testid="detail-tag-input"
                       @keydown="onTagDraftKeydown"
@@ -4735,7 +4735,7 @@ onBeforeUnmount(() => {
                       <Check v-if="copiedKey === 'location'" :size="13" :stroke-width="2.2" aria-hidden="true" />
                       <Copy v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
-                    <button type="button" class="lm-field-edit-btn" :disabled="locationBusy" :aria-label="t('webui.detail.openLocation', {}, 'Open folder location')" :title="t('webui.detail.openLocation', {}, 'Open folder location')" data-testid="detail-open-location" @click="onOpenLocation">
+                    <button type="button" class="lm-field-edit-btn" :disabled="locationBusy" :aria-label="t('modals.model.actions.openFileLocation', {}, 'Open folder location')" :title="t('modals.model.actions.openFileLocation', {}, 'Open folder location')" data-testid="detail-open-location" @click="onOpenLocation">
                       <FolderOpen :size="13" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
@@ -4885,8 +4885,8 @@ onBeforeUnmount(() => {
                         v-if="activeInlineField !== 'triggers'"
                         type="button"
                         class="lm-field-edit-btn lm-edit-btn-quiet"
-                        :aria-label="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')"
-                        :title="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')"
+                        :aria-label="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')"
+                        :title="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')"
                         data-testid="detail-edit-triggers"
                         @click="startInlineEdit('triggers', $event.currentTarget)"
                       >
@@ -5026,7 +5026,7 @@ onBeforeUnmount(() => {
                   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <button v-for="word in detail.triggerWords" :key="word" type="button" class="lm-trig-chip" style="height:24px" :title="word" data-testid="detail-trigger-word" @click="onCopyTriggerWord(word)"><span class="truncate">{{ word }}</span></button>
                   </div>
-                  <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')" :title="t('webui.detail.editTriggerWords', {}, 'Edit trigger words')" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
+                  <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')" :title="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
                     <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
@@ -5084,7 +5084,7 @@ onBeforeUnmount(() => {
                   </summary>
                   <div v-if="activeInlineField !== 'modelDescription'" class="mt-2 flex items-start justify-between gap-2">
                     <div class="lm-detail-description min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
-                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('webui.detail.modelDescriptionEdit', {}, 'Edit model description')" :title="t('webui.detail.modelDescriptionEdit', {}, 'Edit model description')" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('modals.model.description.editTitle', {}, 'Edit model description')" :title="t('modals.model.description.editTitle', {}, 'Edit model description')" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
@@ -5240,7 +5240,7 @@ onBeforeUnmount(() => {
                     class="inline-flex h-7 shrink-0 items-center rounded-lg border border-line-strong bg-surface px-2.5 font-sans text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                     data-testid="detail-empty-settings"
                     @click="onImportOpenSettings"
-                  >{{ t('webui.detail.openSettings', {}, 'Open settings') }}</button>
+                  >{{ t('uiHelpers.exampleImages.openSettings', {}, 'Open settings') }}</button>
                 </div>
 
                 <!-- Empty gallery -->
@@ -5565,7 +5565,7 @@ onBeforeUnmount(() => {
     :x="imageSendSelector.x"
     :y="imageSendSelector.y"
     mode="replace"
-    :action-label="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
+    :action-label="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
     :elevated="true"
     :nodes="imageSelectorNodes"
     :can-send-all="imageSelectorNodes.length > 1"

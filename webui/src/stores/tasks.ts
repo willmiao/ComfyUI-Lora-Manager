@@ -231,7 +231,7 @@ export const useTaskStore = defineStore('tasks', () => {
     registerCancelHandler(taskId, () => {
       cancelled = true
       // Keep status running until in-flight workers settle; only stop dequeuing new items.
-      patch(taskId, { canCancel: false, currentLabel: t('webui.download.cancelling', {}, 'Cancelling…') })
+      patch(taskId, { canCancel: false, currentLabel: t('common.status.cancelling', {}, 'Cancelling…') })
     })
 
     const concurrency = Math.min(12, Math.max(1, Math.floor(options.concurrency || 6) || 1))

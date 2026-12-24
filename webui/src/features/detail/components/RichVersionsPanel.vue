@@ -492,7 +492,7 @@ async function confirmDelete(): Promise<void> {
           await load(false)
           emitDeletedLocal(path, replacementPath)
         } catch {
-          toast.error(t('webui.detail.versions.undoFailed', {}, 'Could not undo delete'))
+          toast.error(t('webui.duplicates.undoFailed', {}, 'Could not undo delete'))
         }
       },
     })
@@ -517,7 +517,7 @@ watch(() => batchSummaryState.summary, (s) => {
       class="rounded-xl border border-line bg-surface p-3.5 text-xs text-muted"
       data-testid="rich-versions-no-model"
     >
-      {{ t('webui.detail.versions.noModelId', {}, 'This model has no CivitAI model ID for version tracking.') }}
+      {{ t('modals.model.versions.missingModelId', {}, 'This model has no CivitAI model ID for version tracking.') }}
     </div>
 
     <template v-else>
@@ -655,14 +655,14 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-view-local"
             @click="emit('view-local-versions', { filterMode: filterMode, baseModel: effectiveCurrentBaseModel })"
           >
-            {{ t('webui.detail.versions.viewLocal', {}, 'View local versions') }}
+            {{ t('modals.model.versions.actions.viewLocalVersions', {}, 'View local versions') }}
           </button>
         </div>
       </div>
 
       <!-- F03 loading skeleton matching version row geometry -->
       <div v-if="loading && !record" class="space-y-2" role="status" data-testid="rich-versions-loading">
-        <span class="sr-only">{{ t('webui.detail.versions.loading', {}, 'Loading versions…') }}</span>
+        <span class="sr-only">{{ t('modals.model.loading.versions', {}, 'Loading versions…') }}</span>
         <div
           v-for="n in 3"
           :key="n"
@@ -849,7 +849,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       data-testid="version-download-cancel"
                       :disabled="inlineFor(v)?.canCancel === false"
                       @click="onCancelInline(inlineFor(v)!)"
-                    >{{ inlineFor(v)?.canCancel === false ? t('webui.download.cancelling', {}, 'Cancelling…') : t('webui.tasks.cancel', {}, 'Cancel') }}</button>
+                    >{{ inlineFor(v)?.canCancel === false ? t('common.status.cancelling', {}, 'Cancelling…') : t('common.actions.cancel', {}, 'Cancel') }}</button>
                   </div>
                   <div class="mt-1.5 h-1 w-full overflow-hidden rounded bg-line">
                     <div

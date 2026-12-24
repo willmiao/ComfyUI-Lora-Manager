@@ -49,8 +49,8 @@ function progressWidth(task: TaskEntry): string {
 }
 
 function historyStatusLabel(status: TaskStatus): string {
-  if (status === 'completed') return t('webui.tasks.statusCompleted', {}, 'Completed')
-  if (status === 'error') return t('webui.tasks.statusFailed', {}, 'Failed')
+  if (status === 'completed') return t('settings.metadataArchive.completed', {}, 'Completed')
+  if (status === 'error') return t('modals.downloadBatchSummary.statFailed', {}, 'Failed')
   if (status === 'cancelled') return t('webui.tasks.statusCancelled', {}, 'Cancelled')
   return status
 }
@@ -109,7 +109,7 @@ function openWizardFromTaskCenter(): void {
       <button
         type="button"
         data-testid="task-center-close"
-        :aria-label="t('webui.tasks.close', {}, 'Close')"
+        :aria-label="t('common.actions.close', {}, 'Close')"
         class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
         @click="emit('close')"
       >
@@ -182,7 +182,7 @@ function openWizardFromTaskCenter(): void {
               class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-danger hover:bg-hover"
               @click="taskStore.cancelTask(task.id)"
             >
-              {{ t('webui.tasks.cancel', {}, 'Cancel') }}
+              {{ t('common.actions.cancel', {}, 'Cancel') }}
             </button>
           </div>
         </div>
@@ -221,7 +221,7 @@ function openWizardFromTaskCenter(): void {
               class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
               @click="void taskStore.retryTask(entry.id, entry)"
             >
-              {{ t('webui.tasks.retry', {}, 'Retry') }}
+              {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
             </button>
           </div>
         </div>

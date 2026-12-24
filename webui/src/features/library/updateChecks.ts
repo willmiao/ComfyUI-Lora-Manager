@@ -98,7 +98,7 @@ export function richVersionBadges(
     out.push({ kind: 'free', label: tr('modals.model.versions.badges.freeNow', {}, 'Free now') })
   }
   if (v.usageControl && v.usageControl !== 'Download') {
-    out.push({ kind: 'onsite', label: tr('webui.detail.versions.badges.onsiteOnly', {}, 'On-site only') })
+    out.push({ kind: 'onsite', label: tr('modals.model.versions.badges.onSiteOnly', {}, 'On-site only') })
   }
   return out
 }

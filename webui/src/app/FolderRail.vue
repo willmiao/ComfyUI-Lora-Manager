@@ -687,7 +687,7 @@ async function submitFolderInline(): Promise<void> {
       const absTarget = combineRootAndRelativePath(absParent, leaf)
       const created = await createModelFolder(absTarget)
       if (created && created.created === false) {
-        folderInline.error = t('webui.folder.nameExists', {}, 'A folder with this name already exists here')
+        folderInline.error = t('settings.directoryPicker.alreadyExists', {}, 'A folder with this name already exists here')
         return
       }
       const newRel = joinRelativeSubfolder(parentRel, leaf)
@@ -1181,10 +1181,10 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
       )
     } else {
       const reason = failedItems[0]?.message
-      toast.error(reason || t('webui.bulk.moveFailed', {}, 'Move failed'))
+      toast.error(reason || t('modals.autoOrganizePreview.reasons.move_failed', {}, 'Move failed'))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.bulk.moveFailed', {}, 'Move failed'))
+    toast.error((error as Error)?.message || t('modals.autoOrganizePreview.reasons.move_failed', {}, 'Move failed'))
   } finally {
     folderMoveBusy.value = false
   }
@@ -1684,7 +1684,7 @@ const {
                   @click="openDuplicatesFromStatus"
                 >
                   <Files :size="12" :stroke-width="1.8" aria-hidden="true" />
-                  {{ t('webui.duplicates.title', {}, 'Find duplicates') }}
+                  {{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}
                 </button>
               </div>
               <button

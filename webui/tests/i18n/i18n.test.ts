@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   i18nState,
@@ -36,6 +38,24 @@ describe('locale helpers', () => {
         c: { d: '[TODO: Translate] Nested', e: 3 },
       }),
     ).toEqual({ a: 'Hello', b: ['One', 'Two'], c: { d: 'Nested', e: 3 } })
+  })
+
+  it('keeps webui locale keys free of embedded-dot segment names', () => {
+    const catalog = JSON.parse(
+      readFileSync(resolve(process.cwd(), '../locales/en.json'), 'utf-8'),
+    ) as { webui: Record<string, unknown> }
+    const dotted: string[] = []
+    const walk = (node: Record<string, unknown>, prefix: string): void => {
+      for (const [segment, value] of Object.entries(node)) {
+        const key = `${prefix}.${segment}`
+        if (segment.includes('.')) dotted.push(key)
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          walk(value as Record<string, unknown>, key)
+        }
+      }
+    }
+    walk(catalog.webui, 'webui')
+    expect(dotted).toEqual([])
   })
 })
 

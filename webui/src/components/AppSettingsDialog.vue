@@ -206,7 +206,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   data-testid="settings-open-help"
                 >
                   <LifeBuoy :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('webui.settings.openHelp', {}, 'Help') }}
+                  {{ t('common.actions.help', {}, 'Help') }}
                 </a>
                 <a
                   :href="classicModalHref('doctor')"
@@ -216,7 +216,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   data-testid="settings-open-doctor"
                 >
                   <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('webui.settings.openDoctor', {}, 'Doctor') }}
+                  {{ t('doctor.title', {}, 'Doctor') }}
                 </a>
                 <a
                   :href="classicModalHref('update')"
@@ -226,7 +226,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   data-testid="settings-open-update"
                 >
                   <RefreshCw :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('webui.settings.openUpdate', {}, 'Updates') }}
+                  {{ t('update.tabs.updates', {}, 'Updates') }}
                 </a>
               </div>
             </div>

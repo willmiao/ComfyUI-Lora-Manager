@@ -68,7 +68,7 @@ const placeholderText = computed(() =>
 )
 
 const submitText = computed(() => {
-  if (props.busy) return t('webui.detail.linkWorking', {}, 'Working…')
+  if (props.busy) return t('webui.library.confirmWorking', {}, 'Working…')
   return props.mode === 'civitai'
     ? t('webui.detail.relinkModelSubmit', {}, 'Re-link model')
     : t('webui.detail.linkSourceSubmit', {}, 'Link source')

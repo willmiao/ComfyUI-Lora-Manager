@@ -186,13 +186,13 @@ onBeforeUnmount(() => {
             v-if="canSendToWorkflow && activeItem && !activeItem.isVideo"
             type="button"
             class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 lm-t-micro text-white/85 transition-colors hover:bg-white/10"
-            :title="t('webui.workflow.sendImageToWorkflow', {}, 'Send image to workflow')"
+            :title="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
             data-testid="lightbox-send-image"
             :disabled="sendImageBusy"
             @click.stop="emit('send-image', activeItem.key)"
           >
             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
-            <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}, 'Sending…') : t('webui.workflow.sendToWorkflow', {}, 'Send to workflow') }}</span>
+            <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}, 'Sending…') : t('loras.bulkOperations.sendToWorkflow', {}, 'Send to workflow') }}</span>
           </button>
           <a
             v-if="activeItem?.originalHref"
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
             ref="closeButton"
             type="button"
             class="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            :aria-label="t('webui.detail.closeViewer', {}, 'Close viewer')"
+            :aria-label="t('help.shortcuts.entries.closeViewer', {}, 'Close viewer')"
             data-testid="detail-lightbox-close"
             @click="emit('close')"
           >

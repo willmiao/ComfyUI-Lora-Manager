@@ -326,8 +326,8 @@ const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
   { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 0, icon: Download },
   { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 1, icon: FolderTree },
   { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1, icon: EyeOff },
-  { id: 'global-duplicates', label: t('webui.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
-  { id: 'global-group-by-model', label: t('webui.library.groupByModel', {}, 'Group by model'), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
+  { id: 'global-duplicates', label: t('loras.controls.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
+  { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}, 'Group by model'), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
 ])
 
 const fetchLicensesBusy = ref(false)
@@ -871,7 +871,7 @@ const subtypeQuickOptions = computed(() => {
 })
 const modelTypeQuickLabel = computed(() => {
   const selected = filters.value.modelTypes
-  if (!selected.length) return t('webui.library.allTypes', {}, 'All types')
+  if (!selected.length) return t('loras.controls.modelType.all', {}, 'All types')
   if (selected.length === 1) {
     return subtypeQuickOptions.value.find((o) => o.value === selected[0])?.label || selected[0]
   }
@@ -1181,7 +1181,7 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
     void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
     toast.info(t('webui.excluded.restoredToast', {}, 'Restored to library'), {
       duration: 20000,
-      actionLabel: t('webui.bulk.undo', {}, 'Undo'),
+      actionLabel: t('toast.undo.action', {}, 'Undo'),
       onAction: async () => {
         try {
           await setModelExcluded(filePath, true)
@@ -1481,7 +1481,7 @@ function licenseChipLabel(key: string): string {
 }
 
 function tagChipDisplay(tag: string): string {
-  return tag === '__no_tags__' ? t('webui.filters.noTags', {}, 'No tags') : tag
+  return tag === '__no_tags__' ? t('header.filter.noTags', {}, 'No tags') : tag
 }
 
 function clearFacetChip(patch: Partial<LibraryFilters>): void {
@@ -2225,7 +2225,7 @@ async function onMoveCreateFolder(absPath: string): Promise<void> {
     await createModelFolder(absPath)
     await loadMoveData(true)
     void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
-    toast.success(t('webui.bulk.folderCreated', {}, 'Folder created'))
+    toast.success(t('webui.folder.created', {}, 'Folder created'))
   } catch (error) {
     moveState.createError = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {}, 'Could not create folder')
   } finally {
@@ -2270,7 +2270,7 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
       }
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.bulk.moveFailed', {}, 'Move failed'))
+    toast.error((error as Error)?.message || t('modals.autoOrganizePreview.reasons.move_failed', {}, 'Move failed'))
   } finally {
     moveState.busy = false
   }
@@ -3064,7 +3064,7 @@ function clearFilters(): void {
                     @select="toggleGroupByModel"
                   >
                     <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.library.groupByModel', {}, 'Group by model') }}</span>
+                    <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}, 'Group by model') }}</span>
                     <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
                   </DropdownMenuItem>
 
@@ -3143,7 +3143,7 @@ function clearFilters(): void {
                     @select="enterDuplicatesMode"
                   >
                     <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.duplicates.title', {}, 'Find duplicates') }}</span>
+                    <span class="flex-1">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenuPortal>

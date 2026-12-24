@@ -374,7 +374,7 @@ const nextLabel = computed(() => {
   if (step.value === 'review' && nextDisabled.value) {
     const enabledItems = reviewItems.value.filter((i) => i.enabled && !i.loading)
     if (enabledItems.some((i) => i.versions.some((v) => v.existsLocally))) {
-      return t('webui.download.wizard.alreadyInLibraryNext', {}, 'Already in library')
+      return t('modals.download.alreadyInLibrary', {}, 'Already in library')
     }
     return t('webui.download.wizard.nothingToDownload', {}, 'Nothing to download')
   }
@@ -941,7 +941,7 @@ async function onCreateWizardFolder(): Promise<void> {
     destination.subfolder = targetRel
     destination.useDefaultPath = false
     newFolderName.value = ''
-    toast.success(t('webui.move.folderCreated', {}, 'Folder created'))
+    toast.success(t('webui.folder.created', {}, 'Folder created'))
     folderTree.value = await fetchUnifiedFolderNodes()
   } catch (error) {
     createFolderError.value = (error as Error)?.message || 'Could not create folder'
@@ -1204,7 +1204,7 @@ onBeforeUnmount(() => {
               </div>
 
               <div v-if="item.loading" data-testid="dl-review-loading" class="mt-2 text-xs text-ink-soft">
-                {{ t('webui.download.wizard.loading', {}, 'Loading…') }}
+                {{ t('common.status.loading', {}, 'Loading…') }}
               </div>
               <p v-if="item.error" data-testid="dl-review-error" class="mt-2 text-xs text-danger">{{ item.error }}</p>
               <p
@@ -1258,7 +1258,7 @@ onBeforeUnmount(() => {
                       :data-checkbox-version-id="v.id"
                       :checked="isVersionChosen(item, v)"
                       :disabled="!isVersionSelectableForBatch(v)"
-                      :title="isVersionSelectableForBatch(v) ? t('webui.download.wizard.toggleVersionMulti', {}, 'Toggle in batch selection') : (v.usageControl && v.usageControl !== 'Download' ? t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only') : t('webui.download.wizard.alreadyLocalCheckbox', {}, 'Already in library'))"
+                      :title="isVersionSelectableForBatch(v) ? t('webui.download.wizard.toggleVersionMulti', {}, 'Toggle in batch selection') : (v.usageControl && v.usageControl !== 'Download' ? t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only') : t('modals.download.alreadyInLibrary', {}, 'Already in library'))"
                       @change="toggleVersionMulti(item, v)"
                     />
                     <button
@@ -1388,7 +1388,7 @@ onBeforeUnmount(() => {
                         <div class="break-all text-sm font-medium text-ink-strong">{{ f.name }}</div>
                         <div class="mt-1.5 flex flex-wrap items-center gap-1">
                           <span v-if="isFileAlreadyInLibrary(selectedVersionFor(item)!, f)" class="lm-badge lm-badge-library" data-testid="dl-file-in-library">
-                            {{ t('webui.detail.versions.inLibrary', {}, 'In library') }}
+                            {{ t('modals.model.versions.badges.inLibrary', {}, 'In library') }}
                           </span>
                           <span v-if="fileRoutingGroup(f) === 'diffusion'" data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">
                             {{ t('webui.download.wizard.groupDiffusion', {}, 'Diffusion') }}

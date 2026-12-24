@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
             data-testid="bulk-tags-mode-append"
             @click="mode = 'append'"
           >
-            {{ t('webui.library.bulkTagsAppend', {}, 'Append tags') }}
+            {{ t('modals.bulkAddTags.appendTags', {}, 'Append tags') }}
           </button>
           <button
             type="button"
@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
             data-testid="bulk-tags-mode-replace"
             @click="mode = 'replace'"
           >
-            {{ t('webui.library.bulkTagsReplace', {}, 'Replace tags') }}
+            {{ t('modals.bulkAddTags.replaceTags', {}, 'Replace tags') }}
           </button>
         </div>
 

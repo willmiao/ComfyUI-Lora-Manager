@@ -557,12 +557,12 @@ describe('FilterInspector', () => {
           presetDeleteTooltip: '删除预设-ZH',
           noCreditRequired: '无需署名-ZH',
           allowSellingGeneratedContent: '允许销售-ZH',
+          presets: '已保存预设-ZH',
         },
       },
       webui: {
         filter: {
           title: '筛选-ZH',
-          savedPresets: '已保存预设-ZH',
         },
         filters: {
           done: '完成-ZH',

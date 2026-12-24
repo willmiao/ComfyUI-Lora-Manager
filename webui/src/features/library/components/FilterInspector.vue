@@ -223,7 +223,7 @@ function triMarker(state: FacetState): string {
 
 function triStateLabel(state: FacetState): string {
   if (state === 'include') return t('webui.filter.stateInclude', {}, 'Include')
-  if (state === 'exclude') return t('webui.filter.stateExclude', {}, 'Exclude')
+  if (state === 'exclude') return t('modals.exclude.confirm', {}, 'Exclude')
   return t('webui.filter.stateOff', {}, 'Off')
 }
 
@@ -609,7 +609,7 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans text-xs font-semibold text-ink">
-            {{ t('webui.filter.savedPresets', {}, 'Saved presets') }}
+            {{ t('header.filter.presets', {}, 'Saved presets') }}
           </h3>
           <span v-if="!presetInputOpen" class="inline-flex" :title="savePresetTooltip">
             <button
