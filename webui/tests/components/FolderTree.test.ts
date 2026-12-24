@@ -99,7 +99,7 @@ describe('FolderTree shared presentational tree', () => {
     wrapper.unmount()
   })
 
-  it('places inline new row immediately after parent with icon column aligned to child folders and explicit parent hint', () => {
+  it('places inline new row immediately after parent with icon column aligned to child folders', () => {
     const wrapper = mount(FolderTree, {
       props: {
         nodes: TREE,
@@ -115,7 +115,6 @@ describe('FolderTree shared presentational tree', () => {
     const newRow = wrapper.get('[data-testid="folder-tree-new-row"]').element as HTMLElement
     // Child folder icon column = wrapper (depth*16+4) + spacer/gap (24px) + button px-2 (8px) = depth*16 + 36px.
     expect(newRow.style.paddingLeft).toBe('52px')
-    expect(wrapper.get('[data-testid="folder-tree-new-hint"]').text()).toBe('New in: anime')
 
     const container = wrapper.get('[data-testid="shared-folder-tree"]').element
     const childBlocks = Array.from(container.children).map((el) => el.getAttribute('data-testid') || el.tagName)

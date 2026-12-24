@@ -326,7 +326,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
     bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="characters"]').click()
     await settle()
     expect(q<HTMLSelectElement>('dl-root-select').value).toBe('/diskB/loras')
-    expect(q<HTMLInputElement>('dl-subfolder-input').value).toBe('characters')
+    expect(bySelector<HTMLElement>('[data-testid="dl-tree-folder"][data-rel="characters"]').getAttribute('aria-pressed')).toBe('true')
     expect(q('dl-target-preview').textContent).toContain('/diskB/loras/characters/main.safetensors')
 
     // Current root (/diskB/loras) candidate preferred over first candidate on /diskA/loras.
@@ -340,7 +340,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
     bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="styles"]').click()
     await settle()
     expect(q<HTMLSelectElement>('dl-root-select').value).toBe('/diskB/loras')
-    expect(q<HTMLInputElement>('dl-subfolder-input').value).toBe('styles')
+    expect(bySelector<HTMLElement>('[data-testid="dl-tree-folder"][data-rel="styles"]').getAttribute('aria-pressed')).toBe('true')
 
     // Rapid clicks: stale slower first response must not overwrite newer second response.
     type ResolveResult = Awaited<ReturnType<typeof resolveFolderOnDisk>>
@@ -362,7 +362,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
     })
     await settle()
     expect(q<HTMLSelectElement>('dl-root-select').value).toBe('/diskA/loras')
-    expect(q<HTMLInputElement>('dl-subfolder-input').value).toBe('styles')
+    expect(bySelector<HTMLElement>('[data-testid="dl-tree-folder"][data-rel="styles"]').getAttribute('aria-pressed')).toBe('true')
 
     // Verify final job body uses resolved root + relative subfolder (not stale default root).
     clickId('dl-start-downloads')
@@ -381,7 +381,7 @@ describe('b1 DownloadWizard P1 fixes', () => {
     vi.mocked(resolveFolderOnDisk).mockRejectedValueOnce(new Error('network down'))
     bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="characters"]').click()
     await settle()
-    expect(q<HTMLInputElement>('dl-subfolder-input').value).toBe('characters')
+    expect(bySelector<HTMLElement>('[data-testid="dl-tree-folder"][data-rel="characters"]').getAttribute('aria-pressed')).toBe('true')
   })
 
   it('styles review-step skipped-line error box in danger red with wrapping text', async () => {

@@ -227,7 +227,7 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     await settle(); await settle()
 
     // Straight to Destination, subfolder pre-applied from initialFolder, custom folder mode on
-    expect(q<HTMLInputElement>('dl-subfolder-input').value).toBe('Flux.1 D/style')
+    expect(q('dl-target-preview').textContent).toContain('Flux.1 D/style')
     expect(q('dl-use-default').getAttribute('role')).toBe('switch')
     expect(q('dl-use-default').getAttribute('aria-checked')).toBe('false')
 
@@ -239,7 +239,7 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     // Next skips File step because multi-version batch skipFileStep flag set
     clickId('dl-next')
     await settle()
-    expect(q('dl-subfolder-input')).not.toBeNull()
+    expect(q('dl-target-preview').textContent).toContain('Flux.1 D/style')
   })
 
   it('ignores double-click second event (event.detail=2) on Next so steps cannot be skipped', async () => {

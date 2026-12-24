@@ -31,8 +31,6 @@ const props = withDefaults(
     maxHeight?: string
     rootLabel?: string
     showCounts?: boolean
-    /** Render without outer border/rounded frame so parent supplies a shared container. */
-    bare?: boolean
     rootTestId?: string
     nodeTestId?: string
     expandTestId?: string
@@ -50,7 +48,6 @@ const props = withDefaults(
     disabled: false,
     maxHeight: '240px',
     rootLabel: '',
-    bare: false,
     showCounts: false,
     rootTestId: 'folder-tree-root',
     nodeTestId: 'folder-tree-node',
@@ -139,12 +136,6 @@ const rows = computed<TreeRow[]>(() => {
   return list
 })
 
-const newRowHintText = computed(() => {
-  const clean = cleanRel(props.newRowParent)
-  const parentText = clean || props.rootLabel || 'Root folder'
-  return t('webui.library.newFolderIn', { parent: parentText }, `New in: ${parentText}`)
-})
-
 function toggleExpand(path: string): void {
   if (props.disabled) return
   const next = new Set(props.expanded)
@@ -230,11 +221,8 @@ watch(
 <template>
   <div
     ref="rootEl"
-    class="overflow-y-auto"
-    :class="[
-      bare ? 'bg-surface px-1 pb-1 pt-0.5' : 'rounded-xl border border-line bg-surface-2 p-1.5',
-      { 'opacity-60': disabled },
-    ]"
+    class="overflow-y-auto rounded-xl border border-line bg-surface-2 p-1.5"
+    :class="{ 'opacity-60': disabled }"
     :style="{ maxHeight }"
     data-testid="shared-folder-tree"
   >
@@ -242,7 +230,7 @@ watch(
       v-if="rootLabel"
       type="button"
       class="sticky top-0 z-10 flex h-[29px] w-full items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-xs transition-colors disabled:pointer-events-none"
-      :class="selectedPath === '' ? 'bg-accent-soft text-accent ring-1 ring-accent-border' : bare ? 'bg-surface text-ink-soft hover:bg-hover' : 'bg-surface-2 text-ink-soft hover:bg-hover'"
+      :class="selectedPath === '' ? 'bg-accent-soft text-accent ring-1 ring-accent-border' : 'bg-surface-2 text-ink-soft hover:bg-hover'"
       :disabled="disabled"
       :aria-pressed="selectedPath === '' ? 'true' : 'false'"
       :data-testid="rootTestId"
@@ -296,45 +284,42 @@ watch(
 
       <div
         v-else
-        class="flex flex-col gap-1 py-1.5 pr-1"
+        class="flex h-9 items-center gap-2 pr-1"
         :style="{ paddingLeft: `${entry.depth * 16 + 36}px` }"
         data-testid="folder-tree-new-row"
       >
-        <span class="truncate lm-t-micro leading-none text-muted" data-testid="folder-tree-new-hint" :title="newRowHintText">{{ newRowHintText }}</span>
-        <div class="flex h-7 items-center gap-2">
-          <FolderPlus :size="14" class="shrink-0 text-accent" aria-hidden="true" />
-          <input
-            :value="newRowValue"
-            data-folder-tree-new-input
-            type="text"
-            class="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-sans lm-t-label text-ink focus:border-accent-border focus:outline-none disabled:opacity-60"
-            :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
-            :disabled="disabled || newRowBusy"
-            :data-testid="newRowInputTestId"
-            @input="emit('update:newRowValue', ($event.target as HTMLInputElement).value)"
-            @keydown.enter.prevent="emit('submit-new-row')"
-            @keydown.esc.stop.prevent="emit('cancel-new-row')"
-          >
-          <button
-            type="button"
-            class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-accent px-2.5 font-sans lm-t-label font-semibold text-accent-ink disabled:opacity-45"
-            :disabled="disabled || newRowBusy"
-            :data-testid="newRowCreateTestId"
-            @click="emit('submit-new-row')"
-          >
-            <LoaderCircle v-if="newRowBusy" :size="12" class="animate-spin" aria-hidden="true" />
-            {{ t('settings.directoryPicker.create', {}, 'Create') }}
-          </button>
-          <button
-            type="button"
-            class="grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
-            :aria-label="t('common.actions.cancel', {}, 'Cancel')"
-            data-testid="folder-tree-new-cancel"
-            @click="emit('cancel-new-row')"
-          >
-            <X :size="13" aria-hidden="true" />
-          </button>
-        </div>
+        <FolderPlus :size="14" class="shrink-0 text-accent" aria-hidden="true" />
+        <input
+          :value="newRowValue"
+          data-folder-tree-new-input
+          type="text"
+          class="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-sans lm-t-label text-ink focus:border-accent-border focus:outline-none disabled:opacity-60"
+          :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
+          :disabled="disabled || newRowBusy"
+          :data-testid="newRowInputTestId"
+          @input="emit('update:newRowValue', ($event.target as HTMLInputElement).value)"
+          @keydown.enter.prevent="emit('submit-new-row')"
+          @keydown.esc.stop.prevent="emit('cancel-new-row')"
+        >
+        <button
+          type="button"
+          class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-accent px-2.5 font-sans lm-t-label font-semibold text-accent-ink disabled:opacity-45"
+          :disabled="disabled || newRowBusy"
+          :data-testid="newRowCreateTestId"
+          @click="emit('submit-new-row')"
+        >
+          <LoaderCircle v-if="newRowBusy" :size="12" class="animate-spin" aria-hidden="true" />
+          {{ t('settings.directoryPicker.create', {}, 'Create') }}
+        </button>
+        <button
+          type="button"
+          class="grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
+          :aria-label="t('common.actions.cancel', {}, 'Cancel')"
+          data-testid="folder-tree-new-cancel"
+          @click="emit('cancel-new-row')"
+        >
+          <X :size="13" aria-hidden="true" />
+        </button>
       </div>
     </template>
 

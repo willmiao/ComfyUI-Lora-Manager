@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Check, Image as ImageIcon, Pencil, X } from '@lucide/vue'
+import { Check, Image as ImageIcon, X } from '@lucide/vue'
 import {
   createModelFolder,
   fetchCivitaiVersionById,
@@ -840,7 +840,6 @@ function resetWizard(): void {
   newFolderName.value = ''
   newFolderOpen.value = false
   folderTreeExpanded.value = new Set()
-  manualPathOpen.value = false
   createFolderError.value = ''
   expandedVersions.value = {}
   visitedSteps.value = new Set(['urls'])
@@ -889,12 +888,7 @@ function collectFolderPaths(nodes: FolderNode[]): string[] {
   return out
 }
 
-const manualPathOpen = ref(false)
-const manualPathInputEl = ref<HTMLInputElement | null>(null)
-const manualPathToggleBtnEl = ref<HTMLButtonElement | null>(null)
-
 function toggleWizardNewFolder(): void {
-  manualPathOpen.value = false
   newFolderOpen.value = !newFolderOpen.value
   createFolderError.value = ''
   if (!newFolderOpen.value) newFolderName.value = ''
@@ -904,31 +898,6 @@ function closeWizardNewFolder(): void {
   newFolderOpen.value = false
   newFolderName.value = ''
   createFolderError.value = ''
-}
-
-function onSubfolderInputCommit(): void {
-  dlFolderTreeRef.value?.reveal(subfolderClean.value)
-}
-
-function toggleManualPathInput(): void {
-  if (manualPathOpen.value) {
-    onSubfolderInputCommit()
-    manualPathOpen.value = false
-    return
-  }
-  closeWizardNewFolder()
-  manualPathOpen.value = true
-  void nextTick(() => manualPathInputEl.value?.focus())
-}
-
-function commitManualPathInput(): void {
-  onSubfolderInputCommit()
-  manualPathOpen.value = false
-  void nextTick(() => manualPathToggleBtnEl.value?.focus())
-}
-
-function closeManualPathWithoutRefocusBlur(): void {
-  manualPathOpen.value = false
 }
 
 async function selectTreeFolder(rel: string): Promise<void> {
@@ -1524,9 +1493,18 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <div v-show="!destination.useDefaultPath" class="border-t border-line px-3 py-2.5">
-                <label class="mb-1.5 block lm-t-xs font-medium text-ink-soft" for="dl-root-select">
-                  {{ t('webui.download.wizard.rootLabel', {}, 'Model root folder') }}
-                </label>
+                <div class="mb-1.5 flex items-center justify-between gap-2">
+                  <label class="lm-t-xs font-medium text-ink-soft" for="dl-root-select">
+                    {{ t('webui.download.wizard.rootLabel', {}, 'Model root folder') }}
+                  </label>
+                  <button
+                    type="button"
+                    class="inline-flex h-6 items-center rounded-md px-2 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-50"
+                    :disabled="!destination.rootPath || destination.useDefaultPath"
+                    data-testid="dl-new-folder-toggle"
+                    @click="toggleWizardNewFolder"
+                  >{{ t('webui.download.wizard.newFolderAction', {}, '+ New folder') }}</button>
+                </div>
                 <select
                   id="dl-root-select"
                   v-model="destination.rootPath"
@@ -1543,50 +1521,10 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- Folder browser panel (collapses when Use default download path is on) -->
-            <div v-show="!destination.useDefaultPath" class="overflow-hidden rounded-xl border border-line bg-surface" data-testid="dl-folder-browser">
-              <div class="flex items-center justify-between gap-2 border-b border-line px-2.5 py-2">
-                <span class="lm-t-xs font-medium text-ink-soft">{{ t('webui.download.wizard.subfolderLabel', {}, 'Subfolder') }}</span>
-                <div class="flex items-center gap-1.5">
-                  <button
-                    ref="manualPathToggleBtnEl"
-                    type="button"
-                    class="grid size-7 place-items-center rounded-md border transition-colors"
-                    :class="manualPathOpen
-                      ? 'border-accent-border bg-accent-soft text-accent'
-                      : 'border-line text-ink-soft hover:bg-hover hover:text-ink'"
-                    :title="t('webui.download.wizard.subfolderPlaceholder', {}, 'Optional relative subfolder e.g. Flux.1 D/style')"
-                    :aria-label="t('webui.download.wizard.subfolderLabel', {}, 'Subfolder')"
-                    :aria-expanded="manualPathOpen ? 'true' : 'false'"
-                    data-testid="dl-manual-path-toggle"
-                    @click="toggleManualPathInput"
-                  >
-                    <Pencil :size="13" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    class="h-7 shrink-0 rounded-md border border-line-strong px-2 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft"
-                    data-testid="dl-new-folder-toggle"
-                    @click="toggleWizardNewFolder"
-                  >{{ t('webui.download.wizard.newFolderAction', {}, '+ New folder') }}</button>
-                </div>
-              </div>
-              <input
-                v-show="manualPathOpen"
-                ref="manualPathInputEl"
-                id="dl-subfolder-input"
-                v-model="destination.subfolder"
-                data-testid="dl-subfolder-input"
-                :disabled="destination.useDefaultPath"
-                :placeholder="t('webui.download.wizard.subfolderPlaceholder', {}, 'Optional relative subfolder e.g. Flux.1 D/style')"
-                class="w-full border-b border-line bg-surface px-3 py-1.5 font-mono lm-t-label text-ink placeholder:font-sans focus:outline-none disabled:opacity-60"
-                @blur="onSubfolderInputCommit"
-                @keydown.enter.prevent="commitManualPathInput"
-                @keydown.esc.stop.prevent="closeManualPathWithoutRefocusBlur"
-              />
+            <!-- Plain folder tree picker (collapses when Use default download path is on) -->
+            <div v-show="!destination.useDefaultPath" data-testid="dl-folder-browser">
               <FolderTree
                 ref="dlFolderTreeRef"
-                bare
                 v-model:expanded="folderTreeExpanded"
                 :nodes="folderTree"
                 :selected-path="subfolderClean"
@@ -1601,13 +1539,12 @@ onBeforeUnmount(() => {
                 :new-row-busy="createFolderBusy"
                 new-row-input-test-id="dl-new-folder-input"
                 new-row-create-test-id="dl-create-folder"
-                :empty-label="t('webui.download.wizard.emptyFolderTree', {}, 'No subfolders yet — type a new subfolder above')"
                 @select="selectTreeFolder"
                 @submit-new-row="onCreateWizardFolder"
                 @cancel-new-row="closeWizardNewFolder"
               />
-              <p v-if="createFolderError" class="m-0 border-t border-line px-3 py-2 lm-t-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
             </div>
+            <p v-if="createFolderError && !destination.useDefaultPath" class="m-0 lm-t-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
 
             <div class="space-y-1.5">
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">

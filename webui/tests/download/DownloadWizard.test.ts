@@ -9,6 +9,8 @@ import {
   fetchDownloadRouting,
   fetchLoraRoots,
   fetchModelSourceFiles,
+  fetchUnifiedFolderNodes,
+  resolveFolderOnDisk,
 } from '@/api/lora'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
@@ -23,6 +25,8 @@ vi.mock('@/api/lora', async (importOriginal) => {
     fetchModelSourceFiles: vi.fn(),
     fetchDownloadRouting: vi.fn(),
     fetchLoraRoots: vi.fn(),
+    fetchUnifiedFolderNodes: vi.fn(),
+    resolveFolderOnDisk: vi.fn(),
   }
 })
 
@@ -122,6 +126,8 @@ beforeEach(() => {
   vi.mocked(fetchCivitaiVersionById).mockResolvedValue({})
   vi.mocked(fetchModelSourceFiles).mockResolvedValue([])
   vi.mocked(runBatchDownloadJobs).mockResolvedValue(null)
+  vi.mocked(fetchUnifiedFolderNodes).mockReset().mockResolvedValue([])
+  vi.mocked(resolveFolderOnDisk).mockReset().mockResolvedValue({ success: true, candidates: [] })
 })
 
 afterEach(() => {
@@ -285,6 +291,9 @@ describe('DownloadWizard', () => {
 
   it('runs download routing and updates target preview with default vs custom subfolder', async () => {
     await mountOpenWizard('https://civitai.com/models/42')
+    vi.mocked(fetchUnifiedFolderNodes).mockResolvedValueOnce([
+      { name: 'style', path: 'style', count: 0, children: [{ name: 'test', path: 'style/test', count: 0, children: [] }] },
+    ] as never)
     clickTestId('dl-next')
     await settle()
     clickTestId('dl-next') // -> Destination
@@ -299,9 +308,10 @@ describe('DownloadWizard', () => {
     )
     expect(q('dl-routing-kind').textContent).toContain('lora')
     expect(q('dl-target-preview').textContent).toContain('/models/loras')
+    expect(maybe('dl-subfolder-input')).toBeNull()
 
-    setText(q<HTMLInputElement>('dl-subfolder-input'), '../style/test')
-    await nextTick()
+    bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="style/test"]').click()
+    await settle()
     expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
 
     const defaultSwitch = q<HTMLButtonElement>('dl-use-default')
@@ -313,17 +323,21 @@ describe('DownloadWizard', () => {
     expect(defaultSwitch.getAttribute('aria-checked')).toBe('true')
     expect(q('dl-target-preview').textContent).toContain('(default rules)')
     expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(true)
-    expect(q<HTMLInputElement>('dl-subfolder-input').disabled).toBe(true)
+    expect(q('dl-folder-browser').style.display).toBe('none')
 
     defaultSwitch.click()
     await nextTick()
     expect(defaultSwitch.getAttribute('aria-checked')).toBe('false')
     expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
+    expect(q('dl-folder-browser').style.display).not.toBe('none')
     expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(false)
   })
 
   it('submits custom root and subfolder fields and closes wizard immediately on start', async () => {
     await mountOpenWizard('https://civitai.com/models/42')
+    vi.mocked(fetchUnifiedFolderNodes).mockResolvedValueOnce([
+      { name: 'Flux', path: 'Flux', count: 0, children: [{ name: 'style', path: 'Flux/style', count: 0, children: [] }] },
+    ] as never)
     clickTestId('dl-next')
     await settle()
     clickTestId('dl-next') // -> Destination
@@ -332,8 +346,8 @@ describe('DownloadWizard', () => {
     const rootSelect = q<HTMLSelectElement>('dl-root-select')
     rootSelect.value = '/models/loras2'
     rootSelect.dispatchEvent(new Event('change', { bubbles: true }))
-    setText(q<HTMLInputElement>('dl-subfolder-input'), 'Flux/style')
-    await nextTick()
+    bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="Flux/style"]').click()
+    await settle()
 
     expect(q('dl-target-preview').textContent).toContain('/models/loras2/Flux/style/main.safetensors')
 
