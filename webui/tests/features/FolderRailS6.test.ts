@@ -138,6 +138,29 @@ describe('FolderRail S6 folder context operations', () => {
     await settle(10)
   }
 
+  it('Shift+mousedown on folder rows prevents native text selection and plain mousedown clears leftover selection', async () => {
+    await mountRail('/loras')
+    const row = document.body.querySelector<HTMLElement>('[data-folder-rel="Flux.1 D"]')!
+
+    const shiftDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, shiftKey: true })
+    row.dispatchEvent(shiftDown)
+    expect(shiftDown.defaultPrevented).toBe(true)
+
+    const outside = document.createElement('p')
+    outside.textContent = 'Existing page selection'
+    document.body.appendChild(outside)
+    const range = document.createRange()
+    range.selectNodeContents(outside)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    expect(window.getSelection()?.isCollapsed).toBe(false)
+
+    const plainDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+    row.dispatchEvent(plainDown)
+    expect(plainDown.defaultPrevented).toBe(false)
+    expect(window.getSelection()?.isCollapsed).toBe(true)
+  })
+
   it('3. folder context menu follows F07 order, coral/red danger item, and emits absolute paths for template & delete', async () => {
     await mountRail('/loras')
     await openMenuFor('Flux.1 D')

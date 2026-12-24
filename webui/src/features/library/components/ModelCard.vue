@@ -219,7 +219,9 @@ function onCardMouseDown(event: MouseEvent): void {
   // Shift-click on cards is a range-selection gesture, never a native text
   // selection gesture (matches classic BulkManager/ModelCard behavior).
   if (event.shiftKey) event.preventDefault()
-  if (props.bulkMode || event.shiftKey) clearNativeTextSelection()
+  // Cards are user-select:none, so a plain click on a card will not collapse an
+  // existing native text selection on its own; always clear leftover selection.
+  clearNativeTextSelection()
 }
 
 /**

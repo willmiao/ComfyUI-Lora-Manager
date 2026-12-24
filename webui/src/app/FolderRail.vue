@@ -52,6 +52,7 @@ import {
 import { formatGateEventsText, summarizeGateEvents } from '@/features/library/updateChecks'
 import type { FolderNode } from '@/api/types'
 import { formatCount, formatFileSize } from '@/lib/format'
+import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { t } from '@/i18n'
 import { useLibraryRouteState } from '@/features/library/libraryQuery'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -552,6 +553,14 @@ function selectFolder(path: string): void {
   void setFolder(path)
 }
 
+function onFolderRowMouseDown(event: MouseEvent): void {
+  if (event.button !== 0) return
+  // Shift-click on a button would otherwise extend native text selection, and
+  // plain clicks on buttons never collapse an existing document selection.
+  if (event.shiftKey) event.preventDefault()
+  clearNativeTextSelection()
+}
+
 /* ---------------------------------------------------------------------------
  * Drag model cards onto folders to move them on disk (single & bulk).
  * Classic parity: custom drop highlight, 600ms hover expand on collapsed
@@ -1030,6 +1039,7 @@ const {
       data-drop-folder-rel=""
       data-testid="folder-root-row"
       :data-drop-target="dropTargetRel === '' ? 'true' : undefined"
+      @mousedown="onFolderRowMouseDown"
       @click="selectFolder('')"
     >
       <House :size="15" :stroke-width="1.7" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
@@ -1080,6 +1090,7 @@ const {
           :data-drop-folder-rel="item.node.path"
           :data-drop-target="dropTargetRel === item.node.path ? 'true' : undefined"
           :aria-expanded="item.hasChildren ? item.isExpanded : undefined"
+          @mousedown="onFolderRowMouseDown"
           @contextmenu="onFolderRowContextMenu($event, item.node.path)"
           :aria-selected="filters.folder === item.node.path"
           :style="{ paddingLeft: `${Math.min(item.depth, 4) * 13 + 4}px` }"

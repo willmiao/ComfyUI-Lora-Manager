@@ -43,6 +43,7 @@ import { useUiStore } from '@/stores/ui'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { cancelCurrentLoraTask, pauseExampleImagesSync, resumeExampleImagesSync, stopExampleImagesSync } from '@/api/lora'
 import { FetchProgressHub, classifyFetchProgress, isModelsChangedMessage } from '@/lib/wsProgress'
+import { installNativeSelectionGuard } from '@/lib/nativeSelection'
 import { runtime } from '@/runtime/adapter'
 
 const route = useRoute()
@@ -52,11 +53,13 @@ const showLibraryChrome = computed(() => route.name === 'library')
 let hub: FetchProgressHub | null = null
 let unsubscribeHub: (() => void) | null = null
 let modelsChangedTimer: ReturnType<typeof setTimeout> | null = null
+let disposeSelectionGuard: (() => void) | null = null
 const registeredCancelIds = new Set<string>()
 const registeredPauseIds = new Set<string>()
 
 onMounted(() => {
   ui.init()
+  disposeSelectionGuard = installNativeSelectionGuard()
   const tasks = useTaskStore()
   const queryClient = useQueryClient()
   hub = new FetchProgressHub({ url: runtime.wsUrl('/ws/fetch-progress') })
@@ -126,6 +129,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposeSelectionGuard?.()
+  disposeSelectionGuard = null
   if (modelsChangedTimer) clearTimeout(modelsChangedTimer)
   unsubscribeHub?.()
   unsubscribeHub = null
@@ -135,7 +140,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col bg-ground font-sans text-ink">
+  <div class="flex h-full min-h-0 flex-col select-none bg-ground font-sans text-ink">
     <a
       href="#library-main"
       class="sr-only z-[100] rounded-md bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3"

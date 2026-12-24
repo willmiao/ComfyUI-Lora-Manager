@@ -70,6 +70,7 @@ export function useChipPointerSort(opts: UseChipPointerSortOptions) {
     document.removeEventListener('pointermove', onPointerMove, true)
     document.removeEventListener('pointerup', onPointerUp, true)
     document.removeEventListener('pointercancel', onPointerCancel, true)
+    if (typeof window !== 'undefined') window.removeEventListener('blur', onWindowBlur)
     if (typeof document !== 'undefined') document.body.style.userSelect = ''
   }
 
@@ -118,6 +119,7 @@ export function useChipPointerSort(opts: UseChipPointerSortOptions) {
     document.addEventListener('pointermove', onPointerMove, true)
     document.addEventListener('pointerup', onPointerUp, true)
     document.addEventListener('pointercancel', onPointerCancel, true)
+    if (typeof window !== 'undefined') window.addEventListener('blur', onWindowBlur)
   }
 
   function onPointerMove(event: PointerEvent): void {
@@ -157,6 +159,10 @@ export function useChipPointerSort(opts: UseChipPointerSortOptions) {
   }
 
   function onPointerCancel(): void {
+    finishSort(false)
+  }
+
+  function onWindowBlur(): void {
     finishSort(false)
   }
 

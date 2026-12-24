@@ -307,6 +307,11 @@
     color: #fff;
   }
 
+  /* Keep text-entry fields selectable inside select-none app chrome. */
+  :where(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+    user-select: text;
+  }
+
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--lm-focus);
     outline-offset: 2px;

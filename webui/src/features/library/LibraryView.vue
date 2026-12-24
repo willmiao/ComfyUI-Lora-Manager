@@ -99,6 +99,7 @@ import {
 } from '@/api/lora'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
+import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { buildBulkMenuItems } from './bulkActions'
 import {
   isTinyMarquee,
@@ -2414,6 +2415,7 @@ function onScrollAreaMouseDown(event: MouseEvent): void {
   if (!target) return
   if (target.closest('[data-file-path], button, a, input, select, textarea, [role="menu"], [role="dialog"]')) return
   event.preventDefault()
+  clearNativeTextSelection()
   closeBulkMenu()
   marqueeSession = {
     startX: event.clientX,

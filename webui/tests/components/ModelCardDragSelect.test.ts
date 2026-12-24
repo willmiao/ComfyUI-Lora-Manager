@@ -89,6 +89,25 @@ describe('ModelCard Shift selection & text-selection guard', () => {
     expect(w.emitted('activate')).toHaveLength(1)
     expect((w.emitted('activate')![0]![1] as { shiftKey: boolean }).shiftKey).toBe(false)
   })
+
+  it('clears a pre-existing native text selection on a plain non-bulk click without preventing mousedown', () => {
+    const outside = document.createElement('p')
+    outside.textContent = 'Sidebar or header text selection'
+    document.body.appendChild(outside)
+    const range = document.createRange()
+    range.selectNodeContents(outside)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    expect(window.getSelection()?.isCollapsed).toBe(false)
+
+    const w = mountCard({ bulkMode: false })
+    const card = w.get('[data-testid="model-card"]').element as HTMLElement
+    const plainDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 })
+    card.dispatchEvent(plainDown)
+
+    expect(plainDown.defaultPrevented).toBe(false)
+    expect(window.getSelection()?.isCollapsed).toBe(true)
+  })
 })
 
 describe('ModelCard drag-to-folder payload', () => {
