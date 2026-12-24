@@ -1499,7 +1499,7 @@ class BaseModelService(ABC):
         avatar) stays absent rather than being invented.
         """
         civitai = entry.get("civitai")
-        payload: Dict[str, Any] = dict(civitai) if isinstance(civitai, dict) else {}
+        payload: Dict[str, Any] = civitai.copy() if isinstance(civitai, dict) else {}
 
         model_section = payload.get("model")
         if isinstance(model_section, dict):
