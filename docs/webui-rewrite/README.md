@@ -7,6 +7,7 @@ what the current branch implements and what remains on the classic UI. The
 full `/loras` single-page gap matrix, backend/WS contracts, bridge candidates and
 phased completion plan are in [loras-parity.md](./loras-parity.md) (proposed for
 review; boards 16–27 on canvas page `screens` illustrate the P0/P1 surfaces).
+Model Detail task-first Overview implementation: [model-detail-task-first-ux.md](./model-detail-task-first-ux.md).
 
 ## Integration
 

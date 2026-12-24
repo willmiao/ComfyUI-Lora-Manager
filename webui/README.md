@@ -30,34 +30,29 @@ Implemented and verified against the live API and a sandbox library:
 - Bulk mode: `B` / Bulk button, click + Shift-click range selection, checkbox,
   selected ring, `Ctrl/Cmd+A` select-all-loaded, floating action bar with
   working **Favorite**, select-all and clear controls, `Esc` to exit.
-- **Model detail focus view**: clicking a card opens an in-page sheet over the
+- **Model detail focus view** (opens over the
   dimmed library (`?model=<absolute file_path>`; legacy `#model=` links are
-  converted and the hash stripped). Left showcase = one stage + filmstrip:
-  Preview is a fixed first slot; all examples stay in original order in the
-  filmstrip and grid, and the preview-source example carries a `PREVIEW` badge
-  (`Preview uses Example NN` caption button jumps to it; legacy previews match
-  via the blur-aware selection rule + `preview_nsfw_level` check, never blind
-  `images[0]`). CivitAI images/videos, custom imports and local example files
-  (`image_<index>`, `custom_<id>`) share the filmstrip below it. Stage
-  prev/next arrows, source badges, shared NSFW blur/reveal, “The Look” excerpt,
-  All examples / Back to overview and “Generated with …”. Selecting an example
-  swaps “The Look” for its generation metadata (steps, sampler, CFG, seed,
-  size, clip skip, model, prompt/negative with copy), `Set as preview`,
-  content rating, overflow menu and original/CivitAI link.
-  Right inspector = subtitle/base breadcrumb, title, creator + updated date,
-  tags, quick actions (Copy LoRA syntax, View on CivitAI, favorite, edit
-  metadata, More menu), and Overview / Examples / Versions tabs. Overview
-  shows click-to-copy trigger words, usage tips, notes, file info (name, size,
-  location, base model, SHA256, model/version IDs), sanitized version and
-  model descriptions and library status. The Examples tab is always present:
-  All / CivitAI / Custom filters with counts, a 2/3-column management grid with
-  `PREVIEW` / `CIVITAI` / `CUSTOM` badges, selection ring/check, per-tile
-  overflow menu and NSFW reveal, empty/filter-empty states, and
-  `Import examples`. Versions load lazily from CivitAI with current badge,
-  downloads, retry and empty/error states. Favorite writes through
-  `/save-metadata`; prev/next follows the loaded list order; Esc, overlay click
-  and browser back restore the library state. Edit metadata and Open in classic
-  UI bridge to the classic info sheet in a new tab.
+  converted and the hash stripped). Left Showcase = existing fixed stage +
+  filmstrip (no `THE LOOK` excerpt, no `Generated with` footer, fixed-height
+  context slot so stage geometry stays stable); selecting an example shows its
+  generation metadata, `Set as preview`, rating, overflow menu and source link.
+  Right header = semantic `model_name` H1 with inline pencil, inline Version name,
+  creator/update meta on the version line, compact Tags + inline tag editor, and
+  primary actions (Send, View on source, Favorite) on the left with legacy License
+  permission icons + neutral icon-only Delete anchored right. Top tabs stay
+  `Overview` / `Examples` / `Versions` (non-Overview panels unchanged). Overview
+  order: 3-row File stem/size, Location (open/copy) and Base model context →
+  compact Usage Tips strip (inline editor, measured validation, custom keys
+  preserved) → Trigger Words (2-line cap with measured `Expand all`, chip-mode
+  inline edit preserving internal commas, weight suggestions, drag reorder,
+  Save/Cancel) → Notes inline editor (measured ~4-line Show more, explicit
+  Save/Cancel) → formatted `About this version` (omitted when empty) → collapsed
+  model-level Model Description disclosure → borderless low-opacity hash/ID
+  footnote (SHA256 truncated, AutoV3/IDs omitted when missing or `"0"`, each copied
+  individually; on-demand `Calculate` for lazy-hash files). Field edits save only
+  their own metadata patch, file rename uses the dedicated `/rename` endpoint and
+  emits `path-changed`, and Esc cancels only the active inline editor. Full Edit
+  Metadata modal remains available via the explicit `ui.pendingEditPath` bridge.
 - **Showcase actions**: set an example as preview (remote
   `set-preview-from-url`, local/custom bytes via multipart `replace-preview`),
   set example content rating (PG/PG13/R/X/XXX → 1/2/4/8/16; custom uses the

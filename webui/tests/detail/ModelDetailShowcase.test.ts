@@ -27,6 +27,8 @@ const api = vi.hoisted(() => ({
   setExampleNsfwLevel: vi.fn(),
   deleteExampleImage: vi.fn(),
   importExampleImages: vi.fn(),
+  openModelFileLocation: vi.fn().mockResolvedValue({ success: true }),
+  calculateModelHash: vi.fn().mockResolvedValue({ success: true, sha256: 'c660c4c5530123456789abcdef8024f9', hash_status: 'completed' }),
   fetchBaseModels: vi.fn().mockResolvedValue([]),
   saveModelMetadata: vi.fn().mockResolvedValue({ success: true }),
   renameModelFile: vi.fn().mockResolvedValue({ success: true }),
@@ -810,7 +812,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
     expect(qa('detail-example-tile')).toHaveLength(3)
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
-    expect(qExists('detail-the-look')).toBe(true)
+    expect(qExists('detail-the-look')).toBe(false)
 
     // A reload still pointing at the deleted custom id also stays Local preview.
     first.wrapper.unmount()

@@ -368,6 +368,51 @@ export async function openExampleImagesFolder(
   return data
 }
 
+export interface OpenFileLocationResponse {
+  success?: boolean
+  mode?: string
+  path?: string
+  message?: string
+  error?: string
+}
+
+/** Open a model's folder in the OS file manager (`/api/lm/open-file-location`). */
+export async function openModelFileLocation(
+  filePath: string,
+  client: HttpClient = defaultHttp,
+): Promise<OpenFileLocationResponse> {
+  const data = await client.post<OpenFileLocationResponse>('/api/lm/open-file-location', {
+    body: { file_path: filePath },
+  })
+  if (!data || data.success === false) {
+    throw new Error(data?.error || 'Failed to open file location')
+  }
+  return data
+}
+
+export interface CalculateModelHashResponse {
+  success?: boolean
+  sha256?: string
+  hash_status?: string
+  error?: string
+}
+
+/** On-demand SHA256 calculation for lazily hashed files (checkpoints, etc.). */
+export async function calculateModelHash(
+  filePath: string,
+  prefix = 'loras',
+  client: HttpClient = defaultHttp,
+): Promise<CalculateModelHashResponse> {
+  const data = await client.post<CalculateModelHashResponse>(
+    `/api/lm/${encodeURIComponent(prefix)}/calculate-hash`,
+    { body: { file_path: filePath } },
+  )
+  if (!data || data.success === false || !data.sha256) {
+    throw new Error(data?.error || 'Failed to calculate model hash')
+  }
+  return data
+}
+
 export interface ActiveFiltersMirror {
   activeFolder: string | null
   recursiveSearch: boolean
