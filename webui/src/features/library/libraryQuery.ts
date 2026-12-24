@@ -193,7 +193,9 @@ export function useLibraryRouteState() {
   }
 
   function setFolder(folder: string) {
-    return update({ folder }, { push: true })
+    // Folder navigation exits View Local Versions (classic parity): keeping
+    // civitai_model_id together with folder would intersect them and often show 0 cards.
+    return update({ folder, vlmModelId: '', vlmBaseModel: '', vlmLabel: '' }, { push: true })
   }
 
   function setSearch(search: string) {

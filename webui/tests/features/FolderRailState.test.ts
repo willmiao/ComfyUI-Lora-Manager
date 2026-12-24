@@ -106,7 +106,7 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
   it('respects explicit false showEmptyFolders preference and turns it back on after inline create', async () => {
     writeStorage('loras_showEmptyFolders', 'false')
     await mountRail('/loras')
-    expect(api.fetchUnifiedFolderNodes).not.toHaveBeenCalled()
+    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
     expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).toBeNull()
 
     bq('folder-new-root').click()
@@ -126,7 +126,40 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
   it('also respects legacy 0 showEmptyFolders preference', async () => {
     writeStorage('loras_showEmptyFolders', '0')
     await mountRail('/loras')
-    expect(api.fetchUnifiedFolderNodes).not.toHaveBeenCalled()
+    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
+    expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).toBeNull()
+  })
+
+  it('dims and marks empty folders via data-empty without changing FolderOpen expanded icon semantics', async () => {
+    await mountRail('/loras')
+    const emptyRow = document.querySelector<HTMLElement>('[data-folder-rel="EmptyDeep"]')!
+    const nonEmptyRow = document.querySelector<HTMLElement>('[data-folder-rel="Style"]')!
+    expect(emptyRow.getAttribute('data-empty')).toBe('true')
+    expect(nonEmptyRow.getAttribute('data-empty')).toBe('false')
+  })
+
+  it('merges empty folders in sorted sibling order with existing folders', async () => {
+    api.fetchFolderIndex.mockResolvedValue({
+      success: true,
+      root: { count: 4, folders: { Zeta: { count: 2, folders: {} }, Alpha: { count: 2, folders: {} } } },
+    })
+    api.fetchUnifiedFolderNodes.mockResolvedValue([
+      { name: 'Middle', path: 'Middle', count: 0, children: [] },
+    ])
+    await mountRail('/loras')
+    const rels = Array.from(document.querySelectorAll('[data-folder-rel]')).map((el) => el.getAttribute('data-folder-rel'))
+    expect(rels).toEqual(['Alpha', 'Middle', 'Zeta'])
+  })
+
+  it('selecting a folder exits View Local Versions (clears vlm params)', async () => {
+    await mountRail('/loras?folder=Style&vlm=123&vlm_name=SomeModel')
+    expect(readLibraryFilters(router.currentRoute.value.query).vlmModelId).toBe('123')
+    const rootBtn = document.querySelector<HTMLButtonElement>('[data-testid="folder-root-row"]')!
+    rootBtn.click()
+    await settle(30)
+    const f = readLibraryFilters(router.currentRoute.value.query)
+    expect(f.folder).toBe('')
+    expect(f.vlmModelId).toBe('')
   })
 
   it('does not force route folder back to root when folder is missing from folder-index', async () => {
@@ -159,6 +192,8 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     const listCountSpans = document.querySelector<HTMLElement>('[data-folder-rel="Style"] button span.font-mono')
     expect(listCountSpans).toBeNull()
 
+    bq('sidebar-view-options').click()
+    await settle(5)
     bq('view-mode-tree').click()
     await settle(30)
     expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(true)
@@ -174,6 +209,8 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     bq('view-mode-list').click()
     await settle(20)
     expect(localStorage.getItem('lora_manager_loras_recursiveSearch')).toBe('false')
+    bq('sidebar-view-options').click()
+    await settle(5)
     bq('view-mode-tree').click()
     await settle(30)
     expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(false)
@@ -248,7 +285,7 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     expect(triggerText).not.toContain(formatFileSize(999 * 1024 * 1024 * 1024))
   })
 
-  it('unfiltered view calls fetchFolderIndex with zero args; facet filters fetch with useActiveFilters after 380ms', async () => {
+  it('facet filter changes keep unfiltered folder index and never collapse tree to skeletons', async () => {
     await mountRail('/loras')
     expect(api.fetchFolderIndex).toHaveBeenCalledWith()
     expect(api.fetchFolderIndex).not.toHaveBeenCalledWith(undefined, { useActiveFilters: true })
@@ -256,16 +293,16 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     api.fetchFolderIndex.mockClear()
     await router.push('/loras?base_model=FLUX.1%20D')
     await settle(200)
+    expect(document.querySelector('[data-folder-rel="Style"]')).not.toBeNull()
     expect(api.fetchFolderIndex).not.toHaveBeenCalled()
     await settle(320)
-    expect(api.fetchFolderIndex).toHaveBeenCalledWith(undefined, { useActiveFilters: true })
+    expect(api.fetchFolderIndex).not.toHaveBeenCalledWith(undefined, { useActiveFilters: true })
+    expect(document.querySelector('[data-folder-rel="Style"]')).not.toBeNull()
   })
 
-  it('deep link with facet filters waits for debounce before calling fetchFolderIndex with active filters', async () => {
+  it('deep link with facet filters loads unfiltered folder index immediately', async () => {
     await mountRail('/loras?fav=1')
-    // During the initial 380ms window, active-filter fetch must not have fired yet.
+    expect(api.fetchFolderIndex).toHaveBeenCalledWith()
     expect(api.fetchFolderIndex).not.toHaveBeenCalledWith(undefined, { useActiveFilters: true })
-    await settle(450)
-    expect(api.fetchFolderIndex).toHaveBeenCalledWith(undefined, { useActiveFilters: true })
   })
 })

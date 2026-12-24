@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   Check,
   ChevronDown,
@@ -19,6 +19,14 @@ import {
   TriangleAlert,
 } from '@lucide/vue'
 import {
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuRoot,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   PopoverContent,
   PopoverPortal,
   PopoverRoot,
@@ -44,6 +52,9 @@ import {
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import {
   buildFolderMenuItems,
+  collectFolderPaths,
+  compareFolderPaths,
+  filterNonEmptyFolderTree,
   joinRelativeSubfolder,
   mergeExtraFoldersIntoTree,
   rekeyExpandedFolders,
@@ -57,8 +68,6 @@ import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { t } from '@/i18n'
 import {
   buildLibraryQuery,
-  filterKey,
-  readLibraryFilters,
   useLibraryRouteState,
 } from '@/features/library/libraryQuery'
 import { readBooleanPreference } from '@/runtime/storage'
@@ -89,55 +98,14 @@ const toast = useToastStore()
 const ui = useUiStore()
 const queryClient = useQueryClient()
 
-// Folder counts follow active facet filters once LibraryView's debounced
-// server-side mirror (300ms) has had time to land. Unfiltered views keep the
-// shared `['loras', 'folder-index']` cache entry and zero-arg fetch call.
-const hasFacetFilters = computed(() => {
-  const f = readLibraryFilters(route.query)
-  return Boolean(
-    f.baseModels.length ||
-      f.modelTypes.length ||
-      f.tagInclude.length ||
-      f.tagExclude.length ||
-      f.autoTagInclude.length ||
-      f.autoTagExclude.length ||
-      f.favoritesOnly,
-  )
-})
-const filterReady = ref(!hasFacetFilters.value)
-const activeFilterKey = ref(filterKey(readLibraryFilters(route.query)))
-let folderFilterTimer: ReturnType<typeof setTimeout> | null = null
-watch(
-  () => filterKey(readLibraryFilters(route.query)),
-  () => {
-    if (folderFilterTimer) clearTimeout(folderFilterTimer)
-    folderFilterTimer = null
-    if (!hasFacetFilters.value) {
-      filterReady.value = true
-      return
-    }
-    filterReady.value = false
-    folderFilterTimer = setTimeout(() => {
-      folderFilterTimer = null
-      activeFilterKey.value = filterKey(readLibraryFilters(route.query))
-      filterReady.value = true
-    }, 380)
-  },
-  { immediate: true },
-)
-onBeforeUnmount(() => {
-  if (folderFilterTimer) clearTimeout(folderFilterTimer)
-})
-
+// Folder membership and emptiness stay unfiltered by facet filters (classic
+// parity): facet changes never collapse the tree to a skeleton or mark folders
+// whose models fall outside the filter as count-0 "empty".
 const folderQuery = useQuery({
-  queryKey: computed(() =>
-    hasFacetFilters.value
-      ? ['loras', 'folder-index', 'active-filters', filterReady.value ? activeFilterKey.value : 'pending']
-      : ['loras', 'folder-index'],
-  ),
-  queryFn: () => (hasFacetFilters.value ? fetchFolderIndex(undefined, { useActiveFilters: true }) : fetchFolderIndex()),
-  enabled: computed(() => !hasFacetFilters.value || filterReady.value),
+  queryKey: ['loras', 'folder-index'],
+  queryFn: () => fetchFolderIndex(),
   staleTime: 60_000,
+  placeholderData: keepPreviousData,
 })
 
 const overviewQuery = useQuery({
@@ -160,22 +128,44 @@ const showEmptyFolders = ref(
 const unifiedTreeQuery = useQuery({
   queryKey: ['loras', 'unified-folder-tree'],
   queryFn: () => fetchUnifiedFolderNodes(),
-  enabled: showEmptyFolders,
+  // Always loaded so Show empty folders is an instant client-side filter.
+  enabled: true,
   staleTime: 30_000,
 })
 
+const serverFolderPaths = computed<Set<string>>(() => {
+  const paths = collectFolderPaths(unifiedTreeQuery.data.value || [])
+  const walkIndex = (folders: Record<string, unknown> | undefined, prefix: string) => {
+    for (const [name, raw] of Object.entries(folders || {})) {
+      const rel = prefix ? `${prefix}/${name}` : name
+      paths.add(rel)
+      const childFolders = (raw as { folders?: Record<string, unknown> } | undefined)?.folders
+      walkIndex(childFolders, rel)
+    }
+  }
+  walkIndex(folderQuery.data.value?.root?.folders as Record<string, unknown> | undefined, '')
+  return paths
+})
+
+// Optimistic created folders only bridge the refetch window; once server
+// folder lists contain them they are dropped so later deletes can't leave ghosts.
+watch(
+  serverFolderPaths,
+  (paths) => {
+    if (!localExtraFolders.value.length) return
+    const next = localExtraFolders.value.filter((p) => !paths.has(p))
+    if (next.length !== localExtraFolders.value.length) localExtraFolders.value = next
+  },
+  { immediate: true },
+)
+
 const tree = computed<FolderNode[]>(() => {
   const extras = [...localExtraFolders.value]
-  if (showEmptyFolders.value && Array.isArray(unifiedTreeQuery.data.value)) {
-    const collect = (nodes: FolderNode[]) => {
-      for (const n of nodes) {
-        extras.push(n.path)
-        if (n.children?.length) collect(n.children)
-      }
-    }
-    collect(unifiedTreeQuery.data.value)
+  if (Array.isArray(unifiedTreeQuery.data.value)) {
+    for (const p of collectFolderPaths(unifiedTreeQuery.data.value)) extras.push(p)
   }
-  return mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), extras)
+  const merged = mergeExtraFoldersIntoTree(buildFolderTree(folderQuery.data.value?.root), extras)
+  return showEmptyFolders.value ? merged : filterNonEmptyFolderTree(merged)
 })
 const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
 const overview = computed(() => overviewQuery.data.value?.data)
@@ -196,18 +186,14 @@ const viewMode = ref<'tree' | 'list'>(
   readStorage(DISPLAY_MODE_STORAGE_KEY) === 'list' ? 'list' : 'tree',
 )
 const viewOptionsOpen = ref(false)
-const viewOptionsTriggerEl = ref<HTMLButtonElement | null>(null)
-
-function onViewOptionsKeydown(event: KeyboardEvent): void {
-  if (!viewOptionsOpen.value || event.key !== 'Escape') return
-  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
-  viewOptionsOpen.value = false
-  event.preventDefault()
-  viewOptionsTriggerEl.value?.focus()
-}
-
-onMounted(() => window.addEventListener('keydown', onViewOptionsKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onViewOptionsKeydown))
+const viewOptionItemClass =
+  'flex h-8 cursor-pointer items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:cursor-default disabled:opacity-40'
+const {
+  triggerEl: viewOptionsTriggerEl,
+  onTriggerKeydown: onViewOptionsTriggerKeydown,
+  onTriggerPointerdown: onViewOptionsTriggerPointerdown,
+  onCloseAutoFocus: onViewOptionsCloseAutoFocus,
+} = useTriggerFocusRestore()
 
 watch(
   expanded,
@@ -249,6 +235,7 @@ interface FlatFolder {
   depth: number
   hasChildren: boolean
   isExpanded: boolean
+  isEmpty: boolean
 }
 
 const flatFolders = computed<FlatFolder[]>(() => {
@@ -256,18 +243,18 @@ const flatFolders = computed<FlatFolder[]>(() => {
     const all: FlatFolder[] = []
     const walkAll = (nodes: FolderNode[]) => {
       for (const node of nodes) {
-        all.push({ node, depth: 0, hasChildren: false, isExpanded: false })
+        all.push({ node, depth: 0, hasChildren: false, isExpanded: false, isEmpty: node.count === 0 })
         if (node.children.length) walkAll(node.children)
       }
     }
     walkAll(tree.value)
-    return all.sort((a, b) => a.node.path.localeCompare(b.node.path))
+    return all.sort((a, b) => compareFolderPaths(a.node.path, b.node.path))
   }
   const out: FlatFolder[] = []
   const walk = (nodes: FolderNode[], depth: number) => {
     for (const node of nodes) {
       const isExpanded = expanded.value.has(node.path)
-      out.push({ node, depth, hasChildren: node.children.length > 0, isExpanded })
+      out.push({ node, depth, hasChildren: node.children.length > 0, isExpanded, isEmpty: node.count === 0 })
       if (isExpanded && node.children.length) walk(node.children, depth + 1)
     }
   }
@@ -1031,79 +1018,80 @@ const {
         >
           <FolderOpen :size="14" :stroke-width="1.7" aria-hidden="true" />
         </button>
-        <div class="relative">
-          <button
-            ref="viewOptionsTriggerEl"
-            type="button"
-            class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-            :class="viewOptionsOpen ? 'bg-hover text-ink' : ''"
-            :aria-label="t('webui.sidebar.viewOptions', {}, 'Folder view options')"
-            :title="t('webui.sidebar.viewOptions', {}, 'Folder view options')"
-            aria-haspopup="menu"
-            :aria-expanded="viewOptionsOpen ? 'true' : 'false'"
-            data-testid="sidebar-view-options"
-            @click="viewOptionsOpen = !viewOptionsOpen"
-          >
-            <SlidersHorizontal :size="13" :stroke-width="1.8" aria-hidden="true" />
-          </button>
-          <div
-            v-if="viewOptionsOpen"
-            class="absolute right-0 top-[30px] z-[60] w-[224px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
-              role="menu"
-              data-testid="sidebar-view-options-menu"
+        <DropdownMenuRoot v-model:open="viewOptionsOpen">
+          <DropdownMenuTrigger as-child>
+            <button
+              ref="viewOptionsTriggerEl"
+              type="button"
+              class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
+              :class="viewOptionsOpen ? 'bg-hover text-ink' : ''"
+              :aria-label="t('sidebar.viewOptions', {}, 'View options')"
+              :title="t('sidebar.viewOptions', {}, 'View options')"
+              data-testid="sidebar-view-options"
+              @keydown="onViewOptionsTriggerKeydown"
+              @pointerdown="onViewOptionsTriggerPointerdown"
             >
-              <button
-                type="button"
-                role="menuitemradio"
-                :aria-checked="viewMode === 'tree'"
-                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)]"
-                data-testid="view-mode-tree"
-                @click="setViewMode('tree')"
-              >
-                <Check v-if="viewMode === 'tree'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
-                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
-                {{ t('sidebar.treeView', {}, 'Tree view') }}
-              </button>
-              <button
-                type="button"
-                role="menuitemradio"
-                :aria-checked="viewMode === 'list'"
-                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)]"
-                data-testid="view-mode-list"
-                @click="setViewMode('list')"
-              >
-                <Check v-if="viewMode === 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
-                <span v-else class="w-3.5 flex-none" aria-hidden="true" />
-                {{ t('webui.sidebar.listView', {}, 'List view (flat paths)') }}
-              </button>
-              <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                :aria-checked="filters.recursive ? 'true' : 'false'"
+              <SlidersHorizontal :size="13" :stroke-width="1.8" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent
+              align="end"
+              :side-offset="6"
+              :collision-padding="10"
+              class="z-[70] w-[208px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+              data-testid="sidebar-view-options-menu"
+              @close-auto-focus="onViewOptionsCloseAutoFocus"
+            >
+              <DropdownMenuRadioGroup :model-value="viewMode">
+                <DropdownMenuRadioItem
+                  value="tree"
+                  :class="viewOptionItemClass"
+                  data-testid="view-mode-tree"
+                  @select="setViewMode('tree')"
+                >
+                  <Check v-if="viewMode === 'tree'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
+                  <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                  {{ t('sidebar.treeView', {}, 'Tree view') }}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem
+                  value="list"
+                  :class="viewOptionItemClass"
+                  data-testid="view-mode-list"
+                  @select="setViewMode('list')"
+                >
+                  <Check v-if="viewMode === 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
+                  <span v-else class="w-3.5 flex-none" aria-hidden="true" />
+                  {{ t('sidebar.listView', {}, 'List view') }}
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator class="my-1 h-px bg-line" />
+              <DropdownMenuCheckboxItem
+                :model-value="filters.recursive && viewMode !== 'list'"
                 :disabled="viewMode === 'list'"
-                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)] disabled:opacity-40"
+                :class="viewOptionItemClass"
                 data-testid="toggle-recursive"
-                @click="toggleViewRecursive"
+                @select.prevent
+                @update:model-value="toggleViewRecursive"
               >
                 <Check v-if="filters.recursive && viewMode !== 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
                 <span v-else class="w-3.5 flex-none" aria-hidden="true" />
                 {{ t('sidebar.recursiveOn', {}, 'Include subfolders') }}
-              </button>
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                :aria-checked="showEmptyFolders ? 'true' : 'false'"
-                class="flex h-8 w-full items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink hover:bg-[var(--lm-menu-hover)]"
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                :model-value="showEmptyFolders"
+                :class="viewOptionItemClass"
                 data-testid="toggle-show-empty-folders"
-                @click="toggleShowEmptyFolders"
+                @select.prevent
+                @update:model-value="toggleShowEmptyFolders"
               >
                 <Check v-if="showEmptyFolders" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
                 <span v-else class="w-3.5 flex-none" aria-hidden="true" />
                 {{ t('sidebar.showEmptyFolders', {}, 'Show empty folders') }}
-              </button>
-            </div>
-        </div>
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
         <button
           type="button"
           class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
@@ -1115,7 +1103,6 @@ const {
           <ChevronsDownUp :size="14" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </div>
-      <div v-if="viewOptionsOpen" class="fixed inset-0 z-40" aria-hidden="true" @click="viewOptionsOpen = false" />
     </div>
 
     <!-- Root -->
@@ -1181,6 +1168,7 @@ const {
           ]"
           role="treeitem"
           :data-folder-rel="item.node.path"
+          :data-empty="item.isEmpty ? 'true' : 'false'"
           :data-drop-folder-rel="item.node.path"
           :data-drop-target="dropTargetRel === item.node.path ? 'true' : undefined"
           :aria-expanded="item.hasChildren ? item.isExpanded : undefined"
@@ -1210,11 +1198,17 @@ const {
               :is="item.isExpanded && item.hasChildren ? FolderOpen : Folder"
               :size="14"
               :stroke-width="1.6"
-              class="flex-none"
-              :class="filters.folder === item.node.path ? 'text-accent' : 'text-faint group-hover:text-subtle'"
+              class="folder-icon flex-none"
+              :class="[
+                filters.folder === item.node.path ? 'text-accent' : 'text-faint group-hover:text-subtle',
+                item.isEmpty && filters.folder !== item.node.path ? 'opacity-45' : '',
+              ]"
               aria-hidden="true"
             />
-            <span class="min-w-0 flex-1 truncate">{{ viewMode === 'list' ? item.node.path : item.node.name }}</span>
+            <span
+              class="folder-name min-w-0 flex-1 truncate"
+              :class="item.isEmpty && filters.folder !== item.node.path ? 'opacity-55 italic' : ''"
+            >{{ viewMode === 'list' ? item.node.path : item.node.name }}</span>
             <span
               v-if="viewMode !== 'list'"
               class="flex-none pr-1 font-mono lm-t-micro tabular-nums"

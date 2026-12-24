@@ -58,11 +58,24 @@ export function joinRelativeSubfolder(parentRel: string, leafName: string): stri
 
 import type { FolderNode } from '@/api/types'
 
-/** Merge locally created folder paths (incl. empty folders absent from model-count index) into FolderNode tree. */
+function compareFolderNodes(a: FolderNode, b: FolderNode): number {
+  return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.name.localeCompare(b.name)
+}
+
+export function compareFolderPaths(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { sensitivity: 'base' }) || a.localeCompare(b)
+}
+
+/** Merge extra folder paths (incl. empty folders absent from model-count index) into a sorted FolderNode tree. */
 export function mergeExtraFoldersIntoTree(nodes: FolderNode[], extraPaths: string[]): FolderNode[] {
-  const clone = (list: FolderNode[]): FolderNode[] => list.map((n) => ({ ...n, children: clone(n.children || []) }))
+  const clone = (list: FolderNode[]): FolderNode[] =>
+    list
+      .map((n) => ({ ...n, children: clone(n.children || []) }))
+      .sort(compareFolderNodes)
   const root = clone(nodes || [])
-  const sorted = [...new Set((extraPaths || []).filter(Boolean))].sort()
+  const sorted = [...new Set((extraPaths || []).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }) || a.localeCompare(b),
+  )
   for (const rel of sorted) {
     const segs = rel.split('/').filter(Boolean)
     let list = root
@@ -73,9 +86,29 @@ export function mergeExtraFoldersIntoTree(nodes: FolderNode[], extraPaths: strin
       if (!found) {
         found = { name: seg, path: curPath, count: 0, children: [] }
         list.push(found)
+        list.sort(compareFolderNodes)
       }
       list = found.children
     }
   }
   return root
+}
+
+/** Drop empty subtrees (subtree model count === 0) for Show empty folders = off. */
+export function filterNonEmptyFolderTree(nodes: FolderNode[]): FolderNode[] {
+  return nodes
+    .filter((n) => n.count > 0)
+    .map((n) => ({ ...n, children: filterNonEmptyFolderTree(n.children || []) }))
+}
+
+export function collectFolderPaths(nodes: FolderNode[]): Set<string> {
+  const out = new Set<string>()
+  const walk = (list: FolderNode[]) => {
+    for (const n of list) {
+      out.add(n.path)
+      if (n.children?.length) walk(n.children)
+    }
+  }
+  walk(nodes || [])
+  return out
 }

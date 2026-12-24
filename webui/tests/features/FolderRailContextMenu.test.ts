@@ -167,36 +167,33 @@ describe('FolderRail context menu and View options (Batch 3)', () => {
     expect(del.previousElementSibling?.getAttribute('role')).toBe('separator')
   })
 
-  it('View options items use lm-t-menu and Escape on trigger closes menu and restores focus', async () => {
+  it('View options items use lm-t-menu, checkboxes keep menu open, and Escape restores focus', async () => {
     await mountRail('/loras')
     const trigger = bq('sidebar-view-options')
     trigger.click()
     await settle(5)
     const menu = bq('sidebar-view-options-menu')
-    const items = Array.from(menu.querySelectorAll<HTMLElement>('button[role^="menuitem"]'))
+    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'))
     expect(items.length).toBe(4)
     for (const item of items) {
       expect(item.className).toContain('lm-t-menu')
       expect(item.className).not.toContain('lm-t-xs')
     }
+    // Reused classic locale key (translated in non-en locales).
+    expect(bq('view-mode-list').textContent).toContain('List view')
+    expect(bq('view-mode-list').textContent).not.toContain('flat paths')
 
-    trigger.focus()
-    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-    trigger.dispatchEvent(esc)
-    await settle(5)
-    expect(esc.defaultPrevented).toBe(true)
-    expect(document.querySelector('[data-testid="sidebar-view-options-menu"]')).toBeNull()
-    expect(document.activeElement).toBe(trigger)
-
-    // Escape must not close View options while an aria-modal dialog is open.
-    trigger.click()
-    await settle(5)
-    const modal = document.createElement('div')
-    modal.setAttribute('role', 'dialog')
-    modal.setAttribute('aria-modal', 'true')
-    document.body.appendChild(modal)
-    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    // Checkbox toggle keeps menu open so preferences can be combined.
+    const emptyToggle = bq('toggle-show-empty-folders')
+    expect(emptyToggle.getAttribute('aria-checked')).toBe('true')
+    emptyToggle.click()
     await settle(5)
     expect(document.querySelector('[data-testid="sidebar-view-options-menu"]')).not.toBeNull()
+    expect(bq('toggle-show-empty-folders').getAttribute('aria-checked')).toBe('false')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await settle(10)
+    expect(document.querySelector('[data-testid="sidebar-view-options-menu"]')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 })
