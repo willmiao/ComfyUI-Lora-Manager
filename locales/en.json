@@ -3826,6 +3826,7 @@
       "examplesForce": "All examples (Force)",
       "hintInline": "Click or drag to select · Shift-click for range",
       "tagDialogSummary": "{count} model(s) · {tags} tag(s)",
+      "applyFilenameTemplateSelected": "Apply filename template…",
       "movePartialDetail": "{ok} moved, {fail} failed: {details}",
       "favorite": "Favorite",
       "more": "More",

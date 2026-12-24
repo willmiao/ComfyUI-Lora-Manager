@@ -46,6 +46,7 @@ export type CardMenuIcon =
   | 'trash'
   | 'eyeOff'
   | 'link'
+  | 'restore'
 
 export interface CardMenuItem {
   id: string
@@ -59,6 +60,7 @@ export interface CardMenuItem {
   hint?: string
   danger?: boolean
   checked?: boolean
+  accent?: boolean
   testid?: string
   children?: CardMenuItem[]
 }
@@ -68,12 +70,15 @@ export interface CardMenuContext {
   sourceLabel: string | null
   hasHash: boolean
   standalone: boolean
+  /** Excluded view swaps Exclude Model -> Restore Model in place (classic parity). */
+  excluded: boolean
 }
 
 export function cardMenuContext(
   model: LoraModel,
   favorite: boolean,
   standalone = false,
+  excluded = false,
 ): CardMenuContext {
   const target = getCivitaiTarget(model)
   return {
@@ -81,6 +86,7 @@ export function cardMenuContext(
     sourceLabel: target?.label || null,
     hasHash: Boolean(model.sha256),
     standalone,
+    excluded: excluded || Boolean(model.exclude),
   }
 }
 
@@ -89,48 +95,18 @@ function leaf(partial: Omit<CardMenuItem, 'group'> & { group: number }): CardMen
 }
 
 /**
- * Grouped card context menu (canvas board 16): groups keep classic action parity
- * while submenus absorb long-tail copy and Send-to-workflow variants. Destructive
- * items (exclude/delete) are added in the bulk/delete slice with danger styling.
+ * Card context menu aligned with classic LoRA menu group order for muscle memory:
+ * 0 Metadata & links -> 1 Workflow (flat Append/Replace) -> 2 Examples & preview ->
+ * 3 Attributes (rating, favorite) -> 4 Organize (move, copy file info) -> 5 Exclude/Restore + Delete.
  */
 export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   const sendDisabled = ctx.standalone
-  const items: CardMenuItem[] = [
+  const linkChildren: CardMenuItem[] = [
+    leaf({ id: 'link-civitai', group: 0, labelKey: 'loras.contextMenu.linkCivitai', fallback: 'Link to CivitAI', icon: 'external' }),
+    leaf({ id: 'link-source', group: 0, labelKey: 'loras.contextMenu.linkModelSource', fallback: 'Link to Model Source', icon: 'link' }),
   ]
-  if (ctx.hasHash) {
-    items.push(
-      leaf({
-        id: 'open-example-images',
-        group: 0,
-        labelKey: 'loras.contextMenu.openExamples',
-        fallback: 'Open Examples Folder',
-        icon: 'folder',
-      }),
-      {
-        id: 'download-examples',
-        group: 0,
-        labelKey: 'webui.bulk.downloadExamplesMenu',
-        fallback: 'Download examples',
-        icon: 'download',
-        testid: 'card-menu-download-examples',
-        children: [
-          leaf({ id: 'download-examples-missing', group: 0, labelKey: 'webui.bulk.examplesMissing', fallback: 'Missing examples' }),
-          leaf({ id: 'download-examples-force', group: 0, labelKey: 'webui.bulk.examplesForce', fallback: 'All examples (Force)' }),
-        ],
-      },
-    )
-  }
-  items.push(
-    leaf({
-      id: 'toggle-favorite',
-      group: 0,
-      labelKey: ctx.favorite ? 'modelCard.actions.removeFromFavorites' : 'modelCard.actions.addToFavorites',
-      fallback: ctx.favorite ? 'Remove from favorites' : 'Add to favorites',
-      icon: 'star',
-    }),
-  )
   if (ctx.sourceLabel) {
-    items.push(
+    linkChildren.push(
       leaf({
         id: 'open-source',
         group: 0,
@@ -142,125 +118,166 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     )
   }
 
-  items.push(
-    leaf({ id: 'copy-syntax', group: 1, labelKey: 'loras.contextMenu.copySyntax', fallback: 'Copy LoRA Syntax', icon: 'copy' }),
-    {
-      id: 'send-to-workflow',
-      group: 1,
-      labelKey: 'modals.model.actions.sendToWorkflow',
-      fallback: 'Send to ComfyUI',
-      icon: 'send',
-      disabled: sendDisabled,
-      disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
-      hint: sendDisabled ? 'Standalone' : undefined,
-      testid: 'card-menu-send-to-workflow',
-      children: [
-        leaf({
-          id: 'send-append',
-          group: 0,
-          labelKey: 'loras.contextMenu.sendToWorkflowAppend',
-          fallback: 'Send to Workflow (Append)',
-          disabled: sendDisabled,
-        }),
-        leaf({
-          id: 'send-replace',
-          group: 0,
-          labelKey: 'loras.contextMenu.sendToWorkflowReplace',
-          fallback: 'Send to Workflow (Replace)',
-          disabled: sendDisabled,
-        }),
-      ],
-    },
-    leaf({
-      id: 'replace-preview',
-      group: 1,
-      labelKey: 'loras.contextMenu.replacePreview',
-      fallback: 'Replace Preview',
-      icon: 'image',
-    }),
-    leaf({
-      id: 'set-rating',
-      group: 1,
-      labelKey: 'loras.contextMenu.setContentRating',
-      fallback: 'Set Content Rating',
-      icon: 'shield',
-    }),
-  )
-
-  items.push(
+  const items: CardMenuItem[] = [
+    // 0. Metadata & links (classic top block)
     leaf({
       id: 'refresh-metadata',
-      group: 2,
+      group: 0,
       labelKey: 'loras.contextMenu.refreshMetadata',
       fallback: 'Refresh CivitAI Data',
       icon: 'refresh',
     }),
     leaf({
       id: 'check-updates',
-      group: 2,
+      group: 0,
       labelKey: 'loras.contextMenu.checkUpdates',
       fallback: 'Check Updates',
       icon: 'updates',
     }),
     leaf({
       id: 'edit-precision',
-      group: 2,
+      group: 0,
       labelKey: 'loras.contextMenu.editPrecision',
       fallback: 'Edit Precision',
       icon: 'gauge',
     }),
-  )
+    {
+      id: 'link-model',
+      group: 0,
+      labelKey: 'loras.contextMenu.linkModel',
+      fallback: 'Link Model',
+      icon: 'link',
+      testid: 'card-menu-link-model',
+      children: linkChildren,
+    },
+    // 1. Workflow — flat like classic sendappend/sendreplace
+    leaf({ id: 'copy-syntax', group: 1, labelKey: 'loras.contextMenu.copySyntax', fallback: 'Copy LoRA Syntax', icon: 'copy' }),
+    leaf({
+      id: 'send-append',
+      group: 1,
+      labelKey: 'loras.contextMenu.sendToWorkflowAppend',
+      fallback: 'Send to Workflow (Append)',
+      icon: 'send',
+      disabled: sendDisabled,
+      disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
+      hint: '',
+      testid: 'card-menu-send-append',
+    }),
+    leaf({
+      id: 'send-replace',
+      group: 1,
+      labelKey: 'loras.contextMenu.sendToWorkflowReplace',
+      fallback: 'Send to Workflow (Replace)',
+      icon: 'send',
+      disabled: sendDisabled,
+      disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
+      hint: '',
+      testid: 'card-menu-send-replace',
+    }),
+    // 2. Examples & preview
+    leaf({
+      id: 'replace-preview',
+      group: 2,
+      labelKey: 'loras.contextMenu.replacePreview',
+      fallback: 'Replace Preview',
+      icon: 'image',
+    }),
+    // 3. Attributes
+    leaf({
+      id: 'set-rating',
+      group: 3,
+      labelKey: 'loras.contextMenu.setContentRating',
+      fallback: 'Set Content Rating',
+      icon: 'shield',
+    }),
+    leaf({
+      id: 'toggle-favorite',
+      group: 3,
+      labelKey: ctx.favorite ? 'modelCard.actions.removeFromFavorites' : 'modelCard.actions.addToFavorites',
+      fallback: ctx.favorite ? 'Remove from favorites' : 'Add to favorites',
+      icon: 'star',
+    }),
+    // 4. Organize
+    leaf({
+      id: 'move-model',
+      group: 4,
+      labelKey: 'loras.contextMenu.moveToFolder',
+      fallback: 'Move to Folder',
+      icon: 'folder',
+    }),
+    {
+      id: 'copy-info',
+      group: 4,
+      labelKey: 'webui.menu.copyFileInfo',
+      fallback: 'Copy file info',
+      icon: 'copy',
+      testid: 'card-menu-copy-info',
+      children: [
+        leaf({ id: 'copy-path', group: 0, labelKey: 'webui.menu.copyFilePath', fallback: 'Copy file path', icon: 'path' }),
+        leaf({ id: 'copy-filename', group: 0, labelKey: 'webui.menu.copyFileName', fallback: 'Copy file name', icon: 'file' }),
+        leaf({
+          id: 'copy-hash',
+          group: 0,
+          labelKey: 'webui.menu.copySha256',
+          fallback: 'Copy SHA256',
+          icon: 'hash',
+          disabled: !ctx.hasHash,
+        }),
+      ],
+    },
+  ]
 
-  items.push({
-    id: 'link-model',
-    group: 3,
-    labelKey: 'loras.contextMenu.linkModel',
-    fallback: 'Link Model',
-    icon: 'link',
-    testid: 'card-menu-link-model',
-    children: [
-      leaf({ id: 'link-civitai', group: 0, labelKey: 'loras.contextMenu.linkCivitai', fallback: 'Link to CivitAI' }),
-      leaf({ id: 'link-source', group: 0, labelKey: 'loras.contextMenu.linkModelSource', fallback: 'Link to Model Source' }),
-    ],
-  })
-  items.push({
-    id: 'move-model',
-    group: 3,
-    labelKey: 'loras.contextMenu.moveToFolder',
-    fallback: 'Move to Folder',
-    icon: 'folder',
-  })
-  items.push({
-    id: 'copy-info',
-    group: 3,
-    labelKey: 'webui.menu.copyFileInfo',
-    fallback: 'Copy file info',
-    icon: 'copy',
-    testid: 'card-menu-copy-info',
-    children: [
-      leaf({ id: 'copy-path', group: 0, labelKey: 'webui.menu.copyFilePath', fallback: 'Copy file path', icon: 'path' }),
-      leaf({ id: 'copy-filename', group: 0, labelKey: 'webui.menu.copyFileName', fallback: 'Copy file name', icon: 'file' }),
+  // Insert Open Examples Folder + Download Example Images ahead of Replace Preview in group 2 when hash exists.
+  if (ctx.hasHash) {
+    const firstPreviewIndex = items.findIndex((item) => item.id === 'replace-preview')
+    items.splice(
+      firstPreviewIndex,
+      0,
       leaf({
-        id: 'copy-hash',
-        group: 0,
-        labelKey: 'webui.menu.copySha256',
-        fallback: 'Copy SHA256',
-        icon: 'hash',
-        disabled: !ctx.hasHash,
+        id: 'open-example-images',
+        group: 2,
+        labelKey: 'loras.contextMenu.openExamples',
+        fallback: 'Open Examples Folder',
+        icon: 'path',
       }),
-    ],
-  })
+      {
+        id: 'download-examples',
+        group: 2,
+        labelKey: 'loras.contextMenu.downloadExamples',
+        fallback: 'Download Example Images',
+        icon: 'download',
+        testid: 'card-menu-download-examples',
+        children: [
+          leaf({ id: 'download-examples-missing', group: 0, labelKey: 'loras.contextMenu.downloadMissingExamples', fallback: 'Download Missing', icon: 'download' }),
+          leaf({ id: 'download-examples-force', group: 0, labelKey: 'loras.contextMenu.reprocessExamples', fallback: 'Re-process All', icon: 'refresh' }),
+        ],
+      },
+    )
+  }
 
-  items.push({
-    id: 'exclude',
-    group: 4,
-    labelKey: 'loras.contextMenu.excludeModel',
-    fallback: 'Exclude Model',
-    icon: 'eyeOff',
-  })
+  // 5. Destructive / Restore (classic swap in place in Excluded view)
+  if (ctx.excluded) {
+    items.push({
+      id: 'restore',
+      group: 5,
+      labelKey: 'loras.contextMenu.restoreModel',
+      fallback: 'Restore model',
+      icon: 'restore',
+      accent: true,
+      testid: 'card-menu-restore',
+    })
+  } else {
+    items.push({
+      id: 'exclude',
+      group: 5,
+      labelKey: 'loras.contextMenu.excludeModel',
+      fallback: 'Exclude Model',
+      icon: 'eyeOff',
+    })
+  }
   items.push({
     id: 'delete',
-    group: 4,
+    group: 5,
     labelKey: 'loras.contextMenu.deleteModel',
     fallback: 'Delete Model',
     icon: 'trash',

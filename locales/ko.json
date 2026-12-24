@@ -3826,6 +3826,7 @@
             "examplesForce": "[TODO: Translate] All examples (Force)",
             "hintInline": "[TODO: Translate] Click or drag to select · Shift-click for range",
             "tagDialogSummary": "[TODO: Translate] {count} model(s) · {tags} tag(s)",
+            "applyFilenameTemplateSelected": "[TODO: Translate] Apply filename template…",
             "movePartialDetail": "[TODO: Translate] {ok} moved, {fail} failed: {details}",
             "favorite": "[TODO: Translate] Favorite",
             "more": "[TODO: Translate] More",

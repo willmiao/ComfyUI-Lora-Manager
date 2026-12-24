@@ -24,6 +24,9 @@ const api = vi.hoisted(() => ({
   pushLoraActiveFilters: vi.fn(),
   moveModelsToFolderBulk: vi.fn(),
   moveModelToFolder: vi.fn(),
+  setModelExcluded: vi.fn(),
+  openExampleImagesFolder: vi.fn(),
+  fetchExcludedLoras: vi.fn(),
 }))
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -62,6 +65,10 @@ async function mountLibrary() {
         FilterInspector: true,
         DuplicatesWorkspace: true,
         ModelDetailSheet: true,
+        FilenameTemplateDialog: {
+          props: ['open', 'filePaths'],
+          template: '<div data-testid="ft-stub" :data-paths="JSON.stringify(filePaths)"></div>',
+        },
         MoveModelDialog: {
           props: ['open'],
           emits: ['move'],
@@ -101,6 +108,9 @@ beforeEach(() => {
   api.fetchPriorityTags.mockResolvedValue([])
   api.fetchBaseModels.mockResolvedValue([])
   api.pushLoraActiveFilters.mockResolvedValue(undefined)
+  api.setModelExcluded.mockResolvedValue({ success: true })
+  api.openExampleImagesFolder.mockResolvedValue({ success: true })
+  api.fetchExcludedLoras.mockResolvedValue({ items: [A], total: 1, total_pages: 1, page: 1 })
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({ has_images: false }) }))
 })
 
@@ -167,7 +177,48 @@ describe('Batch 5 LibraryView move feedback and example access dialog', () => {
     expect(im.textContent).toContain('Add your own custom examples')
     expect(dialog.textContent).toContain('Remote examples are still viewable')
   })
+
+  it('bulk Apply filename template menu item opens template dialog scoped to selected paths', async () => {
+    await mountLibrary()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
+    await settle(5)
+    const cards = document.querySelectorAll<HTMLElement>('[data-testid="model-card"]')
+    cards[0]!.click()
+    cards[1]!.click()
+    await settle(5)
+    await pClick('bulk-actions-trigger')
+    q('bulk-menu-bulk-apply-template').click()
+    await settle(20)
+    expect(JSON.parse(q('ft-stub').getAttribute('data-paths') || '[]')).toEqual([
+      '/m/a.safetensors',
+      '/m/b.safetensors',
+    ])
+  })
+
+  it('Excluded right-click uses full card menu with Restore in place of Exclude', async () => {
+    await mountLibrary()
+    ;(document.querySelector('button[aria-label="More actions"]') as HTMLElement).click()
+    await settle(10)
+    q('more-excluded-models').click()
+    await settle(25)
+    const exCard = document.querySelector<HTMLElement>('[data-testid="excluded-grid"] [data-file-path]') || document.querySelector<HTMLElement>('[data-testid="excluded-card"]')!
+    exCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 200 }))
+    await settle(15)
+    expect(document.querySelector('[data-testid="excluded-card-context-menu"]')).not.toBeNull()
+    expect(q('card-menu-restore').textContent).toContain('Restore')
+    expect(document.querySelector('[data-testid="card-menu-exclude"]')).toBeNull()
+    expect(document.querySelector('[data-testid="card-menu-copy-syntax"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="card-menu-open-example-images"]')).not.toBeNull()
+    q('card-menu-restore').click()
+    await settle(25)
+    expect(api.setModelExcluded).toHaveBeenCalledWith('/m/a.safetensors', false)
+  })
 })
+
+async function pClick(testId: string): Promise<void> {
+  q(testId).click()
+  await settle(10)
+}
 
 describe('ModelConfirmDialog Batch 5 tokens & copy', () => {
   it('uses token overlay, danger solid accept, portrait thumb and exclude non-destructive hint', async () => {

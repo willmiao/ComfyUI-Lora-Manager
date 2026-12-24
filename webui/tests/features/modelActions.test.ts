@@ -15,26 +15,27 @@ describe('card context menu model', () => {
     const items = buildCardMenuItems(cardMenuContext(model, true))
     const ids = items.map((item) => item.id)
     expect(ids).not.toContain('open-details')
+    expect(ids).not.toContain('edit-metadata')
+    // Classic top block order: metadata & links first.
+    expect(ids.slice(0, 4)).toEqual(['refresh-metadata', 'check-updates', 'edit-precision', 'link-model'])
     expect(ids).toContain('open-example-images')
     const downloadExamples = items.find((item) => item.id === 'download-examples')!
     expect(downloadExamples.children?.map((child) => child.id)).toEqual([
       'download-examples-missing',
       'download-examples-force',
     ])
-    expect(ids).toContain('send-to-workflow')
     expect(ids).toContain('replace-preview')
     expect(ids).toContain('set-rating')
     expect(ids).toContain('copy-info')
     expect(ids).toContain('check-updates')
-    expect(ids).not.toContain('edit-metadata')
 
-    // Group 2 order: refresh-metadata then check-updates immediately after, plus edit-precision (no full metadata edit).
     const group2Ids = items.filter((item) => item.group === 2).map((item) => item.id)
-    expect(group2Ids).toEqual(['refresh-metadata', 'check-updates', 'edit-precision'])
+    expect(group2Ids).toEqual(['open-example-images', 'download-examples', 'replace-preview'])
 
-    const send = items.find((item) => item.id === 'send-to-workflow')!
-    expect(send.children?.map((child) => child.id)).toEqual(['send-append', 'send-replace'])
-    expect(send.disabled).toBe(false)
+    const link = items.find((item) => item.id === 'link-model')!
+    expect(link.children?.map((child) => child.id)).toEqual(['link-civitai', 'link-source', 'open-source'])
+    expect(items.findIndex((i) => i.id === 'send-append') + 1).toBe(items.findIndex((i) => i.id === 'send-replace'))
+    expect(items.find((i) => i.id === 'send-append')?.disabled).toBe(false)
 
     const copyInfo = items.find((item) => item.id === 'copy-info')!
     expect(copyInfo.children?.map((child) => child.id)).toEqual(['copy-path', 'copy-filename', 'copy-hash'])
@@ -44,18 +45,34 @@ describe('card context menu model', () => {
   it('adapts favorite label, hides source when absent, and disables hash copy', () => {
     const items = buildCardMenuItems(cardMenuContext({ ...model, civitai: {}, sha256: undefined }, false))
     expect(items.find((item) => item.id === 'toggle-favorite')!.fallback).toBe('Add to favorites')
-    expect(items.some((item) => item.id === 'open-source')).toBe(false)
+    const link = items.find((item) => item.id === 'link-model')!
+    expect(link.children?.some((child) => child.id === 'open-source')).toBe(false)
     expect(items.some((item) => item.id === 'open-example-images')).toBe(false)
     const hashChild = items.find((item) => item.id === 'copy-info')!.children!.find((child) => child.id === 'copy-hash')!
     expect(hashChild.disabled).toBe(true)
   })
 
-  it('disables Send to ComfyUI in standalone mode with reason', () => {
+  it('disables flat Send Append/Replace in standalone mode with reason', () => {
     const items = buildCardMenuItems(cardMenuContext(model, false, true))
-    const send = items.find((item) => item.id === 'send-to-workflow')!
-    expect(send.disabled).toBe(true)
-    expect(send.disabledReason).toContain('standalone')
-    expect(send.hint).toBe('Standalone')
+    for (const id of ['send-append', 'send-replace']) {
+      const send = items.find((item) => item.id === id)!
+      expect(send.disabled).toBe(true)
+      expect(send.disabledReason).toContain('standalone')
+    }
+  })
+
+  it('swaps Exclude Model for accent Restore Model in place in Excluded view', () => {
+    const normal = buildCardMenuItems(cardMenuContext(model, false, false, false))
+    const excluded = buildCardMenuItems(cardMenuContext(model, false, false, true))
+    expect(normal.findIndex((i) => i.id === 'exclude')).toBe(excluded.findIndex((i) => i.id === 'restore'))
+    expect(excluded.some((i) => i.id === 'exclude')).toBe(false)
+    const restore = excluded.find((i) => i.id === 'restore')!
+    expect(restore.accent).toBe(true)
+    expect(restore.testid).toBe('card-menu-restore')
+    // Full menu actions still available on excluded cards.
+    expect(excluded.some((i) => i.id === 'copy-syntax')).toBe(true)
+    expect(excluded.some((i) => i.id === 'open-example-images')).toBe(true)
+    expect(excluded[excluded.length - 1]?.id).toBe('delete')
   })
 
   it('groups items for separators and keeps stable group indices', () => {
@@ -95,10 +112,6 @@ describe('card context menu model', () => {
     expect(flat.get('replace-preview')).toEqual({
       labelKey: 'loras.contextMenu.replacePreview',
       fallback: 'Replace Preview',
-    })
-    expect(flat.get('send-to-workflow')).toEqual({
-      labelKey: 'modals.model.actions.sendToWorkflow',
-      fallback: 'Send to ComfyUI',
     })
     expect(flat.get('send-append')).toEqual({
       labelKey: 'loras.contextMenu.sendToWorkflowAppend',

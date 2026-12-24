@@ -96,7 +96,8 @@ function iconComponent(icon: unknown): Component | null {
 }
 
 function rightHint(item: ContextMenuActionItem): string {
-  if (item.hint) return item.hint
+  // Explicit `hint` (including '') wins so long labels can opt out of auto badges.
+  if (item.hint !== undefined) return item.hint
   if (item.disabled && item.disabledReason) {
     if (item.disabledReason.length <= 20) return item.disabledReason
     return /standalone/i.test(item.disabledReason)

@@ -28,9 +28,7 @@ import {
   FolderOpen,
   FolderTree,
   Layers,
-  RotateCcw,
   Shield,
-  Trash2,
 } from '@lucide/vue'
 import {
   DropdownMenuContent,
@@ -296,24 +294,34 @@ function consumeLegacyModelHash(): void {
 // ---------------------------------------------------------------------------
 const cardMenu = ref<{ filePath: string; x: number; y: number } | null>(null)
 const globalMenu = ref<{ x: number; y: number } | null>(null)
-const excludedCardMenu = ref<{ filePath: string; x: number; y: number; model: LoraModel } | null>(null)
 const filenameDialogScope = ref<string[] | null>(null)
 
 function closeGlobalMenu(): void { globalMenu.value = null }
-function closeExcludedCardMenu(): void { excludedCardMenu.value = null }
 
 
 const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
 
+// Classic-aligned global maintenance menu: maintenance jobs first, view entries second, Group by model fixed at bottom.
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
+  {
+    id: 'global-examples',
+    label: t('loras.contextMenu.downloadExamples', {}, 'Download Example Images'),
+    group: 0,
+    icon: Download,
+    children: [
+      { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}, 'Download Missing'), group: 0, testid: 'global-menu-global-examples-missing' },
+      { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}, 'Re-process All'), group: 0, testid: 'global-menu-global-examples-force' },
+    ],
+  },
   { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0, icon: Shield },
-  { id: 'global-group-by-model', label: t('webui.library.groupByModel', {}, 'Group by model'), group: 0, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
+  { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}, 'Apply filename template to all'), group: 0, icon: FileText },
+  { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata'), group: 0, icon: Shield },
+  { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders'), group: 0, icon: FolderOpen },
+  { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 0, icon: Download },
+  { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 1, icon: FolderTree },
   { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1, icon: EyeOff },
   { id: 'global-duplicates', label: t('webui.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
-  { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 2, icon: FolderTree },
-  { id: 'global-apply-template', label: t('sidebar.applyFilenameTemplate', {}, 'Apply filename template…'), group: 2, icon: FileText },
-  { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 3, icon: Download },
-  { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata'), group: 3, icon: Shield },
+  { id: 'global-group-by-model', label: t('webui.library.groupByModel', {}, 'Group by model'), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
 ])
 
 const fetchLicensesBusy = ref(false)
@@ -347,30 +355,18 @@ function onGlobalMenuSelect(id: string): void {
     case 'global-apply-template': filenameDialogScope.value = []; break
     case 'global-fetch-all': void onFetchAllMetadata(); break
     case 'global-fetch-licenses': void onFetchMissingLicenses(); break
+    case 'global-examples-missing': void onGlobalExampleSync(false); break
+    case 'global-examples-force': void onGlobalExampleSync(true); break
+    case 'global-cleanup-folders': void onCleanupExampleFolders(); break
   }
 }
 
-const excludedCardMenuItems = computed<ContextMenuActionItem[]>(() => [
-  { id: 'restore', label: t('loras.contextMenu.restoreModel', {}, 'Restore model'), group: 0, accent: true, icon: RotateCcw, testid: 'card-menu-restore' },
-  { id: 'copy-path', label: t('webui.menu.copyFilePath', {}, 'Copy file path'), group: 1, icon: Copy, testid: 'card-menu-copy-path' },
-  { id: 'delete', label: t('loras.contextMenu.deleteModel', {}, 'Delete model'), group: 2, danger: true, icon: Trash2, testid: 'card-menu-delete' },
-])
-
-function onExcludedCardMenuSelect(id: string): void {
-  const current = excludedCardMenu.value
-  closeExcludedCardMenu()
-  if (!current) return
-  switch (id) {
-    case 'restore': void restoreExcludedModel(current.model); break
-    case 'copy-path': void copyWithToast(current.filePath, t('webui.detail.pathCopied', {}, 'File path copied.')); break
-    case 'delete': openConfirmDialog('delete', [current.model]); break
-  }
-}
 const cardMenuModel = computed(() => {
   const fp = cardMenu.value?.filePath
   if (!fp) return null
   return modelByPath.value.get(fp) || excludedItems.value.find((m) => m.file_path === fp) || null
 })
+const cardMenuIsExcluded = computed(() => excludedMode.value || Boolean(cardMenuModel.value?.exclude))
 const cardMenuFavorite = computed(() => {
   const model = cardMenuModel.value
   if (!model) return false
@@ -411,7 +407,6 @@ function onGridContextMenu(event: MouseEvent): void {
     if (target?.closest('button, a, [role="dialog"], [role="menu"]')) return
     closeCardMenu()
     closeBulkMenu()
-    closeExcludedCardMenu()
     if (excludedMode.value || duplicatesMode.value) return
     // Global context menu on blank grid background (Board 16 / F07 M1)
     globalMenu.value = { x: event.clientX, y: event.clientY }
@@ -421,21 +416,14 @@ function onGridContextMenu(event: MouseEvent): void {
     const excludedModel = excludedItems.value.find((m) => m.file_path === filePath)
     if (!excludedModel) return
     closeBulkMenu()
-    closeCardMenu()
     closeGlobalMenu()
-    excludedCardMenu.value = { filePath, x: event.clientX, y: event.clientY, model: excludedModel }
+    cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
     return
   }
   const known = modelByPath.value.has(filePath)
   if (!known) return
   closeBulkMenu()
   closeGlobalMenu()
-  closeExcludedCardMenu()
-  const model = modelByPath.value.get(filePath)
-  if (model?.exclude) {
-    excludedCardMenu.value = { filePath, x: event.clientX, y: event.clientY, model }
-    return
-  }
   cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
 }
 
@@ -1146,7 +1134,6 @@ function enterExcludedView(): void {
   excludedSearch.value = ''
   closeCardMenu()
   closeBulkMenu()
-  closeExcludedCardMenu()
   excludedMode.value = true
   ui.excludedModeActive = true
 }
@@ -1154,7 +1141,6 @@ function enterExcludedView(): void {
 function exitExcludedView(): void {
   excludedMode.value = false
   ui.excludedModeActive = false
-  closeExcludedCardMenu()
   closeCardMenu()
   if (excludedSessionBulkSnapshot.value && !selection.bulkMode) selection.enterBulk()
   excludedSessionBulkSnapshot.value = false
@@ -2085,6 +2071,9 @@ function onBulkMenuSelect(id: string): void {
     case 'bulk-auto-organize':
       openAutoOrganizeModal([...selection.selected])
       break
+    case 'bulk-apply-template':
+      filenameDialogScope.value = [...selection.selected]
+      break
     case 'bulk-examples-missing':
       void onBulkDownloadExamples(false)
       break
@@ -2762,7 +2751,7 @@ function exitBulk(): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
-  if (detailPath.value || cardMenu.value || bulkMenu.value || excludedCardMenu.value || globalMenu.value || isBulkOverlayOpen()) return
+  if (detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
   // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
   if (ui.filterPanelOpen) return
   if (excludedMode.value) {
@@ -3791,6 +3780,8 @@ function clearFilters(): void {
       :y="cardMenu?.y ?? 0"
       :model="cardMenuModel"
       :favorite="cardMenuFavorite"
+      :excluded="cardMenuIsExcluded"
+      :menu-test-id="cardMenuIsExcluded ? 'excluded-card-context-menu' : 'card-context-menu'"
       :standalone="Boolean(ui.settings.standalone_mode)"
       @select="onCardMenuSelect"
       @close="closeCardMenu"
@@ -3955,17 +3946,6 @@ function clearFilters(): void {
       :width="248"
       @select="onGlobalMenuSelect"
       @close="closeGlobalMenu"
-    />
-    <AppContextMenu
-      :open="Boolean(excludedCardMenu)"
-      :x="excludedCardMenu?.x ?? 0"
-      :y="excludedCardMenu?.y ?? 0"
-      :items="excludedCardMenuItems"
-      menu-test-id="excluded-card-context-menu"
-      test-id-prefix="card-menu"
-      :width="248"
-      @select="onExcludedCardMenuSelect"
-      @close="closeExcludedCardMenu"
     />
     <FilenameTemplateDialog
       v-if="filenameDialogScope"

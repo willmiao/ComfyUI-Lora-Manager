@@ -14,6 +14,7 @@ import {
   Hash,
   Image as ImageIcon,
   Pencil,
+  RotateCcw,
   RotateCw,
   RefreshCw,
   Send,
@@ -36,8 +37,10 @@ const props = withDefaults(
     model: LoraModel | null
     favorite: boolean
     standalone?: boolean
+    excluded?: boolean
+    menuTestId?: string
   }>(),
-  { standalone: false },
+  { standalone: false, excluded: false, menuTestId: 'card-context-menu' },
 )
 
 const emit = defineEmits<{
@@ -65,6 +68,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   trash: Trash2,
   eyeOff: EyeOff,
   link: Link2,
+  restore: RotateCcw,
 }
 
 function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
@@ -74,6 +78,7 @@ function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
     icon: item.icon ? ICONS[item.icon] : undefined,
     group: item.group,
     danger: item.danger,
+    accent: item.accent,
     disabled: item.disabled,
     disabledReason: item.disabledReason,
     hint: item.hint,
@@ -84,8 +89,9 @@ function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
 }
 
 const items = computed(() => {
-  const mapped = props.model ? mapItems(buildCardMenuItems(cardMenuContext(props.model, props.favorite, props.standalone))) : []
-  return mapped
+  return props.model
+    ? mapItems(buildCardMenuItems(cardMenuContext(props.model, props.favorite, props.standalone, props.excluded)))
+    : []
 })
 </script>
 
@@ -95,7 +101,7 @@ const items = computed(() => {
     :x="x"
     :y="y"
     :items="items"
-    :menu-test-id="'card-context-menu'"
+    :menu-test-id="menuTestId"
     :test-id-prefix="'card-menu'"
     :width="248"
     @select="(id) => emit('select', id as CardMenuActionId)"

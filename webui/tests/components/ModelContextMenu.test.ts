@@ -54,14 +54,27 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(menu.getAttribute('role')).toBe('menu')
     expect(byTestId('card-menu-open-details')).toBeNull()
     expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Add to favorites')
-    expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
+    expect(byTestId('card-menu-open-source')).toBeNull()
     expect(byTestId('card-menu-delete')?.textContent).toContain('Delete Model')
     expect(byTestId('card-menu-open-example-images')?.textContent).toContain('Open Examples Folder')
-    expect(byTestId('card-menu-send-to-workflow')?.textContent).toContain('Send to ComfyUI')
-    expect(byTestId('card-menu-send-to-workflow')).not.toBeNull()
+    expect(byTestId('card-menu-send-append')?.textContent).toContain('Send to Workflow (Append)')
+    expect(byTestId('card-menu-send-replace')?.textContent).toContain('Send to Workflow (Replace)')
+    expect(byTestId('card-menu-send-to-workflow')).toBeNull()
     expect(byTestId('card-menu-copy-info')).not.toBeNull()
     expect(byTestId('card-menu-copy-path')).toBeNull()
-    expect(menu.querySelectorAll('[role="separator"]').length).toBe(4)
+    expect(menu.querySelectorAll('[role="separator"]').length).toBe(5)
+  })
+
+  it('puts View on source inside Link Model flyout and swaps Exclude for Restore when excluded', async () => {
+    const w = mountMenu({ excluded: true })
+    expect(byTestId('card-menu-exclude')).toBeNull()
+    expect(byTestId('card-menu-restore')?.textContent).toContain('Restore model')
+    expect(byTestId('card-menu-refresh-metadata')).not.toBeNull()
+
+    byTestId('card-menu-link-model')!.click()
+    await w.vm.$nextTick()
+    await w.vm.$nextTick()
+    expect(byTestId('card-menu-open-source')?.textContent).toContain('View on CivitAI')
   })
 
   it('reflects favorite state and disables submenu hash copy when hash missing', async () => {
@@ -94,13 +107,13 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(w.emitted('close')).toEqual([[]])
   })
 
-  it('disables Send submenu with reason in standalone mode', () => {
+  it('disables flat Send Append and Replace with reason in standalone mode', () => {
     mountMenu({ standalone: true })
-    const send = byTestId<HTMLButtonElement>('card-menu-send-to-workflow')!
-    expect(send.hasAttribute('disabled')).toBe(false)
-    expect(send.getAttribute('aria-disabled')).toBe('true')
-    expect(send.getAttribute('title')).toContain('standalone')
-    expect(send.textContent).toContain('Standalone')
+    for (const testid of ['card-menu-send-append', 'card-menu-send-replace']) {
+      const send = byTestId<HTMLButtonElement>(testid)!
+      expect(send.getAttribute('aria-disabled')).toBe('true')
+      expect(send.getAttribute('title')).toContain('standalone')
+    }
   })
 
   it('emits check-updates and edit-precision action ids from group 2 leaves without full metadata edit', async () => {
@@ -130,11 +143,11 @@ describe('ModelContextMenu (grouped with submenus)', () => {
   it('moves focus through enabled top-level items and wraps on Shift+Tab', async () => {
     mountMenu()
     await settle()
-    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-example-images')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-refresh-metadata')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
-    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-download-examples')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-check-updates')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
-    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-open-example-images')
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-refresh-metadata')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
     expect((document.activeElement as HTMLElement).dataset.testid).toBe('card-menu-delete')
   })
