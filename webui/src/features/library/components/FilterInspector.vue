@@ -16,6 +16,7 @@ import { useLibraryRouteState, type LibraryFilters } from '../libraryQuery'
 import {
   ADVANCED_LICENSE_KEYS,
   AUTO_TAG_OPTIONS,
+  EMPTY_WILDCARD_MARKER,
   NO_TAGS_FILTER_KEY,
   activeFilterCount,
   buildFilterPresetsSetting,
@@ -33,7 +34,7 @@ import {
 
 type FacetState = TriState | 'off'
 
-const props = defineProps<{
+defineProps<{
   total?: number
 }>()
 
@@ -45,7 +46,7 @@ const { filters, update } = useLibraryRouteState()
 const ui = useUiStore()
 const toast = useToastStore()
 
-const CHIP_BASE = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium transition-colors'
+const CHIP_BASE = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 text-xs font-medium transition-colors'
 const CHIP_COUNT_CLASS = 'font-mono text-[11px] opacity-80'
 
 interface LicenseItemSpec {
@@ -143,12 +144,15 @@ const activeCount = computed(() => activeFilterCount(filters.value))
 
 const displayedBaseModels = computed(() => {
   const query = baseQuery.value.trim().toLowerCase()
-  const matches = baseModels.value.filter((item) => !query || item.name.toLowerCase().includes(query))
+  const matches = baseModels.value.filter(
+    (item) => item.name !== EMPTY_WILDCARD_MARKER && (!query || item.name.toLowerCase().includes(query)),
+  )
   const limit = query ? 20 : 14
   const result = matches.slice(0, limit)
   const shown = new Set(result.map((item) => item.name))
   for (const name of filters.value.baseModels) {
-    if (shown.has(name)) continue
+    // Wildcard patterns that match nothing use an internal sentinel, never a chip label.
+    if (name === EMPTY_WILDCARD_MARKER || shown.has(name)) continue
     const facet = baseModels.value.find((item) => item.name === name)
     result.push(facet || { name })
     shown.add(name)
@@ -201,12 +205,6 @@ const savePresetTooltip = computed(() =>
   savePresetDisabledReason.value || t('header.filter.savePreset', {}, 'Save current active filters as a new preset.'),
 )
 
-const footerLabel = computed(() =>
-  typeof props.total === 'number'
-    ? t('webui.filter.showResults', { total: props.total }, 'Show {total} results')
-    : t('webui.filter.showResultsNoCount', {}, 'Show results'),
-)
-
 function triChipClass(state: FacetState): string {
   if (state === 'include') return `${CHIP_BASE} border-accent-border bg-accent-soft text-ink-strong`
   if (state === 'exclude') return `${CHIP_BASE} border-danger/40 bg-danger/10 text-danger`
@@ -250,8 +248,15 @@ function applyManual(patch: Partial<LibraryFilters>): void {
   void update(patch)
 }
 
+function refreshActivePreset(): void {
+  activePreset.value = readStorage('loras_active_preset') || ''
+}
+
 function clearAllFilters(): void {
+  // Reset scope is facets plus in-panel filter search boxes only; top search (`q`),
+  // favorites (`fav`) and other unrelated library route state are intentionally preserved.
   clearActivePreset()
+  localStorage.removeItem('loras_active_preset')
   tagQuery.value = ''
   baseQuery.value = ''
   void update(
@@ -392,6 +397,7 @@ async function applyPreset(p: FilterPresetEntry): Promise<void> {
 }
 
 function openPresetInput(): void {
+  refreshActivePreset()
   presetInputOpen.value = true
   presetNameError.value = ''
   presetNameWarning.value = false
@@ -521,6 +527,7 @@ function targetIsContentEditable(target: Element): boolean {
 
 onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown, true)
+  window.addEventListener('focus', refreshActivePreset)
   fetchBaseModels()
     .then((list) => {
       baseModels.value = Array.isArray(list) ? list : []
@@ -546,6 +553,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown, true)
+  window.removeEventListener('focus', refreshActivePreset)
   if (tagDebounceTimer) clearTimeout(tagDebounceTimer)
   if (deleteTimer) clearTimeout(deleteTimer)
   if (tagAbort) tagAbort.abort()
@@ -589,7 +597,12 @@ onBeforeUnmount(() => {
 
     <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
       <!-- 1. Saved presets -->
-      <section data-testid="filter-presets-section" class="space-y-2 pt-1">
+      <section
+        data-testid="filter-presets-section"
+        class="space-y-2 pt-1"
+        @pointerenter="refreshActivePreset"
+        @focusin="refreshActivePreset"
+      >
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans text-xs font-semibold text-ink">
             {{ t('webui.filter.savedPresets', {}, 'Saved presets') }}
@@ -611,7 +624,7 @@ onBeforeUnmount(() => {
           <div
             v-for="p in presets"
             :key="p.name"
-            class="group inline-flex items-center overflow-hidden rounded-md border transition-colors"
+            class="group inline-flex h-7 items-center overflow-hidden rounded-[7px] border transition-colors"
             :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-surface-2 hover:bg-hover'"
           >
             <button
@@ -621,7 +634,7 @@ onBeforeUnmount(() => {
               :data-active="activePreset === p.name ? 'true' : 'false'"
               :aria-pressed="activePreset === p.name"
               :title="activePreset === p.name ? t('webui.filter.presetActiveTooltip', {}, 'Active preset — click again to clear') : t('header.filter.presetClickTooltip', { name: p.name }, 'Apply preset')"
-              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium transition-colors"
+              class="inline-flex h-full items-center gap-1 px-2 text-xs font-medium transition-colors"
               :class="activePreset === p.name ? 'text-ink-strong' : 'text-ink-soft hover:text-ink'"
               @click="applyPreset(p)"
             >
@@ -635,8 +648,8 @@ onBeforeUnmount(() => {
               :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
               :aria-label="presetDeleteLabel(p.name)"
               :title="presetDeleteLabel(p.name)"
-              class="mr-1 rounded px-1 text-xs transition-all"
-              :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted opacity-60 hover:text-danger hover:opacity-100 focus:opacity-100'"
+              class="mr-1 rounded-[5px] px-1 text-xs transition-opacity"
+              :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:text-danger hover:opacity-100'"
               @click.stop="onPresetDeleteClick(p.name)"
             >
               {{ deleteConfirmName === p.name ? '×?' : '×' }}
@@ -942,7 +955,7 @@ onBeforeUnmount(() => {
         class="flex h-9 w-full items-center justify-between rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90"
         @click="emit('close')"
       >
-        <span>{{ footerLabel }}</span>
+        <span>{{ t('webui.filters.done', {}, 'Done') }}</span>
         <span aria-hidden="true">→</span>
       </button>
     </footer>

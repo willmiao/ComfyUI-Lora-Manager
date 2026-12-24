@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/vue-quer
 import type { AppSettings, LoraListParams, LoraModel, ModelListResponse } from '@/api/types'
 import { fetchLoras } from '@/api/lora'
 import { filterKey, type LibraryFilters } from './libraryQuery'
-import { licenseListQueryParams } from './filterState'
+import { EMPTY_WILDCARD_MARKER, licenseListQueryParams } from './filterState'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
 
 export const LORA_PAGE_SIZE = 60
@@ -91,8 +91,15 @@ export function useLibraryData(filters: Ref<LibraryFilters>) {
 
   const listQuery = useInfiniteQuery(() => ({
     queryKey: queryKey.value,
-    queryFn: ({ pageParam, signal }: { pageParam: unknown; signal?: AbortSignal }) =>
-      fetchLoras(listParamsFor(filters.value, Number(pageParam), ui.settings, ui.searchOptions), undefined, signal),
+    queryFn: ({ pageParam, signal }: { pageParam: unknown; signal?: AbortSignal }) => {
+      // Wildcard preset expanded to zero base models: return empty result locally
+      // instead of sending the sentinel marker to the backend.
+      if (filters.value.baseModels?.includes(EMPTY_WILDCARD_MARKER)) {
+        const page = Number(pageParam)
+        return Promise.resolve<ModelListResponse>({ items: [], total: 0, page, page_size: LORA_PAGE_SIZE, total_pages: 0 })
+      }
+      return fetchLoras(listParamsFor(filters.value, Number(pageParam), ui.settings, ui.searchOptions), undefined, signal)
+    },
     initialPageParam: 1,
     getNextPageParam: (lastPage: ModelListResponse) =>
       lastPage && lastPage.page < lastPage.total_pages ? lastPage.page + 1 : undefined,

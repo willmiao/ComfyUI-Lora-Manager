@@ -133,8 +133,8 @@ import { copyText } from '@/lib/clipboard'
 import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
 import { formatCount } from '@/lib/format'
-import { filterKey, useLibraryRouteState } from './libraryQuery'
-import { activeFilterCount, filtersToClassicShape } from './filterState'
+import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
+import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { runtime } from '@/runtime/adapter'
 import type { LinkInputResult } from '@/features/detail/linkSource'
@@ -431,6 +431,11 @@ function onGridContextMenu(event: MouseEvent): void {
   closeBulkMenu()
   closeGlobalMenu()
   closeExcludedCardMenu()
+  const model = modelByPath.value.get(filePath)
+  if (model?.exclude) {
+    excludedCardMenu.value = { filePath, x: event.clientX, y: event.clientY, model }
+    return
+  }
   cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
 }
 
@@ -903,16 +908,22 @@ async function toggleGroupByModel(): Promise<void> {
   const next = !Boolean(ui.settings.group_by_model)
   try {
     await saveAppSettings({ group_by_model: next })
-    // Swap grouped/non-grouped sort memories like legacy PageControls.
+    // Swap grouped/non-grouped sort memories without overwriting the other mode's key.
     const currentSort = String(filters.value.sort)
     if (next) {
-      writePreferenceSafe('loras_sort', currentSort)
+      writeStorage('loras_sort', currentSort)
+      ui.settings.group_by_model = next
       const groupedSaved = readStorage('loras_sort_grouped')
-      if (groupedSaved && groupedSaved !== currentSort) void setSort(groupedSaved as SortValue)
+      if (groupedSaved && groupedSaved !== currentSort) {
+        await update({ sort: groupedSaved as SortValue }, { sortKey: 'loras_sort_grouped' })
+      }
     } else {
       writeStorage('loras_sort_grouped', currentSort)
+      ui.settings.group_by_model = next
       const normalSaved = readStorage('loras_sort')
-      if (normalSaved && normalSaved !== currentSort) void setSort(normalSaved as SortValue)
+      if (normalSaved && normalSaved !== currentSort) {
+        await update({ sort: normalSaved as SortValue }, { sortKey: 'loras_sort' })
+      }
     }
     ui.settings.group_by_model = next
     await queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
@@ -1077,20 +1088,9 @@ watch(excludedSearchDraft, (val) => {
   excludedSearchTimer = setTimeout(() => {
     excludedSearch.value = val
     excludedPage.value = 1
-    if (excludedMode.value && String(route.query.q || '') !== val) {
-      const next = { ...route.query } as Record<string, unknown>
-      if (val) next.q = val
-      else delete next.q
-      void router.replace({ path: route.path, query: next as never }).catch(() => {})
-    }
   }, 250)
 })
 watch(excludedSort, () => { excludedPage.value = 1 })
-watch(() => route.query.q, (q) => {
-  if (!excludedMode.value) return
-  const val = String(q || '')
-  if (val !== excludedSearchDraft.value) excludedSearchDraft.value = val
-})
 watch(() => route.query.folder, (next, prev) => {
   if (excludedMode.value && next !== prev) exitExcludedView()
 })
@@ -1112,7 +1112,7 @@ function enterDuplicatesMode(): void {
 function exitDuplicatesMode(): void {
   const next = { ...route.query } as Record<string, unknown>
   delete next.view
-  void router.push({ path: route.path, query: next as never })
+  void router.replace({ path: route.path, query: next as never })
 }
 
 watch(
@@ -1142,6 +1142,8 @@ function enterExcludedView(): void {
   if (selection.bulkMode) selection.exitBulk()
   ui.filterPanelOpen = false
   excludedPage.value = 1
+  excludedSearchDraft.value = ''
+  excludedSearch.value = ''
   closeCardMenu()
   closeBulkMenu()
   closeExcludedCardMenu()
@@ -1473,12 +1475,22 @@ function licenseChipLabel(key: string): string {
     allowSellingGeneratedContent: t('header.filter.allowSellingGeneratedContent', {}, 'Allow selling'),
     sellModel: t('header.filter.sellModel', {}, 'Sell model'),
     mergeRelicense: t('header.filter.mergeRelicense', {}, 'Different merge permissions'),
-    generationServices: t('header.filter.generationServices', {}, 'Generation services'),
-    createMerges: t('header.filter.createMerges', {}, 'Create merges'),
+    genServices: t('header.filter.generationServices', {}, 'Generation services'),
+    merges: t('header.filter.merges', {}, 'Merges'),
+    mergePermission: t('header.filter.merges', {}, 'Merges'),
   }
   if (map[key]) return map[key]
   const spaced = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
+function tagChipDisplay(tag: string): string {
+  return tag === '__no_tags__' ? t('webui.filters.noTags', {}, 'No tags') : tag
+}
+
+function clearFacetChip(patch: Partial<LibraryFilters>): void {
+  writeStorage('loras_active_preset', '')
+  void update(patch, { push: false })
 }
 
 const filterChips = computed<FilterChipItem[]>(() => {
@@ -1504,33 +1516,27 @@ const filterChips = computed<FilterChipItem[]>(() => {
   for (const baseModel of filters.value.baseModels) {
     chips.push({
       key: `base:${baseModel}`,
-      label: `${t('webui.library.baseModelChip', {}, 'Base')}: ${baseModel}`,
-      clear: () => {
-        writeStorage('loras_active_preset', '')
-        void setBaseModels(filters.value.baseModels.filter((item) => item !== baseModel))
-      },
+      label:
+        baseModel === EMPTY_WILDCARD_MARKER
+          ? t('webui.filters.noBaseMatches', {}, 'Base: No preset matches')
+          : `${t('webui.library.baseModelChip', {}, 'Base')}: ${baseModel}`,
+      clear: () => clearFacetChip({ baseModels: filters.value.baseModels.filter((item) => item !== baseModel) }),
       tone: 'include',
     })
   }
   for (const tag of filters.value.tagInclude) {
     chips.push({
       key: `tag+:${tag}`,
-      label: `+ ${tag === '__no_tags__' ? 'no tags' : tag}`,
-      clear: () => {
-        writeStorage('loras_active_preset', '')
-        void update({ tagInclude: filters.value.tagInclude.filter((t) => t !== tag) }, { push: true })
-      },
+      label: `+ ${tagChipDisplay(tag)}`,
+      clear: () => clearFacetChip({ tagInclude: filters.value.tagInclude.filter((t) => t !== tag) }),
       tone: 'include',
     })
   }
   for (const tag of filters.value.tagExclude) {
     chips.push({
       key: `tag-:${tag}`,
-      label: `− ${tag}`,
-      clear: () => {
-        writeStorage('loras_active_preset', '')
-        void update({ tagExclude: filters.value.tagExclude.filter((t) => t !== tag) }, { push: true })
-      },
+      label: `− ${tagChipDisplay(tag)}`,
+      clear: () => clearFacetChip({ tagExclude: filters.value.tagExclude.filter((t) => t !== tag) }),
       tone: 'exclude',
     })
   }
@@ -1538,7 +1544,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
     chips.push({
       key: `type:${type}`,
       label: `${t('webui.library.typeChip', {}, 'Type')}: ${modelTypeChipLabel(type)}`,
-      clear: () => void update({ modelTypes: filters.value.modelTypes.filter((t) => t !== type) }, { push: true }),
+      clear: () => clearFacetChip({ modelTypes: filters.value.modelTypes.filter((t) => t !== type) }),
       tone: 'include',
     })
   }
@@ -1546,7 +1552,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
     chips.push({
       key: `auto+:${tag}`,
       label: `Auto + ${tag}`,
-      clear: () => void update({ autoTagInclude: filters.value.autoTagInclude.filter((t) => t !== tag) }, { push: true }),
+      clear: () => clearFacetChip({ autoTagInclude: filters.value.autoTagInclude.filter((t) => t !== tag) }),
       tone: 'include',
     })
   }
@@ -1554,7 +1560,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
     chips.push({
       key: `auto-:${tag}`,
       label: `Auto − ${tag}`,
-      clear: () => void update({ autoTagExclude: filters.value.autoTagExclude.filter((t) => t !== tag) }, { push: true }),
+      clear: () => clearFacetChip({ autoTagExclude: filters.value.autoTagExclude.filter((t) => t !== tag) }),
       tone: 'exclude',
     })
   }
@@ -1565,17 +1571,10 @@ const filterChips = computed<FilterChipItem[]>(() => {
       clear: () => {
         const nextLicense = { ...filters.value.license }
         delete nextLicense[key]
-        void update({ license: nextLicense }, { push: true })
+        writeStorage('loras_active_preset', '')
+        void update({ license: nextLicense }, { push: false })
       },
       tone: state === 'exclude' ? 'exclude' : 'include',
-    })
-  }
-  if (filters.value.recursive === false) {
-    chips.push({
-      key: 'recursive-off',
-      label: t('webui.library.directFilesOnly', {}, 'Direct files only'),
-      clear: () => void setRecursive(true),
-      tone: 'include',
     })
   }
   return chips
@@ -1587,8 +1586,7 @@ const hasNarrowingFilter = computed(
     filters.value.favoritesOnly ||
     filters.value.updatesOnly ||
     activeFilterCount(filters.value) > 0 ||
-    Boolean(filters.value.vlmModelId) ||
-    filters.value.recursive === false,
+    Boolean(filters.value.vlmModelId),
 )
 const countNumberLabel = computed(() => {
   if ((isPending.value && !listQuery.data.value) || listQuery.isPlaceholderData.value) return '…'
@@ -1632,6 +1630,7 @@ async function setSearchOnly(value: string): Promise<void> {
 // Navigation to folder / root
 // ---------------------------------------------------------------------------
 function selectFolder(folder: string): void {
+  if (excludedMode.value) exitExcludedView()
   void setFolder(folder)
 }
 
@@ -1648,6 +1647,19 @@ function loadMore(): void {
 const gridEl = ref<HTMLElement | null>(null)
 const gridWidth = ref(0)
 let gridResizeObserver: ResizeObserver | null = null
+const libraryShellEl = ref<HTMLElement | null>(null)
+const shellWidth = ref(0)
+let shellResizeObserver: ResizeObserver | null = null
+const inspectorAsDrawer = computed(() => {
+  const shell =
+    shellWidth.value > 0
+      ? shellWidth.value
+      : typeof window !== 'undefined'
+        ? Math.max(0, window.innerWidth - 232)
+        : 1280
+  // Grid width if docked: subtract Inspector width (352px) and content horizontal padding (56px).
+  return shell - 352 - 56 < 860
+})
 
 function computeGridColumns(width: number, density: string): number {
   if (width < 520) return 2
@@ -1681,6 +1693,10 @@ onMounted(() => {
       for (const entry of entries) gridWidth.value = entry.contentRect.width
     })
     if (gridEl.value) gridResizeObserver.observe(gridEl.value)
+    shellResizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) shellWidth.value = entry.contentRect.width
+    })
+    if (libraryShellEl.value) shellResizeObserver.observe(libraryShellEl.value)
   }
   window.addEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
   observer = new IntersectionObserver(
@@ -1698,6 +1714,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   gridResizeObserver?.disconnect()
   gridResizeObserver = null
+  shellResizeObserver?.disconnect()
+  shellResizeObserver = null
   window.removeEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
   observer?.disconnect()
   observer = null
@@ -2662,10 +2680,16 @@ const currentSortLabel = computed(() => {
 function onSortSelect(value: unknown): void {
   if (typeof value !== 'string' || filters.value.vlmModelId) return
   if (value === 'random') {
-    void setSort(`random:${Date.now()}`)
+    void update(
+      { sort: `random:${Date.now()}` },
+      { push: true, sortKey: ui.settings.group_by_model ? 'loras_sort_grouped' : 'loras_sort' },
+    )
     return
   }
-  void setSort(value as SortValue)
+  void update(
+    { sort: value as SortValue },
+    { push: true, sortKey: ui.settings.group_by_model ? 'loras_sort_grouped' : 'loras_sort' },
+  )
 }
 
 function isSortSelected(value: string): boolean {
@@ -2729,6 +2753,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   if (ui.filterPanelOpen) return
   if (excludedMode.value) {
     if (event.key === 'Escape') {
+      if (isTypingTarget(event.target)) return
       event.preventDefault()
       exitExcludedView()
     }
@@ -2796,6 +2821,18 @@ function onRetry(): void {
   void listQuery.refetch()
 }
 
+function clearFacetFilters(): void {
+  writeStorage('loras_active_preset', '')
+  void update(
+    {
+      baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
+      autoTagInclude: [], autoTagExclude: [], license: {},
+      vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
+    },
+    { push: false },
+  )
+}
+
 function clearFilters(): void {
   writeStorage('loras_active_preset', '')
   void update(
@@ -2806,13 +2843,14 @@ function clearFilters(): void {
       recursive: true,
       vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
     },
-    { push: true },
+    { push: false },
   )
 }
 </script>
 
 <template>
   <div
+    ref="libraryShellEl"
     class="library-shell relative flex min-h-0 flex-1 flex-row"
     :data-density="ui.density"
     :data-card-info="ui.settings.card_info_display || 'always'"
@@ -2823,10 +2861,15 @@ function clearFilters(): void {
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
         <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <div v-if="!duplicatesMode" class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 class="m-0 lm-t-h1 font-semibold leading-none tracking-[-0.035em] text-ink-strong">
               {{ excludedMode ? t('webui.excluded.bannerTitle', {}, 'Excluded models') : t('webui.library.title', {}, 'LoRA Library') }}
             </h1>
+            <span
+              v-if="excludedMode"
+              class="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-accent"
+              data-testid="excluded-count-badge"
+            >{{ excludedTotal }}</span>
             <span
               v-if="!excludedMode"
               class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap font-mono lm-t-meta uppercase tabular-nums tracking-[0.08em]"
@@ -2841,11 +2884,11 @@ function clearFilters(): void {
               <button
                 type="button"
                 class="flex h-[34px] items-center gap-1.5 rounded-l-[9px] border border-r-0 border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
-                :disabled="refreshMutation.isPending.value"
+                :disabled="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value"
                 :title="`${t('loras.controls.refresh.title', {}, 'Refresh model list')} (R)`"
-                @click="refresh(false)"
+                @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
               >
-                <LoaderCircle v-if="refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
+                <LoaderCircle v-if="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
                 <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
                 <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
                 <kbd
@@ -3325,30 +3368,33 @@ function clearFilters(): void {
           </div>
         </div>
 
-        <!-- Active search chip (retains the Explore strip idea without moving the grid) -->
-        <div v-if="filterChips.length" v-show="!excludedMode && !duplicatesMode" class="mt-2 flex flex-wrap items-center gap-1.5">
-          <span
-            v-for="chip in filterChips"
-            :key="chip.key"
-            class="inline-flex h-7 max-w-full flex-none items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
-            :class="chip.tone === 'exclude' ? 'border-danger/40 bg-danger/10 text-danger' : chip.tone === 'include' ? 'border-accent-border bg-accent-soft text-ink-strong' : ''"
-            :data-chip-key="chip.key"
-            data-testid="active-filter-chip"
-          >
-            <span class="truncate">{{ chip.label }}</span>
-            <button
-              type="button"
-              class="grid size-4 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
-              :aria-label="t('webui.library.removeFilterChip', { label: chip.label }, `Remove filter: ${chip.label}`)"
-              @click="chip.clear()"
+        <!-- Active filter chips: single scrollable row with Clear all pinned outside -->
+        <div v-if="filterChips.length" v-show="!excludedMode && !duplicatesMode" class="mt-2 flex items-center gap-2">
+          <div class="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
+            <span
+              v-for="chip in filterChips"
+              :key="chip.key"
+              class="inline-flex h-7 max-w-full flex-none items-center gap-1 rounded-[7px] border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
+              :class="chip.tone === 'exclude' ? 'border-danger/40 bg-danger/10 text-danger' : chip.tone === 'include' ? 'border-accent-border bg-accent-soft text-ink-strong' : ''"
+              :data-chip-key="chip.key"
+              data-testid="active-filter-chip"
             >
-              <X :size="11" :stroke-width="2" aria-hidden="true" />
-            </button>
-          </span>
+              <span class="truncate">{{ chip.label }}</span>
+              <button
+                type="button"
+                class="grid size-6 flex-none place-items-center rounded-[5px] text-subtle hover:bg-hover hover:text-ink"
+                :aria-label="t('webui.library.removeFilterChip', { label: chip.label }, `Remove filter: ${chip.label}`)"
+                @click="chip.clear()"
+              >
+                <X :size="11" :stroke-width="2" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
           <button
             type="button"
-            class="ml-auto h-7 flex-none rounded-md px-2 lm-t-xs text-subtle transition-colors hover:bg-hover hover:text-ink"
-            @click="clearFilters"
+            class="h-7 flex-none rounded-md px-2 lm-t-xs text-subtle transition-colors hover:bg-hover hover:text-ink"
+            data-testid="active-filter-clear-all"
+            @click="clearFacetFilters"
           >
             {{ t('webui.library.clearFilters', {}, 'Clear all') }}
           </button>
@@ -3389,11 +3435,7 @@ function clearFilters(): void {
                 <EyeOff :size="19" :stroke-width="1.8" />
               </span>
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="m-0 text-base font-semibold text-ink">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h2>
-                  <span class="rounded-md bg-surface px-1.5 py-0.5 font-mono text-xs font-semibold text-accent">{{ excludedTotal }}</span>
-                </div>
-                <p class="mt-1 text-xs leading-relaxed text-muted">{{ t('webui.excluded.restoreVsDeleteHint', {}, 'Hidden from the library but still on disk. Restore returns models immediately (with Undo); Delete removes local files.') }}</p>
+                <p class="text-xs leading-relaxed text-muted">{{ t('webui.excluded.restoreVsDeleteHint', {}, 'Hidden from the library but still on disk. Restore returns models immediately (with Undo); Delete removes local files.') }}</p>
               </div>
             </div>
             <button
@@ -3406,7 +3448,7 @@ function clearFilters(): void {
             </button>
           </div>
 
-          <!-- Excluded-scoped search & sort (independent of library URL state, classic parity) -->
+          <!-- Excluded-scoped search & sort (independent of library URL q, classic parity) -->
           <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="excluded-controls">
             <div class="flex h-8 min-w-[220px] max-w-[360px] flex-1 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5">
               <Search :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
@@ -3436,16 +3478,6 @@ function clearFilters(): void {
               <option value="date:desc">{{ t('webui.sort.newestFirst', {}, 'Newest first') }}</option>
               <option value="date:asc">{{ t('webui.sort.oldestFirst', {}, 'Oldest first') }}</option>
             </select>
-            <button
-              type="button"
-              class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 text-xs text-ink-soft hover:bg-hover disabled:opacity-50"
-              :disabled="excludedQuery.isFetching.value"
-              data-testid="excluded-refresh"
-              @click="excludedQuery.refetch()"
-            >
-              <RefreshCw :size="13" :stroke-width="1.8" :class="{ 'animate-spin': excludedQuery.isFetching.value }" aria-hidden="true" />
-              <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
-            </button>
           </div>
 
           <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">{{ t('common.status.loading', {}, 'Loading...') }}</div>
@@ -3470,6 +3502,7 @@ function clearFilters(): void {
                   :favorite-pending="pendingFavorites.has(model.file_path)"
                   :eager="index < 10"
                   :group-by-model="false"
+                  :excluded="true"
                   @activate="onActivate"
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
@@ -3602,7 +3635,8 @@ function clearFilters(): void {
               :bulk-selected-paths="selection.selected"
               :favorite-pending="pendingFavorites.has(model.file_path)"
               :eager="index < 10"
-              :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
+                  :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
+                  :excluded="Boolean(model.exclude)"
               @open-versions="onOpenVersions"
               @activate="onActivate"
               @toggle-favorite="onToggleFavorite"
@@ -3644,7 +3678,17 @@ function clearFilters(): void {
       </div>
     </div>
 
-    <div v-if="ui.filterPanelOpen" class="flex flex-none max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-[86] max-lg:shadow-2xl">
+    <div
+      v-if="ui.filterPanelOpen && inspectorAsDrawer"
+      class="fixed inset-x-0 bottom-0 top-[58px] z-[85] bg-[var(--lm-overlay)]"
+      data-testid="filter-inspector-backdrop"
+      @click="ui.filterPanelOpen = false"
+    />
+    <div
+      v-if="ui.filterPanelOpen"
+      :class="inspectorAsDrawer ? 'fixed bottom-0 right-0 top-[58px] z-[86] flex max-w-[calc(100vw-16px)] shadow-2xl' : 'flex flex-none'"
+      :data-drawer="inspectorAsDrawer ? 'true' : 'false'"
+    >
       <FilterInspector :total="total" @close="ui.filterPanelOpen = false" />
     </div>
 
@@ -3733,7 +3777,6 @@ function clearFilters(): void {
       :y="cardMenu?.y ?? 0"
       :model="cardMenuModel"
       :favorite="cardMenuFavorite"
-      :excluded="excludedMode"
       :standalone="Boolean(ui.settings.standalone_mode)"
       @select="onCardMenuSelect"
       @close="closeCardMenu"

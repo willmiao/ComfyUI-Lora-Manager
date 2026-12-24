@@ -3678,6 +3678,11 @@
         "search": {
             "placeholder": "[TODO: Translate] Search LoRAs, tags, trigger words…"
         },
+        "filters": {
+            "done": "[TODO: Translate] Done",
+            "noTags": "[TODO: Translate] No tags",
+            "noBaseMatches": "[TODO: Translate] Base: No preset matches"
+        },
         "sort": {
             "newestFirst": "[TODO: Translate] Newest first",
             "oldestFirst": "[TODO: Translate] Oldest first",
@@ -4463,6 +4468,9 @@
             "updatesChecked": "[TODO: Translate] Checked updates in folder: {count} update(s)"
         },
         "duplicates": {
+            "scopeFiltered": "[TODO: Translate] Current filter",
+            "deletePartial": "[TODO: Translate] {deleted} staged, {failed} failed — review failures",
+            "cacheUpdateFailed": "[TODO: Translate] Files moved to trash, but the library cache could not be updated — run Rebuild Cache to refresh the list.",
             "loadFailed": "[TODO: Translate] Could not load duplicates",
             "verifySuccess": "[TODO: Translate] All checked files verified with matching SHA256 hashes",
             "verifyMismatch": "[TODO: Translate] {count} file(s) had mismatched hashes — reloaded",

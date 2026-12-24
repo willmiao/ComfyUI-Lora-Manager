@@ -169,6 +169,13 @@ function focusSearch(): void {
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (!isLibrary.value || event.defaultPrevented) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    if (ui.excludedModeActive) {
+      if (document.querySelector('[aria-modal="true"], [role="alertdialog"], [data-testid="folder-inline-dialog"]')) return
+      event.preventDefault()
+      document.querySelector<HTMLInputElement>('[data-testid="excluded-search-input"]')?.focus()
+      return
+    }
+    if (ui.duplicatesModeActive) return
     if (document.querySelector('[aria-modal="true"], [role="alertdialog"], [data-testid="folder-inline-dialog"]')) return
     event.preventDefault()
     focusSearch()
@@ -317,7 +324,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 
     <div class="header-right flex items-center gap-2.5">
       <div
-        v-if="isLibrary"
+        v-if="isLibrary && !ui.duplicatesModeActive && !ui.excludedModeActive"
         role="search"
         class="header-search group flex h-9 items-center gap-2 rounded-[10px] border border-[var(--lm-input-border)] bg-[var(--lm-input)] pl-[11px] pr-1.5 transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:shadow-[0_0_0_3px_var(--lm-accent-softer)]"
       >

@@ -172,12 +172,12 @@ export function useLibraryRouteState() {
   const router = useRouter()
   const filters = computed(() => readLibraryFilters(route.query))
 
-  async function update(patch: Partial<LibraryFilters>, options: { push?: boolean } = {}) {
+  async function update(patch: Partial<LibraryFilters>, options: { push?: boolean; sortKey?: string } = {}) {
     if (patch.folder !== undefined) {
       writePreference(STORAGE_KEYS.loraFolder, patch.folder)
     }
     if (patch.sort !== undefined) {
-      writePreference(STORAGE_KEYS.loraSort, patch.sort)
+      writePreference(options.sortKey || STORAGE_KEYS.loraSort, patch.sort)
     }
     if (patch.recursive !== undefined) {
       writePreference(STORAGE_KEYS.loraRecursive, String(patch.recursive))

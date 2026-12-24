@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   moveModelsToFolderBulk: vi.fn(),
   scanLoras: vi.fn(),
   refreshLoraUpdates: vi.fn(),
+  fetchUnifiedFolderNodes: vi.fn(),
 }))
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -57,6 +58,7 @@ beforeEach(() => {
     root: { count: 4, folders: { Style: { count: 3, folders: { Anime: { count: 1, folders: {} } } }, Sub: { count: 1, folders: {} } } },
   })
   api.fetchCollectionOverview.mockReset().mockResolvedValue({ data: {} })
+  api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([])
   api.fetchLoraRoots.mockReset().mockResolvedValue({ roots: ['/models/loras'] })
   api.resolveFolderOnDisk.mockReset().mockImplementation(async (rel: string) => ({
     success: true,

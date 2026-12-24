@@ -39,6 +39,7 @@ import {
   renameModelFolder,
   resolveFolderOnDisk,
   scanLoras,
+  type ResolveFolderCandidate,
 } from '@/api/lora'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import {
@@ -54,7 +55,14 @@ import type { FolderNode } from '@/api/types'
 import { formatCount, formatFileSize } from '@/lib/format'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { t } from '@/i18n'
-import { useLibraryRouteState } from '@/features/library/libraryQuery'
+import {
+  buildLibraryQuery,
+  filterKey,
+  readLibraryFilters,
+  useLibraryRouteState,
+} from '@/features/library/libraryQuery'
+import { readBooleanPreference } from '@/runtime/storage'
+import { STORAGE_KEYS } from '@/lib/storageKeys'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
@@ -71,17 +79,64 @@ import {
 
 const emit = defineEmits<{
   'delete-folder': [folderPath: string]
-  'apply-template': [folderPath: string]
+  'apply-template': [folderPaths: string[]]
 }>()
 
+const route = useRoute()
+const router = useRouter()
 const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
 const toast = useToastStore()
 const ui = useUiStore()
 const queryClient = useQueryClient()
 
+// Folder counts follow active facet filters once LibraryView's debounced
+// server-side mirror (300ms) has had time to land. Unfiltered views keep the
+// shared `['loras', 'folder-index']` cache entry and zero-arg fetch call.
+const hasFacetFilters = computed(() => {
+  const f = readLibraryFilters(route.query)
+  return Boolean(
+    f.baseModels.length ||
+      f.modelTypes.length ||
+      f.tagInclude.length ||
+      f.tagExclude.length ||
+      f.autoTagInclude.length ||
+      f.autoTagExclude.length ||
+      f.favoritesOnly,
+  )
+})
+const filterReady = ref(!hasFacetFilters.value)
+const activeFilterKey = ref(filterKey(readLibraryFilters(route.query)))
+let folderFilterTimer: ReturnType<typeof setTimeout> | null = null
+watch(
+  () => filterKey(readLibraryFilters(route.query)),
+  () => {
+    if (folderFilterTimer) clearTimeout(folderFilterTimer)
+    folderFilterTimer = null
+    if (!hasFacetFilters.value) {
+      filterReady.value = true
+      return
+    }
+    filterReady.value = false
+    folderFilterTimer = setTimeout(() => {
+      folderFilterTimer = null
+      activeFilterKey.value = filterKey(readLibraryFilters(route.query))
+      filterReady.value = true
+    }, 380)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  if (folderFilterTimer) clearTimeout(folderFilterTimer)
+})
+
 const folderQuery = useQuery({
-  queryKey: ['loras', 'folder-index'],
-  queryFn: () => fetchFolderIndex(),
+  queryKey: computed(() =>
+    hasFacetFilters.value
+      ? ['loras', 'folder-index', 'active-filters', filterReady.value ? activeFilterKey.value : 'pending']
+      : ['loras', 'folder-index'],
+  ),
+  queryFn: () => (hasFacetFilters.value ? fetchFolderIndex(undefined, { useActiveFilters: true }) : fetchFolderIndex()),
+  enabled: computed(() => !hasFacetFilters.value || filterReady.value),
   staleTime: 60_000,
 })
 
@@ -98,7 +153,9 @@ const EXPANDED_STORAGE_KEY = 'loras_expandedNodes'
 const DISPLAY_MODE_STORAGE_KEY = 'loras_displayMode'
 const SHOW_EMPTY_STORAGE_KEY = 'loras_showEmptyFolders'
 const storedShowEmpty = readStorage(SHOW_EMPTY_STORAGE_KEY)
-const showEmptyFolders = ref(storedShowEmpty === 'true' || storedShowEmpty === '1')
+const showEmptyFolders = ref(
+  storedShowEmpty === null || storedShowEmpty === '' ? true : storedShowEmpty === 'true' || storedShowEmpty === '1',
+)
 
 const unifiedTreeQuery = useQuery({
   queryKey: ['loras', 'unified-folder-tree'],
@@ -158,12 +215,23 @@ watch(
   { deep: true },
 )
 
+function setRouteRecursiveWithoutPersist(recursive: boolean): void {
+  const query = buildLibraryQuery(route.query, { recursive })
+  void router.replace({ path: route.path, query, hash: route.hash }).catch(() => {})
+}
+
 function setViewMode(mode: 'tree' | 'list'): void {
   viewMode.value = mode
   writeStorage(DISPLAY_MODE_STORAGE_KEY, mode)
-  // Classic list view forces non-recursive folder filtering.
-  if (mode === 'list' && filters.value.recursive !== false) void setRecursive(false)
+  // List view uses a flat (non-recursive) route filter without clobbering the
+  // persisted recursive preference; Tree restores that saved preference.
+  const target = mode === 'list' ? false : readBooleanPreference(STORAGE_KEYS.loraRecursive, true)
+  if (filters.value.recursive !== target) setRouteRecursiveWithoutPersist(target)
 }
+
+onMounted(() => {
+  if (viewMode.value === 'list' && filters.value.recursive !== false) setRouteRecursiveWithoutPersist(false)
+})
 
 function toggleViewRecursive(): void {
   if (viewMode.value === 'list') return
@@ -215,23 +283,13 @@ function expandAncestors(path: string): void {
 }
 
 watch(
-  [() => filters.value.folder, tree, () => folderQuery.data.value],
-  ([folder, nodes, response]) => {
-    if (folder) expandAncestors(folder)
-    // Freshly created (empty) folders may not yet be in model-count folder-index;
-    // keep their URL selection valid until the tree confirms them.
-    if (folder && sessionValidFolders.has(folder)) {
-      if (findFolder(nodes, folder)) sessionValidFolders.delete(folder)
-      return
-    }
-    // Empty folders only live in unified-tree while it loads; don't evict them early.
-    if (showEmptyFolders.value && unifiedTreeQuery.isPending.value) return
-    // Validate a folder restored from localStorage / a shared link once the
-    // real tree is known, then fall back to the root instead of showing an
-    // empty grid with no visible selection.
-    if (response && folder && nodes.length > 0 && !findFolder(nodes, folder)) {
-      void setFolder('')
-    }
+  [() => filters.value.folder, tree],
+  ([folder, nodes]) => {
+    if (!folder) return
+    expandAncestors(folder)
+    if (sessionValidFolders.has(folder) && findFolder(nodes, folder)) sessionValidFolders.delete(folder)
+    // Never force-reset the route folder when it is absent from folder-index:
+    // empty folders and folders whose models were all moved out stay selected.
   },
   { immediate: true },
 )
@@ -317,14 +375,16 @@ function candidateRootLabel(c: { folder_path: string; root?: string }): string {
   return c.root || c.folder_path
 }
 
-function preferredCandidate(candidates: Array<{ folder_path: string; root?: string }>): { folder_path: string; root?: string } | undefined {
+function preferredCandidate(candidates: ResolveFolderCandidate[]): ResolveFolderCandidate | undefined {
   if (!candidates.length) return undefined
+  const nonSymlinks = candidates.filter((c) => !c.is_symlink)
+  const pool = nonSymlinks.length ? nonSymlinks : candidates
   const defaultRoot = String(ui.settings.default_lora_root || '').replace(/[\\/]+$/, '')
   if (defaultRoot) {
-    const match = candidates.find((c) => c.root && c.root.replace(/[\\/]+$/, '') === defaultRoot)
+    const match = pool.find((c) => c.root && c.root.replace(/[\\/]+$/, '') === defaultRoot)
     if (match) return match
   }
-  return candidates[0]
+  return pool[0]
 }
 
 async function loadInlineCandidates(): Promise<void> {
@@ -430,9 +490,29 @@ function onFolderMenuDeleteFolder(rel: string): void {
     .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
 }
 
+async function resolveAbsFolderPaths(rel: string): Promise<string[]> {
+  if (!rel || isAbsoluteFsPath(rel)) return rel ? [rel] : []
+  const paths = new Set<string>()
+  let candidates: ResolveFolderCandidate[] = []
+  try {
+    const resolved = await resolveFolderOnDisk(rel)
+    candidates = Array.isArray(resolved?.candidates) ? resolved.candidates : []
+    for (const c of candidates) {
+      if (c?.folder_path && !c.is_symlink) paths.add(c.folder_path)
+    }
+  } catch {
+    // Fall through to single preferred / root-based fallback below.
+  }
+  if (paths.size) return [...paths]
+  const preferred = preferredCandidate(candidates)
+  if (preferred?.folder_path) return [preferred.folder_path]
+  const fallback = await resolveAbsFolderPath(rel)
+  return fallback ? [fallback] : []
+}
+
 function onFolderMenuApplyTemplate(rel: string): void {
-  void resolveAbsFolderPath(rel)
-    .then((abs) => { if (abs) emit('apply-template', abs) })
+  void resolveAbsFolderPaths(rel)
+    .then((paths) => { if (paths.length) emit('apply-template', paths) })
     .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
 }
 
@@ -467,6 +547,8 @@ async function submitFolderInline(): Promise<void> {
       const newRel = joinRelativeSubfolder(parentRel, leaf)
       sessionValidFolders.add(newRel)
       localExtraFolders.value = [...localExtraFolders.value, newRel]
+      showEmptyFolders.value = true
+      writeStorage(SHOW_EMPTY_STORAGE_KEY, 'true')
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] }),
         queryClient.invalidateQueries({ queryKey: ['loras', 'unified-folder-tree'] }),
@@ -584,8 +666,6 @@ const DRAG_HOVER_EXPAND_DELAY_MS = 600
 const SIDEBAR_AUTOSCROLL_ZONE_PX = 48
 const SIDEBAR_AUTOSCROLL_SPEED_PX = 12
 
-const route = useRoute()
-const router = useRouter()
 const selection = useSelectionStore()
 
 const railRootEl = ref<HTMLElement | null>(null)
@@ -1136,6 +1216,7 @@ const {
             />
             <span class="min-w-0 flex-1 truncate">{{ viewMode === 'list' ? item.node.path : item.node.name }}</span>
             <span
+              v-if="viewMode !== 'list'"
               class="flex-none pr-1 font-mono lm-t-micro tabular-nums"
               :class="filters.folder === item.node.path ? 'text-accent' : 'text-faint'"
             >{{ formatCountLocalized(item.node.count) }}</span>
@@ -1185,7 +1266,7 @@ const {
           >
             <span class="min-w-0 flex-1 truncate font-mono lm-t-micro tracking-[0.02em]">
               <template v-if="overview">
-                {{ formatCountLocalized(overview.total_models) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }} · {{ formatFileSize(overview.total_size) }}
+                {{ formatCountLocalized(overview.lora_count) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }} · {{ formatFileSize(overview.lora_size ?? overview.total_size) }}
               </template>
               <template v-else>
                 {{ formatCountLocalized(rootCount) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }}
@@ -1236,7 +1317,7 @@ const {
 
             <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 lm-t-xs">
               <span class="text-subtle">{{ t('sidebar.libraryDetails.onDisk', {}, 'On disk') }}</span>
-              <span class="font-mono lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.total_size) : '—' }}</span>
+              <span class="font-mono lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.lora_size ?? overview.total_size) : '—' }}</span>
             </div>
             <p class="mt-1 truncate lm-t-meta text-subtle">
               {{ t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)') }}

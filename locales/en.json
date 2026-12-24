@@ -3678,6 +3678,11 @@
     "search": {
       "placeholder": "Search LoRAs, tags, trigger words…"
     },
+    "filters": {
+      "done": "Done",
+      "noTags": "No tags",
+      "noBaseMatches": "Base: No preset matches"
+    },
     "sort": {
       "newestFirst": "Newest first",
       "oldestFirst": "Oldest first",
@@ -4463,6 +4468,9 @@
       "updatesChecked": "Checked updates in folder: {count} update(s)"
     },
     "duplicates": {
+      "scopeFiltered": "Current filter",
+      "deletePartial": "{deleted} staged, {failed} failed — review failures",
+      "cacheUpdateFailed": "Files moved to trash, but the library cache could not be updated — run Rebuild Cache to refresh the list.",
       "loadFailed": "Could not load duplicates",
       "verifySuccess": "All checked files verified with matching SHA256 hashes",
       "verifyMismatch": "{count} file(s) had mismatched hashes — reloaded",

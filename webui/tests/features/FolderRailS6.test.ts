@@ -179,7 +179,7 @@ describe('FolderRail S6 folder context operations', () => {
 
     bq('folder-menu-apply-template').click()
     await settle(15)
-    expect(wrapper!.emitted('apply-template')).toEqual([['/models/loras/Flux.1 D']])
+    expect(wrapper!.emitted('apply-template')).toEqual([[['/models/loras/Flux.1 D']]])
 
     await openMenuFor('Flux.1 D')
     bq('folder-menu-delete-folder').click()
@@ -227,27 +227,27 @@ describe('FolderRail S6 folder context operations', () => {
     expect(api.renameModelFolder).toHaveBeenCalledWith('/models/other/Flux.1 D', 'FluxRenamed')
   })
 
-  it('5. Show empty folders toggle persists localStorage and merges unified-tree empty folders with check affordance', async () => {
+  it('5. Show empty folders defaults true (merging unified-tree empty folders) and toggles off with persisted false', async () => {
     api.fetchUnifiedFolderNodes.mockResolvedValue([
       { name: 'EmptyOnly', path: 'EmptyOnly', count: 0, children: [{ name: 'NestedEmpty', path: 'EmptyOnly/NestedEmpty', count: 0, children: [] }] },
     ])
     await mountRail('/loras')
     expect(localStorage.getItem('loras_showEmptyFolders')).toBeNull()
-    expect(document.body.querySelector('[data-folder-rel="EmptyOnly"]')).toBeNull()
+    expect(localStorage.getItem('lora_manager_loras_showEmptyFolders')).toBeNull()
+    expect(document.body.querySelector('[data-folder-rel="EmptyOnly"]')).not.toBeNull()
 
     bq('sidebar-view-options').click()
     await settle(5)
     const toggle = bq('toggle-show-empty-folders')
     expect(toggle.getAttribute('role')).toBe('menuitemcheckbox')
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(toggle.className).toContain('lm-t-menu')
 
     toggle.click()
     await settle(30)
-    expect(localStorage.getItem('lora_manager_loras_showEmptyFolders')).toBe('true')
-    expect(toggle.getAttribute('aria-checked')).toBe('true')
-    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
-    expect(document.body.querySelector('[data-folder-rel="EmptyOnly"]')).not.toBeNull()
+    expect(localStorage.getItem('lora_manager_loras_showEmptyFolders')).toBe('false')
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(document.body.querySelector('[data-folder-rel="EmptyOnly"]')).toBeNull()
   })
 
   it('6. status card popover links navigate to native duplicates and dispatch excluded event', async () => {

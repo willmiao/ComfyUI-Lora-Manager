@@ -159,7 +159,8 @@ describe('LibraryView S1 integration', () => {
     expect(firstParams.base_model).toEqual(['FLUX.1 D'])
     expect(firstParams.recursive).toBe(false)
     expect(document.body.textContent).toContain('Base: FLUX.1 D')
-    expect(document.body.textContent).toContain('Direct files only')
+    // recursive=false is a folder scope mode, not a removable facet chip.
+    expect(document.body.textContent).not.toContain('Direct files only')
     expect(document.body.textContent).toContain('Root files only')
   })
 

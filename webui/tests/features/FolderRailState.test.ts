@@ -1,0 +1,271 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import FolderRail from '@/app/FolderRail.vue'
+import { setI18nMessagesForTests } from '@/i18n'
+import { formatFileSize } from '@/lib/format'
+import { readLibraryFilters } from '@/features/library/libraryQuery'
+import { writeStorage } from '@/runtime/theme'
+
+const api = vi.hoisted(() => ({
+  fetchFolderIndex: vi.fn(),
+  fetchCollectionOverview: vi.fn(),
+  fetchLoraRoots: vi.fn(),
+  resolveFolderOnDisk: vi.fn(),
+  createModelFolder: vi.fn(),
+  renameModelFolder: vi.fn(),
+  scanLoras: vi.fn(),
+  refreshLoraUpdates: vi.fn(),
+  fetchUnifiedFolderNodes: vi.fn(),
+}))
+
+vi.mock('@/api/lora', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/lora')>()),
+  ...api,
+}))
+
+let wrapper: VueWrapper | null = null
+let router: ReturnType<typeof createRouter>
+let queryClient: QueryClient
+
+async function settle(ms = 25): Promise<void> {
+  await flushPromises()
+  await new Promise((r) => setTimeout(r, ms))
+  await flushPromises()
+}
+
+function bq(testId: string): HTMLElement {
+  const el = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+  if (!el) throw new Error(`Missing ${testId}`)
+  return el
+}
+
+async function mountRail(initialUrl = '/loras'): Promise<void> {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/loras', component: { template: '<div/>' } }] })
+  await router.push(initialUrl)
+  await router.isReady()
+  wrapper = mount(FolderRail, {
+    attachTo: document.body,
+    global: { plugins: [pinia, router, [VueQueryPlugin, { queryClient }]] },
+  })
+  await settle(30)
+}
+
+async function openMenuFor(rel: string): Promise<void> {
+  const row = document.body.querySelector<HTMLElement>(`[data-folder-rel="${rel}"]`)!
+  row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  await settle(10)
+}
+
+beforeEach(() => {
+  setI18nMessagesForTests('en', {})
+  localStorage.clear()
+  document.body.innerHTML = ''
+  api.fetchFolderIndex.mockReset().mockResolvedValue({
+    success: true,
+    root: { count: 5, folders: { Style: { count: 4, folders: { Anime: { count: 2, folders: {} } } } } },
+  })
+  api.fetchCollectionOverview.mockReset().mockResolvedValue({ data: {} })
+  api.fetchLoraRoots.mockReset().mockResolvedValue({ roots: ['/models/loras', '/models/loras2'] })
+  api.resolveFolderOnDisk.mockReset().mockImplementation(async (rel: string) => ({
+    success: true,
+    candidates: [{ folder_path: `/models/loras/${rel}`, root: '/models/loras', is_symlink: false }],
+  }))
+  api.createModelFolder.mockReset().mockResolvedValue({ success: true })
+  api.renameModelFolder.mockReset().mockResolvedValue({ success: true })
+  api.scanLoras.mockReset().mockResolvedValue({ success: true })
+  api.refreshLoraUpdates.mockReset().mockResolvedValue({ success: true, records: [], events: [] })
+  api.fetchUnifiedFolderNodes.mockReset().mockResolvedValue([
+    { name: 'EmptyDeep', path: 'EmptyDeep', count: 0, children: [] },
+  ])
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  queryClient?.clear()
+  document.body.innerHTML = ''
+})
+
+describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
+  it('defaults showEmptyFolders to true when unset and fetches unified tree', async () => {
+    await mountRail('/loras')
+    expect(api.fetchUnifiedFolderNodes).toHaveBeenCalled()
+    expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).not.toBeNull()
+
+    bq('sidebar-view-options').click()
+    await settle(5)
+    expect(bq('toggle-show-empty-folders').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('respects explicit false showEmptyFolders preference and turns it back on after inline create', async () => {
+    writeStorage('loras_showEmptyFolders', 'false')
+    await mountRail('/loras')
+    expect(api.fetchUnifiedFolderNodes).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-folder-rel="EmptyDeep"]')).toBeNull()
+
+    bq('folder-new-root').click()
+    await settle(10)
+    const input = bq('folder-inline-input') as HTMLInputElement
+    input.value = 'FreshEmpty'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle(5)
+    bq('folder-inline-confirm').click()
+    await settle(40)
+
+    expect(api.createModelFolder).toHaveBeenCalledWith('/models/loras/FreshEmpty')
+    expect(localStorage.getItem('lora_manager_loras_showEmptyFolders')).toBe('true')
+    expect(document.querySelector('[data-folder-rel="FreshEmpty"]')).not.toBeNull()
+  })
+
+  it('also respects legacy 0 showEmptyFolders preference', async () => {
+    writeStorage('loras_showEmptyFolders', '0')
+    await mountRail('/loras')
+    expect(api.fetchUnifiedFolderNodes).not.toHaveBeenCalled()
+  })
+
+  it('does not force route folder back to root when folder is missing from folder-index', async () => {
+    await mountRail('/loras?folder=MissingOrEmpty')
+    await settle(50)
+    expect(readLibraryFilters(router.currentRoute.value.query).folder).toBe('MissingOrEmpty')
+    expect(router.currentRoute.value.query.folder).toBe('MissingOrEmpty')
+  })
+
+  it('keeps route selection of a unified-tree empty folder that is not in folder-index', async () => {
+    await mountRail('/loras?folder=EmptyDeep')
+    await settle(50)
+    expect(readLibraryFilters(router.currentRoute.value.query).folder).toBe('EmptyDeep')
+    const row = document.querySelector<HTMLElement>('[data-folder-rel="EmptyDeep"]')
+    expect(row?.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('tree -> list -> tree preserves persisted loras_recursiveSearch and restores route recursive', async () => {
+    writeStorage('loras_recursiveSearch', 'true')
+    await mountRail('/loras')
+    expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(true)
+
+    bq('sidebar-view-options').click()
+    await settle(5)
+    bq('view-mode-list').click()
+    await settle(30)
+    expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(false)
+    expect(localStorage.getItem('lora_manager_loras_recursiveSearch')).toBe('true')
+    // List mode hides subtree-total count badges on folder rows.
+    const listCountSpans = document.querySelector<HTMLElement>('[data-folder-rel="Style"] button span.font-mono')
+    expect(listCountSpans).toBeNull()
+
+    bq('view-mode-tree').click()
+    await settle(30)
+    expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(true)
+    expect(localStorage.getItem('lora_manager_loras_recursiveSearch')).toBe('true')
+    expect(document.querySelector<HTMLElement>('[data-folder-rel="Style"] button span.font-mono')).not.toBeNull()
+  })
+
+  it('tree -> list -> tree restores persisted false recursive preference on tree', async () => {
+    writeStorage('loras_recursiveSearch', 'false')
+    await mountRail('/loras?rec=0')
+    bq('sidebar-view-options').click()
+    await settle(5)
+    bq('view-mode-list').click()
+    await settle(20)
+    expect(localStorage.getItem('lora_manager_loras_recursiveSearch')).toBe('false')
+    bq('view-mode-tree').click()
+    await settle(30)
+    expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(false)
+    expect(localStorage.getItem('lora_manager_loras_recursiveSearch')).toBe('false')
+  })
+
+  it('preferredCandidate avoids symlinks for single-path delete even when default root matches symlink', async () => {
+    api.resolveFolderOnDisk.mockResolvedValue({
+      success: true,
+      candidates: [
+        { folder_path: '/linkroot/Style', root: '/linkroot', is_symlink: true },
+        { folder_path: '/realroot/Style', root: '/realroot', is_symlink: false },
+      ],
+    })
+    await mountRail('/loras')
+    await openMenuFor('Style')
+    bq('folder-menu-delete-folder').click()
+    await settle(20)
+    expect(wrapper!.emitted('delete-folder')).toEqual([['/realroot/Style']])
+  })
+
+  it('apply-template emits all non-symlink candidate root paths (deduped) and single-root as array', async () => {
+    api.resolveFolderOnDisk.mockResolvedValue({
+      success: true,
+      candidates: [
+        { folder_path: '/models/loras/Style', root: '/models/loras', is_symlink: false },
+        { folder_path: '/models/loras2/Style', root: '/models/loras2', is_symlink: false },
+        { folder_path: '/symlink/Style', root: '/symlink', is_symlink: true },
+        { folder_path: '/models/loras/Style', root: '/models/loras', is_symlink: false },
+      ],
+    })
+    await mountRail('/loras')
+    await openMenuFor('Style')
+    bq('folder-menu-apply-template').click()
+    await settle(20)
+    expect(wrapper!.emitted('apply-template')).toEqual([[['/models/loras/Style', '/models/loras2/Style']]])
+
+    // Delete scope stays a single preferred path.
+    await openMenuFor('Style')
+    bq('folder-menu-delete-folder').click()
+    await settle(20)
+    expect(wrapper!.emitted('delete-folder')).toEqual([['/models/loras/Style']])
+
+    // Single root also emits an array with one element.
+    api.resolveFolderOnDisk.mockResolvedValue({
+      success: true,
+      candidates: [{ folder_path: '/models/loras/Style', root: '/models/loras', is_symlink: false }],
+    })
+    await openMenuFor('Style')
+    bq('folder-menu-apply-template').click()
+    await settle(20)
+    expect(wrapper!.emitted('apply-template')?.[1]).toEqual([['/models/loras/Style']])
+  })
+
+  it('sidebar bottom stats use LoRA count and LoRA size instead of all-model totals', async () => {
+    api.fetchCollectionOverview.mockResolvedValue({
+      success: true,
+      data: {
+        total_models: 1009,
+        lora_count: 948,
+        checkpoint_count: 55,
+        embedding_count: 6,
+        total_size: 999 * 1024 * 1024 * 1024,
+        lora_size: 512 * 1024 * 1024,
+      },
+    })
+    await mountRail('/loras')
+    const triggerText = bq('folder-status-details-trigger').textContent || ''
+    expect(triggerText).toContain('948 models')
+    expect(triggerText).toContain(formatFileSize(512 * 1024 * 1024))
+    expect(triggerText).not.toContain('1,009')
+    expect(triggerText).not.toContain(formatFileSize(999 * 1024 * 1024 * 1024))
+  })
+
+  it('unfiltered view calls fetchFolderIndex with zero args; facet filters fetch with useActiveFilters after 380ms', async () => {
+    await mountRail('/loras')
+    expect(api.fetchFolderIndex).toHaveBeenCalledWith()
+    expect(api.fetchFolderIndex).not.toHaveBeenCalledWith(undefined, { useActiveFilters: true })
+
+    api.fetchFolderIndex.mockClear()
+    await router.push('/loras?base_model=FLUX.1%20D')
+    await settle(200)
+    expect(api.fetchFolderIndex).not.toHaveBeenCalled()
+    await settle(320)
+    expect(api.fetchFolderIndex).toHaveBeenCalledWith(undefined, { useActiveFilters: true })
+  })
+
+  it('deep link with facet filters waits for debounce before calling fetchFolderIndex with active filters', async () => {
+    await mountRail('/loras?fav=1')
+    // During the initial 380ms window, active-filter fetch must not have fired yet.
+    expect(api.fetchFolderIndex).not.toHaveBeenCalledWith(undefined, { useActiveFilters: true })
+    await settle(450)
+    expect(api.fetchFolderIndex).toHaveBeenCalledWith(undefined, { useActiveFilters: true })
+  })
+})

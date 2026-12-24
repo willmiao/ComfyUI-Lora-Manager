@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { Image as ImageIcon, Trash2, X } from '@lucide/vue'
 import {
@@ -26,6 +27,8 @@ import {
   type KeepMap,
   type KeepStrategy,
 } from '@/features/duplicates/duplicatesModel'
+import { readLibraryFilters } from '@/features/library/libraryQuery'
+import { EMPTY_WILDCARD_MARKER } from '@/features/library/filterState'
 import { formatDate, formatFileSize } from '@/lib/format'
 import { FALLBACK_PREVIEW_PATH } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
@@ -48,8 +51,17 @@ const emit = defineEmits<{
 
 const toast = useToastStore()
 const queryClient = useQueryClient()
+const route = useRoute()
 
-const scopeMode = ref<'all' | 'folder'>('all')
+const initialFilters = readLibraryFilters(route?.query ?? {})
+const hasInitialFacetFilters = Boolean(
+  initialFilters.baseModels.length ||
+    initialFilters.modelTypes.length ||
+    initialFilters.tagInclude.length ||
+    initialFilters.tagExclude.length ||
+    initialFilters.favoritesOnly,
+)
+const scopeMode = ref<'all' | 'folder' | 'filtered'>(hasInitialFacetFilters ? 'filtered' : 'all')
 const groups = ref<DuplicateGroup[]>([])
 const loading = ref(false)
 const errorMsg = ref('')
@@ -60,6 +72,8 @@ const showIgnored = ref(false)
 const keepMap = ref<KeepMap>({})
 const ignoredHashes = ref<string[]>(readIgnoredDuplicateHashes())
 const failedPreviews = ref<Set<string>>(new Set())
+/** Paths unmarked after a partial staged delete so only failed items stay selected. */
+const unmarkedOverrides = ref<Set<string>>(new Set())
 
 const cleanupBusy = ref(false)
 const confirmOpen = ref(false)
@@ -81,9 +95,22 @@ async function loadGroups(options: { preserveKeep?: boolean } = {}): Promise<voi
   loading.value = true
   errorMsg.value = ''
   try {
-    const res = await fetchDuplicateGroups({
-      folder: scopeMode.value === 'folder' && props.activeFolder ? props.activeFolder : undefined,
-    })
+    let opts: Parameters<typeof fetchDuplicateGroups>[0]
+    if (scopeMode.value === 'filtered') {
+      const filters = readLibraryFilters(route?.query ?? {})
+      opts = {
+        baseModels: filters.baseModels.filter((b) => b !== EMPTY_WILDCARD_MARKER),
+        modelTypes: filters.modelTypes,
+        tagInclude: filters.tagInclude,
+        tagExclude: filters.tagExclude,
+        favoritesOnly: filters.favoritesOnly || undefined,
+        folder: filters.folder || undefined,
+      }
+    } else {
+      const folder = scopeMode.value === 'folder' && props.activeFolder ? props.activeFolder : undefined
+      opts = { folder }
+    }
+    const res = await fetchDuplicateGroups(opts)
     if (seq !== loadGroupsSeq) return
     const nextGroups = Array.isArray(res.groups) ? res.groups : []
     groups.value = nextGroups
@@ -99,6 +126,7 @@ async function loadGroups(options: { preserveKeep?: boolean } = {}): Promise<voi
       }
       keepMap.value = nextKeep
     } else {
+      unmarkedOverrides.value = new Set()
       keepMap.value = buildInitialKeepMap(nextGroups, strategy.value)
     }
   } catch (e) {
@@ -110,24 +138,39 @@ async function loadGroups(options: { preserveKeep?: boolean } = {}): Promise<voi
 }
 
 watch(
-  () => [props.activeFolder, scopeMode.value] as const,
+  () => [props.activeFolder, scopeMode.value, route?.query] as const,
   () => {
     if (scopeMode.value === 'folder' && !props.activeFolder) {
       scopeMode.value = 'all'
       return
     }
-    void loadGroups()
+    void loadGroups({ preserveKeep: false })
   },
-  { immediate: true },
+  { immediate: true, deep: true },
 )
 
 function applyStrategy(event?: Event): void {
   const nextValue = (event?.target as HTMLSelectElement | null)?.value as KeepStrategy | undefined
   if (nextValue) strategy.value = nextValue
+  unmarkedOverrides.value = new Set()
   keepMap.value = buildInitialKeepMap(groups.value, strategy.value)
 }
 
-const summary = computed(() => computeCleanupSummary(groups.value, keepMap.value, ignoredHashes.value))
+const summary = computed(() => {
+  const base = computeCleanupSummary(groups.value, keepMap.value, ignoredHashes.value)
+  const overrides = unmarkedOverrides.value
+  if (!overrides.size) return base
+  const markedPaths = base.markedPaths.filter((p) => !overrides.has(p))
+  const markedSet = new Set(markedPaths)
+  let markedBytes = 0
+  for (const g of groups.value) {
+    if (ignoredHashes.value.includes(g.hash)) continue
+    for (const m of g.models) {
+      if (markedSet.has(m.file_path)) markedBytes += Number(m.file_size || 0)
+    }
+  }
+  return { ...base, markedPaths, markedCount: markedPaths.length, markedBytes }
+})
 const cleanupSummary = summary
 
 const nonIgnoredGroups = computed(() =>
@@ -161,7 +204,8 @@ const allVisiblePaths = computed(() => {
 })
 
 function markedPathsInGroup(group: DuplicateGroup): string[] {
-  return markedPathsForGroup(group, keepMap.value)
+  const overrides = unmarkedOverrides.value
+  return markedPathsForGroup(group, keepMap.value).filter((p) => !overrides.has(p))
 }
 
 function isMarkedForDelete(group: DuplicateGroup, filePath: string): boolean {
@@ -197,6 +241,7 @@ function groupMarkedSize(group: DuplicateGroup): number {
 }
 
 function selectKeep(hash: string, filePath: string): void {
+  unmarkedOverrides.value = new Set()
   keepMap.value = setGroupKeepSelection(keepMap.value, hash, filePath)
 }
 
@@ -205,6 +250,7 @@ function isKeepAll(group: DuplicateGroup): boolean {
 }
 
 function toggleKeepAllForGroup(group: DuplicateGroup): void {
+  unmarkedOverrides.value = new Set()
   if (isKeepAll(group)) {
     const fallback = buildInitialKeepMap([group], strategy.value)[group.hash] || group.models[0]?.file_path || ''
     keepMap.value = setGroupKeepSelection(keepMap.value, group.hash, fallback)
@@ -329,18 +375,82 @@ async function onConfirmDelete(): Promise<void> {
   try {
     const res = await bulkDeleteModelsByPath(paths)
     const batchIds = collectBatchIds(res)
-    confirmOpen.value = false
+    const results = Array.isArray(res.results) ? res.results : null
+    const failedResults = results ? results.filter((r) => r && r.success === false) : []
+    const deletedCount =
+      typeof res.total_deleted === 'number'
+        ? res.total_deleted
+        : results
+          ? results.filter((r) => r && r.success !== false).length
+          : paths.length
+    const failedCount = results
+      ? failedResults.length
+      : Math.max(0, paths.length - deletedCount)
+    const partial = failedCount > 0
+    const cacheStale = res.cache_updated === false
+
+    // Resolve which paths were actually staged so failed items stay marked for retry.
+    let deletedPaths: string[] = []
+    if (results) {
+      const fromResults = results
+        .filter((r) => r && r.success !== false && typeof r.file_path === 'string' && r.file_path)
+        .map((r) => r.file_path as string)
+      if (fromResults.length === deletedCount) {
+        deletedPaths = fromResults
+      } else {
+        const failedSet = new Set(
+          failedResults.map((r) => r?.file_path).filter((p): p is string => Boolean(p)),
+        )
+        deletedPaths = paths.filter((p) => !failedSet.has(p)).slice(0, deletedCount)
+      }
+    } else if (!partial) {
+      deletedPaths = [...paths]
+    } else {
+      deletedPaths = paths.slice(0, deletedCount)
+    }
+
     emit('models-changed')
     void queryClient.invalidateQueries({ queryKey: ['loras'] })
     await loadGroups({ preserveKeep: true })
 
+    if (partial) {
+      // Unmark succeeded paths in current state and keep the dialog open on failures.
+      const nextOverrides = new Set(unmarkedOverrides.value)
+      for (const p of deletedPaths) nextOverrides.add(p)
+      unmarkedOverrides.value = nextOverrides
+      const partialMsg = t(
+        'webui.duplicates.deletePartial',
+        { deleted: deletedCount, failed: failedCount },
+        `${deletedCount} staged, ${failedCount} failed — review failures`,
+      )
+      confirmError.value = failedResults[0]?.error
+        ? `${partialMsg} (${failedResults[0].error})`
+        : partialMsg
+    } else {
+      confirmOpen.value = false
+      confirmError.value = ''
+    }
+
     const stagedMessage =
-      paths.length === 1
+      deletedCount === 1
         ? t('webui.duplicates.stagedToastOne', {}, '1 duplicate file staged for deletion')
-        : t('webui.duplicates.stagedToastMany', { count: paths.length }, `${paths.length} duplicate files staged for deletion`)
+        : t('webui.duplicates.stagedToastMany', { count: deletedCount }, `${deletedCount} duplicate files staged for deletion`)
+    // Backend Undo TTL is fixed (~20s): never pause or extend countdown on hover.
+    const resRecord = res as Record<string, unknown>
+    const rawWindow =
+      typeof res.undo_expires_in_ms === 'number'
+        ? res.undo_expires_in_ms
+        : typeof resRecord.remaining_ms === 'number'
+          ? (resRecord.remaining_ms as number)
+          : undefined
+    const undoDurationMs =
+      typeof rawWindow === 'number' && rawWindow > 0
+        ? Math.max(500, Math.min(20000, rawWindow))
+        : 20000
     if (batchIds.length > 0) {
       toast.info(stagedMessage, {
-        duration: 20000,
+        duration: undoDurationMs,
+        fixedDeadline: true,
         actionLabel: t('toast.undo.action', {}, 'Undo'),
         onAction: async () => {
           try {
@@ -358,8 +468,26 @@ async function onConfirmDelete(): Promise<void> {
           }
         },
       })
-    } else {
+    } else if (!partial) {
       toast.success(stagedMessage)
+    }
+    if (partial) {
+      toast.warning(
+        t(
+          'webui.duplicates.deletePartial',
+          { deleted: deletedCount, failed: failedCount },
+          `${deletedCount} staged, ${failedCount} failed — review failures`,
+        ),
+      )
+    }
+    if (cacheStale) {
+      toast.warning(
+        t(
+          'webui.duplicates.cacheUpdateFailed',
+          {},
+          'Files moved to trash, but the library cache could not be updated — run Rebuild Cache to refresh the list.',
+        ),
+      )
     }
   } catch (e) {
     confirmError.value = (e as Error)?.message || t('webui.duplicates.deleteFailed', {}, 'Delete failed')
@@ -454,6 +582,7 @@ onBeforeUnmount(() => {
       >
         <option value="all">{{ t('webui.duplicates.scopeAll', {}, 'All library') }}</option>
         <option value="folder" :disabled="!activeFolder">{{ t('webui.duplicates.scopeFolder', {}, 'Current folder') }}</option>
+        <option value="filtered" data-testid="duplicates-scope-filtered">{{ t('webui.duplicates.scopeFiltered', {}, 'Current filter') }}</option>
       </select>
 
       <select
@@ -588,7 +717,7 @@ onBeforeUnmount(() => {
               <img
                 :src="previewSrcOf(model)"
                 :alt="model.model_name || model.file_name"
-                class="h-28 w-full rounded-lg bg-surface-2 object-cover"
+                class="h-28 w-full rounded-lg bg-surface-2 object-cover object-top"
                 loading="lazy"
                 @error="onImgError(model)"
               >
@@ -613,11 +742,11 @@ onBeforeUnmount(() => {
                 {{ model.model_name || model.file_name }}
               </div>
               <div class="truncate font-mono text-[11px] text-muted" :title="model.file_name">{{ model.file_name }}</div>
-              <div class="truncate font-mono text-[10px] text-subtle" :title="model.file_path">{{ model.file_path }}</div>
+              <div class="truncate font-mono text-[11px] text-subtle" :title="model.file_path">{{ model.file_path }}</div>
               <div
                 v-if="candidateMetaLine(model)"
                 data-testid="dup-candidate-meta"
-                class="truncate text-[10px] text-muted"
+                class="truncate text-[11px] text-muted"
                 :title="candidateMetaLine(model)"
               >{{ candidateMetaLine(model) }}</div>
             </div>
@@ -627,12 +756,12 @@ onBeforeUnmount(() => {
               <span
                 v-if="isKeptCandidate(group, model)"
                 data-testid="dup-original-label"
-                class="text-[10px] font-semibold text-accent"
+                class="text-[11px] font-semibold text-accent"
               >{{ t('webui.duplicates.originalLabel', {}, 'Original') }}</span>
               <span
                 v-else-if="!isKeepAll(group)"
                 data-testid="dup-copy-label"
-                class="text-[10px] text-muted"
+                class="text-[11px] text-muted"
               >{{ t('webui.duplicates.copyLabel', {}, 'Copy') }}</span>
             </div>
 
@@ -702,7 +831,7 @@ onBeforeUnmount(() => {
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-start gap-3">
-              <div class="grid size-10 flex-none place-items-center rounded-xl bg-coral/20 text-coral-ink" aria-hidden="true">
+              <div data-testid="dup-confirm-trash-badge" class="grid size-10 flex-none place-items-center rounded-xl bg-coral text-coral-ink" aria-hidden="true">
                 <Trash2 :size="18" :stroke-width="1.8" />
               </div>
               <div class="min-w-0">

@@ -34,9 +34,10 @@ function onRailDeleteFolder(folderPath: string): void {
   railDeleteOpen.value = true
 }
 
-function onRailApplyTemplate(folderPath: string): void {
-  railTemplatePaths.value = folderPath ? [folderPath] : []
-  railTemplateOpen.value = true
+function onRailApplyTemplate(folderPath: string | string[]): void {
+  const paths = Array.isArray(folderPath) ? folderPath.filter(Boolean) : folderPath ? [folderPath] : []
+  railTemplatePaths.value = paths
+  railTemplateOpen.value = paths.length > 0
 }
 const wizardModalOpen = computed(() => downloadWizardState.open)
 const summaryModalOpen = computed(() => batchSummaryState.open)

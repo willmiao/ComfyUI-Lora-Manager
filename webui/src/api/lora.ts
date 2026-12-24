@@ -122,7 +122,15 @@ export async function fetchLoras(
   return client.get<ModelListResponse>(LORA_ENDPOINTS.list, { query, signal })
 }
 
-export async function fetchFolderIndex(client: HttpClient = defaultHttp): Promise<FolderIndexResponse> {
+export async function fetchFolderIndex(
+  client: HttpClient = defaultHttp,
+  options?: { useActiveFilters?: boolean },
+): Promise<FolderIndexResponse> {
+  if (options?.useActiveFilters) {
+    return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex, {
+      query: new URLSearchParams({ use_active_filters: 'true' }),
+    })
+  }
   return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex)
 }
 
@@ -1214,7 +1222,14 @@ export interface DuplicateGroup {
 }
 
 export async function fetchDuplicateGroups(
-  opts: { folder?: string; baseModels?: string[]; modelTypes?: string[]; favoritesOnly?: boolean } = {},
+  opts: {
+    folder?: string
+    baseModels?: string[]
+    modelTypes?: string[]
+    favoritesOnly?: boolean
+    tagInclude?: string[]
+    tagExclude?: string[]
+  } = {},
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
 ): Promise<{ groups: DuplicateGroup[]; count: number }> {
@@ -1222,6 +1237,8 @@ export async function fetchDuplicateGroups(
   if (opts.folder) query.set('folder', opts.folder)
   for (const b of opts.baseModels || []) query.append('base_model', b)
   for (const t of opts.modelTypes || []) query.append('model_type', t)
+  for (const t of opts.tagInclude || []) query.append('tag_include', t)
+  for (const t of opts.tagExclude || []) query.append('tag_exclude', t)
   if (opts.favoritesOnly) query.set('favorites_only', 'true')
   const data = await client.get<{ success?: boolean; duplicates?: DuplicateGroup[]; count?: number; error?: string }>(
     '/api/lm/loras/find-duplicates',

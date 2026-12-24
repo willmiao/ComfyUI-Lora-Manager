@@ -59,6 +59,20 @@ describe('AppHeader i18n and focus rings', () => {
     expect(ui.settingsDialogOpen).toBe(true)
   })
 
+  it('hides ordinary library search in Excluded and Duplicates modes so views keep one source of truth', async () => {
+    const w = await mountHeader()
+    const { useUiStore } = await import('@/stores/ui')
+    const ui = useUiStore()
+    expect(w.find('[data-testid="header-search-input"], input[type="search"], .header-search input').exists()).toBe(true)
+    ui.excludedModeActive = true
+    await w.vm.$nextTick()
+    expect(w.find('.header-search input').exists()).toBe(false)
+    ui.excludedModeActive = false
+    ui.duplicatesModeActive = true
+    await w.vm.$nextTick()
+    expect(w.find('.header-search input').exists()).toBe(false)
+  })
+
   it('keeps tasks fallback label and applies outline-none + keyboard-only focus ring on popover triggers', async () => {
     const w = await mountHeader()
 

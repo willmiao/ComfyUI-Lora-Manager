@@ -47,6 +47,7 @@ const props = withDefaults(
     showFavorite?: boolean
     draggableCard?: boolean
     bulkSelectedPaths?: string[]
+    excluded?: boolean
   }>(),
   {
     bulkMode: false,
@@ -58,8 +59,11 @@ const props = withDefaults(
     showFavorite: true,
     draggableCard: true,
     bulkSelectedPaths: () => [],
+    excluded: false,
   },
 )
+
+const isExcludedCard = computed(() => props.excluded || Boolean(props.model.exclude))
 
 const emit = defineEmits<{
   activate: [model: LoraModel, modifiers?: ModelCardModifiers]
@@ -576,7 +580,7 @@ onBeforeUnmount(stopCycle)
 <template>
   <article
     class="lm-model-card model-card group relative flex min-w-0 cursor-pointer flex-col gap-[6px] select-none"
-    :class="{ 'is-selected': bulkMode && selected, 'is-dragging': cardDragging }"
+    :class="{ 'is-selected': bulkMode && selected, 'is-dragging': cardDragging, 'is-excluded': isExcludedCard }"
     :draggable="draggableCard"
     role="button"
     tabindex="0"
@@ -733,10 +737,15 @@ onBeforeUnmount(stopCycle)
       </button>
 
       <div
-        v-if="showSubtype || model.update_available"
+        v-if="showSubtype || model.update_available || isExcludedCard"
         class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
         data-slot="top-left"
       >
+        <span
+          v-if="isExcludedCard"
+          class="rounded-md border border-[#E0A354]/60 bg-[#E0A354] px-[7px] py-1 font-mono lm-t-badge font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"
+          data-testid="card-excluded-badge"
+        >EXCLUDED</span>
         <span
           v-if="showSubtype"
           class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"

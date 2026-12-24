@@ -1,28 +1,50 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
-import { Check, ChevronDown, Folder, House, Search, X } from '@lucide/vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { Check, ChevronDown, Folder, FolderPlus, House, Search, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { buildFolderTree, fetchFolderIndex } from '@/api/lora'
+import {
+  buildFolderTree,
+  createModelFolder,
+  fetchFolderIndex,
+  fetchLoraRoots,
+  fetchUnifiedFolderNodes,
+} from '@/api/lora'
 import type { FolderNode } from '@/api/types'
+import { mergeExtraFoldersIntoTree, validateFolderLeafName } from '@/features/library/folderActions'
 import { formatCount } from '@/lib/format'
 import { i18nState, t } from '@/i18n'
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { useLibraryRouteState } from '@/features/library/libraryQuery'
+import { readStorage, writeStorage } from '@/runtime/theme'
 
 /**
  * Folder navigation for narrow viewports where the left rail is hidden. It
  * shares the `loras/folder-index` query cache with the rail, so counts and
  * folder state stay identical between the two affordances.
  */
-const { filters, setFolder } = useLibraryRouteState()
+const { filters, setFolder, setRecursive } = useLibraryRouteState()
+const queryClient = useQueryClient()
 const open = ref(false)
 const filterText = ref('')
+
+const SHOW_EMPTY_STORAGE_KEY = 'loras_showEmptyFolders'
+const storedShowEmpty = readStorage(SHOW_EMPTY_STORAGE_KEY)
+const showEmptyFolders = ref(
+  storedShowEmpty === null || storedShowEmpty === '' ? true : storedShowEmpty === 'true' || storedShowEmpty === '1',
+)
 
 const folderQuery = useQuery({
   queryKey: ['loras', 'folder-index'],
   queryFn: () => fetchFolderIndex(),
   staleTime: 60_000,
+})
+
+const unifiedTreeQuery = useQuery({
+  queryKey: ['loras', 'unified-folder-tree'],
+  queryFn: () => fetchUnifiedFolderNodes(),
+  enabled: computed(() => open.value && showEmptyFolders.value),
+  staleTime: 30_000,
 })
 
 interface FlatEntry {
@@ -34,6 +56,16 @@ interface FlatEntry {
 
 const entries = computed<FlatEntry[]>(() => {
   const root = folderQuery.data.value?.root
+  const extras: string[] = []
+  if (showEmptyFolders.value && Array.isArray(unifiedTreeQuery.data.value)) {
+    const collect = (nodes: FolderNode[]) => {
+      for (const n of nodes) {
+        extras.push(n.path)
+        if (n.children?.length) collect(n.children)
+      }
+    }
+    collect(unifiedTreeQuery.data.value)
+  }
   const out: FlatEntry[] = [
     {
       name: t('sidebar.loraRoot', {}, 'LoRA root'),
@@ -48,7 +80,7 @@ const entries = computed<FlatEntry[]>(() => {
       walk(node.children, depth + 1)
     }
   }
-  walk(buildFolderTree(root), 0)
+  walk(mergeExtraFoldersIntoTree(buildFolderTree(root), extras), 0)
   return out
 })
 
@@ -73,6 +105,81 @@ function choose(path: string): void {
   open.value = false
   filterText.value = ''
 }
+
+function toggleShowEmptyFolders(): void {
+  showEmptyFolders.value = !showEmptyFolders.value
+  writeStorage(SHOW_EMPTY_STORAGE_KEY, String(showEmptyFolders.value))
+}
+
+function toggleRecursive(): void {
+  void setRecursive(filters.value.recursive === false)
+}
+
+/* Inline New folder flow for narrow screens (top-level folder under a chosen root). */
+const newFolderOpen = ref(false)
+const newFolderName = ref('')
+const newFolderRoot = ref('')
+const newFolderBusy = ref(false)
+const newFolderError = ref('')
+
+const rootsQuery = useQuery({
+  queryKey: ['loras', 'lora-roots'],
+  queryFn: () => fetchLoraRoots(),
+  enabled: computed(() => open.value && newFolderOpen.value),
+  staleTime: 120_000,
+})
+
+watch(
+  () => rootsQuery.data.value?.roots,
+  (roots) => {
+    if (!roots?.length) return
+    if (!roots.includes(newFolderRoot.value)) newFolderRoot.value = roots[0] || ''
+  },
+  { immediate: true },
+)
+
+function toggleNewFolderForm(): void {
+  newFolderOpen.value = !newFolderOpen.value
+  newFolderError.value = ''
+  if (newFolderOpen.value) {
+    nextTick(() => document.querySelector<HTMLInputElement>('[data-testid="folder-picker-new-input"]')?.focus())
+  }
+}
+
+async function submitNewFolder(): Promise<void> {
+  if (newFolderBusy.value) return
+  const leaf = newFolderName.value.trim()
+  const nameErr = validateFolderLeafName(leaf)
+  if (nameErr) {
+    newFolderError.value = nameErr
+    return
+  }
+  const root = newFolderRoot.value.replace(/[\\/]+$/, '')
+  if (!root) {
+    newFolderError.value = t('sidebar.createFolderResult.noRoot', {}, 'No model root is configured')
+    return
+  }
+  newFolderBusy.value = true
+  newFolderError.value = ''
+  try {
+    const absPath = `${root}/${leaf}`
+    await createModelFolder(absPath)
+    showEmptyFolders.value = true
+    writeStorage(SHOW_EMPTY_STORAGE_KEY, 'true')
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['loras', 'folder-index'] }),
+      queryClient.invalidateQueries({ queryKey: ['loras', 'unified-folder-tree'] }),
+    ])
+    newFolderName.value = ''
+    newFolderOpen.value = false
+    choose(leaf)
+  } catch (error) {
+    newFolderError.value = (error as Error)?.message || t('settings.directoryPicker.createError', {}, 'Failed to create folder')
+  } finally {
+    newFolderBusy.value = false
+  }
+}
+
 const {
   triggerEl: pickerTriggerEl,
   onTriggerKeydown: onPickerTriggerKeydown,
@@ -92,6 +199,7 @@ const {
           @pointerdown="onPickerTriggerPointerdown"
           class="flex h-8 w-[148px] max-w-[200px] items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:border-accent-border data-[state=open]:bg-accent-soft"
           :aria-label="t('webui.library.folders', {}, 'Folders')"
+          data-testid="folder-picker-trigger"
         >
           <Folder :size="13" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
           <span class="min-w-0 truncate" :title="triggerLabel">{{ triggerLabel }}</span>
@@ -126,6 +234,65 @@ const {
             >
               <X :size="11" :stroke-width="2" aria-hidden="true" />
             </button>
+          </div>
+
+          <div class="mt-1.5 flex items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              :aria-checked="showEmptyFolders ? 'true' : 'false'"
+              class="flex h-7 items-center gap-1.5 rounded-md px-1.5 lm-t-xs text-muted hover:bg-hover hover:text-ink"
+              data-testid="folder-picker-empty-toggle"
+              @click="toggleShowEmptyFolders"
+            >
+              <Check v-if="showEmptyFolders" :size="12" :stroke-width="2.2" class="text-accent" aria-hidden="true" />
+              <span v-else class="size-3" aria-hidden="true" />
+              {{ t('sidebar.showEmptyFolders', {}, 'Show empty folders') }}
+            </button>
+            <button
+              type="button"
+              :aria-expanded="newFolderOpen ? 'true' : 'false'"
+              class="flex h-7 items-center gap-1 rounded-md px-1.5 lm-t-xs font-medium text-accent hover:bg-hover"
+              data-testid="folder-picker-new-toggle"
+              @click="toggleNewFolderForm"
+            >
+              <FolderPlus :size="12" :stroke-width="1.8" aria-hidden="true" />
+              {{ t('sidebar.createFolder', {}, 'New folder') }}
+            </button>
+          </div>
+
+          <div v-if="newFolderOpen" class="mt-1.5 rounded-lg border border-line bg-ground p-2">
+            <select
+              v-if="(rootsQuery.data.value?.roots?.length || 0) > 1"
+              v-model="newFolderRoot"
+              :aria-label="t('webui.folderOps.rootLabel', {}, 'Root')"
+              class="mb-1.5 h-8 w-full rounded-md border border-line-strong bg-surface px-1.5 lm-t-xs font-mono text-ink outline-none focus:border-accent"
+              data-testid="folder-picker-new-root-select"
+            >
+              <option v-for="r in rootsQuery.data.value?.roots || []" :key="r" :value="r">{{ r }}</option>
+            </select>
+            <div class="flex items-center gap-1.5">
+              <input
+                v-model="newFolderName"
+                type="text"
+                :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
+                :aria-label="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
+                class="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 lm-t-xs text-ink outline-none focus:border-accent"
+                data-testid="folder-picker-new-input"
+                :disabled="newFolderBusy"
+                @keydown.enter.prevent="submitNewFolder"
+              />
+              <button
+                type="button"
+                class="h-8 flex-none rounded-md bg-accent px-2.5 lm-t-xs font-semibold text-accent-ink hover:bg-accent-strong disabled:opacity-50"
+                data-testid="folder-picker-new-submit"
+                :disabled="newFolderBusy"
+                @click="submitNewFolder"
+              >
+                {{ t('settings.directoryPicker.create', {}, 'Create') }}
+              </button>
+            </div>
+            <p v-if="newFolderError" class="mt-1 text-xs text-danger" data-testid="folder-picker-new-error">{{ newFolderError }}</p>
           </div>
 
           <div class="mt-1.5 max-h-[min(52vh,320px)] overflow-y-auto">
@@ -172,6 +339,21 @@ const {
                 />
               </button>
             </div>
+          </div>
+
+          <div class="mt-1.5 border-t border-line pt-1.5">
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              :aria-checked="filters.recursive !== false ? 'true' : 'false'"
+              class="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-left lm-t-xs text-muted hover:bg-hover hover:text-ink"
+              data-testid="folder-picker-recursive-toggle"
+              @click="toggleRecursive"
+            >
+              <Check v-if="filters.recursive !== false" :size="12" :stroke-width="2.2" class="text-accent" aria-hidden="true" />
+              <span v-else class="size-3" aria-hidden="true" />
+              {{ t('sidebar.recursiveOn', {}, 'Include subfolders') }}
+            </button>
           </div>
         </PopoverContent>
       </PopoverPortal>

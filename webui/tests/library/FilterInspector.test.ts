@@ -5,9 +5,9 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createMemoryHistory, createRouter, type LocationQueryRaw, type Router } from 'vue-router'
 import FilterInspector from '@/features/library/components/FilterInspector.vue'
 import { readLibraryFilters, type LibraryFilters } from '@/features/library/libraryQuery'
-import { licenseListQueryParams } from '@/features/library/filterState'
+import { EMPTY_WILDCARD_MARKER, licenseListQueryParams } from '@/features/library/filterState'
 import { setI18nMessagesForTests } from '@/i18n'
-import { readStorage } from '@/runtime/theme'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import { useUiStore } from '@/stores/ui'
 
 const apiMocks = vi.hoisted(() => ({
@@ -563,7 +563,9 @@ describe('FilterInspector', () => {
         filter: {
           title: '筛选-ZH',
           savedPresets: '已保存预设-ZH',
-          showResultsNoCount: '查看结果-ZH',
+        },
+        filters: {
+          done: '完成-ZH',
         },
       },
       common: {
@@ -579,7 +581,7 @@ describe('FilterInspector', () => {
     expect(document.body.querySelector('h2')?.textContent?.trim()).toBe('筛选-ZH')
     expect(byTestId('filter-reset').textContent?.trim()).toBe('重置-ZH')
     expect(byTestId('filter-inspector-close').getAttribute('aria-label')).toBe('关闭-ZH')
-    expect(byTestId('filter-done').textContent).toContain('查看结果-ZH')
+    expect(byTestId('filter-done').textContent).toContain('完成-ZH')
     expect(byTestId('filter-done').textContent).toContain('→')
     expect(byTestId('filter-presets-section').textContent).toContain('已保存预设-ZH')
     expect(byTestId('filter-preset-save-open').textContent?.trim()).toBe('+ Save current')
@@ -783,21 +785,158 @@ describe('FilterInspector', () => {
     expect(errEl.className).toContain('text-danger')
   })
 
-  it('F06 footer CTA shows total results when total prop provided and clean fallback otherwise', async () => {
-    await mountInspector()
-    const doneDefault = byTestId('filter-done')
-    expect(doneDefault.textContent).toContain('Show results')
-    expect(doneDefault.textContent).not.toContain('undefined')
-    expect(doneDefault.textContent).toContain('→')
+  it('footer CTA renders honest Done label without stale total and emits close', async () => {
+    await mountInspector({}, { total: 128 })
+    const doneBtn = byTestId('filter-done')
+    expect(doneBtn.textContent).toContain('Done')
+    expect(doneBtn.textContent).not.toContain('128')
+    expect(doneBtn.textContent).not.toContain('Show')
+    expect(doneBtn.className).toContain('h-9')
+
+    // Clicking only closes the panel; facet changes already applied immediately.
+    const beforeBase = currentFilters().baseModels
+    await click(findByData('filter-tag-chip', 'tag', 'anime'))
+    expect(currentFilters().tagInclude).toEqual(['anime'])
+    expect(currentFilters().baseModels).toEqual(beforeBase)
+    await click(doneBtn)
+    expect(closeSpy).toHaveBeenCalledTimes(1)
 
     wrapper?.unmount()
     document.body.innerHTML = ''
-    await mountInspector({}, { total: 128 })
-    const doneWithTotal = byTestId('filter-done')
-    expect(doneWithTotal.textContent).toContain('Show 128 results')
-    expect(doneWithTotal.textContent).toContain('→')
-    expect(doneWithTotal.className).toContain('h-9')
-    await click(doneWithTotal)
-    expect(closeSpy).toHaveBeenCalledTimes(1)
+    await mountInspector()
+    expect(byTestId('filter-done').textContent).toContain('Done')
+    expect(byTestId('filter-done').textContent).not.toContain('undefined')
+  })
+
+  it('top Reset clears preset storage and local search strings without touching top search or favorites', async () => {
+    await mountInspector(
+      { q: 'my top search', fav: '1', base_model: 'Pony', tag_include: 'anime' },
+    )
+    writeStorage('loras_active_preset', 'Stale Preset')
+    await settle()
+
+    const baseInput = byTestId<HTMLInputElement>('filter-base-search')
+    const tagInput = byTestId<HTMLInputElement>('filter-tag-search')
+    await setInput(baseInput, 'Flux')
+    await setInput(tagInput, 'cyber')
+    expect(baseInput.value).toBe('Flux')
+    expect(tagInput.value).toBe('cyber')
+
+    await click(byTestId('filter-reset'))
+
+    expect(readStorage('loras_active_preset')).toBe('')
+    expect(localStorage.getItem('loras_active_preset')).toBeNull()
+    expect(byTestId<HTMLInputElement>('filter-base-search').value).toBe('')
+    expect(byTestId<HTMLInputElement>('filter-tag-search').value).toBe('')
+    expect(currentFilters().baseModels).toEqual([])
+    expect(currentFilters().tagInclude).toEqual([])
+    // Top search and favorites-only state belong to the library toolbar, not inspector facets.
+    expect(router.currentRoute.value.query.q).toBe('my top search')
+    expect(router.currentRoute.value.query.fav).toBe('1')
+    expect(currentFilters().search).toBe('my top search')
+    expect(currentFilters().favoritesOnly).toBe(true)
+  })
+
+  it('preset delete button is hidden until hover/focus on its group row and stays visible when confirming', async () => {
+    await mountInspector()
+    const ui = useUiStore()
+    ui.settings.filter_presets = {
+      loras: [
+        {
+          name: 'HoverDel',
+          filters: {
+            baseModel: [],
+            tags: {},
+            autoTags: {},
+            modelTypes: [],
+            license: {},
+            tagLogic: 'any',
+          },
+          createdAt: 1,
+        },
+      ],
+    }
+    await settle()
+
+    const delBtn = findByData('filter-preset-delete', 'name', 'HoverDel')
+    const row = delBtn.parentElement
+    expect(row?.className.split(/\s+/)).toContain('group')
+    for (const cls of ['opacity-0', 'transition-opacity', 'group-hover:opacity-100', 'focus-visible:opacity-100', 'focus:opacity-100']) {
+      expect(delBtn.className).toContain(cls)
+    }
+
+    await click(delBtn)
+    const confirmBtn = findByData('filter-preset-delete', 'name', 'HoverDel')
+    expect(confirmBtn.getAttribute('data-confirm')).toBe('true')
+    expect(confirmBtn.className).not.toContain('opacity-0')
+    expect(apiMocks.saveAppSettings).not.toHaveBeenCalled()
+  })
+
+  it('uses h-7 height and rounded-[7px] radius on facet and tag chips', async () => {
+    await mountInspector()
+    for (const testId of ['filter-base-chip', 'filter-tag-chip', 'filter-type-chip', 'filter-auto-chip', 'filter-license-chip', 'filter-tag-no-tags']) {
+      for (const chip of allByTestId(testId)) {
+        expect(chip.className).toContain('h-7')
+        expect(chip.className).toContain('rounded-[7px]')
+        expect(chip.className).not.toContain('rounded-md')
+      }
+    }
+  })
+
+  it('never renders EMPTY_WILDCARD_MARKER as base model chip text', async () => {
+    await mountInspector({ base_model: [EMPTY_WILDCARD_MARKER, 'Pony'] })
+    const baseChips = allByTestId('filter-base-chip')
+    expect(baseChips.map((el) => el.getAttribute('data-base'))).toContain('Pony')
+    expect(baseChips.map((el) => el.getAttribute('data-base'))).not.toContain(EMPTY_WILDCARD_MARKER)
+    expect(byTestId('filter-inspector').textContent).not.toContain(EMPTY_WILDCARD_MARKER)
+  })
+
+  it('refreshes activePreset on preset section pointerenter/focusin and window focus after external clear', async () => {
+    await mountInspector()
+    const ui = useUiStore()
+    ui.settings.filter_presets = {
+      loras: [
+        {
+          name: 'FreshP',
+          filters: {
+            baseModel: [],
+            tags: { anime: 'include' },
+            autoTags: {},
+            modelTypes: [],
+            license: {},
+            tagLogic: 'any',
+          },
+          createdAt: 1,
+        },
+      ],
+    }
+    await settle()
+
+    await click(findByData('filter-preset-chip', 'name', 'FreshP'))
+    expect(findByData('filter-preset-chip', 'name', 'FreshP').getAttribute('data-active')).toBe('true')
+    expect(byTestId<HTMLButtonElement>('filter-preset-save-open').disabled).toBe(true)
+
+    // Simulate external chip removal in LibraryView clearing the storage key.
+    writeStorage('loras_active_preset', '')
+    byTestId('filter-presets-section').dispatchEvent(new Event('pointerenter', { bubbles: true }))
+    await settle()
+    expect(findByData('filter-preset-chip', 'name', 'FreshP').getAttribute('data-active')).toBe('false')
+    expect(byTestId<HTMLButtonElement>('filter-preset-save-open').disabled).toBe(false)
+
+    // Re-activate and clear externally again, then verify focusin and window focus refresh it.
+    await click(findByData('filter-preset-chip', 'name', 'FreshP'))
+    expect(findByData('filter-preset-chip', 'name', 'FreshP').getAttribute('data-active')).toBe('true')
+
+    writeStorage('loras_active_preset', '')
+    byTestId('filter-presets-section').dispatchEvent(new Event('focusin', { bubbles: true }))
+    await settle()
+    expect(findByData('filter-preset-chip', 'name', 'FreshP').getAttribute('data-active')).toBe('false')
+
+    await click(findByData('filter-preset-chip', 'name', 'FreshP'))
+    expect(findByData('filter-preset-chip', 'name', 'FreshP').getAttribute('data-active')).toBe('true')
+    writeStorage('loras_active_preset', '')
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(findByData('filter-preset-chip', 'name', 'FreshP').getAttribute('data-active')).toBe('false')
   })
 })
