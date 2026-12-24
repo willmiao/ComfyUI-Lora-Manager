@@ -1,10 +1,10 @@
 # WebUI Rewrite 设计定稿 v1（问题识别 · 对齐 · 补全）
 
-> 状态：**用户已于 2026-12-23 确认定稿**，按本文件与画布 F00–F07 实施。
+> 状态：**用户已于 2026-12-23 确认定稿**，后续修订（F08、F09 与文末 2026-12-25 后验决策）同样为用户确认的定稿基准。
 >
 > 唯一实现基准：Open Artifacts 画布 **LoRA Manager WebUI 重设计 · 工作台方案** → 新增页面 **「设计定稿 v1」**（`page` id：`final`）。
 > 原「界面设计」（画板 01–29）、「设计系统」（System）与「实现路线」页原样保留，供并排对照与 History 追溯。
-> 凡原画板与本文件 / F00–F07 画板冲突，以 **F00–F07 + 本文件** 为准。
+> 凡原画板与本文件 / F00–F09 画板冲突，以 **F00–F09 + 本文件** 为准；其中 **文末「补充定稿 F09」与「后验决策补记（2026-12-25）」优先级最高**（含用户锁定的右键菜单与新旧 UI 切换红线，覆盖本文早期段落中关于卡片 `Edit metadata…` 入口的提议）。
 
 - 画布链接：<http://127.0.0.1:4800/a/art_0mxy23euha0e51f0c5c61ffea>
 - 定稿画板：
@@ -16,6 +16,8 @@
   - `F05` `FinalBulkCards.dc.html`：顶部吸附批量命令条 + 共享批量菜单（含 Favorite、Copy all syntax 一级项）+ 4 图标卡片 + 触屏单 `…` 按钮
   - `F06` `FinalFilterInspector.dc.html`：352px Filter Inspector 定稿（三态 `✓/−` 标记、`2+ · 1−`、中性 Any/All、分隔线、预设规则、`Show N results →`）
   - `F07` `FinalRules.dc.html`：其余画板（菜单、Dry-run、弹窗浮层、下载、任务/状态、Excluded/Duplicates/移动端）的统一修正契约
+  - `F08` `FinalAutoOrganize.dc.html`：Auto-organize 预览定稿（无 DRY RUN 术语、三列对照）
+  - `F09` `FinalSettings.dc.html`：Settings 信息架构、原生 Tier A 与经典桥接 Tier B 边界、Save/外链分离与密钥契约
 
 ## 0. 范围说明与原则
 
@@ -55,7 +57,7 @@
 ### 1.2 Model Detail — Shell 与 Overview / Showcase / Examples（画板 03/11/12/14/15）
 
 - **Focus Sheet 尺寸**：System 与画板 03 均明确为 **`1264×828`**（1440 视口左右留 88px、上下 36px，圆角 20）；实现 [ModelDetailSheet.vue:2136](../webui/src/features/detail/ModelDetailSheet.vue#L2136) 是 `w-[min(1400px,...)] h-[min(880px,...)]`（几乎铺满屏幕，留 24px 边），失去 Focus Sheet 悬浮层级。定稿 F01 回归 `min(1264px, calc(100vw-64px))` × `min(828px, calc(100vh-64px))`。
-- **主操作栏错配（重大功能缺失）**：画板 03 主按钮是实心钴蓝 **`Send to ComfyUI`**、次按钮 `View on CivitAI`、星、复制 icon、编辑 icon，最右 **`Delete` 危险图标钮**。实现把 **`Copy LoRA syntax`** 做成了唯一主色 CTA，**完全没有模型 Send to ComfyUI 按钮**（只有 Lightbox 里的发图片按钮），也**完全没有 Delete 模型按钮**（`…` 菜单里只有 Copy path / Copy file name / Copy SHA256 三项）。Tags 行也漏了画板 03 的 **`+ Add tag`**。定稿 F01 全部恢复并保留清晰的 `Edit metadata` 文字按钮（因卡片铅笔已移除，详情页入口要醒目）。同时右键菜单补充 `Edit metadata…` 入口（`modelActions.ts` 类型里残留 `'edit'` 但无菜单项）。
+- **主操作栏错配（重大功能缺失）**：画板 03 主按钮是实心钴蓝 **`Send to ComfyUI`**、次按钮 `View on CivitAI`、星、复制 icon、编辑 icon，最右 **`Delete` 危险图标钮**。实现把 **`Copy LoRA syntax`** 做成了唯一主色 CTA，**完全没有模型 Send to ComfyUI 按钮**（只有 Lightbox 里的发图片按钮），也**完全没有 Delete 模型按钮**（`…` 菜单里只有 Copy path / Copy file name / Copy SHA256 三项）。Tags 行也漏了画板 03 的 **`+ Add tag`**。定稿 F01 全部恢复并保留清晰的 `Edit metadata` 文字按钮（因卡片铅笔已移除，详情页入口要醒目）。~~同时右键菜单补充 `Edit metadata…` 入口~~ **【已作废，见文末 2026-12-25 后验决策：卡片右键明确不加 `Edit metadata…`，编辑统一走详情 Overview 字段级内联编辑器】。**
 - **Showcase Preview 重复卡片**：画板核心规则「Preview 是一种角色，同一来源只出现一次」。实现 `showcaseItems` 把 Preview 和全部示例直接拼接，若 Preview 引用 Example 01，胶片带前两张是同一张图（实测截图已复现：首格 ★ 与第二格 `01` 完全重复，计数也变成 `11`）。定稿按 `previewSourceExample` 去重胶片带、Stage 计数仍基于真实示例数（或 Preview 角色单独映射并明确计数口径，实现时按 `10 examples` 计数不膨胀）。
 - **Stage 与胶片带形状**：默认 `stageFit` 实现为 `fit`（留模糊灰边）而画板默认 `cover`（可保留 Fit/Fill 切换但默认 cover）；Stage 左上徽章实现为圆角胶囊 `★ PREVIEW`，画板是 `r7` 矩形 + 眼睛图标 + `Preview`；胶片带实现是 `76×54` 横图（还加了左下序号角标），画板是 **`64×64` 方图** r10、激活 2px 蓝边 + 光晕、角标圆形蓝底星、`+` 虚线方块内只有加号无 `ADD` 文字。定稿 F01 对齐。
 - **Overview 文件元数据网格出现空格**：实现 2 列网格放了 **7 个格子**（多塞了一个 `Model ID`），右下角第 8 格为空缺色块（实测截图可见灰色空格）；且 Version ID 在网格和底部 footer 重复出现。定稿 F01 网格严格 **6 格**（File name+真实扩展名 / Size / Location / Base model / SHA256+复制 / Quantization），底部只留 `MODEL ID` + `In library · Base`。
@@ -79,7 +81,7 @@
   - 标题栏多出一个可见的 `Fetch` 按钮（与 More 菜单里的 Fetch all 重复，画板标题行只有 Refresh / Bulk / Download / More）。
   - Subtype 下拉缺 `All Types` 清除项与菜单头；Updates 按钮缺画板 17 的分段 caret 下拉菜单（内含 Only show updates 和 Check for updates）。
   - 导航在 `≤920px` 直接 `display:none` 且无汉堡菜单（手机用户完全无法去 Recipes/Checkpoints/Stats），`≤620px` 还把品牌名与 Bell 通知都藏了（画板 08 保留品牌与 Bell 并加 44px 汉堡菜单）。
-  - 标题行右侧画板的 Settings / Help / Doctor 属后续 Roadmap 阶段（实现未做不算偏离，定稿中标注桥接或阶段计划）。
+  - 标题行右侧画板的 Settings / Help / Doctor 已由后续决策收敛：**顶栏只保留 Settings 齿轮（打开设置弹窗）**，新旧 UI 切换只在 Settings 内部；Help / Doctor / App Updates 在 Settings 内以经典桥接 action row 提供（详见 F09）。
 - **触屏卡片胶囊重叠**：`@media (hover:none)` 强制常驻 4 图标胶囊（115px 宽），在 178px 宽手机卡片上与左上 `LORA + UPDATE` 徽章重叠约 **58px**，按钮热区只有 26px。定稿 F05 改为右上角单个 32px 视觉 / 44px 热区的 `…` 菜单按钮（点击打开与右键相同的上下文菜单）。
 - **目录管理（FolderRail）**：新建/重命名在目录存在于多个根下无脑取 `candidates[0]`（可能操作错根目录）；View options 漏 `Show empty folders`（新建空目录刷新即丢，未接 `loras_showEmptyFolders` / `unified-folder-tree`）；与 Board 17 的 `Show empty folders` 缺数据源项对应。
 
@@ -114,12 +116,12 @@
 1. **统一 Shell 几何**：所有 Model Detail Tab 共享同一个 `1264×828` 居中 Focus Sheet（圆角 20，`--lm-sheet` 背景）和 **580px** 固定左 Showcase；切换 Tab 不改变 Sheet 或左栏宽度。`<768px` 手机才切全屏单栏布局，平板 768–1023px 保留更宽适配。
 2. **字体与 Mono 分工**：界面标题/区块标题/字段标签/正文全部用 Inter；JetBrains Mono 只用于大小、哈希、ID、计数、键帽和机器常量。任何 `t()` 中文/日文/韩文环境全局关闭 `letter-spacing` 与 `text-transform: uppercase`。新增专用 token：`--lm-fs-detail:22px`（详情 H1）、`--lm-fs-dialog:17px`（弹窗 H2，取代过小的 15px `h2` 或做语义区分）、`--lm-fs-section:13.5px`（区块标题）、`--lm-fs-label:12px`。卡片标题保留已批准的可读大小（默认 13.5px，`weight` 定稿用 600）与短底部渐变。
 3. **一个视图一个主 CTA**：详情页主 CTA 是 `Send to ComfyUI`（`text-accent-ink`），`Copy syntax` 收为 icon 按钮；Duplicate cleanup 主确认按钮也采用钴蓝 accent（因为 staged delete 可 20s Undo），而永久性的「放弃修改 Discard」「Delete Model」用固定深红 `#A94752` 白字。普通确认弹窗按钮高 34px（弹窗内紧凑行内按钮可用 30–32px）。
-4. **元数据编辑（替代画板 22）**：采用 **1040×880 宽模态**（带左侧预览/分区锚点摘要栏 + 右侧 hairline 分组双列表单），入口从卡片右键菜单 `Edit metadata…`（直达网格上方，不再先开详情 Sheet）与详情页 `Edit metadata` 按钮进入。保留单次批量 `save-metadata` 优势；文件名改动并入 Save 事务且不在中途关窗；Relink/外链走内联面板或同窗步骤切换，不叠第二层弹窗也不让基线漂移吞草稿。
+4. **元数据编辑（替代画板 22）**：~~采用 1040×880 宽模态，入口从卡片右键菜单 `Edit metadata…` 与详情页按钮进入~~ **【已被后验决策取代：实际落地为详情 Overview 字段级内联编辑器，`EditMetadataModal` 已移除；卡片右键与卡片铅笔均不提供 `Edit metadata…`】。**保留单次批量 `save-metadata` 优势；文件名改动并入 Save 事务且不在中途关窗；Relink/外链走内联面板或同窗步骤切换，不叠第二层弹窗也不让基线漂移吞草稿。
 5. **批量模式（用户拍板：批量命令条暂不调整）**：保持当前已提交的顶部 `● N selected` + `Bulk Operations ▾` 单菜单按钮 + `Select all N loaded` + `Clear Selection` 形态，不加吸附/一键按钮；保留菜单含 Favorite；仅修 `Copy all syntax` 在 standalone 下藏在禁用 Send 子菜单不可达的 Bug 及共享菜单视觉规范（行高 32px、12px 字号、禁用原因 tooltip 可用）；Toast 和 Task Dock 固定 `bottom:20px`（已生效）。
 
 ### 用户 4 项拍板记录（2026-12-23）
 1. 批量命令条暂不调整（见上条）。
-2. Edit Metadata 授权由 agent 决定：确认采用 **F04 宽模态**（1040×880，左侧摘要/锚点栏 + 右侧分组双列表单，一次批量 diff 保存，右键菜单 `Edit metadata…` 与详情页按钮双入口）。
+2. ~~Edit Metadata 采用 F04 宽模态与右键菜单 `Edit metadata…` 双入口~~ **【已被后续用户决策撤销：改为 Overview 内联编辑，卡片右键与铅笔不放入口；F04 画板仅作历史参考】。**
 3. 同意 Download Wizard 去掉 Summary 确认步（`URLs → Review & Version → [Files] → Destination`，Destination 直接下载）。
 4. 同意 Delete folder 本期不改后端，按无 20s Undo 的不可逆物理删除提示。
 6. **Dry-run 语义**：Auto-organize 与文件名模板属于“预览即确认审查”的批量移动，采用单步 `Apply N moves`（预览页本身已是审查界面，不再套红色二次确认横幅，但**执行中锁定与部分失败持久展示**）；Delete Folder 是永久物理删除且无 20s Undo，必须明确红色不可逆确认文案并如实展示所有非模型文件也将被删除。
@@ -131,3 +133,54 @@
 1. **移除界面 `DRY RUN` 术语与徽章**（Filename Template 预览弹窗中的 `DRY RUN` 徽章一并移除）；API 参数 `dry_run: true` 仅保留在代码层。正常预览下「仅供预览，尚未移动文件」并入副标题一行，不再叠蓝色提示框。
 2. **三列对照表（文件名 | 从目录 | 到目录）**：第一列突出真实文件名（v4/v5 等同名模型可区分）+ 下方灰色模型标题副行；去掉公共根目录前缀并统一显示在表上方一次；目录按 `/` 分段折行避免劈开文件夹单词，完整绝对路径放在悬停 tooltip。
 3. **页签数字即统计**：去掉与页签重复计数的大统计卡，保留已翻译的 Moves / Skipped / Issues 三个带计数页签；规则行展示 `模板 → 实际示例目录`；0 移动时保留清晰的「没有可应用的移动」禁用按钮与原因横幅。
+
+---
+
+### 补充定稿 F09（2026-12-25）：Settings 信息架构、原生范围与桥接契约
+
+画板：`FinalSettings.dc.html`（画布「设计定稿 v1」页 F09，位于 F08 右侧 `x=1560, y=4740`，`1800×1160`），**新增画板，未改动 F00–F08 与旧画板**。F09 取代本文 1.3 节「Settings 后续 Roadmap」留白说明与临时 `AppSettingsDialog` 的拼装形态。
+
+1. **外壳与布局标尺**：弹窗宽 `min(960px, 100vw - 40px)`、高 `min(680px, 100vh - 48px)`、r16；左侧竖导航宽 `188–196px`（6 分区），右侧内容独立滚动。顶栏含设置项搜索框（跨分区关键字搜索、回车跳转并高亮）、`settings.json` 所在位置图标按钮与关闭按钮。
+2. **六分区信息架构（沿用经典 `settings` 导航，降低迁移成本）**：
+   - **General**：Web UI version（明确标注「界面版本」，避免与 Interface 外观页签混淆）、语言、CivitAI / HF 密钥（只写不回显）、**AI Provider (BYOK)**（`llm_provider`、模型 combobox 走 `/api/lm/llm/provider-models`、`llm_api_base`、写时 `llm_api_key`；它是右键 AI 元数据补全「去配置」CTA 的原生落点）。
+   - **Interface**：主题、`display_density`、`show_quantization_on_card`、NSFW/SFW、`card_preview_cycle` 与间隔、`card_info_display`、新 License 图标。
+   - **Library**：`example_images_path` 原生可编辑（示例导入/同步拦截框 Open settings 的直接修复落点）、`optimize_example_images` 等；多模型根路径表只读展示 + 经典修改桥接。
+   - **Organization**：文件名模板摘要 + 打开原生 Filename Template 弹窗、Auto-organize 开关；复杂 `download_root_rules` 编辑器桥接。
+   - **ComfyUI Nodes**：仅插件模式显示（standalone 隐藏整区）。
+   - **About**：版本号与 Help / Doctor / App Updates / settings.json 位置 / 完整经典设置五个 action row。
+3. **Save 草稿与外链桥接严格分离**：底部 `Save changes / Cancel`（34px）只作用于表单字段；跨分区切换保留草稿并累计 `N unsaved`；脏草稿按 Esc / 点遮罩弹二级放弃确认（二级确认 Esc 只关确认框）。Help / Doctor / Updates / 经典设置跳转全部是即时打开的 Bridge row（外链图标 + 「新标签打开 · 不改变当前 Web UI 版本」副说明），**不进 Save 草稿语义**。实现侧分阶段推进：现有 480px 过渡弹窗（版本开关 + 桥接链接）已符合切换红线；F09 完整 Tier A 原生表单作为独立后续工程落地。
+4. **Tier B 保留经典桥接**：多根 `folder_paths` / `extra_folder_paths` 增删与迁移、复杂 `download_root_rules`、优先级标签管理、高级节点排除表继续桥接 `?ui=legacy&open=settings`（单次渲染经典设置弹窗，**不清 `lm_ui_next` Cookie**，不视为切换 Web UI 按钮）。支持可选 `&settings_query=<关键词>`：经典打开设置弹窗后自动填入 `settingsSearchInput` 并触发搜索，随后从 URL 清除参数。画板/组件中 Tier B 一律画成 Bridge row，不画假原生输入框。
+5. **保存、密钥与 Cookie 契约**：统一走 `POST /api/lm/settings` 原子校验，任一字段非法则整批拒绝且不写 Cookie。密钥字段后端不回传明文，只返回 `civitai_api_key_set` / `huggingface_api_key_set` / `llm_api_key_set`；同时返回非敏感布尔 **`llm_configured`**（与 `LLMService.is_configured()` 同规则：模型非空、需 key 的 provider 有 key、`custom` 等无默认地址的 provider 有 base）。仅当 `webui_ui_mode` 实际变化时，后端同一响应 `Set-Cookie` 写/清 HttpOnly `lm_ui_next`，前端随后跳干净 `/loras`。
+6. **i18n、可访问性与窄屏**：分区/字段 label 优先复用已全语言翻译的 `settings.*`、`common.*` key，仅壳层新增文案用 `webui.settings.*`。`role="dialog" aria-modal="true"`、Tab 焦点陷阱、打开聚焦搜索/首项、关闭焦点归还顶栏齿轮；z-index ≥ 150；设置打开期间屏蔽背景 R/B/D/Ctrl+A 快捷键。容器宽 `<960px` 时左竖导航折叠为顶部横向滚动 pill 条，触控目标 ≥ 40px。
+
+---
+
+### 后验决策补记（2026-12-25，优先级高于 F00–F08 中的冲突描述）
+
+1. **用户锁定红线（任何后续实现不得回退）**：
+   - 卡片右键与卡片头部铅笔**一律不加** `Edit metadata…`（卡片右键也不加 `Open details`，左键直接打开详情；编辑统一走详情 Overview 字段级内联编辑器）。此条覆盖本文 1.2、§2.4 与「用户拍板记录」第 2 条早期的 F04 右键入口表述。
+   - 新/旧 Web UI 切换**只放在 Settings 内**（新 UI 齿轮弹窗与经典 Settings 内的同一 `webui_ui_mode` 开关，均同步 HttpOnly `lm_ui_next`）；其他位置不放 Leave preview / Switch to classic / `?ui=exit` 入口。
+   - 顶部批量命令条结构、卡片左上 `LORA/UPDATE`、右上批量 checkbox / hover 胶囊、卡片底部无 icon 保持冻结；批量提示仅在 `bulkMode && count === 0` 时显示一行短内联文案（`count ≥ 1` 消失）。
+   - 右键菜单视觉采用独立抬升菜单底色 `--lm-menu-bg`、13px 整数菜单字号、34px 行高（触屏 40px）、清晰分组线与蓝调悬停；分组顺序贴近经典 6 组（`33d52c1c`：单卡 Metadata/links → flat Workflow Append/Replace → Examples & preview → Attributes → Organize → Exclude/Delete；Excluded 原位换 Restore；批量 Metadata → Workflow → Attributes → Download → Organize → Clear → Delete；全局维护/入口/底部 Group by model 三组）。
+2. **AI 元数据补全（`Enrich Metadata with AI`）菜单契约**：
+   - **始终显示**：放在单卡组 0 `Link Model ▸` 之后（经典位置，工作流分割线之前），图标 `WandSparkles`；批量放在批量菜单 Metadata 组（Skip/Resume metadata refresh 之后）。
+   - **Disabled 只看来源门控（与经典一致）**：模型未链接外部模型来源 → disabled，tooltip 复用 `toast.contextMenu.enrichNeedsSource`（提示先 Link Model → Link to Model Source）；来源平台不支持补全（如 TensorArt，`supports_enrichment: false`）→ disabled，tooltip 复用 `toast.contextMenu.enrichUnsupportedSource`。支持平台：Hugging Face、ModelScope（`modelscope` / `modelscope-ai`）、OpenModelDB；URL/平台解析复用与 `/api/lm/model-sources` 一致的规则并兼容旧 `hf_url`。
+   - **LLM 未配置时不灰死、可点击**：来源支持但 `llm_configured` 为 false 时保持可点击，右侧浅提示 `Setup…`；点击（执行前实时 `GET /api/lm/settings` 复核）弹出带主按钮 **「去配置 AI Provider」** 的引导弹窗（说明配置保存后回本标签即可运行），主按钮在新标签打开 `?ui=legacy&open=settings&settings_query=LLM`（F09 原生 AI Provider 落地后改原生跳）。不用被动 toast 当唯一反馈，也不在菜单项上画常驻红/黄警告徽章。
+   - **执行与进度**：已配置时调用 `POST /api/lm/agent/execute/enrich_hf_metadata {model_paths}`，复用现有 `/ws/fetch-progress` hub 接收 `type:'agent_progress'` 帧映射到 **Task Dock 非阻断任务卡**（进度条、当前文件名、`Cancel` 调 `POST /api/lm/agent/cancel`、失败 `Retry`）；后端 400（LLM 未配置）兜底同样弹出去配置引导；完成/失败/取消如实更新任务态并失效列表缓存、提示结果 toast。批量仅对支持补全的来源子集执行，若部分选中项被跳过在 toast 如实说明。
+3. **卡片 meta 与徽标补全规则（2B 契约）**：
+   - `skip_metadata_refresh === true` 在左上徽标组尾部显示一个约 16–18px 高的 `Ban` 小图标 chip（tooltip 复用已翻译的 `modelCard.badges.skipRefresh`），不整卡压暗。
+   - 卡片 quant chip 显示条件为 `model.quantization && settings.show_quantization_on_card !== false && !showVersionsLink`。
+   - **Group by model（`showVersionsLink`）**：保留 `BASE · VERSION · SIZE` 三轨道，仅用 `N versions` 链接替换 VERSION 段（点击进入 VLM），BASE 与 SIZE 保留；分组模式隐藏 quant chip 与 HIGH/LOW（组内可能混合量化/配对，与经典 `ModelCard.js` 分组语义一致）。
+   - **HIGH/LOW**（非分组且 `auto_tags` 含 `'HIGH'`/`'LOW'`）：在 VERSION 文字前渲染最多 2 个紧凑 chip，默认密度显示 `HIGH`/`LOW`，`medium`/`compact` 密度缩写 `H`/`L` 并带完整 title；用低饱和冰蓝 / 青绿软底而非红绿。
+   - **usage_count**：仅当排序键以 `usage` 开头且 `usage_count` 为数值时，在 meta 右侧追加 `· N×`（`tabular-nums`、tooltip `modelCard.usage.timesUsed`），其余排序不显示。
+   - **Hover 徽标让位确认为有意设计**：hover 显示右上操作胶囊时左上徽标组淡出避免窄卡重叠（移开即恢复），覆盖 F05 旧批评，后续审计不再作为缺陷上报。
+   - **选中态单圈高亮**：移除封面内叠 `inset-0 border-2` 层，统一用封面 `box-shadow: 0 0 0 2px var(--lm-accent)` 一圈干净 2px 描边，消除 ~3px 双圈重影。
+4. **任务结果卡生命周期与 Fetch 报告联动**：
+   - 带 `actionLabel` 且已注册 action handler 的结果型任务卡（Auto-organize `Summary`、Fetch 报告 `View report`）**不进入 3.5s / 8s 自动移出 Dock 计时**（仍归档到 History；用户可手动 X 或 `Clear done` 清除，action handler 对 History 中仍存在的结果保留，与 Retry handler 规则一致）。`TaskCenterPanel` 的 Active / History 行同样渲染 action 按钮。
+   - Fetch all metadata 的报告数据存放于全局 Pinia 内存缓存（最近 5 次有界缓存，**不写 localStorage** 避免大失败清单撑爆配额），`MetadataFetchSummaryModal` 提升到全局挂载（`App.vue`），读取全局 modal 开关与报告引用：页面内失败仍自动弹一次；离开路由后回来可从 Task Dock / Task Center 的 `View report` 重新打开。
+   - 报告数据来源同时接 HTTP 返回与 `/ws/fetch-progress` 终态帧（`completed` / `cancelled` / `rate_limited` 帧已带 `failures` 与计数），两者幂等合并；归一化函数显式按 `status` 字段判断取消/限流（WS 帧的 `success` 是成功计数整数而非布尔）。失败明细超前端上限截断时 CSV 注明截断。
+5. **F07 M4 `FolderTree.vue` 抽取修订（Download Destination 与 Move 共用）**：
+   - 抽轻量展示型受控树组件（`FolderTree.vue`），**不**直接复用侧栏 `FolderRail`。复用 Move 弹窗已有的 `expanded` 集合 + 仅遍历展开节点的扁平化逻辑：可展开 caret、行高 **29px**、滚动区 max-height **240px**、根行 sticky 置顶、截断行带完整相对路径 `title`。
+   - Download Destination **按当前 `rootPath` 单根渲染子树**（不再把多个根的同名相对目录合并成同一行导致点击后异步跳根）；点树节点写回 `destination.subfolder`（清除 `useDefaultPath`）。
+   - 保留手动 `Subfolder` 输入框并与树双向同步：手动输入/回车合法相对路径后自动展开其祖先节点并高亮；`+ New folder` 在树内当前选中节点（或根）下方插入 **inline 新建行**（与侧栏 inline 新建一致的 Enter 保存 / Esc 取消），不另弹 modal 或大块独立表单。
+   - **视觉 Token 收口**：`FilterInspector.vue` 内写死的 `text-xs` 全部收编为 `.lm-t-*` / 对应 `--lm-fs-*` token（保持 28px chip 高度），并清理 `bridge.ts` 零调用的 `exitPreview` / `exitPreviewUrl` / `legacyDetailUrl` / `openLegacyDetail` 导出与 `FolderRail` 无监听者的 `lm:open-duplicates` 死派发。
