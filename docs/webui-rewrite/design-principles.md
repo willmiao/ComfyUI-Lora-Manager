@@ -2,7 +2,7 @@
 
 > 状态：2026-12-25 审计结论与优化设计提案（P1 / F10 / F11 画板已同步到设计画布）。
 > 画布页面：**「设计铁律与减法重设计」**（`page` id：`principles`）
-> - `P1` `DesignPrinciples.dc.html`：8 条设计铁律 + i18n 实测账与纪律（**文案、信息层级、视觉节奏的 highest priority**）
+> - `P1` `DesignPrinciples.dc.html`：9 条设计铁律（2026-12-25 增补第 9 条动作按钮顺序契约） + i18n 实测账与纪律（**文案、信息层级、视觉节奏的 highest priority**）
 > - `F10` `FinalDownloadClean.dc.html`：Download Wizard 三步减法版（取代画板 25 噪声与 F07 M4 冲突文案）
 > - `F11` `FinalDialogsClean.dc.html`：Auto-organize / Filter Inspector / Duplicates 减法样板
 >
@@ -37,12 +37,12 @@
 - 新/旧 WebUI 切换**只在 Settings 内**（同步 `lm_ui_next`）；Help / Doctor / App Updates 收在 Settings 内（`settings_target=llmProvider` 等桥接参数契约不变）。
 - Download 去掉 Summary 确认步（`URLs → Review & Version → [Files] → Destination`，Destination 直接下载）；`FolderTree.vue` 与 Move 共用（29px 行高、240px 上限、sticky 根行、inline New folder）。
 - Auto-organize 的 F08 三列对照（文件名+标题副行 | 从 | 到）、去公共根前缀、去 `DRY RUN` 术语、计数页签；执行单步 `Move N files` 不套红色二次确认横幅。
-- Delete Folder 无 20s Undo（物理 `rmtree`），必须如实提示不可逆及非模型文件一并删除；Duplicate staged cleanup 主按钮用钴蓝 accent（`doc §2.3` 已批准，因可 20s Undo）。
+- Delete Folder **非空目录**物理删除无 Undo、必须如实提示不可逆及非模型文件一并删除；**仅完全空目录**提供后端 `restorable` 的“20s 内重建空目录” Undo（2026-12-25 全库审计核实：后端 `model_file_service.py` 的 `restorable` 标志与 `DeleteFolderDialog` 测试锁定此既定行为，旧描述“一律无 20s Undo”据此校正而非改代码）；Duplicate staged cleanup 主按钮用钴蓝 accent（`doc §2.3` 已批准，因可 20s Undo）。
 - Settings 现阶段 480px 过渡弹窗允许存在，完整 F09 六分区 Tier A 作为后续独立工程；F09 原生落点落地前 AI 引导走经典 `settings_target=llmProvider` 桥接。
 
 ---
 
-## 2. 八条设计铁律（验收标准）
+## 2. 九条设计铁律（验收标准）
 
 | # | 铁律 | 硬规则（怎么算违规） | 典型反例 → 正例 |
 |---|---|---|---|
@@ -54,6 +54,7 @@
 | 6 | **一个主 CTA，页脚最多两按钮** | 每视图/步骤只有一个实心 accent CTA（带结果数：`Move 12 files`、`Show 218 results`，文字色 `text-accent-ink`）。页脚左侧默认留空或极简 mono 计数，右侧 `Cancel` + 主 CTA；有右上 X 不放底部 `Close`；维护动作收进图标钮或 `⋯`。 | 页脚说明段落 + 4 按钮；`Close` 与 `X` 并存；底部 `Done →`（丢了 `total`）→ 双按钮 + `Show {total} results` |
 | 7 | **空态与错误按需出现，不群发** | 空态 = 一句标题 + 最多一个主行动；搜索空结果 ≠ 库为空。约束违反时就地红字报错；同一事件不弹窗 + Toast + Dock 三通道重复通知；`rate_limited` 是 amber 暂停而非红色 `Failed`。 | 0 移动同屏出现 5 次；`No excluded models.` 误报筛选空态；AI 弹窗+toast 同时给 `View report` → 单通道反馈 |
 | 8 | **文案只活在一处（i18n 纪律）** | 英文只写 `locales/en.json`；`t(key, params)` **禁止第 3 参内联英文 fallback**。新 key 前先查 `common.actions.*` / `modals.*` / `loras.*`。快捷键提示进 `title` / tooltip；禁硬编码英文（`ACTIVE`/`SELECTED`/`EXCLUDED`/`Model ID`/`Esc to close`）。 | `t('webui.settings.saving', {}, 'Checking…')` 实际显示 `Saving…` → 去 fallback、1 概念 1 key、复用旧键 |
+| 9 | **动作按钮次左主右，DOM 与 Tab 顺序一致** | 对话框页脚与字段原地编辑统一次按钮（`Cancel`）在左、主行动（`Save` / `Confirm` / `Move` / `Apply`）在右；DOM 顺序 = 视觉顺序，禁 `flex-row-reverse` 假翻转，保证键盘 Tab 顺序一致。主按钮着色仍按既有契约（accent 钴蓝 `text-accent-ink` 或已锁定项，本条不改动已锁定配色）。**明确例外**：输入框内联紧凑行末尾紧贴的 `[Create]`/`[Add]` + `×` 关闭图标钮（如 `FolderTree` 新建行）不强翻，纯图标 `×` 关闭钮不算文字 Cancel。 | Model Detail Overview 同页 4 处 `[Save][Cancel]` 与 5 处 `[Cancel][Save]` 并存 → 统一为 `[Cancel][Save]`，新增 `actionButtonOrderContract.test.ts` 静态护栏锁死 |
 
 > 画板自检一句话：**这段文字如果删掉，用户会不会无法完成任务？不会就删；删了会困惑、但一年只看一次 → 进 tooltip。**
 
@@ -259,3 +260,62 @@
    - 新增孤儿 key 检查脚本/测试（扫描 `webui.*` 是否在 `webui/src` 中被引用，含 `labelKey` 间接引用白名单），新 PR 出现未引用 key 直接报错；
    - `pytest tests/i18n` 保证删键后各语言目录一致。
 4. **每批交付必做减法前后对比截图**：同 viewport、同数据夹具、dark/light（中文 `zh-CN` 额外验一张，检查 mono 中文与未翻译英文混杂）对比截图并记录可见文案字符数变化；减法批次验收指标不仅是“像不像画板”，还包括**可见说明文字行数与字数确实下降**。
+---
+
+## 6. 全库 P1 铁律审计与三栏台账（2026-12-25 完成，代码已本地提交未 push）
+
+### 6.1 审计范围与边界
+- 后端 `py/routes/webui_next.py` 仅对 `/loras` 下发新 Vue SPA；SPA 原生路由只有 `/loras`（`/` 与通配路由 redirect 到 `/loras`），详情、Duplicates、Excluded 都在 `LibraryView` 内通过 query 内嵌渲染，不存在原生 iframe/classic bridge 页面组件。
+- 顶栏 Recipes、Checkpoints、Embeddings、Other、Workflows、Wildcards、Stats 以及 Settings 里的 Help/Doctor/Updates/完整设置均为 `<a href>` 或 `window.open` 桥接到经典页面（`?ui=legacy` 单次桥接不改 cookie），**不渲染 Vue DOM**。因此“全量 UI 审计”覆盖的是**新 Vue SPA 的全部原生组件与弹窗/菜单/页签**；经典页面本体不在本轮改动范围。
+- 3 个只读审计代理分片静态扫描全部未在 Batch 1–3 覆盖的 `.vue`/`.ts`（含 `en.json` 实值核查与经典共享键引用核查），再由 lead 合并交叉去重、裁决冲突并定点实施。
+
+### 6.2 A 栏：已修复落地的明确违规（本批全部已实装）
+- **动作按钮顺序（P1 第 9 条新增铁律，用户拍板“次左主右”）**：
+  - 修正 `ModelDetailSheet.vue` 内 4 处 `Save→Cancel` 原地编辑（模型名、版本、`File name`、`Base model`）为 `Cancel` 左、`Save` 右；现 Overview 全部 9 个原地编辑器统一 `[Cancel] [Save]`，DOM 顺序 = 视觉位置 = 键盘 Tab 顺序。全库 `flex-row-reverse` 为 0，弹窗页脚扫描确认其余全部本来就是 Cancel 左主按钮右。
+  - 新增静态护栏 `webui/tests/components/actionButtonOrderContract.test.ts`（3 项：全库相邻文字 `Save/Apply/Confirm` 在文字 `Cancel` 之前的违规为 0、禁 `flex-row-reverse`、ModelDetailSheet 每个 `lm-inline-save-btn` 前紧邻 Cancel 文字钮）。输入框尾巴紧凑 `[Create]` + `×` 图标钮作为契约明确豁免。
+  - 顺手修掉两个测试基建时序 flake（仅改测试不改生产行为）：`ModelDetailSheet.test.ts` Base 下拉 Escape 用例在首次 Escape 前确保下拉已聚焦展开；`LibraryViewS6.test.ts` 用带 3s 超时上限的 `waitForBodyEl` 条件等待替代异步弹窗打开后的固定 `settle(40)`。
+- **详情 / Examples 导入 / 创作者与动作菜单**：
+  - `ExampleImportDialog.vue`：删与 Dropzone/Destination 重复的副标题 `importSubtitle`（同步清理死键）；阻塞正文去掉 `example_images_path` 配置键名与重复指路（`en.json` 值更新）；队列头 `N files ready/selected`（还有 `1 files` 病句）+ 每行 `Ready` 文字 + 底部 `N files · size` 三重计数收敛为**仅底部汇总一次**（新增 `importSummaryOne` 保证 `1 file · …` 单数正确），`ready` 行保留勾选图标不再重复 `Ready` 词；错误汇总删除只有错误文本无文件名的重复 `<ul>`（改为仅一行准确单复数的计数标题 `1 file could not be imported.` / `2 files…`，每行文件名旁保留对应完整错误与 `title`）；不支持格式跳过与导入错误汇总括号复数全部拆 `One` 单数键对；按钮/标签/错误/路径值等 `lm-t-micro`(10px)/`lm-t-meta`(10.5px) 提升到 `lm-t-xs`(11.5px)。
+  - `ModelDetailSheet.vue` 非 Showcase 区：导入成功 toast `example(s)` 拆单复数键对；文件重命名空名校验与非法字符校验从 `inlineEdit.ts` 硬编码英文改走已翻译键 `toast.models.filenameCannotBeEmpty` 与 `settings.filenameTemplates.validation.invalidChars`，`'Save failed'` 兜底改 `t('webui.metadata.saveFailed')`；触发词建议里的 9.5px 全大写 `CLASS TOKEN` 胶囊改新键 `webui.detail.classTokenLabel`（`Class token`，去 `uppercase`）；Examples 页工具栏筛选按钮/导入按钮/空态与过滤清除按钮字号提到 `lm-t-xs`；Examples 缺目录横幅文字改短事实 `importBlockedTitle`（`Example images folder not set` + 右侧 `Open Settings` 自明）。
+  - `ExampleActionsMenu.vue`：`Unrated` 状态文字去掉 `font-mono`。`CreatorPickerPopover.vue`：删头部重复 `{count} in library` 计数、删 `Create “X”` 行尾重复的 `New creator` 小徽章、常驻快捷键脚注移入搜索框 `title`（共享 `modals.model.metadata.*` 的 `en.json` 值一律未改，footer 10.5px 升 `var(--lm-fs-xs)`）。
+- **批量 / 确认 / 量化 / 评分 / 节点选择 / 下载批次汇总弹窗**：
+  - `BulkTagsDialog.vue`：`bulkTagsLabel` 改为干净 `Tags`（键盘提示 `Press Enter or comma to add` 移到输入框 `title`）；chip 删除硬编码 `:aria-label` 改新键 `removeTagAria`；汇总 `en.json` 改 `{count} models · {tags} tags` 去 mono；标签 chip、输入框、建议 chip 去掉非必要 `font-mono` 并统一字阶。`BulkBaseModelDialog.vue`：副标题 `model(s)` 改 `{count} selected` 并提到 `lm-t-xs`，空态去 `press Save` 指路改 `No matching base models`。
+  - `ModelConfirmDialog.vue`：删标题与正文之间重复的 `model-confirm-count` 灰盒（`{count} models will be deleted`），数量并入主按钮 `Delete {count} models`（新键 `bulkDeleteConfirmCta`，`count===1` 回退普通 `Delete`），删除/批量删除/排除三个标题改用 SPA 句首小写新键 `confirmDeleteTitle`/`confirmBulkDeleteTitle`/`confirmExcludeTitle`（不动经典共享 `modals.*` 标题值，保留正文风险警告与锁定按钮配色）。删死键 `confirmBulkCount`。
+  - `DeleteFolderDialog.vue`：`excludedLine`/`notEmptyTitle` 去 `file(s)` 改冒号计数式；共享 `sidebar.folderRoot.notEmpty*` 与 `sidebar.deleteFolderResult.successWithFiles` 的三处 `(s)` 改用新的 SPA 键（`rootNotEmpty`/`rootNotEmptyExcluded`/`deletedWithFiles`）；副标题去掉重复的 `this action cannot be undone` 与重复 20s Undo 句（风险警告只留正文一处，`aria-describedby` 目标仍非空）；`excludedHint` 去侧栏指路话术。
+  - `QuantizationPopover.vue`：`MANUAL OVERRIDE` 大写 mono 徽章改为 `Manual override` 常规字体，删 `quant-manual-hint` 常驻说明段并把保护机制说明移到徽章 `:title`。
+  - `ModelRatingPopover.vue`：删 `Unrated (0)` 的 `(0)` 位掩码显示；删非混合态重复的 `Current: …` 副标题（选中态 ring 已自明，混合态仍显示 `Multiple values`）；硬编码默认标题 `'Preview rating'` 改新键 `webui.rating.title`（`Content rating`），删死键 `webui.rating.currentLabel`。
+  - `NodeSelectorPopover.vue`：删重复的 `Select target node · N compatible nodes` 副标题（`headerTitle` 与列表已自明），修 `Send to all 1 nodes`（`nodes.length===1` 时用新键 `sendToSingle` = `Send to node`），节点元行与徽章字号提至 `lm-t-xs`；删死键 `compatibleNodesCount`。
+  - `DownloadBatchSummaryDialog.vue`：删底部与右上 X 重复的 `Close` 按钮（保留左侧 `Copy report` + 右侧主 `Retry…`），删每行错误里的 `Failed:` 前缀重复（同行已有 `Failed` 状态标签）。
+  - `modelActions.ts` / `bulkActions.ts`：硬编码 `disabledReason`（`'Unavailable in standalone mode — use Copy syntax'` 等）统一走 i18n（`bulkActions` 内用别名 `translateMenu` 避免遮蔽注入的 `t` 参数），`webui.workflow.unavailableStandalone` 值精简为 `Unavailable in standalone mode` 去掉菜单指路。
+- **库壳 / FolderRail / 顶栏 / App 任务与错误本地化（`LibraryView` / `FolderRail` / `AppHeader` / `App.vue` / `TaskCenterPanel` / `updateChecks.ts`）**：
+  - 排序菜单标题 `webui.library.sortBy` 值从 `SORT BY` 改 `Sort by`；`header.search.optionsHint` 去布局指路后半句（改 `Keep at least one field selected`），Search options 弹层删掉右侧重复的 mono `Search In:` 标签，左侧标题改用句首小写新键 `webui.search.optionsTitle`（避开共享的 `'Search Options'`）。
+  - 修 6 个 `webui.*` toast `(s)` 文案（updates/cleanup/favorite/bulk updates）与 `FolderRail` 2 处 `(s)`（`updatesChecked`/`dropToMoveHint`）为无 `(s)` 且对任意数字通顺的冒号计数格式；`toast.models.selectedAdditional`（`Selected N additional model(s)`）在“全选已加载”时本身文案也不准确，且选择与顶部计数已用控件表达状态（P1-3），直接删掉该多余 `toast.success`。
+  - `toast.undo.deletedBulk`（共享 `item(s)`）与已有的 `webui.bulk.deletedToastCount` 合并统一为单键调用，`deletedToastCount` 值改 `Deleted models: {count}`。
+  - 清除 `updateChecks.ts` 硬编码 `version(s)` 与 `LibraryView` 任务 detail `${n} update(s)`（改新键 `gateBecameFree`/`gateNewGate`/`countShort`）；清除 3 个示例图同步 toast 里漏网的 `track progress in Tasks` / `progress in Tasks` 布局指路；库空态 `emptyBody` 去掉“从经典 UI 扫描”指路改为 `Download a model to get started.`，`noResultsBody` 精简为一句。
+  - 把原本绕过 `t()` 的**纯硬编码英文**全部本地化：任务标题/详情（Check model updates / Favoriting / Unfavoriting / Refreshing / Skipping / Resuming metadata / Adding / Replacing tags / Setting base model / content rating，以及 `App.vue` 的示例下载暂停/恢复 detail）与错误兜底（Update check failed、Operation failed、Could not save node exclusion、example download/sync start failed、undo/restore failed、folder resolve/scan/operation 等失败兜底）共新增 33 个必要翻译键；另外 `App.vue` 的“设置读取失败”错用了 `saveFailed` 键（显示成“保存失败”），已改用新键 `webui.settings.loadFailed`（`Could not load settings`），并把 `webui.settings.saveFailed` 值病句 `Could not save setting` 修正为 `Could not save settings`（核实经典 0 引用）。
+  - `AppHeader.vue` 顶栏导航 tooltip 去掉硬编码英文 `— classic UI` 后缀；Logo `aria-label` 和主导航 `aria-label` 本地化（新增 2 个新 `header.*` 键）；`LibraryView` 的面包屑/网格/Excluded 网格 3 处硬编码英文 `aria-label` 本地化（Excluded 网格复用已有 `webui.excluded.menuItem`），`bulk-select-all` 硬编码 tooltip 复用已有 `webui.bulk.*` 键。
+  - 字阶小修：`TaskCenterPanel` 历史时间 `text-[10px]` 升 `lm-t-xs`；`FolderRail` 内联根选择 `<select>` 与 `folder-inline-error` 错误提示从 10px 升 `lm-t-xs`。另用正则扫描全库 `(s)` 字面，把最后两处真实上屏的 `agentEnrich.skippedSources` 和 `resultSkippedSummaryOnly`（核实经典 0 引用）一并改成无 `(s)` 短句。
+
+### 6.3 B 栏：红线豁免与冲突裁决（本批坚决未动）
+- **`AppContextMenu.vue` 菜单头右侧 `Esc to close`**：一位审计代理按铁律 8 建议删，核查后发现它被你锁定的右键菜单视觉红线（34px/13px/菜单头布局）和 `AppContextMenu.test.ts:94–101` 明确锁定（断言存在与字号类），**裁决保留不动**（红线优先级高于普通铁律；后续若要改需你单独点头解锁右键菜单红线）。
+- **Delete Folder 空目录 20s Undo**：代码与后端 `restorable` 为刻意实现并有测试锁定，不删行为，仅去掉文案复读并校正本文 §1 旧红线文字。
+- **Showcase 全区与 `ShowcaseLightbox.vue`**、**`ModelCard.vue` 卡面徽标**（5 处 mono+uppercase 属徽标契约）、Examples 网格缩略图上的 `PREVIEW`/`CUSTOM`/`CIVITAI` 缩略图角标（属缩略图徽标体系，未按普通标签去大写）。
+- **顶部批量命令条**可见按钮文案（`Bulk Operations`、`Select all N loaded`、`Clear Selection`、`count===0` 提示语）与右键菜单 6 组顺序、不加 `Edit metadata`/`Open details`。
+- **危险/主按钮颜色契约**：`ModelConfirmDialog` 删除深红/排除琥珀样式、`Duplicates` 主 CTA 钴蓝 accent 均未改；Delete Folder 条件不可逆警告正文与 `restorableBody` 保留。
+- 新旧 UI 切换只在 Settings；Doctor 只在 Settings；Overview 原位内联编辑机制未改。
+
+### 6.4 C 栏：待用户拍板清单（本批刻意未改代码）
+1. **右键/批量菜单共享 Title Case 标签**（如 `Link Model`、`Delete Model`、`Append Tags`、`Replace Tags`、`Manage Excluded Models`、`Set Content Rating`、`Send to Workflow (Append)/(Replace)`）：这些 `loras.contextMenu.*`/`modals.*` 键与经典 UI 共享且已有非英译文。两个选择：**(a) 保持现状**（保留肌肉记忆与全部现有译文，建议）；**(b) 直接把共享 `en.json` 英文值改句首小写**（新旧 UI 同步变 sentence case，不损失现有译文，只需同步少量断言英文标题的单测）。不建议为它们另建几十条 `webui.*` 键导致译文全部变 `[TODO: Translate]`。
+2. **`FolderRail` 新建/重命名文件夹内联行目前没有任何可见按钮**：只靠 Enter 提交、Esc 或失焦 100ms 自动丢弃草稿，新手不易发现且有误丢草稿风险。建议按 P1-9 紧凑豁免加一行内 **`[Create]`（或 `[Save]`）+ `×` 图标关闭钮**（参考 `FolderTree` 新建行，侧栏宽度足够，按钮在容器内不会触发误 blur 丢弃）。也可选 `[Cancel]` + `[Save]` 双文字钮。
+3. **Quantization 弹层页脚 3 按钮**（`[Reset to Auto] [Cancel] [Save]`，`Reset to Auto` 在无手动覆盖时常驻 disabled）：选项 A 保持常驻可发现性（现状）；选项 B 无 `quantization` 时隐藏 `Reset to Auto` 并在右按钮组加 `ml-auto` 保持 Cancel/Save 右对齐（符合 P1-6“页脚最多两按钮”，需改对应单测）。
+4. **`example-access` 弹窗（本地示例不存在时的两选一弹窗）**：底部 `footerNote`（`Remote examples are still viewable...` 安抚脚注）是否删除、卡片标题 `Import Your Own`（共享 `modals.*`）是否改用新 SPA 键 `Import examples`（句首小写、无赘词）与标题 `Local example images`（注：新键非英会暂时 `[TODO: Translate]`）。建议执行删除脚注 + 标题精简。
+5. **Examples 空态双钴蓝主按钮**：顶部常驻 `Send to workflow`（实心 `bg-accent`）与空态中央 `Import examples`（实心 `bg-accent`）同时出现。按 P1-7 可把空态 `Import examples` 改为描边 `bg-accent-soft text-accent` 次级强调（保留一键直达功能不减），或认定“空态主行动优先”保留现状。建议把空态 `Import examples` 降为次级软底按钮。
+6. **`check-updates` 首次确认弹窗正文**（`webui.updates.confirmBody` 目前 2 句长句，第二句是真 API 请求量风险）：建议保留风险事实但压成一句 `First check queries all tracked models on CivitAI (may make many API requests).`。
+7. **后端 `py/services/model_file_service.py` 返回给前端的英文 `error` 字符串仍含 `model file(s)`**（约 950/956 行）：前端预检 `not_empty` 分支已用自己的干净 SPA 文案，但若真实执行删除被后端拒绝且前端直接显示 `res.error` 兜底时会露出后端原串。后端字符串与经典 UI 及路由测试共用，是否一并改成冒号计数式（如 `Model files still inside folder: {count}...`）需你点头后再动后端与相关测试。
+8. **其它共享筛选/标签文案的字号与大小写**：`loras.controls.*`（`Model Types`、`File Size` 等 Title Case 共享键）若要改句首小写需新 SPA 键（非英暂为 `[TODO: Translate]`）；部分组件仍有 `lm-t-meta`(10.5px) 小标签（可统一再提一档到 `lm-t-xs`，属低优先级视觉微调）。建议与第 1 项一起在翻译批次前一次性拍板。
+
+### 6.5 i18n 数字、非英影响与验证结果
+- **内联 fallback 继续大幅下降**：3 参 `t()` 棘轮预算从 Batch 3 后的 **736 收紧到精确的 677**（相对开工前约 1,415 处累计减少 **738 处**，护栏测试 `toBeLessThanOrEqual` 只降不升）；全库字面 `t('key')` 在 `en.json` 中 **0 缺失**；`webui/src` 中已无真实上屏的 `(s)` 括号复数字面（剩余正则命中全为 `http(s)`、`decodeURIComponent(s)` 等代码/协议标识符）。
+- **i18n 键数如实变化（上涨而非下降）**：本批为原硬编码英文与正确单复数新增了 33+11+2+5 ≈ **51 个**必要键，删掉 **14 个**零引用废弃键（`importSubtitle`、`importQueueReady`、`importQueueSelected`、`importReady`、`confirmBulkCount`、`currentLabel`、`compatibleNodesCount` 等），`en.json` 总叶子 `3359 → 3401`（+42），`webui.*` 从 `591 → 631`。上涨原因是把原来绕过 `t()` 的英文串纳入翻译目录、以及英文单复数拆对，**不再为了凑低键数复用不准确文案**。
+- **非英语言影响（请知悉）**：所有新键非英 locale 按官方 `sync_translation_keys.py` 规则标为 `[TODO: Translate]`（未擅自翻译），因此在非英文界面下这批新键（含几个新弹窗标题 `Delete model`/`Content rating`、新任务标题与错误兜底、原已有英文硬编码的串）目前显示英文占位直到你决定启动翻译；已有翻译的旧键全部复用未动。
+- **验证结果**：`npm run typecheck` **0 错误**；前端 `vitest` 全量 **122 个文件 / 1060 个测试全部通过**（新增第 9 条按钮顺序护栏 3 项，修复 2 处测试时序 flake 后连续多轮全绿）；后端 `tests/i18n/test_i18n.py` **23/23 通过**；`npm run build` 已更新 `static/webui/`（构建时间晚于全部源码）。隔离沙盒 8210（已关闭清理）Playwright **7/7 检查通过**（Search options 单标题与干净提示、Bulk Tags 干净标签与 `2 models · 0 tags` 无 `(s)`、Notes 与 File name 原地编辑 Cancel 在 Save 左侧实测坐标验证与点击 Cancel 关闭、空文件名错误显示 `File name cannot be empty`、评分弹窗 `Content rating`/`Unrated` 无 `(0)` 无 `Current:` 副标题）并逐张目检深色截图。
