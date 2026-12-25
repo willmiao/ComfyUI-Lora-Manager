@@ -2934,23 +2934,27 @@ function clearFilters(): void {
     style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
     <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown" @contextmenu="onGridContextMenu">
-      <div v-if="listQuery.isFetching.value" class="pointer-events-none sticky top-0 z-20 -mt-[2px] h-[2px] overflow-hidden bg-accent/15" data-testid="library-fetch-progress"><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
-      <div class="library-content mx-auto w-full px-5 pb-28 pt-4 sm:px-7">
-        <!-- Compact single-row location + controls bar -->
-        <div v-if="!duplicatesMode" class="flex min-h-[38px] flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="library-location-bar">
+      <div class="library-content mx-auto w-full px-5 pb-28 pt-0 sm:px-7">
+        <!-- Compact single-row location + controls bar (sticky on wide non-bulk views) -->
+        <div
+          v-if="!duplicatesMode"
+          class="location-bar flex min-h-[38px] flex-wrap items-center justify-between gap-x-3 gap-y-2"
+          :class="{ 'location-bar--sticky': !selection.bulkMode }"
+          data-testid="library-location-bar"
+        >
           <h1 v-if="!excludedMode" class="sr-only">{{ t('webui.library.title', {}, 'LoRA Library') }}</h1>
 
           <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <button
               v-if="sidebar.isNarrow || sidebar.hidden"
               type="button"
-              class="grid size-8 flex-none place-items-center rounded-lg border border-line-strong bg-surface text-muted transition-colors hover:bg-hover hover:text-ink"
+              class="grid size-7 flex-none place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
               :data-testid="sidebar.isNarrow ? 'sidebar-drawer-trigger' : 'sidebar-restore-button'"
               :aria-label="t('sidebar.showSidebar', {}, 'Show sidebar')"
               :title="t('sidebar.showSidebar', {}, 'Show sidebar')"
               @click="sidebar.isNarrow ? sidebar.openDrawer() : sidebar.setHidden(false)"
             >
-              <PanelLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
+              <PanelLeft :size="14" :stroke-width="1.7" aria-hidden="true" />
             </button>
 
             <template v-if="excludedMode">
@@ -3057,6 +3061,14 @@ function clearFilters(): void {
                 </span>
             </template>
             </nav>
+            <span
+              v-if="hasNarrowingFilter"
+              role="img"
+              class="-ml-1.5 inline-flex size-4 flex-none items-center justify-center"
+              :aria-label="t('header.filter.title', {}, 'Filters')"
+              :title="t('header.filter.title', {}, 'Filters')"
+              data-testid="location-filter-active-dot"
+            ><span class="size-1.5 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" /></span>
             </template>
           </div>
 
@@ -3524,6 +3536,13 @@ function clearFilters(): void {
               </DropdownMenuRoot>
             </div>
           </div>
+
+          <!-- Background refresh progress: hidden on initial cold load (skeletons already signal it), inset to content width -->
+          <div
+            v-if="listQuery.isFetching.value && (listQuery.isPlaceholderData.value || displayModels.length > 0)"
+            class="location-progress pointer-events-none absolute bottom-0 h-[2px] overflow-hidden bg-accent/15"
+            data-testid="library-fetch-progress"
+          ><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
         </div>
 
         <!-- Active filter chips: single scrollable row with Clear all pinned outside -->
@@ -3580,6 +3599,7 @@ function clearFilters(): void {
 
         <DuplicatesWorkspace
           v-if="duplicatesMode"
+          class="mt-4"
           :active-folder="filters.folder || ''"
           @close="exitDuplicatesMode"
           @models-changed="onDuplicatesModelsChanged"
@@ -4094,6 +4114,64 @@ function clearFilters(): void {
   scrollbar-gutter: stable;
   overflow-anchor: none;
 }
+/* Full-bleed mask aligned with .library-content gutters so scrolling cards never peek beside the sticky bar. */
+.location-bar {
+  position: relative;
+  z-index: 30;
+  margin-left: -20px;
+  margin-right: -20px;
+  padding: 8px 20px;
+  background: var(--lm-ground);
+}
+/* Hairline and refresh progress stay inset to the card-grid content width so they never overhang past the leading icon/cards. */
+.location-bar::after,
+.location-progress {
+  left: 20px;
+  right: 20px;
+}
+.location-bar::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 1px;
+  background: var(--lm-line);
+  pointer-events: none;
+}
+.location-bar--sticky {
+  position: sticky;
+  top: 0;
+}
+@media (min-width: 640px) {
+  .location-bar {
+    margin-left: -28px;
+    margin-right: -28px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+  .location-bar::after,
+  .location-progress {
+    left: 28px;
+    right: 28px;
+  }
+}
+@media (max-width: 1280px) {
+  .location-bar--sticky {
+    position: relative;
+  }
+}
+@media (max-width: 640px) {
+  .location-bar {
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .location-bar::after,
+  .location-progress {
+    left: 12px;
+    right: 12px;
+  }
+}
 .lm-top-load-bar {
   animation: lm-top-slide 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
@@ -4201,7 +4279,7 @@ function clearFilters(): void {
   .library-content {
     padding-left: 12px;
     padding-right: 12px;
-    padding-top: 16px;
+    padding-top: 0;
   }
 
   .action-kbd {

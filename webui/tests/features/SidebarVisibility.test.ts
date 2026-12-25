@@ -133,7 +133,10 @@ describe('Sidebar per-page visibility, migration, and narrow trigger', () => {
 
     sidebar.setHidden(true)
     await settle(10)
-    q('sidebar-restore-button').click()
+    const restoreBtn = q('sidebar-restore-button')
+    expect(restoreBtn.classList.contains('size-7')).toBe(true)
+    expect(restoreBtn.classList.contains('border-line-strong')).toBe(false)
+    restoreBtn.click()
     expect(sidebar.hidden).toBe(false)
 
     sidebar.isNarrow = true

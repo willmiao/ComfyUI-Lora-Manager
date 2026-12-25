@@ -2,7 +2,6 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
-import { ChevronRight } from '@lucide/vue'
 import { t } from '@/i18n'
 import AppHeader from '@/app/AppHeader.vue'
 import FolderRail from '@/app/FolderRail.vue'
@@ -236,17 +235,6 @@ onBeforeUnmount(() => {
         <RouterView />
       </main>
     </div>
-    <button
-      v-if="showLibraryChrome && sidebar.hidden && !sidebar.isNarrow"
-      type="button"
-      class="fixed left-0 top-[104px] z-40 flex h-12 w-5 items-center justify-center rounded-r-md border border-l-0 border-line-strong bg-surface text-muted shadow-md transition-colors hover:bg-hover hover:text-ink"
-      :title="t('sidebar.showSidebar', {}, 'Show sidebar')"
-      :aria-label="t('sidebar.showSidebar', {}, 'Show sidebar')"
-      data-testid="sidebar-edge-restore"
-      @click="sidebar.setHidden(false)"
-    >
-      <ChevronRight :size="12" aria-hidden="true" />
-    </button>
     <div
       v-if="showLibraryChrome && sidebar.isNarrow && sidebar.mobileDrawerOpen"
       class="fixed inset-0 z-[120]"

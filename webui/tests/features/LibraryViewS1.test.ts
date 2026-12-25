@@ -190,6 +190,52 @@ describe('LibraryView S1 integration', () => {
     expect(bar.textContent).not.toContain('GB')
   })
 
+  it('enables sticky location bar in normal mode, disables it in bulk mode, and embeds the fetch progress bar', async () => {
+    let resolveList!: (value: unknown) => void
+    api.fetchLoras.mockReturnValueOnce(new Promise((resolve) => { resolveList = resolve }))
+    await mountLibrary('/loras')
+
+    const bar = byTestId('library-location-bar')!
+    expect(bar.classList.contains('location-bar--sticky')).toBe(true)
+    // Cold load shows skeletons only — no full-width progress line flashing on page refresh.
+    expect(byTestId('library-fetch-progress')).toBeNull()
+
+    resolveList({ items: [MODEL_A], total: 1, page: 1, page_size: 60, total_pages: 1 })
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await flushPromises()
+
+    // Background refetch with loaded models shows the inset progress bar inside the bar.
+    let resolveBg!: (value: unknown) => void
+    api.fetchLoras.mockReturnValueOnce(new Promise((resolve) => { resolveBg = resolve }))
+    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+    await flushPromises()
+    const progress = byTestId('library-fetch-progress')!
+    expect(progress).toBeTruthy()
+    expect(bar.contains(progress)).toBe(true)
+    expect(progress.classList.contains('location-progress')).toBe(true)
+    expect(progress.classList.contains('inset-x-0')).toBe(false)
+    resolveBg({ items: [MODEL_A], total: 1, page: 1, page_size: 60, total_pages: 1 })
+    await flushPromises()
+
+    const { useSelectionStore } = await import('@/stores/selection')
+    const selection = useSelectionStore()
+    selection.bulkMode = true
+    await flushPromises()
+    expect(byTestId('library-location-bar')!.classList.contains('location-bar--sticky')).toBe(false)
+  })
+
+  it('shows a subtle active-filter dot on the sticky bar only when narrowing filters apply', async () => {
+    await mountLibrary('/loras?fav=1')
+    const dot = byTestId('location-filter-active-dot')!
+    expect(dot).toBeTruthy()
+    expect(dot.getAttribute('aria-label')).toBeTruthy()
+
+    wrapper?.unmount()
+    await mountLibrary('/loras')
+    expect(byTestId('location-filter-active-dot')).toBeNull()
+  })
+
   it('copies folder-path syntax with trigger words (D1)', async () => {
     await mountLibrary('/loras', { include_trigger_words: true, lora_syntax_format: 'path' })
     allByTestId('card-copy-syntax')[0]!.click()
