@@ -506,11 +506,11 @@
       }
     },
     "videoSettings": {
-      "autoplayVideoPreviews": "Autoplay Video Thumbnails",
+      "autoplayVideoPreviews": "Autoplay video thumbnails",
       "autoplayVideoPreviewsHelp": "Automatically play video thumbnails. When disabled, videos play only while hovering over them"
     },
     "cardPreview": {
-      "cycleOnHover": "Cycle Example Images on Hover",
+      "cycleOnHover": "Cycle example images on hover",
       "cycleOnHoverHelp": "When hovering a card's preview image, cycle through its example images. Hovering the card header or footer does not start cycling, so action buttons and tooltips stay usable. The selected preview image itself stays unchanged. Video previews are not affected.",
       "cycleInterval": "Cycle Interval",
       "cycleIntervalHelp": "Time between example image switches while hovering a card."

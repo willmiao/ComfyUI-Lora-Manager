@@ -427,4 +427,49 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(q<HTMLInputElement>('settings-field-example_images_path').value).toBe('')
     expect(exists('settings-unsaved-count')).toBe(true)
   })
+
+  it('renders Option A compact Interface (inline mode segment + swatch pills + 3x2 display switches) and saves new switches', async () => {
+    await mountDialog({ autoplay_video_previews: false, card_preview_cycle: true })
+    q('settings-nav-interface').click()
+    await flushPromises()
+
+    for (const id of ['settings-theme-light', 'settings-theme-dark', 'settings-theme-auto']) {
+      expect(exists(id)).toBe(true)
+    }
+    // 6 preset swatch pills rendered in a single 6-col row group
+    const picker = q('theme-preset-picker')
+    expect(picker.className).toContain('grid-cols-6')
+    expect(picker.querySelectorAll('button')).toHaveLength(6)
+
+    // Display & content grid: density + 5 switches including video autoplay and hover cycle
+    expect(exists('settings-display-content-card')).toBe(true)
+    q('settings-field-autoplay_video_previews').click()
+    q('settings-field-card_preview_cycle').click()
+    await flushPromises()
+    expect(q('settings-unsaved-count').textContent).toContain('2 unsaved')
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(vi.mocked(saveAppSettings).mock.calls.at(-1)?.[0]).toEqual({
+      autoplay_video_previews: true,
+      card_preview_cycle: false,
+    })
+  })
+
+  it('uses muted neutral Save button when clean and lights accent only when dirty', async () => {
+    await mountDialog()
+    const cleanSave = q<HTMLButtonElement>('app-settings-apply')
+    expect(cleanSave.disabled).toBe(true)
+    expect(cleanSave.classList.contains('bg-surface-2')).toBe(true)
+    expect(cleanSave.classList.contains('bg-accent')).toBe(false)
+
+    q('settings-nav-library').click()
+    await flushPromises()
+    const input = q<HTMLInputElement>('settings-field-example_images_path')
+    input.value = '/tmp/unsaved-test'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    const dirtySave = q<HTMLButtonElement>('app-settings-apply')
+    expect(dirtySave.disabled).toBe(false)
+    expect(dirtySave.classList.contains('bg-accent')).toBe(true)
+  })
 })

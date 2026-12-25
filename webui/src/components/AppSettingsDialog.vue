@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   Check,
   ChevronDown,
@@ -13,11 +13,14 @@ import {
   FolderTree,
   Info,
   LifeBuoy,
+  Monitor,
+  Moon,
   Palette,
   RefreshCw,
   Search,
   SlidersHorizontal,
   Stethoscope,
+  Sun,
   X,
 } from '@lucide/vue'
 import { AVAILABLE_LOCALES, loadI18n, normalizeLocale, t } from '@/i18n'
@@ -38,7 +41,7 @@ import type { ThemeMode } from '@/runtime/theme'
 
 type UiMode = 'next' | 'legacy'
 type SectionId = 'general' | 'interface' | 'library' | 'organization' | 'nodes' | 'about'
-type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -98,6 +101,8 @@ const NON_SECRET_FIELDS = [
   'example_images_open_uri_template',
   'unsorted_fallback_enabled',
   'unsorted_fallback_folder',
+  'autoplay_video_previews',
+  'card_preview_cycle',
 ] as const
 
 type NonSecretKey = (typeof NON_SECRET_FIELDS)[number]
@@ -122,6 +127,8 @@ const draft = reactive<Record<NonSecretKey, string | boolean>>({
   example_images_open_uri_template: '',
   unsorted_fallback_enabled: false,
   unsorted_fallback_folder: 'unsorted',
+  autoplay_video_previews: false,
+  card_preview_cycle: true,
 })
 const secretDraft = reactive<Record<SecretKey, string>>({
   civitai_api_key: '',
@@ -187,6 +194,8 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'llm_api_key', section: 'general', label: t('settings.aiProvider.apiKey', {}) },
   { fieldId: 'theme_mode', section: 'interface', label: t('header.theme.appearance', {}) },
   { fieldId: 'display_density', section: 'interface', label: t('settings.layoutSettings.displayDensity', {}) },
+  { fieldId: 'autoplay_video_previews', section: 'interface', label: t('settings.videoSettings.autoplayVideoPreviews', {}) },
+  { fieldId: 'card_preview_cycle', section: 'interface', label: t('settings.cardPreview.cycleOnHover', {}) },
   { fieldId: 'show_quantization_on_card', section: 'interface', label: t('settings.layoutSettings.showQuantizationOnCard', {}) },
   { fieldId: 'blur_mature_content', section: 'interface', label: t('settings.contentFiltering.blurNsfwContent', {}) },
   { fieldId: 'show_only_sfw', section: 'interface', label: t('settings.contentFiltering.showOnlySfw', {}) },
@@ -216,10 +225,10 @@ const searchResults = computed<IndexedField[]>(() => {
 })
 const searchResultsOpen = computed(() => searchOpen.value && searchQuery.value.trim().length > 0 && searchResults.value.length > 0)
 
-const themeModes: { id: ThemeMode; labelKey: string }[] = [
-  { id: 'light', labelKey: 'header.theme.light' },
-  { id: 'dark', labelKey: 'header.theme.dark' },
-  { id: 'auto', labelKey: 'header.theme.auto' },
+const themeModes: { id: ThemeMode; labelKey: string; icon: Component }[] = [
+  { id: 'light', labelKey: 'header.theme.light', icon: Sun },
+  { id: 'dark', labelKey: 'header.theme.dark', icon: Moon },
+  { id: 'auto', labelKey: 'header.theme.auto', icon: Monitor },
 ]
 
 const switchRows = computed<{ key: SwitchKey; label: string }[]>(() => [
@@ -247,6 +256,8 @@ function syncDraft(): void {
   draft.example_images_open_uri_template = String(s.example_images_open_uri_template || '')
   draft.unsorted_fallback_enabled = Boolean(s.unsorted_fallback_enabled)
   draft.unsorted_fallback_folder = String(s.unsorted_fallback_folder || 'unsorted')
+  draft.autoplay_video_previews = Boolean(s.autoplay_video_previews)
+  draft.card_preview_cycle = s.card_preview_cycle !== false
   loraRoots.value = []
   comfyFeedback.value = null
   for (const k of SECRET_FIELDS) secretDraft[k] = ''
@@ -945,71 +956,35 @@ onBeforeUnmount(() => {
 
             <!-- Interface -->
             <section v-else-if="activeSection === 'interface'" data-testid="settings-panel-interface">
-              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.interface', {}) }}</h3>
+              <h3 class="mb-3.5 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.interface', {}) }}</h3>
 
-              <div id="settings-field-theme_mode" tabindex="-1" class="mb-3 rounded-lg outline-none" :class="fieldRingClass('theme_mode')">
-                <h4 class="mb-2 text-[12.5px] font-semibold text-muted">{{ t('header.theme.appearance', {}) }}</h4>
-                <div class="grid grid-cols-3 gap-3.5 max-[720px]:grid-cols-1" role="group" :aria-label="t('header.theme.appearance', {})">
-                  <button
-                    v-for="m in themeModes"
-                    :key="m.id"
-                    type="button"
-                    :data-testid="`settings-theme-${m.id}`"
-                    :aria-pressed="ui.themeMode === m.id ? 'true' : 'false'"
-                    class="flex flex-col rounded-[12px] border-[1.5px] bg-surface p-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :class="ui.themeMode === m.id ? 'border-accent bg-surface shadow-[0_0_0_3px_var(--lm-accent-soft)]' : 'border-line-strong hover:border-accent/60'"
-                    @click="ui.setThemeMode(m.id)"
-                  >
-                    <!-- Mini window preview artwork (fixed sample colors per theme preview) -->
-                    <span class="block h-[54px] overflow-hidden rounded-[8px] border border-line-strong" aria-hidden="true">
-                      <!-- Light preview -->
-                      <span v-if="m.id === 'light'" class="flex h-full flex-col bg-[#f8f7f4]">
-                        <span class="h-3 bg-[#e9e6df] border-b border-black/10" />
-                        <span class="flex min-h-0 flex-1">
-                          <span class="w-8 bg-[#e9e6df] border-r border-black/10" />
-                          <span class="flex flex-1 gap-1.5 bg-[#f8f7f4] p-1.5">
-                            <span class="flex-1 rounded bg-[#e2ded6]" /><span class="flex-1 rounded bg-[#e2ded6]" /><span class="flex-1 rounded border border-[#2756e8] bg-[#e2ded6]" />
-                          </span>
-                        </span>
-                      </span>
-                      <!-- Dark preview -->
-                      <span v-else-if="m.id === 'dark'" class="flex h-full flex-col bg-[#0b0e13]">
-                        <span class="h-3 border-b border-white/10 bg-[#10151d]" />
-                        <span class="flex min-h-0 flex-1">
-                          <span class="w-8 border-r border-white/10 bg-[#10151d]" />
-                          <span class="flex flex-1 gap-1.5 bg-[#0b0e13] p-1.5">
-                            <span class="flex-1 rounded bg-[#1c2430]" /><span class="flex-1 rounded bg-[#1c2430]" /><span class="flex-1 rounded border border-[#95b3ff] bg-[#1c2430]" />
-                          </span>
-                        </span>
-                      </span>
-                      <!-- Auto preview: left light half + right dark half -->
-                      <span v-else class="flex h-full">
-                        <span class="flex h-full w-1/2 flex-col bg-[#f8f7f4]">
-                          <span class="h-3 bg-[#e9e6df]" />
-                          <span class="flex min-h-0 flex-1"><span class="w-4 bg-[#e9e6df]" /><span class="flex-1 p-1"><span class="block h-full w-5 rounded bg-[#e2ded6]" /></span></span>
-                        </span>
-                        <span class="flex h-full w-1/2 flex-col bg-[#0b0e13]">
-                          <span class="h-3 bg-[#10151d]" />
-                          <span class="flex min-h-0 flex-1"><span class="w-4 bg-[#10151d]" /><span class="flex-1 p-1"><span class="block h-full w-5 rounded border border-[#95b3ff] bg-[#1c2430]" /></span></span>
-                        </span>
-                      </span>
-                    </span>
-                    <span class="mt-2 flex items-center justify-between px-1">
-                      <span class="text-[13px]" :class="ui.themeMode === m.id ? 'font-semibold text-accent' : 'font-medium text-ink'">{{ t(m.labelKey, {}) }}</span>
-                      <span v-if="ui.themeMode === m.id" class="grid size-[18px] place-items-center rounded-full bg-accent text-accent-ink" aria-hidden="true"><Check :size="11" :stroke-width="2.8" /></span>
-                      <span v-else class="size-4 rounded-full border-[1.5px] border-line-strong" aria-hidden="true" />
-                    </span>
-                  </button>
+              <div id="settings-field-theme_mode" tabindex="-1" class="mb-3.5 overflow-hidden rounded-[14px] border border-line bg-surface outline-none" :class="fieldRingClass('theme_mode')">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[18px] py-2.5">
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('header.theme.appearance', {}) }}</span>
+                  <div class="inline-flex items-center gap-0.5 rounded-[9px] border border-line-strong bg-[var(--lm-input)] p-1" role="group" :aria-label="t('header.theme.appearance', {})">
+                    <button
+                      v-for="m in themeModes"
+                      :key="m.id"
+                      type="button"
+                      :data-testid="`settings-theme-${m.id}`"
+                      :aria-pressed="ui.themeMode === m.id ? 'true' : 'false'"
+                      class="flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[12.5px] transition-colors"
+                      :class="ui.themeMode === m.id ? 'bg-accent-soft font-semibold text-accent' : 'font-medium text-muted hover:text-ink'"
+                      @click="ui.setThemeMode(m.id)"
+                    >
+                      <component :is="m.icon" :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <span>{{ t(m.labelKey, {}) }}</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="px-[18px] py-3">
+                  <div class="mb-2.5 text-[12px] font-medium text-muted">{{ t('header.theme.presets', {}) }}</div>
+                  <ThemePresetPicker />
                 </div>
               </div>
 
-              <div class="mb-3">
-                <h4 class="mb-1.5 text-[12.5px] font-semibold text-muted">{{ t('header.theme.presets', {}) }}</h4>
-                <ThemePresetPicker />
-              </div>
-
-                          <div class="grid grid-cols-1 overflow-hidden rounded-[14px] border border-line bg-surface sm:grid-cols-2">
-                <div class="flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+              <div class="grid grid-cols-1 overflow-hidden rounded-[14px] border border-line bg-surface sm:grid-cols-2" data-testid="settings-display-content-card">
+                <div class="flex min-h-[50px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 sm:border-r">
                   <label for="settings-field-display_density" class="text-[13px] font-medium text-ink">{{ t('settings.layoutSettings.displayDensity', {}) }}</label>
                   <div class="relative w-[126px] shrink-0">
                     <select
@@ -1026,49 +1001,31 @@ onBeforeUnmount(() => {
                     <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
-                <div class="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 border-b border-line sm:border-l">
-                  <label :for="`settings-field-${switchRows[0].key}`" class="text-[13px] font-medium text-ink">{{ switchRows[0].label }}</label>
+
+                <div
+                  v-for="cell in [
+                    { key: 'show_quantization_on_card', label: t('settings.layoutSettings.showQuantizationOnCard', {}), cls: 'border-b border-line' },
+                    { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}), cls: 'border-b border-line sm:border-r' },
+                    { key: 'show_only_sfw', label: t('settings.contentFiltering.showOnlySfw', {}), cls: 'border-b border-line' },
+                    { key: 'autoplay_video_previews', label: t('settings.videoSettings.autoplayVideoPreviews', {}), cls: 'max-[639px]:border-b max-[639px]:border-line sm:border-r' },
+                    { key: 'card_preview_cycle', label: t('settings.cardPreview.cycleOnHover', {}), cls: '' },
+                  ]"
+                  :key="cell.key"
+                  class="flex min-h-[50px] items-center justify-between gap-3 px-[18px] py-2.5"
+                  :class="cell.cls"
+                >
+                  <label :for="`settings-field-${cell.key}`" class="text-[13px] font-medium text-ink">{{ cell.label }}</label>
                   <button
                     type="button"
                     role="switch"
-                    :id="`settings-field-${switchRows[0].key}`"
-                    :data-testid="`settings-field-${switchRows[0].key}`"
-                    :aria-checked="draft[switchRows[0].key] ? 'true' : 'false'"
+                    :id="`settings-field-${cell.key}`"
+                    :data-testid="`settings-field-${cell.key}`"
+                    :aria-checked="draft[cell.key as SwitchKey] ? 'true' : 'false'"
                     class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :class="[draft[switchRows[0].key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(switchRows[0].key)]"
-                    @click="toggleSwitch(switchRows[0].key)"
+                    :class="[draft[cell.key as SwitchKey] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(cell.key)]"
+                    @click="toggleSwitch(cell.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[switchRows[0].key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
-                  </button>
-                </div>
-                <div class="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 border-b border-line sm:border-b-0">
-                  <label :for="`settings-field-${switchRows[1].key}`" class="text-[13px] font-medium text-ink">{{ switchRows[1].label }}</label>
-                  <button
-                    type="button"
-                    role="switch"
-                    :id="`settings-field-${switchRows[1].key}`"
-                    :data-testid="`settings-field-${switchRows[1].key}`"
-                    :aria-checked="draft[switchRows[1].key] ? 'true' : 'false'"
-                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :class="[draft[switchRows[1].key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(switchRows[1].key)]"
-                    @click="toggleSwitch(switchRows[1].key)"
-                  >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[switchRows[1].key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
-                  </button>
-                </div>
-                <div class="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 border-t border-line sm:border-l sm:border-t-0">
-                  <label :for="`settings-field-${switchRows[2].key}`" class="text-[13px] font-medium text-ink">{{ switchRows[2].label }}</label>
-                  <button
-                    type="button"
-                    role="switch"
-                    :id="`settings-field-${switchRows[2].key}`"
-                    :data-testid="`settings-field-${switchRows[2].key}`"
-                    :aria-checked="draft[switchRows[2].key] ? 'true' : 'false'"
-                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :class="[draft[switchRows[2].key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(switchRows[2].key)]"
-                    @click="toggleSwitch(switchRows[2].key)"
-                  >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[switchRows[2].key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[cell.key as SwitchKey] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
                   </button>
                 </div>
               </div>
@@ -1441,7 +1398,8 @@ onBeforeUnmount(() => {
             >{{ t('common.actions.cancel', {}) }}</button>
             <button
               type="button"
-              class="h-[38px] rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-40"
+              class="h-[38px] rounded-[9px] border px-4 text-[13px] transition-colors disabled:pointer-events-none"
+              :class="isDirty && !saving ? 'border-accent bg-accent font-semibold text-accent-ink hover:opacity-90' : 'border-line bg-surface-2 font-medium text-muted'"
               :disabled="!isDirty || saving"
               data-testid="app-settings-apply"
               @click="onSave"
