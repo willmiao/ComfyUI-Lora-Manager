@@ -347,6 +347,19 @@ describe('ModelDetailSheet — example metadata and local files', () => {
       'CLIP SKIP: 2',
       'MODEL: Flux.1 D',
     ])
+    expect(q('detail-example-params').getAttribute('title')).toBe(
+      [
+        'Steps: 28',
+        'Sampler: DPM++ 2M Karras',
+        'CFG: 4.5',
+        'Seed: 1849203',
+        'Size: 896×1152',
+        'CLIP SKIP: 2',
+        'MODEL: Flux.1 D',
+      ].join('\n'),
+    )
+    // Child titles would override the row-level full params tooltip.
+    expect(q('detail-example-params').querySelectorAll('[title]')).toHaveLength(0)
     expect(textOf(q('detail-example-prompt'))).toContain('A golden king on a ruined throne')
     expect(textOf(q('detail-example-negative'))).toContain('blurry, low detail')
     expect(textOf(q('detail-rating'))).toContain('Content rating PG')

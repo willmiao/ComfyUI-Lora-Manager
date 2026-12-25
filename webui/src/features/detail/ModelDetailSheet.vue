@@ -1078,6 +1078,9 @@ const contextParams = computed(() => {
   ]
   return rows.filter((row) => row.value)
 })
+const contextParamsTooltip = computed(() =>
+  contextParams.value.map((row) => `${row.label}: ${row.value}`).join('\n'),
+)
 const activeExampleRatingLabel = computed(() => ratingLabel(activeExample.value?.nsfwLevel ?? 0))
 const contextRatingLabel = computed(() =>
   ratingLabel(activeExample.value?.nsfwLevel ?? detail.value?.previewNsfwLevel ?? 0),
@@ -4014,6 +4017,7 @@ onBeforeUnmount(() => {
                   <div
                     class="lm-chip-row flex min-w-0 flex-1 flex-nowrap items-baseline gap-x-3.5 gap-y-1 overflow-x-auto pb-0.5"
                     data-testid="detail-example-params"
+                    :title="contextParamsTooltip"
                   >
                   <div
                     v-for="param in contextParams"
@@ -4026,7 +4030,6 @@ onBeforeUnmount(() => {
                     {{ ' ' }}
                     <span
                       class="shrink-0 font-mono lm-t-xs font-medium text-ink"
-                      :title="param.value"
                     >{{ param.value }}</span>
                   </div>
                   </div>
