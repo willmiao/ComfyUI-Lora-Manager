@@ -81,42 +81,38 @@ describe('AppSettingsDialog', () => {
     expect(assignLocation).not.toHaveBeenCalled()
   })
 
-  it('provides Settings / Help / Doctor / Updates classic modal links only inside Settings', async () => {
+  it('provides native Help / Doctor / Updates buttons with zero classic links', async () => {
     await mountDialog('next')
     el('settings-nav-about').click()
     await flushPromises()
-    const href = (id: string) => el<HTMLAnchorElement>(id).getAttribute('href') || ''
-    expect(href('settings-open-full')).toContain('ui=legacy')
-    expect(href('settings-open-full')).toContain('open=settings')
-    expect(href('settings-open-help')).toContain('open=help')
-    expect(href('settings-open-doctor')).toContain('open=doctor')
-    expect(href('settings-open-update')).toContain('open=update')
+    expect(document.querySelector('[data-testid="settings-open-full"]')).toBeNull()
+    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
+      const b = el<HTMLButtonElement>(id)
+      expect(b.tagName).toBe('BUTTON')
+      expect(b.getAttribute('href')).toBeNull()
+    }
+    expect(document.querySelectorAll('[data-testid="app-settings-dialog"] a').length).toBe(0)
   })
 
-  it('renders clean radio labels without restated descriptions and Bridge rows active while Apply is disabled', async () => {
+  it('renders clean radio labels without restated descriptions and native About rows while Apply is disabled', async () => {
     setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     await mountDialog('next')
-    // Apply is disabled because draftMode === activeMode, but bridge links stay clickable.
     expect(el<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
     const dialog = el('app-settings-dialog')
     expect(dialog.textContent).not.toContain('Modern single-page library interface')
     expect(dialog.textContent).not.toContain('Original page-based LoRA Manager UI')
-    expect(dialog.textContent).not.toContain('Open advanced settings and maintenance tools in a classic page tab.')
     expect(el('ui-mode-next').textContent).toContain('Studio Console (new UI)')
     expect(el('ui-mode-legacy').textContent).toContain('Classic interface')
 
     el('settings-nav-about').click()
     await flushPromises()
-    for (const id of ['settings-open-full', 'settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
-      const link = el<HTMLAnchorElement>(id)
-      expect(link.tagName).toBe('A')
-      expect(link.getAttribute('target')).toBe('_blank')
-      expect(link.getAttribute('rel')).toContain('noopener')
-      expect(link.getAttribute('aria-disabled')).toBeNull()
-      expect(link.className).toContain('hover:bg-hover')
-      expect(link.className).toContain('text-ink')
-      expect(link.getAttribute('title')).toContain('Opens in a new tab · keeps current interface')
-      expect(link.textContent).not.toContain('Opens in a new tab')
+    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
+      const btn = el<HTMLButtonElement>(id)
+      expect(btn.tagName).toBe('BUTTON')
+      expect(btn.disabled).toBe(false)
+      expect(btn.getAttribute('aria-disabled')).toBeNull()
+      expect(btn.className).toContain('hover:bg-hover')
+      expect(btn.textContent).not.toContain('Opens in a new tab')
     }
   })
 })

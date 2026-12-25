@@ -45,6 +45,7 @@ import type { ThemeMode } from '@/runtime/theme'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
+import { SHOW_CLASSIC_MODULE_NAV } from './moduleNavVisibility'
 
 const route = useRoute()
 const router = useRouter()
@@ -102,6 +103,8 @@ const allNavItems: NavItem[] = [
 
 const navItems = computed(() =>
   allNavItems.filter((item) => {
+    // A1 merge scope: only LoRA module is native; hide classic module links in top bar.
+    if (!item.current && !SHOW_CLASSIC_MODULE_NAV) return false
     if (!item.settingKey) return true
     // Legacy hides a module only when the setting is explicitly disabled.
     return ui.settings[item.settingKey] !== false

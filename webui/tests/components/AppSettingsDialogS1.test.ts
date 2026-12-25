@@ -45,6 +45,8 @@ vi.mock('@/api/maintenance', () => ({
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
+  migrateSidecars: vi.fn(),
+  openSidecarLocation: vi.fn(),
   fetchPriorityTagSuggestions: vi.fn(),
   fetchMetadataArchiveStatus: vi.fn(),
   removeMetadataArchive: vi.fn(),
@@ -266,32 +268,26 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     window.removeEventListener('keydown', bubbleSpy)
   })
 
-  it('keeps About Bridge links clickable with target=_blank even when dirty and Save disabled on clean', async () => {
+  it('keeps About native action buttons active even when dirty and Save disabled on clean', async () => {
     await mountDialog()
     q('settings-nav-about').click()
     await flushPromises()
     expect(exists('app-settings-close-footer')).toBe(true)
+    expect(exists('settings-open-full')).toBe(false)
 
-    for (const [id, openParam] of [
-      ['settings-open-full', 'open=settings'],
-      ['settings-open-help', 'open=help'],
-      ['settings-open-doctor', 'open=doctor'],
-      ['settings-open-update', 'open=update'],
-    ] as const) {
-      const a = q<HTMLAnchorElement>(id)
-      expect(a.tagName).toBe('A')
-      expect(a.getAttribute('href')).toContain('ui=legacy')
-      expect(a.getAttribute('href')).toContain(openParam)
-      expect(a.getAttribute('target')).toBe('_blank')
-      expect(a.getAttribute('rel')).toContain('noopener')
-      expect(a.getAttribute('aria-disabled')).toBeNull()
+    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
+      const b = q<HTMLButtonElement>(id)
+      expect(b.tagName).toBe('BUTTON')
+      expect(b.disabled).toBe(false)
+      expect(b.getAttribute('href')).toBeNull()
     }
+    expect(document.querySelectorAll('[data-testid="app-settings-dialog"] a').length).toBe(0)
 
     await q('settings-open-location').click()
     await flushPromises()
     expect(openSettingsLocation).toHaveBeenCalledTimes(1)
 
-    // Dirty form still keeps bridge links active
+    // Dirty form keeps native action buttons active
     q('settings-nav-library').click()
     await flushPromises()
     const p = q<HTMLInputElement>('settings-field-example_images_path')
@@ -301,7 +297,7 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     q('settings-nav-about').click()
     await flushPromises()
     expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(false)
-    expect(q<HTMLAnchorElement>('settings-open-help').getAttribute('aria-disabled')).toBeNull()
+    expect(q<HTMLButtonElement>('settings-open-help').disabled).toBe(false)
   })
 
   it('renders live local Theme controls in Interface without dirtying server Save draft', async () => {
@@ -443,9 +439,9 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(exists('app-settings-cancel')).toBe(false)
     expect(exists('app-settings-close-footer')).toBe(true)
 
-    // Bridge rows carry tooltip title and single-line titles (no inline new-tab subtitle)
-    const help = q<HTMLAnchorElement>('settings-open-help')
-    expect(help.getAttribute('title')).toContain('Opens in a new tab')
+    // Native action rows are plain buttons (no classic modal links)
+    const help = q<HTMLButtonElement>('settings-open-help')
+    expect(help.tagName).toBe('BUTTON')
     expect(help.textContent).not.toContain('Opens in a new tab')
 
     q('app-settings-close-footer').click()

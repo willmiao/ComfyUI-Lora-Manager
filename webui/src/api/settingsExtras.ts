@@ -65,6 +65,49 @@ export async function fetchMetadataArchiveStatus(client: HttpClient = defaultHtt
   }
 }
 
+export interface PathValidationResult {
+  success?: boolean
+  path?: string
+  exists?: boolean
+  is_directory?: boolean
+  readable?: boolean
+  writable?: boolean
+  error?: string | null
+  error_code?: string | null
+}
+
+export async function validateDirectoryPath(path: string, client: HttpClient = defaultHttp): Promise<PathValidationResult> {
+  return client.post<PathValidationResult>('/api/lm/validate-path', {
+    body: { path, expect: 'directory' },
+  })
+}
+
+export async function openSidecarLocation(client: HttpClient = defaultHttp): Promise<{ success?: boolean; error?: string }> {
+  return client.post<{ success?: boolean; error?: string }>('/api/lm/sidecars/open-location', { body: {} })
+}
+
+export interface SidecarMigrationPayload {
+  direction: 'to_centralized' | 'to_alongside' | 'relocate_root'
+  force: true
+  old_root?: string
+}
+
+export async function migrateSidecars(
+  payload: SidecarMigrationPayload,
+): Promise<{ success?: boolean; moved?: number; skipped?: number; conflicts?: number; errors?: number; error_count?: number; models_processed?: number; error?: string }> {
+  const res = await fetch(runtime.url('/api/lm/sidecars/migrate'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    credentials: 'same-origin',
+  })
+  const data = await res.json().catch(() => null) as { success?: boolean; moved?: number; skipped?: number; conflicts?: number; errors?: number; error_count?: number; models_processed?: number; error?: string } | null
+  if (!res.ok || !data || data.success === false) {
+    throw new Error(data?.error || `Sidecar migration failed (${res.status})`)
+  }
+  return data
+}
+
 export async function removeMetadataArchive(client: HttpClient = defaultHttp): Promise<void> {
   const data = await client.post<{ success?: boolean; error?: string }>('/api/lm/remove-metadata-archive', { body: {} })
   if (!data || data.success === false) throw new Error(data?.error || 'Failed to remove metadata archive')

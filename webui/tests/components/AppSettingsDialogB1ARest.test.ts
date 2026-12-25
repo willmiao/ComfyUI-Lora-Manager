@@ -36,6 +36,8 @@ vi.mock('@/api/maintenance', () => ({
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
+  migrateSidecars: vi.fn(),
+  openSidecarLocation: vi.fn(),
   fetchPriorityTagSuggestions: vi.fn(),
   fetchMetadataArchiveStatus: vi.fn(),
   removeMetadataArchive: vi.fn(),

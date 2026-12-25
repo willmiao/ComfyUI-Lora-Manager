@@ -1,0 +1,448 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
+import ModelRootsDialog from '@/components/settings/ModelRootsDialog.vue'
+import HelpDialog from '@/components/settings/HelpDialog.vue'
+import {
+  fetchBaseModels,
+  fetchLlmModels,
+  fetchLoraRoots,
+  fetchSettings,
+  fetchVersionInfo,
+  openSettingsLocation,
+  saveAppSettings,
+} from '@/api/lora'
+import {
+  exportDoctorBundleZip,
+  fetchDoctorDiagnostics,
+  fetchEnvironmentInfo,
+  repairDoctorCache,
+  resolveDoctorFilenameConflicts,
+} from '@/api/doctor'
+import { checkAppUpdates, fetchAppVersionInfo, performAppUpdate, switchAppChannel } from '@/api/updater'
+import {
+  fetchMetadataArchiveStatus,
+  fetchPriorityTagSuggestions,
+  fetchRootList,
+  migrateSidecars,
+  openSidecarLocation,
+  removeMetadataArchive,
+  startMetadataArchiveDownload,
+  validateDirectoryPath,
+} from '@/api/settingsExtras'
+import { assignLocation } from '@/lib/navigation'
+import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
+import { loadI18n, setI18nMessagesForTests } from '@/i18n'
+import { useUiStore } from '@/stores/ui'
+import enCatalog from '../../../locales/en.json'
+
+vi.mock('@/api/lora', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/lora')>()),
+  saveAppSettings: vi.fn(),
+  fetchSettings: vi.fn(),
+  fetchLlmModels: vi.fn(),
+  fetchLoraRoots: vi.fn(),
+  fetchBaseModels: vi.fn(),
+  fetchVersionInfo: vi.fn(),
+  openSettingsLocation: vi.fn(),
+}))
+vi.mock('@/api/maintenance', () => ({
+  fetchBackupStatus: vi.fn().mockResolvedValue({ success: true, status: { snapshotCount: 0 } }),
+  exportBackupZip: vi.fn(),
+  importBackupZip: vi.fn(),
+  openBackupLocation: vi.fn(),
+}))
+vi.mock('@/api/doctor', () => ({
+  exportDoctorBundleZip: vi.fn(),
+  fetchDoctorDiagnostics: vi.fn(),
+  fetchEnvironmentInfo: vi.fn(),
+  repairDoctorCache: vi.fn(),
+  resolveDoctorFilenameConflicts: vi.fn(),
+}))
+vi.mock('@/api/updater', () => ({
+  checkAppUpdates: vi.fn(),
+  fetchAppVersionInfo: vi.fn(),
+  performAppUpdate: vi.fn(),
+  switchAppChannel: vi.fn(),
+}))
+vi.mock('@/api/settingsExtras', () => ({
+  fetchRootList: vi.fn(),
+  fetchPriorityTagSuggestions: vi.fn(),
+  fetchMetadataArchiveStatus: vi.fn(),
+  removeMetadataArchive: vi.fn(),
+  startMetadataArchiveDownload: vi.fn(),
+  migrateSidecars: vi.fn(),
+  openSidecarLocation: vi.fn(),
+  validateDirectoryPath: vi.fn(),
+}))
+vi.mock('@/lib/navigation', () => ({ assignLocation: vi.fn() }))
+vi.mock('@/lib/comfySettingsNavigation', () => ({ openComfyUISettingsNative: vi.fn() }))
+vi.mock('@/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/i18n')>()),
+  loadI18n: vi.fn(),
+}))
+
+let wrapper: VueWrapper | null = null
+
+function q<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.body.querySelector<T>(`[data-testid="${id}"]`)
+  if (!el) throw new Error('Missing testid ' + id)
+  return el
+}
+function exists(id: string): boolean {
+  return Boolean(document.body.querySelector(`[data-testid="${id}"]`))
+}
+async function inputText(id: string, value: string) {
+  const el = q<HTMLInputElement | HTMLTextAreaElement>(id)
+  el.value = value
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+  await flushPromises()
+}
+async function selectVal(id: string, value: string) {
+  const el = q<HTMLSelectElement>(id)
+  el.value = value
+  el.dispatchEvent(new Event('change', { bubbles: true }))
+  await flushPromises()
+}
+
+async function mountSettings(initial: Record<string, unknown> = {}) {
+  if (wrapper) wrapper.unmount()
+  document.body.innerHTML = ''
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const ui = useUiStore(pinia)
+  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: true, update_channel: 'release', ...initial })
+  wrapper = mount(AppSettingsDialog, { props: { open: true }, attachTo: document.body, global: { plugins: [pinia] } })
+  await flushPromises()
+  return { wrapper: wrapper, ui }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+  vi.mocked(saveAppSettings).mockReset().mockResolvedValue({ success: true })
+  vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
+  vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: [] })
+  vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: [] })
+  vi.mocked(fetchBaseModels).mockReset().mockResolvedValue([{ name: 'Flux.1 D' }])
+  vi.mocked(fetchVersionInfo).mockReset().mockResolvedValue({ success: true, version: '1.3.4' })
+  vi.mocked(openSettingsLocation).mockReset().mockResolvedValue({ success: true })
+  vi.mocked(openComfyUISettingsNative).mockReset().mockResolvedValue('existing')
+  vi.mocked(loadI18n).mockReset().mockResolvedValue(undefined)
+  vi.mocked(assignLocation).mockReset()
+
+  vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/r/${kind}`])
+  vi.mocked(fetchPriorityTagSuggestions).mockReset().mockResolvedValue([])
+  vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
+  vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
+  vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
+  vi.mocked(migrateSidecars).mockReset().mockResolvedValue({ success: true, models_processed: 5, moved: 4, skipped: 1, errors: 0 })
+  vi.mocked(openSidecarLocation).mockReset().mockResolvedValue({ success: true })
+  vi.mocked(validateDirectoryPath).mockReset().mockResolvedValue({ success: true, exists: true, is_directory: true })
+
+  vi.mocked(fetchDoctorDiagnostics).mockReset().mockResolvedValue({
+    success: true,
+    app_version: '1.3.4',
+    summary: { status: 'warning', issue_count: 1, warning_count: 1, error_count: 0 },
+    diagnostics: [
+      { id: 'cache_health', title: 'Cache health', status: 'warning', summary: 'Stale entries found', details: ['Detail line 1'], actions: [] },
+      { id: 'api_key', title: 'CivitAI API', status: 'ok', summary: 'API key configured', details: [] },
+    ],
+  })
+  vi.mocked(fetchEnvironmentInfo).mockReset().mockResolvedValue({ app_version: '1.3.4', python_version: '3.11.9', platform: 'Linux', standalone: true })
+  vi.mocked(repairDoctorCache).mockReset().mockResolvedValue({ success: true, repaired: [{ model_type: 'lora' }] })
+  vi.mocked(resolveDoctorFilenameConflicts).mockReset().mockResolvedValue({ success: true, count: 2, renamed: [] })
+  vi.mocked(exportDoctorBundleZip).mockReset().mockResolvedValue('doctor.zip')
+
+  vi.mocked(checkAppUpdates).mockReset().mockImplementation(async (nightly: boolean) => ({
+    success: true,
+    current_version: '1.3.4',
+    latest_version: '1.4.0',
+    update_available: true,
+    nightly,
+    changelog: '## v1.4.0\n- New feature',
+  }))
+  vi.mocked(fetchAppVersionInfo).mockReset().mockResolvedValue({ success: true, version: '1.3.4' })
+  vi.mocked(performAppUpdate).mockReset().mockResolvedValue({ success: true, message: 'Successfully updated to 1.4.0', new_version: '1.4.0' })
+  vi.mocked(switchAppChannel).mockReset().mockResolvedValue({ success: true, new_version: '1.4.0' })
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  document.body.innerHTML = ''
+})
+
+describe('Batch 3 native panels and zero-bridge Settings', () => {
+  it('About Help button opens native Help dialog with verified shortcuts and public doc links only', async () => {
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    expect(exists('settings-open-full')).toBe(false)
+    q('settings-open-help').click()
+    await flushPromises()
+
+    expect(exists('help-dialog')).toBe(true)
+    expect(exists('help-shortcut-shortcutSearch')).toBe(true)
+    expect(exists('help-shortcut-shortcutBulk')).toBe(true)
+    expect(exists('help-shortcut-shortcutRefresh')).toBe(true)
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-testid^="help-link-"]'))
+    expect(links.length).toBe(4)
+    for (const a of links) {
+      expect(a.href.startsWith('https://github.com/willmiao/ComfyUI-Lora-Manager')).toBe(true)
+      expect(a.href).not.toContain('ui=legacy')
+      expect(a.getAttribute('rel')).toContain('noopener')
+    }
+    q('help-close').click()
+    await flushPromises()
+    expect(exists('help-dialog')).toBe(false)
+  })
+
+  it('HelpDialog closes on Escape bubbling from focused inner button without touching Settings', async () => {
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-help').click()
+    await flushPromises()
+    q('help-close').focus()
+    q('help-close').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(exists('help-dialog')).toBe(false)
+    expect(exists('app-settings-dialog')).toBe(true) // parent Settings stayed open
+  })
+
+  it('Doctor dialog renders live diagnostics and Cancel on cache/conflict confirm makes zero POST calls', async () => {
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-doctor').click()
+    await flushPromises()
+
+    expect(exists('doctor-dialog')).toBe(true)
+    expect(exists('doctor-item-cache_health')).toBe(true)
+    expect(q('doctor-item-cache_health').textContent).toContain('Stale entries found')
+    expect(q('doctor-environment').textContent).toContain('3.11.9')
+
+    // Cancel rebuild cache -> zero repair calls
+    q('doctor-rebuild-cache').click()
+    await flushPromises()
+    expect(exists('doctor-confirm-cache')).toBe(true)
+    // Cancel DOM order before Confirm
+    const cancel = q('doctor-confirm-cancel')
+    const confirm = q('doctor-confirm-accept')
+    expect(cancel.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cancel.click()
+    await flushPromises()
+    expect(repairDoctorCache).not.toHaveBeenCalled()
+
+    // Confirm cache rebuild -> calls once and refreshes diagnostics
+    const beforeDiagCalls = vi.mocked(fetchDoctorDiagnostics).mock.calls.length
+    q('doctor-rebuild-cache').click()
+    await flushPromises()
+    q('doctor-confirm-accept').click()
+    await flushPromises()
+    expect(repairDoctorCache).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(fetchDoctorDiagnostics).mock.calls.length).toBeGreaterThan(beforeDiagCalls)
+    expect(q('doctor-status').textContent).toContain('Cache rebuild completed')
+
+    // Cancel filename conflicts -> zero calls
+    q('doctor-fix-conflicts').click()
+    await flushPromises()
+    q('doctor-confirm-cancel').click()
+    await flushPromises()
+    expect(resolveDoctorFilenameConflicts).not.toHaveBeenCalled()
+
+    // Confirm filename conflicts -> calls once and shows count
+    q('doctor-fix-conflicts').click()
+    await flushPromises()
+    q('doctor-confirm-accept').click()
+    await flushPromises()
+    expect(resolveDoctorFilenameConflicts).toHaveBeenCalledTimes(1)
+    expect(q('doctor-status').textContent).toContain('2 files renamed')
+
+    // Export bundle works
+    q('doctor-export-bundle').click()
+    await flushPromises()
+    expect(exportDoctorBundleZip).toHaveBeenCalledTimes(1)
+  })
+
+  it('AppUpdate dialog runs read-only check on open, only calls switchAppChannel/performAppUpdate after explicit confirm', async () => {
+    const { ui } = await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+
+    expect(exists('app-update-dialog')).toBe(true)
+    expect(vi.mocked(checkAppUpdates).mock.calls[0][0]).toBe(false)
+    expect(q('app-update-current-version').textContent).toBe('1.3.4')
+    expect(q('app-update-latest-version').textContent).toBe('1.4.0')
+    expect(exists('app-update-available-badge')).toBe(true)
+
+    // Switch radio to nightly -> only read-only check runs, NO switchAppChannel POST
+    q('app-update-channel-nightly').click()
+    await flushPromises()
+    expect(vi.mocked(checkAppUpdates).mock.calls.at(-1)?.[0]).toBe(true)
+    expect(switchAppChannel).not.toHaveBeenCalled()
+    expect(exists('app-update-channel-notice')).toBe(true)
+
+    // Cancel channel switch confirm -> still zero POST
+    q('app-update-switch-channel').click()
+    await flushPromises()
+    q('app-update-confirm-cancel').click()
+    await flushPromises()
+    expect(switchAppChannel).not.toHaveBeenCalled()
+
+    // Confirm channel switch -> POST once and local channel updated
+    q('app-update-switch-channel').click()
+    await flushPromises()
+    q('app-update-channel-confirm-accept').click()
+    await flushPromises()
+    expect(switchAppChannel).toHaveBeenCalledTimes(1)
+    expect(switchAppChannel).toHaveBeenCalledWith('nightly')
+    expect(ui.settings.update_channel).toBe('nightly')
+    expect(exists('app-update-reload')).toBe(true)
+
+    // Perform update Cancel then Confirm
+    ui.setSettings({ ...ui.settings, update_channel: 'release' })
+    q('app-update-close').click() // close after success so reload state resets on reopen
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+
+    q('app-update-now').click()
+    await flushPromises()
+    q('app-update-confirm-cancel').click()
+    await flushPromises()
+    expect(performAppUpdate).not.toHaveBeenCalled()
+
+    q('app-update-now').click()
+    await flushPromises()
+    q('app-update-confirm-accept').click()
+    await flushPromises()
+    expect(performAppUpdate).toHaveBeenCalledTimes(1)
+    expect(performAppUpdate).toHaveBeenCalledWith(false)
+    expect(q('app-update-status').textContent).toContain('Successfully updated to 1.4.0')
+  })
+
+  it('ModelRootsDialog in standalone saves folder_paths with validated paths and restart notice', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const ui = useUiStore(pinia)
+    ui.setSettings({ folder_paths: { loras: ['/models/loraA'], checkpoints: [], unet: [], embeddings: [] } })
+    wrapper = mount(ModelRootsDialog, { props: { open: true, standalone: true }, attachTo: document.body, global: { plugins: [pinia] } })
+    await flushPromises()
+
+    expect(q('root-manager-item-0').textContent).toBe('/models/loraA')
+    q('root-manager-remove-0').click()
+    await flushPromises()
+    await inputText('root-manager-add-input', '/tmp/new-loras')
+    q('root-manager-validate-add').click()
+    await flushPromises()
+    expect(vi.mocked(validateDirectoryPath).mock.calls[0][0]).toBe('/tmp/new-loras')
+    expect(q('root-manager-item-0').textContent).toBe('/tmp/new-loras')
+
+    q('root-manager-save').click()
+    await flushPromises()
+    expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({
+      folder_paths: { loras: ['/tmp/new-loras'], checkpoints: [], unet: [], embeddings: [] },
+    })
+    expect(exists('root-manager-restart-notice')).toBe(true)
+  })
+
+  it('ModelRootsDialog in plugin mode saves extra_folder_paths (never conflating host folder_paths)', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const ui = useUiStore(pinia)
+    ui.setSettings({ folder_paths: { loras: ['/host/loras'] } as never, extra_folder_paths: { loras: ['/lm/extra'] } })
+    wrapper = mount(ModelRootsDialog, { props: { open: true, standalone: false }, attachTo: document.body, global: { plugins: [pinia] } })
+    await flushPromises()
+
+    expect(q('root-manager-item-0').textContent).toBe('/lm/extra')
+    q('root-manager-remove-0').click()
+    await flushPromises()
+    q('root-manager-save').click()
+    await flushPromises()
+    const payload = vi.mocked(saveAppSettings).mock.calls[0][0]
+    expect('extra_folder_paths' in payload).toBe(true)
+    expect('folder_paths' in payload).toBe(false)
+  })
+
+  it('ModelRootsDialog rejects non-directory validation response and blocks checkpoint/unet overlap', async () => {
+    vi.mocked(validateDirectoryPath).mockResolvedValueOnce({ success: false, exists: false, is_directory: false, error: 'Path does not exist' })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const ui = useUiStore(pinia)
+    ui.setSettings({ folder_paths: { loras: [], checkpoints: ['/shared/root'], unet: [], embeddings: [] } })
+    wrapper = mount(ModelRootsDialog, { props: { open: true, standalone: true }, attachTo: document.body, global: { plugins: [pinia] } })
+    await flushPromises()
+
+    await inputText('root-manager-add-input', '/missing/folder')
+    q('root-manager-validate-add').click()
+    await flushPromises()
+    expect(exists('root-manager-error')).toBe(true)
+    expect(saveAppSettings).not.toHaveBeenCalled()
+
+    // Switch to unet tab and check overlap error appears when same root is present in draft
+    q('root-manager-tab-checkpoints').click()
+    await flushPromises()
+    // Trigger overlap via input on unet by adding validated root — simulate programmatic draft via DOM not possible without valid validation, so mock success and switch tab
+    vi.mocked(validateDirectoryPath).mockResolvedValue({ success: true, exists: true, is_directory: true })
+    q('root-manager-tab-unet').click()
+    await flushPromises()
+    await inputText('root-manager-add-input', '/shared/root')
+    q('root-manager-validate-add').click()
+    await flushPromises()
+    expect(exists('root-manager-overlap-error')).toBe(true)
+    expect(q<HTMLButtonElement>('root-manager-save').disabled).toBe(true)
+  })
+
+  it('Library Sidecar card natively saves mode and path and migration dialog Cancel/Confirm behave safely', async () => {
+    await mountSettings({ sidecar_storage_mode: 'alongside', sidecar_storage_path: '' })
+    q('settings-nav-library').click()
+    await flushPromises()
+
+    await selectVal('settings-field-sidecar_storage_mode', 'centralized')
+    expect(exists('settings-field-sidecar_storage_path')).toBe(true)
+    await inputText('settings-field-sidecar_storage_path', '/tmp/lm-centralized-sidecars')
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({
+      sidecar_storage_mode: 'centralized',
+      sidecar_storage_path: '/tmp/lm-centralized-sidecars',
+    })
+
+    // Reopen and test sidecar migration confirm Cancel (zero migrate POSTs)
+    await mountSettings({ sidecar_storage_mode: 'alongside' })
+    q('settings-nav-library').click()
+    await flushPromises()
+    q('settings-sidecar-migrate-btn').click()
+    await flushPromises()
+    expect(exists('sidecar-migrate-dialog')).toBe(true)
+    expect(q<HTMLSelectElement>('sidecar-migrate-direction').value).toBe('to_centralized')
+    q('sidecar-migrate-cancel').click()
+    await flushPromises()
+    expect(migrateSidecars).not.toHaveBeenCalled()
+    expect(exists('sidecar-migrate-dialog')).toBe(false)
+
+    // Reopen and Confirm -> migrateSidecars called once with force:true
+    q('settings-sidecar-migrate-btn').click()
+    await flushPromises()
+    q('sidecar-migrate-confirm').click()
+    await flushPromises()
+    expect(migrateSidecars).toHaveBeenCalledTimes(1)
+    expect(migrateSidecars).toHaveBeenCalledWith({ direction: 'to_centralized', force: true })
+    expect(q('sidecar-migrate-result').textContent).toContain('moved 4')
+    q('sidecar-migrate-cancel').click()
+    await flushPromises()
+  })
+
+  it('HelpDialog standalone Escape emits close once', async () => {
+    wrapper = mount(HelpDialog, { props: { open: true }, attachTo: document.body })
+    await flushPromises()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
