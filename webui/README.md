@@ -49,9 +49,12 @@ Implemented and verified against the live API and a sandbox library:
   inline edit preserving internal commas, weight suggestions, drag reorder,
   Save/Cancel) → Notes inline editor (measured ~4-line Show more, explicit
   Save/Cancel) → formatted `About this version` (omitted when empty) → collapsed
-  model-level Model Description disclosure → borderless low-opacity hash/ID
-  footnote (SHA256 truncated, AutoV3/IDs omitted when missing or `"0"`, each copied
-  individually; on-demand `Calculate` for lazy-hash files). Field edits save only
+  model-level Model Description disclosure → pinned bottom hash/ID footer bar
+  (`mt-auto`, hairline top border: left hash group with low-contrast truncated
+  SHA256 `8…6` and full AutoV3 plus always-visible subtle copy icons, right ID
+  group with `Model ID` / `Version ID`; groups wrap only as whole units and stay
+  left-aligned, omitted when missing or `"0"`; on-demand `Calculate` for lazy-hash
+  files). Field edits save only
   their own metadata patch, file rename uses the dedicated `/rename` endpoint and
   emits `path-changed`, and Esc cancels only the active inline editor. Full Edit
   Metadata modal remains available via the explicit `ui.pendingEditPath` bridge.

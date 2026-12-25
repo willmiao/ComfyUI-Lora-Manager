@@ -293,8 +293,11 @@ therefore keeps Preview as its own slot and records provenance explicitly:
   sampler, CFG, seed, size, clip skip and model; prompt and negative prompt with
   copy buttons; content-rating control; `Set as preview` (or disabled `Current
   preview` with check icon when this example is already the source); overflow
-  menu; and a source link. Preview state shows `THE LOOK` or a `Local preview`
-  header inside the same fixed slot.
+  menu; and an `Open original` link (`exampleOriginalHref`: remote media URL
+  for CivitAI examples, served local/media URL otherwise — same target as the
+  overflow menu's Open original; non-CivitAI platform examples with an external
+  source URL still link there as `Open on <platform>`). Preview state shows
+  `THE LOOK` or a `Local preview` header inside the same fixed slot.
 - **Examples tab**: always present (count includes 0), so imports have a home.
   Toolbar filters `All / CivitAI / Custom` with counts and `Import examples`;
   grid tiles show the 450px derivative (or local path) or a video thumbnail,

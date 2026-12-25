@@ -357,9 +357,44 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(clipboard.copyText).toHaveBeenLastCalledWith('blurry, low detail')
 
     const source = q<HTMLAnchorElement>('detail-example-source')
-    expect(source.getAttribute('href')).toBe('https://civitai.com/models/667004?modelVersionId=746484')
+    expect(source.getAttribute('href')).toBe(META_IMAGE.url)
     expect(source.getAttribute('target')).toBe('_blank')
-    expect(textOf(source)).toContain('Open on CivitAI')
+    expect(source.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(textOf(source)).toBe('Open original')
+  })
+
+  it('opens the exact same original media from Showcase and the Examples menu Open original', async () => {
+    const secondImage: CivitaiImage = {
+      ...META_IMAGE,
+      url: 'https://image.civitai.com/x/11/original=true/11.jpeg',
+      hash: 'meta2',
+    }
+    api.fetchExampleImageFiles.mockResolvedValue([
+      { name: 'image_1.jpeg', path: `${LOCAL_BASE}/image_1.jpeg`, extension: '.jpeg', is_video: false },
+    ])
+    await mountReady(
+      buildMetadata({
+        images: [META_IMAGE, secondImage],
+        preview_source: { type: 'civitai', index: 0, url: META_IMAGE.url },
+      }),
+      { settings: LOCAL_SETTINGS },
+    )
+
+    await click(qAExampleThumb('civitai:1'))
+    const link = q<HTMLAnchorElement>('detail-example-source')
+    expect(link.getAttribute('href')).toBe(secondImage.url)
+    expect(textOf(link)).toBe('Open original')
+
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    try {
+      await click(q('detail-gallery-open'))
+      await click(moreButton('civitai:1'))
+      await click(q('example-menu-open-original'))
+      expect(openSpy).toHaveBeenCalledTimes(1)
+      expect(openSpy).toHaveBeenCalledWith(link.getAttribute('href'), '_blank', 'noopener,noreferrer')
+    } finally {
+      openSpy.mockRestore()
+    }
   })
 
   it('shows source generation metadata for Preview without the redundant View example button', async () => {

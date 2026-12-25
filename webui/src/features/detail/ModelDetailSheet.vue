@@ -1038,7 +1038,7 @@ const lightboxItems = computed(() =>
           : t('webui.detail.sourceCivitai', {})
       }`,
       caption: example.meta?.prompt || exampleAltFor(example),
-      originalHref: mediaUrl || undefined,
+      originalHref: exampleOriginalHref(example) || undefined,
     }
   }),
 )
@@ -1092,10 +1092,7 @@ const contextLink = computed<{ href: string; label: string } | null>(() => {
         return { href: externalUrl, label: `Open on ${examplePlatformLabel(example)}` }
       }
     }
-    if (example.source === 'civitai' && detail.value?.civitaiUrl) {
-      return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}) }
-    }
-    const href = runtime.mediaUrl(example.url)
+    const href = exampleOriginalHref(example)
     return href ? { href, label: t('webui.detail.openOriginal', {}) } : null
   }
   const previewUrl = previewSrc.value
@@ -1419,11 +1416,16 @@ function closeExampleMenu(): void {
   exampleMenu.ratingOnly = false
 }
 
-function openOriginalForExample(example: ModelDetailExample): void {
-  const href =
+function exampleOriginalHref(example: ModelDetailExample): string {
+  return (
     example.source === 'civitai' && example.remoteUrl
       ? example.remoteUrl
       : runtime.mediaUrl(example.url)
+  )
+}
+
+function openOriginalForExample(example: ModelDetailExample): void {
+  const href = exampleOriginalHref(example)
   if (!href || typeof window === 'undefined') return
   window.open(href, '_blank', 'noopener,noreferrer')
 }
@@ -2018,7 +2020,7 @@ const isLazyHashPending = computed(() => {
 const effectiveSha = computed(() => hashOverrideSha.value || detail.value?.sha256 || '')
 const effectiveShaShort = computed(() => {
   const sha = effectiveSha.value
-  if (sha) return sha.length > 20 ? `${sha.slice(0, 10)}…${sha.slice(-6)}` : sha
+  if (sha) return sha.length > 16 ? `${sha.slice(0, 8)}…${sha.slice(-6)}` : sha
   return '—'
 })
 const validModelId = computed(() => validIdValue(detail.value?.modelId))
@@ -5123,52 +5125,83 @@ onBeforeUnmount(() => {
                   <button type="button" class="font-medium text-accent hover:underline" data-testid="detail-model-description-add" @click="startInlineEdit('modelDescription', $event.currentTarget)">{{ t('common.actions.add') }}</button>
                 </div>
 
-                <!-- Low-priority hash/ID footnote: borderless, low contrast, copyable, omits missing values. -->
-                <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {})" data-testid="detail-hash-footer">
-                  <div class="lm-hash-left">
-                    <span class="lm-hash-entry">
-                      <span class="lm-hash-kind">SHA256</span>
-                      <template v-if="effectiveSha">
-                        <span class="lm-hash-value" :title="effectiveSha" data-testid="detail-meta-sha">{{ effectiveShaShort }}</span>
-                        <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'sha' }" :aria-label="t('webui.detail.copyHash', {})" :title="t('webui.detail.copyHash', {})" data-testid="detail-copy-hash" @click="copyInlineValue('sha', effectiveSha, t('webui.detail.hashCopied', {}))">
-                          <Check v-if="copiedKey === 'sha'" :size="11" :stroke-width="2.2" aria-hidden="true" />
-                          <Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
+                <!-- Quiet pinned Overview footer: hash fingerprints on the left, CivitAI IDs on the right, group-level wrap only. -->
+                <div class="mt-auto pt-4">
+                  <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {})" data-testid="detail-hash-footer">
+                    <div class="lm-hash-group">
+                      <span class="lm-hash-entry">
+                        <button
+                          v-if="effectiveSha"
+                          type="button"
+                          class="lm-hash-chip"
+                          :class="{ 'is-copied': copiedKey === 'sha' }"
+                          :aria-label="t('webui.detail.copyHash', {})"
+                          :title="effectiveSha"
+                          data-testid="detail-copy-hash"
+                          @click="copyInlineValue('sha', effectiveSha, t('webui.detail.hashCopied', {}))"
+                        >
+                          <span class="lm-hash-kind">SHA256</span>
+                          <span class="lm-hash-value" :title="effectiveSha" data-testid="detail-meta-sha">{{ effectiveShaShort }}</span>
+                          <Check v-if="copiedKey === 'sha'" :size="12" :stroke-width="2" aria-hidden="true" />
+                          <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
                         </button>
-                      </template>
-                      <template v-else-if="isLazyHashPending">
-                        <span class="lm-hash-pending" data-testid="detail-hash-status">{{ hashBusy || detail.hashStatus === 'calculating' ? t('modals.model.metadata.hashCalculating', {}) : detail.hashStatus === 'failed' ? t('modals.model.metadata.hashFailed', {}) : t('modals.model.metadata.hashPending', {}) }}</span>
-                        <button type="button" class="lm-hash-calc" :disabled="hashBusy" data-testid="detail-calc-hash" @click="onCalculateHash">{{ detail.hashStatus === 'failed' && !hashBusy ? t('common.actions.retry', {}) : t('webui.detail.calculateHash', {}) }}</button>
-                      </template>
-                      <span v-else class="lm-hash-pending" data-testid="detail-meta-sha">—</span>
-                    </span>
-                    <span v-if="detail.autov3" class="lm-hash-entry">
-                      <span class="lm-hash-sep" aria-hidden="true">·</span>
-                      <span class="lm-hash-kind">AutoV3</span>
-                      <span class="lm-hash-value" :title="detail.autov3" data-testid="detail-meta-autov3">{{ detail.autov3 }}</span>
-                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'auto' }" :aria-label="t('webui.detail.copyAutoV3', {})" :title="t('webui.detail.copyAutoV3', {})" data-testid="detail-copy-autov3" @click="copyInlineValue('auto', detail.autov3)">
-                        <Check v-if="copiedKey === 'auto'" :size="11" :stroke-width="2.2" aria-hidden="true" /><Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
+                        <template v-else-if="isLazyHashPending">
+                          <span class="lm-hash-pending" data-testid="detail-hash-status">{{ hashBusy || detail.hashStatus === 'calculating' ? t('modals.model.metadata.hashCalculating', {}) : detail.hashStatus === 'failed' ? t('modals.model.metadata.hashFailed', {}) : t('modals.model.metadata.hashPending', {}) }}</span>
+                          <button type="button" class="lm-hash-calc" :disabled="hashBusy" data-testid="detail-calc-hash" @click="onCalculateHash">{{ detail.hashStatus === 'failed' && !hashBusy ? t('common.actions.retry', {}) : t('webui.detail.calculateHash', {}) }}</button>
+                        </template>
+                        <span v-else class="lm-hash-pending" data-testid="detail-meta-sha">—</span>
+                      </span>
+                      <button
+                        v-if="detail.autov3"
+                        type="button"
+                        class="lm-hash-chip"
+                        :class="{ 'is-copied': copiedKey === 'auto' }"
+                        :aria-label="t('webui.detail.copyAutoV3', {})"
+                        :title="detail.autov3"
+                        data-testid="detail-copy-autov3"
+                        @click="copyInlineValue('auto', detail.autov3)"
+                      >
+                        <span class="lm-hash-kind">AutoV3</span>
+                        <span class="lm-hash-value" :title="detail.autov3" data-testid="detail-meta-autov3">{{ detail.autov3 }}</span>
+                        <Check v-if="copiedKey === 'auto'" :size="12" :stroke-width="2" aria-hidden="true" />
+                        <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
                       </button>
-                    </span>
-                  </div>
+                    </div>
 
-                  <div v-if="validModelId || validVersionId" class="lm-hash-ids">
-                    <span v-if="validModelId" class="lm-hash-entry" data-testid="detail-id-footer">
-                      <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiModelId', {}) }}</span>
-                      <span class="lm-hash-value" :title="String(detail.modelId)" data-testid="detail-meta-model-id">{{ detail.modelId }}</span>
-                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'mid' }" :aria-label="t('webui.detail.copyModelId', {})" :title="t('webui.detail.copyModelId', {})" data-testid="detail-copy-model-id" @click="copyInlineValue('mid', String(detail.modelId))">
-                        <Check v-if="copiedKey === 'mid'" :size="11" :stroke-width="2.2" aria-hidden="true" /><Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
+                    <div v-if="validModelId || validVersionId" class="lm-hash-group" data-testid="detail-id-footer">
+                      <button
+                        v-if="validModelId"
+                        type="button"
+                        class="lm-hash-chip"
+                        :class="{ 'is-copied': copiedKey === 'mid' }"
+                        :aria-label="t('webui.detail.copyModelId', {})"
+                        :title="String(detail.modelId)"
+                        data-testid="detail-copy-model-id"
+                        @click="copyInlineValue('mid', String(detail.modelId))"
+                      >
+                        <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiModelId', {}) }}</span>
+                        <span class="lm-hash-value" data-testid="detail-meta-model-id">{{ detail.modelId }}</span>
+                        <Check v-if="copiedKey === 'mid'" :size="12" :stroke-width="2" aria-hidden="true" />
+                        <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
                       </button>
-                    </span>
-                    <span v-if="validVersionId" class="lm-hash-entry">
-                      <span v-if="validModelId" class="lm-hash-sep" aria-hidden="true">·</span>
-                      <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiVersionId', {}) }}</span>
-                      <span class="lm-hash-value" :title="String(detail.versionId)" data-testid="detail-meta-version-id">{{ detail.versionId }}</span>
-                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'vid' }" :aria-label="t('webui.detail.copyVersionId', {})" :title="t('webui.detail.copyVersionId', {})" data-testid="detail-copy-version-id" @click="copyInlineValue('vid', String(detail.versionId))">
-                        <Check v-if="copiedKey === 'vid'" :size="11" :stroke-width="2.2" aria-hidden="true" /><Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
+                      <button
+                        v-if="validVersionId"
+                        type="button"
+                        class="lm-hash-chip"
+                        :class="{ 'is-copied': copiedKey === 'vid' }"
+                        :aria-label="t('webui.detail.copyVersionId', {})"
+                        :title="String(detail.versionId)"
+                        data-testid="detail-copy-version-id"
+                        @click="copyInlineValue('vid', String(detail.versionId))"
+                      >
+                        <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiVersionId', {}) }}</span>
+                        <span class="lm-hash-value" data-testid="detail-meta-version-id">{{ detail.versionId }}</span>
+                        <Check v-if="copiedKey === 'vid'" :size="12" :stroke-width="2" aria-hidden="true" />
+                        <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
                       </button>
-                    </span>
+                    </div>
                   </div>
-                  <p v-if="hashError" role="alert" class="w-full text-[11px] text-danger" data-testid="detail-hash-error">{{ hashError }}</p>
+                  <p v-if="hashError" role="alert" class="mt-1 text-[11px] text-danger" data-testid="detail-hash-error">{{ hashError }}</p>
                 </div>
               </div>
 
@@ -6187,88 +6220,68 @@ video.lm-detail-media {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  justify-content: flex-start;
+  column-gap: 24px;
+  row-gap: 2px;
   min-width: 0;
-  margin-top: 9px;
   border-top: 1px solid color-mix(in srgb, var(--lm-line) 65%, transparent);
-  padding-top: 8px;
+  padding-top: 9px;
 }
-.lm-hash-left,
-.lm-hash-ids {
+.lm-hash-group {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.lm-hash-ids {
-  margin-left: auto;
-}
-.lm-hash-entry {
-  display: inline-flex;
-  min-width: 0;
+  flex: none;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
+.lm-hash-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
 .lm-hash-kind {
   font-size: var(--lm-fs-xs);
-  color: color-mix(in srgb, var(--lm-ink) 55%, transparent);
+  color: inherit;
 }
 .lm-hash-value {
-  display: inline-block;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
   font-family: var(--font-mono);
-  font-size: var(--lm-fs-xs);
-  color: color-mix(in srgb, var(--lm-ink) 72%, transparent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--lm-ink) 68%, transparent);
 }
 .lm-hash-pending {
   font-family: var(--font-mono);
   font-size: 11px;
   color: color-mix(in srgb, var(--lm-ink) 46%, transparent);
 }
-.lm-hash-sep {
-  opacity: 0.25;
-}
-.lm-hash-copy {
+.lm-hash-chip {
   display: inline-flex;
-  width: 20px;
-  height: 22px;
-  flex: none;
+  height: 26px;
   align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--lm-muted);
-  opacity: 0;
-  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+  gap: 3px;
+  border-radius: 5px;
+  padding: 0 4px;
+  color: color-mix(in srgb, var(--lm-ink) 52%, transparent);
+  transition: background-color 140ms ease, color 140ms ease;
 }
-.lm-hash-entry:hover .lm-hash-copy,
-.lm-hash-entry:focus-within .lm-hash-copy,
-.lm-hash-copy:focus-visible {
-  opacity: 1;
-}
-.lm-hash-copy:hover,
-.lm-hash-copy:focus-visible {
+.lm-hash-chip:hover,
+.lm-hash-chip:focus-visible {
   background: var(--lm-hover);
   color: var(--lm-ink);
-  opacity: 1;
 }
-.lm-hash-copy:focus-visible {
+.lm-hash-chip:hover .lm-hash-value,
+.lm-hash-chip:focus-visible .lm-hash-value,
+.lm-hash-chip.is-copied .lm-hash-value {
+  color: inherit;
+}
+.lm-hash-chip:focus-visible {
   outline: 1px solid var(--lm-accent);
   outline-offset: 1px;
 }
-.lm-hash-copy.is-copied {
+.lm-hash-chip.is-copied {
   color: var(--lm-success);
-  opacity: 1;
-}
-@media (hover: none) {
-  .lm-hash-copy {
-    opacity: 0.8;
-  }
 }
 .lm-hash-calc {
   display: inline-flex;
@@ -6292,8 +6305,7 @@ video.lm-detail-media {
     width: 36px;
     height: 36px;
   }
-  .lm-hash-copy {
-    width: 32px;
+  .lm-hash-chip {
     height: 32px;
   }
 }

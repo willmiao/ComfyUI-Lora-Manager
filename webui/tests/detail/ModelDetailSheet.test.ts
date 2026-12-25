@@ -302,11 +302,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(q('detail-meta-location').getAttribute('title')).toBe('/models/loras/Flux.1 D/style/')
     expect(textOf(q('detail-meta-base'))).toBe('Flux.1 D')
 
-    expect(textOf(q('detail-meta-sha'))).toBe('c660c4c553…8024f9')
+    expect(textOf(q('detail-meta-sha'))).toBe('c660c4c5…8024f9')
     expect(q('detail-meta-sha').getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
     expect(textOf(q('detail-meta-version-id'))).toBe('746484')
     expect(textOf(q('detail-meta-model-id'))).toBe('667004')
     expect(q('detail-id-footer').contains(q('detail-meta-model-id'))).toBe(true)
+    expect(q('detail-hash-footer').querySelectorAll('.lm-hash-group')).toHaveLength(2)
     // Sentence-case sans labels and translated Model ID / Version ID labels.
     expect(Array.from(q('detail-file-info').querySelectorAll('.lm-context-label')).map((el) => el.textContent?.trim())).toEqual([
       'File name',
@@ -680,7 +681,7 @@ describe('ModelDetailSheet — actions and emits', () => {
     expect(qExists('detail-calc-hash')).toBe(true)
     await click(q('detail-calc-hash'))
     expect(api.calculateModelHash).toHaveBeenCalledWith(DETAIL_PATH, 'loras')
-    expect(textOf(q('detail-meta-sha'))).toBe('c660c4c553…8024f9')
+    expect(q('detail-copy-hash').getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
     expect(qExists('detail-calc-hash')).toBe(false)
     expect(wrapper.emitted('close')).toBeUndefined()
   })
