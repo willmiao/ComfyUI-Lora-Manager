@@ -491,6 +491,31 @@ export async function saveAppSettings(
   return data
 }
 
+
+export interface OpenSettingsLocationResult {
+  success?: boolean
+  message?: string
+  path?: string
+  mode?: string
+  error?: string
+}
+
+export async function fetchLlmModels(
+  provider: string,
+  apiBase?: string,
+  client: HttpClient = defaultHttp,
+): Promise<{ success?: boolean; models?: string[]; error?: string }> {
+  let url = `/api/lm/llm/models?provider=${encodeURIComponent(provider)}`
+  if (apiBase && apiBase.trim()) url += `&api_base=${encodeURIComponent(apiBase.trim())}`
+  return client.get<{ success?: boolean; models?: string[]; error?: string }>(url)
+}
+
+export async function openSettingsLocation(
+  client: HttpClient = defaultHttp,
+): Promise<OpenSettingsLocationResult> {
+  return client.post<OpenSettingsLocationResult>('/api/lm/settings/open-location', { body: {} })
+}
+
 /** Build the folder tree with counts from the LoRA folder index. */
 export function buildFolderTree(root: FolderIndexResponse['root'] | undefined | null): FolderNode[] {
   if (!root || typeof root.folders !== 'object') return []

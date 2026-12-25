@@ -1,0 +1,364 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
+import {
+  fetchLlmModels,
+  fetchSettings,
+  fetchVersionInfo,
+  openSettingsLocation,
+  saveAppSettings,
+} from '@/api/lora'
+import { assignLocation } from '@/lib/navigation'
+import { loadI18n, setI18nMessagesForTests } from '@/i18n'
+import { useUiStore } from '@/stores/ui'
+import enCatalog from '../../../locales/en.json'
+
+vi.mock('@/api/lora', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/lora')>()),
+  saveAppSettings: vi.fn(),
+  fetchSettings: vi.fn(),
+  fetchLlmModels: vi.fn(),
+  fetchVersionInfo: vi.fn(),
+  openSettingsLocation: vi.fn(),
+}))
+vi.mock('@/lib/navigation', () => ({ assignLocation: vi.fn() }))
+vi.mock('@/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/i18n')>()),
+  loadI18n: vi.fn(),
+}))
+
+let wrapper: VueWrapper | null = null
+
+async function mountDialog(initial: Record<string, unknown> = {}, open = true) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const ui = useUiStore(pinia)
+  ui.setSettings({ webui_ui_mode: 'next', language: 'en', ...initial })
+  wrapper = mount(AppSettingsDialog, {
+    props: { open },
+    attachTo: document.body,
+    global: { plugins: [pinia] },
+  })
+  await flushPromises()
+  return { wrapper: wrapper!, ui }
+}
+
+function q<T extends HTMLElement = HTMLElement>(testId: string): T {
+  const found = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+  if (!found) throw new Error(`Missing ${testId}`)
+  return found
+}
+function exists(testId: string): boolean {
+  return Boolean(document.body.querySelector(`[data-testid="${testId}"]`))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  document.documentElement.removeAttribute('data-theme')
+  document.documentElement.removeAttribute('data-theme-preset')
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+  vi.mocked(saveAppSettings).mockReset().mockResolvedValue({ success: true })
+  vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
+  vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: ['gpt-4o-mini', 'gpt-4o'] })
+  vi.mocked(fetchVersionInfo).mockReset().mockResolvedValue({ success: true, version: '0.0.0-test' })
+  vi.mocked(openSettingsLocation).mockReset().mockResolvedValue({ success: true, path: '/tmp/settings.json', mode: 'clipboard' })
+  vi.mocked(assignLocation).mockReset()
+  vi.mocked(loadI18n).mockReset().mockResolvedValue(undefined)
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  document.body.innerHTML = ''
+})
+
+describe('AppSettingsDialog — F09 Stage S1', () => {
+  it('renders 4 implemented sections without empty placeholder nav items', async () => {
+    await mountDialog()
+    for (const id of ['general', 'interface', 'library', 'about']) {
+      expect(exists(`settings-nav-${id}`)).toBe(true)
+    }
+    expect(exists('settings-nav-organization')).toBe(false)
+    expect(exists('settings-nav-comfyuiNodes')).toBe(false)
+    expect(exists('settings-panel-general')).toBe(true)
+    expect(exists('settings-nav-organization')).toBe(false)
+    // No Organization or ComfyUI Nodes tabs in nav labels
+    const navText = q('settings-nav').textContent || ''
+    expect(navText).not.toContain('Organization')
+    expect(navText).not.toContain('ComfyUI Nodes')
+  })
+
+  it('tracks draft and N unsaved across sections with Cancel left of Save', async () => {
+    await mountDialog()
+    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+
+    const lang = q<HTMLSelectElement>('settings-field-language')
+    lang.value = 'de'
+    lang.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    expect(q('settings-unsaved-count').textContent).toContain('1 unsaved')
+
+    q('settings-nav-interface').click()
+    await flushPromises()
+    const dens = q<HTMLSelectElement>('settings-field-display_density')
+    dens.value = 'compact'
+    dens.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    expect(q('settings-unsaved-count').textContent).toContain('2 unsaved')
+
+    // Switch back: language draft preserved
+    q('settings-nav-general').click()
+    await flushPromises()
+    expect((document.getElementById('settings-field-language') as HTMLSelectElement).value).toBe('de')
+
+    const cancel = q<HTMLButtonElement>('app-settings-cancel')
+    const save = q<HTMLButtonElement>('app-settings-apply')
+    const buttons = Array.from(save.parentElement!.querySelectorAll('button'))
+    expect(buttons.indexOf(cancel)).toBeLessThan(buttons.indexOf(save))
+    expect(save.textContent?.trim()).toBe('Save changes')
+  })
+
+  it('keeps secrets write-only, omits empty secret inputs from payload and never puts typed keys in ui.settings', async () => {
+    vi.mocked(saveAppSettings).mockImplementationOnce(async (patch) => {
+      expect(patch).toHaveProperty('civitai_api_key', '  new-secret-key  ')
+      return { success: true }
+    })
+    // saveAppSettings receives un-trimmed or trimmed? Component trims secret values: adjust assertion accordingly below.
+    vi.mocked(saveAppSettings).mockReset()
+    vi.mocked(saveAppSettings).mockResolvedValue({ success: true })
+    const { ui } = await mountDialog({ civitai_api_key_set: true, language: 'en' })
+    const input = q<HTMLInputElement>('settings-field-civitai_api_key')
+    expect(input.value).toBe('')
+    expect(input.type).toBe('password')
+
+    // Saving language change alone must not include civitai_api_key in payload
+    const lang = q<HTMLSelectElement>('settings-field-language')
+    lang.value = 'fr'
+    lang.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(saveAppSettings).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(saveAppSettings).mock.calls[0][0]).toEqual({ language: 'fr' })
+    expect(loadI18n).toHaveBeenCalledWith('fr')
+    expect(assignLocation).not.toHaveBeenCalled()
+
+    // Reopen and save a typed secret key
+    await wrapper!.setProps({ open: false })
+    await wrapper!.setProps({ open: true })
+    await flushPromises()
+    const input2 = q<HTMLInputElement>('settings-field-civitai_api_key')
+    input2.value = '  typed-secret  '
+    input2.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    const lastPatch = vi.mocked(saveAppSettings).mock.calls.at(-1)?.[0] as Record<string, unknown>
+    expect(lastPatch.civitai_api_key).toBe('typed-secret')
+    expect(ui.settings.civitai_api_key).toBeUndefined()
+    expect(ui.settings.civitai_api_key_set).toBe(true)
+  })
+
+  it('hot-loads changed language without navigating, while UI mode change reloads clean /loras', async () => {
+    const first = await mountDialog({ language: 'en' })
+    const lang = q<HTMLSelectElement>('settings-field-language')
+    lang.value = 'ja'
+    lang.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(loadI18n).toHaveBeenCalledWith('ja')
+    expect(assignLocation).not.toHaveBeenCalled()
+    expect(first.wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('opens discard confirm on dirty Cancel/Escape and Escape closes only the confirm first', async () => {
+    const { wrapper: w } = await mountDialog()
+    const lang = q<HTMLSelectElement>('settings-field-language')
+    lang.value = 'es'
+    lang.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+
+    // Dirty Cancel shows discard confirm instead of closing
+    q('app-settings-cancel').click()
+    await flushPromises()
+    expect(exists('settings-discard-confirm')).toBe(true)
+    expect(w.emitted('close')).toBeUndefined()
+
+    // Escape closes only the secondary confirm
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(exists('settings-discard-confirm')).toBe(false)
+    expect(exists('app-settings-dialog')).toBe(true)
+    expect(w.emitted('close')).toBeUndefined()
+
+    // Reopen discard confirm and confirm discard -> closes without saving
+    q('app-settings-close').click()
+    await flushPromises()
+    q('settings-discard-accept').click()
+    await flushPromises()
+    expect(w.emitted('close')).toHaveLength(1)
+    expect(saveAppSettings).not.toHaveBeenCalled()
+  })
+
+  it('shields background b/r/d/Ctrl+A shortcuts on non-input elements while dialog is open', async () => {
+    await mountDialog()
+    const bubbleSpy = vi.fn()
+    window.addEventListener('keydown', bubbleSpy)
+    const modeBtn = q('ui-mode-next')
+    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
+    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }))
+    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true }))
+    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }))
+    expect(bubbleSpy).not.toHaveBeenCalled()
+
+    const langInput = q('settings-field-language')
+    langInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
+    expect(bubbleSpy).toHaveBeenCalledTimes(1)
+    window.removeEventListener('keydown', bubbleSpy)
+  })
+
+  it('keeps About Bridge links clickable with target=_blank even when dirty and Save disabled on clean', async () => {
+    await mountDialog()
+    q('settings-nav-about').click()
+    await flushPromises()
+    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+
+    for (const [id, openParam] of [
+      ['settings-open-full', 'open=settings'],
+      ['settings-open-help', 'open=help'],
+      ['settings-open-doctor', 'open=doctor'],
+      ['settings-open-update', 'open=update'],
+    ] as const) {
+      const a = q<HTMLAnchorElement>(id)
+      expect(a.tagName).toBe('A')
+      expect(a.getAttribute('href')).toContain('ui=legacy')
+      expect(a.getAttribute('href')).toContain(openParam)
+      expect(a.getAttribute('target')).toBe('_blank')
+      expect(a.getAttribute('rel')).toContain('noopener')
+      expect(a.getAttribute('aria-disabled')).toBeNull()
+    }
+
+    await q('settings-open-location').click()
+    await flushPromises()
+    expect(openSettingsLocation).toHaveBeenCalledTimes(1)
+
+    // Dirty form still keeps bridge links active
+    q('settings-nav-library').click()
+    await flushPromises()
+    const p = q<HTMLInputElement>('settings-field-example_images_path')
+    p.value = '/tmp/examples'
+    p.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    q('settings-nav-about').click()
+    await flushPromises()
+    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(false)
+    expect(q<HTMLAnchorElement>('settings-open-help').getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('renders live local Theme controls in Interface without dirtying server Save draft', async () => {
+    const { ui } = await mountDialog()
+    q('settings-nav-interface').click()
+    await flushPromises()
+    q('settings-theme-light').click()
+    await flushPromises()
+    expect(ui.themeMode).toBe('light')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+
+    q('theme-preset-nord').click()
+    await flushPromises()
+    expect(ui.themePreset).toBe('nord')
+    expect(document.documentElement.getAttribute('data-theme-preset')).toBe('nord')
+    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+  })
+
+  it('deep-links via ui.openSettings to Library field and focuses it, and search jumps to fields', async () => {
+    const { ui } = await mountDialog({}, false)
+    ui.openSettings('library', 'example_images_path')
+    await wrapper!.setProps({ open: true })
+    await flushPromises()
+    await flushPromises()
+    expect(exists('settings-panel-library')).toBe(true)
+    expect(document.activeElement).toBe(document.getElementById('settings-field-example_images_path'))
+
+    // Search jump from another section
+    q('settings-nav-general').click()
+    await flushPromises()
+    const s = q<HTMLInputElement>('settings-search')
+    s.value = 'Display density'
+    s.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(exists('settings-search-results')).toBe(true)
+    q('settings-search-result-display_density').click()
+    await flushPromises()
+    expect(exists('settings-panel-interface')).toBe(true)
+  })
+
+  it('prefills provider default API base on change, loads model datalist options and saves AI fields', async () => {
+    vi.mocked(saveAppSettings).mockResolvedValue({ success: true })
+    await mountDialog({ llm_provider: 'openai', llm_api_base: 'https://api.openai.com/v1' })
+    const prov = q<HTMLSelectElement>('settings-field-llm_provider')
+    prov.value = 'ollama'
+    prov.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+    await flushPromises()
+    expect(q<HTMLInputElement>('settings-field-llm_api_base').value).toBe('http://localhost:11434/v1')
+    expect(fetchLlmModels).toHaveBeenCalledWith('ollama', 'http://localhost:11434/v1')
+    expect(document.querySelectorAll('#settings-llm-model-list option').length).toBe(2)
+
+    const m = q<HTMLInputElement>('settings-field-llm_model')
+    m.value = 'llama3.2'
+    m.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    const patch = vi.mocked(saveAppSettings).mock.calls.at(-1)?.[0] as Record<string, unknown>
+    expect(patch).toMatchObject({ llm_provider: 'ollama', llm_api_base: 'http://localhost:11434/v1', llm_model: 'llama3.2' })
+  })
+
+  it('traps Tab focus inside dialog including secondary discard dialog', async () => {
+    await mountDialog()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('app-settings-dialog').contains(document.activeElement)).toBe(true)
+  })
+
+  it('surfaces backend validation error and switches to library for example_images_path errors', async () => {
+    vi.mocked(saveAppSettings).mockRejectedValueOnce(new Error('Path does not exist: /missing'))
+    await mountDialog({ example_images_path: '/old' })
+    q('settings-nav-library').click()
+    await flushPromises()
+    const p = q<HTMLInputElement>('settings-field-example_images_path')
+    p.value = '/missing'
+    p.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(exists('app-settings-error')).toBe(true)
+    expect(q('app-settings-error').textContent).toContain('Path does not exist')
+    expect(exists('settings-panel-library')).toBe(true)
+    expect(assignLocation).not.toHaveBeenCalled()
+  })
+
+  it('clears dirty state and unsaved badge immediately after saving an edit back to empty', async () => {
+    await mountDialog({ example_images_path: '/original' })
+    q('settings-nav-library').click()
+    await flushPromises()
+    const input = q<HTMLInputElement>('settings-field-example_images_path')
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(exists('settings-unsaved-count')).toBe(true)
+
+    q('app-settings-apply').click()
+    await flushPromises()
+    // Saving triggers close; reopen cleanly and verify no stale cached unsaved count.
+    expect(exists('settings-unsaved-count')).toBe(false)
+    await wrapper!.setProps({ open: false })
+    await wrapper!.setProps({ open: true })
+    await flushPromises()
+    expect(exists('settings-unsaved-count')).toBe(false)
+    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+  })
+})

@@ -1001,7 +1001,7 @@ async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise
     return
   }
   if (!String(ui.settings.example_images_path || '').trim()) {
-    ui.settingsDialogOpen = true
+    ui.openSettings('library', 'example_images_path')
     toast.warning(t('webui.detail.noExamplePathHint', {}))
     return
   }
@@ -1369,7 +1369,7 @@ onMounted(() => window.addEventListener('keydown', onLocalDialogKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onLocalDialogKeydown, true))
 
 function openExampleSettingsPage(): void {
-  ui.settingsDialogOpen = true
+  ui.openSettings('library', 'example_images_path')
 }
 
 function openDownloadWizard(): void {
@@ -2837,7 +2837,7 @@ function exitBulk(): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
-  if (detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
+  if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
   // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
   if (ui.filterPanelOpen) return
   if (excludedMode.value) {

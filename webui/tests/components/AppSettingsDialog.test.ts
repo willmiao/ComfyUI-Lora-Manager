@@ -83,6 +83,8 @@ describe('AppSettingsDialog', () => {
 
   it('provides Settings / Help / Doctor / Updates classic modal links only inside Settings', async () => {
     await mountDialog('next')
+    el('settings-nav-about').click()
+    await flushPromises()
     const href = (id: string) => el<HTMLAnchorElement>(id).getAttribute('href') || ''
     expect(href('settings-open-full')).toContain('ui=legacy')
     expect(href('settings-open-full')).toContain('open=settings')
@@ -96,7 +98,6 @@ describe('AppSettingsDialog', () => {
     await mountDialog('next')
     // Apply is disabled because draftMode === activeMode, but bridge links stay clickable.
     expect(el<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
-
     const dialog = el('app-settings-dialog')
     expect(dialog.textContent).not.toContain('Modern single-page library interface')
     expect(dialog.textContent).not.toContain('Original page-based LoRA Manager UI')
@@ -104,6 +105,8 @@ describe('AppSettingsDialog', () => {
     expect(el('ui-mode-next').textContent).toContain('Studio Console (new UI)')
     expect(el('ui-mode-legacy').textContent).toContain('Classic interface')
 
+    el('settings-nav-about').click()
+    await flushPromises()
     for (const id of ['settings-open-full', 'settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
       const link = el<HTMLAnchorElement>(id)
       expect(link.tagName).toBe('A')

@@ -1607,14 +1607,8 @@ function onExamplesImported(summary: { count: number; errors: string[] }): void 
 function onImportOpenSettings(): void {
   closeImportDialog()
   activeTab.value = 'examples'
-  // Embedded classic shell can open its settings modal in place; otherwise open
-  // the classic page's `open=settings` deep link (loras.js -> showModal('settingsModal')).
-  const hostWindow = window as unknown as { modalManager?: { showModal?: (id: string) => void } }
-  if (hostWindow.modalManager?.showModal) {
-    hostWindow.modalManager.showModal('settingsModal')
-    return
-  }
-  window.open(`${runtime.legacyUrl('/loras')}&open=settings`, '_blank', 'noopener,noreferrer')
+  // Open the native Settings Library section on the example root field (F09 S1).
+  ui.openSettings('library', 'example_images_path')
 }
 
 function resetShowcaseState(): void {

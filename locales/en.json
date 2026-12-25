@@ -364,13 +364,13 @@
       "next": "New WebUI (Studio Console)",
       "legacy": "Classic UI"
     },
-    "civitaiApiKey": "CivitAI API Key",
+    "civitaiApiKey": "CivitAI API key",
     "civitaiApiKeyPlaceholder": "Enter your CivitAI API key",
     "civitaiApiKeyHelp": "Used for authentication when downloading models from CivitAI",
     "civitaiApiKeyConfigured": "Configured",
     "civitaiApiKeyNotConfigured": "Not configured",
     "civitaiApiKeySet": "Set up",
-    "huggingfaceApiKey": "Hugging Face Access Token",
+    "huggingfaceApiKey": "Hugging Face access token",
     "huggingfaceApiKeyPlaceholder": "Enter your Hugging Face access token",
     "huggingfaceApiKeyHelp": "Required to download from gated or private Hugging Face repositories. Create a read-only token at huggingface.co/settings/tokens, and accept the repository's terms on its page first.",
     "huggingfaceApiKeyConfigured": "Configured",
@@ -492,9 +492,9 @@
       "locationHelp": "Enable to keep settings.json inside the repository; disable to store it in your user config directory."
     },
     "contentFiltering": {
-      "blurNsfwContent": "Blur NSFW Content",
+      "blurNsfwContent": "Blur NSFW content",
       "blurNsfwContentHelp": "Blur mature (NSFW) content preview images",
-      "showOnlySfw": "Show Only SFW Results",
+      "showOnlySfw": "Show only SFW results",
       "showOnlySfwHelp": "Filter out all NSFW content when browsing and searching",
       "matureBlurThreshold": "Mature Blur Threshold",
       "matureBlurThresholdHelp": "Set which rating level starts blur filtering when NSFW blur is enabled.",
@@ -634,7 +634,7 @@
       "groupByModelHelp": "When enabled, only the latest version of each CivitAI model is shown as a single card. Older versions are hidden.",
       "stickyControls": "Keep Action Bar Visible",
       "stickyControlsHelp": "When enabled, the action bar (Refresh, Download, etc.) stays pinned at the top while scrolling, together with the breadcrumb navigation.",
-      "displayDensity": "Display Density",
+      "displayDensity": "Display density",
       "displayDensityOptions": {
         "default": "Default",
         "medium": "Medium",
@@ -669,7 +669,7 @@
       },
       "showVersionOnCard": "Show Version on Card",
       "showVersionOnCardHelp": "Show or hide the version name on model cards",
-      "showQuantizationOnCard": "Show Quantization on Card",
+      "showQuantizationOnCard": "Show quantization on card",
       "showQuantizationOnCardHelp": "Display the quantization level (e.g. Q4_K_M, FP8) next to the version name on model cards",
       "modelCardFooterAction": "Model Card Button Action",
       "modelCardFooterActionOptions": {
@@ -897,7 +897,7 @@
         "clipboard": "Copy local path",
         "uriTemplate": "Open custom URI"
       },
-      "localRoot": "Local Example Images Root",
+      "localRoot": "Local example images root",
       "localRootHelp": "Optional local or mounted root that mirrors the server example images directory. If blank, the server path is reused.",
       "localRootPlaceholder": "Example: /Volumes/ComfyUI/example_images",
       "uriTemplate": "Open URI Template",
@@ -1028,7 +1028,7 @@
       "proxyPasswordHelp": "Password for proxy authentication (if required)"
     },
     "aiProvider": {
-      "title": "AI Provider",
+      "title": "AI provider",
       "provider": "Provider",
       "providerHelp": "Choose your LLM provider. Preset providers set the API base URL automatically. Custom lets you specify any OpenAI-compatible endpoint.",
       "providerOptions": {
@@ -1041,10 +1041,10 @@
         "opencode-go": "OpenCode Go",
         "custom": "Custom (OpenAI-compatible)"
       },
-      "apiBase": "API Base URL",
+      "apiBase": "API base URL",
       "apiBaseHelp": "The base URL for the LLM API. Select a preset or enter a custom URL. The dropdown shows presets for all supported providers.",
       "apiBasePlaceholder": "https://api.openai.com/v1",
-      "apiKey": "API Key",
+      "apiKey": "API key",
       "apiKeyHelp": "Your LLM provider API key. Stored locally, never sent to any server except your chosen LLM provider.",
       "apiKeyPlaceholder": "sk-...",
       "apiKeyNotSet": "Not set",
@@ -3653,6 +3653,10 @@
     "settings": {
       "loadFailed": "Could not load settings",
       "bridgeNewTabHint": "Opens in a new tab · keeps current interface",
+      "saveChanges": "Save changes",
+      "unsavedCount": "{count} unsaved",
+      "discardTitle": "Discard unsaved changes?",
+      "discardConfirm": "Discard changes",
       "uiModeLabel": "Web UI version",
       "uiModeHint": "Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
       "uiModeNext": "Studio Console (new UI)",

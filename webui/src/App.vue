@@ -18,7 +18,6 @@ import { useAgentEnrichStore } from '@/stores/agentEnrich'
 import { useToastStore } from '@/stores/toasts'
 import { fetchSettings } from '@/api/lora'
 import {
-  buildEnrichSettingsBridgeUrl,
   handleAgentProgressMessage,
   isLlmConfiguredSettings,
   startAgentEnrichRun,
@@ -62,7 +61,8 @@ const fetchReportStore = useFetchReportStore()
 const toast = useToastStore()
 
 function openAgentSettingsBridge(): void {
-  window.open(buildEnrichSettingsBridgeUrl(runtime.legacyUrl('/loras')), '_blank', 'noopener,noreferrer')
+  agentStore.closeSetup()
+  ui.openSettings('general', 'llm_provider')
 }
 
 async function onAgentSetupRecheck(): Promise<void> {
@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
       :open="railTemplateOpen"
       :folder-paths="railTemplatePaths"
       @close="railTemplateOpen = false"
-      @open-settings="ui.settingsDialogOpen = true"
+      @open-settings="ui.openSettings('general')"
     />
   </div>
 </template>

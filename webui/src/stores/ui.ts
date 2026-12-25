@@ -59,6 +59,7 @@ export const useUiStore = defineStore('ui', () => {
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
   const settingsDialogOpen = ref(false)
+  const settingsNavRequest = ref({ seq: 0, section: 'general', fieldId: '' })
   const detailOverlayOpen = ref(false)
   const taskCenterOpen = ref(false)
   const excludedModeActive = ref(false)
@@ -90,6 +91,11 @@ export const useUiStore = defineStore('ui', () => {
     resolvedTheme.value = persistThemeMode(mode)
   }
 
+  function openSettings(section = 'general', fieldId = ''): void {
+    settingsNavRequest.value = { seq: settingsNavRequest.value.seq + 1, section, fieldId }
+    settingsDialogOpen.value = true
+  }
+
   function setThemePreset(preset: string): void {
     themePreset.value = preset || 'default'
     writeStorage('theme_preset', themePreset.value)
@@ -118,6 +124,8 @@ export const useUiStore = defineStore('ui', () => {
     searchOptions,
     filterPanelOpen,
     settingsDialogOpen,
+    settingsNavRequest,
+    openSettings,
     detailOverlayOpen,
     taskCenterOpen,
     excludedModeActive,

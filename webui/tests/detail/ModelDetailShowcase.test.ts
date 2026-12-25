@@ -15,6 +15,7 @@ import type {
   LoraModel,
 } from '@/api/types'
 import { useToastStore } from '@/stores/toasts'
+import { useUiStore } from '@/stores/ui'
 
 const api = vi.hoisted(() => ({
   fetchLoraDetails: vi.fn(),
@@ -943,13 +944,12 @@ describe('ModelDetailSheet — import examples integration', () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     await click(q('example-import-settings'))
     expect(bridge.openLegacy).not.toHaveBeenCalled()
-    expect(openSpy).toHaveBeenCalledTimes(1)
-    const [openedUrl, target] = openSpy.mock.calls[0] as [string, string]
-    expect(target).toBe('_blank')
-    const parsed = new URL(openedUrl, window.location.origin)
-    expect(parsed.pathname.endsWith('/loras')).toBe(true)
-    expect(parsed.searchParams.get('ui')).toBe('legacy')
-    expect(parsed.searchParams.get('open')).toBe('settings')
+    expect(openSpy).not.toHaveBeenCalled()
+    openSpy.mockRestore()
+    const uiStore = useUiStore()
+    expect(uiStore.settingsDialogOpen).toBe(true)
+    expect(uiStore.settingsNavRequest.section).toBe('library')
+    expect(uiStore.settingsNavRequest.fieldId).toBe('example_images_path')
     expect(qExists('example-import-dialog')).toBe(false)
     expect(qExists('detail-sheet')).toBe(true)
     expect(q('detail-tab-examples').getAttribute('aria-selected')).toBe('true')

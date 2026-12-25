@@ -3653,6 +3653,10 @@
         "settings": {
             "loadFailed": "[TODO: Translate] Could not load settings",
             "bridgeNewTabHint": "[TODO: Translate] Opens in a new tab · keeps current interface",
+            "saveChanges": "[TODO: Translate] Save changes",
+            "unsavedCount": "[TODO: Translate] {count} unsaved",
+            "discardTitle": "[TODO: Translate] Discard unsaved changes?",
+            "discardConfirm": "[TODO: Translate] Discard changes",
             "uiModeLabel": "[TODO: Translate] Web UI version",
             "uiModeHint": "[TODO: Translate] Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
             "uiModeNext": "[TODO: Translate] Studio Console (new UI)",

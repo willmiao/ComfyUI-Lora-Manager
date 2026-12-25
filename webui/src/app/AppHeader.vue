@@ -474,7 +474,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           :aria-label="t('common.actions.settings', {}, 'Settings')"
           :title="t('common.actions.settings', {}, 'Settings')"
           data-testid="header-settings-trigger"
-          @click="ui.settingsDialogOpen = true"
+          @click="ui.openSettings('general')"
         >
           <Settings :size="17" :stroke-width="1.6" aria-hidden="true" />
         </button>

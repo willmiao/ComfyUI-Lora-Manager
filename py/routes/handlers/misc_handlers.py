@@ -2001,21 +2001,25 @@ class SettingsHandler:
                     )
             proxy_changed = False
 
+            # Validate the entire batch before mutating any setting so a later
+            # invalid field cannot leave earlier fields partially written.
             for key, value in data.items():
                 if value == self._settings.get(key):
                     continue
-
                 if key == "example_images_path" and value:
                     validation_error = self._validate_example_images_path(value)
                     if validation_error:
                         return web.json_response(
                             {"success": False, "error": validation_error}
                         )
-
                 if key == "update_channel" and value not in ("release", "nightly"):
                     return web.json_response(
                         {"success": False, "error": "update_channel must be 'release' or 'nightly'"}
                     )
+
+            for key, value in data.items():
+                if value == self._settings.get(key):
+                    continue
 
                 if value == "__DELETE__" and key in (
                     "proxy_username",

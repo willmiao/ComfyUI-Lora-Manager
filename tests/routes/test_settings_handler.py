@@ -250,3 +250,32 @@ async def test_update_settings_saves_workflow_path_via_generic_set(
     assert payload["success"] is True
     assert handler._settings.set_calls == [("workflow_path", "/library/workflows")]
     assert handler._settings._values["workflow_path"] == "/library/workflows"
+@pytest.mark.asyncio
+async def test_update_settings_rejects_invalid_batch_atomically():
+    class AtomicStubSettings:
+        def __init__(self):
+            self.data = {"language": "en"}
+            self.set_calls = []
+
+        def get(self, key, default=None):
+            return self.data.get(key, default)
+
+        def set(self, key, value):
+            self.set_calls.append((key, value))
+            self.data[key] = value
+
+    for bad_patch in (
+        {"language": "de", "example_images_path": "/nonexistent-example-root-xyz"},
+        {"language": "de", "update_channel": "not-a-channel"},
+    ):
+        stub = AtomicStubSettings()
+        handler_obj = SettingsHandler(
+            settings_service=stub,
+            metadata_provider_updater=noop_async,
+            downloader_factory=dummy_downloader_factory,
+        )
+        response = await handler_obj.update_settings(FakeRequest(json_data=bad_patch))
+        payload = json_payload(response)
+        assert payload["success"] is False
+        assert stub.set_calls == []
+        assert stub.data == {"language": "en"}

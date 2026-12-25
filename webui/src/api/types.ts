@@ -100,6 +100,9 @@ export interface AppSettings {
   llm_model?: string
   llm_api_base?: string
   llm_api_key_set?: boolean
+  civitai_api_key_set?: boolean
+  huggingface_api_key_set?: boolean
+  settings_file?: string
   [key: string]: unknown
 }
 
