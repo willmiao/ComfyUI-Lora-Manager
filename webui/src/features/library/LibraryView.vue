@@ -51,6 +51,7 @@ import { normalizeFetchSummary } from './metadataFetchReport'
 import { useFetchReportStore } from '@/stores/fetchReport'
 import { bindFetchReportTaskAction } from './fetchReportTasks'
 import AppContextMenu from '@/components/AppContextMenu.vue'
+import BackToTopButton from '@/components/BackToTopButton.vue'
 import BulkTagsDialog from './components/BulkTagsDialog.vue'
 import MoveModelDialog from './components/MoveModelDialog.vue'
 import BulkBaseModelDialog from './components/BulkBaseModelDialog.vue'
@@ -1931,6 +1932,15 @@ const inspectorAsDrawer = computed(() => {
   // Grid width if docked: subtract Inspector width (352px) and content horizontal padding (56px).
   return shell - 352 - 56 < 860
 })
+
+const libraryBackToTopThreshold = (el: HTMLElement): number =>
+  Math.max(240, el.clientHeight * 0.3)
+
+const backToTopPositionClass = computed(() =>
+  ui.filterPanelOpen && !inspectorAsDrawer.value
+    ? 'bottom-20 right-[372px] z-[75]'
+    : 'bottom-20 right-5 z-[75]',
+)
 
 function computeGridColumns(width: number, density: string): number {
   if (width < 520) return 2
@@ -4240,6 +4250,12 @@ function clearFilters(): void {
         </template>
       </div>
     </div>
+    <BackToTopButton
+      :targets="[scrollEl]"
+      :threshold="libraryBackToTopThreshold"
+      :position-class="backToTopPositionClass"
+      data-testid="back-to-top"
+    />
 
     <div
       v-if="ui.filterPanelOpen && inspectorAsDrawer"

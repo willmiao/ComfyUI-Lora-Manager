@@ -1857,3 +1857,44 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     expect(textOf(q('detail-examples-filter-civitai'))).toContain('Hugging Face')
   })
 })
+
+describe('ModelDetailSheet — back to top', () => {
+  it('tracks sheet, inspector and showcase panes and scrolls the active pane back to top', async () => {
+    await mountReady()
+    const button = q('detail-back-to-top')
+    expect(button.classList.contains('invisible')).toBe(true)
+
+    // Right inspector pane (desktop).
+    const inspector = q('detail-inspector')
+    inspector.scrollTop = 450
+    inspector.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(q('detail-back-to-top').classList.contains('visible')).toBe(true)
+
+    await click(q('detail-back-to-top'))
+    expect(inspector.scrollTop).toBe(0)
+    expect(q('detail-back-to-top').classList.contains('invisible')).toBe(true)
+
+    // Left showcase pane (desktop, scrolls independently).
+    const showcase = q('detail-showcase')
+    showcase.scrollTop = 380
+    showcase.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(q('detail-back-to-top').classList.contains('visible')).toBe(true)
+
+    await click(q('detail-back-to-top'))
+    expect(showcase.scrollTop).toBe(0)
+    expect(q('detail-back-to-top').classList.contains('invisible')).toBe(true)
+
+    // Whole sheet (mobile / narrow <lg layout).
+    const sheet = q('detail-sheet')
+    sheet.scrollTop = 640
+    sheet.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(q('detail-back-to-top').classList.contains('visible')).toBe(true)
+
+    await click(q('detail-back-to-top'))
+    expect(sheet.scrollTop).toBe(0)
+    expect(q('detail-back-to-top').classList.contains('invisible')).toBe(true)
+  })
+})

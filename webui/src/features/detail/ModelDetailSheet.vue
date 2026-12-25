@@ -41,6 +41,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import BackToTopButton from '@/components/BackToTopButton.vue'
 import {
   calculateModelHash,
   deleteExampleImage,
@@ -313,6 +314,7 @@ const activeTab = ref<DetailTab>('overview')
 const versionsTabMounted = ref(false)
 const tablistEl = ref<HTMLElement | null>(null)
 const inspectorEl = ref<HTMLElement | null>(null)
+const showcaseEl = ref<HTMLElement | null>(null)
 
 const hasExamples = computed(() => (detail.value?.examples.length ?? 0) > 0)
 const hasVersions = computed(() => detail.value?.modelId != null)
@@ -3833,6 +3835,7 @@ onBeforeUnmount(() => {
         >
           <!-- Showcase -->
           <div
+            ref="showcaseEl"
             data-testid="detail-showcase"
             class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[clamp(440px,44vw,580px)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
           >
@@ -5826,6 +5829,12 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </section>
+        <BackToTopButton
+          :targets="[sheetEl, inspectorEl, showcaseEl]"
+          :threshold="300"
+          position-class="bottom-6 right-6 z-[92]"
+          data-testid="detail-back-to-top"
+        />
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

@@ -355,6 +355,40 @@ describe('LibraryView S2 bulk & lifecycle integration', () => {
       nowSpy.mockRestore()
     }
   })
+
+  it('shows library back-to-top after scrolling, scrolls to top on click, and avoids docked FilterInspector', async () => {
+    const prevInnerWidth = window.innerWidth
+    window.innerWidth = 1800
+    try {
+      await mountLibrary()
+      const scrollEl = q('library-scroll-area')
+      Object.defineProperty(scrollEl, 'clientHeight', { value: 800, configurable: true })
+      const button = q('back-to-top')
+      expect(button.classList.contains('invisible')).toBe(true)
+
+      scrollEl.scrollTop = 500
+      scrollEl.dispatchEvent(new Event('scroll'))
+      await settle(5)
+      expect(q('back-to-top').classList.contains('visible')).toBe(true)
+
+      // Click falls back to scrollTop = 0 in jsdom (Element.scrollTo is undefined).
+      q('back-to-top').click()
+      await settle(5)
+      expect(scrollEl.scrollTop).toBe(0)
+      expect(q('back-to-top').classList.contains('invisible')).toBe(true)
+
+      // Docked FilterInspector (352px wide): button shifts to 352 + 20px from the right.
+      const ui = useUiStore()
+      ui.filterPanelOpen = true
+      await settle(5)
+      expect(q('back-to-top').className).toContain('right-[372px]')
+      ui.filterPanelOpen = false
+      await settle(5)
+      expect(q('back-to-top').className).toContain('right-5')
+    } finally {
+      window.innerWidth = prevInnerWidth
+    }
+  })
 })
 
 function byTestIdExists(testId: string): boolean {
