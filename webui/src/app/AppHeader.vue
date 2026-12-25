@@ -45,7 +45,7 @@ import type { ThemeMode } from '@/runtime/theme'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
-import { NATIVE_MODULE_ROUTES, SHOW_CLASSIC_MODULE_NAV } from './moduleNavVisibility'
+import { SHOW_CLASSIC_MODULE_NAV } from './moduleNavVisibility'
 
 const route = useRoute()
 const router = useRouter()
@@ -104,7 +104,7 @@ const allNavItems: NavItem[] = [
 const navItems = computed(() =>
   allNavItems.filter((item) => {
     // A1 merge scope: only LoRA module is native; hide classic module links in top bar.
-    if (!item.current && !NATIVE_MODULE_ROUTES[item.key] && !SHOW_CLASSIC_MODULE_NAV) return false
+    if (!item.current && !SHOW_CLASSIC_MODULE_NAV) return false
     if (!item.settingKey) return true
     // Legacy hides a module only when the setting is explicitly disabled.
     return ui.settings[item.settingKey] !== false
@@ -116,20 +116,6 @@ const libraryLink = computed(() => {
   const uiParam = firstQueryString(route.query.ui)
   return { path: '/loras', query: uiParam === 'next' ? { ui: 'next' } : {} }
 })
-
-function isNativeModule(item: NavItem): boolean {
-  return Boolean(NATIVE_MODULE_ROUTES[item.key])
-}
-
-function isActiveNav(item: NavItem): boolean {
-  if (item.key === 'loras') return route.name === 'library'
-  return route.path === item.path
-}
-
-function navLinkTarget(item: NavItem) {
-  const uiParam = firstQueryString(route.query.ui)
-  return { path: item.path, query: uiParam === 'next' ? { ui: 'next' } : {} }
-}
 
 // ---------------------------------------------------------------------------
 // Search
@@ -291,8 +277,8 @@ const {
 } = useTriggerFocusRestore()
 
 function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
-  if (isNativeModule(item)) {
-    void router.push(navLinkTarget(item))
+  if (item.current) {
+    void router.push(libraryLink.value)
   } else {
     window.location.href = runtime.legacyUrl(item.path)
   }
@@ -319,12 +305,11 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
       <nav class="header-nav flex min-w-0 items-center gap-0.5" :aria-label="t('header.mainNavAria', {})">
         <template v-for="item in navItems" :key="item.key">
           <RouterLink
-            v-if="isNativeModule(item)"
-            :to="navLinkTarget(item)"
-            :title="t(item.labelKey, {})"
-            :aria-current="isActiveNav(item) ? 'page' : undefined"
-            class="nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-sm font-medium transition-colors"
-            :class="isActiveNav(item) ? 'nav-item--active bg-accent-soft font-semibold text-nav-active' : 'text-muted hover:bg-hover hover:text-ink'"
+            v-if="item.current"
+            :to="libraryLink"
+            :title="t(item.labelKey, {}, item.fallback)"
+            aria-current="page"
+            class="nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active"
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
@@ -360,7 +345,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               v-for="item in navItems"
               :key="item.key"
               class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-sm outline-none data-[highlighted]:bg-hover"
-              :class="isActiveNav(item) ? 'font-semibold text-accent' : 'text-ink-soft'"
+              :class="item.current ? 'font-semibold text-accent' : 'text-ink-soft'"
               :data-testid="`mobile-nav-${item.key}`"
               @select="onMobileNavSelect(item)"
             >

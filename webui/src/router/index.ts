@@ -17,48 +17,6 @@ export const router = createRouter({
       meta: { title: 'LoRA Library' },
     },
     {
-      path: '/statistics',
-      name: 'statistics',
-      component: () => import('@/features/statistics/StatisticsView.vue'),
-      meta: { title: 'Statistics' },
-    },
-    {
-      path: '/wildcards',
-      name: 'wildcards',
-      component: () => import('@/features/wildcards/WildcardsView.vue'),
-      meta: { title: 'wildcards' },
-    },
-    {
-      path: '/loras/recipes',
-      name: 'recipes',
-      component: () => import('@/features/recipes/RecipesView.vue'),
-      meta: { title: 'recipes' },
-    },
-    {
-      path: '/checkpoints',
-      name: 'checkpoints',
-      component: () => import('@/features/checkpoints/CheckpointsView.vue'),
-      meta: { title: 'checkpoints' },
-    },
-    {
-      path: '/embeddings',
-      name: 'embeddings',
-      component: () => import('@/features/embeddings/EmbeddingsView.vue'),
-      meta: { title: 'embeddings' },
-    },
-    {
-      path: '/other',
-      name: 'other',
-      component: () => import('@/features/other/OtherView.vue'),
-      meta: { title: 'other' },
-    },
-    {
-      path: '/workflows',
-      name: 'workflows',
-      component: () => import('@/features/workflows/WorkflowsView.vue'),
-      meta: { title: 'workflows' },
-    },
-    {
       // The SPA shell is only served for migrated pages; keep an in-app
       // fallback so a stale link never renders a blank screen.
       path: '/:pathMatch(.*)*',

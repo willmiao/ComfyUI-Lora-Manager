@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { readFileSync } from 'node:fs'
 import AppHeader from '@/app/AppHeader.vue'
-import { NATIVE_MODULE_ROUTES, SHOW_CLASSIC_MODULE_NAV } from '@/app/moduleNavVisibility'
+import { SHOW_CLASSIC_MODULE_NAV } from '@/app/moduleNavVisibility'
 import { useUiStore } from '@/stores/ui'
 import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
@@ -42,35 +42,23 @@ afterEach(() => {
 })
 
 describe('A1 top-bar scope (only native LoRA module shown)', () => {
-  it('SHOW_CLASSIC_MODULE_NAV is false and LoRA is registered as native route', () => {
+  it('SHOW_CLASSIC_MODULE_NAV is false per merge A1 decision', () => {
     expect(SHOW_CLASSIC_MODULE_NAV).toBe(false)
-    expect(NATIVE_MODULE_ROUTES.loras).toBe('library')
   })
 
-  it('renders native RouterLinks for registered modules and hides unregistered classic module links', async () => {
+  it('hides all 7 classic module links in desktop header nav even when their settings are enabled', async () => {
     const w = await mountHeader(true)
     const nav = w.find('nav.header-nav')
     expect(nav.exists()).toBe(true)
-    const expectedPathToKey: Record<string, string> = {
-      '/loras': 'loras',
-      '/loras/recipes': 'recipes',
-      '/checkpoints': 'checkpoints',
-      '/embeddings': 'embeddings',
-      '/other': 'other',
-      '/workflows': 'workflows',
-      '/wildcards': 'wildcards',
-      '/statistics': 'statistics',
-    }
     const anchors = nav.findAll('a[href]')
-    expect(anchors.length).toBe(Object.keys(NATIVE_MODULE_ROUTES).length)
-    for (const a of anchors) {
-      const href = (a.attributes('href') || '').split('?')[0]
-      const key = expectedPathToKey[href]
-      expect(key, `unexpected classic nav href: ${href}`).toBeTruthy()
-      expect(NATIVE_MODULE_ROUTES[key]).toBeTruthy()
-      expect(a.attributes('href')).not.toContain('ui=legacy')
-    }
+    // Only the native LoRA RouterLink remains (renders a single <a href="/loras...">); all 7 classic module <a> links gone.
+    expect(anchors.length).toBe(1)
+    expect(anchors[0].attributes('href')).toContain('/loras')
+    expect(anchors[0].attributes('href')).not.toContain('ui=legacy')
     expect(nav.text()).toContain('LoRAs')
+    for (const label of ['Recipes', 'Checkpoints', 'Embeddings', 'Workflows', 'Wildcards']) {
+      expect(nav.text()).not.toContain(label)
+    }
   })
 
   it('both desktop and mobile navigation loops consume the single filtered navItems source', () => {

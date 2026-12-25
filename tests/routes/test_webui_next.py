@@ -309,10 +309,6 @@ def _build_app(static_root: Optional[Path]) -> web.Application:
     app.router.add_get("/loras", _legacy_loras)
     app.router.add_post("/loras", _legacy_post)
     app.router.add_get("/loras/recipes", _legacy_recipes)
-    for extra_page in ("/checkpoints", "/embeddings", "/other", "/workflows", "/wildcards", "/statistics"):
-        async def _legacy_extra(request: web.Request, _label: str = extra_page) -> web.Response:
-            return web.json_response({"legacy": True, "page": _label})
-        app.router.add_get(extra_page, _legacy_extra)
     app.router.add_get("/api/lm/loras/list", _legacy_api)
     if static_root is not None and static_root.is_dir():
         app.router.add_static("/loras_static", static_root)
@@ -579,6 +575,7 @@ async def test_cookie_preview_falls_back_when_build_is_broken(tmp_path: Path) ->
 @pytest.mark.parametrize(
     "method, path, expected",
     [
+        ("GET", "/loras/recipes?ui=next", "legacy-recipes"),
         ("GET", "/api/lm/loras/list?ui=next", '"legacy": true'),
         ("POST", "/loras?ui=next", "legacy-post"),
     ],
@@ -655,39 +652,8 @@ async def test_default_module_middleware_uses_static_root(
 # ---------------------------------------------------------------------------
 
 
-def test_preview_allowlist_covers_native_module_pages() -> None:
-    assert PREVIEW_PAGE_PATHS == frozenset({
-        "/loras", "/loras/recipes", "/checkpoints", "/embeddings",
-        "/other", "/workflows", "/wildcards", "/statistics",
-    })
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("path", ["/loras/recipes", "/checkpoints", "/embeddings", "/other", "/workflows", "/wildcards", "/statistics"])
-async def test_migrated_module_paths_respect_opt_in_and_classic_parallel_access(tmp_path: Path, path: str) -> None:
-    """Q2 A parallel invariant: opted-in users get SPA shell on module routes; classic and ui=legacy still reach classic."""
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-
-    async with _preview_client(static_root) as client:
-        # 1. Not opted in -> classic handler untouched
-        r_default = await client.get(path)
-        assert r_default.status == 200
-        b_default = await r_default.text()
-        assert "legacy" in b_default
-        assert '<div id="app"></div>' not in b_default
-
-        # 2. Opted in via ui=next -> SPA shell and preview cookie set
-        r_next = await client.get(path, params={"ui": "next"})
-        assert r_next.status == 200
-        assert '<div id="app"></div>' in await r_next.text()
-        _assert_preview_cookie_set(r_next)
-
-        # 3. Opted-in cookie + ui=legacy -> classic page, cookie preserved (Q2 A bridge)
-        r_legacy = await client.get(path, params={"ui": "legacy"}, headers={"Cookie": f"{UI_COOKIE_NAME}=1"})
-        body_l = await r_legacy.text()
-        assert '<div id="app"></div>' not in body_l
-        assert UI_COOKIE_NAME not in r_legacy.cookies
+def test_preview_allowlist_is_exactly_loras_page() -> None:
+    assert PREVIEW_PAGE_PATHS == frozenset({"/loras"})
 
 
 def test_register_middleware_is_idempotent() -> None:
