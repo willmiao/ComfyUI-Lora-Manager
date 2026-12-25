@@ -237,5 +237,18 @@
 - [x] **审计与 Q1 拍板（2026-12-25）**：审计落盘；Q1 拍板选 **A1**（本轮合 main 只承诺 `/loras` 新 UI 零跳旧 UI，7 个未重做非 LoRA 模块入口于批 4 在新 UI 顶栏暂隐）。Q2（`Web UI version` 切换器与 `ui=legacy` 桥去留）留待批 4 前拍板。
 - [x] **批次 0（已落地）**：路径模板摘要默认值回退对齐 Python 后端默认值；删死代码 `buildEnrichSettingsBridgeUrl`；`FilenameTemplateDialog` 兜底改原生 `ui.openSettings('general')`。
 - [x] **批次 1A 首批（已落地）**：General `civitai_host`、`Downloads`（`download_backend` + 条件 `aria2c_path`）、`Proxy` 卡（含只写密码与 `__DELETE__` 清除）、`Backups` 卡（自动备份、保留数、导出 ZIP、导入 ZIP 确认+重启提示、打开目录）；ComfyUI Nodes 的 `send_to_workflow_exclusions` 原生双文本域（**已删除 Nodes 分区 2 个 Bridge，Nodes 分区已全原生零 Bridge**）。剩余跳经典 `<a>` 14 个。
-- [ ] **批次 1A 剩余部分（待做）**：Interface 已确认消费的卡片/语法/排序开关组（`model_name_display`、`card_info_display`、`mature_blur_level`、`show_version_on_card`、`card_preview_cycle_interval`、`lora_syntax_format`、`include_trigger_words`、`model_card_footer_action`、`card_blur_amount`、`use_new_license_icons`、`tag_sort_order`、`group_by_model`）；Library 4 个 `default_*_root` 真实 roots 下拉（**完成后删 `settings-library-model-paths-bridge`**）与 Version scope / Price tracking / Metadata 配置与 Archive 状态下载移除卡；Organization `skip_previously_downloaded_model_versions` Switch（`auto_organize_exclusions` 归入原生列表编辑器批）。
-- [ ] **批次 2 / 批次 3 / 批次 4**：按 Part 5 顺序推进；每删一个 Bridge 前先确认上表对应原生前置条件已完成。非 LoRA 专属模块开关按 A1 决策**不做进新 UI Settings**。
+- [x] **批次 1A 剩余部分（已落地）**：Interface 新增原生布局/语法/排序控件组（跳过 Vue 未消费的 `sticky_controls`、`showcase_layout` 假开关）；Library 新增 4 个 `default_*_root` 真实 roots 下拉（**已删 `settings-library-model-paths-bridge`**）、Version scope 与价格跟踪、Metadata 提供商顺序/跳过路径/Archive 状态下载移除卡（`enable_metadata_archive_db` 由下载/移除动作后端自动置位）；Organization 新增 `skip_previously_downloaded_model_versions`、`auto_organize_exclusions` 与 `download_skip_base_models`（删对应 2 个 Bridge）。沙盒实测各分区跳经典链接：General 0 / Interface 0 / Library 0 / Organization 1 / About 4（批 2、批 3 已清零）。
+- [x] **批次 2（已落地）**：
+  - 后端新增 `py/services/settings_validation.py` 并接入 `SettingsHandler.update_settings` 原子预检：文件名模板、路径模板（额外拒绝 `..` 段、绝对/首尾斜杠、`//`）、基础模型目录映射（强制单段安全目录名）、优先级标签（括号配对 + canonical 非空/去重）与下载根规则（非法 `match_type`、空 `match`、未知根模型或不在已配置根内的 `root` 不再静默丢弃，直接返回 `{success:false, error}` 整批零写入）。新增 pytest 单测与 HTTP 原子拒绝测试。
+  - Organization 文件名/路径模板改原生行内编辑 + preset 下拉（保存合并保留 `workflow`/`other` 等其它类型键）+ 占位符点击光标插入，删掉全部 6 个 `settings-edit-*` 小图标链接；新增基础模型目录映射表、优先级标签三类型 tab + 词库建议、按类型有序下载根规则编辑器（上移/下移/删除、根下拉仅列已配置根）。**Organization 分区跳经典 `<a>` = 0**。
+- [x] **批次 3（已落地）**：
+  - Library `Model paths` 增加 `Manage folders` 原生弹窗（`ModelRootsDialog`：`POST validate-path` 校验后添加、删除、checkpoint/unet 重叠拦截；standalone 写 `folder_paths`、插件模式只写 LM 自有 `extra_folder_paths` 不动宿主根；保存后明确提示重启服务生效）。
+  - Library 新增原生 `Sidecar storage` 卡（`sidecar_storage_mode` / `sidecar_storage_path` 纳入统一草稿保存、打开目录、`Migrate sidecars` 二次确认弹窗带迁移结果统计展示）。
+  - About 删除 `Open full settings`（`settings-open-full`），将 Help / Doctor / Updates 改为 3 个原生弹窗：`HelpDialog`（代码核实的真实快捷键 + 官方公网文档链接）、`DoctorPanelDialog`（真实 5 项诊断、环境信息与复制、只读 ZIP 支持包导出、重建缓存/修重名文件二次确认）、`AppUpdateDialog`（真实只读版本与更新检查、release/nightly 选择、切换通道与执行更新均需二次确认，成功后用户手动 Reload）。
+  - 清理 `classicModalHref` 与 `bridgeNewTabHint`。**Settings 弹窗内 `<a>` 标签总数实测 = 0（全分区）**，子弹窗打开期间 Settings 全局键盘监听不抢占 Esc/快捷键。
+- [x] **批次 4 已拍板 A1 部分（已落地）**：新增 `webui/src/app/moduleNavVisibility.ts` 的 `SHOW_CLASSIC_MODULE_NAV = false`，在 `AppHeader.vue` 的单一 `navItems` computed 同时过滤桌面与移动导航，暂隐 7 个非 LoRA 经典模块入口（沙盒实测顶栏 `text: "LoRAs", links: ["/loras?ui=next"]`）。非 LoRA 专属开关不进新 UI Settings 保持不变。模块直接 URL 仍可访问以便有意对照；后续模块 Vue 化或需临时恢复对照链接时改 `SHOW_CLASSIC_MODULE_NAV` 即可。
+- [ ] **仍留给用户回来拍板/验收的事项**：
+  - **Q2**：General 的 `Web UI version`（Studio Console / Classic）切换器与 Settings 里 Interface version 相关项、`webui_next.py` 的 `ui=legacy` 处理与 cookie 同步——按要求**全部保留未动**，待用户拍板去留。
+  - 7 个非 LoRA 模块（Recipes、Checkpoints、Embeddings、Other、Workflows、Wildcards、Statistics）的独立 Vue 页面 Epic（本轮不在范围）。
+  - i18n 非英同步与翻译收口（按用户指令延后到 UI 稳定后统一执行官方脚本与翻译）。
+  - **安全未实测的线上破坏性接口**（仅在 mock 单测与沙盒 Cancel 网络审计中验证，绝不在真实/共享仓库上执行）：`perform-update`、`switch-channel`（后端按 `__file__` 定位插件目录直接 git checkout/clean，即使在 worktree 沙盒运行也会改动本仓库代码！）、`doctor/repair-cache`、`doctor/resolve-filename-conflicts`、`sidecars/migrate` 真实移动文件。
