@@ -5,6 +5,8 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import { readLibraryFilters } from '@/features/library/libraryQuery'
+import { writeStorage } from '@/runtime/theme'
 import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
 
@@ -157,9 +159,63 @@ describe('LibraryView S1 integration', () => {
     expect(firstParams.base_model).toEqual(['FLUX.1 D'])
     expect(firstParams.recursive).toBe(false)
     expect(document.body.textContent).toContain('Base: FLUX.1 D')
-    // recursive=false is a folder scope mode, not a removable facet chip.
-    expect(document.body.textContent).not.toContain('Direct files only')
-    expect(document.body.textContent).toContain('Root files only')
+
+    // Breadcrumb is pure location hierarchy; non-recursive scope lives in filter chips.
+    const nav = byTestId('library-location-bar')!.querySelector('nav')!
+    expect(nav.textContent).toContain('LoRA root')
+    expect(nav.textContent).not.toContain('All folders')
+    expect(nav.textContent).not.toContain('Root files only')
+
+    const scopeChip = document.body.querySelector<HTMLElement>('[data-chip-key="recursive-off"]')!
+    expect(scopeChip.textContent).toContain('Root files only')
+    expect(byTestId('location-filter-active-dot')).toBeTruthy()
+
+    // Chip Clear all also clears non-recursive scope.
+    byTestId('active-filter-clear-all')!.click()
+    await flushPromises()
+    expect(readLibraryFilters(router.currentRoute.value.query).recursive).toBe(true)
+    expect(document.body.querySelector('[data-chip-key="recursive-off"]')).toBeNull()
+  })
+
+  it('keeps nested breadcrumbs as pure path and toggles recursion via removable chip without leaving folder', async () => {
+    await mountLibrary('/loras?folder=Anima%2Fanime')
+    const nav = byTestId('library-location-bar')!.querySelector('nav')!
+    expect(nav.textContent).toContain('LoRA root')
+    expect(nav.textContent).toContain('Anima')
+    expect(nav.textContent).toContain('anime')
+    expect(nav.textContent).not.toContain('All folders')
+    expect(document.body.querySelector('[data-chip-key="recursive-off"]')).toBeNull()
+
+    // Remove an unrelated facet chip first to set up faceted state, then navigate with rec=0.
+    await router.push('/loras?folder=Anima%2Fanime&rec=0')
+    await flushPromises()
+    const scopeChip = document.body.querySelector<HTMLElement>('[data-chip-key="recursive-off"]')!
+    expect(scopeChip).toBeTruthy()
+    expect(scopeChip.textContent).toContain('Direct files only')
+    expect(nav.textContent).not.toContain('Direct files only')
+    expect(byTestId('location-filter-active-dot')).toBeTruthy()
+
+    scopeChip.querySelector('button')!.click()
+    await flushPromises()
+    const nextFilters = readLibraryFilters(router.currentRoute.value.query)
+    expect(nextFilters.folder).toBe('Anima/anime')
+    expect(nextFilters.recursive).toBe(true)
+    expect(document.body.querySelector('[data-chip-key="recursive-off"]')).toBeNull()
+    expect(byTestId('location-filter-active-dot')).toBeNull()
+  })
+
+  it('suppresses non-recursive scope chip and narrowing dot in sidebar List view', async () => {
+    writeStorage('loras_displayMode', 'list')
+    await mountLibrary('/loras?rec=0')
+    expect(api.fetchLoras.mock.calls[0]![0].recursive).toBe(false)
+    expect(document.body.querySelector('[data-chip-key="recursive-off"]')).toBeNull()
+    expect(byTestId('location-filter-active-dot')).toBeNull()
+    expect(byTestId('active-filter-clear-all')).toBeNull()
+
+    const { useSidebarStore } = await import('@/stores/sidebar')
+    useSidebarStore().setViewMode('tree')
+    await flushPromises()
+    expect(document.body.querySelector<HTMLElement>('[data-chip-key="recursive-off"]')?.textContent).toContain('Root files only')
   })
 
   it('merges location, filters and actions into one compact bar without trailing count/size text', async () => {

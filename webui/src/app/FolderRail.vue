@@ -115,7 +115,6 @@ const folderQuery = useQuery({
 const sessionValidFolders = new Set<string>()
 const localExtraFolders = ref<string[]>([])
 const EXPANDED_STORAGE_KEY = 'loras_expandedNodes'
-const DISPLAY_MODE_STORAGE_KEY = 'loras_displayMode'
 const SHOW_EMPTY_STORAGE_KEY = 'loras_showEmptyFolders'
 const storedShowEmpty = readStorage(SHOW_EMPTY_STORAGE_KEY)
 const showEmptyFolders = ref(
@@ -178,9 +177,7 @@ function readStoredExpanded(): Set<string> {
 }
 
 const expanded = ref<Set<string>>(readStoredExpanded())
-const viewMode = ref<'tree' | 'list'>(
-  readStorage(DISPLAY_MODE_STORAGE_KEY) === 'list' ? 'list' : 'tree',
-)
+const viewMode = computed(() => sidebar.viewMode)
 const viewOptionsOpen = ref(false)
 const viewOptionItemClass =
   'flex h-8 cursor-pointer items-center gap-2 rounded-[8px] px-[10px] text-left lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:cursor-default disabled:opacity-40'
@@ -204,8 +201,7 @@ function setRouteRecursiveWithoutPersist(recursive: boolean): void {
 
 function setViewMode(mode: 'tree' | 'list'): void {
   if (folderInline.open && !folderInline.busy) closeFolderInline(false)
-  viewMode.value = mode
-  writeStorage(DISPLAY_MODE_STORAGE_KEY, mode)
+  sidebar.setViewMode(mode)
   // List view uses a flat (non-recursive) route filter without clobbering the
   // persisted recursive preference; Tree restores that saved preference.
   const target = mode === 'list' ? false : readBooleanPreference(STORAGE_KEYS.loraRecursive, true)

@@ -5,6 +5,7 @@ import { readStorage, writeStorage } from '@/runtime/theme'
 const PAGE_TYPE = 'loras'
 const DISABLED_KEY = `${PAGE_TYPE}_sidebarDisabled`
 const PINNED_KEY = `${PAGE_TYPE}_sidebarPinned`
+const VIEW_MODE_KEY = 'loras_displayMode'
 const MIGRATION_KEY = '_sidebar_migration_done'
 const PAGES = ['loras', 'recipes', 'checkpoints', 'embeddings', 'other', 'workflows', 'wildcards']
 
@@ -47,6 +48,7 @@ export const SIDEBAR_NARROW_BREAKPOINT = 1120
 
 export const useSidebarStore = defineStore('sidebar', () => {
   const hidden = ref(readBoolKey(DISABLED_KEY, false))
+  const viewMode = ref<'tree' | 'list'>(readStorage(VIEW_MODE_KEY) === 'list' ? 'list' : 'tree')
   const isNarrow = ref(false)
   const mobileDrawerOpen = ref(false)
   let mediaQuery: MediaQueryList | null = null
@@ -80,6 +82,12 @@ export const useSidebarStore = defineStore('sidebar', () => {
 
   function syncFromStorage(): void {
     hidden.value = readBoolKey(DISABLED_KEY, false)
+    viewMode.value = readStorage(VIEW_MODE_KEY) === 'list' ? 'list' : 'tree'
+  }
+
+  function setViewMode(mode: 'tree' | 'list'): void {
+    viewMode.value = mode
+    writeStorage(VIEW_MODE_KEY, mode)
   }
 
   function setHidden(value: boolean): void {
@@ -102,11 +110,13 @@ export const useSidebarStore = defineStore('sidebar', () => {
 
   return {
     hidden,
+    viewMode,
     isNarrow,
     mobileDrawerOpen,
     bindViewport,
     unbindViewport,
     syncFromStorage,
+    setViewMode,
     setHidden,
     toggleHidden,
     openDrawer,

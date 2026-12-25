@@ -925,14 +925,6 @@ function clearQuickModelTypes(): void {
   void update({ modelTypes: [] }, { push: true })
 }
 
-function onBreadcrumbScopeClick(): void {
-  if (filters.value.folder === '') {
-    void setRecursive(filters.value.recursive === false)
-  } else {
-    selectFolder('')
-  }
-}
-
 async function toggleGroupByModel(): Promise<void> {
   const next = !Boolean(ui.settings.group_by_model)
   try {
@@ -1524,8 +1516,22 @@ function clearFacetChip(patch: Partial<LibraryFilters>): void {
   void update(patch, { push: false })
 }
 
+// List view forces non-recursive route queries by design; only treat non-recursive
+// browsing as a narrowing filter (chip, active dot, Clear all) outside List view.
+const nonRecursiveScopeActive = computed(() => filters.value.recursive === false && sidebar.viewMode !== 'list')
+
 const filterChips = computed<FilterChipItem[]>(() => {
   const chips: FilterChipItem[] = []
+  if (nonRecursiveScopeActive.value) {
+    chips.push({
+      key: 'recursive-off',
+      label: filters.value.folder === ''
+        ? t('webui.library.rootFilesOnly', {}, 'Root files only')
+        : t('webui.library.directFilesOnly', {}, 'Direct files only'),
+      clear: () => void setRecursive(true),
+      tone: 'include',
+    })
+  }
   if (filters.value.vlmModelId) {
     chips.push({
       key: 'vlm',
@@ -1616,6 +1622,7 @@ const hasNarrowingFilter = computed(
     Boolean(filters.value.search.trim()) ||
     filters.value.favoritesOnly ||
     filters.value.updatesOnly ||
+    nonRecursiveScopeActive.value ||
     activeFilterCount(filters.value) > 0 ||
     Boolean(filters.value.vlmModelId),
 )
@@ -2907,6 +2914,7 @@ function clearFacetFilters(): void {
       baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
       autoTagInclude: [], autoTagExclude: [], license: {},
       vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
+      ...(sidebar.viewMode !== 'list' ? { recursive: true } : {}),
     },
     { push: false },
   )
@@ -2919,7 +2927,7 @@ function clearFilters(): void {
       search: '', favoritesOnly: false, updatesOnly: false,
       baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
       autoTagInclude: [], autoTagExclude: [], license: {},
-      recursive: true,
+      ...(sidebar.viewMode !== 'list' ? { recursive: true } : {}),
       vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
     },
     { push: false },
@@ -3007,18 +3015,6 @@ function clearFilters(): void {
                   </DropdownMenuPortal>
                 </DropdownMenuRoot>
               </span>
-              <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
-              <button
-                type="button"
-                class="flex-none rounded px-1.5 py-0.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
-                @click="onBreadcrumbScopeClick"
-              >
-                {{
-                  filters.recursive === false
-                    ? (filters.folder === '' ? t('webui.library.rootFilesOnly', {}, 'Root files only') : t('webui.library.directFilesOnly', {}, 'Direct files only'))
-                    : t('webui.library.allFolders', {}, 'All folders')
-                }}
-              </button>
               <template v-for="crumb in breadcrumbs" :key="crumb.path">
                 <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
                 <span class="flex min-w-0 items-center">
