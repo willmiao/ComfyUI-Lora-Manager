@@ -1656,8 +1656,14 @@ class ModelQueryHandler:
 
         # Apply folder filter
         if filters.get("folder"):
-            folder = filters["folder"]
-            result = [m for m in result if m.get("folder", "").startswith(folder)]
+            # Match the folder and its subfolders, not "SDXL_old" for "SDXL"
+            folder = filters["folder"].rstrip("/")
+            result = [
+                m
+                for m in result
+                if m.get("folder", "") == folder
+                or m.get("folder", "").startswith(f"{folder}/")
+            ]
 
         # Apply favorites filter
         if filters.get("favorites_only"):
