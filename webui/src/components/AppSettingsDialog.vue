@@ -34,6 +34,7 @@ import {
 } from '@/api/lora'
 import { runtime } from '@/runtime/adapter'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
+import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
 import { assignLocation } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
@@ -41,7 +42,7 @@ import type { ThemeMode } from '@/runtime/theme'
 
 type UiMode = 'next' | 'legacy'
 type SectionId = 'general' | 'interface' | 'library' | 'organization' | 'nodes' | 'about'
-type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -103,6 +104,16 @@ const NON_SECRET_FIELDS = [
   'unsorted_fallback_folder',
   'autoplay_video_previews',
   'card_preview_cycle',
+  'civitai_host',
+  'download_backend',
+  'aria2c_path',
+  'proxy_enabled',
+  'proxy_type',
+  'proxy_host',
+  'proxy_port',
+  'proxy_username',
+  'backup_auto_enabled',
+  'backup_retention_count',
 ] as const
 
 type NonSecretKey = (typeof NON_SECRET_FIELDS)[number]
@@ -129,12 +140,36 @@ const draft = reactive<Record<NonSecretKey, string | boolean>>({
   unsorted_fallback_folder: 'unsorted',
   autoplay_video_previews: false,
   card_preview_cycle: true,
+  civitai_host: 'civitai.com',
+  download_backend: 'python',
+  aria2c_path: '',
+  proxy_enabled: false,
+  proxy_type: 'http',
+  proxy_host: '',
+  proxy_port: '',
+  proxy_username: '',
+  backup_auto_enabled: true,
+  backup_retention_count: '5',
 })
-const secretDraft = reactive<Record<SecretKey, string>>({
+const secretDraft = reactive<Record<SecretKey | 'proxy_password', string>>({
   civitai_api_key: '',
   huggingface_api_key: '',
   llm_api_key: '',
+  proxy_password: '',
 })
+const proxyPasswordCleared = ref(false)
+const showProxyPwd = ref(false)
+const s2wClassesText = ref('')
+const s2wTitlesText = ref('')
+const baselineS2W = ref({ classes: '', titles: '' })
+const backupBusy = ref(false)
+const backupFeedback = ref<{ text: string; ok: boolean } | null>(null)
+const backupSnapshotCount = ref<number | null>(null)
+const backupImportConfirmOpen = ref(false)
+const pendingBackupFile = ref<File | null>(null)
+const backupFileInput = ref<HTMLInputElement | null>(null)
+const backupConfirmCardEl = ref<HTMLElement | null>(null)
+const backupImportCancelEl = ref<HTMLButtonElement | null>(null)
 const baseline = ref<Record<NonSecretKey, string | boolean>>({ ...draft })
 
 const inputCls = 'h-10 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 text-[13px] text-ink outline-none transition-colors focus:border-accent'
@@ -165,11 +200,16 @@ const isDirty = computed(() => unsavedCount.value > 0)
 const unsavedCount = computed(() => {
   let n = 0
   for (const key of NON_SECRET_FIELDS) {
-    if (draft[key] !== baseline.value[key]) n += 1
+    if (key === 'backup_retention_count') {
+      if (Number(draft[key]) !== Number(baseline.value[key])) n += 1
+    } else if (draft[key] !== baseline.value[key]) n += 1
   }
   for (const key of SECRET_FIELDS) {
     if (secretDraft[key].trim().length > 0) n += 1
   }
+  if (proxyPasswordCleared.value || secretDraft.proxy_password.trim().length > 0) n += 1
+  if (s2wClassesText.value !== baselineS2W.value.classes) n += 1
+  if (s2wTitlesText.value !== baselineS2W.value.titles) n += 1
   return n
 })
 const examplePathInvalid = computed(() => Boolean(saveError.value) && failedKeys.value.includes('example_images_path'))
@@ -208,12 +248,28 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'unsorted_fallback_enabled', section: 'organization', label: t('settings.priorityTags.unsortedFallback.label', {}) },
   { fieldId: 'unsorted_fallback_folder', section: 'organization', label: t('settings.priorityTags.unsortedFallback.folderLabel', {}) },
   { fieldId: 'open_comfyui_settings', section: 'nodes', label: t('settings.comfyuiNodes.openButton', {}) },
+  { fieldId: 'civitai_host', section: 'general', label: t('settings.civitaiHost.label', {}) },
+  { fieldId: 'download_backend', section: 'general', label: t('settings.downloadBackend.label', {}) },
+  { fieldId: 'aria2c_path', section: 'general', label: t('settings.aria2cPath.label', {}) },
+  { fieldId: 'proxy_enabled', section: 'general', label: t('settings.proxySettings.enableProxy', {}) },
+  { fieldId: 'proxy_type', section: 'general', label: t('settings.proxySettings.proxyType', {}) },
+  { fieldId: 'proxy_host', section: 'general', label: t('settings.proxySettings.proxyHost', {}) },
+  { fieldId: 'proxy_port', section: 'general', label: t('settings.proxySettings.proxyPort', {}) },
+  { fieldId: 'proxy_username', section: 'general', label: t('settings.proxySettings.proxyUsername', {}) },
+  { fieldId: 'proxy_password', section: 'general', label: t('settings.proxySettings.proxyPassword', {}) },
+  { fieldId: 'backup_auto_enabled', section: 'general', label: t('settings.backup.autoEnabled', {}) },
+  { fieldId: 'backup_retention_count', section: 'general', label: t('settings.backup.retention', {}) },
+  { fieldId: 's2w_node_classes', section: 'nodes', label: t('settings.sendToWorkflowExclusions.nodeClasses.label', {}) },
+  { fieldId: 's2w_title_patterns', section: 'nodes', label: t('settings.sendToWorkflowExclusions.titlePatterns.label', {}) },
   ]
-  return items.filter((entry) => (
-    entry.fieldId === 'example_images_local_root' ? draft.example_images_open_mode !== 'system' :
-    entry.fieldId === 'example_images_open_uri_template' ? draft.example_images_open_mode === 'uri_template' :
-    entry.section === 'nodes' ? !ui.standalone : true
-  ))
+  return items.filter((entry) => {
+    if (entry.fieldId === 'example_images_local_root') return draft.example_images_open_mode !== 'system'
+    if (entry.fieldId === 'example_images_open_uri_template') return draft.example_images_open_mode === 'uri_template'
+    if (entry.fieldId === 'aria2c_path') return draft.download_backend === 'aria2'
+    if (['proxy_type', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password'].includes(entry.fieldId)) return Boolean(draft.proxy_enabled)
+    if (entry.section === 'nodes') return !ui.standalone
+    return true
+  })
 })
 
 const searchResults = computed<IndexedField[]>(() => {
@@ -258,6 +314,26 @@ function syncDraft(): void {
   draft.unsorted_fallback_folder = String(s.unsorted_fallback_folder || 'unsorted')
   draft.autoplay_video_previews = Boolean(s.autoplay_video_previews)
   draft.card_preview_cycle = s.card_preview_cycle !== false
+  draft.civitai_host = String(s.civitai_host || 'civitai.com')
+  draft.download_backend = String(s.download_backend || 'python')
+  draft.aria2c_path = String(s.aria2c_path || '')
+  draft.proxy_enabled = Boolean(s.proxy_enabled)
+  draft.proxy_type = String(s.proxy_type || 'http')
+  draft.proxy_host = String(s.proxy_host || '')
+  draft.proxy_port = String(s.proxy_port ?? '')
+  draft.proxy_username = String(s.proxy_username || '')
+  draft.backup_auto_enabled = s.backup_auto_enabled !== false
+  draft.backup_retention_count = String(s.backup_retention_count ?? 5)
+  secretDraft.proxy_password = ''
+  proxyPasswordCleared.value = false
+  showProxyPwd.value = false
+  const s2w = readS2WMap(s.send_to_workflow_exclusions)
+  s2wClassesText.value = listToLines(s2w.node_classes)
+  s2wTitlesText.value = listToLines(s2w.title_patterns)
+  baselineS2W.value = { classes: s2wClassesText.value, titles: s2wTitlesText.value }
+  backupImportConfirmOpen.value = false
+  pendingBackupFile.value = null
+  backupFeedback.value = null
   loraRoots.value = []
   comfyFeedback.value = null
   for (const k of SECRET_FIELDS) secretDraft[k] = ''
@@ -362,8 +438,8 @@ function readStringMap(raw: unknown): Record<string, string> {
 
 const DEFAULT_PATH_TEMPLATES: Record<string, string> = {
   lora: '{base_model}/{first_tag}',
-  checkpoint: '{base_model}',
-  embedding: '{first_tag}',
+  checkpoint: '{base_model}/{first_tag}',
+  embedding: '{base_model}/{first_tag}',
 }
 
 const templateTypes = computed(() => [
@@ -424,6 +500,10 @@ function onKeydown(event: KeyboardEvent): void {
       discardConfirmOpen.value = false
       return
     }
+    if (backupImportConfirmOpen.value) {
+      closeBackupImportConfirm()
+      return
+    }
     if (searchQuery.value) {
       searchQuery.value = ''
       searchOpen.value = false
@@ -433,7 +513,7 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.key === 'Tab') {
-    const root = discardConfirmOpen.value ? discardCardEl.value : dialogEl.value
+    const root = discardConfirmOpen.value ? discardCardEl.value : backupImportConfirmOpen.value ? backupConfirmCardEl.value : dialogEl.value
     const items = Array.from(root?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) || [])
     if (!items.length) return
     const first = items[0]
@@ -460,16 +540,132 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+function parseLines(text: string): string[] {
+  const parts = text.split(/[\n,]+/).map((p) => p.trim()).filter(Boolean)
+  return Array.from(new Set(parts))
+}
+
+function listToLines(val: unknown): string {
+  if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean).join('\n')
+  if (typeof val === 'string') return parseLines(val).join('\n')
+  return ''
+}
+
+function readS2WMap(raw: unknown): { node_classes: unknown; title_patterns: unknown } {
+  const parseObj = (v: unknown): Record<string, unknown> | null => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>
+    if (typeof v === 'string') {
+      try {
+        const p = JSON.parse(v) as unknown
+        if (p && typeof p === 'object' && !Array.isArray(p)) return p as Record<string, unknown>
+      } catch { return null }
+    }
+    return null
+  }
+  const m = parseObj(raw)
+  return { node_classes: m?.node_classes ?? [], title_patterns: m?.title_patterns ?? [] }
+}
+
 function buildPayload(): Record<string, unknown> {
   const patch: Record<string, unknown> = {}
   for (const key of NON_SECRET_FIELDS) {
-    if (draft[key] !== baseline.value[key]) patch[key] = draft[key]
+    const changed = key === 'backup_retention_count' ? Number(draft[key]) !== Number(baseline.value[key]) : draft[key] !== baseline.value[key]
+    if (changed) patch[key] = draft[key]
+  }
+  if ('backup_retention_count' in patch) {
+    const parsed = Number.parseInt(String(patch.backup_retention_count), 10)
+    patch.backup_retention_count = Number.isFinite(parsed) ? Math.max(1, parsed) : 5
   }
   for (const key of SECRET_FIELDS) {
     const val = secretDraft[key].trim()
     if (val) patch[key] = val
   }
+  if (proxyPasswordCleared.value) {
+    patch.proxy_password = '__DELETE__'
+  } else if (secretDraft.proxy_password.trim()) {
+    patch.proxy_password = secretDraft.proxy_password.trim()
+  }
+  if (s2wClassesText.value !== baselineS2W.value.classes || s2wTitlesText.value !== baselineS2W.value.titles) {
+    patch.send_to_workflow_exclusions = {
+      node_classes: parseLines(s2wClassesText.value),
+      title_patterns: parseLines(s2wTitlesText.value),
+    }
+  }
   return patch
+}
+
+async function loadBackupStatus(): Promise<void> {
+  try {
+    const res = await fetchBackupStatus()
+    const st = res?.status
+    if (st && typeof st.snapshotCount === 'number') backupSnapshotCount.value = st.snapshotCount
+    else if (Array.isArray(res?.snapshots)) backupSnapshotCount.value = res.snapshots.length
+  } catch {
+    backupSnapshotCount.value = null
+  }
+}
+
+async function onExportBackup(): Promise<void> {
+  if (backupBusy.value) return
+  backupBusy.value = true
+  backupFeedback.value = null
+  try {
+    await exportBackupZip()
+    backupFeedback.value = { text: t('settings.backup.exportSuccess', {}), ok: true }
+  } catch (e) {
+    backupFeedback.value = { text: (e as Error)?.message || 'Export failed', ok: false }
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+function onBackupFilePicked(event: Event): void {
+  const input = event.target as HTMLInputElement | null
+  const file = input?.files?.[0]
+  if (input) input.value = ''
+  if (!file) return
+  pendingBackupFile.value = file
+  backupImportConfirmOpen.value = true
+  void nextTick(() => backupImportCancelEl.value?.focus())
+}
+
+function closeBackupImportConfirm(): void {
+  if (backupBusy.value) return
+  backupImportConfirmOpen.value = false
+  pendingBackupFile.value = null
+}
+
+async function confirmImportBackup(): Promise<void> {
+  const file = pendingBackupFile.value
+  if (!file || backupBusy.value) return
+  backupBusy.value = true
+  backupFeedback.value = null
+  try {
+    await importBackupZip(file)
+    backupImportConfirmOpen.value = false
+    pendingBackupFile.value = null
+    backupFeedback.value = { text: t('webui.settings.backupRestoredRestart', {}), ok: true }
+    void loadBackupStatus()
+  } catch (e) {
+    backupImportConfirmOpen.value = false
+    pendingBackupFile.value = null
+    backupFeedback.value = { text: (e as Error)?.message || t('settings.backup.importButton', {}), ok: false }
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+async function onOpenBackupLocation(): Promise<void> {
+  if (backupBusy.value) return
+  backupBusy.value = true
+  try {
+    const res = await openBackupLocation()
+    if (res && res.success === false) backupFeedback.value = { text: res.error || 'Open failed', ok: false }
+  } catch (e) {
+    backupFeedback.value = { text: (e as Error)?.message || 'Open failed', ok: false }
+  } finally {
+    backupBusy.value = false
+  }
 }
 
 async function onSave(): Promise<void> {
@@ -488,6 +684,8 @@ async function onSave(): Promise<void> {
     if ('civitai_api_key' in payload) storePatch.civitai_api_key_set = true
     if ('huggingface_api_key' in payload) storePatch.huggingface_api_key_set = true
     if ('llm_api_key' in payload) storePatch.llm_api_key_set = true
+    if ('proxy_password' in payload) storePatch.proxy_password_set = payload.proxy_password !== '__DELETE__'
+    if ('send_to_workflow_exclusions' in payload) storePatch.send_to_workflow_exclusions = payload.send_to_workflow_exclusions
     ui.setSettings({ ...ui.settings, ...storePatch })
     if ('language' in payload) {
       await loadI18n(String(payload.language))
@@ -587,6 +785,7 @@ watch(
   (sec) => {
     if (sec === 'about') ensureVersionLoaded()
     if (sec === 'library') void loadLoraRoots()
+    if (sec === 'general') void loadBackupStatus()
     comfyFeedback.value = null
   },
 )
@@ -598,6 +797,7 @@ watch(
       syncDraft()
       applyNavRequest()
       if (activeSection.value === 'library') void loadLoraRoots()
+      if (activeSection.value === 'general') void loadBackupStatus()
       void loadModelsForProvider()
       ensureVersionLoaded()
     } else if (wasOpen) {
@@ -791,7 +991,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
+                <div class="border-b border-line flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
                   <label for="settings-field-language" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('common.language.select', {}) }}</label>
                   <div class="relative w-[280px] shrink-0 max-w-full">
                     <select
@@ -802,6 +1002,22 @@ onBeforeUnmount(() => {
                       :class="[inputCls, fieldRingClass('language')]"
                     >
                       <option v-for="loc in AVAILABLE_LOCALES" :key="loc.code" :value="loc.code">{{ loc.nativeName }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
+                  <label for="settings-field-civitai_host" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.civitaiHost.label', {}) }}</label>
+                  <div class="relative w-[280px] shrink-0 max-w-full">
+                    <select
+                      id="settings-field-civitai_host"
+                      v-model="draft.civitai_host"
+                      data-testid="settings-field-civitai_host"
+                      class="w-full appearance-none pr-9"
+                      :class="[inputCls, fieldRingClass('civitai_host')]"
+                    >
+                      <option value="civitai.com">{{ t('settings.civitaiHost.options.com', {}) }}</option>
+                      <option value="civitai.red">{{ t('settings.civitaiHost.options.red', {}) }}</option>
                     </select>
                     <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
@@ -952,7 +1168,165 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
               </div>
-            </section>
+                          <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.downloads', {}) }}</div>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5" :class="draft.download_backend === 'aria2' ? 'border-b border-line' : ''">
+                  <label for="settings-field-download_backend" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.downloadBackend.label', {}) }}</label>
+                  <div class="relative w-[280px] shrink-0 max-w-full">
+                    <select
+                      id="settings-field-download_backend"
+                      v-model="draft.download_backend"
+                      data-testid="settings-field-download_backend"
+                      class="w-full appearance-none pr-9"
+                      :class="[inputCls, fieldRingClass('download_backend')]"
+                    >
+                      <option value="python">{{ t('settings.downloadBackend.options.python', {}) }}</option>
+                      <option value="aria2">{{ t('settings.downloadBackend.options.aria2', {}) }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
+                <div v-if="draft.download_backend === 'aria2'" class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
+                  <label for="settings-field-aria2c_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.aria2cPath.label', {}) }}</label>
+                  <div class="flex min-w-[240px] flex-1 items-center">
+                    <input
+                      id="settings-field-aria2c_path"
+                      v-model="draft.aria2c_path"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.aria2cPath.placeholder', {})"
+                      data-testid="settings-field-aria2c_path"
+                      class="w-full"
+                      :class="[inputMonoCls, fieldRingClass('aria2c_path')]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="flex min-h-[52px] items-center justify-between gap-4 px-[18px] py-2" :class="draft.proxy_enabled ? 'border-b border-line' : ''">
+                  <label for="settings-field-proxy_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.proxySettings.enableProxy', {}) }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    id="settings-field-proxy_enabled"
+                    data-testid="settings-field-proxy_enabled"
+                    :aria-checked="draft.proxy_enabled ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft.proxy_enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('proxy_enabled')]"
+                    @click="toggleSwitch('proxy_enabled')"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.proxy_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <template v-if="draft.proxy_enabled">
+                  <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                    <label for="settings-field-proxy_type" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.proxySettings.proxyType', {}) }}</label>
+                    <div class="relative w-[200px] shrink-0">
+                      <select
+                        id="settings-field-proxy_type"
+                        v-model="draft.proxy_type"
+                        data-testid="settings-field-proxy_type"
+                        class="w-full appearance-none pr-9"
+                        :class="[inputCls, fieldRingClass('proxy_type')]"
+                      >
+                        <option value="http">HTTP</option>
+                        <option value="https">HTTPS</option>
+                        <option value="socks4">SOCKS4</option>
+                        <option value="socks5">SOCKS5</option>
+                      </select>
+                      <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                    <label for="settings-field-proxy_host" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.proxySettings.proxyHost', {}) }}</label>
+                    <div class="flex min-w-[160px] flex-1 items-center">
+                      <input id="settings-field-proxy_host" v-model="draft.proxy_host" type="text" autocomplete="off" :placeholder="t('settings.proxySettings.proxyHostPlaceholder', {})" data-testid="settings-field-proxy_host" class="w-full" :class="[inputMonoCls, fieldRingClass('proxy_host')]" />
+                    </div>
+                  </div>
+                  <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                    <label for="settings-field-proxy_port" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.proxySettings.proxyPort', {}) }}</label>
+                    <div class="flex min-w-[140px] flex-1 items-center">
+                      <input id="settings-field-proxy_port" v-model="draft.proxy_port" type="text" inputmode="numeric" autocomplete="off" :placeholder="t('settings.proxySettings.proxyPortPlaceholder', {})" data-testid="settings-field-proxy_port" class="w-[160px]" :class="[inputMonoCls, fieldRingClass('proxy_port')]" />
+                    </div>
+                  </div>
+                  <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                    <label for="settings-field-proxy_username" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.proxySettings.proxyUsername', {}) }}</label>
+                    <div class="flex min-w-[160px] flex-1 items-center">
+                      <input id="settings-field-proxy_username" v-model="draft.proxy_username" type="text" autocomplete="off" :placeholder="t('settings.proxySettings.proxyUsernamePlaceholder', {})" data-testid="settings-field-proxy_username" class="w-full" :class="[inputCls, fieldRingClass('proxy_username')]" />
+                    </div>
+                  </div>
+                  <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
+                    <label for="settings-field-proxy_password" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.proxySettings.proxyPassword', {}) }}</label>
+                    <div class="flex min-w-[240px] flex-1 flex-wrap items-center gap-2">
+                      <div class="relative min-w-[180px] flex-1">
+                        <input
+                          id="settings-field-proxy_password"
+                          v-model="secretDraft.proxy_password"
+                          :type="showProxyPwd ? 'text' : 'password'"
+                          autocomplete="off"
+                          :disabled="proxyPasswordCleared"
+                          :placeholder="t('settings.proxySettings.proxyPasswordPlaceholder', {})"
+                          data-testid="settings-field-proxy_password"
+                          class="w-full pr-10 disabled:opacity-50"
+                          :class="[inputCls, fieldRingClass('proxy_password')]"
+                          @input="proxyPasswordCleared = false"
+                        />
+                        <button type="button" class="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink" :aria-label="showProxyPwd ? 'Hide password' : 'Show password'" data-testid="settings-eye-proxy" @click="showProxyPwd = !showProxyPwd">
+                          <component :is="showProxyPwd ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <span v-if="proxyPasswordCleared" class="text-[12px] font-medium text-amber">{{ t('webui.settings.proxyPwdWillClear', {}) }}</span>
+                      <span v-else-if="ui.settings.proxy_password_set && !secretDraft.proxy_password" class="inline-flex h-[22px] items-center gap-1.5 rounded-full bg-success/12 px-2.5 text-[11.5px] font-medium text-success">{{ t('settings.civitaiApiKeyConfigured', {}) }}</span>
+                      <button
+                        v-if="ui.settings.proxy_password_set && !proxyPasswordCleared"
+                        type="button"
+                        class="h-8 shrink-0 rounded-lg border border-line-strong bg-surface px-2.5 text-[12px] font-medium text-muted hover:bg-hover hover:text-ink"
+                        data-testid="settings-proxy-password-clear"
+                        @click="proxyPasswordCleared = true; secretDraft.proxy_password = ''"
+                      >{{ t('webui.settings.clearSaved', {}) }}</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.backup', {}) }}</div>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
+                  <label for="settings-field-backup_auto_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.backup.autoEnabled', {}) }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    id="settings-field-backup_auto_enabled"
+                    data-testid="settings-field-backup_auto_enabled"
+                    :aria-checked="draft.backup_auto_enabled ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft.backup_auto_enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('backup_auto_enabled')]"
+                    @click="toggleSwitch('backup_auto_enabled')"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.backup_auto_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                  <label for="settings-field-backup_retention_count" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.backup.retention', {}) }}</label>
+                  <div class="flex flex-1 items-center gap-3">
+                    <input id="settings-field-backup_retention_count" v-model="draft.backup_retention_count" type="number" min="1" step="1" data-testid="settings-field-backup_retention_count" class="w-[110px]" :class="[inputCls, fieldRingClass('backup_retention_count')]" />
+                    <span v-if="backupSnapshotCount !== null" class="text-[12px] text-subtle" data-testid="settings-backup-snapshot-count">{{ t('settings.backup.snapshotCount', {}) }}: <span class="font-mono">{{ backupSnapshotCount }}</span></span>
+                  </div>
+                </div>
+                <div class="px-[18px] py-3">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50" :disabled="backupBusy" data-testid="settings-backup-export" @click="onExportBackup">{{ t('settings.backup.exportButton', {}) }}</button>
+                    <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50" :disabled="backupBusy" data-testid="settings-backup-import" @click="backupFileInput?.click()">{{ t('settings.backup.importButton', {}) }}</button>
+                    <button type="button" class="grid size-9 place-items-center rounded-[9px] border border-line text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50" :aria-label="t('settings.backup.openFolderButton', {})" :title="t('settings.backup.openFolderButton', {})" :disabled="backupBusy" data-testid="settings-backup-open-location" @click="onOpenBackupLocation">
+                      <FolderOpen :size="15" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                    <input ref="backupFileInput" type="file" accept=".zip,application/zip" class="hidden" data-testid="settings-backup-file-input" @change="onBackupFilePicked" />
+                  </div>
+                  <p v-if="backupFeedback" role="status" data-testid="settings-backup-feedback" class="mt-2.5 text-[12px] leading-snug" :class="backupFeedback.ok ? 'text-success' : 'text-danger'">{{ backupFeedback.text }}</p>
+                </div>
+              </div>
+</section>
 
             <!-- Interface -->
             <section v-else-if="activeSection === 'interface'" data-testid="settings-panel-interface">
@@ -1307,17 +1681,38 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                            <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.sendToWorkflow', {}) }}</div>
-                <a :href="classicBridgeHref('settings', 'sendToWorkflowExcludedClasses')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-s2w-classes">
-                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sendToWorkflowExclusions.nodeClasses.label', {}) }}</span>
-                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </a>
-                <a :href="classicBridgeHref('settings', 'sendToWorkflowExcludedTitles')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-s2w-titles">
-                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sendToWorkflowExclusions.titlePatterns.label', {}) }}</span>
-                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </a>
+                <div class="flex flex-wrap items-start gap-[18px] border-b border-line px-[18px] py-2.5">
+                  <label for="settings-field-s2w_node_classes" class="w-[196px] shrink-0 pt-2 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.sendToWorkflowExclusions.nodeClasses.label', {}) }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <textarea
+                      id="settings-field-s2w_node_classes"
+                      v-model="s2wClassesText"
+                      rows="3"
+                      data-testid="settings-field-s2w_node_classes"
+                      :placeholder="t('settings.sendToWorkflowExclusions.nodeClasses.placeholder', {})"
+                      class="w-full resize-y rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                      :class="fieldRingClass('s2w_node_classes')"
+                    />
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-start gap-[18px] px-[18px] py-2.5">
+                  <label for="settings-field-s2w_title_patterns" class="w-[196px] shrink-0 pt-2 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.sendToWorkflowExclusions.titlePatterns.label', {}) }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <textarea
+                      id="settings-field-s2w_title_patterns"
+                      v-model="s2wTitlesText"
+                      rows="3"
+                      data-testid="settings-field-s2w_title_patterns"
+                      :placeholder="t('settings.sendToWorkflowExclusions.titlePatterns.placeholder', {})"
+                      class="w-full resize-y rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                      :class="fieldRingClass('s2w_title_patterns')"
+                    />
+                  </div>
+                </div>
               </div>
+
             </section>
 
             <!-- About -->
@@ -1380,7 +1775,7 @@ onBeforeUnmount(() => {
             </span>
           </div>
 
-          <div v-if="(activeSection === 'about' || activeSection === 'nodes') && !isDirty && !saving" class="ml-auto flex items-center">
+          <div v-if="(activeSection === 'about') && !isDirty && !saving" class="ml-auto flex items-center">
             <button
               type="button"
               class="h-[38px] rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink-soft transition-colors hover:bg-hover"
@@ -1404,6 +1799,39 @@ onBeforeUnmount(() => {
               data-testid="app-settings-apply"
               @click="onSave"
             >{{ saving ? t('webui.settings.saving', {}) : t('webui.settings.saveChanges', {}) }}</button>
+          </div>
+        </div>
+
+        <!-- Backup import confirmation -->
+        <div v-if="backupImportConfirmOpen" class="absolute inset-0 z-20 grid place-items-center bg-[var(--lm-overlay)] p-4" data-testid="settings-backup-import-backdrop">
+          <div
+            ref="backupConfirmCardEl"
+            role="alertdialog"
+            aria-modal="true"
+            :aria-label="t('settings.backup.importConfirm', {})"
+            data-testid="settings-backup-import-confirm"
+            class="w-full max-w-[420px] rounded-[14px] border border-line-strong bg-[var(--lm-menu-bg)] p-5 shadow-[var(--lm-menu-shadow)]"
+          >
+            <p class="text-[14.5px] font-semibold text-ink">{{ t('settings.backup.importConfirm', {}) }}</p>
+            <p v-if="pendingBackupFile" class="mt-1.5 truncate font-mono text-[12px] text-subtle">{{ pendingBackupFile.name }}</p>
+            <p class="mt-3 rounded-lg border border-amber/25 bg-amber/10 px-3 py-2 text-[12px] leading-relaxed text-amber">{{ t('webui.settings.backupImportRestartNote', {}) }}</p>
+            <div class="mt-4 flex items-center justify-end gap-2.5">
+              <button
+                ref="backupImportCancelEl"
+                type="button"
+                class="h-[36px] rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-hover disabled:opacity-50"
+                :disabled="backupBusy"
+                data-testid="settings-backup-import-cancel"
+                @click="closeBackupImportConfirm"
+              >{{ t('common.actions.cancel', {}) }}</button>
+              <button
+                type="button"
+                class="h-[36px] rounded-[9px] bg-accent px-3.5 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50"
+                :disabled="backupBusy"
+                data-testid="settings-backup-import-accept"
+                @click="confirmImportBackup"
+              >{{ t('common.actions.confirm', {}) }}</button>
+            </div>
           </div>
         </div>
 

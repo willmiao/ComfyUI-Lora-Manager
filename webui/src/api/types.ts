@@ -34,6 +34,18 @@ export interface LoraModel {
   source_model_id?: string
   source_version_id?: string
   hf_url?: string
+  civitai_host?: string
+  download_backend?: string
+  aria2c_path?: string
+  proxy_enabled?: boolean
+  proxy_type?: string
+  proxy_host?: string
+  proxy_port?: string | number
+  proxy_username?: string
+  proxy_password_set?: boolean
+  backup_auto_enabled?: boolean
+  backup_retention_count?: number | string
+  send_to_workflow_exclusions?: { node_classes?: string[]; title_patterns?: string[] } | string
   [key: string]: unknown
 }
 

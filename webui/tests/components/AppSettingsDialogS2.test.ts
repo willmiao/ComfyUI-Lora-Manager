@@ -10,6 +10,7 @@ import {
   openSettingsLocation,
   saveAppSettings,
 } from '@/api/lora'
+import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
 import { assignLocation } from '@/lib/navigation'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
@@ -24,6 +25,12 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   fetchLoraRoots: vi.fn(),
   fetchVersionInfo: vi.fn(),
   openSettingsLocation: vi.fn(),
+}))
+vi.mock('@/api/maintenance', () => ({
+  fetchBackupStatus: vi.fn(),
+  exportBackupZip: vi.fn(),
+  importBackupZip: vi.fn(),
+  openBackupLocation: vi.fn(),
 }))
 vi.mock('@/lib/navigation', () => ({ assignLocation: vi.fn() }))
 vi.mock('@/lib/comfySettingsNavigation', () => ({ openComfyUISettingsNative: vi.fn() }))
@@ -67,6 +74,10 @@ beforeEach(() => {
   document.documentElement.removeAttribute('data-theme')
   document.documentElement.removeAttribute('data-theme-preset')
   setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+  vi.mocked(fetchBackupStatus).mockReset().mockResolvedValue({ success: true, status: { snapshotCount: 2 } })
+  vi.mocked(exportBackupZip).mockReset().mockResolvedValue('lora-manager-backup.zip')
+  vi.mocked(importBackupZip).mockReset().mockResolvedValue({ success: true })
+  vi.mocked(openBackupLocation).mockReset().mockResolvedValue({ success: true })
   vi.mocked(saveAppSettings).mockReset().mockResolvedValue({ success: true })
   vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
   vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: [] })
@@ -276,10 +287,14 @@ describe('AppSettingsDialog — F09 Stage S2', () => {
     await flushPromises()
     expect(q('settings-comfyui-feedback').textContent).toContain('Could not open ComfyUI Settings.')
 
-    expect(q<HTMLAnchorElement>('settings-bridge-s2w-classes').getAttribute('href')).toContain('settings_target=sendToWorkflowExcludedClasses')
-    expect(q<HTMLAnchorElement>('settings-bridge-s2w-titles').getAttribute('href')).toContain('settings_target=sendToWorkflowExcludedTitles')
-    expect(exists('app-settings-close-footer')).toBe(true)
-    expect(exists('app-settings-apply')).toBe(false)
+    // Batch 1A: S2W exclusions are now native textareas with zero classic bridges
+    expect(exists('settings-bridge-s2w-classes')).toBe(false)
+    expect(exists('settings-bridge-s2w-titles')).toBe(false)
+    expect(exists('app-settings-close-footer')).toBe(false)
+    expect(exists('app-settings-apply')).toBe(true)
+    expect(q<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
+    expect(q('settings-field-s2w_node_classes').tagName).toBe('TEXTAREA')
+    expect(q('settings-field-s2w_title_patterns').tagName).toBe('TEXTAREA')
   })
 
   it('search jumps to S2 native fields and focuses them', async () => {

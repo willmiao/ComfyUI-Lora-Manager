@@ -258,10 +258,6 @@ export async function startAgentEnrichRun(paths: string[], deps: AgentRunDeps): 
   }
 }
 
-export function buildEnrichSettingsBridgeUrl(legacyBase: string): string {
-  return `${legacyBase}${legacyBase.includes('?') ? '&' : '?'}open=settings&settings_target=llmProvider`
-}
-
 /** Orchestrate source filtering, fresh LLM config check, and either setup guide or run. */
 export async function requestEnrichModels(
   models: LoraModel[],

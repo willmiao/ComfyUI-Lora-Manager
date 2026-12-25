@@ -166,7 +166,7 @@ describe('FilenameTemplateDialog', () => {
     expect(q<HTMLButtonElement>('filename-template-refresh').getAttribute('aria-label')).toBeTruthy()
   })
 
-  it('shows configured pattern from settings and emits open-settings (falls back to classic bridge without listener)', async () => {
+  it('shows configured pattern from settings and opens native Settings without listener (never classic bridge)', async () => {
     useUiStore(pinia).settings.download_filename_templates = { lora: '{model_name} [{base_model}]' }
     mountDialog()
     await settle()
@@ -174,7 +174,8 @@ describe('FilenameTemplateDialog', () => {
     expect(q('filename-template-pattern').textContent).toContain('{model_name} [{base_model}]')
     q('filename-template-open-settings').click()
     await nextTick()
-    expect(mockOpenLegacy).toHaveBeenCalled()
+    expect(mockOpenLegacy).not.toHaveBeenCalled()
+    expect(useUiStore(pinia).settingsDialogOpen).toBe(true)
   })
 
   it('emits open-settings without opening classic bridge when parent handles open-settings', async () => {
@@ -187,6 +188,7 @@ describe('FilenameTemplateDialog', () => {
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('open-settings')).toHaveLength(1)
     expect(mockOpenLegacy).not.toHaveBeenCalled()
+    expect(useUiStore(pinia).settingsDialogOpen).toBe(false)
   })
 
   it('disables Apply when summary.success is 0 and enables when summary.success > 0 via refresh', async () => {

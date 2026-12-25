@@ -448,7 +448,7 @@
       "autoOrganize": "Auto-organize",
       "metadata": "Metadata",
       "sidecarStorage": "Sidecar Storage",
-      "proxySettings": "Proxy Settings",
+      "proxySettings": "Proxy settings",
       "sendToWorkflow": "Send to Workflow"
     },
     "nav": {
@@ -1010,14 +1010,14 @@
       "openLocationFailed": "Failed to open the sidecar storage folder"
     },
     "proxySettings": {
-      "enableProxy": "Enable App-level Proxy",
+      "enableProxy": "Enable app-level proxy",
       "enableProxyHelp": "Enable custom proxy settings for this application, overriding system proxy settings",
-      "proxyType": "Proxy Type",
+      "proxyType": "Proxy type",
       "proxyTypeHelp": "Select the type of proxy server (HTTP, HTTPS, SOCKS4, SOCKS5)",
-      "proxyHost": "Proxy Host",
+      "proxyHost": "Proxy host",
       "proxyHostPlaceholder": "proxy.example.com",
       "proxyHostHelp": "The hostname or IP address of your proxy server",
-      "proxyPort": "Proxy Port",
+      "proxyPort": "Proxy port",
       "proxyPortPlaceholder": "8080",
       "proxyPortHelp": "The port number of your proxy server",
       "proxyUsername": "Username (Optional)",
@@ -3658,6 +3658,10 @@
     "cardInterfaceLanguage": "Interface & language",
     "cardApiKeys": "API keys",
     "keepOriginal": "Keep original",
+    "clearSaved": "Clear saved",
+    "proxyPwdWillClear": "Saved proxy password will be cleared on save",
+    "backupImportRestartNote": "After restoring, restart the LoRA Manager server and reload the page for restored settings to take effect.",
+    "backupRestoredRestart": "Backup restored. Restart server and reload page to apply.",
     "saveChanges": "Save changes",
       "unsavedCount": "{count} unsaved",
       "discardTitle": "Discard unsaved changes?",

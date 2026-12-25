@@ -10,6 +10,7 @@ import {
   openSettingsLocation,
   saveAppSettings,
 } from '@/api/lora'
+import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
 import { assignLocation } from '@/lib/navigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
@@ -23,6 +24,12 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   fetchLoraRoots: vi.fn(),
   fetchVersionInfo: vi.fn(),
   openSettingsLocation: vi.fn(),
+}))
+vi.mock('@/api/maintenance', () => ({
+  fetchBackupStatus: vi.fn(),
+  exportBackupZip: vi.fn(),
+  importBackupZip: vi.fn(),
+  openBackupLocation: vi.fn(),
 }))
 vi.mock('@/lib/navigation', () => ({ assignLocation: vi.fn() }))
 vi.mock('@/i18n', async (importOriginal) => ({
@@ -60,6 +67,10 @@ beforeEach(() => {
   document.documentElement.removeAttribute('data-theme')
   document.documentElement.removeAttribute('data-theme-preset')
   setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+  vi.mocked(fetchBackupStatus).mockReset().mockResolvedValue({ success: true, status: { snapshotCount: 2 } })
+  vi.mocked(exportBackupZip).mockReset().mockResolvedValue('lora-manager-backup.zip')
+  vi.mocked(importBackupZip).mockReset().mockResolvedValue({ success: true })
+  vi.mocked(openBackupLocation).mockReset().mockResolvedValue({ success: true })
   vi.mocked(saveAppSettings).mockReset().mockResolvedValue({ success: true })
   vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
   vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: ['gpt-4o-mini', 'gpt-4o'] })

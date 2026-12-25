@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { cancelCurrentLoraTask, runFilenameTemplate, type FilenameTemplateRunDto } from '@/api/lora'
 import { t } from '@/i18n'
 import { openDownloadProgressSocket } from '@/lib/wsProgress'
-import { openLegacy } from '@/runtime/bridge'
 import { runtime } from '@/runtime/adapter'
 import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
@@ -500,7 +499,7 @@ function openSettings(): void {
   emit('open-settings')
   const propsRecord = (instance?.vnode.props ?? {}) as Record<string, unknown>
   if (typeof propsRecord.onOpenSettings !== 'function') {
-    openLegacy('/loras', { newTab: true })
+    uiStore.openSettings('general')
   }
 }
 </script>
