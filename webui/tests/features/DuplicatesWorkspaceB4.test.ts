@@ -263,12 +263,13 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(fallbackToast!.duration).toBe(20000)
   })
 
-  it('applies visual polish classes: object-top, 11px meta/path labels and single keep signal', async () => {
+  it('applies visual polish classes: centered cover crop, 11px meta/path labels and single keep signal', async () => {
     await mountWorkspace()
     const card = candidate(G1_PATHS[1]!)
     const img = card.querySelector('img')!
     expect(img.className).toContain('object-cover')
-    expect(img.className).toContain('object-top')
+    expect(img.className).toContain('object-center')
+    expect(img.className).toContain('opacity-85')
 
     const meta = card.querySelector('[data-testid="dup-candidate-meta"]')!
     expect(meta.className).toContain('text-[11px]')
@@ -287,6 +288,7 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(kept.getAttribute('aria-pressed')).toBe('true')
     expect(kept.className).toContain('ring-2')
     expect(kept.className).toContain('ring-accent')
+    expect(kept.querySelector('img')!.className).not.toContain('opacity-85')
     expect(kept.querySelector('[data-testid="dup-keep-badge"]')).not.toBeNull()
     expect(card.getAttribute('aria-pressed')).toBe('false')
     expect(card.querySelector('[data-testid="dup-keep-hint"]')).not.toBeNull()

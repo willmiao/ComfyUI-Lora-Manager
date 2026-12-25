@@ -4346,6 +4346,7 @@
       "confirmTitle": "Confirm duplicate cleanup",
       "confirmSubtitle": "Keep 1 file per group · Undo within 20s",
       "confirmDelete": "Clean up {count} files",
+      "confirmDeleteOne": "Clean up 1 file",
       "stagedToastOne": "1 duplicate file staged for deletion",
       "stagedToastMany": "{count} duplicate files staged for deletion",
       "groupMarkedLabel": "Marked {size}",

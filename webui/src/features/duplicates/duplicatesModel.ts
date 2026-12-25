@@ -77,23 +77,16 @@ export function computeCleanupSummary(
   const ignored = new Set(ignoredHashes || [])
   const list = groups || []
   const visible = list.filter((g) => !ignored.has(g.hash))
-  const defaultKeep = buildInitialKeepMap(list, 'first')
 
   let totalDuplicateModels = 0
   let extraCopiesCount = 0
   let markedCount = 0
   let markedBytes = 0
-  let potentialBytes = 0
   const markedPaths: string[] = []
 
   for (const g of visible) {
     totalDuplicateModels += g.models.length
     extraCopiesCount += Math.max(0, g.models.length - 1)
-    const defaultMarked = markedPathsForGroup(g, defaultKeep)
-    for (const p of defaultMarked) {
-      const model = g.models.find((m) => m.file_path === p)
-      potentialBytes += Number(model?.file_size || 0)
-    }
   }
 
   for (const g of list) {
@@ -106,6 +99,8 @@ export function computeCleanupSummary(
       markedBytes += Number(model?.file_size || 0)
     }
   }
+  // Reclaimable bytes reflect the current keep selection so header and bottom bar agree.
+  const potentialBytes = markedBytes
 
   return {
     totalGroups: list.length,

@@ -186,7 +186,7 @@ describe('DuplicatesWorkspace', () => {
 
     const card = candidate('/models/Flux.1 D/style/a.safetensors')
     const pathEl = card.querySelector('[data-testid="dup-candidate-path"]')!
-    expect(pathEl.textContent?.trim()).toBe('…/style/a.safetensors')
+    expect(pathEl.textContent?.trim()).toBe('…/Flux.1 D/style/a.safetensors')
     expect(pathEl.getAttribute('title')).toBe('/models/Flux.1 D/style/a.safetensors')
     expect(pathEl.className).not.toContain('font-mono')
     expect(card.textContent).not.toContain('/models/Flux.1 D/style/a.safetensors')
@@ -559,7 +559,8 @@ describe('DuplicatesWorkspace', () => {
     expect(orig.getAttribute('aria-pressed')).toBe('true')
     expect(orig.className).toContain('ring-2')
     expect(orig.className).toContain('ring-accent')
-    expect(orig.className).toContain('flex-[1_1_200px]')
+    expect(orig.parentElement?.className).toContain('grid')
+    expect(orig.parentElement?.className).not.toContain('flex-[1_1_200px]')
     const keptBadge = orig.querySelector<HTMLElement>('[data-testid="dup-keep-badge"]')!
     expect(keptBadge).not.toBeNull()
     expect(keptBadge.className).toContain('rounded-full')

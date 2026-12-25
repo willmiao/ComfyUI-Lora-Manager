@@ -236,8 +236,14 @@ function candidateMetaLine(model: LoraModel): string {
 function shortPathTail(filePath: string): string {
   const normalized = String(filePath || '').replace(/\\/g, '/')
   const parts = normalized.split('/').filter(Boolean)
-  if (parts.length <= 2) return parts.join('/')
-  return `…/${parts.slice(-2).join('/')}`
+  if (parts.length <= 3) return `…/${parts.join('/')}`
+  return `…/${parts.slice(-3).join('/')}`
+}
+
+/** Real filename with extension (backend `file_name` may omit `.safetensors`). */
+function displayFileName(m: LoraModel): string {
+  const base = String(m.file_path || '').replace(/\\/g, '/').split('/').filter(Boolean).pop()
+  return base || m.file_name || m.model_name || ''
 }
 
 function groupMarkedSize(group: DuplicateGroup): number {
@@ -291,7 +297,7 @@ const manifestItems = computed(() =>
     return {
       path: p,
       model: m || null,
-      fileName: m?.file_name || p.split('/').pop() || p,
+      fileName: m ? displayFileName(m) : p.split('/').pop() || p,
       sizeLabel: formatFileSize(m ? Number(m.file_size || 0) : 0),
       thumbUrl: m?.preview_url && !failedPreviews.value.has(p) ? runtime.mediaUrl(m.preview_url) : '',
     }
@@ -554,7 +560,7 @@ onBeforeUnmount(() => {
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 class="lm-t-h1 font-semibold text-ink-strong">{{ t('loras.controls.duplicates.title', {}) }}</h1>
         <p data-testid="dup-summary-text" class="font-mono text-xs text-muted">
-          {{ t('webui.duplicates.summaryLine', { groups: summary.visibleGroups, copies: summary.extraCopiesCount, bytes: formatReclaimBytes(summary.potentialBytes) }) }}
+          {{ t('webui.duplicates.summaryLine', { groups: showIgnored ? groups.length : summary.visibleGroups, copies: summary.extraCopiesCount, bytes: formatReclaimBytes(summary.potentialBytes) }) }}
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -640,6 +646,10 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
+    <p v-if="displayedGroups.length" data-testid="dup-identical-note" class="text-xs text-muted">
+      {{ t('duplicates.help.identicalHashes') }}
+    </p>
+
     <!-- Body states -->
     <p v-if="loading && !groups.length" data-testid="dup-loading" class="rounded-xl border border-line bg-surface p-6 text-center text-xs text-muted">
       {{ t('webui.duplicates.scanning', {}) }}
@@ -678,7 +688,7 @@ onBeforeUnmount(() => {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span data-testid="dup-group-hash" class="font-mono text-xs text-muted" :title="group.hash">{{ group.hash.slice(0, 8) }}</span>
-            <span class="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] text-ink-soft">{{ t('webui.duplicates.copiesCount', { count: group.models.length }) }}</span>
+            <span class="text-xs font-semibold text-ink">{{ t('webui.duplicates.copiesCount', { count: group.models.length }) }}</span>
             <span data-testid="dup-group-marked-size" class="text-[11px] text-muted">{{ t('webui.duplicates.groupMarkedLabel', { size: formatReclaimBytes(groupMarkedSize(group)) }, `Marked ${formatReclaimBytes(groupMarkedSize(group))}`) }}</span>
           </div>
           <div class="flex items-center gap-2">
@@ -703,7 +713,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="mt-3 flex flex-wrap gap-3 pb-1">
+        <div class="mt-3 grid grid-cols-1 gap-3 pb-1 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
           <button
             v-for="model in group.models"
             :key="model.file_path"
@@ -714,17 +724,18 @@ onBeforeUnmount(() => {
             :data-marked="isMarkedForDelete(group, model.file_path) ? 'true' : 'false'"
             :aria-pressed="isKeptCandidate(group, model)"
             :aria-label="t('webui.duplicates.keepInstead', {})"
-            class="group min-w-[200px] flex-[1_1_200px] cursor-pointer rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            class="group min-w-0 cursor-pointer rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             :class="isKeptCandidate(group, model)
-              ? 'border-accent bg-accent-soft/30 ring-2 ring-accent'
+              ? 'border-transparent bg-accent-soft/20 ring-2 ring-accent'
               : 'border-line bg-surface hover:border-accent-border'"
             @click="selectKeep(group.hash, model.file_path)"
           >
-            <div class="relative">
+            <div class="relative h-44 overflow-hidden rounded-md bg-surface-2">
               <img
                 :src="previewSrcOf(model)"
                 :alt="model.model_name || model.file_name"
-                class="h-28 w-full rounded-lg bg-surface-2 object-cover object-top"
+                class="h-full w-full object-cover object-center"
+                :class="isKeptCandidate(group, model) ? '' : 'opacity-85'"
                 loading="lazy"
                 @error="onImgError(model)"
               >
@@ -748,13 +759,11 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="mt-2 space-y-0.5">
-              <div class="truncate text-xs font-medium text-ink" :title="model.file_name">
-                {{ model.file_name || model.model_name }}
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="truncate text-xs font-medium text-ink" :title="displayFileName(model)">{{ displayFileName(model) }}</span>
+                <span class="flex-none font-mono text-[11px] tabular-nums text-muted">{{ formatFileSize(model.file_size) }}</span>
               </div>
-              <div class="flex items-center justify-between gap-2 text-[11px] text-muted">
-                <span data-testid="dup-candidate-path" class="truncate text-[11px]" :title="model.file_path">{{ shortPathTail(model.file_path) }}</span>
-                <span class="flex-none font-mono tabular-nums">{{ formatFileSize(model.file_size) }}</span>
-              </div>
+              <div data-testid="dup-candidate-path" class="truncate text-[11px] text-muted" :title="model.file_path">{{ shortPathTail(model.file_path) }}</div>
               <div
                 v-if="candidateMetaLine(model)"
                 data-testid="dup-candidate-meta"
@@ -870,7 +879,7 @@ onBeforeUnmount(() => {
               class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
               @click="onConfirmDelete()"
             >
-              {{ cleanupBusy ? t('webui.duplicates.cleaningUp', {}) : t('webui.duplicates.confirmDelete', { count: cleanupSummary.markedCount }) }}
+              {{ cleanupBusy ? t('webui.duplicates.cleaningUp', {}) : cleanupSummary.markedCount === 1 ? t('webui.duplicates.confirmDeleteOne', {}) : t('webui.duplicates.confirmDelete', { count: cleanupSummary.markedCount }) }}
             </button>
           </div>
         </div>

@@ -4346,6 +4346,7 @@
             "confirmTitle": "[TODO: Translate] Confirm duplicate cleanup",
             "confirmSubtitle": "[TODO: Translate] Keep 1 file per group · Undo within 20s",
             "confirmDelete": "[TODO: Translate] Clean up {count} files",
+            "confirmDeleteOne": "[TODO: Translate] Clean up 1 file",
             "stagedToastOne": "[TODO: Translate] 1 duplicate file staged for deletion",
             "stagedToastMany": "[TODO: Translate] {count} duplicate files staged for deletion",
             "groupMarkedLabel": "[TODO: Translate] Marked {size}",
