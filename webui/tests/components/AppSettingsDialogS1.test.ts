@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import {
   fetchLlmModels,
+  fetchLoraRoots,
   fetchSettings,
   fetchVersionInfo,
   openSettingsLocation,
@@ -19,6 +20,7 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   saveAppSettings: vi.fn(),
   fetchSettings: vi.fn(),
   fetchLlmModels: vi.fn(),
+  fetchLoraRoots: vi.fn(),
   fetchVersionInfo: vi.fn(),
   openSettingsLocation: vi.fn(),
 }))
@@ -34,7 +36,7 @@ async function mountDialog(initial: Record<string, unknown> = {}, open = true) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
-  ui.setSettings({ webui_ui_mode: 'next', language: 'en', ...initial })
+  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: true, ...initial })
   wrapper = mount(AppSettingsDialog, {
     props: { open },
     attachTo: document.body,
@@ -61,6 +63,7 @@ beforeEach(() => {
   vi.mocked(saveAppSettings).mockReset().mockResolvedValue({ success: true })
   vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
   vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: ['gpt-4o-mini', 'gpt-4o'] })
+  vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: [] })
   vi.mocked(fetchVersionInfo).mockReset().mockResolvedValue({ success: true, version: '0.0.0-test' })
   vi.mocked(openSettingsLocation).mockReset().mockResolvedValue({ success: true, path: '/tmp/settings.json', mode: 'clipboard' })
   vi.mocked(assignLocation).mockReset()
@@ -74,19 +77,27 @@ afterEach(() => {
 })
 
 describe('AppSettingsDialog — F09 Stage S1', () => {
-  it('renders 4 implemented sections without empty placeholder nav items', async () => {
-    await mountDialog()
-    for (const id of ['general', 'interface', 'library', 'about']) {
+  it('shows native S1+S2 sections and hides ComfyUI Nodes in standalone mode', async () => {
+    await mountDialog({ standalone_mode: true })
+    for (const id of ['general', 'interface', 'library', 'organization', 'about']) {
       expect(exists(`settings-nav-${id}`)).toBe(true)
     }
-    expect(exists('settings-nav-organization')).toBe(false)
     expect(exists('settings-nav-comfyuiNodes')).toBe(false)
     expect(exists('settings-panel-general')).toBe(true)
-    expect(exists('settings-nav-organization')).toBe(false)
-    // No Organization or ComfyUI Nodes tabs in nav labels
-    const navText = q('settings-nav').textContent || ''
-    expect(navText).not.toContain('Organization')
-    expect(navText).not.toContain('ComfyUI Nodes')
+
+    // Deep-linking to nodes in standalone mode falls back safely to General
+    const piniaUi = useUiStore()
+    piniaUi.openSettings('nodes')
+    await flushPromises()
+    expect(exists('settings-panel-general')).toBe(true)
+
+    // Plugin mode exposes ComfyUI Nodes nav item
+    await mountDialog({ standalone_mode: false })
+    expect(exists('settings-nav-organization')).toBe(true)
+    expect(exists('settings-nav-nodes')).toBe(true)
+    q('settings-nav-nodes').click()
+    await flushPromises()
+    expect(exists('settings-panel-nodes')).toBe(true)
   })
 
   it('tracks draft and N unsaved across sections with Cancel left of Save', async () => {

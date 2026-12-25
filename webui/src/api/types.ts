@@ -103,6 +103,14 @@ export interface AppSettings {
   civitai_api_key_set?: boolean
   huggingface_api_key_set?: boolean
   settings_file?: string
+  auto_download_example_images?: boolean
+  optimize_example_images?: boolean
+  example_images_open_mode?: string
+  example_images_local_root?: string
+  unsorted_fallback_enabled?: boolean
+  unsorted_fallback_folder?: string
+  download_filename_templates?: Record<string, unknown> | string
+  download_path_templates?: Record<string, unknown> | string
   [key: string]: unknown
 }
 

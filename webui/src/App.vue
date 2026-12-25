@@ -60,6 +60,11 @@ const agentStore = useAgentEnrichStore()
 const fetchReportStore = useFetchReportStore()
 const toast = useToastStore()
 
+function onOrganizerOpenSettings(): void {
+  ui.filenameOrganizerOpen = false
+  ui.openSettings('organization')
+}
+
 function openAgentSettingsBridge(): void {
   agentStore.closeSetup()
   ui.openSettings('general', 'llm_provider')
@@ -282,6 +287,12 @@ onBeforeUnmount(() => {
       :folder-paths="railTemplatePaths"
       @close="railTemplateOpen = false"
       @open-settings="ui.openSettings('general')"
+    />
+    <FilenameTemplateDialog
+      v-if="ui.filenameOrganizerOpen"
+      :open="ui.filenameOrganizerOpen"
+      @close="ui.filenameOrganizerOpen = false"
+      @open-settings="onOrganizerOpenSettings"
     />
   </div>
 </template>

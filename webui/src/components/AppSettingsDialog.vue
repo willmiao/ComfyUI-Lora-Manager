@@ -6,9 +6,11 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Cpu,
   FileText,
   Folder,
   FolderOpen,
+  FolderTree,
   Info,
   LifeBuoy,
   Palette,
@@ -21,20 +23,22 @@ import {
 import { AVAILABLE_LOCALES, loadI18n, normalizeLocale, t } from '@/i18n'
 import {
   fetchLlmModels,
+  fetchLoraRoots,
   fetchSettings,
   fetchVersionInfo,
   openSettingsLocation,
   saveAppSettings,
 } from '@/api/lora'
 import { runtime } from '@/runtime/adapter'
+import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { assignLocation } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 import type { ThemeMode } from '@/runtime/theme'
 
 type UiMode = 'next' | 'legacy'
-type SectionId = 'general' | 'interface' | 'library' | 'about'
-type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw'
+type SectionId = 'general' | 'interface' | 'library' | 'organization' | 'nodes' | 'about'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -54,6 +58,10 @@ const searchOpen = ref(false)
 const highlightedField = ref('')
 const appVersion = ref('')
 const modelOptions = ref<string[]>([])
+const loraRoots = ref<string[]>([])
+const comfyFeedback = ref<{ text: string; ok: boolean } | null>(null)
+const pendingAfterClose = ref<'none' | 'organizer'>('none')
+let rootsSeq = 0
 const showCivitai = ref(false)
 const showHf = ref(false)
 const showLlmKey = ref(false)
@@ -83,6 +91,13 @@ const NON_SECRET_FIELDS = [
   'blur_mature_content',
   'show_only_sfw',
   'example_images_path',
+  'auto_download_example_images',
+  'optimize_example_images',
+  'example_images_open_mode',
+  'example_images_local_root',
+  'example_images_open_uri_template',
+  'unsorted_fallback_enabled',
+  'unsorted_fallback_folder',
 ] as const
 
 type NonSecretKey = (typeof NON_SECRET_FIELDS)[number]
@@ -100,6 +115,13 @@ const draft = reactive<Record<NonSecretKey, string | boolean>>({
   blur_mature_content: true,
   show_only_sfw: false,
   example_images_path: '',
+  auto_download_example_images: false,
+  optimize_example_images: true,
+  example_images_open_mode: 'system',
+  example_images_local_root: '',
+  example_images_open_uri_template: '',
+  unsorted_fallback_enabled: false,
+  unsorted_fallback_folder: 'unsorted',
 })
 const secretDraft = reactive<Record<SecretKey, string>>({
   civitai_api_key: '',
@@ -123,6 +145,8 @@ const navGroups = computed(() => [
     label: t('webui.settings.groupLibraryMaintenance', {}),
     items: [
       { id: 'library' as SectionId, label: t('settings.nav.library', {}), icon: FolderOpen },
+      { id: 'organization' as SectionId, label: t('settings.nav.organization', {}), icon: FolderTree },
+      ...(!ui.standalone ? [{ id: 'nodes' as SectionId, label: t('settings.nav.comfyuiNodes', {}), icon: Cpu }] : []),
       { id: 'about' as SectionId, label: t('settings.nav.about', {}), icon: Info },
     ],
   },
@@ -151,7 +175,8 @@ interface IndexedField {
   label: string
 }
 
-const fieldIndex = computed<IndexedField[]>(() => [
+const fieldIndex = computed<IndexedField[]>(() => {
+  const items: IndexedField[] = [
   { fieldId: 'webui_ui_mode', section: 'general', label: t('webui.settings.uiModeLabel', {}) },
   { fieldId: 'language', section: 'general', label: t('common.language.select', {}) },
   { fieldId: 'civitai_api_key', section: 'general', label: t('settings.civitaiApiKey', {}) },
@@ -165,8 +190,22 @@ const fieldIndex = computed<IndexedField[]>(() => [
   { fieldId: 'show_quantization_on_card', section: 'interface', label: t('settings.layoutSettings.showQuantizationOnCard', {}) },
   { fieldId: 'blur_mature_content', section: 'interface', label: t('settings.contentFiltering.blurNsfwContent', {}) },
   { fieldId: 'show_only_sfw', section: 'interface', label: t('settings.contentFiltering.showOnlySfw', {}) },
-  { fieldId: 'example_images_path', section: 'library', label: t('settings.exampleImages.localRoot', {}) },
-])
+  { fieldId: 'example_images_path', section: 'library', label: t('settings.exampleImages.downloadLocation', {}) },
+  { fieldId: 'auto_download_example_images', section: 'library', label: t('settings.exampleImages.autoDownload', {}) },
+  { fieldId: 'optimize_example_images', section: 'library', label: t('settings.exampleImages.optimizeImages', {}) },
+  { fieldId: 'example_images_open_mode', section: 'library', label: t('settings.exampleImages.openMode', {}) },
+  { fieldId: 'example_images_local_root', section: 'library', label: t('settings.exampleImages.localRoot', {}) },
+  { fieldId: 'example_images_open_uri_template', section: 'library', label: t('settings.exampleImages.uriTemplate', {}) },
+  { fieldId: 'unsorted_fallback_enabled', section: 'organization', label: t('settings.priorityTags.unsortedFallback.label', {}) },
+  { fieldId: 'unsorted_fallback_folder', section: 'organization', label: t('settings.priorityTags.unsortedFallback.folderLabel', {}) },
+  { fieldId: 'open_comfyui_settings', section: 'nodes', label: t('settings.comfyuiNodes.openButton', {}) },
+  ]
+  return items.filter((entry) => (
+    entry.fieldId === 'example_images_local_root' ? draft.example_images_open_mode !== 'system' :
+    entry.fieldId === 'example_images_open_uri_template' ? draft.example_images_open_mode === 'uri_template' :
+    entry.section === 'nodes' ? !ui.standalone : true
+  ))
+})
 
 const searchResults = computed<IndexedField[]>(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -201,6 +240,15 @@ function syncDraft(): void {
   draft.blur_mature_content = s.blur_mature_content !== false
   draft.show_only_sfw = Boolean(s.show_only_sfw)
   draft.example_images_path = String(s.example_images_path || '')
+  draft.auto_download_example_images = Boolean(s.auto_download_example_images)
+  draft.optimize_example_images = s.optimize_example_images !== false
+  draft.example_images_open_mode = String(s.example_images_open_mode || 'system')
+  draft.example_images_local_root = String(s.example_images_local_root || '')
+  draft.example_images_open_uri_template = String(s.example_images_open_uri_template || '')
+  draft.unsorted_fallback_enabled = Boolean(s.unsorted_fallback_enabled)
+  draft.unsorted_fallback_folder = String(s.unsorted_fallback_folder || 'unsorted')
+  loraRoots.value = []
+  comfyFeedback.value = null
   for (const k of SECRET_FIELDS) secretDraft[k] = ''
   showCivitai.value = false
   showHf.value = false
@@ -214,9 +262,8 @@ function syncDraft(): void {
 }
 
 function normalizeSection(value: string): SectionId {
-  return (['general', 'interface', 'library', 'about'] as const).includes(value as SectionId)
-    ? (value as SectionId)
-    : 'general'
+  const allowed: SectionId[] = ['general', 'interface', 'library', 'organization', ...(ui.standalone ? [] : (['nodes'] as SectionId[])), 'about']
+  return allowed.includes(value as SectionId) ? (value as SectionId) : 'general'
 }
 
 function focusField(fieldId: string): void {
@@ -248,6 +295,7 @@ function applyNavRequest(): void {
 
 function requestClose(): void {
   if (saving.value) return
+  pendingAfterClose.value = 'none'
   if (isDirty.value) {
     discardConfirmOpen.value = true
     void nextTick(() => discardCancelEl.value?.focus())
@@ -257,9 +305,90 @@ function requestClose(): void {
 }
 
 function discardChanges(): void {
+  const nextAction = pendingAfterClose.value
+  pendingAfterClose.value = 'none'
   discardConfirmOpen.value = false
   syncDraft()
   emit('close')
+  if (nextAction === 'organizer') void nextTick(() => ui.openFilenameOrganizer())
+}
+
+function openFilenameOrganizerFlow(): void {
+  if (isDirty.value) {
+    pendingAfterClose.value = 'organizer'
+    discardConfirmOpen.value = true
+    void nextTick(() => discardCancelEl.value?.focus())
+    return
+  }
+  emit('close')
+  void nextTick(() => ui.openFilenameOrganizer())
+}
+
+function classicBridgeHref(open: string, targetId?: string): string {
+  const base = classicModalHref(open)
+  if (!targetId) return base
+  return `${base}&settings_target=${encodeURIComponent(targetId)}`
+}
+
+function readStringMap(raw: unknown): Record<string, string> {
+  let obj: Record<string, unknown> = {}
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) obj = parsed as Record<string, unknown>
+    } catch {
+      obj = {}
+    }
+  } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>
+  }
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string') out[k] = v
+  }
+  return out
+}
+
+const DEFAULT_PATH_TEMPLATES: Record<string, string> = {
+  lora: '{base_model}/{first_tag}',
+  checkpoint: '{base_model}',
+  embedding: '{first_tag}',
+}
+
+const templateTypes = computed(() => [
+  { id: 'lora', label: t('settings.downloadPathTemplates.modelTypes.lora', {}), fileTarget: 'loraFilenameTemplate', pathTarget: 'loraTemplatePreset' },
+  { id: 'checkpoint', label: t('settings.downloadPathTemplates.modelTypes.checkpoint', {}), fileTarget: 'checkpointFilenameTemplate', pathTarget: 'checkpointTemplatePreset' },
+  { id: 'embedding', label: t('settings.downloadPathTemplates.modelTypes.embedding', {}), fileTarget: 'embeddingFilenameTemplate', pathTarget: 'embeddingTemplatePreset' },
+])
+
+function filenameTemplateFor(typeId: string): string {
+  const map = readStringMap(ui.settings.download_filename_templates)
+  return map[typeId] ?? (typeId === 'lora' ? map.loras : undefined) ?? ''
+}
+
+function pathTemplateFor(typeId: string): string {
+  const map = readStringMap(ui.settings.download_path_templates)
+  return map[typeId] || DEFAULT_PATH_TEMPLATES[typeId] || ''
+}
+
+async function loadLoraRoots(): Promise<void> {
+  const seq = ++rootsSeq
+  try {
+    const res = await fetchLoraRoots()
+    if (seq !== rootsSeq) return
+    const roots = Array.isArray(res?.roots) ? res.roots : []
+    const detailPaths = Array.isArray(res?.root_details) ? res.root_details.map((d) => d.path).filter(Boolean) : []
+    loraRoots.value = roots.length ? roots : detailPaths
+  } catch {
+    if (seq === rootsSeq) loraRoots.value = []
+  }
+}
+
+async function onOpenComfyUISettings(): Promise<void> {
+  const res = await openComfyUISettingsNative()
+  comfyFeedback.value = res
+    ? { text: t('settings.comfyuiNodes.openSucceeded', {}), ok: true }
+    : { text: t('settings.comfyuiNodes.openFailed', {}), ok: false }
 }
 
 function toggleSwitch(key: SwitchKey): void {
@@ -446,6 +575,8 @@ watch(
   () => activeSection.value,
   (sec) => {
     if (sec === 'about') ensureVersionLoaded()
+    if (sec === 'library') void loadLoraRoots()
+    comfyFeedback.value = null
   },
 )
 
@@ -455,6 +586,7 @@ watch(
     if (open) {
       syncDraft()
       applyNavRequest()
+      if (activeSection.value === 'library') void loadLoraRoots()
       void loadModelsForProvider()
       ensureVersionLoaded()
     } else if (wasOpen) {
@@ -944,36 +1076,290 @@ onBeforeUnmount(() => {
 
             <!-- Library -->
             <section v-else-if="activeSection === 'library'" data-testid="settings-panel-library">
-              <h3 class="mb-3.5 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.library', {}) }}</h3>
+              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.library', {}) }}</h3>
 
-              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.exampleImages', {}) }}</div>
-                <div class="px-[18px] py-4">
-                  <label for="settings-field-example_images_path" class="mb-2.5 block text-[13.5px] font-medium text-ink">{{ t('settings.exampleImages.localRoot', {}) }}</label>
-                  <div class="relative flex items-center">
-                    <Folder :size="16" :stroke-width="1.8" class="pointer-events-none absolute left-3 text-accent" aria-hidden="true" />
-                    <input
-                      id="settings-field-example_images_path"
-                      v-model="draft.example_images_path"
-                      type="text"
-                      autocomplete="off"
-                      :placeholder="t('settings.exampleImages.downloadLocationPlaceholder', {})"
-                      data-testid="settings-field-example_images_path"
-                      class="h-[42px] w-full rounded-[10px] border bg-[var(--lm-input)] pl-10 pr-10 font-mono text-[12.5px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                      :class="[examplePathInvalid ? 'border-danger' : 'border-line-strong', fieldRingClass('example_images_path')]"
-                    />
-                    <button
-                      v-if="draft.example_images_path"
-                      type="button"
-                      class="absolute right-2 grid size-7 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink"
-                      :aria-label="t('common.actions.reset', {})"
-                      data-testid="settings-example-path-clear"
-                      @click="draft.example_images_path = ''"
-                    >
-                      <X :size="14" :stroke-width="1.8" aria-hidden="true" />
-                    </button>
+
+                <div class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2.5">
+                  <label for="settings-field-example_images_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.exampleImages.downloadLocation', {}) }}</label>
+                  <div class="flex min-w-[240px] flex-1 items-center">
+                    <div class="relative flex w-full items-center">
+                      <Folder :size="16" :stroke-width="1.8" class="pointer-events-none absolute left-3 text-accent" aria-hidden="true" />
+                      <input
+                        id="settings-field-example_images_path"
+                        v-model="draft.example_images_path"
+                        type="text"
+                        autocomplete="off"
+                        :placeholder="t('settings.exampleImages.downloadLocationPlaceholder', {})"
+                        data-testid="settings-field-example_images_path"
+                        class="h-[42px] w-full rounded-[10px] border bg-[var(--lm-input)] pl-10 pr-10 font-mono text-[12.5px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                        :class="[examplePathInvalid ? 'border-danger' : 'border-line-strong', fieldRingClass('example_images_path')]"
+                      />
+                      <button
+                        v-if="draft.example_images_path"
+                        type="button"
+                        class="absolute right-2 grid size-7 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink"
+                        :aria-label="t('common.actions.reset', {})"
+                        data-testid="settings-example-path-clear"
+                        @click="draft.example_images_path = ''"
+                      >
+                        <X :size="14" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
+
+                <div
+                  v-for="sw in [
+                    { key: 'auto_download_example_images', label: t('settings.exampleImages.autoDownload', {}) },
+                    { key: 'optimize_example_images', label: t('settings.exampleImages.optimizeImages', {}) },
+                  ]"
+                  :key="sw.key"
+                  class="flex min-h-[54px] items-center justify-between gap-4 border-b border-line px-[18px] py-2"
+                >
+                  <label :for="`settings-field-${sw.key}`" class="text-[13.5px] font-medium text-ink">{{ sw.label }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${sw.key}`"
+                    :data-testid="`settings-field-${sw.key}`"
+                    :aria-checked="draft[sw.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft[sw.key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(sw.key)]"
+                    @click="toggleSwitch(sw.key as SwitchKey)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[sw.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+
+                <div class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label for="settings-field-example_images_open_mode" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.exampleImages.openMode', {}) }}</label>
+                  <div class="relative w-[260px] shrink-0 max-w-full">
+                    <select
+                      id="settings-field-example_images_open_mode"
+                      v-model="draft.example_images_open_mode"
+                      data-testid="settings-field-example_images_open_mode"
+                      class="w-full appearance-none pr-9"
+                      :class="[inputCls, fieldRingClass('example_images_open_mode')]"
+                    >
+                      <option value="system">{{ t('settings.exampleImages.openModeOptions.system', {}) }}</option>
+                      <option value="clipboard">{{ t('settings.exampleImages.openModeOptions.clipboard', {}) }}</option>
+                      <option value="uri_template">{{ t('settings.exampleImages.openModeOptions.uriTemplate', {}) }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <div v-if="draft.example_images_open_mode !== 'system'" class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label for="settings-field-example_images_local_root" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.exampleImages.localRoot', {}) }}</label>
+                  <div class="flex min-w-[240px] flex-1 items-center">
+                    <input
+                      id="settings-field-example_images_local_root"
+                      v-model="draft.example_images_local_root"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.exampleImages.localRootPlaceholder', {})"
+                      data-testid="settings-field-example_images_local_root"
+                      class="w-full"
+                      :class="[inputMonoCls, fieldRingClass('example_images_local_root')]"
+                    />
+                  </div>
+                </div>
+
+                <div v-if="draft.example_images_open_mode === 'uri_template'" class="flex min-h-[54px] flex-wrap items-center gap-[18px] px-[18px] py-2">
+                  <label for="settings-field-example_images_open_uri_template" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.exampleImages.uriTemplate', {}) }}</label>
+                  <div class="flex min-w-[240px] flex-1 items-center">
+                    <input
+                      id="settings-field-example_images_open_uri_template"
+                      v-model="draft.example_images_open_uri_template"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.exampleImages.uriTemplatePlaceholder', {})"
+                      data-testid="settings-field-example_images_open_uri_template"
+                      class="w-full"
+                      :class="[inputMonoCls, fieldRingClass('example_images_open_uri_template')]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="flex items-center justify-between border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">
+                  <span>{{ t('settings.nav.modelPaths', {}) }}</span>
+                  <span v-if="loraRoots.length" class="font-mono text-[11.5px] font-normal text-subtle">{{ loraRoots.length }}</span>
+                </div>
+                <ul v-if="loraRoots.length" class="max-h-[160px] overflow-y-auto" data-testid="settings-library-roots-list">
+                  <li v-for="root in loraRoots" :key="root" class="truncate border-b border-line px-[18px] py-2 font-mono text-[12px] text-ink-soft last:border-b-0" :title="root">{{ root }}</li>
+                </ul>
+                <a
+                  :href="classicBridgeHref('settings', 'defaultLoraRoot')"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="bridgeNewTabHint"
+                  class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover"
+                  data-testid="settings-library-model-paths-bridge"
+                >
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sections.folderSettings', {}) }}</span>
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </a>
+              </div>
+            </section>
+
+            <!-- Organization -->
+            <section v-else-if="activeSection === 'organization'" data-testid="settings-panel-organization">
+              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.organization', {}) }}</h3>
+
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="flex items-center justify-between gap-3 border-b border-line px-[18px] py-2">
+                  <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.filenameTemplates.title', {}) }}</span>
+                  <button
+                    type="button"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 text-[12px] font-semibold text-accent transition-colors hover:bg-accent hover:text-accent-ink"
+                    data-testid="settings-run-filename-organizer"
+                    @click="openFilenameOrganizerFlow"
+                  >
+                    {{ t('webui.folderOps.filenameTemplate.title', {}) }}
+                  </button>
+                </div>
+                <div
+                  v-for="mt in templateTypes"
+                  :key="mt.id"
+                  class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2 last:border-b-0"
+                >
+                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ mt.label }}</div>
+                  <div class="flex min-w-[240px] flex-1 items-center gap-2">
+                    <div class="flex h-10 min-w-0 flex-1 items-center rounded-[9px] border border-line bg-[var(--lm-input)] px-3 font-mono text-[12.5px]" :title="filenameTemplateFor(mt.id)">
+                      <span v-if="filenameTemplateFor(mt.id)" class="truncate text-ink">{{ filenameTemplateFor(mt.id) }}</span>
+                      <span v-else class="truncate font-sans text-[13px] text-subtle">{{ t('webui.settings.keepOriginal', {}) }}</span>
+                    </div>
+                    <a
+                      :href="classicBridgeHref('settings', mt.fileTarget)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      :title="bridgeNewTabHint"
+                      :aria-label="mt.label"
+                      :data-testid="`settings-edit-filename-${mt.id}`"
+                      class="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line text-muted transition-colors hover:bg-hover hover:text-accent"
+                    >
+                      <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.downloadPathTemplates.title', {}) }}</div>
+                <div
+                  v-for="mt in templateTypes"
+                  :key="mt.id"
+                  class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2 last:border-b-0"
+                >
+                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ mt.label }}</div>
+                  <div class="flex min-w-[240px] flex-1 items-center gap-2">
+                    <div class="flex h-10 min-w-0 flex-1 items-center rounded-[9px] border border-line bg-[var(--lm-input)] px-3 font-mono text-[12.5px] text-ink" :title="pathTemplateFor(mt.id)">
+                      <span class="truncate">{{ pathTemplateFor(mt.id) }}</span>
+                    </div>
+                    <a
+                      :href="classicBridgeHref('settings', mt.pathTarget)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      :title="bridgeNewTabHint"
+                      :aria-label="mt.label"
+                      :data-testid="`settings-edit-pathtemplate-${mt.id}`"
+                      class="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line text-muted transition-colors hover:bg-hover hover:text-accent"
+                    >
+                      <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="flex min-h-[54px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
+                  <label for="settings-field-unsorted_fallback_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.priorityTags.unsortedFallback.label', {}) }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    id="settings-field-unsorted_fallback_enabled"
+                    data-testid="settings-field-unsorted_fallback_enabled"
+                    :aria-checked="draft.unsorted_fallback_enabled ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft.unsorted_fallback_enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('unsorted_fallback_enabled')]"
+                    @click="toggleSwitch('unsorted_fallback_enabled')"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.unsorted_fallback_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label for="settings-field-unsorted_fallback_folder" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.priorityTags.unsortedFallback.folderLabel', {}) }}</label>
+                  <div class="flex min-w-[200px] flex-1 items-center">
+                    <input
+                      id="settings-field-unsorted_fallback_folder"
+                      v-model="draft.unsorted_fallback_folder"
+                      type="text"
+                      :disabled="!draft.unsorted_fallback_enabled"
+                      data-testid="settings-field-unsorted_fallback_folder"
+                      class="w-full disabled:opacity-50"
+                      :class="[inputCls, fieldRingClass('unsorted_fallback_folder')]"
+                    />
+                  </div>
+                </div>
+
+                <a :href="classicBridgeHref('settings', 'autoOrganizeExclusions')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-auto-organize-exclusions">
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.autoOrganizeExclusions.label', {}) }}</span>
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </a>
+                <a :href="classicBridgeHref('settings', 'loraPriorityTagsInput')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-priority-tags">
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sections.priorityTags', {}) }}</span>
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </a>
+                <a :href="classicBridgeHref('settings', 'downloadSkipBaseModelsToggle')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-download-rules">
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.downloadSkipBaseModels.label', {}) }}</span>
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </a>
+              </div>
+            </section>
+
+            <!-- ComfyUI Nodes (plugin mode only) -->
+            <section v-else-if="activeSection === 'nodes' && !ui.standalone" data-testid="settings-panel-nodes">
+              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.comfyuiNodes', {}) }}</h3>
+
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.comfyuiNodes.title', {}) }}</div>
+                <div class="px-[18px] py-4">
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      id="settings-field-open_comfyui_settings"
+                      data-testid="settings-open-comfyui-settings-btn"
+                      class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+                      @click="onOpenComfyUISettings"
+                    >
+                      {{ t('settings.comfyuiNodes.openButton', {}) }}
+                      <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                    <span
+                      v-if="comfyFeedback"
+                      role="status"
+                      data-testid="settings-comfyui-feedback"
+                      class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium"
+                      :class="comfyFeedback.ok ? 'bg-success/12 text-success' : 'bg-amber/12 text-amber'"
+                    >{{ comfyFeedback.text }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.sendToWorkflow', {}) }}</div>
+                <a :href="classicBridgeHref('settings', 'sendToWorkflowExcludedClasses')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-s2w-classes">
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sendToWorkflowExclusions.nodeClasses.label', {}) }}</span>
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </a>
+                <a :href="classicBridgeHref('settings', 'sendToWorkflowExcludedTitles')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-s2w-titles">
+                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sendToWorkflowExclusions.titlePatterns.label', {}) }}</span>
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </a>
               </div>
             </section>
 
@@ -1037,7 +1423,7 @@ onBeforeUnmount(() => {
             </span>
           </div>
 
-          <div v-if="activeSection === 'about' && !isDirty && !saving" class="ml-auto flex items-center">
+          <div v-if="(activeSection === 'about' || activeSection === 'nodes') && !isDirty && !saving" class="ml-auto flex items-center">
             <button
               type="button"
               class="h-[38px] rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink-soft transition-colors hover:bg-hover"

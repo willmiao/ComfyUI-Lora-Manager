@@ -420,9 +420,9 @@
       "clipboardFallback": "Settings path: {{path}}"
     },
     "comfyuiNodes": {
-      "title": "ComfyUI Node Settings",
+      "title": "ComfyUI node settings",
       "description": "Node-related settings are available in ComfyUI Settings.",
-      "openButton": "Open ComfyUI Settings",
+      "openButton": "Open ComfyUI settings",
       "modelNameDisplayLink": "Node labels are configured separately in ComfyUI Node Settings",
       "openSucceeded": "ComfyUI Settings opened.",
       "openFailed": "Could not open ComfyUI Settings. Please open ComfyUI first."
@@ -437,11 +437,11 @@
       "licenseIcons": "License Icons",
       "misc": "Miscellaneous",
       "backup": "Backups",
-      "folderSettings": "Default Roots",
+      "folderSettings": "Default roots",
       "recipeSettings": "Recipes",
       "extraFolderPaths": "Extra Folder Paths",
       "downloadPathTemplates": "Download Path Templates",
-      "priorityTags": "Priority Tags",
+      "priorityTags": "Priority tags",
       "versionScope": "Version Scope",
       "priceTracking": "Buzz Download Prices",
       "exampleImages": "Example images",
@@ -458,7 +458,7 @@
       "library": "Library",
       "organization": "Organization",
       "about": "About",
-      "modelPaths": "Model Paths"
+      "modelPaths": "Model paths"
     },
     "about": {
       "environmentTitle": "Environment",
@@ -831,7 +831,7 @@
       }
     },
     "downloadPathTemplates": {
-      "title": "Download Path Templates",
+      "title": "Download path templates",
       "help": "Configure folder structures for different model types when downloading from CivitAI.",
       "availablePlaceholders": "Available placeholders:",
       "templateOptions": {
@@ -869,7 +869,7 @@
       }
     },
     "filenameTemplates": {
-      "title": "Filename Templates",
+      "title": "Filename templates",
       "help": "Configure filenames for downloaded models per model type. Leave empty to keep original filenames on download; applying an empty template restores the recorded original filenames of previously renamed models. The original filename is always preserved in the model's metadata.",
       "availablePlaceholders": "Available placeholders:",
       "templatePlaceholder": "Enter filename template (e.g., {base_model}-{model_name}-{version_name})",
@@ -885,12 +885,12 @@
       }
     },
     "exampleImages": {
-      "downloadLocation": "Download Location",
+      "downloadLocation": "Download location",
       "downloadLocationPlaceholder": "Enter folder path for example images",
       "downloadLocationHelp": "Enter the folder path where example images from CivitAI will be saved",
-      "autoDownload": "Auto Download Example Images",
+      "autoDownload": "Auto download example images",
       "autoDownloadHelp": "Automatically download example images for models that don't have them (requires download location to be set)",
-      "openMode": "Open Example Images Action",
+      "openMode": "Open example images action",
       "openModeHelp": "Choose whether the action opens on the server, copies a mapped local path, or launches a custom URI.",
       "openModeOptions": {
         "system": "Open on server",
@@ -900,12 +900,12 @@
       "localRoot": "Local example images root",
       "localRootHelp": "Optional local or mounted root that mirrors the server example images directory. If blank, the server path is reused.",
       "localRootPlaceholder": "Example: /Volumes/ComfyUI/example_images",
-      "uriTemplate": "Open URI Template",
+      "uriTemplate": "Open URI template",
       "uriTemplateHelp": "Use a custom deep link such as a file URI or a Shortcuts link.",
       "uriTemplatePlaceholder": "Example: shortcuts://run-shortcut?name=Open%20Finder&input=text&text={{encoded_local_path}}",
       "uriTemplatePlaceholders": "Available placeholders: {{local_path}}, {{encoded_local_path}}, {{relative_path}}, {{encoded_relative_path}}, {{file_uri}}, {{encoded_file_uri}}",
       "openModeWikiLink": "Learn more about remote open modes",
-      "optimizeImages": "Optimize Downloaded Images",
+      "optimizeImages": "Optimize downloaded images",
       "optimizeImagesHelp": "Optimize example images to reduce file size and improve loading speed (metadata will be preserved)",
       "download": "Download",
       "restartRequired": "Requires restart"
@@ -3657,6 +3657,7 @@
     "groupLibraryMaintenance": "Library & maintenance",
     "cardInterfaceLanguage": "Interface & language",
     "cardApiKeys": "API keys",
+    "keepOriginal": "Keep original",
     "saveChanges": "Save changes",
       "unsavedCount": "{count} unsaved",
       "discardTitle": "Discard unsaved changes?",

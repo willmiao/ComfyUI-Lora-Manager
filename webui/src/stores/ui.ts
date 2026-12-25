@@ -59,6 +59,7 @@ export const useUiStore = defineStore('ui', () => {
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
   const settingsDialogOpen = ref(false)
+  const filenameOrganizerOpen = ref(false)
   const settingsNavRequest = ref({ seq: 0, section: 'general', fieldId: '' })
   const detailOverlayOpen = ref(false)
   const taskCenterOpen = ref(false)
@@ -89,6 +90,10 @@ export const useUiStore = defineStore('ui', () => {
   function setThemeMode(mode: ThemeMode): void {
     themeMode.value = mode
     resolvedTheme.value = persistThemeMode(mode)
+  }
+
+  function openFilenameOrganizer(): void {
+    filenameOrganizerOpen.value = true
   }
 
   function openSettings(section = 'general', fieldId = ''): void {
@@ -124,6 +129,8 @@ export const useUiStore = defineStore('ui', () => {
     searchOptions,
     filterPanelOpen,
     settingsDialogOpen,
+    filenameOrganizerOpen,
+    openFilenameOrganizer,
     settingsNavRequest,
     openSettings,
     detailOverlayOpen,

@@ -3657,6 +3657,7 @@
             "groupLibraryMaintenance": "[TODO: Translate] Library & maintenance",
             "cardInterfaceLanguage": "[TODO: Translate] Interface & language",
             "cardApiKeys": "[TODO: Translate] API keys",
+            "keepOriginal": "[TODO: Translate] Keep original",
             "saveChanges": "[TODO: Translate] Save changes",
             "unsavedCount": "[TODO: Translate] {count} unsaved",
             "discardTitle": "[TODO: Translate] Discard unsaved changes?",
