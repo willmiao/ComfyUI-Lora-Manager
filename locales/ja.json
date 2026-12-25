@@ -3653,6 +3653,10 @@
         "settings": {
             "loadFailed": "[TODO: Translate] Could not load settings",
             "bridgeNewTabHint": "[TODO: Translate] Opens in a new tab · keeps current interface",
+            "groupWorkspace": "[TODO: Translate] Workspace",
+            "groupLibraryMaintenance": "[TODO: Translate] Library & maintenance",
+            "cardInterfaceLanguage": "[TODO: Translate] Interface & language",
+            "cardApiKeys": "[TODO: Translate] API keys",
             "saveChanges": "[TODO: Translate] Save changes",
             "unsavedCount": "[TODO: Translate] {count} unsaved",
             "discardTitle": "[TODO: Translate] Discard unsaved changes?",

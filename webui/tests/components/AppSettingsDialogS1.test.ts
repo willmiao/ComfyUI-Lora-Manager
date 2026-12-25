@@ -223,7 +223,7 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     await mountDialog()
     q('settings-nav-about').click()
     await flushPromises()
-    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+    expect(exists('app-settings-close-footer')).toBe(true)
 
     for (const [id, openParam] of [
       ['settings-open-full', 'open=settings'],
@@ -360,5 +360,60 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     await flushPromises()
     expect(exists('settings-unsaved-count')).toBe(false)
     expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+  })
+
+  it('toggles Switch role buttons and eye buttons cleanly and saves switch state', async () => {
+    await mountDialog({ show_only_sfw: false })
+    q('settings-nav-interface').click()
+    await flushPromises()
+    const sw = q<HTMLButtonElement>('settings-field-show_only_sfw')
+    expect(sw.getAttribute('role')).toBe('switch')
+    expect(sw.getAttribute('aria-checked')).toBe('false')
+    sw.click()
+    await flushPromises()
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+    expect(q('settings-unsaved-count').textContent).toContain('1 unsaved')
+    q('app-settings-apply').click()
+    await flushPromises()
+    expect(vi.mocked(saveAppSettings).mock.calls.at(-1)?.[0]).toEqual({ show_only_sfw: true })
+
+    // Reopen general -> eye toggle reveals typed draft input type
+    await wrapper!.setProps({ open: false })
+    await wrapper!.setProps({ open: true })
+    await flushPromises()
+    const keyInput = q<HTMLInputElement>('settings-field-civitai_api_key')
+    expect(keyInput.type).toBe('password')
+    q('settings-eye-civitai').click()
+    await flushPromises()
+    expect(q<HTMLInputElement>('settings-field-civitai_api_key').type).toBe('text')
+  })
+
+  it('shows only a Close footer action on clean About (no disabled Save button)', async () => {
+    const { wrapper: w } = await mountDialog()
+    q('settings-nav-about').click()
+    await flushPromises()
+    expect(exists('app-settings-apply')).toBe(false)
+    expect(exists('app-settings-cancel')).toBe(false)
+    expect(exists('app-settings-close-footer')).toBe(true)
+
+    // Bridge rows carry tooltip title and single-line titles (no inline new-tab subtitle)
+    const help = q<HTMLAnchorElement>('settings-open-help')
+    expect(help.getAttribute('title')).toContain('Opens in a new tab')
+    expect(help.textContent).not.toContain('Opens in a new tab')
+
+    q('app-settings-close-footer').click()
+    await flushPromises()
+    expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('clears example_images_path via inline clear button and marks dirty', async () => {
+    await mountDialog({ example_images_path: '/existing/root' })
+    q('settings-nav-library').click()
+    await flushPromises()
+    expect(q<HTMLInputElement>('settings-field-example_images_path').value).toBe('/existing/root')
+    q('settings-example-path-clear').click()
+    await flushPromises()
+    expect(q<HTMLInputElement>('settings-field-example_images_path').value).toBe('')
+    expect(exists('settings-unsaved-count')).toBe(true)
   })
 })

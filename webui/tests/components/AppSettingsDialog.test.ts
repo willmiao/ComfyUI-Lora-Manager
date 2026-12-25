@@ -115,7 +115,8 @@ describe('AppSettingsDialog', () => {
       expect(link.getAttribute('aria-disabled')).toBeNull()
       expect(link.className).toContain('hover:bg-hover')
       expect(link.className).toContain('text-ink')
-      expect(link.textContent).toContain('Opens in a new tab · keeps current interface')
+      expect(link.getAttribute('title')).toContain('Opens in a new tab · keeps current interface')
+      expect(link.textContent).not.toContain('Opens in a new tab')
     }
   })
 })

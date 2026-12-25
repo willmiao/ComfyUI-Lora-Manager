@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
+  Check,
+  ChevronDown,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
+  Folder,
   FolderOpen,
+  Info,
   LifeBuoy,
-  Monitor,
-  Moon,
+  Palette,
   RefreshCw,
   Search,
-  Settings as SettingsIcon,
+  SlidersHorizontal,
   Stethoscope,
-  Sun,
   X,
 } from '@lucide/vue'
 import { AVAILABLE_LOCALES, loadI18n, normalizeLocale, t } from '@/i18n'
@@ -30,6 +34,7 @@ import type { ThemeMode } from '@/runtime/theme'
 
 type UiMode = 'next' | 'legacy'
 type SectionId = 'general' | 'interface' | 'library' | 'about'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -42,17 +47,20 @@ const discardCancelEl = ref<HTMLButtonElement | null>(null)
 const activeSection = ref<SectionId>('general')
 const saving = ref(false)
 const saveError = ref('')
+const failedKeys = ref<string[]>([])
 const discardConfirmOpen = ref(false)
 const searchQuery = ref('')
 const searchOpen = ref(false)
 const highlightedField = ref('')
 const appVersion = ref('')
 const modelOptions = ref<string[]>([])
+const showCivitai = ref(false)
+const showHf = ref(false)
+const showLlmKey = ref(false)
 let highlightTimer: ReturnType<typeof setTimeout> | null = null
 let versionLoaded = false
 let modelSeq = 0
 
-// Client preset defaults mirror py/services/llm_service.py PROVIDER_PRESETS.
 const AI_PROVIDERS: { id: string; defaultBase: string }[] = [
   { id: 'openai', defaultBase: 'https://api.openai.com/v1' },
   { id: 'ollama', defaultBase: 'http://localhost:11434/v1' },
@@ -100,12 +108,26 @@ const secretDraft = reactive<Record<SecretKey, string>>({
 })
 const baseline = ref<Record<NonSecretKey, string | boolean>>({ ...draft })
 
-const navSections = computed<{ id: SectionId; label: string }[]>(() => [
-  { id: 'general', label: t('settings.nav.general', {}) },
-  { id: 'interface', label: t('settings.nav.interface', {}) },
-  { id: 'library', label: t('settings.nav.library', {}) },
-  { id: 'about', label: t('settings.nav.about', {}) },
+const inputCls = 'h-10 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 text-[13px] text-ink outline-none transition-colors focus:border-accent'
+const inputMonoCls = 'h-10 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 font-mono text-[12.5px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-subtle focus:border-accent'
+
+const navGroups = computed(() => [
+  {
+    label: t('webui.settings.groupWorkspace', {}),
+    items: [
+      { id: 'general' as SectionId, label: t('settings.nav.general', {}), icon: SlidersHorizontal },
+      { id: 'interface' as SectionId, label: t('settings.nav.interface', {}), icon: Palette },
+    ],
+  },
+  {
+    label: t('webui.settings.groupLibraryMaintenance', {}),
+    items: [
+      { id: 'library' as SectionId, label: t('settings.nav.library', {}), icon: FolderOpen },
+      { id: 'about' as SectionId, label: t('settings.nav.about', {}), icon: Info },
+    ],
+  },
 ])
+const navSections = computed(() => navGroups.value.flatMap((g) => g.items))
 
 const bridgeNewTabHint = computed(() => t('webui.settings.bridgeNewTabHint', {}))
 const isDirty = computed(() => unsavedCount.value > 0)
@@ -119,6 +141,9 @@ const unsavedCount = computed(() => {
   }
   return n
 })
+const examplePathInvalid = computed(() => Boolean(saveError.value) && failedKeys.value.includes('example_images_path'))
+const settingsFilePath = computed(() => String(ui.settings.settings_file || ''))
+const shortAppVersion = computed(() => (appVersion.value ? 'v' + appVersion.value.replace(/^v/, '').split('-')[0] : ''))
 
 interface IndexedField {
   fieldId: string
@@ -158,6 +183,12 @@ const themeModes: { id: ThemeMode; labelKey: string }[] = [
   { id: 'auto', labelKey: 'header.theme.auto' },
 ]
 
+const switchRows = computed<{ key: SwitchKey; label: string }[]>(() => [
+  { key: 'show_quantization_on_card', label: t('settings.layoutSettings.showQuantizationOnCard', {}) },
+  { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}) },
+  { key: 'show_only_sfw', label: t('settings.contentFiltering.showOnlySfw', {}) },
+])
+
 function syncDraft(): void {
   const s = ui.settings
   draft.webui_ui_mode = 'next'
@@ -171,8 +202,12 @@ function syncDraft(): void {
   draft.show_only_sfw = Boolean(s.show_only_sfw)
   draft.example_images_path = String(s.example_images_path || '')
   for (const k of SECRET_FIELDS) secretDraft[k] = ''
+  showCivitai.value = false
+  showHf.value = false
+  showLlmKey.value = false
   baseline.value = { ...draft }
   saveError.value = ''
+  failedKeys.value = []
   discardConfirmOpen.value = false
   searchQuery.value = ''
   searchOpen.value = false
@@ -227,6 +262,10 @@ function discardChanges(): void {
   emit('close')
 }
 
+function toggleSwitch(key: SwitchKey): void {
+  draft[key] = !draft[key]
+}
+
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled])',
   'a[href]',
@@ -269,8 +308,6 @@ function onKeydown(event: KeyboardEvent): void {
     }
     return
   }
-  // Shield background R/B/D/Ctrl+A shortcuts while keeping typing and native
-  // text-selection shortcuts working inside inputs.
   const target = event.target as HTMLElement | null
   const tag = target?.tagName?.toLowerCase() || ''
   const inTextInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target?.isContentEditable)
@@ -301,6 +338,7 @@ async function onSave(): Promise<void> {
   const modeChanged = typeof payload.webui_ui_mode === 'string' && payload.webui_ui_mode !== 'next'
   saving.value = true
   saveError.value = ''
+  failedKeys.value = []
   try {
     await saveAppSettings(payload)
     const storePatch: Record<string, unknown> = {}
@@ -318,40 +356,38 @@ async function onSave(): Promise<void> {
       const fresh = await fetchSettings()
       if (fresh?.success && fresh.settings) ui.setSettings({ ...ui.settings, ...fresh.settings })
     } catch {
-      // Local merged settings already applied; refresh is best-effort.
+      // Best-effort refresh; local merged settings already applied.
     }
     saving.value = false
     if (modeChanged) {
-      // Backend sets/clears HttpOnly lm_ui_next cookie in the settings response.
       assignLocation(runtime.url('/loras'))
       return
     }
     syncDraft()
     emit('close')
   } catch (error) {
+    failedKeys.value = Object.keys(payload)
     saveError.value = (error as Error)?.message || t('webui.settings.saveFailed', {})
     saving.value = false
     if ('example_images_path' in payload) activeSection.value = 'library'
   }
 }
 
-function classicModalHref(open: string, target?: string): string {
+function classicModalHref(open: string): string {
   const base = runtime.legacyUrl('/loras')
-  const params = [`open=${encodeURIComponent(open)}`]
-  if (target) params.push(`settings_target=${encodeURIComponent(target)}`)
-  return `${base}${base.includes('?') ? '&' : '?'}${params.join('&')}`
+  return `${base}${base.includes('?') ? '&' : '?'}open=${encodeURIComponent(open)}`
 }
 
 async function onOpenSettingsLocation(): Promise<void> {
   saveError.value = ''
   try {
     const res = await openSettingsLocation()
-    const path = res?.path || String(ui.settings.settings_file || '')
+    const path = res?.path || settingsFilePath.value
     if (res?.success !== false && path && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(path)
       } catch {
-        // Clipboard permission denied: path is still visible in About subtitle.
+        // Clipboard permission denied: path is still visible in sidebar/About.
       }
     }
     if (res && res.success === false) {
@@ -393,20 +429,23 @@ function onSearchEnter(): void {
 }
 
 function fieldRingClass(fieldId: string): string {
-  return highlightedField.value === fieldId ? ' ring-2 ring-accent' : ''
+  return highlightedField.value === fieldId ? 'ring-2 ring-accent' : ''
+}
+
+function ensureVersionLoaded(): void {
+  if (versionLoaded) return
+  versionLoaded = true
+  void fetchVersionInfo()
+    .then((res) => {
+      if (res?.version) appVersion.value = res.version
+    })
+    .catch(() => {})
 }
 
 watch(
   () => activeSection.value,
   (sec) => {
-    if (sec === 'about' && !versionLoaded) {
-      versionLoaded = true
-      void fetchVersionInfo()
-        .then((res) => {
-          if (res?.version) appVersion.value = res.version
-        })
-        .catch(() => {})
-    }
+    if (sec === 'about') ensureVersionLoaded()
   },
 )
 
@@ -417,6 +456,7 @@ watch(
       syncDraft()
       applyNavRequest()
       void loadModelsForProvider()
+      ensureVersionLoaded()
     } else if (wasOpen) {
       void nextTick(() =>
         document.querySelector<HTMLElement>('[data-testid="header-settings-trigger"]')?.focus(),
@@ -444,7 +484,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[200] grid place-items-center bg-[var(--lm-overlay)] p-3 sm:p-6"
+      class="fixed inset-0 z-[200] grid place-items-center bg-[var(--lm-overlay)] backdrop-blur-[2px] p-3 sm:p-6"
       data-testid="app-settings-backdrop"
       @pointerdown.self="requestClose"
     >
@@ -453,19 +493,20 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="t('common.actions.settings', {})"
-        class="relative flex h-[min(680px,calc(100vh-48px))] w-[min(960px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] max-[959px]:h-[calc(100vh-24px)] max-[959px]:w-[calc(100vw-16px)]"
+        class="relative flex h-[min(780px,calc(100vh-48px))] w-[min(1160px,calc(100vw-48px))] flex-col overflow-hidden rounded-[20px] border border-line-strong bg-[var(--lm-sheet)] text-ink shadow-[0_34px_96px_rgba(0,0,0,0.52)] max-[959px]:h-[calc(100vh-24px)] max-[959px]:w-[calc(100vw-16px)]"
         data-testid="app-settings-dialog"
       >
-        <div class="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
-          <div class="flex shrink-0 items-center gap-2.5">
-            <span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
-              <SettingsIcon :size="16" :stroke-width="1.8" />
+        <!-- Top bar -->
+        <div class="flex h-[68px] shrink-0 items-center gap-4 border-b border-line bg-surface px-5 max-[959px]:h-[60px] max-[959px]:px-3">
+          <div class="flex shrink-0 items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-[11px] border border-accent-border bg-accent-soft text-accent" aria-hidden="true">
+              <SlidersHorizontal :size="17" :stroke-width="1.8" />
             </span>
-            <h2 class="hidden lm-t-h2 font-semibold text-ink-strong sm:block">{{ t('common.actions.settings', {}) }}</h2>
+            <h2 class="hidden text-[18px] font-semibold tracking-[-0.02em] text-ink-strong sm:block">{{ t('common.actions.settings', {}) }}</h2>
           </div>
 
-          <div class="relative mx-auto w-full max-w-[340px]">
-            <Search :size="14" :stroke-width="1.8" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+          <div class="relative mx-auto w-full max-w-[360px]">
+            <Search :size="15" :stroke-width="1.8" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
             <input
               ref="searchInputEl"
               v-model="searchQuery"
@@ -474,21 +515,21 @@ onBeforeUnmount(() => {
               :placeholder="t('settings.search.placeholder', {})"
               :aria-label="t('settings.search.placeholder', {})"
               data-testid="settings-search"
-              class="h-9 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] pl-8 pr-3 lm-t-sm text-ink outline-none placeholder:text-subtle focus:border-accent"
+              class="h-[38px] w-full rounded-[10px] border border-line-strong bg-[var(--lm-input)] pl-9 pr-3 text-[13px] text-ink outline-none placeholder:text-subtle focus:border-accent"
               @focus="searchOpen = true"
               @input="searchOpen = true"
               @keydown.enter.prevent="onSearchEnter"
             />
             <div
               v-if="searchResultsOpen"
-              class="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-lg border border-line-strong bg-[var(--lm-menu-bg)] p-1 shadow-[var(--lm-menu-shadow)]"
+              class="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-line-strong bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
               data-testid="settings-search-results"
             >
               <button
                 v-for="item in searchResults"
                 :key="item.fieldId"
                 type="button"
-                class="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left lm-t-sm text-ink hover:bg-hover"
+                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-hover"
                 :data-testid="`settings-search-result-${item.fieldId}`"
                 @click="goToField(item)"
               >
@@ -498,146 +539,215 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="flex shrink-0 items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              class="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-              :aria-label="String(ui.settings.settings_file || 'settings.json')"
-              :title="String(ui.settings.settings_file || 'settings.json')"
+              class="grid size-[38px] place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-ink"
+              :aria-label="settingsFilePath || 'settings.json'"
+              :title="settingsFilePath || 'settings.json'"
               data-testid="settings-header-location"
               @click="onOpenSettingsLocation"
             >
-              <FolderOpen :size="16" :stroke-width="1.8" aria-hidden="true" />
+              <Folder :size="17" :stroke-width="1.8" aria-hidden="true" />
             </button>
+            <div class="mx-1 h-5 w-px bg-[var(--lm-line-strong)]" aria-hidden="true"></div>
             <button
               type="button"
-              class="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+              class="grid size-[38px] place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
               :aria-label="t('common.actions.close', {})"
               :disabled="saving"
               data-testid="app-settings-close"
               @click="requestClose"
             >
-              <X :size="16" :stroke-width="1.8" aria-hidden="true" />
+              <X :size="18" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         <div class="flex min-h-0 flex-1 flex-col overflow-hidden min-[960px]:flex-row">
-          <nav
-            aria-label="Settings sections"
-            data-testid="settings-nav"
-            class="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-[var(--lm-rail)] p-2 min-[960px]:w-[190px] min-[960px]:flex-col min-[960px]:gap-0.5 min-[960px]:overflow-y-auto min-[960px]:border-b-0 min-[960px]:border-r min-[960px]:p-3"
-          >
-            <button
-              v-for="sec in navSections"
-              :key="sec.id"
-              type="button"
-              :data-testid="`settings-nav-${sec.id}`"
-              :aria-current="activeSection === sec.id ? 'page' : undefined"
-              class="min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-3 text-left lm-t-sm font-medium transition-colors"
-              :class="activeSection === sec.id ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-soft hover:bg-hover hover:text-ink'"
-              @click="activeSection = sec.id"
-            >{{ sec.label }}</button>
-          </nav>
-
-          <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-[959px]:px-4 max-[959px]:py-4">
-            <!-- General -->
-            <section v-if="activeSection === 'general'" data-testid="settings-panel-general" class="space-y-5">
-              <div id="settings-field-webui_ui_mode" tabindex="-1" class="rounded-lg outline-none" :class="fieldRingClass('webui_ui_mode')">
-                <h3 class="lm-t-sm font-semibold text-ink">{{ t('webui.settings.uiModeLabel', {}) }}</h3>
-                <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" :aria-label="t('webui.settings.uiModeLabel', {})">
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="draft.webui_ui_mode === 'next'"
-                    class="flex items-center rounded-xl border px-3.5 py-2.5 text-left transition-colors"
-                    :class="draft.webui_ui_mode === 'next' ? 'border-accent bg-accent-soft' : 'border-line-strong bg-surface-2 hover:bg-hover'"
-                    data-testid="ui-mode-next"
-                    @click="draft.webui_ui_mode = 'next'"
-                  >
-                    <span class="lm-t-base font-semibold text-ink-strong">{{ t('webui.settings.uiModeNext', {}) }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    :aria-checked="draft.webui_ui_mode === 'legacy'"
-                    class="flex items-center rounded-xl border px-3.5 py-2.5 text-left transition-colors"
-                    :class="draft.webui_ui_mode === 'legacy' ? 'border-accent bg-accent-soft' : 'border-line-strong bg-surface-2 hover:bg-hover'"
-                    data-testid="ui-mode-legacy"
-                    @click="draft.webui_ui_mode = 'legacy'"
-                  >
-                    <span class="lm-t-base font-semibold text-ink-strong">{{ t('webui.settings.uiModeLegacy', {}) }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label for="settings-field-language" class="mb-1.5 block lm-t-sm font-medium text-ink">{{ t('common.language.select', {}) }}</label>
-                <select
-                  id="settings-field-language"
-                  v-model="draft.language"
-                  data-testid="settings-field-language"
-                  class="h-9 w-full max-w-[340px] rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 lm-t-sm text-ink outline-none focus:border-accent"
-                  :class="fieldRingClass('language')"
+          <!-- Left sidebar: nav + bottom settings.json card -->
+          <aside class="flex shrink-0 flex-row border-b border-line bg-[var(--lm-rail)] min-[960px]:w-[224px] min-[960px]:flex-col min-[960px]:border-b-0 min-[960px]:border-r" data-testid="settings-sidebar">
+            <nav
+              aria-label="Settings sections"
+              data-testid="settings-nav"
+              class="flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-2.5 min-[960px]:flex-col min-[960px]:overflow-x-visible min-[960px]:p-3.5"
+            >
+              <template v-for="(group, gi) in navGroups" :key="group.label">
+                <div class="hidden px-2.5 pb-1.5 pt-1 text-[11.5px] font-medium text-subtle min-[960px]:block" :class="gi > 0 ? 'mt-2' : ''">{{ group.label }}</div>
+                <button
+                  v-for="sec in group.items"
+                  :key="sec.id"
+                  type="button"
+                  :data-testid="`settings-nav-${sec.id}`"
+                  :aria-current="activeSection === sec.id ? 'page' : undefined"
+                  class="relative flex min-h-[40px] shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] border px-3 text-left text-[13.5px] transition-colors min-[960px]:min-h-[42px] min-[960px]:w-full"
+                  :class="activeSection === sec.id
+                    ? 'border-transparent bg-accent-soft font-semibold text-accent min-[960px]:border-accent-border'
+                    : 'border-transparent font-medium text-muted hover:bg-hover hover:text-ink'"
+                  @click="activeSection = sec.id"
                 >
-                  <option v-for="loc in AVAILABLE_LOCALES" :key="loc.code" :value="loc.code">{{ loc.nativeName }}</option>
-                </select>
+                  <span v-if="activeSection === sec.id" class="hidden absolute -left-[15px] top-2.5 bottom-2.5 w-[3px] rounded-r bg-accent min-[960px]:block" aria-hidden="true" />
+                  <component :is="sec.icon" :size="16" :stroke-width="1.7" class="hidden shrink-0 min-[960px]:block" aria-hidden="true" />
+                  <span class="whitespace-nowrap">{{ sec.label }}</span>
+                </button>
+              </template>
+            </nav>
+
+            <div class="mt-auto mx-3.5 mb-3.5 hidden flex-col gap-2 rounded-[12px] border border-line bg-surface p-3 min-[960px]:flex">
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 text-left text-[12.5px] font-medium text-ink-soft hover:text-ink"
+                :title="settingsFilePath || 'settings.json'"
+                data-testid="settings-rail-location"
+                @click="onOpenSettingsLocation"
+              >
+                <FileText :size="14" :stroke-width="1.7" class="shrink-0 text-muted" aria-hidden="true" />
+                <span class="flex-1">settings.json</span>
+                <FolderOpen :size="13" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+              </button>
+              <div v-if="settingsFilePath" class="truncate font-mono text-[10.5px] text-subtle" :title="settingsFilePath">{{ settingsFilePath }}</div>
+              <div class="flex items-center justify-between gap-2 border-t border-line pt-2">
+                <span class="shrink-0 text-[11.5px] text-subtle">LoRA Manager</span>
+                <span v-if="shortAppVersion" class="shrink-0 font-mono text-[11px] text-muted" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main scrollable content -->
+          <div data-testid="settings-main" class="min-h-0 flex-1 overflow-y-auto px-[30px] py-5 max-[959px]:px-4 max-[959px]:py-4">
+            <!-- General -->
+            <section v-if="activeSection === 'general'" data-testid="settings-panel-general">
+              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.general', {}) }}</h3>
+
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardInterfaceLanguage', {}) }}</div>
+
+                <div id="settings-field-webui_ui_mode" tabindex="-1" class="flex min-h-[52px] flex-wrap items-center gap-[18px] rounded-lg border-b border-line px-[18px] py-1.5 outline-none" :class="fieldRingClass('webui_ui_mode')">
+                  <label class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('webui.settings.uiModeLabel', {}) }}</label>
+                  <div class="flex min-w-0 flex-1 items-center">
+                    <div class="inline-flex items-center gap-1 rounded-[10px] border border-line-strong bg-[var(--lm-input)] p-1" role="radiogroup" :aria-label="t('webui.settings.uiModeLabel', {})">
+                      <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="draft.webui_ui_mode === 'next'"
+                        class="flex items-center rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                        :class="draft.webui_ui_mode === 'next' ? 'border-accent-border bg-accent-soft font-semibold text-accent' : 'border-transparent text-muted hover:text-ink'"
+                        data-testid="ui-mode-next"
+                        @click="draft.webui_ui_mode = 'next'"
+                      >{{ t('webui.settings.uiModeNext', {}) }}</button>
+                      <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="draft.webui_ui_mode === 'legacy'"
+                        class="flex items-center rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                        :class="draft.webui_ui_mode === 'legacy' ? 'border-accent-border bg-accent-soft font-semibold text-accent' : 'border-transparent text-muted hover:text-ink'"
+                        data-testid="ui-mode-legacy"
+                        @click="draft.webui_ui_mode = 'legacy'"
+                      >{{ t('webui.settings.uiModeLegacy', {}) }}</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
+                  <label for="settings-field-language" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('common.language.select', {}) }}</label>
+                  <div class="relative w-[280px] shrink-0 max-w-full">
+                    <select
+                      id="settings-field-language"
+                      v-model="draft.language"
+                      data-testid="settings-field-language"
+                      class="w-full appearance-none pr-9"
+                      :class="[inputCls, fieldRingClass('language')]"
+                    >
+                      <option v-for="loc in AVAILABLE_LOCALES" :key="loc.code" :value="loc.code">{{ loc.nativeName }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
               </div>
 
-              <div class="space-y-4 border-t border-line pt-4">
-                <div>
-                  <div class="mb-1.5 flex items-center justify-between gap-2">
-                    <label for="settings-field-civitai_api_key" class="lm-t-sm font-medium text-ink">{{ t('settings.civitaiApiKey', {}) }}</label>
-                    <span v-if="ui.settings.civitai_api_key_set && !secretDraft.civitai_api_key" class="rounded bg-accent-soft px-1.5 py-0.5 lm-t-xs font-medium text-accent">{{ t('settings.civitaiApiKeyConfigured', {}) }}</span>
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardApiKeys', {}) }}</div>
+
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 border-b border-line px-[18px] py-1.5">
+                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.civitaiApiKey', {}) }}</div>
+                  <div class="flex min-w-[240px] flex-1 items-center gap-2.5">
+                    <div class="relative flex-1">
+                      <input
+                        id="settings-field-civitai_api_key"
+                        v-model="secretDraft.civitai_api_key"
+                        :type="showCivitai ? 'text' : 'password'"
+                        autocomplete="off"
+                        :placeholder="t('settings.civitaiApiKeyPlaceholder', {})"
+                        data-testid="settings-field-civitai_api_key"
+                        class="w-full pr-10 font-mono text-[12.5px] placeholder:font-sans placeholder:text-subtle"
+                        :class="[inputCls, fieldRingClass('civitai_api_key')]"
+                      />
+                      <button
+                        type="button"
+                        class="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink"
+                        :aria-label="showCivitai ? 'Hide API key' : 'Show API key'"
+                        data-testid="settings-eye-civitai"
+                        @click="showCivitai = !showCivitai"
+                      >
+                        <component :is="showCivitai ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <span v-if="ui.settings.civitai_api_key_set && !secretDraft.civitai_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 text-[11.5px] font-medium text-success">{{ t('settings.civitaiApiKeyConfigured', {}) }}</span>
                   </div>
-                  <input
-                    id="settings-field-civitai_api_key"
-                    v-model="secretDraft.civitai_api_key"
-                    type="password"
-                    autocomplete="off"
-                    :placeholder="t('settings.civitaiApiKeyPlaceholder', {})"
-                    data-testid="settings-field-civitai_api_key"
-                    class="h-9 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-xs text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                    :class="fieldRingClass('civitai_api_key')"
-                  />
                 </div>
 
-                <div>
-                  <div class="mb-1.5 flex items-center justify-between gap-2">
-                    <label for="settings-field-huggingface_api_key" class="lm-t-sm font-medium text-ink">{{ t('settings.huggingfaceApiKey', {}) }}</label>
-                    <span v-if="ui.settings.huggingface_api_key_set && !secretDraft.huggingface_api_key" class="rounded bg-accent-soft px-1.5 py-0.5 lm-t-xs font-medium text-accent">{{ t('settings.huggingfaceApiKeyConfigured', {}) }}</span>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
+                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.huggingfaceApiKey', {}) }}</div>
+                  <div class="flex min-w-[240px] flex-1 items-center gap-2.5">
+                    <div class="relative flex-1">
+                      <input
+                        id="settings-field-huggingface_api_key"
+                        v-model="secretDraft.huggingface_api_key"
+                        :type="showHf ? 'text' : 'password'"
+                        autocomplete="off"
+                        :placeholder="t('settings.huggingfaceApiKeyPlaceholder', {})"
+                        data-testid="settings-field-huggingface_api_key"
+                        class="w-full pr-10 font-mono text-[12.5px] placeholder:font-sans placeholder:text-subtle"
+                        :class="[inputCls, fieldRingClass('huggingface_api_key')]"
+                      />
+                      <button
+                        type="button"
+                        class="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink"
+                        :aria-label="showHf ? 'Hide token' : 'Show token'"
+                        data-testid="settings-eye-hf"
+                        @click="showHf = !showHf"
+                      >
+                        <component :is="showHf ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <span v-if="ui.settings.huggingface_api_key_set && !secretDraft.huggingface_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 text-[11.5px] font-medium text-success">{{ t('settings.huggingfaceApiKeyConfigured', {}) }}</span>
                   </div>
-                  <input
-                    id="settings-field-huggingface_api_key"
-                    v-model="secretDraft.huggingface_api_key"
-                    type="password"
-                    autocomplete="off"
-                    :placeholder="t('settings.huggingfaceApiKeyPlaceholder', {})"
-                    data-testid="settings-field-huggingface_api_key"
-                    class="h-9 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-xs text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                    :class="fieldRingClass('huggingface_api_key')"
-                  />
                 </div>
               </div>
 
-              <div class="space-y-4 border-t border-line pt-5" data-testid="settings-ai-provider-block">
-                <h3 class="lm-t-sm font-semibold text-ink">{{ t('settings.aiProvider.title', {}) }}</h3>
-                <div>
-                  <label for="settings-field-llm_provider" class="mb-1.5 block lm-t-sm font-medium text-ink">{{ t('settings.aiProvider.provider', {}) }}</label>
-                  <select
-                    id="settings-field-llm_provider"
-                    v-model="draft.llm_provider"
-                    data-testid="settings-field-llm_provider"
-                    class="h-9 w-full max-w-[340px] rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 lm-t-sm text-ink outline-none focus:border-accent"
-                    :class="fieldRingClass('llm_provider')"
-                    @change="onProviderChange"
-                  >
-                    <option v-for="p in AI_PROVIDERS" :key="p.id" :value="p.id">{{ t(`settings.aiProvider.providerOptions.${p.id}`, {}) }}</option>
-                  </select>
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-ai-provider-block">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.aiProvider.title', {}) }}</div>
+
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 border-b border-line px-[18px] py-1.5">
+                  <label for="settings-field-llm_provider" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.aiProvider.provider', {}) }}</label>
+                  <div class="relative w-[280px] shrink-0 max-w-full">
+                    <select
+                      id="settings-field-llm_provider"
+                      v-model="draft.llm_provider"
+                      data-testid="settings-field-llm_provider"
+                      class="w-full appearance-none pr-9"
+                      :class="[inputCls, fieldRingClass('llm_provider')]"
+                      @change="onProviderChange"
+                    >
+                      <option v-for="p in AI_PROVIDERS" :key="p.id" :value="p.id">{{ t(`settings.aiProvider.providerOptions.${p.id}`, {}) }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
                 </div>
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label for="settings-field-llm_model" class="mb-1.5 block lm-t-sm font-medium text-ink">{{ t('settings.aiProvider.model', {}) }}</label>
+
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 border-b border-line px-[18px] py-1.5">
+                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.aiProvider.model', {}) }}</div>
+                  <div class="flex min-w-[240px] flex-1 items-center gap-2.5">
                     <input
                       id="settings-field-llm_model"
                       v-model="draft.llm_model"
@@ -646,170 +756,271 @@ onBeforeUnmount(() => {
                       autocomplete="off"
                       :placeholder="t('settings.aiProvider.modelPlaceholder', {})"
                       data-testid="settings-field-llm_model"
-                      class="h-9 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-xs text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                      :class="fieldRingClass('llm_model')"
+                      class="w-full"
+                      :class="[inputMonoCls, fieldRingClass('llm_model')]"
                     />
                     <datalist id="settings-llm-model-list">
                       <option v-for="m in modelOptions" :key="m" :value="m" />
                     </datalist>
                   </div>
-                  <div>
-                    <div class="mb-1.5 flex items-center justify-between gap-2">
-                      <label for="settings-field-llm_api_key" class="lm-t-sm font-medium text-ink">{{ t('settings.aiProvider.apiKey', {}) }}</label>
-                      <span v-if="ui.settings.llm_api_key_set && !secretDraft.llm_api_key" class="rounded bg-accent-soft px-1.5 py-0.5 lm-t-xs font-medium text-accent">{{ t('settings.aiProvider.apiKeyConfigured', {}) }}</span>
+                </div>
+
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 border-b border-line px-[18px] py-1.5">
+                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.aiProvider.apiKey', {}) }}</div>
+                  <div class="flex min-w-[240px] flex-1 items-center gap-2.5">
+                    <div class="relative flex-1">
+                      <input
+                        id="settings-field-llm_api_key"
+                        v-model="secretDraft.llm_api_key"
+                        :type="showLlmKey ? 'text' : 'password'"
+                        autocomplete="off"
+                        :placeholder="t('settings.aiProvider.apiKeyPlaceholder', {})"
+                        data-testid="settings-field-llm_api_key"
+                        class="w-full pr-10"
+                        :class="[inputMonoCls, fieldRingClass('llm_api_key')]"
+                      />
+                      <button
+                        type="button"
+                        class="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink"
+                        :aria-label="showLlmKey ? 'Hide API key' : 'Show API key'"
+                        data-testid="settings-eye-llm"
+                        @click="showLlmKey = !showLlmKey"
+                      >
+                        <component :is="showLlmKey ? EyeOff : Eye" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                      </button>
                     </div>
-                    <input
-                      id="settings-field-llm_api_key"
-                      v-model="secretDraft.llm_api_key"
-                      type="password"
-                      autocomplete="off"
-                      :placeholder="t('settings.aiProvider.apiKeyPlaceholder', {})"
-                      data-testid="settings-field-llm_api_key"
-                      class="h-9 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-xs text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                      :class="fieldRingClass('llm_api_key')"
-                    />
+                    <span v-if="ui.settings.llm_api_key_set && !secretDraft.llm_api_key" class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full bg-success/12 px-2.5 text-[11.5px] font-medium text-success">{{ t('settings.aiProvider.apiKeyConfigured', {}) }}</span>
                   </div>
                 </div>
-                <div>
-                  <label for="settings-field-llm_api_base" class="mb-1.5 block lm-t-sm font-medium text-ink">{{ t('settings.aiProvider.apiBase', {}) }}</label>
-                  <input
-                    id="settings-field-llm_api_base"
-                    v-model="draft.llm_api_base"
-                    type="text"
-                    autocomplete="off"
-                    :placeholder="t('settings.aiProvider.apiBasePlaceholder', {})"
-                    data-testid="settings-field-llm_api_base"
-                    class="h-9 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-xs text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                    :class="fieldRingClass('llm_api_base')"
-                  />
+
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
+                  <label for="settings-field-llm_api_base" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.aiProvider.apiBase', {}) }}</label>
+                  <div class="flex min-w-[240px] flex-1 items-center">
+                    <input
+                      id="settings-field-llm_api_base"
+                      v-model="draft.llm_api_base"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.aiProvider.apiBasePlaceholder', {})"
+                      data-testid="settings-field-llm_api_base"
+                      class="w-full"
+                      :class="[inputMonoCls, fieldRingClass('llm_api_base')]"
+                    />
+                  </div>
                 </div>
               </div>
             </section>
 
             <!-- Interface -->
-            <section v-else-if="activeSection === 'interface'" data-testid="settings-panel-interface" class="space-y-5">
-              <div id="settings-field-theme_mode" tabindex="-1" class="rounded-lg outline-none" :class="fieldRingClass('theme_mode')">
-                <h3 class="mb-2 lm-t-sm font-semibold text-ink">{{ t('header.theme.appearance', {}) }}</h3>
-                <div class="mb-3 inline-flex items-center rounded-lg border border-line-strong bg-surface-2 p-0.5" role="group" :aria-label="t('header.theme.appearance', {})">
+            <section v-else-if="activeSection === 'interface'" data-testid="settings-panel-interface">
+              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.interface', {}) }}</h3>
+
+              <div id="settings-field-theme_mode" tabindex="-1" class="mb-3 rounded-lg outline-none" :class="fieldRingClass('theme_mode')">
+                <h4 class="mb-2 text-[12.5px] font-semibold text-muted">{{ t('header.theme.appearance', {}) }}</h4>
+                <div class="grid grid-cols-3 gap-3.5 max-[720px]:grid-cols-1" role="group" :aria-label="t('header.theme.appearance', {})">
                   <button
                     v-for="m in themeModes"
                     :key="m.id"
                     type="button"
                     :data-testid="`settings-theme-${m.id}`"
                     :aria-pressed="ui.themeMode === m.id ? 'true' : 'false'"
-                    class="inline-flex h-8 items-center gap-1.5 rounded-md px-3 lm-t-sm transition-colors"
-                    :class="ui.themeMode === m.id ? 'bg-surface font-semibold text-accent shadow-sm' : 'text-muted hover:text-ink'"
+                    class="flex flex-col rounded-[12px] border-[1.5px] bg-surface p-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="ui.themeMode === m.id ? 'border-accent bg-surface shadow-[0_0_0_3px_var(--lm-accent-soft)]' : 'border-line-strong hover:border-accent/60'"
                     @click="ui.setThemeMode(m.id)"
                   >
-                    <Sun v-if="m.id === 'light'" :size="13" :stroke-width="1.8" aria-hidden="true" />
-                    <Moon v-else-if="m.id === 'dark'" :size="13" :stroke-width="1.8" aria-hidden="true" />
-                    <Monitor v-else :size="13" :stroke-width="1.8" aria-hidden="true" />
-                    {{ t(m.labelKey, {}) }}
+                    <!-- Mini window preview artwork (fixed sample colors per theme preview) -->
+                    <span class="block h-[54px] overflow-hidden rounded-[8px] border border-line-strong" aria-hidden="true">
+                      <!-- Light preview -->
+                      <span v-if="m.id === 'light'" class="flex h-full flex-col bg-[#f8f7f4]">
+                        <span class="h-3 bg-[#e9e6df] border-b border-black/10" />
+                        <span class="flex min-h-0 flex-1">
+                          <span class="w-8 bg-[#e9e6df] border-r border-black/10" />
+                          <span class="flex flex-1 gap-1.5 bg-[#f8f7f4] p-1.5">
+                            <span class="flex-1 rounded bg-[#e2ded6]" /><span class="flex-1 rounded bg-[#e2ded6]" /><span class="flex-1 rounded border border-[#2756e8] bg-[#e2ded6]" />
+                          </span>
+                        </span>
+                      </span>
+                      <!-- Dark preview -->
+                      <span v-else-if="m.id === 'dark'" class="flex h-full flex-col bg-[#0b0e13]">
+                        <span class="h-3 border-b border-white/10 bg-[#10151d]" />
+                        <span class="flex min-h-0 flex-1">
+                          <span class="w-8 border-r border-white/10 bg-[#10151d]" />
+                          <span class="flex flex-1 gap-1.5 bg-[#0b0e13] p-1.5">
+                            <span class="flex-1 rounded bg-[#1c2430]" /><span class="flex-1 rounded bg-[#1c2430]" /><span class="flex-1 rounded border border-[#95b3ff] bg-[#1c2430]" />
+                          </span>
+                        </span>
+                      </span>
+                      <!-- Auto preview: left light half + right dark half -->
+                      <span v-else class="flex h-full">
+                        <span class="flex h-full w-1/2 flex-col bg-[#f8f7f4]">
+                          <span class="h-3 bg-[#e9e6df]" />
+                          <span class="flex min-h-0 flex-1"><span class="w-4 bg-[#e9e6df]" /><span class="flex-1 p-1"><span class="block h-full w-5 rounded bg-[#e2ded6]" /></span></span>
+                        </span>
+                        <span class="flex h-full w-1/2 flex-col bg-[#0b0e13]">
+                          <span class="h-3 bg-[#10151d]" />
+                          <span class="flex min-h-0 flex-1"><span class="w-4 bg-[#10151d]" /><span class="flex-1 p-1"><span class="block h-full w-5 rounded border border-[#95b3ff] bg-[#1c2430]" /></span></span>
+                        </span>
+                      </span>
+                    </span>
+                    <span class="mt-2 flex items-center justify-between px-1">
+                      <span class="text-[13px]" :class="ui.themeMode === m.id ? 'font-semibold text-accent' : 'font-medium text-ink'">{{ t(m.labelKey, {}) }}</span>
+                      <span v-if="ui.themeMode === m.id" class="grid size-[18px] place-items-center rounded-full bg-accent text-accent-ink" aria-hidden="true"><Check :size="11" :stroke-width="2.8" /></span>
+                      <span v-else class="size-4 rounded-full border-[1.5px] border-line-strong" aria-hidden="true" />
+                    </span>
                   </button>
                 </div>
+              </div>
+
+              <div class="mb-3">
+                <h4 class="mb-1.5 text-[12.5px] font-semibold text-muted">{{ t('header.theme.presets', {}) }}</h4>
                 <ThemePresetPicker />
               </div>
 
-              <div class="border-t border-line pt-4">
-                <label for="settings-field-display_density" class="mb-1.5 block lm-t-sm font-medium text-ink">{{ t('settings.layoutSettings.displayDensity', {}) }}</label>
-                <select
-                  id="settings-field-display_density"
-                  v-model="draft.display_density"
-                  data-testid="settings-field-display_density"
-                  class="h-9 w-full max-w-[340px] rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 lm-t-sm text-ink outline-none focus:border-accent"
-                  :class="fieldRingClass('display_density')"
-                >
-                  <option value="default">{{ t('settings.layoutSettings.displayDensityOptions.default', {}) }}</option>
-                  <option value="medium">{{ t('settings.layoutSettings.displayDensityOptions.medium', {}) }}</option>
-                  <option value="compact">{{ t('settings.layoutSettings.displayDensityOptions.compact', {}) }}</option>
-                </select>
-              </div>
-
-              <div class="space-y-3 border-t border-line pt-4">
-                <label class="flex items-center gap-2.5 lm-t-sm text-ink">
-                  <input v-model="draft.show_quantization_on_card" type="checkbox" data-testid="settings-field-show_quantization_on_card" class="size-4 accent-[var(--lm-accent)]" />
-                  <span>{{ t('settings.layoutSettings.showQuantizationOnCard', {}) }}</span>
-                </label>
-                <label class="flex items-center gap-2.5 lm-t-sm text-ink">
-                  <input v-model="draft.blur_mature_content" type="checkbox" data-testid="settings-field-blur_mature_content" class="size-4 accent-[var(--lm-accent)]" />
-                  <span>{{ t('settings.contentFiltering.blurNsfwContent', {}) }}</span>
-                </label>
-                <label class="flex items-center gap-2.5 lm-t-sm text-ink">
-                  <input v-model="draft.show_only_sfw" type="checkbox" data-testid="settings-field-show_only_sfw" class="size-4 accent-[var(--lm-accent)]" />
-                  <span>{{ t('settings.contentFiltering.showOnlySfw', {}) }}</span>
-                </label>
+                          <div class="grid grid-cols-1 overflow-hidden rounded-[14px] border border-line bg-surface sm:grid-cols-2">
+                <div class="flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+                  <label for="settings-field-display_density" class="text-[13px] font-medium text-ink">{{ t('settings.layoutSettings.displayDensity', {}) }}</label>
+                  <div class="relative w-[126px] shrink-0">
+                    <select
+                      id="settings-field-display_density"
+                      v-model="draft.display_density"
+                      data-testid="settings-field-display_density"
+                      class="h-9 w-full appearance-none rounded-[8px] border border-line-strong bg-[var(--lm-input)] pl-2.5 pr-8 text-[12.5px] text-ink outline-none focus:border-accent"
+                      :class="fieldRingClass('display_density')"
+                    >
+                      <option value="default">{{ t('settings.layoutSettings.displayDensityOptions.default', {}) }}</option>
+                      <option value="medium">{{ t('settings.layoutSettings.displayDensityOptions.medium', {}) }}</option>
+                      <option value="compact">{{ t('settings.layoutSettings.displayDensityOptions.compact', {}) }}</option>
+                    </select>
+                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
+                <div class="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 border-b border-line sm:border-l">
+                  <label :for="`settings-field-${switchRows[0].key}`" class="text-[13px] font-medium text-ink">{{ switchRows[0].label }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${switchRows[0].key}`"
+                    :data-testid="`settings-field-${switchRows[0].key}`"
+                    :aria-checked="draft[switchRows[0].key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft[switchRows[0].key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(switchRows[0].key)]"
+                    @click="toggleSwitch(switchRows[0].key)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[switchRows[0].key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 border-b border-line sm:border-b-0">
+                  <label :for="`settings-field-${switchRows[1].key}`" class="text-[13px] font-medium text-ink">{{ switchRows[1].label }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${switchRows[1].key}`"
+                    :data-testid="`settings-field-${switchRows[1].key}`"
+                    :aria-checked="draft[switchRows[1].key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft[switchRows[1].key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(switchRows[1].key)]"
+                    @click="toggleSwitch(switchRows[1].key)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[switchRows[1].key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5 border-t border-line sm:border-l sm:border-t-0">
+                  <label :for="`settings-field-${switchRows[2].key}`" class="text-[13px] font-medium text-ink">{{ switchRows[2].label }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${switchRows[2].key}`"
+                    :data-testid="`settings-field-${switchRows[2].key}`"
+                    :aria-checked="draft[switchRows[2].key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft[switchRows[2].key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(switchRows[2].key)]"
+                    @click="toggleSwitch(switchRows[2].key)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[switchRows[2].key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
               </div>
             </section>
 
             <!-- Library -->
-            <section v-else-if="activeSection === 'library'" data-testid="settings-panel-library" class="space-y-5">
-              <div>
-                <label for="settings-field-example_images_path" class="mb-1.5 block lm-t-sm font-medium text-ink">{{ t('settings.exampleImages.localRoot', {}) }}</label>
-                <input
-                  id="settings-field-example_images_path"
-                  v-model="draft.example_images_path"
-                  type="text"
-                  autocomplete="off"
-                  :placeholder="t('settings.exampleImages.downloadLocationPlaceholder', {})"
-                  data-testid="settings-field-example_images_path"
-                  class="h-10 w-full rounded-lg border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-xs text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
-                  :class="fieldRingClass('example_images_path')"
-                />
+            <section v-else-if="activeSection === 'library'" data-testid="settings-panel-library">
+              <h3 class="mb-3.5 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.library', {}) }}</h3>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.exampleImages', {}) }}</div>
+                <div class="px-[18px] py-4">
+                  <label for="settings-field-example_images_path" class="mb-2.5 block text-[13.5px] font-medium text-ink">{{ t('settings.exampleImages.localRoot', {}) }}</label>
+                  <div class="relative flex items-center">
+                    <Folder :size="16" :stroke-width="1.8" class="pointer-events-none absolute left-3 text-accent" aria-hidden="true" />
+                    <input
+                      id="settings-field-example_images_path"
+                      v-model="draft.example_images_path"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.exampleImages.downloadLocationPlaceholder', {})"
+                      data-testid="settings-field-example_images_path"
+                      class="h-[42px] w-full rounded-[10px] border bg-[var(--lm-input)] pl-10 pr-10 font-mono text-[12.5px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                      :class="[examplePathInvalid ? 'border-danger' : 'border-line-strong', fieldRingClass('example_images_path')]"
+                    />
+                    <button
+                      v-if="draft.example_images_path"
+                      type="button"
+                      class="absolute right-2 grid size-7 place-items-center rounded-md text-subtle hover:bg-hover hover:text-ink"
+                      :aria-label="t('common.actions.reset', {})"
+                      data-testid="settings-example-path-clear"
+                      @click="draft.example_images_path = ''"
+                    >
+                      <X :size="14" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </section>
 
             <!-- About -->
-            <section v-else data-testid="settings-panel-about" class="space-y-4">
-              <p v-if="appVersion" class="font-mono lm-t-xs text-subtle" data-testid="settings-app-version">{{ appVersion }}</p>
-              <div class="flex flex-col gap-1">
-                <a :href="classicModalHref('settings')" target="_blank" rel="noopener noreferrer" class="flex min-h-[44px] items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-ink transition-colors hover:bg-hover" data-testid="settings-open-full">
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <SettingsIcon :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
-                    <span class="flex min-w-0 flex-col">
-                      <span class="lm-t-sm text-ink">{{ t('webui.settings.fullSettingsLink', {}) }}</span>
-                      <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
-                    </span>
+            <section v-else data-testid="settings-panel-about">
+              <div class="mb-3.5 flex items-center justify-between">
+                <h3 class="text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.about', {}) }}</h3>
+                <span v-if="appVersion" class="font-mono text-[12px] text-subtle" data-testid="settings-app-version">{{ appVersion }}</span>
+              </div>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <a :href="classicModalHref('settings')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[58px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-open-full">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><SlidersHorizontal :size="16" :stroke-width="1.8" /></span>
+                    <span class="text-[13.5px] font-medium text-ink">{{ t('webui.settings.fullSettingsLink', {}) }}</span>
                   </span>
-                  <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </a>
-                <a :href="classicModalHref('help')" target="_blank" rel="noopener noreferrer" class="flex min-h-[44px] items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-ink transition-colors hover:bg-hover" data-testid="settings-open-help">
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <LifeBuoy :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
-                    <span class="flex min-w-0 flex-col">
-                      <span class="lm-t-sm text-ink">{{ t('common.actions.help', {}) }}</span>
-                      <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
-                    </span>
+                <a :href="classicModalHref('help')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[58px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-open-help">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
+                    <span class="text-[13.5px] font-medium text-ink">{{ t('common.actions.help', {}) }}</span>
                   </span>
-                  <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </a>
-                <a :href="classicModalHref('doctor')" target="_blank" rel="noopener noreferrer" class="flex min-h-[44px] items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor">
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <Stethoscope :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
-                    <span class="flex min-w-0 flex-col">
-                      <span class="lm-t-sm text-ink">{{ t('doctor.title', {}) }}</span>
-                      <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
-                    </span>
+                <a :href="classicModalHref('doctor')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[58px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
+                    <span class="text-[13.5px] font-medium text-ink">{{ t('doctor.title', {}) }}</span>
                   </span>
-                  <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </a>
-                <a :href="classicModalHref('update')" target="_blank" rel="noopener noreferrer" class="flex min-h-[44px] items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-ink transition-colors hover:bg-hover" data-testid="settings-open-update">
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <RefreshCw :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
-                    <span class="flex min-w-0 flex-col">
-                      <span class="lm-t-sm text-ink">{{ t('update.tabs.updates', {}) }}</span>
-                      <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
-                    </span>
+                <a :href="classicModalHref('update')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[58px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-open-update">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
+                    <span class="text-[13.5px] font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
                   </span>
-                  <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </a>
-                <button type="button" class="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-location" @click="onOpenSettingsLocation">
-                  <span class="flex min-w-0 items-center gap-2.5">
-                    <FileText :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
-                    <span class="flex min-w-0 flex-col">
-                      <span class="lm-t-sm text-ink">settings.json</span>
-                      <span v-if="ui.settings.settings_file" class="truncate font-mono lm-t-xs text-muted">{{ ui.settings.settings_file }}</span>
-                      <span v-else class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
-                    </span>
+                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-location" @click="onOpenSettingsLocation">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><FileText :size="16" :stroke-width="1.8" /></span>
+                    <span class="font-mono text-[13px] font-medium text-ink">settings.json</span>
+                  </span>
+                  <span class="flex min-w-0 items-center gap-2 text-muted">
+                    <span v-if="settingsFilePath" class="max-w-[260px] truncate font-mono text-[11.5px] text-subtle">{{ settingsFilePath }}</span>
+                    <FolderOpen :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                   </span>
                 </button>
               </div>
@@ -817,22 +1028,34 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-3 border-t border-line px-5 py-3">
-          <div class="min-w-0 flex-1">
-            <p v-if="saveError" role="alert" data-testid="app-settings-error" class="mb-1.5 rounded-md border border-danger/35 bg-danger/10 px-2.5 py-1.5 lm-t-xs text-danger">{{ saveError }}</p>
-            <span v-if="isDirty" class="lm-t-xs font-medium text-amber" data-testid="settings-unsaved-count">{{ t('webui.settings.unsavedCount', { count: unsavedCount }) }}</span>
+        <!-- Footer -->
+        <div data-testid="settings-footer" class="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-6 py-3">
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <p v-if="saveError" role="alert" data-testid="app-settings-error" class="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] leading-snug text-danger">{{ saveError }}</p>
+            <span v-if="isDirty" class="inline-flex items-center gap-2 text-[12.5px] font-medium text-amber" data-testid="settings-unsaved-count">
+              <span class="size-1.5 rounded-full bg-amber" aria-hidden="true" />{{ t('webui.settings.unsavedCount', { count: unsavedCount }) }}
+            </span>
           </div>
-          <div class="ml-auto flex items-center gap-2">
+
+          <div v-if="activeSection === 'about' && !isDirty && !saving" class="ml-auto flex items-center">
             <button
               type="button"
-              class="h-[34px] rounded-lg border border-line-strong px-3.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover disabled:opacity-50"
+              class="h-[38px] rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink-soft transition-colors hover:bg-hover"
+              data-testid="app-settings-close-footer"
+              @click="requestClose"
+            >{{ t('common.actions.close', {}) }}</button>
+          </div>
+          <div v-else class="ml-auto flex items-center gap-2.5">
+            <button
+              type="button"
+              class="h-[38px] rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink-soft transition-colors hover:bg-hover disabled:opacity-50"
               :disabled="saving"
               data-testid="app-settings-cancel"
               @click="requestClose"
             >{{ t('common.actions.cancel', {}) }}</button>
             <button
               type="button"
-              class="h-[34px] rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-40"
+              class="h-[38px] rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-40"
               :disabled="!isDirty || saving"
               data-testid="app-settings-apply"
               @click="onSave"
@@ -840,6 +1063,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
+        <!-- Secondary discard confirmation -->
         <div v-if="discardConfirmOpen" class="absolute inset-0 z-20 grid place-items-center bg-[var(--lm-overlay)] p-4" data-testid="settings-discard-backdrop">
           <div
             ref="discardCardEl"
@@ -847,20 +1071,20 @@ onBeforeUnmount(() => {
             aria-modal="true"
             :aria-label="t('webui.settings.discardTitle', {})"
             data-testid="settings-discard-confirm"
-            class="w-full max-w-[340px] rounded-xl border border-line-strong bg-[var(--lm-menu-bg)] p-4 shadow-[var(--lm-menu-shadow)]"
+            class="w-full max-w-[360px] rounded-[14px] border border-line-strong bg-[var(--lm-menu-bg)] p-5 shadow-[var(--lm-menu-shadow)]"
           >
-            <p class="lm-t-base font-semibold text-ink">{{ t('webui.settings.discardTitle', {}) }}</p>
-            <div class="mt-4 flex items-center justify-end gap-2">
+            <p class="text-[15px] font-semibold text-ink">{{ t('webui.settings.discardTitle', {}) }}</p>
+            <div class="mt-4 flex items-center justify-end gap-2.5">
               <button
                 ref="discardCancelEl"
                 type="button"
-                class="h-[34px] rounded-lg border border-line-strong px-3.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover"
+                class="h-[36px] rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-hover"
                 data-testid="settings-discard-cancel"
                 @click="discardConfirmOpen = false"
               >{{ t('common.actions.cancel', {}) }}</button>
               <button
                 type="button"
-                class="h-[34px] rounded-lg bg-danger-solid px-3.5 lm-t-sm font-semibold text-danger-solid-ink transition-opacity hover:opacity-90"
+                class="h-[36px] rounded-[9px] bg-danger-solid px-3.5 text-[13px] font-semibold text-danger-solid-ink transition-opacity hover:opacity-90"
                 data-testid="settings-discard-accept"
                 @click="discardChanges"
               >{{ t('webui.settings.discardConfirm', {}) }}</button>
