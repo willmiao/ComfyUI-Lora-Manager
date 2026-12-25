@@ -61,6 +61,7 @@ export const useUiStore = defineStore('ui', () => {
   const settingsDialogOpen = ref(false)
   const detailOverlayOpen = ref(false)
   const excludedModeActive = ref(false)
+  const excludedSearchDraft = ref('')
   const duplicatesModeActive = ref(false)
   const isDark = computed(() => resolvedTheme.value === 'dark')
   const density = computed<LayoutDensity>(() => normalizeDensity(settings.value.display_density))
@@ -112,6 +113,7 @@ export const useUiStore = defineStore('ui', () => {
     settingsDialogOpen,
     detailOverlayOpen,
     excludedModeActive,
+    excludedSearchDraft,
     duplicatesModeActive,
     isDark,
     density,

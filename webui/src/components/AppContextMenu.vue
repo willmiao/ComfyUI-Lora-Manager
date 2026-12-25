@@ -29,7 +29,7 @@ const emit = defineEmits<{
 
 }>()
 
-const MENU_ITEM_HEIGHT = 32
+const MENU_ITEM_HEIGHT = 34
 const SEPARATOR_HEIGHT = 9
 const CHROME_HEIGHT = 12
 const TITLE_HEIGHT = 38

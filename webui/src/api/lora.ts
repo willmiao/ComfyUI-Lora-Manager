@@ -953,6 +953,7 @@ export interface DownloadRoutingDecision {
   disabled?: boolean
   reason?: string
   resolved_root?: string
+  resolved_subfolder?: string
   matched_rule?: { match_type?: string; match?: string[] } | null
 }
 
@@ -963,6 +964,7 @@ export async function fetchDownloadRouting(
     file_types: string[]
     tags?: string[]
     selected_file_type?: string | null
+    version_info?: Record<string, unknown>
   },
   client: HttpClient = defaultHttp,
 ): Promise<DownloadRoutingDecision> {

@@ -16,6 +16,7 @@ import {
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/lora')>()
@@ -71,7 +72,7 @@ const baseModelFile = { id: 21, name: 'fp16-main.safetensors', type: 'Model', si
 
 beforeEach(() => {
   localStorage.clear()
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   setActivePinia(createPinia())
   downloadWizardState.open = false
   downloadWizardState.autoAdvance = ''
@@ -165,9 +166,9 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     clickId('dl-next') // File -> Destination
     await settle()
     expect(qa('dl-confirm-item')).toHaveLength(0)
-    expect(qa('dl-target-path-item')).toHaveLength(2)
-    expect(q('dl-target-preview').textContent).toContain('/models/loras/pruned.safetensors')
-    expect(q('dl-target-preview').textContent).toContain('/models/loras/bf16.safetensors')
+    expect(qa('dl-target-path-item')).toHaveLength(1)
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/')
+    expect(q('dl-target-preview').textContent).not.toContain('.safetensors')
 
     clickId('dl-start-downloads')
     await nextTick()
@@ -202,7 +203,7 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     expect(document.querySelector('[data-testid="dl-file-card"]')).toBeNull()
 
     expect(qa('dl-confirm-item')).toHaveLength(0)
-    expect(qa('dl-target-path-item')).toHaveLength(2)
+    expect(qa('dl-target-path-item')).toHaveLength(1)
 
     clickId('dl-start-downloads')
     await nextTick()
@@ -269,6 +270,6 @@ describe('S8 DownloadWizard multi-file, multi-version & navigation guards', () =
     await settle()
     const nextBtn = q<HTMLButtonElement>('dl-next')
     expect(nextBtn.disabled).toBe(true)
-    expect(nextBtn.textContent).toContain('Already in library')
+    expect(nextBtn.textContent?.toLowerCase()).toContain('already in library')
   })
 })

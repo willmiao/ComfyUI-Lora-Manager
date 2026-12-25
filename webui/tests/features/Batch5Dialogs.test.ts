@@ -16,6 +16,7 @@ import { openDownloadProgressSocket } from '@/lib/wsProgress'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/lora')>()
@@ -93,7 +94,7 @@ function templatePreview(): FilenameTemplateRunDto {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   pinia = createPinia()
   queryClient = new QueryClient()
   mockRunTemplate.mockReset()
@@ -136,15 +137,17 @@ describe('Batch 5 — FilenameTemplateDialog robustness', () => {
     await settle()
 
     // Preview baseline
-    expect(q('filename-template-stat-success').textContent?.trim()).toBe('2')
+    expect(q('filename-template-tab-moves').textContent).toContain('Moves (2)')
+    q('filename-template-tab-issues').click()
+    await settle()
     expect(qAll('filename-template-issue-row').some((el) => el.textContent?.includes('PreviewOnlyFail'))).toBe(true)
 
     q('filename-template-apply').click()
     await settle()
 
-    expect(q('filename-template-stat-success').textContent?.trim()).toBe('1')
-    expect(q('filename-template-stat-failures').textContent?.trim()).toBe('3')
-    expect(q('filename-template-stat-total').textContent?.trim()).toBe('4')
+    expect(maybeQ('filename-template-summary')).toBeNull()
+    expect(q('filename-template-tab-moves').textContent).toContain('Moves (1)')
+    expect(q('filename-template-tab-issues').textContent).toContain('Issues (3)')
     expect(maybeQ('filename-template-truncated')).not.toBeNull()
 
     const issueRows = qAll('filename-template-issue-row').map((el) => el.textContent || '')
@@ -169,6 +172,8 @@ describe('Batch 5 — FilenameTemplateDialog robustness', () => {
     mountWithQuery(FilenameTemplateDialog)
     await settle()
 
+    q('filename-template-tab-issues').click()
+    await settle()
     const issueRows = qAll('filename-template-issue-row')
     expect(issueRows).toHaveLength(1)
     expect(issueRows[0].textContent).toContain('Failure only present in sample_results')
@@ -196,7 +201,7 @@ describe('Batch 5 — FilenameTemplateDialog robustness', () => {
     await nextTick()
 
     expect(mockCancelTask).toHaveBeenCalledTimes(1)
-    expect(cancelBtn.textContent?.toLowerCase()).toContain('canceling')
+    expect(cancelBtn.textContent?.toLowerCase()).toContain('cancelling')
 
     // Escape while busy must not emit close underneath active apply.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))

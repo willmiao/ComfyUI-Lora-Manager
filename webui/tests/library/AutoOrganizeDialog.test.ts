@@ -11,6 +11,7 @@ import { setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/lora')>()
@@ -101,7 +102,7 @@ function backendPreview(overrides: Partial<AutoOrganizeResultDto> = {}): AutoOrg
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   pinia = createPinia()
   queryClient = new QueryClient()
   mockAutoOrganize.mockReset()
@@ -135,7 +136,7 @@ describe('summaryCounts helper', () => {
 })
 
 describe('AutoOrganizeDialog', () => {
-  it('auto-runs dry-run on open, renders classic 3 stats/tabs/notice and NO in-dialog Exclusions step', async () => {
+  it('auto-runs dry-run on open, renders tabs with counts and NO notice banner, stat cards, or Exclusions step', async () => {
     const wrapper = mountDialog()
     await settle()
 
@@ -148,14 +149,17 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-dialog').classList.contains('w-[min(920px,calc(100vw-32px))]')).toBe(true)
     expect(q('auto-organize-dialog').textContent).not.toContain('DRY RUN')
     expect(q('auto-organize-dialog').textContent).toContain('Preview Auto-Organize')
-    expect(q('auto-organize-scope').textContent).toContain('All models')
-    expect(q('auto-organize-scope').textContent).toContain('5')
+    expect(q('auto-organize-scope').textContent?.trim()).toBe('All models')
+    expect(q('auto-organize-scope').textContent).not.toContain('Scope:')
+    expect(q('auto-organize-dialog').textContent).not.toContain('Preview only')
     expect(q('auto-organize-dialog').textContent).not.toContain('/api/')
     expect(maybeQ('auto-organize-exclusions')).toBeNull()
     expect(document.querySelector('#auto-organize-exclusions-input')).toBeNull()
     expect(maybeQ('auto-organize-global-exclusions')).toBeNull()
 
-    expect(q('auto-organize-notice').textContent).toContain('Preview only. No files have been moved')
+    expect(maybeQ('auto-organize-notice')).toBeNull()
+    expect(maybeQ('auto-organize-footer-note')).toBeNull()
+    expect(q('auto-organize-tab-issues').querySelector('span.text-amber')?.textContent).toBe('1')
 
     expect(q('auto-organize-tab-moves').textContent).toContain('Moves (2)')
     expect(q('auto-organize-tab-skipped').textContent).toContain('Skipped (1)')
@@ -183,13 +187,19 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-skipped-row').textContent).toContain('Already organized')
 
     expect(q<HTMLButtonElement>('auto-organize-apply').disabled).toBe(false)
-    expect(q('auto-organize-apply').textContent).toContain('Organize (2)')
+    expect(q('auto-organize-apply').textContent).toContain('Move 2 files')
+    const footerButtons = q('auto-organize-dialog').querySelectorAll('footer button')
+    expect(footerButtons).toHaveLength(2)
+    expect(Array.from(footerButtons).map((b) => b.getAttribute('data-testid'))).toEqual([
+      'auto-organize-cancel',
+      'auto-organize-apply',
+    ])
     expect(maybeQ('auto-organize-confirm-banner')).toBeNull()
     expect(maybeQ('auto-organize-confirm-apply')).toBeNull()
     expect(wrapper.emitted('applied')).toBeUndefined()
   })
 
-  it('shows clean inline preview notice without banner or DRY RUN jargon when there are 0 issues and moves exist', async () => {
+  it('shows concise subtitle and no banner when 0 issues and moves exist', async () => {
     mockAutoOrganize.mockResolvedValueOnce(backendPreview({
       summary: { total: 2, success: 2, skipped: 0, failures: 0 },
       results: [],
@@ -201,7 +211,9 @@ describe('AutoOrganizeDialog', () => {
     mountDialog()
     await settle()
     expect(maybeQ('auto-organize-notice')).toBeNull()
-    expect(q('auto-organize-scope').textContent).toContain('Preview only')
+    expect(q('auto-organize-scope').textContent?.trim()).toBe('All models')
+    expect(q('auto-organize-tab-issues').querySelector('span.text-amber')).toBeNull()
+    expect(q('auto-organize-dialog').textContent).not.toContain('Preview only')
     const rows = qAll('auto-organize-move-row')
     expect(rows).toHaveLength(2)
     expect(rows[0].textContent).toContain('v4')
@@ -237,7 +249,8 @@ describe('AutoOrganizeDialog', () => {
     })
     mountDialog({ filePaths: ['/m/a.safetensors', '/m/b.safetensors'] })
     await settle()
-    expect(q('auto-organize-scope').textContent).toContain('Selected models')
+    expect(q('auto-organize-scope').textContent?.trim()).toBe('2 selected')
+    expect(q('auto-organize-scope').textContent).not.toContain('Scope:')
     expect(q('auto-organize-tab-moves').textContent).toContain('Moves (1)')
     expect(qAll('auto-organize-move-row')).toHaveLength(1)
     expect(mockAutoOrganize).toHaveBeenCalledWith({
@@ -268,13 +281,45 @@ describe('AutoOrganizeDialog', () => {
     expect(q('auto-organize-empty-plan').textContent).toContain('No results match your search')
   })
 
-  it('refreshes preview via Refresh Preview button and Copy Report via Copy Report button', async () => {
+  it('refreshes preview via toolbar icon button and copies report via the ⋯ menu (Escape / outside click close menu)', async () => {
     mountDialog()
     await settle()
-    q('auto-organize-copy-report').click()
+
+    const refreshBtn = q<HTMLButtonElement>('auto-organize-preview')
+    expect(refreshBtn.getAttribute('aria-label')).toBeTruthy()
+    expect(refreshBtn.getAttribute('title')).toBeTruthy()
+    expect(maybeQ('auto-organize-copy-report')).toBeNull()
+
+    const moreBtn = q<HTMLButtonElement>('auto-organize-more-menu')
+    expect(moreBtn.getAttribute('aria-haspopup')).toBe('menu')
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('false')
+    moreBtn.click()
+    await nextTick()
+    expect(moreBtn.getAttribute('aria-expanded')).toBe('true')
+
+    const copyItem = q<HTMLButtonElement>('auto-organize-copy-report')
+    expect(copyItem.getAttribute('role')).toBe('menuitem')
+    expect(copyItem.disabled).toBe(false)
+    copyItem.click()
     await settle()
     expect(mockCopyText).toHaveBeenCalledTimes(1)
     expect(String(mockCopyText.mock.calls[0][0])).toContain('/root/loras/a.safetensors')
+    expect(maybeQ('auto-organize-menu')).toBeNull()
+
+    // Reopen menu and dismiss with Escape without closing the dialog.
+    moreBtn.click()
+    await nextTick()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(maybeQ('auto-organize-menu')).toBeNull()
+    expect(maybeQ('auto-organize-dialog')).not.toBeNull()
+
+    // Outside mousedown closes the menu.
+    moreBtn.click()
+    await nextTick()
+    q('auto-organize-search').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await nextTick()
+    expect(maybeQ('auto-organize-menu')).toBeNull()
 
     q('auto-organize-preview').click()
     await settle()
@@ -282,7 +327,7 @@ describe('AutoOrganizeDialog', () => {
     expect(mockAutoOrganize).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: true }))
   })
 
-  it('makes 0-move disabled button self-explanatory (No Moves to Apply label + alreadyOrganized notice + tooltip)', async () => {
+  it('makes 0-move disabled button concise and self-explanatory (Move 0 files label + tooltip, no banner)', async () => {
     mockAutoOrganize.mockResolvedValueOnce(
       backendPreview({
         summary: { total: 3, success: 0, skipped: 3, failures: 0 },
@@ -295,9 +340,11 @@ describe('AutoOrganizeDialog', () => {
 
     const btn = q<HTMLButtonElement>('auto-organize-apply')
     expect(btn.disabled).toBe(true)
-    expect(btn.textContent?.trim()).toBe('No Moves to Apply')
+    expect(btn.textContent?.trim()).toBe('Move 0 files')
     expect(btn.getAttribute('title')).toBeTruthy()
-    expect(q('auto-organize-notice').textContent).toContain('All models are already in the correct location')
+    expect(btn.getAttribute('title')).toContain('All models are already in the correct location')
+    expect(maybeQ('auto-organize-notice')).toBeNull()
+    expect(q('auto-organize-dialog').textContent).not.toContain('No Moves to Apply')
     expect(q('auto-organize-empty-plan').textContent).toContain('No models need to be moved')
     expect(mockOpenSocket).not.toHaveBeenCalled()
   })
@@ -317,32 +364,30 @@ describe('AutoOrganizeDialog', () => {
     expect(mockAutoOrganize).toHaveBeenCalledTimes(2)
     expect(maybeQ('auto-organize-preview-failed')).toBeNull()
     expect(q<HTMLButtonElement>('auto-organize-apply').disabled).toBe(false)
-    expect(q('auto-organize-apply').textContent).toContain('Organize (2)')
+    expect(q('auto-organize-apply').textContent).toContain('Move 2 files')
   })
 
-  it('uses fully translated classic labels in Chinese locale', async () => {
+  it('uses translated labels in Chinese locale', async () => {
     setI18nMessagesForTests('zh-CN', {
       modals: {
         autoOrganizePreview: {
           title: '预览自动整理',
-          apply: '整理（{count}）',
-          noMoves: '没有可应用的移动',
+          moveCount: '移动 {count} 个文件',
           movesTab: '移动（{count}）',
           skippedTab: '已跳过（{count}）',
           issuesTab: '问题（{count}）',
-          scope: '范围：{scope} · {count} 个模型',
           scopeAll: '所有模型',
-          previewNotice: '仅供预览。尚未移动任何文件，也未清理任何目录。',
         },
       },
     }, {})
     mountDialog()
     await settle()
     expect(q('auto-organize-dialog').textContent).toContain('预览自动整理')
+    expect(q('auto-organize-scope').textContent?.trim()).toBe('所有模型')
     expect(q('auto-organize-tab-moves').textContent).toContain('移动（2）')
     expect(q('auto-organize-tab-skipped').textContent).toContain('已跳过（1）')
     expect(q('auto-organize-tab-issues').textContent).toContain('问题（1）')
-    expect(q('auto-organize-apply').textContent).toContain('整理（2）')
+    expect(q('auto-organize-apply').textContent).toContain('移动 2 个文件')
     expect(q('auto-organize-apply').textContent).not.toContain('[TODO')
   })
 
@@ -396,6 +441,10 @@ describe('AutoOrganizeDialog', () => {
     await settle()
 
     expect(q('auto-organize-apply-warning').textContent).toContain('Legacy conflict message')
+    expect(maybeQ('auto-organize-footer-note')).toBeNull()
+    expect(maybeQ('auto-organize-copy-report')).toBeNull()
+    q('auto-organize-more-menu').click()
+    await nextTick()
     expect(q<HTMLButtonElement>('auto-organize-copy-report').disabled).toBe(false)
     q('auto-organize-copy-report').click()
     await settle()
@@ -468,5 +517,44 @@ describe('AutoOrganizeDialog — directory diff emphasis and rule row', () => {
     expect(rule).not.toContain('→')
     const toCell = q('auto-organize-move-to')
     expect(toCell.getAttribute('title')).not.toContain('.safetensors')
+  })
+
+  it('applies amber/accent 600 to changed segments, subtle 400 to unchanged segments, and faint separators without chips', async () => {
+    mockAutoOrganize.mockResolvedValueOnce(
+      backendPreview({
+        planned_moves: [
+          {
+            model: 'Alpha',
+            from: '/root/loras/Flux/character/a.safetensors',
+            to: '/root/loras/SDXL/character/a.safetensors',
+          },
+        ],
+        summary: { total: 1, success: 1, skipped: 0, failures: 0 },
+        results: [],
+      }),
+    )
+    mountDialog()
+    await settle()
+
+    const fromSegs = qAll('auto-organize-from-seg')
+    const toSegs = qAll('auto-organize-to-seg')
+    expect(fromSegs.map((el) => el.getAttribute('data-hl'))).toEqual(['true', 'false'])
+    expect(toSegs.map((el) => el.getAttribute('data-hl'))).toEqual(['true', 'false'])
+
+    expect(fromSegs[0].classList.contains('font-semibold')).toBe(true)
+    expect(fromSegs[0].classList.contains('text-amber')).toBe(true)
+    expect(toSegs[0].classList.contains('font-semibold')).toBe(true)
+    expect(toSegs[0].classList.contains('text-accent')).toBe(true)
+
+    for (const unchanged of [fromSegs[1], toSegs[1]]) {
+      expect(unchanged.classList.contains('font-normal')).toBe(true)
+      expect(unchanged.classList.contains('text-subtle')).toBe(true)
+      expect(unchanged.classList.contains('text-muted')).toBe(false)
+      expect(unchanged.className).not.toMatch(/bg-/)
+    }
+
+    const fromCell = q('auto-organize-move-from')
+    expect(fromCell.textContent).toContain('Flux/character')
+    expect(fromCell.querySelector('.text-faint')?.textContent).toBe('/')
   })
 })

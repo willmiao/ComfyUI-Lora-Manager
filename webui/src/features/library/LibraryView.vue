@@ -1093,7 +1093,10 @@ async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
 
 /* Excluded view: keeps URL/query intact so Back restores exact prior browsing state. */
 const excludedMode = ref(false)
-const excludedSearchDraft = ref('')
+const excludedSearchDraft = computed<string>({
+  get: () => ui.excludedSearchDraft,
+  set: (val: string) => { ui.excludedSearchDraft = val },
+})
 const excludedSearch = ref('')
 const excludedSort = ref<SortValue>('name:asc')
 const excludedPage = ref(1)
@@ -2960,7 +2963,7 @@ function clearFilters(): void {
       <div v-if="listQuery.isFetching.value" class="pointer-events-none sticky top-0 z-20 -mt-[2px] h-[2px] overflow-hidden bg-accent/15" data-testid="library-fetch-progress"><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
       <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
         <!-- Page heading -->
-        <div class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div v-if="!duplicatesMode" class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div v-if="!duplicatesMode" class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 class="m-0 lm-t-h1 font-semibold leading-none tracking-[-0.035em] text-ink-strong">
               {{ excludedMode ? t('webui.excluded.bannerTitle', {}, 'Excluded models') : t('webui.library.title', {}, 'LoRA Library') }}
@@ -2979,6 +2982,26 @@ function clearFilters(): void {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
+            <div v-if="excludedMode" class="flex items-center gap-2" data-testid="excluded-h1-actions">
+<label class="sr-only" for="excluded-sort-select">{{ t('webui.excluded.sortLabel') }}</label>
+            <select
+              id="excluded-sort-select"
+              v-model="excludedSort"
+              class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft outline-none hover:bg-hover"
+              data-testid="excluded-sort-select"
+            >
+              <option value="name:asc">A - Z</option>
+              <option value="name:desc">Z - A</option>
+              <option value="date:desc">{{ t('webui.sort.newestFirst') }}</option>
+              <option value="date:asc">{{ t('webui.sort.oldestFirst') }}</option>
+            </select>
+            <button
+              type="button"
+              class="inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
+              data-testid="excluded-back"
+              @click="exitExcludedView"
+            >{{ t('webui.library.backToLibrary') }}</button>
+            </div>
             <!-- Refresh split button -->
             <div class="flex items-center">
               <button
@@ -3599,60 +3622,10 @@ function clearFilters(): void {
 
         <!-- Excluded models view: full classic parity on normal ModelCard + search/sort/context menu (board 27) -->
         <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-[13px] border border-accent-border bg-accent-soft px-4 py-3.5" data-testid="excluded-banner">
-            <div class="flex min-w-0 items-start gap-3">
-              <span class="grid size-10 flex-none place-items-center rounded-[10px] border border-accent-border bg-surface text-accent" aria-hidden="true">
-                <EyeOff :size="19" :stroke-width="1.8" />
-              </span>
-              <div class="min-w-0">
-                <p class="text-xs leading-relaxed text-muted">{{ t('webui.excluded.restoreVsDeleteHint', {}, 'Hidden from the library but still on disk. Restore returns models immediately (with Undo); Delete removes local files.') }}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              class="inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-ink"
-              data-testid="excluded-back"
-              @click="exitExcludedView"
-            >
-              ← {{ t('webui.library.backToLibrary', {}, 'Back to library') }}
-            </button>
-          </div>
-
-          <!-- Excluded-scoped search & sort (independent of library URL q, classic parity) -->
-          <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="excluded-controls">
-            <div class="flex h-8 min-w-[220px] max-w-[360px] flex-1 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5">
-              <Search :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-              <input
-                v-model="excludedSearchDraft"
-                type="search"
-                class="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-subtle"
-                :placeholder="t('webui.excluded.searchPlaceholder', {}, 'Search excluded models…')"
-                data-testid="excluded-search-input"
-              />
-              <button
-                v-if="excludedSearchDraft"
-                type="button"
-                class="grid size-4 place-items-center rounded text-subtle hover:text-ink"
-                :aria-label="t('settings.search.clear', {}, 'Clear search')"
-                @click="excludedSearchDraft = ''"
-              >×</button>
-            </div>
-            <select
-              v-model="excludedSort"
-              class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft outline-none hover:bg-hover"
-              :aria-label="t('webui.excluded.sortLabel', {}, 'Sort excluded models')"
-              data-testid="excluded-sort-select"
-            >
-              <option value="name:asc">A - Z</option>
-              <option value="name:desc">Z - A</option>
-              <option value="date:desc">{{ t('webui.sort.newestFirst', {}, 'Newest first') }}</option>
-              <option value="date:asc">{{ t('webui.sort.oldestFirst', {}, 'Oldest first') }}</option>
-            </select>
-          </div>
-
+          <!-- F07 M6 + user-approved P1: Excluded uses clean H1 row + top-bar search, no blue banner or duplicate search row. -->
           <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">{{ t('common.status.loading', {}, 'Loading...') }}</div>
           <div v-else-if="!excludedItems.length" class="rounded-xl border border-dashed border-line-strong py-12 text-center text-xs text-muted" data-testid="excluded-empty">
-            {{ t('webui.excluded.empty', {}, 'No excluded models match this view.') }}
+            {{ excludedSearch.trim() ? t('webui.excluded.emptyMatch') : t('webui.excluded.empty') }}
           </div>
           <template v-else>
             <section class="library-grid" :style="gridColumnStyle" aria-label="Excluded models" data-testid="excluded-grid">

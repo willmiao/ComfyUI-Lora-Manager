@@ -281,21 +281,21 @@ export interface VersionBadge {
 export function versionBadges(version: WizardVersion): VersionBadge[] {
   const badges: VersionBadge[] = []
   if (version.existsLocally) {
-    badges.push({ kind: 'library', label: t('modals.model.versions.badges.inLibrary', {}, 'In library') })
+    badges.push({ kind: 'library', label: t('modals.model.versions.badges.inLibrary') })
   } else if (version.hasBeenDownloaded) {
-    badges.push({ kind: 'downloaded', label: t('modals.model.versions.badges.downloaded', {}, 'Downloaded') })
+    badges.push({ kind: 'downloaded', label: t('modals.model.versions.badges.downloaded') })
   }
   if (isEarlyAccessVersion(version)) {
     const priceBuzz = Number(version.priceBuzz)
-    const eaLabel = t('modals.model.versions.badges.earlyAccess', {}, 'Early Access')
+    const eaLabel = t('modals.model.versions.badges.earlyAccess')
     badges.push({
       kind: 'ea',
       label: Number.isFinite(priceBuzz) && priceBuzz > 0 ? `${eaLabel} · ${priceBuzz} Buzz` : eaLabel,
     })
   }
-  if (version.isPaid === true) badges.push({ kind: 'paid', label: t('modals.model.versions.badges.paid', {}, 'Paid') })
+  if (version.isPaid === true) badges.push({ kind: 'paid', label: t('modals.model.versions.badges.paid') })
   if (!isDownloadAllowedVersion(version)) {
-    badges.push({ kind: 'onsite', label: t('modals.model.versions.badges.onSiteOnly', {}, 'On-site only') })
+    badges.push({ kind: 'onsite', label: t('modals.model.versions.badges.onSiteOnly') })
   }
   return badges
 }
@@ -528,6 +528,8 @@ export function buildCivitaiDownloadBody(opts: {
     body.relative_path = sanitizeRelativeSubfolder(opts.destination.subfolder)
   } else if (opts.destination.rootPath) {
     body.model_root = opts.destination.rootPath
+    // Keep the explicitly chosen root as base and resolve the default path template under it.
+    body.use_save_dir_as_root = true
   }
   if (opts.source === 'civarchive') body.source = 'civarchive'
   return body

@@ -15,6 +15,7 @@ import {
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/lora')>()
@@ -108,7 +109,7 @@ const singleFileVersion = {
 
 beforeEach(() => {
   localStorage.clear()
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   setActivePinia(createPinia())
   downloadWizardState.open = false
   downloadWizardState.initialUrls = ''
@@ -249,13 +250,13 @@ describe('DownloadWizard', () => {
     await settle()
     expect(maybe('dl-root-select')).not.toBeNull()
 
-    // No Summary step: Destination lists per-job target paths with filenames and starts directly.
+    // No Summary step: Destination shows directory-only preview (no filename); jobs still fan out per file.
     expect(maybe('dl-next')).toBeNull()
     expect(maybe('dl-confirm-list')).toBeNull()
     expect(maybe('dl-step-summary')).toBeNull()
-    expect(qAll('dl-target-path-item')).toHaveLength(2)
-    expect(q('dl-target-preview').textContent).toContain('/models/loras/first.safetensors')
-    expect(q('dl-target-preview').textContent).toContain('/models/loras/second.safetensors')
+    expect(qAll('dl-target-path-item')).toHaveLength(1)
+    expect(q('dl-target-preview').textContent).toContain('/models/loras/')
+    expect(q('dl-target-preview').textContent).not.toContain('safetensors')
 
     clickTestId('dl-start-downloads')
     await settle()
@@ -306,7 +307,7 @@ describe('DownloadWizard', () => {
         file_types: ['Model'],
       }),
     )
-    expect(q('dl-routing-kind').textContent).toContain('lora')
+    expect(maybe('dl-routing-kind')).toBeNull()
     expect(q('dl-target-preview').textContent).toContain('/models/loras')
     expect(maybe('dl-subfolder-input')).toBeNull()
 
@@ -321,14 +322,20 @@ describe('DownloadWizard', () => {
     defaultSwitch.click()
     await nextTick()
     expect(defaultSwitch.getAttribute('aria-checked')).toBe('true')
-    expect(q('dl-target-preview').textContent).toContain('(default rules)')
-    expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(true)
+    expect(q('dl-target-preview').textContent).not.toContain('(default rules)')
+    // F10: Root stays selectable even when Use default download path is on.
+    expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(false)
     expect(q('dl-folder-browser').style.display).toBe('none')
+    const rootSelectDefaultOn = q<HTMLSelectElement>('dl-root-select')
+    rootSelectDefaultOn.value = '/models/loras2'
+    rootSelectDefaultOn.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    expect(q('dl-target-preview').textContent).toContain('/models/loras2')
 
     defaultSwitch.click()
     await nextTick()
     expect(defaultSwitch.getAttribute('aria-checked')).toBe('false')
-    expect(q('dl-target-preview').textContent).toContain('/models/loras/style/test')
+    expect(q('dl-target-preview').textContent).toContain('/models/loras2/style/test')
     expect(q('dl-folder-browser').style.display).not.toBe('none')
     expect(q<HTMLSelectElement>('dl-root-select').disabled).toBe(false)
   })
@@ -349,7 +356,8 @@ describe('DownloadWizard', () => {
     bySelector<HTMLButtonElement>('[data-testid="dl-tree-folder"][data-rel="Flux/style"]').click()
     await settle()
 
-    expect(q('dl-target-preview').textContent).toContain('/models/loras2/Flux/style/main.safetensors')
+    expect(q('dl-target-preview').textContent).toContain('/models/loras2/Flux/style/')
+    expect(q('dl-target-preview').textContent).not.toContain('main.safetensors')
 
     clickTestId('dl-start-downloads')
     await nextTick()
@@ -448,8 +456,8 @@ describe('DownloadWizard', () => {
     expect(maybe('dl-step-summary')).toBeNull()
     expect(q('dl-step-review').textContent).not.toContain('Summary')
     expect(q('dl-destination-summary').textContent).toContain('1 file selected')
-    expect(q('dl-footer-summary').textContent).toContain('1 file')
-    expect(q('dl-footer-summary').textContent).toContain('sequential download')
+    // F10: footer summary only on Review/Files (not Destination), never mentions sequential download.
+    expect(maybe('dl-footer-summary')).toBeNull()
 
     clickTestId('dl-destination-change')
     await settle()

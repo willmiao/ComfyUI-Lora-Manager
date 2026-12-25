@@ -6,6 +6,7 @@ import TaskDock from '@/components/TaskDock.vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useSelectionStore } from '@/stores/selection'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 let wrappers: VueWrapper[] = []
 let pinia: ReturnType<typeof createPinia>
@@ -49,7 +50,7 @@ function qAll(testId: string): HTMLElement[] {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   pinia = createPinia()
   setActivePinia(pinia)
 })
@@ -102,7 +103,7 @@ describe('TaskDock', () => {
     expect(qAll('task-progress-indeterminate').length).toBe(1)
   })
 
-  it('omits Cancel for completed tasks and Clear done removes them', async () => {
+  it('omits Cancel for completed tasks and Clear finished removes them', async () => {
     const store = useTaskStore(pinia)
     store.upsert(task('c1', { status: 'completed', progress: 100, canCancel: false }))
     store.upsert(task('r1', { status: 'running', canCancel: true }))
@@ -269,5 +270,18 @@ describe('TaskDock actionLabel action button', () => {
     store.clearCompleted()
     expect(store.hasActionHandler('ao-1')).toBe(false)
     w.unmount()
+  })
+})
+
+describe('TaskDock rate limit status', () => {
+  it('renders Rate limited in amber instead of red Failed for rate_limited tasks', async () => {
+    const store = useTaskStore(pinia)
+    store.upsert(task('meta-rl', { kind: 'metadata', status: 'rate_limited', progress: 40, canCancel: false }))
+    mountDock()
+    await settle()
+    const el = document.querySelector('[data-task-id="meta-rl"] [data-testid="task-finished-status"]')
+    expect(el?.textContent).toBe('Rate limited')
+    expect(el?.className).toContain('text-amber')
+    expect(el?.textContent).not.toBe('Failed')
   })
 })

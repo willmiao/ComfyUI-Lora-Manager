@@ -704,8 +704,8 @@ watch(() => batchSummaryState.summary, (s) => {
           data-testid="rich-versions-empty"
         >
           <p class="text-xs font-semibold text-ink">{{ t('webui.detail.versions.empty', {}, 'No versions match this filter.') }}</p>
-          <p class="mt-1 text-xs text-muted">
-            {{ t('modals.model.versions.filters.empty', {}, 'No versions match the current base model filter.') }}
+          <p v-if="filterMode !== 'all'" class="mt-1 text-xs text-muted" data-testid="rich-versions-filter-hint">
+            {{ t('modals.model.versions.filters.empty') }}
           </p>
           <button
             v-if="filterMode !== 'all'"

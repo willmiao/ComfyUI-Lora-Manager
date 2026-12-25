@@ -8,6 +8,7 @@ import type { DuplicateGroup } from '@/api/lora'
 import type { LoraModel } from '@/api/types'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchDuplicateGroups: vi.fn(),
@@ -106,7 +107,7 @@ function candidate(path: string): HTMLElement {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   api.fetchDuplicateGroups.mockReset().mockResolvedValue({ groups: fixtureGroups(), count: 2 })
@@ -196,7 +197,7 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(document.body.querySelector('[data-testid="dup-confirm-dialog"]')).not.toBeNull()
     const remaining = Array.from(
       document.body.querySelectorAll('[data-testid="dup-confirm-item-path"]'),
-    ).map((el) => el.textContent?.trim())
+    ).map((el) => el.getAttribute('title'))
     expect(remaining.sort()).toEqual([G1_PATHS[2]!, G2_PATHS[1]!].sort())
 
     // Succeeded item unmarked, failed items still marked in group cards.
@@ -262,7 +263,7 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(fallbackToast!.duration).toBe(20000)
   })
 
-  it('applies visual polish classes: object-top, 11px meta labels and solid coral trash badge', async () => {
+  it('applies visual polish classes: object-top, 11px meta/path labels and single keep signal', async () => {
     await mountWorkspace()
     const card = candidate(G1_PATHS[1]!)
     const img = card.querySelector('img')!
@@ -272,10 +273,23 @@ describe('DuplicatesWorkspace Batch 4', () => {
     const meta = card.querySelector('[data-testid="dup-candidate-meta"]')!
     expect(meta.className).toContain('text-[11px]')
     expect(meta.className).not.toContain('text-[10px]')
-    const copyLabel = card.querySelector('[data-testid="dup-copy-label"]')!
-    expect(copyLabel.className).toContain('text-[11px]')
-    expect(copyLabel.className).not.toContain('text-[10px]')
+    const pathLabel = card.querySelector<HTMLElement>('[data-testid="dup-candidate-path"]')!
+    expect(pathLabel.className).toContain('text-[11px]')
+    expect(pathLabel.className).not.toContain('text-[10px]')
+    expect(pathLabel.className).not.toContain('font-mono')
     expect(card.querySelector('[title="' + G1_PATHS[1] + '"]:not(img)')!.className).toContain('text-[11px]')
+    expect(card.querySelector('[data-testid="dup-copy-label"]')).toBeNull()
+    expect(card.querySelector('[data-testid="dup-original-label"]')).toBeNull()
+    expect(card.querySelector('[data-testid="dup-keep-candidate"]')).toBeNull()
+
+    // Kept candidate in group 1 has the accent ring and check mark; others only hover hint.
+    const kept = candidate(G1_PATHS[0]!)
+    expect(kept.getAttribute('aria-pressed')).toBe('true')
+    expect(kept.className).toContain('ring-2')
+    expect(kept.className).toContain('ring-accent')
+    expect(kept.querySelector('[data-testid="dup-keep-badge"]')).not.toBeNull()
+    expect(card.getAttribute('aria-pressed')).toBe('false')
+    expect(card.querySelector('[data-testid="dup-keep-hint"]')).not.toBeNull()
 
     await q('[data-testid="dup-preview-cleanup"]').click()
     await settle()

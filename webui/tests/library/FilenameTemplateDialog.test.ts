@@ -10,6 +10,7 @@ import { openLegacy } from '@/runtime/bridge'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/lora')>()
@@ -89,7 +90,7 @@ function samplePreview(overrides: Partial<FilenameTemplateRunDto> = {}): Filenam
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   pinia = createPinia()
   queryClient = new QueryClient()
   mockRun.mockReset()
@@ -109,7 +110,7 @@ afterEach(() => {
 })
 
 describe('FilenameTemplateDialog', () => {
-  it('runs dry-run on open with scope paths, shows summary.* stats, rename pairs and conflict reasons', async () => {
+  it('runs dry-run on open with scope paths, shows Moves/Skipped/Issues tabs with counts and separate issue rows', async () => {
     mountDialog({ filePaths: ['/root/alpha_v1.safetensors'], folderPaths: ['/root/sub'] })
     await settle()
 
@@ -126,21 +127,43 @@ describe('FilenameTemplateDialog', () => {
     expect(dialog.classList.contains('w-[min(860px,calc(100vw-32px))]')).toBe(true)
     expect(dialog.textContent).not.toContain('/api/')
 
-    expect(q('filename-template-stat-success').textContent?.trim()).toBe('2')
-    expect(q('filename-template-stat-skipped').textContent?.trim()).toBe('2')
-    expect(q('filename-template-stat-failures').textContent?.trim()).toBe('1')
-    expect(q('filename-template-stat-total').textContent?.trim()).toBe('5')
+    expect(maybeQ('filename-template-summary')).toBeNull()
+    expect(maybeQ('filename-template-stat-success')).toBeNull()
+    expect(maybeQ('filename-template-stat-skipped')).toBeNull()
+    expect(maybeQ('filename-template-stat-failures')).toBeNull()
+    expect(maybeQ('filename-template-stat-total')).toBeNull()
+    expect(q('filename-template-tab-moves').textContent).toContain('Moves (2)')
+    expect(q('filename-template-tab-skipped').textContent).toContain('Skipped (2)')
+    expect(q('filename-template-tab-issues').textContent).toContain('Issues (1)')
+    expect(q('filename-template-tab-issues').querySelector('span.text-amber')?.textContent).toBe('1')
 
     expect(qAll('filename-template-row')).toHaveLength(2)
     expect(qAll('filename-template-row')[0].textContent).toContain('alpha_v1.safetensors')
     expect(qAll('filename-template-row')[0].textContent).toContain('Artist-Alpha_v1.safetensors')
+    // Issues are NOT mixed into the move list.
+    expect(qAll('filename-template-issue-row')).toHaveLength(0)
 
+    q('filename-template-tab-issues').click()
+    await nextTick()
+    expect(qAll('filename-template-row')).toHaveLength(0)
     expect(qAll('filename-template-issue-row')).toHaveLength(1)
     expect(q('filename-template-issue-row').textContent).toContain('already exists')
 
+    q('filename-template-tab-skipped').click()
+    await nextTick()
+    expect(maybeQ('filename-template-empty')).not.toBeNull()
+    expect(q('filename-template-empty').textContent).toContain('2 skipped')
+
     expect(q<HTMLButtonElement>('filename-template-apply').disabled).toBe(false)
     expect(q('filename-template-apply').textContent).toContain('Rename 2 files')
-    expect(q('filename-template-footer-note').textContent).toContain('Files keep metadata in place')
+    expect(maybeQ('filename-template-footer-note')).toBeNull()
+    expect(dialog.textContent).not.toContain('Files keep metadata in place')
+    const footerBar = q('filename-template-cancel').parentElement!
+    expect(Array.from(footerBar.children).map((el) => el.getAttribute('data-testid'))).toEqual([
+      'filename-template-cancel',
+      'filename-template-apply',
+    ])
+    expect(q<HTMLButtonElement>('filename-template-refresh').getAttribute('aria-label')).toBeTruthy()
   })
 
   it('shows configured pattern from settings and emits open-settings (falls back to classic bridge without listener)', async () => {
@@ -178,7 +201,8 @@ describe('FilenameTemplateDialog', () => {
     await settle()
 
     expect(q<HTMLButtonElement>('filename-template-apply').disabled).toBe(true)
-    expect(q('filename-template-stat-success').textContent?.trim()).toBe('0')
+    expect(q('filename-template-tab-moves').textContent).toContain('Moves (0)')
+    expect(q('filename-template-apply').textContent).toContain('Rename 0 files')
     expect(maybeQ('filename-template-empty')).not.toBeNull()
 
     mockRun.mockResolvedValueOnce(samplePreview())
@@ -236,6 +260,8 @@ describe('FilenameTemplateDialog', () => {
     expect(wrapper.emitted('applied')).toBeUndefined()
     expect(maybeQ('filename-template-dialog')).not.toBeNull()
     expect(q('filename-template-apply-warning').textContent).toContain('2')
+    expect(q('filename-template-tab-issues').getAttribute('aria-selected')).toBe('true')
+    expect(q('filename-template-tab-issues').querySelector('span.text-amber')?.textContent).toBe('2')
 
     const issueText = qAll('filename-template-issue-row').map((el) => el.textContent || '').join(' ')
     expect(issueText).toContain('Target filename already taken')

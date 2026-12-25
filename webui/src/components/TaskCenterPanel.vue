@@ -52,6 +52,7 @@ function historyStatusLabel(status: TaskStatus): string {
   if (status === 'completed') return t('settings.metadataArchive.completed', {}, 'Completed')
   if (status === 'error') return t('modals.downloadBatchSummary.statFailed', {}, 'Failed')
   if (status === 'cancelled') return t('webui.tasks.statusCancelled', {}, 'Cancelled')
+  if (status === 'rate_limited') return t('webui.tasks.rateLimited')
   return status
 }
 
@@ -210,7 +211,7 @@ function openWizardFromTaskCenter(): void {
         >
           <div class="flex items-center justify-between gap-2">
             <span class="truncate text-xs font-medium text-ink-strong">{{ entry.title }}</span>
-            <span class="shrink-0 text-[11px] text-ink-soft">{{ historyStatusLabel(entry.status) }}</span>
+            <span class="shrink-0 text-[11px]" :class="entry.status === 'rate_limited' ? 'text-amber' : 'text-ink-soft'">{{ historyStatusLabel(entry.status) }}</span>
           </div>
           <p
             v-if="entry.errorText || entry.detail"

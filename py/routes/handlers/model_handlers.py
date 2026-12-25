@@ -2934,9 +2934,12 @@ class ModelCivitaiHandler:
             # Model-level tags travel with each version so the download
             # location step can preview download_root_rules tag matches.
             model_tags = response.get("tags") or []
+            model_name = response.get("name") or ""
 
             for version in versions:
                 version["modelTags"] = model_tags
+                version["modelName"] = model_name
+                version["modelType"] = model_type
                 version_id = None
                 version_id_raw = version.get("id")
                 if version_id_raw is not None:

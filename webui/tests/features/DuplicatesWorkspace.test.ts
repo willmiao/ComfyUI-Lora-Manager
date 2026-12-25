@@ -7,6 +7,7 @@ import type { DuplicateGroup } from '@/api/lora'
 import type { LoraModel } from '@/api/types'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchDuplicateGroups: vi.fn(),
@@ -104,7 +105,7 @@ function groupAction(testId: string, hash: string): HTMLElement {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   api.fetchDuplicateGroups.mockReset().mockImplementation(async () =>
@@ -137,7 +138,14 @@ describe('DuplicatesWorkspace', () => {
 
     expect(api.fetchDuplicateGroups).toHaveBeenCalledTimes(1)
     expect(api.fetchDuplicateGroups).toHaveBeenCalledWith({ folder: undefined })
-    expect(q('[data-testid="dup-summary-text"]').textContent).toContain('2 groups · 3 extra copies')
+    expect(q('[data-testid="dup-summary-text"]').textContent).toContain('Groups: 2 · Extra copies: 3')
+    const h1s = qa('h1')
+    expect(h1s).toHaveLength(1)
+    expect(h1s[0]!.textContent?.trim()).toBe('Find Duplicates')
+    expect(h1s[0]!.className).toContain('lm-t-h1')
+    expect(q('[data-testid="dup-summary-bar"]').className).not.toContain('border')
+    expect(q('[data-testid="dup-back"]').getAttribute('aria-label')).toBe('Back')
+    expect(q('[data-testid="dup-refresh"]').textContent?.trim()).toBe('Refresh')
     expect(qa('[data-testid="dup-group-card"]')).toHaveLength(2)
 
     expect(candidate('/g1/original_style.safetensors').dataset.keep).toBe('true')
@@ -147,12 +155,41 @@ describe('DuplicatesWorkspace', () => {
     expect(candidate('/g2/keep.safetensors').dataset.keep).toBe('true')
     expect(candidate('/g2/other.safetensors').dataset.marked).toBe('true')
 
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 files')
+    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 marked')
     expect(q('[data-testid="dup-preview-cleanup"]').textContent).toContain('Preview cleanup (3)')
 
     expect(w.find('a').exists()).toBe(false)
     await w.get('[data-testid="dup-back"]').trigger('click')
     expect(w.emitted('close')).toHaveLength(1)
+  })
+
+  it('1b. group header shows 8-char muted hash and candidate cards show short path tails only', async () => {
+    api.fetchDuplicateGroups.mockResolvedValueOnce({
+      groups: [
+        {
+          hash: 'abcdef0123456789abcdef0123456789',
+          models: [
+            model('/models/Flux.1 D/style/a.safetensors', 1024),
+            model('/models/Flux.1 D/style/b.safetensors', 1024),
+          ],
+        },
+      ],
+      count: 1,
+    })
+    await mountWorkspace()
+
+    const hashEl = q('[data-testid="dup-group-hash"]')
+    expect(hashEl.textContent?.trim()).toBe('abcdef01')
+    expect(hashEl.getAttribute('title')).toBe('abcdef0123456789abcdef0123456789')
+    expect(hashEl.className).toContain('font-mono')
+    expect(hashEl.className).toContain('text-muted')
+
+    const card = candidate('/models/Flux.1 D/style/a.safetensors')
+    const pathEl = card.querySelector('[data-testid="dup-candidate-path"]')!
+    expect(pathEl.textContent?.trim()).toBe('…/style/a.safetensors')
+    expect(pathEl.getAttribute('title')).toBe('/models/Flux.1 D/style/a.safetensors')
+    expect(pathEl.className).not.toContain('font-mono')
+    expect(card.textContent).not.toContain('/models/Flux.1 D/style/a.safetensors')
   })
 
   it('2. strategy change to shortest_path updates keep selection and marked paths', async () => {
@@ -167,53 +204,68 @@ describe('DuplicatesWorkspace', () => {
     expect(candidate('/g1/original_style.safetensors').dataset.keep).toBe('false')
     expect(candidate('/g1/original_style.safetensors').dataset.marked).toBe('true')
     expect(candidate('/g1/copy_b.safetensors').dataset.marked).toBe('true')
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 files')
+    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 marked')
 
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
-    const items = qa('[data-testid="dup-confirm-item-path"]').map((el) => el.textContent?.trim())
+    const pathEls = qa('[data-testid="dup-confirm-item-path"]')
+    const items = pathEls.map((el) => el.getAttribute('title'))
     expect(items).toContain('/g1/original_style.safetensors')
     expect(items).not.toContain('/g1/copy_a.safetensors')
     expect(items).toHaveLength(3)
   })
 
-  it('3. selecting another candidate moves keep and never marks all; Keep all marks 0 in group', async () => {
+  it('3. selecting candidate card button moves keep; Keep all marks 0 and Reset keep restores default', async () => {
     const w = await mountWorkspace()
 
     await w
-      .get('[data-testid="dup-candidate"][data-file-path="/g1/copy_b.safetensors"] [data-testid="dup-keep-candidate"]')
+      .get('[data-testid="dup-candidate"][data-file-path="/g1/copy_b.safetensors"]')
       .trigger('click')
     await settle()
 
     expect(candidate('/g1/copy_b.safetensors').dataset.keep).toBe('true')
+    expect(candidate('/g1/copy_b.safetensors').getAttribute('aria-pressed')).toBe('true')
     expect(candidate('/g1/copy_b.safetensors').dataset.marked).toBe('false')
     expect(candidate('/g1/original_style.safetensors').dataset.keep).toBe('false')
+    expect(candidate('/g1/original_style.safetensors').getAttribute('aria-pressed')).toBe('false')
     expect(candidate('/g1/original_style.safetensors').dataset.marked).toBe('true')
     expect(candidate('/g1/copy_a.safetensors').dataset.marked).toBe('true')
     // Group still marks 2 files (not all 3).
     const h1Marked = G1_PATHS.filter((p) => candidate(p).dataset.marked === 'true')
     expect(h1Marked).toHaveLength(2)
 
-    // Clicking candidate card body also selects keep.
+    // Clicking another candidate card button also selects keep.
     await w.get('[data-testid="dup-candidate"][data-file-path="/g2/other.safetensors"]').trigger('click')
     await settle()
     expect(candidate('/g2/other.safetensors').dataset.keep).toBe('true')
     expect(candidate('/g2/keep.safetensors').dataset.marked).toBe('true')
 
-    // Keep all on h1 -> none marked for deletion in h1, summary marked count drops from 3 to 1.
+    // Keep all on h1 -> none marked for deletion in h1, action becomes Reset keep.
     await groupAction('dup-keep-all', 'h1').click()
     await settle()
-    expect(keepAllCardLabels()).toContain('Default keep')
+    expect(keepAllCardLabels()).toContain('Reset keep')
     for (const p of G1_PATHS) {
       expect(candidate(p).dataset.marked).toBe('false')
     }
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('1 files')
+    expect(q('[data-testid="dup-marked-summary"]').textContent?.trim()).toBe('1 marked · 100 B')
     expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').disabled).toBe(false)
 
-    // Keep all on h2 as well -> nothing marked and preview disabled.
+    // Reset keep on h1 restores default keep (strategy first -> G1_PATHS[0]).
+    await groupAction('dup-keep-all', 'h1').click()
+    await settle()
+    expect(groupAction('dup-keep-all', 'h1').textContent?.trim()).toBe('Keep all')
+    expect(candidate(G1_PATHS[0]!).dataset.keep).toBe('true')
+    expect(candidate(G1_PATHS[1]!).dataset.marked).toBe('true')
+    expect(q('[data-testid="dup-marked-summary"]').textContent?.trim()).toBe('3 marked · 500 B')
+
+    // Keep all on both groups -> concise 0 files summary (no long safety copy) and preview disabled.
+    await groupAction('dup-keep-all', 'h1').click()
     await groupAction('dup-keep-all', 'h2').click()
     await settle()
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('No files marked')
+    const zeroSummary = q('[data-testid="dup-marked-summary"]').textContent?.trim()
+    expect(zeroSummary).toBe('0 marked · 0 B')
+    expect(q('[data-testid="dup-cleanup-bar"]').textContent).not.toContain('file(s)')
+    expect(q('[data-testid="dup-cleanup-bar"]').textContent).not.toContain('Safety invariant')
     expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').disabled).toBe(true)
   })
 
@@ -225,8 +277,8 @@ describe('DuplicatesWorkspace', () => {
 
     expect(localStorage.getItem('lora_manager_ignored_duplicate_hashes')).toBe('["h1"]')
     expect(qa('[data-testid="dup-group-card"]')).toHaveLength(1)
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('1 files')
-    expect(q('[data-testid="dup-summary-text"]').textContent).toContain('1 groups')
+    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('1 marked')
+    expect(q('[data-testid="dup-summary-text"]').textContent).toContain('Groups: 1')
     expect(q('[data-testid="dup-toggle-ignored"]').textContent).toContain('Show ignored (1)')
 
     // Toggle Show ignored -> ignored group appears with data-ignored="true" and is not marked.
@@ -234,14 +286,14 @@ describe('DuplicatesWorkspace', () => {
     await settle()
     expect(qa('[data-testid="dup-group-card"]')).toHaveLength(2)
     expect(q('[data-testid="dup-group-card"][data-hash="h1"]').dataset.ignored).toBe('true')
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('1 files')
+    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('1 marked')
 
     // Unignore restores it to active cleanup.
     groupAction('dup-ignore-group', 'h1').click()
     await settle()
     expect(localStorage.getItem('lora_manager_ignored_duplicate_hashes')).toBe('[]')
     expect(q('[data-testid="dup-group-card"][data-hash="h1"]').dataset.ignored).toBe('false')
-    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 files')
+    expect(q('[data-testid="dup-marked-summary"]').textContent).toContain('3 marked')
   })
 
   it('5. Verify hashes sends only non-ignored paths, toasts success and warns+reloads on mismatch', async () => {
@@ -280,7 +332,7 @@ describe('DuplicatesWorkspace', () => {
     expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(3)
     expect(api.verifyDuplicateHashes.mock.calls[1]![0]).toEqual(G1_PATHS)
     expect(api.verifyDuplicateHashes.mock.calls[2]![0]).toEqual(G2_PATHS)
-    expect(useToastStore().items.some((t) => t.kind === 'warning' && t.message.includes('1 file(s) had mismatched hashes'))).toBe(true)
+    expect(useToastStore().items.some((t) => t.kind === 'warning' && t.message.includes('Mismatched files: 1'))).toBe(true)
     expect(api.fetchDuplicateGroups.mock.calls.length).toBeGreaterThan(fetchCallsBefore)
   })
 
@@ -345,7 +397,7 @@ describe('DuplicatesWorkspace', () => {
     await settle()
 
     expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(2)
-    expect(useToastStore().items.some((t) => t.kind === 'warning' && t.message.includes('3 file(s) had mismatched hashes'))).toBe(true)
+    expect(useToastStore().items.some((t) => t.kind === 'warning' && t.message.includes('Mismatched files: 3'))).toBe(true)
     expect(api.fetchDuplicateGroups.mock.calls.length).toBeGreaterThanOrEqual(2)
     // Manual keep for h1 and KEEP_ALL for h2 survive the verification reload.
     expect(candidate(G1_PATHS[2]!).dataset.keep).toBe('true')
@@ -365,7 +417,7 @@ describe('DuplicatesWorkspace', () => {
 
     expect(api.verifyDuplicateHashes).toHaveBeenCalledTimes(2)
     const errorToasts = useToastStore().items.filter((t) => t.kind === 'error')
-    expect(errorToasts.some((t) => t.message.includes('1 group(s)'))).toBe(true)
+    expect(errorToasts.some((t) => t.message.includes('Failed hash checks: 1'))).toBe(true)
     expect(useToastStore().items.some((t) => t.kind === 'success')).toBe(false)
     expect(useToastStore().items.some((t) => t.kind === 'warning')).toBe(false)
     expect(q<HTMLButtonElement>('[data-testid="dup-verify"]').disabled).toBe(false)
@@ -416,7 +468,7 @@ describe('DuplicatesWorkspace', () => {
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
     expect(document.body.querySelector('[data-testid="dup-confirm-dialog"]')).not.toBeNull()
-    const shown = qa('[data-testid="dup-confirm-item-path"]').map((el) => el.textContent?.trim())
+    const shown = qa('[data-testid="dup-confirm-item-path"]').map((el) => el.getAttribute('title'))
     expect(shown).toHaveLength(3)
     expect([...shown].sort()).toEqual([...expectedPaths].sort())
 
@@ -471,45 +523,93 @@ describe('DuplicatesWorkspace', () => {
     expect(q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]').disabled).toBe(false)
   })
 
-  it('8. Original badge follows kept selection, coral marked styling and distinct keep labels', async () => {
+  it('7b. Confirm button unifies busy label to Cleaning up… and keeps cobalt accent CTA', async () => {
+    const w = await mountWorkspace()
+    let resolveDelete!: (value: unknown) => void
+    api.bulkDeleteModelsByPath.mockReturnValueOnce(
+      new Promise((r) => {
+        resolveDelete = r
+      }),
+    )
+
+    await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
+    await settle()
+    const accept = q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]')
+    expect(accept.textContent?.trim()).toBe('Clean up 3 files')
+    expect(accept.className).toContain('bg-accent')
+    expect(accept.className).toContain('text-accent-ink')
+
+    accept.click()
+    await settle()
+    expect(accept.textContent?.trim()).toBe('Cleaning up…')
+    expect(accept.textContent).not.toContain('staged delete')
+    expect(accept.disabled).toBe(true)
+
+    resolveDelete({ success: true, total_deleted: 3, batch_id: 'b-busy' })
+    await settle(10)
+    expect(document.body.querySelector('[data-testid="dup-confirm-dialog"]')).toBeNull()
+  })
+
+  it('8. Single keep signal: accent ring + check circle on kept card, hover hint on others, no redundant labels', async () => {
     const w = await mountWorkspace()
 
     const orig = candidate('/g1/original_style.safetensors')
-    expect(orig.querySelector('[data-testid="dup-original-label"]')?.textContent).toBe('Original')
+    expect(orig.tagName).toBe('BUTTON')
+    expect(orig.getAttribute('aria-label')).toBe('Keep this file')
+    expect(orig.getAttribute('aria-pressed')).toBe('true')
+    expect(orig.className).toContain('ring-2')
+    expect(orig.className).toContain('ring-accent')
     expect(orig.className).toContain('flex-[1_1_200px]')
+    const keptBadge = orig.querySelector<HTMLElement>('[data-testid="dup-keep-badge"]')!
+    expect(keptBadge).not.toBeNull()
+    expect(keptBadge.className).toContain('rounded-full')
+    expect(keptBadge.className).toContain('bg-accent')
+    expect(keptBadge.className).toContain('text-accent-ink')
     expect(orig.querySelector('[data-testid="dup-candidate-meta"]')?.textContent).toContain('FLUX.1 D')
 
-    const keepBtn = (path: string) => q<HTMLButtonElement>(`[data-testid="dup-candidate"][data-file-path="${path}"] [data-testid="dup-keep-candidate"]`)
-    expect(keepBtn('/g1/original_style.safetensors').textContent?.trim()).toBe('Keeping this file')
-    expect(keepBtn('/g1/original_style.safetensors').className).toContain('bg-accent-soft')
-    expect(keepBtn('/g1/original_style.safetensors').className).toContain('text-ink-strong')
-    expect(keepBtn('/g1/copy_a.safetensors').textContent?.trim()).toBe('Keep instead')
-
     const copyA = candidate('/g1/copy_a.safetensors')
-    expect(copyA.className).toContain('border-coral/40')
-    expect(copyA.className).toContain('bg-coral/10')
-    const badge = copyA.querySelector<HTMLElement>('[data-testid="dup-marked-badge"]')!
-    expect(badge.className).toContain('bg-coral')
-    expect(badge.className).toContain('text-coral-ink')
-    expect(badge.className).not.toContain('bg-danger/90')
+    expect(copyA.getAttribute('aria-pressed')).toBe('false')
+    expect(copyA.getAttribute('aria-label')).toBe('Keep this file')
+    expect(copyA.className.split(/\s+/)).not.toContain('ring-2')
+    expect(copyA.querySelector('[data-testid="dup-keep-badge"]')).toBeNull()
+    const hint = copyA.querySelector<HTMLElement>('[data-testid="dup-keep-hint"]')!
+    expect(hint).not.toBeNull()
+    expect(hint.textContent?.trim()).toBe('Keep')
+    expect(hint.className).toContain('opacity-0')
+    expect(hint.className).toContain('group-hover:opacity-100')
+
+    // Triple keep signals and bottom status button are gone.
+    expect(qa('[data-testid="dup-original-label"]')).toHaveLength(0)
+    expect(qa('[data-testid="dup-copy-label"]')).toHaveLength(0)
+    expect(qa('[data-testid="dup-keep-candidate"]')).toHaveLength(0)
+    expect(qa('[data-testid="dup-marked-badge"]')).toHaveLength(0)
+    for (const card of qa('[data-testid="dup-candidate"]')) {
+      expect(card.textContent).not.toContain('Original')
+      expect(card.textContent).not.toContain('Copy')
+      expect(card.textContent).not.toContain('Keeping this file')
+      expect(card.textContent).not.toContain('Keep instead')
+    }
 
     expect(q('[data-testid="dup-group-card"][data-hash="h1"] [data-testid="dup-group-marked-size"]').textContent?.trim()).toMatch(/^Marked /)
-    expect(q('[data-testid="dup-marked-count-badge"]').textContent?.trim()).toBe('3')
-    expect(q('[data-testid="dup-cleanup-bar"]').textContent).toContain('at least 1 file kept per group')
+    expect(q('[data-testid="dup-marked-summary"]').textContent?.trim()).toBe('3 marked · 500 B')
+    expect(q('[data-testid="dup-marked-summary"]').className).toContain('font-mono')
+    expect(document.body.querySelector('[data-testid="dup-marked-count-badge"]')).toBeNull()
+    expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').className).toContain('bg-accent')
+    expect(q<HTMLButtonElement>('[data-testid="dup-preview-cleanup"]').className).toContain('text-accent-ink')
 
-    await keepBtn('/g1/copy_b.safetensors').click()
+    // Clicking another card switches the single kept indicator.
+    await w.get('[data-testid="dup-candidate"][data-file-path="/g1/copy_b.safetensors"]').trigger('click')
     await settle()
     const newKept = candidate('/g1/copy_b.safetensors')
-    expect(newKept.querySelector('[data-testid="dup-original-label"]')?.textContent).toBe('Original')
-    expect(orig.querySelector('[data-testid="dup-original-label"]')).toBeNull()
+    expect(newKept.getAttribute('aria-pressed')).toBe('true')
+    expect(newKept.querySelector('[data-testid="dup-keep-badge"]')).not.toBeNull()
+    expect(orig.getAttribute('aria-pressed')).toBe('false')
+    expect(orig.querySelector('[data-testid="dup-keep-badge"]')).toBeNull()
     expect(orig.dataset.marked).toBe('true')
-    expect(orig.querySelector('[data-testid="dup-marked-badge"]')).not.toBeNull()
-    expect(keepBtn('/g1/copy_b.safetensors').textContent?.trim()).toBe('Keeping this file')
-    expect(keepBtn('/g1/original_style.safetensors').textContent?.trim()).toBe('Keep instead')
-    expect(w.findAll('[data-testid="dup-original-label"]')).toHaveLength(2)
+    expect(w.findAll('[data-testid="dup-keep-badge"]')).toHaveLength(2)
   })
 
-  it('9. Confirm dialog renders rich manifest rows, close button, cobalt CTA and ignored footer note', async () => {
+  it('9. Confirm dialog renders concise subtitle, manifest rows, cobalt CTA and footer with only Cancel + Clean up', async () => {
     const w = await mountWorkspace()
 
     groupAction('dup-ignore-group', 'h2').click()
@@ -518,20 +618,30 @@ describe('DuplicatesWorkspace', () => {
     await w.get('[data-testid="dup-preview-cleanup"]').trigger('click')
     await settle()
 
+    expect(q('[data-testid="dup-confirm-subtitle"]').textContent?.trim()).toBe('Keep 1 file per group · Undo within 20s')
+    expect(q('[data-testid="dup-confirm-dialog"]').textContent).not.toContain('One file stays kept in every marked group')
+    expect(q('[data-testid="dup-confirm-dialog"]').textContent).not.toContain('Safety invariant')
+
     const rows = qa('[data-testid="dup-confirm-item"]')
     expect(rows).toHaveLength(2)
     const first = rows[0]!
     expect(first.querySelector('[data-testid="dup-confirm-item-name"]')?.textContent).toContain('.safetensors')
-    expect(first.querySelector('[data-testid="dup-confirm-item-path"]')?.textContent).toMatch(/^\/g1\//)
+    const firstPath = first.querySelector('[data-testid="dup-confirm-item-path"]')!
+    expect(firstPath.getAttribute('title')).toMatch(/^\/g1\//)
+    expect(firstPath.textContent).not.toMatch(/^\//)
     expect(first.querySelector('[data-testid="dup-confirm-item-size"]')?.textContent).toBe('200 B')
     expect(first.querySelector('img.h-11.w-9, div.h-11.w-9')).not.toBeNull()
 
-    expect(q('[data-testid="dup-confirm-footer-note"]').textContent).toContain('1 ignored groups excluded')
-    expect(q('[data-testid="dup-confirm-footer-note"]').textContent).toContain('Library refreshes after cleanup')
+    expect(document.body.querySelector('[data-testid="dup-confirm-footer-note"]')).toBeNull()
+    expect(q('[data-testid="dup-confirm-dialog"]').textContent).not.toContain('Library refreshes after cleanup')
     const accept = q<HTMLButtonElement>('[data-testid="dup-confirm-accept"]')
     expect(accept.className).toContain('bg-accent')
     expect(accept.className).toContain('text-accent-ink')
-    expect(accept.textContent).toContain('Delete marked duplicates')
+    expect(accept.textContent?.trim()).toBe('Clean up 2 files')
+    const footerButtons = accept.parentElement!.querySelectorAll('button')
+    expect(footerButtons).toHaveLength(2)
+    expect(footerButtons[0]!.getAttribute('data-testid')).toBe('dup-confirm-cancel')
+    expect(footerButtons[0]!.textContent?.trim()).toBe('Cancel')
 
     ;(q('[data-testid="dup-confirm-close"]') as HTMLButtonElement).click()
     await settle()

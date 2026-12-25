@@ -91,7 +91,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
               data-testid="task-dock-clear"
               @click="store.clearCompleted()"
             >
-              {{ t('webui.tasks.clearDone', {}, 'Clear done') }}
+              {{ t('webui.tasks.clearCompleted') }}
             </button>
             <button
               type="button"
@@ -154,7 +154,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
                   {{ t('common.actions.cancel', {}, 'Cancel') }}
                 </button>
                 <button
-                  v-if="task.status === 'completed' || task.status === 'error' || task.status === 'cancelled'"
+                  v-if="task.status === 'completed' || task.status === 'error' || task.status === 'cancelled' || task.status === 'rate_limited'"
                   type="button"
                   class="grid size-5 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
                   :aria-label="t('webui.tasks.dismiss', {}, 'Dismiss task')"
@@ -181,8 +181,8 @@ const aggregateProgressPercent = computed<number | null>(() => {
                 <div v-else class="h-full w-2/5 rounded-full bg-accent animate-pulse" data-testid="task-progress-indeterminate" />
               </div>
             </div>
-            <div v-else class="mt-1.5 text-xs font-medium" :class="task.status === 'error' ? 'text-danger' : task.status === 'completed' ? 'text-success' : 'text-muted'" data-testid="task-finished-status">
-              {{ task.status === 'completed' ? t('settings.metadataArchive.completed', {}, 'Completed') : task.status === 'error' ? t('modals.downloadBatchSummary.statFailed', {}, 'Failed') : t('webui.tasks.statusCancelled', {}, 'Cancelled') }}
+            <div v-else class="mt-1.5 text-xs font-medium" :class="task.status === 'error' ? 'text-danger' : task.status === 'completed' ? 'text-success' : task.status === 'rate_limited' ? 'text-amber' : 'text-muted'" data-testid="task-finished-status">
+              {{ task.status === 'completed' ? t('settings.metadataArchive.completed') : task.status === 'error' ? t('modals.downloadBatchSummary.statFailed') : task.status === 'rate_limited' ? t('webui.tasks.rateLimited') : t('webui.tasks.statusCancelled') }}
             </div>
 
             <p v-if="task.currentLabel" class="mt-1 truncate lm-t-meta text-muted" :title="task.currentLabel">

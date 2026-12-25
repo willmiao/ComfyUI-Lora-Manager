@@ -4,6 +4,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
+import AppHeader from '@/app/AppHeader.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
@@ -40,15 +41,18 @@ const MODEL: LoraModel = {
 } as LoraModel
 
 let wrapper: VueWrapper | null = null
+let headerWrapper: VueWrapper | null = null
+let piniaInstance: ReturnType<typeof createPinia>
 let router: Router
 let queryClient: QueryClient
 
 async function mountLib() {
   const pinia = createPinia()
+  piniaInstance = pinia
   setActivePinia(pinia)
   Object.assign(useUiStore().settings, { blur_mature_content: false })
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/loras', component: LibraryView }] })
+  router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'library', path: '/loras', component: LibraryView }] })
   await router.push('/loras')
   await router.isReady()
   wrapper = mount(LibraryView, { attachTo: document.body, global: { plugins: [pinia, router, [VueQueryPlugin, { queryClient }]] } })
@@ -62,6 +66,15 @@ async function settle(ms = 20): Promise<void> {
   await flushPromises()
   await new Promise((r) => setTimeout(r, ms))
   await flushPromises()
+}
+
+async function mountHeaderAlongside() {
+  headerWrapper = mount(AppHeader, {
+    attachTo: document.body,
+    global: { plugins: [piniaInstance, router, [VueQueryPlugin, { queryClient }]] },
+  })
+  await flushPromises()
+  return headerWrapper
 }
 
 function bodyQ<T extends HTMLElement = HTMLElement>(testId: string): T {
@@ -85,6 +98,7 @@ beforeEach(() => {
   api.fetchLoraDetails.mockReset().mockResolvedValue({ success: true, metadata: {} })
   api.fetchFolderIndex.mockReset().mockResolvedValue({ success: true, root: { count: 1, folders: {} } })
   api.fetchExcludedLoras.mockReset().mockResolvedValue({ items: [MODEL], total: 1 })
+  api.fetchDuplicateGroups?.mockReset?.().mockResolvedValue({ success: true, duplicates: [], count: 0 })
   api.setModelExcluded.mockReset().mockResolvedValue({ success: true })
   api.refreshLoraUpdates.mockReset().mockResolvedValue({ success: true, records: [{}], events: [] })
   api.autoOrganizeLoras.mockReset().mockResolvedValue({ success: true, dry_run: true, total: 1, success_count: 1, planned_moves: [{ model: 'Alpha', from: '/m/alpha.safetensors', to: '/m/FLUX.1 D/alpha.safetensors' }] })
@@ -96,6 +110,8 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper?.unmount()
+  headerWrapper?.unmount()
+  headerWrapper = null
   wrapper = null
   queryClient?.clear()
   document.body.innerHTML = ''
@@ -138,6 +154,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     await mountLib()
     await openMoreAndClick('more-excluded-models')
     api.fetchExcludedLoras.mockClear()
+    await mountHeaderAlongside()
 
     const input = bodyQ<HTMLInputElement>('excluded-search-input')
     input.value = 'melkor'

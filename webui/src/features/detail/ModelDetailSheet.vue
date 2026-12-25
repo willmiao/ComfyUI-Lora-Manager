@@ -587,7 +587,8 @@ const shaShort = computed(() => {
 
 const showModelDescription = computed(() => {
   const current = detail.value
-  if (!current?.modelDescriptionHtml) return false
+  if (!current) return false
+  if (!current.modelDescriptionHtml) return true
   return current.modelDescriptionHtml !== current.descriptionHtml
 })
 
@@ -5100,7 +5101,7 @@ onBeforeUnmount(() => {
                 </section>
 
                 <!-- Local model-level description kept accessible without touching non-Overview tabs. -->
-                <details v-if="showModelDescription" class="lm-ov-desc-details" data-testid="detail-model-description-card">
+                <details v-if="showModelDescription && (detail.modelDescriptionHtml || activeInlineField === 'modelDescription')" :open="activeInlineField === 'modelDescription' || undefined" class="lm-ov-desc-details" data-testid="detail-model-description-card">
                   <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-muted hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
                     <span>{{ t('modals.model.tabs.description', {}, 'Model Description') }}</span>
                     <span class="inline-flex items-center gap-1">
@@ -5122,6 +5123,10 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                 </details>
+                <div v-else-if="showModelDescription" class="flex items-center justify-between py-1 text-xs text-muted" data-testid="detail-model-description-empty">
+                  <span>{{ t('modals.model.tabs.description') }}</span>
+                  <button type="button" class="font-medium text-accent hover:underline" data-testid="detail-model-description-add" @click="startInlineEdit('modelDescription', $event.currentTarget)">{{ t('common.actions.add') }}</button>
+                </div>
 
                 <!-- Low-priority hash/ID footnote: borderless, low contrast, copyable, omits missing values. -->
                 <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {}, 'Hashes and IDs')" data-testid="detail-hash-footer">

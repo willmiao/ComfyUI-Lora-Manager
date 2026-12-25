@@ -385,3 +385,42 @@ async def test_matched_rule_reports_tag_hit_from_payload_tags():
     payload = json.loads(response.text)
     assert payload["resolved_root"] == "/loras-main"
     assert payload["matched_rule"] is None
+
+
+@pytest.mark.asyncio
+async def test_routing_with_version_info_returns_matching_template_subfolder():
+    """Destination directory preview reuses the exact download template resolver."""
+    from py.services.download_manager import calculate_download_relative_path
+
+    manager = get_settings_manager()
+    original_templates = dict(manager.settings.get("download_path_templates", {}))
+    manager.settings["download_path_templates"] = {
+        **original_templates,
+        "lora": "{base_model}/{first_tag}",
+    }
+    try:
+        version_info = {
+            "baseModel": "SDXL 1.0",
+            "name": "v1.0",
+            "model": {"name": "Test Style", "tags": ["character"]},
+            "creator": {"username": "artist"},
+        }
+        handler = DownloadRoutingHandler()
+        response = await handler.get_download_routing(
+            FakeRequest(
+                {
+                    "model_type": "lora",
+                    "base_model": "SDXL 1.0",
+                    "file_types": ["Model"],
+                    "tags": ["character"],
+                    "version_info": version_info,
+                }
+            )
+        )
+        payload = json.loads(response.text)
+        assert response.status == 200
+        expected = calculate_download_relative_path(manager, version_info, "lora")
+        assert payload["resolved_subfolder"] == expected
+        assert payload["resolved_subfolder"].startswith("SDXL 1.0")
+    finally:
+        manager.settings["download_path_templates"] = original_templates

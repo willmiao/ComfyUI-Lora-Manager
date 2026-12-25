@@ -80,7 +80,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         ref="dialogEl"
         role="dialog"
         aria-modal="true"
-        :aria-label="t('webui.agentEnrich.setupTitle', {}, 'Set up AI Provider for AI enrichment')"
+        :aria-label="t('webui.agentEnrich.setupTitle', {})"
         class="w-full max-w-[520px] overflow-hidden rounded-[14px] border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)]"
         data-testid="agent-setup-dialog"
         @click.stop
@@ -91,13 +91,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               <WandSparkles :size="18" :stroke-width="1.8" aria-hidden="true" />
             </span>
             <h2 class="m-0 lm-t-h2 font-semibold text-ink-strong">
-              {{ t('webui.agentEnrich.setupTitle', {}, 'Set up AI Provider for AI enrichment') }}
+              {{ t('webui.agentEnrich.setupTitle') }}
             </h2>
           </div>
           <button
             type="button"
             class="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             data-testid="agent-setup-close"
             @click="emit('close')"
           >
@@ -106,18 +106,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         </header>
 
         <div class="space-y-3 px-5 py-4">
-          <p class="m-0 lm-t-base text-ink">
-            {{ t('toast.agent.llmNotConfigured', {}, 'AI provider not configured. Enable it in Settings → AI Provider.') }}
-          </p>
-          <p class="m-0 lm-t-sm leading-relaxed text-ink-soft">
-            {{ t('webui.agentEnrich.setupHelp', {}, 'Configure your LLM provider, model and API key. After saving, return to this tab and click Check again & run.') }}
+          <p class="m-0 lm-t-sm text-ink-soft">
+            {{ t('toast.agent.llmNotConfigured') }}
           </p>
           <p
             v-if="recheckFailed"
-            class="m-0 rounded-lg border border-line bg-surface-3 px-3 py-2 lm-t-xs text-ink"
+            class="m-0 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 lm-t-xs text-danger"
             data-testid="agent-setup-recheck-failed"
           >
-            {{ t('toast.agent.llmNotConfigured', {}, 'AI provider not configured. Enable it in Settings → AI Provider.') }}
+            {{ t('webui.agentEnrich.recheckFailed') }}
           </p>
         </div>
 
@@ -129,7 +126,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="agent-setup-cancel"
             @click="emit('close')"
           >
-            {{ t('common.actions.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}) }}
           </button>
           <button
             type="button"
@@ -138,7 +135,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="agent-setup-recheck"
             @click="emit('recheck')"
           >
-            {{ busy ? t('webui.settings.saving', {}, 'Checking…') : t('webui.agentEnrich.checkAgain', {}, 'Check again & run') }}
+            {{ busy ? t('extension.status.checking') : t('webui.agentEnrich.checkAgain') }}
           </button>
           <button
             ref="primaryBtnEl"
@@ -147,7 +144,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             data-testid="agent-setup-open-settings"
             @click="emit('open-settings')"
           >
-            <span>{{ t('webui.agentEnrich.openSettings', {}, 'Open AI Provider settings') }}</span>
+            <span>{{ t('webui.agentEnrich.openSettings') }}</span>
             <ExternalLink :size="13" :stroke-width="1.8" aria-hidden="true" />
           </button>
         </footer>

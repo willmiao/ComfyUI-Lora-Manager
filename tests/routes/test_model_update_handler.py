@@ -188,6 +188,7 @@ async def test_get_civitai_versions_degrades_when_download_history_unavailable(m
             assert model_id == "42"
             return {
                 "type": "lora",
+                "name": "Mock Test LoRA",
                 "modelVersions": [
                     {
                         "id": 7,
@@ -232,6 +233,8 @@ async def test_get_civitai_versions_degrades_when_download_history_unavailable(m
 
     assert response.status == 200
     assert payload[0]["id"] == 7
+    assert payload[0]["modelName"] == "Mock Test LoRA"
+    assert payload[0]["modelType"] == "lora"
     assert payload[0]["existsLocally"] is False
     assert payload[0]["hasBeenDownloaded"] is False
 

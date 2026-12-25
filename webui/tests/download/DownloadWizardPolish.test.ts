@@ -6,6 +6,7 @@ import DownloadWizard from '@/features/download/components/DownloadWizard.vue'
 import { downloadWizardState } from '@/features/download/downloadUiState'
 import { insertPastedUrls, parseDownloadBatchUrls } from '@/features/download/downloadWizard'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchLoraRoots: vi.fn(),
@@ -46,7 +47,7 @@ function makePasteEvent(text: string): Event {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   document.body.innerHTML = ''
   downloadWizardState.open = false
   downloadWizardState.autoAdvance = ''

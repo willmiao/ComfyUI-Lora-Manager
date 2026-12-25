@@ -110,7 +110,7 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
 
   const realStore = useTaskStore()
   const mirror = (patch: Partial<TaskEntry>) => {
-    if (patch.status) entry.status = patch.status === 'paused' ? 'running' : patch.status
+    if (patch.status) entry.status = patch.status === 'paused' ? 'running' : patch.status === 'rate_limited' ? 'error' : patch.status
     if (patch.progress !== undefined) entry.progress = patch.progress ?? null
     if (patch.bytesLabel !== undefined) entry.bytesLabel = patch.bytesLabel || ''
     if (patch.detail !== undefined) entry.detail = patch.detail || ''

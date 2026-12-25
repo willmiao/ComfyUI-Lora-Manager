@@ -153,9 +153,9 @@ describe('classifyFetchProgress', () => {
     expect(classifyFetchProgress({ status: 'cancelled', processed: 3 }).patch.status).toBe('cancelled')
 
     const limited = classifyFetchProgress({ status: 'rate_limited', processed: 3, error: '429 slow down' })
-    expect(limited.patch.status).toBe('error')
+    expect(limited.patch.status).toBe('rate_limited')
     expect(limited.patch.canCancel).toBe(false)
-    expect(limited.patch.errorText).toBe('429 slow down')
+    expect(limited.patch.errorText).toBeUndefined()
 
     const errored = classifyFetchProgress({ status: 'error', total: 5, error: 'boom' })
     expect(errored.patch.status).toBe('error')

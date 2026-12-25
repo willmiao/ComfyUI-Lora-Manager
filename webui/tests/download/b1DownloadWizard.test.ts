@@ -15,6 +15,7 @@ import {
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/lora')>()
@@ -91,7 +92,7 @@ const baseVersion = {
 
 beforeEach(() => {
   localStorage.clear()
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   setActivePinia(createPinia())
   downloadWizardState.open = false
   downloadWizardState.autoAdvance = ''
@@ -327,7 +328,8 @@ describe('b1 DownloadWizard P1 fixes', () => {
     await settle()
     expect(q<HTMLSelectElement>('dl-root-select').value).toBe('/diskB/loras')
     expect(bySelector<HTMLElement>('[data-testid="dl-tree-folder"][data-rel="characters"]').getAttribute('aria-pressed')).toBe('true')
-    expect(q('dl-target-preview').textContent).toContain('/diskB/loras/characters/main.safetensors')
+    expect(q('dl-target-preview').textContent).toContain('/diskB/loras/characters/')
+    expect(q('dl-target-preview').textContent).not.toContain('main.safetensors')
 
     // Current root (/diskB/loras) candidate preferred over first candidate on /diskA/loras.
     vi.mocked(resolveFolderOnDisk).mockResolvedValueOnce({

@@ -1,4 +1,14 @@
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import enCatalog from '../../locales/en.json'
+import { i18nState } from '@/i18n'
+
+// Mirror production runtime: English catalog is always loaded as fallback, so tests do not
+// rely on inline t() fallback strings to render real English copy.
+beforeEach(() => {
+  i18nState.locale = 'en'
+  i18nState.messages = {}
+  i18nState.fallback = enCatalog as Record<string, unknown>
+})
 
 // jsdom lacks several browser APIs the UI relies on.
 

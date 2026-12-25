@@ -4,6 +4,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
+import AppHeader from '@/app/AppHeader.vue'
 import { serializeLicenseMap } from '@/features/library/filterState'
 import { EMPTY_WILDCARD_MARKER } from '@/features/library/filterState'
 import { setI18nMessagesForTests } from '@/i18n'
@@ -37,6 +38,7 @@ const ALPHA: LoraModel = {
 } as LoraModel
 
 let wrapper: VueWrapper | null = null
+let headerWrapper: VueWrapper | null = null
 let pinia: Pinia
 let queryClient: QueryClient
 let router: Router
@@ -48,7 +50,7 @@ async function mountLibrary(initialUrl = '/loras') {
   const ui = useUiStore()
   Object.assign(ui.settings, { blur_mature_content: false, group_by_model: false })
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/loras', component: LibraryView }] })
+  router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'library', path: '/loras', component: LibraryView }] })
   await router.push(initialUrl)
   await router.isReady()
   wrapper = mount(LibraryView, {
@@ -64,6 +66,15 @@ async function mountLibrary(initialUrl = '/loras') {
   })
   await settle(25)
   return wrapper
+}
+
+async function mountHeaderAlongside() {
+  headerWrapper = mount(AppHeader, {
+    attachTo: document.body,
+    global: { plugins: [pinia, router, [VueQueryPlugin, { queryClient }]] },
+  })
+  await settle(15)
+  return headerWrapper
 }
 
 function q(testId: string): HTMLElement {
@@ -115,6 +126,8 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper?.unmount()
+  headerWrapper?.unmount()
+  headerWrapper = null
   wrapper = null
   queryClient?.clear()
   document.body.innerHTML = ''
@@ -130,8 +143,10 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     await settle(20)
 
     expect(document.querySelector('[data-testid="excluded-view"]')).not.toBeNull()
-    expect(document.querySelector('[data-testid="excluded-banner"] h2')).toBeNull()
+    expect(document.querySelector('[data-testid="excluded-banner"]')).toBeNull()
+    expect(document.querySelector('[data-testid="excluded-controls"]')).toBeNull()
     expect(document.querySelector('[data-testid="excluded-refresh"]')).toBeNull()
+    await mountHeaderAlongside()
 
     const input = q('excluded-search-input') as HTMLInputElement
     input.value = 'melkor'

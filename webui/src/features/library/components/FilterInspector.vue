@@ -35,7 +35,7 @@ import {
 
 type FacetState = TriState | 'off'
 
-defineProps<{
+const props = defineProps<{
   total?: number
 }>()
 
@@ -140,11 +140,36 @@ const presetNameInputEl = ref<HTMLInputElement | null>(null)
 const overwriteConfirmed = ref(false)
 const deleteConfirmName = ref<string>('')
 let deleteTimer: ReturnType<typeof setTimeout> | null = null
+const presetMoreOpen = ref(false)
+const presetMoreRootEl = ref<HTMLElement | null>(null)
 
 // License
 const moreLicensesOpen = ref<boolean>(readStorage('license_advanced_expanded') === 'true')
 
 const activeCount = computed(() => activeFilterCount(filters.value))
+
+const tagSummaryText = computed(() => {
+  const inc = filters.value.tagInclude.length
+  const exc = filters.value.tagExclude.length
+  if (inc === 0 && exc === 0) return ''
+  if (exc === 0) return `+${inc}`
+  if (inc === 0) return `−${exc}`
+  return `+${inc} / −${exc}`
+})
+
+const tagSummaryTooltip = computed(() =>
+  t(
+    'webui.filter.tagCountsTooltip',
+    { include: filters.value.tagInclude.length, exclude: filters.value.tagExclude.length },
+    'Included: {include} · Excluded: {exclude}',
+  ),
+)
+
+const doneLabel = computed(() =>
+  props.total != null
+    ? t('webui.filter.showResultsCount', { count: props.total })
+    : t('webui.filter.showResults', {}),
+)
 
 const displayedBaseModels = computed(() => {
   const query = baseQuery.value.trim().toLowerCase()
@@ -197,16 +222,16 @@ const advancedActiveCount = computed(() =>
 
 const savePresetDisabledReason = computed(() => {
   if (activeCount.value === 0) {
-    return t('header.filter.savePresetDisabledNoFilters', {}, 'Select filters first to save as preset')
+    return t('header.filter.savePresetDisabledNoFilters', {})
   }
   if (activePreset.value) {
-    return t('header.filter.savePresetDisabledActive', {}, 'Cannot save: A preset is already active. Modify filters to save new preset.')
+    return t('header.filter.savePresetDisabledActive', {})
   }
   return ''
 })
 
 const savePresetTooltip = computed(() =>
-  savePresetDisabledReason.value || t('header.filter.savePreset', {}, 'Save current active filters as a new preset.'),
+  savePresetDisabledReason.value || t('header.filter.savePreset', {}),
 )
 
 function triChipClass(state: FacetState): string {
@@ -222,9 +247,9 @@ function triMarker(state: FacetState): string {
 }
 
 function triStateLabel(state: FacetState): string {
-  if (state === 'include') return t('webui.filter.stateInclude', {}, 'Include')
-  if (state === 'exclude') return t('modals.exclude.confirm', {}, 'Exclude')
-  return t('webui.filter.stateOff', {}, 'Off')
+  if (state === 'include') return t('webui.filter.stateInclude', {})
+  if (state === 'exclude') return t('modals.exclude.confirm', {})
+  return t('webui.filter.stateOff', {})
 }
 
 function triChipAriaLabel(label: string, state: FacetState): string {
@@ -233,13 +258,13 @@ function triChipAriaLabel(label: string, state: FacetState): string {
 }
 
 function triCycleTitle(): string {
-  return t('webui.filter.triStateCycleTooltip', {}, 'Click cycles: Include (✓) → Exclude (−) → Off')
+  return t('webui.filter.triStateCycleTooltip', {})
 }
 
 function presetDeleteLabel(name: string): string {
   return deleteConfirmName.value === name
-    ? t('header.filter.presetDeleteConfirmClick', {}, 'Click again to confirm')
-    : t('header.filter.presetDeleteTooltip', {}, 'Delete preset')
+    ? t('header.filter.presetDeleteConfirmClick', {})
+    : t('header.filter.presetDeleteTooltip', {})
 }
 
 function clearActivePreset(): void {
@@ -402,6 +427,7 @@ async function applyPreset(p: FilterPresetEntry): Promise<void> {
 
 function openPresetInput(): void {
   refreshActivePreset()
+  presetMoreOpen.value = false
   presetInputOpen.value = true
   presetNameError.value = ''
   presetNameWarning.value = false
@@ -434,7 +460,7 @@ async function submitPresetSave(): Promise<void> {
   if (exists && !overwriteConfirmed.value) {
     overwriteConfirmed.value = true
     presetNameWarning.value = true
-    presetNameError.value = t('header.filter.presetOverwriteConfirm', { name }, 'Preset "{name}" already exists. Overwrite?')
+    presetNameError.value = t('header.filter.presetOverwriteConfirm', { name })
     return
   }
   try {
@@ -456,7 +482,7 @@ async function submitPresetSave(): Promise<void> {
     writeStorage('loras_active_preset', name)
     toast.success(t('toast.presets.created', { name }, `Preset "${name}" created`))
   } catch (error) {
-    toast.error(t('toast.presets.saveFailed', {}, 'Could not save preset'))
+    toast.error(t('toast.presets.saveFailed', {}))
   }
 }
 
@@ -477,6 +503,22 @@ function onPresetDeleteClick(name: string): void {
   }, 3000)
 }
 
+function togglePresetMore(): void {
+  presetMoreOpen.value = !presetMoreOpen.value
+}
+
+async function applyOverflowPreset(p: FilterPresetEntry): Promise<void> {
+  presetMoreOpen.value = false
+  await applyPreset(p)
+}
+
+function onDocumentClick(event: MouseEvent): void {
+  if (!presetMoreOpen.value) return
+  const root = presetMoreRootEl.value
+  if (root && event.target instanceof Node && root.contains(event.target)) return
+  presetMoreOpen.value = false
+}
+
 async function deletePreset(name: string): Promise<void> {
   try {
     const nextList = removePresetEntry(presets.value, name)
@@ -487,7 +529,7 @@ async function deletePreset(name: string): Promise<void> {
     deleteConfirmName.value = ''
     toast.success(t('toast.presets.deleted', { name }, `Preset "${name}" deleted`))
   } catch {
-    toast.error(t('toast.presets.deleteFailed', {}, 'Could not delete preset'))
+    toast.error(t('toast.presets.deleteFailed', {}))
   }
 }
 
@@ -499,6 +541,12 @@ function onWindowKeydown(event: KeyboardEvent): void {
   ).some((el) => !el.hidden && el.getClientRects().length > 0)
   if (hasVisibleModal) return
   if (document.querySelector('[data-testid="context-menu-backdrop"]')) return
+  if (presetMoreOpen.value) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    presetMoreOpen.value = false
+    return
+  }
   const hasOpenMenuOutsidePanel = Array.from(
     document.querySelectorAll<HTMLElement>('[role="menu"]'),
   ).some((el) => {
@@ -532,6 +580,7 @@ function targetIsContentEditable(target: Element): boolean {
 onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown, true)
   window.addEventListener('focus', refreshActivePreset)
+  window.addEventListener('click', onDocumentClick)
   fetchBaseModels()
     .then((list) => {
       baseModels.value = Array.isArray(list) ? list : []
@@ -558,6 +607,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeydown, true)
   window.removeEventListener('focus', refreshActivePreset)
+  window.removeEventListener('click', onDocumentClick)
   if (tagDebounceTimer) clearTimeout(tagDebounceTimer)
   if (deleteTimer) clearTimeout(deleteTimer)
   if (tagAbort) tagAbort.abort()
@@ -567,16 +617,12 @@ onBeforeUnmount(() => {
 <template>
   <aside
     data-testid="filter-inspector"
-    :aria-label="t('webui.filter.title', {}, 'Filters')"
+    :aria-label="t('webui.filter.title', {})"
     class="flex h-full w-[352px] max-w-[88vw] flex-none flex-col border-l border-line bg-surface text-ink"
   >
     <header class="flex flex-none items-center justify-between gap-2 px-4 pt-3.5 pb-2.5">
       <div class="flex items-center gap-2">
-        <h2 class="font-sans text-sm font-semibold text-ink">{{ t('webui.filter.title', {}, 'Filters') }}</h2>
-        <span
-          data-testid="filter-inspector-count"
-          class="rounded-[5px] bg-accent-soft px-1.5 py-0.5 font-mono text-[10.5px] text-accent"
-        >{{ activeCount }} ACTIVE</span>
+        <h2 class="font-sans text-sm font-semibold text-ink">{{ t('webui.filter.title', {}) }}</h2>
       </div>
       <div class="flex items-center gap-1">
         <button
@@ -585,12 +631,12 @@ onBeforeUnmount(() => {
           class="h-7 rounded-md px-2 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="clearAllFilters"
         >
-          {{ t('common.actions.reset', {}, 'Reset') }}
+          {{ t('common.actions.reset', {}) }}
         </button>
         <button
           type="button"
           data-testid="filter-inspector-close"
-          :aria-label="t('common.actions.close', {}, 'Close')"
+          :aria-label="t('common.actions.close', {})"
           class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink"
           @click="emit('close')"
         >
@@ -609,7 +655,7 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
-            {{ t('header.filter.presets', {}, 'Saved presets') }}
+            {{ t('header.filter.presets', {}) }}
           </h3>
           <span v-if="!presetInputOpen" class="inline-flex" :title="savePresetTooltip">
             <button
@@ -619,14 +665,14 @@ onBeforeUnmount(() => {
               class="h-6 rounded-md px-1.5 lm-t-label font-medium text-accent transition-colors hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-45"
               @click="openPresetInput"
             >
-              {{ t('header.filter.saveCurrentPreset', {}, '+ Save current') }}
+              {{ t('header.filter.saveCurrentPreset', {}) }}
             </button>
           </span>
         </div>
 
         <div v-if="presets.length" class="flex flex-wrap gap-1.5">
           <div
-            v-for="p in presets"
+            v-for="p in presets.slice(0, 3)"
             :key="p.name"
             class="group inline-flex h-7 items-center overflow-hidden rounded-[7px] border transition-colors"
             :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-surface-2 hover:bg-hover'"
@@ -637,13 +683,13 @@ onBeforeUnmount(() => {
               :data-name="p.name"
               :data-active="activePreset === p.name ? 'true' : 'false'"
               :aria-pressed="activePreset === p.name"
-              :title="activePreset === p.name ? t('webui.filter.presetActiveTooltip', {}, 'Active preset — click again to clear') : t('header.filter.presetClickTooltip', { name: p.name }, 'Apply preset')"
+              :title="activePreset === p.name ? t('webui.filter.presetActiveTooltip', {}) : t('header.filter.presetClickTooltip', { name: p.name })"
               class="inline-flex h-full items-center gap-1 px-2 lm-t-label font-medium transition-colors"
               :class="activePreset === p.name ? 'text-ink-strong' : 'text-ink-soft hover:text-ink'"
               @click="applyPreset(p)"
             >
               <span v-if="activePreset === p.name" aria-hidden="true" class="text-[11px] leading-none">✓</span>
-              {{ p.name }}
+              <span class="max-w-[96px] truncate" :title="p.name">{{ p.name }}</span>
             </button>
             <button
               type="button"
@@ -653,11 +699,65 @@ onBeforeUnmount(() => {
               :aria-label="presetDeleteLabel(p.name)"
               :title="presetDeleteLabel(p.name)"
               class="mr-1 rounded-[5px] px-1 lm-t-label transition-opacity"
-              :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:text-danger hover:opacity-100'"
+              :class="deleteConfirmName === p.name ? 'whitespace-nowrap bg-danger/20 font-semibold text-danger' : 'text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus:opacity-100 hover:text-danger hover:opacity-100'"
               @click.stop="onPresetDeleteClick(p.name)"
             >
-              {{ deleteConfirmName === p.name ? '×?' : '×' }}
+              {{ deleteConfirmName === p.name ? t('common.actions.confirm', {}) : '×' }}
             </button>
+          </div>
+
+          <div v-if="presets.length > 3" ref="presetMoreRootEl" class="relative">
+            <button
+              type="button"
+              data-testid="filter-preset-more"
+              aria-haspopup="menu"
+              :aria-expanded="presetMoreOpen"
+              class="inline-flex h-7 items-center gap-1 rounded-[7px] border border-line bg-surface-2 px-2 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              @click="togglePresetMore"
+            >
+              <span>{{ t('webui.filter.morePresets', {}) }}</span>
+              <span aria-hidden="true">▾</span>
+            </button>
+            <div
+              v-if="presetMoreOpen"
+              role="menu"
+              :aria-label="t('header.filter.presets', {})"
+              class="absolute right-0 z-30 mt-1 w-48 rounded-lg border border-line-strong bg-surface p-1 shadow-[var(--lm-menu-shadow)]"
+            >
+              <div
+                v-for="p in presets.slice(3)"
+                :key="p.name"
+                class="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-hover"
+                :class="activePreset === p.name ? 'bg-accent-soft' : ''"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="filter-preset-more-item"
+                  :data-name="p.name"
+                  :data-active="activePreset === p.name ? 'true' : 'false'"
+                  :title="p.name"
+                  class="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-1 text-left lm-t-label font-medium text-ink-soft hover:text-ink"
+                  @click="applyOverflowPreset(p)"
+                >
+                  <span v-if="activePreset === p.name" aria-hidden="true" class="text-[11px] leading-none text-accent">✓</span>
+                  <span class="truncate">{{ p.name }}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="filter-preset-delete"
+                  :data-name="p.name"
+                  :data-confirm="deleteConfirmName === p.name ? 'true' : 'false'"
+                  :aria-label="presetDeleteLabel(p.name)"
+                  :title="presetDeleteLabel(p.name)"
+                  class="shrink-0 rounded-[5px] px-1.5 py-0.5 lm-t-label"
+                  :class="deleteConfirmName === p.name ? 'bg-danger/20 font-semibold text-danger' : 'text-muted hover:text-danger'"
+                  @click.stop="onPresetDeleteClick(p.name)"
+                >
+                  {{ deleteConfirmName === p.name ? t('common.actions.confirm', {}) : '×' }}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -669,12 +769,11 @@ onBeforeUnmount(() => {
               type="text"
               data-testid="filter-preset-name-input"
               maxlength="30"
-              :placeholder="t('header.filter.presetNamePlaceholder', {}, 'Preset name...')"
+              :placeholder="t('header.filter.presetNamePlaceholder', {})"
               class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
               @keydown.enter="submitPresetSave"
               @keydown.esc.stop="closePresetInput"
             />
-            <span aria-hidden="true" class="shrink-0 font-mono text-[10px] text-muted">Enter · max 30</span>
           </div>
           <div class="flex items-center gap-2">
             <p
@@ -692,7 +791,7 @@ onBeforeUnmount(() => {
                 class="rounded-md bg-accent px-2 py-1 lm-t-sm font-semibold text-accent-ink hover:opacity-90"
                 @click="submitPresetSave"
               >
-                {{ t('common.actions.save', {}, 'Save') }}
+                {{ t('common.actions.save', {}) }}
               </button>
               <button
                 type="button"
@@ -700,7 +799,7 @@ onBeforeUnmount(() => {
                 class="rounded-md px-2 py-1 lm-t-sm text-ink-soft hover:bg-hover hover:text-ink"
                 @click="closePresetInput"
               >
-                {{ t('common.cancel', {}, 'Cancel') }}
+                {{ t('common.cancel', {}) }}
               </button>
             </div>
           </div>
@@ -711,9 +810,13 @@ onBeforeUnmount(() => {
       <section class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
-            {{ t('header.filter.baseModel', {}, 'Base model') }}
+            {{ t('header.filter.baseModel', {}) }}
           </h3>
-          <span class="font-mono text-[10.5px] text-muted">{{ filters.baseModels.length }} SELECTED</span>
+          <span
+            v-if="filters.baseModels.length > 0"
+            data-testid="filter-base-selected-count"
+            class="lm-t-xs text-muted tabular-nums"
+          >{{ filters.baseModels.length }}</span>
         </div>
         <div class="flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-ground px-2.5 focus-within:border-accent">
           <Search :size="13" class="shrink-0 text-muted" aria-hidden="true" />
@@ -721,7 +824,7 @@ onBeforeUnmount(() => {
             v-model="baseQuery"
             type="text"
             data-testid="filter-base-search"
-            :placeholder="t('header.filter.baseModelSearchPlaceholder', {}, 'Search base models...')"
+            :placeholder="t('header.filter.baseModelSearchPlaceholder', {})"
             class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
             @keydown.esc.stop.prevent="baseQuery = ''"
           />
@@ -748,7 +851,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 lm-t-sm text-muted">
-          {{ t('header.filter.noBaseModelMatches', {}, 'No base models match the current search.') }}
+          {{ t('header.filter.noBaseModelMatches', {}) }}
         </p>
       </section>
 
@@ -757,38 +860,42 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h3 class="font-sans lm-t-sm font-semibold text-ink">
-              {{ t('header.filter.modelTags', {}, 'Tags') }}
+              {{ t('header.filter.modelTags', {}) }}
             </h3>
-            <span class="font-mono lm-t-label text-accent">
-              {{ filters.tagInclude.length }}+ · {{ filters.tagExclude.length }}−
-            </span>
+            <span
+              v-if="tagSummaryText"
+              data-testid="filter-tag-summary"
+              class="lm-t-xs text-muted tabular-nums"
+              :title="tagSummaryTooltip"
+              :aria-label="tagSummaryTooltip"
+            >{{ tagSummaryText }}</span>
           </div>
           <div
             class="flex items-center rounded-md border border-line bg-ground p-0.5"
             role="group"
-            :aria-label="t('webui.filter.tagLogicLabel', {}, 'Tag match logic')"
+            :aria-label="t('webui.filter.tagLogicLabel', {})"
           >
             <button
               type="button"
               data-testid="filter-tag-logic-any"
               :aria-pressed="filters.tagLogic === 'any'"
-              :title="t('header.filter.tagLogicAny', {}, 'Match any tag (OR)')"
+              :title="t('header.filter.tagLogicAny', {})"
               class="h-[21px] rounded-[4px] px-2 text-[11px] transition-colors"
               :class="filters.tagLogic === 'any' ? 'bg-surface-3 font-semibold text-ink' : 'text-muted hover:text-ink'"
               @click="applyManual({ tagLogic: 'any' })"
             >
-              {{ t('header.filter.any', {}, 'Any') }}
+              {{ t('header.filter.any', {}) }}
             </button>
             <button
               type="button"
               data-testid="filter-tag-logic-all"
               :aria-pressed="filters.tagLogic === 'all'"
-              :title="t('header.filter.tagLogicAll', {}, 'Match all tags (AND)')"
+              :title="t('header.filter.tagLogicAll', {})"
               class="h-[21px] rounded-[4px] px-2 text-[11px] transition-colors"
               :class="filters.tagLogic === 'all' ? 'bg-surface-3 font-semibold text-ink' : 'text-muted hover:text-ink'"
               @click="applyManual({ tagLogic: 'all' })"
             >
-              {{ t('header.filter.all', {}, 'All') }}
+              {{ t('header.filter.all', {}) }}
             </button>
           </div>
         </div>
@@ -799,7 +906,7 @@ onBeforeUnmount(() => {
             v-model="tagQuery"
             type="text"
             data-testid="filter-tag-search"
-            :placeholder="t('header.filter.tagSearchPlaceholder', {}, 'Search tags...')"
+            :placeholder="t('header.filter.tagSearchPlaceholder', {})"
             class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
             @keydown.esc.stop.prevent="tagQuery = ''"
           />
@@ -832,13 +939,13 @@ onBeforeUnmount(() => {
             data-testid="filter-tag-no-tags"
             :data-state="stateOfTag(NO_TAGS_FILTER_KEY)"
             :aria-pressed="stateOfTag(NO_TAGS_FILTER_KEY) === 'include'"
-            :aria-label="triChipAriaLabel(t('header.filter.noTags', {}, 'No tags'), stateOfTag(NO_TAGS_FILTER_KEY))"
+            :aria-label="triChipAriaLabel(t('header.filter.noTags', {}), stateOfTag(NO_TAGS_FILTER_KEY))"
             :title="triCycleTitle()"
             :class="[triChipClass(stateOfTag(NO_TAGS_FILTER_KEY)), 'border-dashed']"
             @click="toggleTag(NO_TAGS_FILTER_KEY)"
           >
             <span v-if="triMarker(stateOfTag(NO_TAGS_FILTER_KEY))" aria-hidden="true" class="text-[11px] leading-none">{{ triMarker(stateOfTag(NO_TAGS_FILTER_KEY)) }}</span>
-            {{ t('header.filter.noTags', {}, 'No tags') }}
+            {{ t('header.filter.noTags', {}) }}
           </button>
         </div>
         <p
@@ -846,7 +953,7 @@ onBeforeUnmount(() => {
           data-testid="filter-tag-empty"
           class="py-1 lm-t-sm text-muted"
         >
-          {{ t('header.filter.noTagMatches', {}, 'No tags match the current search.') }}
+          {{ t('header.filter.noTagMatches', {}) }}
         </p>
       </section>
 
@@ -854,7 +961,7 @@ onBeforeUnmount(() => {
       <section class="mt-3 space-y-2.5 border-t border-line pt-3">
         <div class="flex items-start gap-2.5">
           <h3 class="w-[76px] flex-none pt-1 font-sans lm-t-sm font-semibold text-ink">
-            {{ t('header.filter.modelTypes', {}, 'Type') }}
+            {{ t('header.filter.modelTypes', {}) }}
           </h3>
           <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
             <button
@@ -879,7 +986,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="flex items-start gap-2.5">
           <h3 class="w-[76px] flex-none pt-1 font-sans lm-t-sm font-semibold text-ink">
-            {{ t('header.filter.autoTags', {}, 'Auto tag') }}
+            {{ t('header.filter.autoTags', {}) }}
           </h3>
           <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
             <button
@@ -906,7 +1013,7 @@ onBeforeUnmount(() => {
       <section class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
-            {{ t('header.filter.license', {}, 'License') }}
+            {{ t('header.filter.license', {}) }}
           </h3>
           <button
             type="button"
@@ -915,7 +1022,7 @@ onBeforeUnmount(() => {
             class="inline-flex h-6 items-center gap-1 rounded px-1 lm-t-label font-medium text-accent transition-colors hover:bg-accent-soft"
             @click="toggleMoreLicenses"
           >
-            <span>{{ t('header.filter.morePermissions', {}, 'More permissions') }}</span>
+            <span>{{ t('header.filter.morePermissions', {}) }}</span>
             <span
               v-if="advancedActiveCount > 0"
               data-testid="filter-license-more-count"
@@ -968,11 +1075,10 @@ onBeforeUnmount(() => {
       <button
         type="button"
         data-testid="filter-done"
-        class="flex h-9 w-full items-center justify-between rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+        class="flex h-9 w-full items-center justify-center rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
         @click="emit('close')"
       >
-        <span>{{ t('webui.filters.done', {}, 'Done') }}</span>
-        <span aria-hidden="true">→</span>
+        <span>{{ doneLabel }}</span>
       </button>
     </footer>
   </aside>

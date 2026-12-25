@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { LoaderCircle, TriangleAlert, X } from '@lucide/vue'
+import { LoaderCircle, RefreshCw, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { cancelCurrentLoraTask, runFilenameTemplate, type FilenameTemplateRunDto } from '@/api/lora'
 import { t } from '@/i18n'
@@ -14,6 +14,12 @@ interface RenameIssue {
   key: string
   model: string
   message: string
+}
+
+type TemplateTab = 'moves' | 'skipped' | 'issues'
+
+function tFt(key: string, params: Record<string, unknown> = {}, fallback?: string): string {
+  return fallback === undefined ? t(`webui.folderOps.filenameTemplate.${key}`, params) : t(`webui.folderOps.filenameTemplate.${key}`, params, fallback)
 }
 
 const props = withDefaults(
@@ -40,6 +46,7 @@ const dialogRef = ref<HTMLElement | null>(null)
 const cancelButtonRef = ref<HTMLButtonElement | null>(null)
 const preview = ref<FilenameTemplateRunDto | null>(null)
 const applyResult = ref<FilenameTemplateRunDto | null>(null)
+const activeTab = ref<TemplateTab>('moves')
 const running = ref(false)
 const runningMode = ref<'' | 'preview' | 'apply'>('')
 const errorMsg = ref('')
@@ -74,16 +81,16 @@ const currentTemplate = computed(() => {
 
 const scopeText = computed(() => {
   if (props.filePaths.length > 0) {
-    return t('webui.folderOps.filenameTemplate.scopeFiles', { count: props.filePaths.length }, '{count} selected file(s)')
+    return t('webui.folderOps.filenameTemplate.scopeFiles', { count: props.filePaths.length })
   }
   if (props.folderPaths.length > 0) {
-    return t('webui.folderOps.filenameTemplate.scopeFolders', { count: props.folderPaths.length }, '{count} folder(s)')
+    return t('webui.folderOps.filenameTemplate.scopeFolders', { count: props.folderPaths.length })
   }
   const total = preview.value?.summary?.total
   if (typeof total === 'number') {
-    return t('webui.folderOps.filenameTemplate.scopeAllCount', { count: total }, 'All library models ({count})')
+    return t('webui.folderOps.filenameTemplate.scopeAllCount', { count: total })
   }
-  return t('webui.library.autoOrganize.scopeAll', {}, 'All library models')
+  return t('webui.library.autoOrganize.scopeAll', {})
 })
 
 const activeResult = computed(() => applyResult.value ?? preview.value)
@@ -111,9 +118,14 @@ function readStr(entry: Record<string, unknown>, key: string): string {
 }
 
 function isFailureEntry(entry: Record<string, unknown>): boolean {
+  if (isSkippedEntry(entry)) return false
   if (entry.success === false) return true
   const status = readStr(entry, 'status')
   return status === 'error' || status === 'failed' || status === 'failure'
+}
+
+function isSkippedEntry(entry: Record<string, unknown>): boolean {
+  return readStr(entry, 'status') === 'skipped' || entry.skipped === true
 }
 
 /** Merge results and sample_results (deduped) so truncated runs never drop sampled failures. */
@@ -146,13 +158,27 @@ const plannedMoves = computed<Array<{ model?: string; from?: string; to?: string
   if (Array.isArray(res.planned_moves) && res.planned_moves.length) return res.planned_moves
   // Real apply runs omit planned_moves; surface any non-failure rows reported in results instead.
   return collectResultEntries(res)
-    .filter((entry) => !isFailureEntry(entry))
+    .filter((entry) => !isFailureEntry(entry) && !isSkippedEntry(entry))
     .map((entry) => ({
       model: readStr(entry, 'model') || readStr(entry, 'file_path') || readStr(entry, 'from'),
       from: readStr(entry, 'from') || readStr(entry, 'file_path'),
       to: readStr(entry, 'to'),
     }))
 })
+
+const skippedRows = computed(() =>
+  collectResultEntries(activeResult.value)
+    .filter(isSkippedEntry)
+    .map((entry, idx) => ({
+      key: `${readStr(entry, 'file_path') || idx}-${readStr(entry, 'model')}`,
+      model:
+        readStr(entry, 'model') ||
+        readStr(entry, 'file_path') ||
+        tFt('unknownFile', {}),
+      from: readStr(entry, 'from') || readStr(entry, 'file_path') || readStr(entry, 'path'),
+      message: readStr(entry, 'message') || readStr(entry, 'reason'),
+    })),
+)
 
 const showTruncatedNote = computed(
   () =>
@@ -172,25 +198,50 @@ function extractIssues(dto: FilenameTemplateRunDto | null): RenameIssue[] {
         model:
           readStr(entry, 'model') ||
           path ||
-          t('webui.folderOps.filenameTemplate.unknownFile', {}, 'Unknown file'),
+          t('webui.folderOps.filenameTemplate.unknownFile', {}),
         message:
           readStr(entry, 'message') ||
           readStr(entry, 'error') ||
           readStr(entry, 'reason') ||
-          t('webui.folderOps.filenameTemplate.unknownIssue', {}, 'Could not rename this file'),
+          t('webui.folderOps.filenameTemplate.unknownIssue', {}),
       }
     })
 }
 
 const issues = computed(() => extractIssues(activeResult.value))
 const partialFailureCount = computed(() => applyResult.value?.summary?.failures ?? issues.value.length)
+const issuesTabCount = computed(() =>
+  applyResult.value ? Math.max(summaryCounts.value.failures, issues.value.length) : issues.value.length,
+)
+const skippedTabCount = computed(() => Math.max(summaryCounts.value.skipped, skippedRows.value.length))
+
+/** Split localized "Issues ({count})" so only the numeric count is tinted amber. */
+const issuesTabParts = computed(() => {
+  const countStr = String(issuesTabCount.value)
+  const label = t('modals.autoOrganizePreview.issuesTab', { count: issuesTabCount.value }, `Issues (${countStr})`)
+  const idx = label.indexOf(countStr)
+  if (idx < 0) return { before: label, count: '', after: '' }
+  return { before: label.slice(0, idx), count: countStr, after: label.slice(idx + countStr.length) }
+})
+
 const isCancelledApply = computed(() => applyResult.value?.status === 'cancelled')
 const showCancelledBanner = computed(() => cancelledNotice.value || isCancelledApply.value)
-const emptyResultText = computed(() =>
-  applyResult.value
-    ? t('webui.folderOps.filenameTemplate.applyNoRows', {}, 'No per-file failures reported for this run — see summary counts above.')
-    : t('webui.folderOps.filenameTemplate.emptyPlan', {}, 'All matching filenames already follow the template — nothing to rename.'),
-)
+const activeTabEmpty = computed(() => {
+  if (activeTab.value === 'moves') return plannedMoves.value.length === 0
+  if (activeTab.value === 'skipped') return skippedRows.value.length === 0
+  return issues.value.length === 0
+})
+const emptyTabText = computed(() => {
+  if (activeTab.value === 'skipped') {
+    return summaryCounts.value.skipped > 0
+      ? tFt('skippedSummary', { count: summaryCounts.value.skipped })
+      : tFt('emptySkipped', {})
+  }
+  if (activeTab.value === 'issues') {
+    return t('modals.autoOrganizePreview.emptyIssues', {})
+  }
+  return t('webui.folderOps.filenameTemplate.emptyPlan', {})
+})
 
 const applyDisabled = computed(() => running.value || !preview.value || renameCount.value <= 0)
 
@@ -327,15 +378,17 @@ async function runPreview(): Promise<void> {
     if (res.status === 'cancelled') {
       preview.value = res
       cancelledNotice.value = true
-      toast.warning(t('webui.filename.cancelledNotice', {}, 'Rename/move task cancelled — partial results are shown below'))
+      activeTab.value = issues.value.length > 0 ? 'issues' : 'moves'
+      toast.warning(t('webui.filename.cancelledNotice', {}))
       return
     }
     if (res.success === false && !res.summary && !res.planned_moves?.length) {
       preview.value = null
-      errorMsg.value = res.error || res.message || t('webui.folderOps.filenameTemplate.previewError', {}, 'Could not compute rename preview')
+      errorMsg.value = res.error || res.message || t('webui.folderOps.filenameTemplate.previewError', {})
       return
     }
     preview.value = res
+    activeTab.value = 'moves'
   } catch (error) {
     if (seq !== requestSeq) return
     preview.value = null
@@ -394,7 +447,8 @@ async function runApply(): Promise<void> {
       applyResult.value = res
       cancelledNotice.value = true
       applySummaryMessage.value = res.message || ''
-      toast.warning(t('webui.filename.cancelledNotice', {}, 'Rename/move task cancelled — partial results are shown below'))
+      activeTab.value = issues.value.length > 0 ? 'issues' : 'moves'
+      toast.warning(t('webui.filename.cancelledNotice', {}))
       await queryClient.invalidateQueries({ queryKey: ['loras'] })
       return
     }
@@ -404,7 +458,7 @@ async function runApply(): Promise<void> {
     const partialFailure = !hardFailure && (failures > 0 || res.success === false)
 
     if (hardFailure) {
-      const msg = res.error || res.message || t('webui.folderOps.filenameTemplate.applyError', {}, 'Rename failed')
+      const msg = res.error || res.message || t('webui.folderOps.filenameTemplate.applyError', {})
       errorMsg.value = msg
       toast.error(msg)
       return
@@ -416,12 +470,13 @@ async function runApply(): Promise<void> {
       applyResult.value = res
       applySummaryMessage.value =
         res.message ||
-        t('webui.folderOps.filenameTemplate.partialSummary', { count: failures }, '{count} file(s) could not be renamed.')
+        t('webui.folderOps.filenameTemplate.partialSummary', { count: failures })
+      activeTab.value = issues.value.length > 0 ? 'issues' : 'moves'
       return
     }
 
     toast.success(
-      t('webui.folderOps.filenameTemplate.appliedToast', { count: res.summary?.success ?? renameCount.value }, 'Renamed {count} file(s)'),
+      t('webui.folderOps.filenameTemplate.appliedToast', { count: res.summary?.success ?? renameCount.value }),
     )
     emit('applied')
     emit('close')
@@ -473,7 +528,7 @@ function openSettings(): void {
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2.5">
               <h2 id="filename-template-dialog-title" class="lm-t-h2 font-semibold text-ink">
-                {{ t('webui.folderOps.filenameTemplate.title', {}, 'Filename template · Preview') }}
+                {{ t('webui.folderOps.filenameTemplate.title', {}) }}
               </h2>
             </div>
             <p class="text-xs text-muted" data-testid="filename-template-scope">{{ scopeText }}</p>
@@ -481,7 +536,7 @@ function openSettings(): void {
           <button
             type="button"
             class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             :disabled="running"
             data-testid="filename-template-close"
             @click="closeDialog"
@@ -494,13 +549,13 @@ function openSettings(): void {
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5">
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-medium text-ink-soft">
-                {{ t('webui.folderOps.filenameTemplate.patternLabel', {}, 'Filename pattern') }}
+                {{ t('webui.folderOps.filenameTemplate.patternLabel', {}) }}
               </div>
               <div v-if="currentTemplate" class="break-words font-mono text-xs text-ink" data-testid="filename-template-pattern">
                 {{ currentTemplate }}
               </div>
               <p v-else class="text-xs text-muted" data-testid="filename-template-pattern-empty">
-                {{ t('webui.folderOps.filenameTemplate.emptyPatternHint', {}, 'No pattern set for LoRA — models revert to their recorded original filename where available.') }}
+                {{ t('webui.folderOps.filenameTemplate.emptyPatternHint', {}) }}
               </p>
             </div>
             <button
@@ -510,7 +565,7 @@ function openSettings(): void {
               data-testid="filename-template-open-settings"
               @click="openSettings"
             >
-              {{ t('webui.folderOps.filenameTemplate.changeInSettings', {}, 'Change in Settings') }}
+              {{ t('webui.folderOps.filenameTemplate.changeInSettings', {}) }}
             </button>
           </div>
 
@@ -531,104 +586,124 @@ function openSettings(): void {
           >
             <div class="flex items-start gap-2 font-semibold">
               <TriangleAlert :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
-              <span>{{ t('webui.filename.cancelledNotice', {}, 'Rename/move task cancelled — partial results are shown below') }}</span>
+              <span>{{ t('webui.filename.cancelledNotice', {}) }}</span>
             </div>
             <p v-if="applySummaryMessage" class="mb-0 mt-1 text-amber/90">{{ applySummaryMessage }}</p>
           </div>
 
           <div
             v-else-if="applyResult"
-            class="rounded-xl border border-amber/35 bg-amber/10 px-4 py-3 text-xs text-amber"
+            class="flex items-center gap-2 overflow-hidden rounded-lg border border-amber/35 bg-amber/10 px-3.5 py-2 text-xs text-amber"
+            :title="applySummaryMessage || undefined"
             data-testid="filename-template-apply-warning"
           >
-            <div class="flex items-start gap-2 font-semibold">
-              <TriangleAlert :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
-              <span>
-                {{
-                  t(
-                    'webui.folderOps.filenameTemplate.partialTitle',
-                    { count: partialFailureCount },
-                    'Partial rename: {count} file(s) failed. Review reasons and retry or close.',
-                  )
-                }}
-              </span>
-            </div>
-            <p v-if="applySummaryMessage" class="mt-1 text-amber/90">{{ applySummaryMessage }}</p>
+            <TriangleAlert :size="14" class="flex-none" aria-hidden="true" />
+            <p class="m-0 min-w-0 flex-1 truncate font-medium">
+              {{ tFt('partialShort', { count: partialFailureCount }) }}
+            </p>
           </div>
 
           <section v-if="preview || applyResult" class="space-y-3.5" data-testid="filename-template-preview-section">
-            <div class="grid grid-cols-4 gap-2" data-testid="filename-template-summary">
-              <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
-                <div class="font-mono text-lg font-semibold text-accent" data-testid="filename-template-stat-success">
-                  {{ summaryCounts.success }}
-                </div>
-                <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ applyResult ? t('webui.folderOps.filenameTemplate.statRenamed', {}, 'Renamed') : t('webui.folderOps.filenameTemplate.statWillRename', {}, 'Will rename') }}
-                </div>
-              </div>
-              <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
-                <div class="font-mono text-lg font-semibold text-ink" data-testid="filename-template-stat-skipped">
-                  {{ summaryCounts.skipped }}
-                </div>
-                <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ t('modals.metadataFetchSummary.statSkipped', {}, 'Skipped') }}
-                </div>
-              </div>
-              <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
-                <div
-                  class="font-mono text-lg font-semibold"
-                  :class="applyResult ? 'text-danger' : summaryCounts.failures > 0 ? 'text-amber' : 'text-muted'"
-                  data-testid="filename-template-stat-failures"
-                >
-                  {{ summaryCounts.failures }}
-                </div>
-                <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ t('webui.folderOps.filenameTemplate.statFailed', {}, 'Failed / Conflict') }}
-                </div>
-              </div>
-              <div class="rounded-xl border border-line bg-surface px-3 py-2.5">
-                <div class="font-mono text-lg font-semibold text-muted" data-testid="filename-template-stat-total">
-                  {{ summaryCounts.total }}
-                </div>
-                <div class="mt-0.5 text-[11.5px] text-muted">
-                  {{ t('modals.downloadBatchSummary.statTotal', {}, 'Total') }}
-                </div>
-              </div>
-            </div>
-
             <p v-if="runningMode === 'preview'" class="text-xs text-muted">
-              {{ t('webui.folderOps.filenameTemplate.refreshing', {}, 'Refreshing rename preview…') }}
+              {{ t('webui.folderOps.filenameTemplate.refreshing', {}) }}
             </p>
 
+            <!-- Tabs + refresh toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1" role="tablist" :aria-label="t('modals.autoOrganizePreview.detailsLabel', {})">
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeTab === 'moves'"
+                  class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+                  :class="activeTab === 'moves' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'"
+                  data-testid="filename-template-tab-moves"
+                  @click="activeTab = 'moves'"
+                >
+                  {{ t('modals.autoOrganizePreview.movesTab', { count: plannedMoves.length }, `Moves (${plannedMoves.length})`) }}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeTab === 'skipped'"
+                  class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+                  :class="activeTab === 'skipped' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'"
+                  data-testid="filename-template-tab-skipped"
+                  @click="activeTab = 'skipped'"
+                >
+                  {{ t('modals.autoOrganizePreview.skippedTab', { count: skippedTabCount }, `Skipped (${skippedTabCount})`) }}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeTab === 'issues'"
+                  class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+                  :class="activeTab === 'issues' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'"
+                  data-testid="filename-template-tab-issues"
+                  @click="activeTab = 'issues'"
+                >
+                  {{ issuesTabParts.before }}<span :class="issuesTabCount > 0 ? 'text-amber' : ''">{{ issuesTabParts.count }}</span>{{ issuesTabParts.after }}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                class="grid size-8 flex-none place-items-center rounded-lg border border-line bg-surface-2 text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+                :disabled="running"
+                :aria-label="t('modals.autoOrganizePreview.refresh', {})"
+                :title="t('modals.autoOrganizePreview.refresh', {})"
+                data-testid="filename-template-refresh"
+                @click="runPreview"
+              >
+                <RefreshCw :size="14" :class="runningMode === 'preview' ? 'animate-spin' : ''" aria-hidden="true" />
+              </button>
+            </div>
+
             <p
-              v-if="plannedMoves.length === 0 && issues.length === 0"
+              v-if="activeTabEmpty"
               class="rounded-xl border border-line px-3 py-5 text-center text-xs text-muted"
               data-testid="filename-template-empty"
             >
-              {{ emptyResultText }}
+              {{ emptyTabText }}
             </p>
 
-            <ul
-              v-else
-              class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
-              data-testid="filename-template-list"
-            >
-              <li
-                v-for="(m, idx) in plannedMoves.slice(0, 300)"
-                :key="'move-' + idx"
-                class="space-y-1 px-3.5 py-2.5"
-                data-testid="filename-template-row"
-              >
-                <div v-if="m.model" class="text-xs font-medium text-ink">{{ m.model }}</div>
-                <div v-if="m.from || m.to" class="space-y-0.5 break-words font-mono text-xs leading-relaxed text-muted">
-                  <div data-testid="filename-template-from">{{ m.from || m.model }}</div>
-                  <div v-if="m.to" class="text-ink-soft">
-                    <span class="mr-1 text-muted" aria-hidden="true">→</span>{{ m.to }}
-                  </div>
-                </div>
-                <div v-else class="break-words font-mono text-xs text-ink-soft">{{ m.model || '—' }}</div>
-              </li>
+            <!-- 3-column before/after comparison table -->
+            <div v-else-if="activeTab === 'moves'" class="overflow-hidden rounded-xl border border-line bg-surface" data-testid="filename-template-list">
+              <div class="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line bg-surface-2/60 px-3.5 py-2 text-xs font-medium text-muted">
+                <span>{{ t('modals.model.metadata.fileName', {}) }}</span>
+                <span>{{ t('modals.autoOrganizePreview.from', {}) }}</span>
+                <span>{{ t('modals.autoOrganizePreview.to', {}) }}</span>
+              </div>
+              <ul class="m-0 divide-y divide-line p-0">
+                <li
+                  v-for="(m, idx) in plannedMoves.slice(0, 300)"
+                  :key="'move-' + idx"
+                  class="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3 px-3.5 py-2.5"
+                  data-testid="filename-template-row"
+                >
+                  <div class="min-w-0 break-words text-xs font-medium text-ink">{{ m.model || m.from || '—' }}</div>
+                  <div class="min-w-0 break-words font-mono text-xs leading-relaxed text-subtle" :title="m.from || undefined" data-testid="filename-template-from">{{ m.from || '—' }}</div>
+                  <div class="min-w-0 break-words font-mono text-xs leading-relaxed text-ink-soft" :title="m.to || undefined">{{ m.to || '—' }}</div>
+                </li>
+              </ul>
+            </div>
 
+            <!-- Skipped list -->
+            <ul v-else-if="activeTab === 'skipped'" class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" data-testid="filename-template-skipped-list">
+              <li
+                v-for="row in skippedRows.slice(0, 300)"
+                :key="'skip-' + row.key"
+                class="space-y-1 px-3.5 py-2.5"
+                data-testid="filename-template-skipped-row"
+              >
+                <div class="break-words text-xs font-medium text-ink">{{ row.model }}</div>
+                <div v-if="row.from" class="break-words font-mono text-[11px] text-muted">{{ row.from }}</div>
+                <p v-if="row.message" class="m-0 break-words text-xs text-muted">{{ row.message }}</p>
+              </li>
+            </ul>
+
+            <!-- Issues list (never mixed into move rows) -->
+            <ul v-else class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" data-testid="filename-template-issues-list">
               <li
                 v-for="issue in issues.slice(0, 300)"
                 :key="'issue-' + issue.key"
@@ -642,10 +717,10 @@ function openSettings(): void {
 
             <p v-if="showTruncatedNote" class="text-xs text-muted" data-testid="filename-template-truncated">
               {{
-                t(
-                  'webui.folderOps.filenameTemplate.truncatedNote',
+                tFt(
+                  'truncatedNote',
                   { count: summaryCounts.total || plannedMoves.length + issues.length },
-                  'Detailed per-file results are capped; counts above reflect all {count} files in scope.',
+                  'Detailed per-file results are capped ({count} files in scope).',
                 )
               }}
             </p>
@@ -662,7 +737,7 @@ function openSettings(): void {
 
           <div v-if="runningMode === 'apply'" class="space-y-1.5">
             <p class="text-xs text-muted" data-testid="filename-template-progress-label">
-              {{ cancelRequested ? t('common.status.cancelling', {}, 'Canceling…') : t('webui.folderOps.filenameTemplate.applying', {}, 'Renaming files on disk…') }}
+              {{ cancelRequested ? t('common.status.cancelling', {}) : t('webui.folderOps.filenameTemplate.applying', {}) }}
             </p>
             <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">
               <div
@@ -673,48 +748,31 @@ function openSettings(): void {
           </div>
         </div>
 
-        <div class="flex flex-none flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
-          <p class="text-xs text-muted" data-testid="filename-template-footer-note">
-            {{ t('webui.folderOps.filenameTemplate.metaNote', {}, 'Files keep metadata in place') }} · {{ scopeText }}
-          </p>
+        <div class="flex flex-none items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+          <button
+            ref="cancelButtonRef"
+            type="button"
+            class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+            data-testid="filename-template-cancel"
+            @click="requestCancelOrClose"
+          >
+            {{ running && cancelRequested ? t('common.status.cancelling', {}) : t('common.actions.cancel', {}) }}
+          </button>
 
-          <div class="flex items-center gap-2">
-            <button
-              ref="cancelButtonRef"
-              type="button"
-              class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-              data-testid="filename-template-cancel"
-              @click="requestCancelOrClose"
-            >
-              {{ running && cancelRequested ? t('common.status.cancelling', {}, 'Canceling…') : t('common.actions.cancel', {}, 'Cancel') }}
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink transition-colors hover:bg-hover disabled:opacity-45"
-              :disabled="running"
-              data-testid="filename-template-refresh"
-              @click="runPreview"
-            >
-              <LoaderCircle v-if="runningMode === 'preview'" :size="13" class="animate-spin" aria-hidden="true" />
-              {{ t('modals.autoOrganizePreview.refresh', {}, 'Refresh preview') }}
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-45"
-              :disabled="applyDisabled"
-              data-testid="filename-template-apply"
-              @click="runApply"
-            >
-              <LoaderCircle v-if="runningMode === 'apply'" :size="13" class="animate-spin" aria-hidden="true" />
-              {{
-                runningMode === 'apply'
-                  ? t('webui.folderOps.filenameTemplate.applyingShort', {}, 'Renaming…')
-                  : t('modals.filenameTemplateConfirm.renameCountButton', { count: renameCount }, 'Rename {count} files')
-              }}
-            </button>
-          </div>
+          <button
+            type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-45"
+            :disabled="applyDisabled"
+            data-testid="filename-template-apply"
+            @click="runApply"
+          >
+            <LoaderCircle v-if="runningMode === 'apply'" :size="13" class="animate-spin" aria-hidden="true" />
+            {{
+              runningMode === 'apply'
+                ? t('webui.folderOps.filenameTemplate.applyingShort', {})
+                : t('webui.folderOps.filenameTemplate.renameCount', { count: renameCount })
+            }}
+          </button>
         </div>
       </div>
     </div>

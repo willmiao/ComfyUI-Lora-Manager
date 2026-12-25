@@ -11,6 +11,7 @@ import {
   type DownloadJobSpec,
 } from '@/features/download/downloadUiState'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/features/download/useDownloadController', () => ({
   runBatchDownloadJobs: vi.fn().mockResolvedValue(null),
@@ -74,7 +75,7 @@ async function mountDialog(summary: BatchDownloadSummary): Promise<VueWrapper> {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   setActivePinia(createPinia())
   batchSummaryState.open = false
   batchSummaryState.summary = null

@@ -127,10 +127,15 @@ function flushSearch(): void {
     clearTimeout(searchTimer)
     searchTimer = null
   }
+  if (ui.excludedModeActive) return
   commitSearch(queryText.value)
 }
 
 function onSearchInput(event: Event): void {
+  if (ui.excludedModeActive) {
+    ui.excludedSearchDraft = (event.target as HTMLInputElement).value
+    return
+  }
   queryText.value = (event.target as HTMLInputElement).value
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
@@ -140,6 +145,17 @@ function onSearchInput(event: Event): void {
 }
 
 function onSearchKeydown(event: KeyboardEvent): void {
+  if (ui.excludedModeActive) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (ui.excludedSearchDraft) ui.excludedSearchDraft = ''
+      else searchInput.value?.blur()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+    }
+    return
+  }
   if (event.key === 'Enter') {
     event.preventDefault()
     flushSearch()
@@ -155,6 +171,11 @@ function onSearchKeydown(event: KeyboardEvent): void {
 }
 
 function clearSearch(): void {
+  if (ui.excludedModeActive) {
+    ui.excludedSearchDraft = ''
+    searchInput.value?.focus()
+    return
+  }
   queryText.value = ''
   flushSearch()
   searchInput.value?.focus()
@@ -172,7 +193,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     if (ui.excludedModeActive) {
       if (document.querySelector('[aria-modal="true"], [role="alertdialog"], [data-testid="folder-inline-dialog"]')) return
       event.preventDefault()
-      document.querySelector<HTMLInputElement>('[data-testid="excluded-search-input"]')?.focus()
+      focusSearch()
       return
     }
     if (ui.duplicatesModeActive) return
@@ -324,7 +345,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 
     <div class="header-right flex items-center gap-2.5">
       <div
-        v-if="isLibrary && !ui.duplicatesModeActive && !ui.excludedModeActive"
+        v-if="isLibrary && !ui.duplicatesModeActive"
         role="search"
         class="header-search group flex h-9 items-center gap-2 rounded-[10px] border border-[var(--lm-input-border)] bg-[var(--lm-input)] pl-[11px] pr-1.5 transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:shadow-[0_0_0_3px_var(--lm-accent-softer)]"
       >
@@ -332,9 +353,10 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         <input
           ref="searchInput"
           type="search"
-          :value="queryText"
-          aria-label="Search LoRAs"
-          :placeholder="t('webui.search.placeholder', {}, 'Search LoRAs, tags, trigger words…')"
+          :value="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
+          :data-testid="ui.excludedModeActive ? 'excluded-search-input' : 'header-search-input'"
+          :aria-label="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder')"
+          :placeholder="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder', {}, 'Search LoRAs, tags, trigger words…')"
           class="h-full min-w-0 flex-1 bg-transparent lm-t-base text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
           autocomplete="off"
           spellcheck="false"
@@ -342,7 +364,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           @keydown="onSearchKeydown"
         />
         <button
-          v-if="queryText"
+          v-if="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           type="button"
           class="ml-auto grid h-6 w-[42px] flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
           :aria-label="t('settings.search.clear', {}, 'Clear search')"
@@ -355,7 +377,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           class="search-kbd flex w-[42px] flex-none justify-center whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1.5 py-0.5 font-mono lm-t-kbd text-subtle"
         >Ctrl F</kbd>
 
-        <PopoverRoot>
+        <PopoverRoot v-if="!ui.excludedModeActive">
           <PopoverTrigger as-child>
               <button
               ref="searchOptionsTriggerEl"

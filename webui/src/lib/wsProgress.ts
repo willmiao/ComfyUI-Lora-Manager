@@ -8,7 +8,7 @@ export interface WebSocketLike {
   onclose: ((ev?: unknown) => void) | null
 }
 
-export type ProgressStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled'
+export type ProgressStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'rate_limited'
 
 export interface ClassifiedProgress {
   kind: 'scan' | 'metadata' | 'examples' | 'ignore'
@@ -27,7 +27,7 @@ export interface ClassifiedProgress {
 
 export interface DownloadProgressInfo {
   progress: number | null
-  status: ProgressStatus | 'skipped'
+  status: 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'skipped'
   bytesLabel?: string
   detail?: string
 }
@@ -112,7 +112,8 @@ function classifyMetadata(msg: ProgressMessage): ClassifiedProgress {
   let status: ProgressStatus = 'running'
   if (rawStatus === 'completed') status = 'completed'
   else if (rawStatus === 'cancelled') status = 'cancelled'
-  else if (rawStatus === 'error' || rawStatus === 'rate_limited') status = 'error'
+  else if (rawStatus === 'error') status = 'error'
+  else if (rawStatus === 'rate_limited') status = 'rate_limited'
 
   const counters: { ok?: number; fail?: number; skip?: number } = {}
   const ok = asFiniteNumber(msg.success)

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AppHeader from '@/app/AppHeader.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 let wrapper: VueWrapper | null = null
 
@@ -24,7 +25,7 @@ async function mountHeader(query = '') {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {}, {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   document.body.innerHTML = ''
 })
 
@@ -59,14 +60,26 @@ describe('AppHeader i18n and focus rings', () => {
     expect(ui.settingsDialogOpen).toBe(true)
   })
 
-  it('hides ordinary library search in Excluded and Duplicates modes so views keep one source of truth', async () => {
-    const w = await mountHeader()
+  it('rebinds header search to Excluded query in Excluded mode (no URL q change) and hides it in Duplicates mode', async () => {
+    const w = await mountHeader('?q=alpha')
     const { useUiStore } = await import('@/stores/ui')
     const ui = useUiStore()
-    expect(w.find('[data-testid="header-search-input"], input[type="search"], .header-search input').exists()).toBe(true)
+    expect(w.find('.header-search input').exists()).toBe(true)
     ui.excludedModeActive = true
     await w.vm.$nextTick()
-    expect(w.find('.header-search input').exists()).toBe(false)
+    const exInput = w.find<HTMLInputElement>('[data-testid="excluded-search-input"]')
+    expect(exInput.exists()).toBe(true)
+    expect(exInput.attributes('placeholder')).toContain('Search excluded')
+    exInput.element.value = 'melkor'
+    await exInput.trigger('input')
+    expect(ui.excludedSearchDraft).toBe('melkor')
+    // Route q must remain untouched while searching Excluded from header.
+    expect((w.vm.$route as { query?: Record<string, unknown> })?.query?.q ?? 'alpha').toBe('alpha')
+    // Escape clears excluded draft without closing Excluded.
+    await exInput.trigger('keydown', { key: 'Escape' })
+    expect(ui.excludedSearchDraft).toBe('')
+    expect(ui.excludedModeActive).toBe(true)
+
     ui.excludedModeActive = false
     ui.duplicatesModeActive = true
     await w.vm.$nextTick()

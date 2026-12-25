@@ -59,8 +59,8 @@ let previousFocusVisible = false
 
 const titleText = computed(() =>
   props.mode === 'civitai'
-    ? t('webui.detail.linkCivitaiTitle', {}, 'Link to CivitAI / CivArchive')
-    : t('loras.contextMenu.linkModelSource', {}, 'Link to Model Source'),
+    ? t('webui.detail.linkCivitaiTitle', {})
+    : t('loras.contextMenu.linkModelSource', {}),
 )
 
 const placeholderText = computed(() =>
@@ -68,10 +68,10 @@ const placeholderText = computed(() =>
 )
 
 const submitText = computed(() => {
-  if (props.busy) return t('webui.library.confirmWorking', {}, 'Working…')
+  if (props.busy) return t('webui.library.confirmWorking', {})
   return props.mode === 'civitai'
-    ? t('webui.detail.relinkModelSubmit', {}, 'Re-link model')
-    : t('webui.detail.linkSourceSubmit', {}, 'Link source')
+    ? t('webui.detail.relinkModelSubmit', {})
+    : t('webui.detail.linkSourceSubmit', {})
 })
 
 const preview = computed(() => detectLinkPreview(props.mode, urlDraft.value, sources.value))
@@ -94,17 +94,8 @@ const parsedPreviewText = computed(() => {
   return `✓ Parsed · ${preview.value.label || ''}`
 })
 
-const detectedProvider = computed(() => {
-  if (props.mode !== 'source' || !preview.value.platform) return null
-  return (
-    sources.value.find((s) => s.platform === preview.value.platform) ||
-    FALLBACK_MODEL_SOURCES.find((s) => s.platform === preview.value.platform) ||
-    null
-  )
-})
-
-const showEnrichmentNote = computed(
-  () => detectedProvider.value !== null && detectedProvider.value.supports_enrichment === false,
+const detectedPlatformLabel = computed(() =>
+  preview.value.valid && preview.value.label ? preview.value.label : '',
 )
 
 async function loadModelSources(): Promise<void> {
@@ -114,7 +105,7 @@ async function loadModelSources(): Promise<void> {
     if (requestId !== sourcesRequestId) return
     if (Array.isArray(list) && list.length) sources.value = list
   } catch {
-    // Keep FALLBACK_MODEL_SOURCES so chips and client validation stay usable offline.
+    // Keep FALLBACK_MODEL_SOURCES so client validation stays usable offline.
   }
 }
 
@@ -241,19 +232,16 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3.5">
           <div class="min-w-0">
-            <p class="font-mono lm-t-micro uppercase tracking-[0.12em] text-accent">
-              {{ mode === 'civitai' ? 'CIVITAI / CIVARCHIVE' : 'MODEL SOURCE' }}
-            </p>
-            <h2 id="link-source-dialog-title" class="mt-1 lm-t-h2 font-semibold text-ink">
+            <h2 id="link-source-dialog-title" class="lm-t-h2 font-semibold text-ink">
               {{ titleText }}
             </h2>
-            <p v-if="modelName" class="mt-0.5 truncate lm-t-meta text-subtle">{{ modelName }}</p>
+            <p v-if="modelName" class="mt-0.5 truncate lm-t-xs text-muted">{{ modelName }}</p>
           </div>
           <button
             type="button"
             data-testid="link-source-close"
             :disabled="busy"
-            :aria-label="t('webui.detail.linkSourceClose', {}, 'Close link dialog')"
+            :aria-label="t('webui.detail.linkSourceClose', {})"
             class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             @click="requestClose"
           >
@@ -265,7 +253,7 @@ onBeforeUnmount(() => {
           <div
             v-if="mode === 'civitai'"
             data-testid="link-relink-warning"
-            class="flex items-start gap-2.5 rounded-[10px] border border-amber/40 bg-amber/10 px-3 py-2.5 text-xs leading-relaxed text-ink"
+            class="flex items-start gap-2.5 rounded-[10px] border border-amber/40 bg-amber/10 px-3 py-2.5 lm-t-xs leading-relaxed text-ink"
           >
             <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber" aria-hidden="true" />
             <div class="min-w-0">
@@ -278,12 +266,7 @@ onBeforeUnmount(() => {
                   )
                 }}
               </p>
-              <p class="mt-1 text-ink-soft">
-                {{ t('modals.relinkCivitai.warningText', {}, 'This is a potentially destructive operation. Re-linking will:') }}
-              </p>
               <ul class="mt-1 list-disc space-y-0.5 pl-4 text-ink-soft">
-                <li>{{ t('modals.relinkCivitai.warningList.overrideMetadata', {}, 'Override existing metadata') }}</li>
-                <li>{{ t('modals.relinkCivitai.warningList.modifyHash', {}, 'Potentially modify the model hash') }}</li>
                 <li>
                   {{
                     t(
@@ -293,43 +276,21 @@ onBeforeUnmount(() => {
                     )
                   }}
                 </li>
-                <li>
-                  {{
-                    t(
-                      'modals.relinkCivitai.warningList.unintendedConsequences',
-                      {},
-                      'May have other unintended consequences',
-                    )
-                  }}
-                </li>
               </ul>
             </div>
           </div>
 
-          <div v-if="mode === 'source'">
-            <p class="lm-t-meta text-muted">
-              {{ t('webui.detail.linkSupportedProviders', {}, 'Supported providers') }}
-            </p>
-            <div class="mt-1.5 flex flex-wrap gap-1.5" data-testid="link-source-chips">
-              <span
-                v-for="s in sources"
-                :key="s.platform"
-                class="rounded-[6px] border px-2 py-0.5 text-xs font-medium transition-colors"
-                :class="
-                  preview.platform === s.platform
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-line bg-surface-2 text-ink-soft'
-                "
-                data-testid="link-source-chip"
-                :data-platform="s.platform"
-              >{{ s.label }}</span>
-            </div>
-          </div>
-
           <div>
-            <label for="link-source-url-input" class="block lm-t-xs font-medium text-ink-soft">
-              {{ mode === 'civitai' ? t('webui.detail.linkUrlCivitaiLabel', {}, 'Model page URL') : t('webui.detail.linkUrlSourceLabel', {}, 'Source URL') }}
-            </label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="link-source-url-input" class="block lm-t-xs font-medium text-ink-soft">
+                {{ mode === 'civitai' ? t('webui.detail.linkUrlCivitaiLabel', {}) : t('webui.detail.linkUrlSourceLabel', {}) }}
+              </label>
+              <span
+                v-if="detectedPlatformLabel"
+                data-testid="link-source-detected-platform"
+                class="lm-t-xs text-muted"
+              >{{ detectedPlatformLabel }}</span>
+            </div>
             <input
               id="link-source-url-input"
               ref="urlInputEl"
@@ -346,7 +307,7 @@ onBeforeUnmount(() => {
           <p
             v-if="parsedPreviewText"
             data-testid="link-source-parsed"
-            class="font-mono text-xs text-success"
+            class="font-mono lm-t-xs text-success"
           >
             {{ parsedPreviewText }}
           </p>
@@ -355,23 +316,9 @@ onBeforeUnmount(() => {
             v-if="displayError"
             data-testid="link-source-error"
             role="alert"
-            class="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger"
+            class="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 lm-t-xs text-danger"
           >
             {{ displayError }}
-          </p>
-
-          <p
-            v-if="showEnrichmentNote"
-            data-testid="link-source-enrich-note"
-            class="lm-t-meta text-muted"
-          >
-            {{
-              t(
-                'webui.detail.linkNoAiEnrichment',
-                { label: detectedProvider?.label || '' },
-                `${detectedProvider?.label || 'This provider'} links are saved without AI metadata enrichment.`,
-              )
-            }}
           </p>
         </div>
 
@@ -383,7 +330,7 @@ onBeforeUnmount(() => {
             class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             @click="requestClose"
           >
-            {{ t('common.actions.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}) }}
           </button>
           <button
             type="button"

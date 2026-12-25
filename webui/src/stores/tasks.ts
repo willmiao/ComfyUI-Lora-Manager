@@ -4,7 +4,7 @@ import { t } from '@/i18n'
 import type { DownloadJobSpec } from '@/features/download/downloadUiState'
 
 export type TaskKind = 'scan' | 'metadata' | 'examples' | 'download' | 'bulk' | 'updates' | 'agent'
-export type TaskStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled'
+export type TaskStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'rate_limited'
 
 export interface TaskEntry {
   id: string
@@ -38,8 +38,8 @@ export interface BulkRunSummary<T = unknown> {
   failedItems: T[]
 }
 
-const FINISHED_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'error', 'cancelled'])
-const ALL_STATUSES: ReadonlySet<TaskStatus> = new Set(['running', 'paused', 'completed', 'error', 'cancelled'])
+const FINISHED_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'error', 'cancelled', 'rate_limited'])
+const ALL_STATUSES: ReadonlySet<TaskStatus> = new Set(['running', 'paused', 'completed', 'error', 'cancelled', 'rate_limited'])
 
 export const TASK_HISTORY_STORAGE_KEY = 'lm_task_center_history_v1'
 const MAX_HISTORY_ENTRIES = 50

@@ -142,12 +142,21 @@ class DownloadRoutingHandler:
                     }
                 else:
                     resolved_root = default_root
-        return web.json_response(
-            {
-                "success": True,
-                "is_diffusion_model": is_diffusion,
-                "root_kind": root_kind,
-                "resolved_root": resolved_root,
-                "matched_rule": matched_rule,
-            }
-        )
+        response: dict = {
+            "success": True,
+            "is_diffusion_model": is_diffusion,
+            "root_kind": root_kind,
+            "resolved_root": resolved_root,
+            "matched_rule": matched_rule,
+        }
+        version_info = payload.get("version_info")
+        if isinstance(version_info, dict):
+            from ...services.download_manager import calculate_download_relative_path
+
+            try:
+                response["resolved_subfolder"] = calculate_download_relative_path(
+                    settings, version_info, model_type
+                )
+            except Exception:
+                response["resolved_subfolder"] = ""
+        return web.json_response(response)

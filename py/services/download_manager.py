@@ -189,6 +189,63 @@ class _PathSlot:
     refs: int = 0
 
 
+def calculate_download_relative_path(
+    settings_manager: Any, version_info: Dict[str, Any], model_type: str = "lora"
+) -> str:
+    """Resolve template-relative subfolder using the same rules as real downloads."""
+    path_template = settings_manager.get_download_path_template(model_type)
+    if not path_template:
+        return ""
+
+    base_model = version_info.get("baseModel", "")
+    creator_info = version_info.get("creator")
+    if creator_info and isinstance(creator_info, dict):
+        author = creator_info.get("username") or "Anonymous"
+    else:
+        author = "Anonymous"
+
+    base_model_mappings = settings_manager.get("base_model_path_mappings", {})
+    mapped_base_model = base_model_mappings.get(base_model, base_model)
+    model_info = version_info.get("model") or {}
+    model_tags = model_info.get("tags") or version_info.get("modelTags", [])
+    tag_resolution = settings_manager.resolve_tag_for_model(model_tags, model_type)
+    first_tag = tag_resolution.value or "no tags"
+
+    if tag_resolution.is_priority:
+        first_tag = sanitize_priority_tag_path(
+            first_tag, max_length=MAX_PATH_TAG_LENGTH
+        )
+    else:
+        first_tag = sanitize_folder_name(
+            first_tag, max_length=MAX_PATH_TAG_LENGTH
+        )
+
+    formatted_path = path_template
+    formatted_path = formatted_path.replace("{base_model}", mapped_base_model)
+    formatted_path = formatted_path.replace("{first_tag}", first_tag)
+    formatted_path = formatted_path.replace("{author}", author)
+    formatted_path = formatted_path.replace(
+        "{model_name}",
+        sanitize_folder_name(
+            model_info.get("name", ""), max_length=MAX_FOLDER_NAME_LENGTH
+        ),
+    )
+    formatted_path = formatted_path.replace(
+        "{version_name}",
+        sanitize_folder_name(
+            version_info.get("name", ""), max_length=MAX_FOLDER_NAME_LENGTH
+        ),
+    )
+
+    if model_type == "embedding":
+        formatted_path = formatted_path.replace(" ", "_")
+
+    formatted_path = formatted_path.lstrip("/")
+    while "//" in formatted_path:
+        formatted_path = formatted_path.replace("//", "/")
+    return formatted_path.rstrip("/")
+
+
 class DownloadManager:
     _instance = None
     _lock = asyncio.Lock()
@@ -2885,92 +2942,10 @@ class DownloadManager:
     def _calculate_relative_path(
         self, version_info: Dict[str, Any], model_type: str = "lora"
     ) -> str:
-        """Calculate relative path using template from settings
-
-        Args:
-            version_info: Version info from Civitai API
-            model_type: Type of model ('lora', 'checkpoint', 'embedding')
-
-        Returns:
-            Relative path string
-        """
-        # Get path template from settings for specific model type
-        settings_manager = get_settings_manager()
-        path_template = settings_manager.get_download_path_template(model_type)
-
-        # If template is empty, return empty path (flat structure)
-        if not path_template:
-            return ""
-
-        # Get base model name
-        base_model = version_info.get("baseModel", "")
-
-        # Get author from creator data
-        creator_info = version_info.get("creator")
-        if creator_info and isinstance(creator_info, dict):
-            author = creator_info.get("username") or "Anonymous"
-        else:
-            author = "Anonymous"
-
-        # Apply mapping if available
-        base_model_mappings = settings_manager.get("base_model_path_mappings", {})
-        mapped_base_model = base_model_mappings.get(base_model, base_model)
-
-        model_info = version_info.get("model") or {}
-
-        # Get model tags
-        model_tags = model_info.get("tags", [])
-
-        tag_resolution = settings_manager.resolve_tag_for_model(
-            model_tags, model_type
+        """Calculate relative path using template from settings."""
+        return calculate_download_relative_path(
+            get_settings_manager(), version_info, model_type
         )
-        first_tag = tag_resolution.value
-
-        if not first_tag:
-            first_tag = "no tags"  # Default if no tags available
-
-        # Explicit canonicals may describe nested folders. Raw CivitAI and
-        # unsorted-fallback values remain a single sanitized segment (#1119).
-        if tag_resolution.is_priority:
-            first_tag = sanitize_priority_tag_path(
-                first_tag, max_length=MAX_PATH_TAG_LENGTH
-            )
-        else:
-            first_tag = sanitize_folder_name(
-                first_tag, max_length=MAX_PATH_TAG_LENGTH
-            )
-
-        # Format the template with available data
-        formatted_path = path_template
-        formatted_path = formatted_path.replace("{base_model}", mapped_base_model)
-        formatted_path = formatted_path.replace("{first_tag}", first_tag)
-        formatted_path = formatted_path.replace("{author}", author)
-        formatted_path = formatted_path.replace(
-            "{model_name}",
-            sanitize_folder_name(
-                model_info.get("name", ""), max_length=MAX_FOLDER_NAME_LENGTH
-            ),
-        )
-        formatted_path = formatted_path.replace(
-            "{version_name}",
-            sanitize_folder_name(
-                version_info.get("name", ""), max_length=MAX_FOLDER_NAME_LENGTH
-            ),
-        )
-
-        if model_type == "embedding":
-            formatted_path = formatted_path.replace(" ", "_")
-
-        # Sanitize the resolved path to prevent path traversal:
-        # - Strip leading slashes (prevents os.path.join from treating path as absolute)
-        # - Collapse double slashes from empty placeholder substitutions
-        # - Strip trailing slashes for cleanliness
-        formatted_path = formatted_path.lstrip("/")
-        while "//" in formatted_path:
-            formatted_path = formatted_path.replace("//", "/")
-        formatted_path = formatted_path.rstrip("/")
-
-        return formatted_path
 
     @contextlib.asynccontextmanager
     async def _exclusive_target_slot(self, target_key: str):

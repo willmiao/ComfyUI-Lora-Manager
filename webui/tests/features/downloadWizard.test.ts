@@ -54,7 +54,7 @@ describe('downloadWizard pure URL & version helpers', () => {
     }
     const badges = versionBadges(v)
     expect(badges.map((b) => b.kind)).toEqual(['library', 'ea', 'paid', 'onsite'])
-    expect(badges.map((b) => b.label)).toEqual(['In library', 'Early Access', 'Paid', 'On-site only'])
+    expect(badges.map((b) => b.label)).toEqual(['In Library', 'Early Access', 'Paid', 'On-Site Only'])
     expect(defaultFileForVersion(v)?.id).toBe(10)
     expect(fileRoutingGroup({ id: 12, type: 'Diffusion Model' })).toBe('diffusion')
     expect(needsFileStepForVersion(v)).toBe(true)
@@ -237,5 +237,31 @@ describe('runSequentialDownloadBatch', () => {
     expect(failedItem.earlyAccess).toBe(true)
     expect(failedItem.error).toContain('Early Access')
     expect(failedItem.retryJob).toBe(jobs[0])
+  })
+})
+
+describe('buildCivitaiDownloadBody — default path with explicit root', () => {
+  it('passes model_root and use_save_dir_as_root when Use default download path is on with a chosen root', () => {
+    const body = buildCivitaiDownloadBody({
+      modelId: 42,
+      modelVersionId: 99,
+      destination: { useDefaultPath: true, rootPath: '/custom/loras', subfolder: '' },
+      downloadId: 'dl-test-1',
+    })
+    expect(body.use_default_paths).toBe(true)
+    expect(body.model_root).toBe('/custom/loras')
+    expect(body.use_save_dir_as_root).toBe(true)
+    expect('relative_path' in body).toBe(false)
+  })
+
+  it('omits use_save_dir_as_root for manual custom subfolder mode', () => {
+    const body = buildCivitaiDownloadBody({
+      modelId: 42,
+      modelVersionId: 99,
+      destination: { useDefaultPath: false, rootPath: '/custom/loras', subfolder: 'style/sub' },
+      downloadId: 'dl-test-2',
+    })
+    expect(body).toMatchObject({ use_default_paths: false, model_root: '/custom/loras', relative_path: 'style/sub' })
+    expect('use_save_dir_as_root' in body).toBe(false)
   })
 })

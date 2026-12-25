@@ -5,6 +5,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import TaskCenterPanel, { formatRelativeTime } from '@/components/TaskCenterPanel.vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 let wrappers: VueWrapper[] = []
 let pinia: ReturnType<typeof createPinia>
@@ -33,7 +34,7 @@ function mountPanel(open = true): VueWrapper {
 
 beforeEach(() => {
   localStorage.clear()
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   pinia = createPinia()
   setActivePinia(pinia)
 })

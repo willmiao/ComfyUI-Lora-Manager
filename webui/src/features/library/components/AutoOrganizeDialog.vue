@@ -23,7 +23,7 @@ export function summaryCounts(p: AutoOrganizeResultDto | null | undefined): Auto
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CheckCircle2, FolderOpen, Info, LoaderCircle, Search, TriangleAlert, X } from '@lucide/vue'
+import { CheckCircle2, Ellipsis, FolderOpen, LoaderCircle, RefreshCw, Search, TriangleAlert, X } from '@lucide/vue'
 import { autoOrganizeLoras } from '@/api/lora'
 import { buildMoveViewRows, dirOf, fileNameOf, filenameTokens, normalizeSlashes, type MoveViewRow } from '../autoOrganizePreview'
 import { t } from '@/i18n'
@@ -72,8 +72,8 @@ const REASON_FALLBACKS: Record<string, string> = {
   error: 'Error',
 }
 
-function tAo(key: string, params: Record<string, unknown>, fallback: string): string {
-  return t(`modals.autoOrganizePreview.${key}`, params, fallback)
+function tAo(key: string, params: Record<string, unknown> = {}, fallback?: string): string {
+  return fallback === undefined ? t(`modals.autoOrganizePreview.${key}`, params) : t(`modals.autoOrganizePreview.${key}`, params, fallback)
 }
 
 function reasonLabel(reason: unknown): string {
@@ -134,6 +134,9 @@ const toast = useToastStore()
 const dialogRef = ref<HTMLElement | null>(null)
 const closeButtonRef = ref<HTMLButtonElement | null>(null)
 const cancelButtonRef = ref<HTMLButtonElement | null>(null)
+const menuButtonRef = ref<HTMLButtonElement | null>(null)
+const menuContainerRef = ref<HTMLElement | null>(null)
+const menuOpen = ref(false)
 const searchQuery = ref('')
 const filterTab = ref<PreviewTab>('moves')
 const preview = ref<AutoOrganizeResultDto | null>(null)
@@ -141,7 +144,6 @@ const applyResult = ref<AutoOrganizeResultDto | null>(null)
 const running = ref(false)
 const runningMode = ref<'' | 'preview'>('')
 const errorMsg = ref('')
-const applySummaryMessage = ref('')
 
 let previewSeq = 0
 let returnFocus: HTMLElement | null = null
@@ -276,11 +278,13 @@ const firstIssueRow = computed(() => issueRows.value[0] || null)
 
 const scopeLabel = computed(() =>
   props.filePaths.length === 0
-    ? tAo('scopeAll', {}, 'All models')
-    : tAo('scopeSelected', {}, 'Selected models'),
+    ? tAo('scopeAll', {})
+    : tAo('scopeSelected', {}),
 )
 const scopeText = computed(() =>
-  tAo('scope', { scope: scopeLabel.value, count: counts.value.total }, `Scope: ${scopeLabel.value} · ${counts.value.total} models`),
+  props.filePaths.length === 0
+    ? tAo('scopeAll', {})
+    : t('loras.bulkOperations.selected', { count: props.filePaths.length }),
 )
 
 const isAllAlreadyOrganized = computed(() => {
@@ -290,19 +294,17 @@ const isAllAlreadyOrganized = computed(() => {
   return skippedRows.value.every((r) => r.reason === 'already_organized')
 })
 
-const noticeKind = computed<'neutral' | 'info' | 'warning' | 'success'>(() => {
-  if (!preview.value) return 'info'
-  if (counts.value.total === 0) return 'neutral'
-  if (isAllAlreadyOrganized.value) return 'success'
-  if (counts.value.failures > 0) return 'warning'
-  return 'info'
-})
+const issuesTabCount = computed(() =>
+  applyResult.value ? Math.max(counts.value.failures, issueRows.value.length) : issueRows.value.length,
+)
 
-const noticeText = computed(() => {
-  if (!preview.value) return ''
-  if (counts.value.total === 0) return tAo('emptyPreview', {}, 'No models are available for this preview.')
-  if (isAllAlreadyOrganized.value) return tAo('alreadyOrganized', {}, 'All models are already in the correct location.')
-  return tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.')
+/** Split the localized "Issues ({count})" label so only the numeric count can be tinted amber. */
+const issuesTabParts = computed(() => {
+  const countStr = String(issuesTabCount.value)
+  const label = tAo('issuesTab', { count: issuesTabCount.value }, `Issues (${countStr})`)
+  const idx = label.indexOf(countStr)
+  if (idx < 0) return { before: label, count: '', after: '' }
+  return { before: label.slice(0, idx), count: countStr, after: label.slice(idx + countStr.length) }
 })
 
 function matchesSearch(fields: string[]): boolean {
@@ -316,7 +318,7 @@ const baseDirLabel = computed(() => moveTable.value.baseDir || '/')
 const rawTemplateLabel = computed(() => {
   const summary = preview.value?.summary as Record<string, unknown> | undefined
   const tpl = typeof summary?.path_template === 'string' ? summary.path_template : ''
-  return tpl || tAo('flatStructureRule', {}, 'Flat structure (library root)')
+  return tpl || tAo('flatStructureRule', {})
 })
 
 const visibleMoveRows = computed<MoveViewRow[]>(() =>
@@ -357,15 +359,15 @@ const showActiveTabTruncatedNote = computed(() => {
 })
 
 const emptyPlanText = computed<string>(() => {
-  if (searchQuery.value.trim()) return tAo('emptySearch', {}, 'No results match your search.')
-  if (filterTab.value === 'moves') return tAo('emptyMoves', {}, 'No models need to be moved.')
+  if (searchQuery.value.trim()) return tAo('emptySearch', {})
+  if (filterTab.value === 'moves') return tAo('emptyMoves', {})
   if (filterTab.value === 'skipped') {
     if (applyResult.value && skippedRows.value.length === 0 && counts.value.skipped > 0) {
       return tAo('resultSkippedSummaryOnly', { count: counts.value.skipped }, `Skipped ${counts.value.skipped} item(s) in this run (per-item skip details are recorded in the preview only).`)
     }
-    return tAo('emptySkipped', {}, 'No models will be skipped.')
+    return tAo('emptySkipped', {})
   }
-  return tAo('emptyIssues', {}, 'No issues to review.')
+  return tAo('emptyIssues', {})
 })
 
 const applyDisabled = computed(
@@ -373,20 +375,21 @@ const applyDisabled = computed(
 )
 
 const applyButtonLabel = computed(() => {
-  if (applyResult.value) return t('common.actions.close', {}, 'Close')
-  if (running.value) return tAo('loadingTitle', {}, 'Calculating preview...')
-  if (preview.value && applyCount.value <= 0) {
-    return tAo('noMoves', {}, 'No Moves to Apply')
-  }
-  return tAo('apply', { count: applyCount.value }, 'Organize ({count})')
+  if (applyResult.value) return t('common.actions.close', {})
+  if (running.value) return tAo('loadingTitle', {})
+  return tAo('moveCount', { count: applyCount.value })
 })
 
 /** Tooltip on disabled primary button explaining exactly why it cannot be clicked. */
 const applyDisabledReason = computed(() => {
-  if (running.value) return tAo('loadingMessage', {}, 'No files are being changed.')
+  if (running.value) return tAo('loadingMessage', {})
   if (errorMsg.value && !preview.value) return errorMsg.value
-  if (!preview.value) return tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.')
-  if (applyCount.value <= 0) return isAllAlreadyOrganized.value ? noticeText.value : tAo('emptyMoves', {}, 'No models need to be moved.')
+  if (!preview.value) return tAo('loadingTitle', {})
+  if (applyCount.value <= 0) {
+    return isAllAlreadyOrganized.value
+      ? tAo('alreadyOrganized', {})
+      : tAo('emptyMoves', {})
+  }
   return ''
 })
 
@@ -411,8 +414,8 @@ watch(
     if (open) {
       preview.value = null
       applyResult.value = props.initialResult
+      menuOpen.value = false
       errorMsg.value = ''
-      applySummaryMessage.value = props.initialResult?.message || ''
       searchQuery.value = ''
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
       returnFocusVisible = Boolean(returnFocus?.matches(':focus-visible'))
@@ -488,23 +491,41 @@ function trapTab(event: KeyboardEvent): void {
 
 function closeDialog(): void {
   // Apply runs outside the dialog now; only dry-run preview uses `running`, so closing is always safe.
+  menuOpen.value = false
   emit('close')
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (!props.open || event.key !== 'Escape') return
+  if (!props.open) return
+  if (event.key === 'Escape' && menuOpen.value) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    menuOpen.value = false
+    menuButtonRef.value?.focus()
+    return
+  }
+  if (event.key !== 'Escape') return
   event.preventDefault()
   event.stopImmediatePropagation()
   closeDialog()
 }
 
+function onDocumentMouseDown(event: MouseEvent): void {
+  if (!menuOpen.value) return
+  const target = event.target as Node | null
+  if (target && menuContainerRef.value?.contains(target)) return
+  menuOpen.value = false
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeydown, true)
+  document.addEventListener('mousedown', onDocumentMouseDown, true)
   focusInitialTarget()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
+  document.removeEventListener('mousedown', onDocumentMouseDown, true)
   previewSeq += 1
   restoreFocus()
 })
@@ -516,7 +537,6 @@ async function runPreview(): Promise<void> {
   runningMode.value = 'preview'
   errorMsg.value = ''
   applyResult.value = null
-  applySummaryMessage.value = ''
   try {
     const res = await autoOrganizeLoras(requestPayload(true))
     if (seq !== previewSeq || !props.open) return
@@ -559,10 +579,11 @@ function buildReport(): string {
 }
 
 async function onCopyReport(): Promise<void> {
+  menuOpen.value = false
   if (!preview.value && !applyResult.value) return
   try {
     await copyText(buildReport())
-    toast.success(t('toast.api.copiedToClipboard', {}, 'Copied to clipboard'))
+    toast.success(t('toast.api.copiedToClipboard', {}))
   } catch (error) {
     toast.error((error as Error)?.message || String(error))
   }
@@ -593,10 +614,10 @@ async function onCopyReport(): Promise<void> {
         <header class="flex flex-none items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div class="min-w-0">
             <h2 id="auto-organize-title" class="m-0 lm-t-h2 font-semibold text-ink">
-              {{ applyResult ? tAo('resultTitle', {}, 'Auto-organize results') : tAo('title', {}, 'Preview Auto-Organize') }}
+              {{ applyResult ? tAo('resultTitle', {}) : tAo('title', {}) }}
             </h2>
             <p v-if="preview || applyResult" class="mt-1 text-xs text-muted" data-testid="auto-organize-scope">
-              {{ scopeText }}<template v-if="noticeKind === 'info' && !applyResult"> · {{ tAo('previewNotice', {}, 'Preview only. No files have been moved and no directories have been cleaned.') }}</template>
+              {{ scopeText }}
             </p>
           </div>
           <button
@@ -604,7 +625,7 @@ async function onCopyReport(): Promise<void> {
             type="button"
             class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
             :disabled="running"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             data-testid="auto-organize-close"
             @click="closeDialog"
           >
@@ -621,27 +642,22 @@ async function onCopyReport(): Promise<void> {
             class="rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
             data-testid="auto-organize-error"
           >
-            <p class="font-semibold">{{ tAo('previewFailed', {}, 'Preview failed') }}</p>
+            <p class="font-semibold">{{ tAo('previewFailed', {}) }}</p>
             <p class="mt-0.5 break-words">{{ errorMsg }}</p>
           </div>
 
-          <!-- Partial apply failure persistent review -->
+          <!-- Partial apply failure: single concise status line (details in Issues tab) -->
           <div
             v-if="applyResult && applyFailureCountValue > 0"
             role="alert"
-            class="rounded-xl border border-amber/40 bg-amber/10 px-3.5 py-3 text-xs text-ink"
+            class="flex items-center gap-2 overflow-hidden rounded-lg border border-amber/40 bg-amber/10 px-3 py-2 text-xs text-ink"
+            :title="firstIssueRow ? `${firstIssueRow.file || firstIssueRow.model}: ${firstIssueRow.message || firstIssueRow.reasonLabel}` : undefined"
             data-testid="auto-organize-apply-warning"
           >
-            <div class="flex items-start gap-2 font-semibold text-amber">
-              <TriangleAlert :size="14" class="mt-0.5 flex-none" aria-hidden="true" />
-              <span>{{ tAo('issuesTab', { count: applyFailureCountValue }, `Issues (${applyFailureCountValue})`) }}</span>
-            </div>
-            <p v-if="firstIssueRow" class="mb-0 mt-1 text-ink-soft">
-              <span class="font-medium" :title="firstIssueRow.filePath || undefined">{{ firstIssueRow.file || firstIssueRow.model }}:</span> {{ firstIssueRow.message || firstIssueRow.reasonLabel }}
-            </p>
-            <p v-if="applySummaryMessage" class="mb-0 mt-1 text-muted">{{ applySummaryMessage }}</p>
-            <p v-if="applyResult.results_truncated" class="mb-0 mt-1 text-muted">
-              {{ tAo('resultsTruncatedNote', {}, 'Result list is truncated; showing the first reported rows above.') }}
+            <TriangleAlert :size="14" class="flex-none text-amber" aria-hidden="true" />
+            <p class="m-0 min-w-0 flex-1 truncate">
+              <span class="font-semibold text-amber">{{ tAo('issuesTab', { count: applyFailureCountValue }, `Issues (${applyFailureCountValue})`) }}</span>
+              <template v-if="firstIssueRow"> · {{ firstIssueRow.file || firstIssueRow.model }}: {{ firstIssueRow.message || firstIssueRow.reasonLabel }}</template>
             </p>
           </div>
 
@@ -662,8 +678,8 @@ async function onCopyReport(): Promise<void> {
             data-testid="auto-organize-loading"
           >
             <LoaderCircle :size="22" class="animate-spin text-accent" aria-hidden="true" />
-            <p class="m-0 text-sm font-medium text-ink">{{ tAo('loadingTitle', {}, 'Calculating preview...') }}</p>
-            <p class="m-0 text-xs text-muted">{{ tAo('loadingMessage', {}, 'No files are being changed.') }}</p>
+            <p class="m-0 text-sm font-medium text-ink">{{ tAo('loadingTitle', {}) }}</p>
+            <p class="m-0 text-xs text-muted">{{ tAo('loadingMessage', {}) }}</p>
           </div>
 
           <!-- Preview failed (no preview data): clear retry action -->
@@ -672,54 +688,32 @@ async function onCopyReport(): Promise<void> {
             class="flex flex-col items-center gap-3 rounded-xl border border-line bg-surface px-4 py-10 text-center"
             data-testid="auto-organize-preview-failed"
           >
-            <p class="m-0 text-sm font-semibold text-ink">{{ tAo('previewFailed', {}, 'Preview failed') }}</p>
+            <p class="m-0 text-sm font-semibold text-ink">{{ tAo('previewFailed', {}) }}</p>
             <p class="m-0 max-w-md break-words text-xs text-muted">{{ errorMsg }}</p>
             <button
               type="button"
               class="h-8 rounded-lg border border-line-strong px-3 text-xs font-medium text-ink hover:bg-hover"
               data-testid="auto-organize-preview-retry"
               @click="runPreview"
-            >{{ tAo('retry', {}, 'Retry') }}</button>
+            >{{ tAo('retry', {}) }}</button>
           </div>
 
           <template v-if="preview || applyResult">
-            <!-- Status notice explaining current preview state -->
-            <div
-              v-if="!applyResult && noticeKind !== 'info'"
-              class="flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed"
-              :class="{
-                'border-line bg-surface text-muted': noticeKind === 'neutral',
-                'border-amber/35 bg-amber/10 text-ink': noticeKind === 'warning',
-                'border-success/30 bg-success/10 text-success': noticeKind === 'success',
-              }"
-              data-testid="auto-organize-notice"
+            <!-- Single muted line for global exclusions (full rules in tooltip) -->
+            <p
+              v-if="globalExclusions.length"
+              class="m-0 flex items-center gap-1.5 text-xs text-muted"
+              :title="globalExclusions.join(', ') + ' — ' + t('settings.autoOrganizeExclusions.help', {})"
+              data-testid="auto-organize-global-exclusions"
             >
-              <CheckCircle2 v-if="noticeKind === 'success'" :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
-              <TriangleAlert v-else-if="noticeKind === 'warning'" :size="15" class="mt-0.5 flex-none text-amber" aria-hidden="true" />
-              <Info v-else :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
-              <div class="min-w-0 space-y-1">
-                <p class="m-0">{{ noticeText }}</p>
-                <p v-if="counts.failures > 0 && counts.moved > 0" class="m-0 text-amber">
-                  {{ tAo('issuesWarning', { count: counts.failures }, '{count} model(s) are expected to fail; the remaining models will still be processed.') }}
-                </p>
-              </div>
-            </div>
-
-            <!-- Compact global exclusions note (no extra step inside dialog) -->
-          <div
-            v-if="globalExclusions.length"
-            class="flex items-center gap-2 overflow-hidden rounded-lg border border-line bg-surface-2/60 px-3 py-1.5 text-xs"
-            :title="globalExclusions.join(', ') + ' — ' + t('settings.autoOrganizeExclusions.help', {}, 'Skip moving files that match these wildcard patterns. Separate multiple patterns with commas or semicolons.')"
-            data-testid="auto-organize-global-exclusions"
-          >
-            <span class="flex-none font-medium text-muted">{{ t('settings.autoOrganizeExclusions.label', {}, 'Auto-organize exclusions') }}:</span>
-            <span class="truncate font-mono text-[11.5px] text-ink-soft">{{ globalExclusions.join(', ') }}</span>
-          </div>
+              <span class="flex-none">{{ t('settings.autoOrganizeExclusions.label', {}) }}:</span>
+              <span class="min-w-0 truncate font-mono text-[11.5px]">{{ globalExclusions.join(', ') }}</span>
+            </p>
 
             <section class="space-y-3" data-testid="auto-organize-preview-section">
               <!-- Tabs + search -->
               <div class="flex flex-wrap items-center justify-between gap-2.5">
-                <div class="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1" role="tablist" :aria-label="tAo('detailsLabel', {}, 'Preview details')">
+                <div class="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface-2 p-1" role="tablist" :aria-label="tAo('detailsLabel', {})">
                   <button
                     v-if="!applyResult || moves.length > 0"
                     type="button"
@@ -752,25 +746,69 @@ async function onCopyReport(): Promise<void> {
                     data-testid="auto-organize-tab-issues"
                     @click="filterTab = 'issues'"
                   >
-                    {{ tAo('issuesTab', { count: applyResult ? Math.max(counts.failures, issueRows.length) : issueRows.length }, `Issues (${issueRows.length})`) }}
+                    {{ issuesTabParts.before }}<span :class="issuesTabCount > 0 ? 'text-amber' : ''">{{ issuesTabParts.count }}</span>{{ issuesTabParts.after }}
                   </button>
                 </div>
 
-                <div class="relative min-w-[200px] flex-1 sm:max-w-xs">
-                  <Search :size="14" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-                  <input
-                    v-model="searchQuery"
-                    type="search"
-                    class="w-full rounded-lg border border-line bg-surface-2 py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted focus:border-accent-border focus:outline-none"
-                    :placeholder="tAo('searchPlaceholder', {}, 'Search model or path...')"
-                    data-testid="auto-organize-search"
+                <div class="flex min-w-0 flex-1 items-center justify-end gap-2">
+                  <div class="relative min-w-[160px] flex-1 sm:max-w-xs">
+                    <Search :size="14" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                    <input
+                      v-model="searchQuery"
+                      type="search"
+                      class="w-full rounded-lg border border-line bg-surface-2 py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-muted focus:border-accent-border focus:outline-none"
+                      :placeholder="tAo('searchPlaceholder', {})"
+                      data-testid="auto-organize-search"
+                    >
+                  </div>
+                  <button
+                    type="button"
+                    class="grid size-8 flex-none place-items-center rounded-lg border border-line bg-surface-2 text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+                    :disabled="running"
+                    :aria-label="tAo('refresh', {})"
+                    :title="tAo('refresh', {})"
+                    data-testid="auto-organize-preview"
+                    @click="runPreview"
                   >
+                    <RefreshCw :size="14" :class="runningMode === 'preview' ? 'animate-spin' : ''" aria-hidden="true" />
+                  </button>
+                  <div ref="menuContainerRef" class="relative flex-none">
+                    <button
+                      ref="menuButtonRef"
+                      type="button"
+                      class="grid size-8 place-items-center rounded-lg border border-line bg-surface-2 text-muted transition-colors hover:bg-hover hover:text-ink"
+                      :aria-label="t('common.actions.menu', {})"
+                      aria-haspopup="menu"
+                      :aria-expanded="menuOpen"
+                      data-testid="auto-organize-more-menu"
+                      @click="menuOpen = !menuOpen"
+                    >
+                      <Ellipsis :size="16" aria-hidden="true" />
+                    </button>
+                    <div
+                      v-if="menuOpen"
+                      role="menu"
+                      class="absolute right-0 z-20 mt-1.5 w-44 overflow-hidden rounded-lg border border-line-strong bg-sheet py-1 shadow-[var(--lm-menu-shadow)]"
+                      data-testid="auto-organize-menu"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-hover disabled:opacity-45"
+                        :disabled="!preview && !applyResult"
+                        data-testid="auto-organize-copy-report"
+                        @click="onCopyReport"
+                      >
+                        {{ tAo('copyReport', {}) }}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div v-if="filterTab === 'moves'" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-muted">
                 <div class="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="auto-organize-rule">
-                  <span>{{ tAo('organizingWith', {}, 'Organizing with:') }}</span>
+                  <span>{{ tAo('organizingWith', {}) }}</span>
                   <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink">{{ rawTemplateLabel }}</code>
                 </div>
                 <div class="flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px]" :title="baseDirLabel" data-testid="auto-organize-base-dir">
@@ -791,9 +829,9 @@ async function onCopyReport(): Promise<void> {
               <!-- 3-column comparison table: Filename · From dir → To dir (root prefix deduplicated) -->
               <div v-else-if="filterTab === 'moves'" class="overflow-hidden rounded-xl border border-line bg-surface" data-testid="auto-organize-preview-list">
                 <div class="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line bg-surface-2/60 px-3.5 py-2 text-xs font-medium text-muted">
-                  <span>{{ t('modals.model.metadata.fileName', {}, 'File name') }}</span>
-                  <span>{{ tAo('from', {}, 'From') }}</span>
-                  <span>{{ tAo('to', {}, 'To') }}</span>
+                  <span>{{ t('modals.model.metadata.fileName', {}) }}</span>
+                  <span>{{ tAo('from', {}) }}</span>
+                  <span>{{ tAo('to', {}) }}</span>
                 </div>
                 <ul class="m-0 divide-y divide-line p-0">
                   <li
@@ -810,12 +848,12 @@ async function onCopyReport(): Promise<void> {
                     </div>
                     <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullFrom)" data-testid="auto-organize-move-from">
                       <span class="inline-flex flex-wrap items-center">
-                        <template v-for="(seg, si) in r.currentSegs" :key="si"><span :class="r.currentHighlight[si] ? 'font-semibold text-amber' : 'text-muted'" data-testid="auto-organize-from-seg" :data-hl="r.currentHighlight[si] ? 'true' : 'false'">{{ seg }}</span><span v-if="si < r.currentSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                        <template v-for="(seg, si) in r.currentSegs" :key="si"><span :class="r.currentHighlight[si] ? 'font-semibold text-amber' : 'font-normal text-subtle'" data-testid="auto-organize-from-seg" :data-hl="r.currentHighlight[si] ? 'true' : 'false'">{{ seg }}</span><span v-if="si < r.currentSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
                       </span>
                     </div>
                     <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullTo)" data-testid="auto-organize-move-to">
                       <span class="inline-flex flex-wrap items-center">
-                        <template v-for="(seg, si) in r.targetSegs" :key="si"><span :class="r.targetHighlight[si] ? 'font-semibold text-accent' : 'text-muted'" data-testid="auto-organize-to-seg" :data-hl="r.targetHighlight[si] ? 'true' : 'false'">{{ seg }}</span><span v-if="si < r.targetSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
+                        <template v-for="(seg, si) in r.targetSegs" :key="si"><span :class="r.targetHighlight[si] ? 'font-semibold text-accent' : 'font-normal text-subtle'" data-testid="auto-organize-to-seg" :data-hl="r.targetHighlight[si] ? 'true' : 'false'">{{ seg }}</span><span v-if="si < r.targetSegs.length - 1" class="mx-1 text-faint" aria-hidden="true">/</span></template>
                       </span>
                     </div>
                   </li>
@@ -862,63 +900,36 @@ async function onCopyReport(): Promise<void> {
               </ul>
 
               <p v-if="showActiveTabTruncatedNote" class="text-xs text-muted" data-testid="auto-organize-truncated-note">
-                {{ tAo('resultsTruncatedNote', {}, 'Result list is truncated; showing the first reported rows above.') }}
+                {{ tAo('resultsTruncatedNote', {}) }}
               </p>
             </section>
           </template>
         </div>
 
         <!-- Footer -->
-        <footer class="flex flex-none flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
-          <p class="m-0 max-w-[360px] text-xs leading-relaxed text-muted" data-testid="auto-organize-footer-note">
-            {{ applyResult ? tAo('resultStateNote', {}, 'Results above reflect this execution run. Use Refresh Preview to re-plan remaining items.') : tAo('replanNote', {}, 'Execution recalculates from the latest library state, so actual results may differ from this preview.') }}
-          </p>
+        <footer class="flex flex-none items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+          <button
+            v-if="!applyResult"
+            ref="cancelButtonRef"
+            type="button"
+            class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+            data-testid="auto-organize-cancel"
+            @click="closeDialog"
+          >
+            {{ t('common.actions.cancel', {}) }}
+          </button>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-              :disabled="running || (!preview && !applyResult)"
-              data-testid="auto-organize-copy-report"
-              @click="onCopyReport"
-            >
-              {{ tAo('copyReport', {}, 'Copy Report') }}
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-medium text-ink transition-colors hover:bg-hover disabled:opacity-45"
-              :disabled="running"
-              data-testid="auto-organize-preview"
-              @click="runPreview"
-            >
-              <LoaderCircle v-if="runningMode === 'preview'" :size="13" class="animate-spin" aria-hidden="true" />
-              <span>{{ tAo('refresh', {}, 'Refresh Preview') }}</span>
-            </button>
-
-            <button
-              v-if="!applyResult"
-              ref="cancelButtonRef"
-              type="button"
-              class="h-9 rounded-lg border border-line-strong px-3.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-              data-testid="auto-organize-cancel"
-              @click="closeDialog"
-            >
-              {{ t('common.actions.cancel', {}, 'Cancel') }}
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
-              :disabled="applyDisabled"
-              :title="!applyResult && applyDisabled ? applyDisabledReason : undefined"
-              data-testid="auto-organize-apply"
-              @click="applyResult ? closeDialog() : requestPreviewClose()"
-            >
-              <LoaderCircle v-if="running" :size="13" class="animate-spin" aria-hidden="true" />
-              {{ applyButtonLabel }}
-            </button>
-          </div>
+          <button
+            type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+            :disabled="applyDisabled"
+            :title="!applyResult && applyDisabled ? applyDisabledReason : undefined"
+            data-testid="auto-organize-apply"
+            @click="applyResult ? closeDialog() : requestPreviewClose()"
+          >
+            <LoaderCircle v-if="running" :size="13" class="animate-spin" aria-hidden="true" />
+            {{ applyButtonLabel }}
+          </button>
         </footer>
       </div>
     </div>

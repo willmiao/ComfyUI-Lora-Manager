@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Check, Image as ImageIcon, X } from '@lucide/vue'
+import { Check, ExternalLink, Folder as FolderIcon, Image as ImageIcon, Info, X } from '@lucide/vue'
 import {
   createModelFolder,
   fetchCivitaiVersionById,
@@ -96,10 +96,10 @@ let loadGeneration = 0
 let wizardNavEpoch = 0
 
 const stepLabels = computed(() => [
-  { key: 'urls' as StepKey, testId: 'dl-step-url', label: t('webui.download.wizard.stepUrl', {}, 'URL') },
-  { key: 'review' as StepKey, testId: 'dl-step-review', label: t('webui.download.wizard.stepReviewVersion', {}, 'Review & Version') },
-  { key: 'files' as StepKey, testId: 'dl-step-files', label: t('webui.download.wizard.stepFiles', {}, 'Files') },
-  { key: 'destination' as StepKey, testId: 'dl-step-destination', label: t('webui.download.wizard.stepDestination', {}, 'Destination') },
+  { key: 'urls' as StepKey, testId: 'dl-step-url', label: t('webui.download.wizard.stepUrl', {}) },
+  { key: 'review' as StepKey, testId: 'dl-step-review', label: t('webui.download.wizard.stepReviewVersion', {}) },
+  { key: 'files' as StepKey, testId: 'dl-step-files', label: t('webui.download.wizard.stepFiles', {}) },
+  { key: 'destination' as StepKey, testId: 'dl-step-destination', label: t('webui.download.wizard.stepDestination', {}) },
 ])
 
 const visibleSteps = computed(() =>
@@ -125,18 +125,21 @@ function modelNameFromUrl(rawUrl: string, fallbackId?: string): string {
     const u = new URL(rawUrl)
     const segs = u.pathname.split('/').filter(Boolean)
     const idx = segs.findIndex((s) => s.toLowerCase() === 'models')
-    const slug = idx >= 0 && segs[idx + 1] && Number.isNaN(Number(segs[idx + 1])) ? segs[idx + 1]! : ''
+    const afterId = idx >= 0 && segs[idx + 1] && !Number.isNaN(Number(segs[idx + 1])) ? segs[idx + 2] : segs[idx + 1]
+    const slug = idx >= 0 && afterId && Number.isNaN(Number(afterId)) ? afterId : ''
     if (slug) return slug.replace(/[-_]+/g, ' ')
   } catch {
     // fall through
   }
-  return fallbackId ? `Model ${fallbackId}` : t('settings.aiProvider.model', {}, 'Model')
+  return fallbackId ? `Model ${fallbackId}` : t('settings.aiProvider.model', {})
 }
 
 function resolveModelTitle(item: ReviewItem, v: WizardVersion | undefined | null): string {
   const modelObj = v?.model as { name?: unknown } | undefined
   if (reviewItems.value.length === 1 && downloadWizardState.initialModelName) return downloadWizardState.initialModelName
   if (typeof modelObj?.name === 'string' && modelObj.name) return modelObj.name
+  const flatModelName = (v as { modelName?: unknown } | undefined)?.modelName
+  if (typeof flatModelName === 'string' && flatModelName) return flatModelName
   return modelNameFromUrl(item.parsed.rawUrl, item.parsed.modelId || (v ? String(v.id) : undefined))
 }
 
@@ -161,7 +164,7 @@ function selectedVersionFor(item: ReviewItem): WizardVersion | null {
 
 function selectSingleVersion(item: ReviewItem, version: WizardVersion): void {
   if (!isDownloadAllowedVersion(version)) {
-    toast.warning(t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only'))
+    toast.warning(t('webui.detail.versions.onsiteOnly', {}))
     return
   }
   const prevIds = item.selectedVersionIds.length ? item.selectedVersionIds : (item.selectedVersionId !== null ? [item.selectedVersionId] : [])
@@ -180,7 +183,7 @@ function selectSingleVersion(item: ReviewItem, version: WizardVersion): void {
 
 function toggleVersionMulti(item: ReviewItem, version: WizardVersion): void {
   if (!isDownloadAllowedVersion(version)) {
-    toast.warning(t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only'))
+    toast.warning(t('webui.detail.versions.onsiteOnly', {}))
     return
   }
   const current = item.selectedVersionIds.length ? item.selectedVersionIds : (item.selectedVersionId !== null ? [Number(item.selectedVersionId)] : [])
@@ -215,8 +218,8 @@ function toggleAllVersionsForItem(item: ReviewItem): void {
 function selectedVersionSummaryLabel(item: ReviewItem): string {
   const vs = selectedVersionsOf(item)
   if (!vs.length) return ''
-  if (vs.length === 1) return `${vs[0]!.name || vs[0]!.id}${vs[0]!.baseModel ? ' · ' + vs[0]!.baseModel : ''}`
-  return `${vs.length} ${t('webui.download.wizard.versionsSelected', {}, 'versions selected')}: ${vs.map((v) => v.name || v.id).join(', ')}`
+  if (vs.length === 1) return String(vs[0]!.name || vs[0]!.id)
+  return `${vs.length} ${t('webui.download.wizard.versionsSelected', {})}: ${vs.map((v) => v.name || v.id).join(', ')}`
 }
 
 function isVersionsExpanded(item: ReviewItem): boolean {
@@ -302,38 +305,44 @@ const availableRoots = computed<string[]>(() => {
 
 const subfolderClean = computed(() => sanitizeRelativeSubfolder(destination.subfolder))
 
-const cleanTargetPath = computed(() => {
-  if (destination.useDefaultPath) return routing.value?.resolved_root || ''
-  return `${destination.rootPath}${subfolderClean.value ? '/' + subfolderClean.value : ''}`
-})
-
-const defaultPathSubLabel = computed(
-  () => routing.value?.resolved_root || destination.rootPath || roots.value[0] || '',
-)
-
-function jobFileName(job: DownloadJobSpec): string {
-  const fp = job.body?.file_params as { id?: unknown; name?: unknown } | undefined
-  if (typeof fp?.name === 'string' && fp.name) return fp.name
-  if (typeof job.body?.filename === 'string' && job.body.filename) return job.body.filename
-  if (fp?.id !== undefined && fp?.id !== null) {
-    for (const item of reviewItems.value) {
-      for (const v of item.versions) {
-        const match = (v.files || []).find((f) => String(f.id) === String(fp.id) && f.name)
-        if (match?.name) return match.name
-      }
-    }
-  }
-  return ''
+function joinDir(rootDir: string, subDir: string): string {
+  const r = rootDir.replace(/\/+$/, '')
+  const s = subDir.replace(/^\/+/, '').replace(/\/+$/, '')
+  if (!r) return s
+  return s ? `${r}/${s}` : r
 }
 
-function jobTargetPreview(job?: DownloadJobSpec): string {
-  const dir = destination.useDefaultPath
-    ? routing.value?.resolved_root || destination.rootPath || ''
-    : cleanTargetPath.value
-  const fileName = job ? jobFileName(job) : ''
-  const cleanDir = dir.replace(/\/+$/, '')
-  if (fileName) return cleanDir ? `${cleanDir}/${fileName}` : fileName
-  return cleanDir || t('webui.download.wizard.defaultPathLabel', {}, 'Default download path')
+const cleanTargetPath = computed(() => {
+  if (destination.useDefaultPath) {
+    const baseRoot = destination.rootPath || routing.value?.resolved_root || ''
+    return joinDir(baseRoot, routing.value?.resolved_subfolder || '')
+  }
+  return joinDir(destination.rootPath, subfolderClean.value)
+})
+
+/** Directory-only preview (user-approved 2026-12-25): never append filename or extension. */
+const uniqueTargetDirs = computed<string[]>(() => {
+  const dir = cleanTargetPath.value.replace(/\/+$/, '')
+  return dir ? [dir] : []
+})
+
+const selectedRootName = computed(() => {
+  const root = destination.rootPath || roots.value[0] || ''
+  const parts = root.replace(/\/+$/, '').split('/')
+  return parts[parts.length - 1] || root
+})
+
+/** Show the base model once per model group when all versions share it; null if mixed. */
+function sharedItemBaseModel(item: ReviewItem): string {
+  const models = Array.from(new Set(item.versions.map((v) => String(v.baseModel || '').trim()).filter(Boolean)))
+  return models.length === 1 ? models[0]! : ''
+}
+
+function itemVersionNamesLabel(item: ReviewItem): string {
+  const vs = selectedVersionsOf(item)
+  if (!vs.length) return ''
+  if (vs.length === 1) return String(vs[0]!.name || vs[0]!.id)
+  return vs.map((v) => String(v.name || v.id)).join(', ')
 }
 
 const destinationPathForBody = computed(() => ({
@@ -366,7 +375,7 @@ const nextDisabled = computed(() => {
   if (step.value === 'review') return reviewNextDisabled.value
   if (step.value === 'files') return reviewNextDisabled.value || fileStepIncomplete.value
   if (step.value === 'destination') {
-    return (!destination.useDefaultPath && !destination.rootPath) || destinationLoading.value || !finalJobs.value.length
+    return !destination.rootPath || destinationLoading.value || !finalJobs.value.length
   }
   return false
 })
@@ -375,20 +384,20 @@ const nextLabel = computed(() => {
   if (step.value === 'review' && nextDisabled.value) {
     const enabledItems = reviewItems.value.filter((i) => i.enabled && !i.loading)
     if (enabledItems.some((i) => i.versions.some((v) => v.existsLocally))) {
-      return t('modals.download.alreadyInLibrary', {}, 'Already in library')
+      return t('modals.download.alreadyInLibrary', {})
     }
-    return t('webui.download.wizard.nothingToDownload', {}, 'Nothing to download')
+    return t('webui.download.wizard.nothingToDownload', {})
   }
   return step.value === 'destination'
     ? startButtonLabel.value
-    : t('common.actions.next', {}, 'Next')
+    : t('common.actions.next', {})
 })
 
 const startButtonLabel = computed(() => {
   const n = finalJobs.value.length
   return n === 1
-    ? t('webui.download.wizard.downloadOneFile', {}, 'Download 1 file')
-    : t('webui.download.wizard.downloadNFiles', { count: n }, `Download ${n} files`)
+    ? t('webui.download.wizard.downloadOneFile', {})
+    : t('webui.download.wizard.downloadNFiles', { count: n })
 })
 
 const totalSelectedBytes = computed(() => {
@@ -420,20 +429,20 @@ const totalSelectedBytes = computed(() => {
 const footerSummaryText = computed(() => {
   const n = finalJobs.value.length
   const countText = n === 1
-    ? t('webui.download.wizard.fileCountOne', {}, '1 file')
-    : t('webui.download.wizard.fileCountMany', { count: n }, `${n} files`)
+    ? t('webui.download.wizard.fileCountOne', {})
+    : t('webui.download.wizard.fileCountMany', { count: n })
   const sizeText = totalSelectedBytes.value > 0 ? ` · ${formatFileSize(totalSelectedBytes.value)}` : ''
-  return `${countText}${sizeText} · ${t('webui.download.wizard.sequentialDownload', {}, 'sequential download')}`
+  return `${countText}${sizeText}`
 })
 
 const destinationSummaryTitle = computed(() => {
   const items = activeSelectedItems.value
   const first = items[0]
   if (!first) return ''
-  const ver = selectedVersionSummaryLabel(first)
+  const ver = itemVersionNamesLabel(first)
   const head = ver ? `${first.title} · ${ver}` : first.title
   return items.length > 1
-    ? `${head} · ${t('webui.download.wizard.selectedItemsCount', { count: items.length }, `${items.length} items`)}`
+    ? `${head} · ${t('webui.download.wizard.selectedItemsCount', { count: items.length })}`
     : head
 })
 
@@ -450,21 +459,17 @@ const destinationThumbUrl = computed(() => {
 const weightFilesMetaText = computed(() => {
   const n = finalJobs.value.length
   const base = n === 1
-    ? t('webui.download.wizard.weightFileOne', {}, '1 file selected')
-    : t('webui.download.wizard.weightFilesMany', { count: n }, `${n} files selected`)
+    ? t('webui.download.wizard.weightFileOne', {})
+    : t('webui.download.wizard.weightFilesMany', { count: n })
   return totalSelectedBytes.value > 0 ? `${base} · ${formatFileSize(totalSelectedBytes.value)}` : base
 })
-
-function pathSegments(path: string): string[] {
-  return path.split('/')
-}
 
 const currentStepIndex = computed(() => visibleSteps.value.findIndex((s) => s.key === step.value))
 
 const backDisabled = computed(() => step.value === 'urls')
 
 function modelTypeForVersion(v: WizardVersion | null | undefined): string {
-  const tVal = String(v?.type || (v?.model as { type?: string } | undefined)?.type || '').toLowerCase()
+  const tVal = String((v as { modelType?: unknown } | undefined)?.modelType || v?.type || (v?.model as { type?: string } | undefined)?.type || '').toLowerCase()
   if (tVal.includes('checkpoint')) return 'checkpoint'
   if (tVal.includes('unet') || tVal.includes('diffusion')) return 'unet'
   if (tVal.includes('other')) return 'other'
@@ -506,7 +511,7 @@ async function loadReviewItems(): Promise<void> {
             item.selectedFileIds = []
             item.parsed.fileId = null
             item.title = resolveModelTitle(item, explicitMatch)
-            toast.warning(t('webui.download.wizard.onSiteUrlNotSelected', {}, 'That version is On-site only and cannot be downloaded. Choose another version.'))
+            toast.warning(t('webui.download.wizard.onSiteUrlNotSelected', {}))
             return
           }
           const chosen = explicit || item.versions.find((v) => isVersionSelectableForBatch(v)) || item.versions.find((v) => isDownloadAllowedVersion(v))
@@ -546,7 +551,7 @@ async function loadReviewItems(): Promise<void> {
             item.selectedFile = null
             item.selectedFileIds = []
             item.parsed.fileId = null
-            toast.warning(t('webui.download.wizard.onSiteUrlNotSelected', {}, 'That version is On-site only and cannot be downloaded. Choose another version.'))
+            toast.warning(t('webui.download.wizard.onSiteUrlNotSelected', {}))
             return
           }
           item.selectedVersionId = Number(version.id)
@@ -559,7 +564,7 @@ async function loadReviewItems(): Promise<void> {
           if (linked.error) item.error = linked.error
         }
       } catch (e) {
-        item.error = (e as Error)?.message || t('webui.download.wizard.loadModelError', {}, 'Failed to load model info')
+        item.error = (e as Error)?.message || t('webui.download.wizard.loadModelError', {})
       } finally {
         if (generation === loadGeneration) item.loading = false
       }
@@ -576,7 +581,7 @@ function handleUrlsNext(): void {
   if (!items.length) {
     urlErrors.value = errors.length
       ? errors
-      : [{ line: urlText.value.trim(), error: t('webui.download.wizard.enterUrlError', {}, 'Enter at least one download URL') }]
+      : [{ line: urlText.value.trim(), error: t('webui.download.wizard.enterUrlError', {}) }]
     return
   }
   // Classic partial-batch rule: syntax-invalid lines show as warnings while valid URLs proceed.
@@ -647,6 +652,7 @@ async function prepareDestination(): Promise<void> {
       file_types: plannedTypes.length ? plannedTypes : (v ? filterWeightFiles(v).map((f) => f.type || 'Model') : ['Model']),
       tags: v && Array.isArray(v.modelTags) ? v.modelTags : [],
       selected_file_type: plannedTypes[0] || null,
+      ...(v ? { version_info: v as unknown as Record<string, unknown> } : {}),
     }
   } else {
     payload = { model_type: 'lora', base_model: '', file_types: ['Model'] }
@@ -796,14 +802,24 @@ function toggleExternalFile(item: ReviewItem, filename: string): void {
   item.selectedExternalFilename = ordered[0] || ''
 }
 
-function activeGroupLabel(item: ReviewItem): string {
+function activeGroupShortLabel(item: ReviewItem): string {
   const v = selectedVersionFor(item)
   if (!v) return ''
   const group = activeRoutingGroupForSelection(v, currentItemFileIds(item))
   if (!group) return ''
   return group === 'diffusion'
-    ? t('webui.download.wizard.groupDiffusionHint', {}, 'Diffusion / UNet group selected — Model group variants are locked for this batch')
-    : t('webui.download.wizard.groupModelHint', {}, 'Model group selected — Diffusion / UNet variants are locked for this batch')
+    ? t('webui.download.wizard.groupDiffusion', {})
+    : t('settings.aiProvider.model', {})
+}
+
+function groupLockTooltip(item: ReviewItem): string {
+  const v = selectedVersionFor(item)
+  if (!v) return ''
+  const group = activeRoutingGroupForSelection(v, currentItemFileIds(item))
+  if (!group) return ''
+  return group === 'diffusion'
+    ? t('webui.download.wizard.groupDiffusionHint', {})
+    : t('webui.download.wizard.groupModelHint', {})
 }
 
 function selectAllFilesInActiveGroup(item: ReviewItem): void {
@@ -959,7 +975,7 @@ async function onCreateWizardFolder(): Promise<void> {
     destination.useDefaultPath = false
     newFolderName.value = ''
     newFolderOpen.value = false
-    toast.success(t('webui.folder.created', {}, 'Folder created'))
+    toast.success(t('webui.folder.created', {}))
     folderTree.value = await fetchUnifiedFolderNodes()
     folderTreeExpanded.value = new Set(collectFolderPaths(folderTree.value))
     dlFolderTreeRef.value?.reveal(targetRel)
@@ -973,20 +989,10 @@ async function onCreateWizardFolder(): Promise<void> {
 function friendlyRoutingReason(reason: unknown): string {
   const s = String(reason || '')
   if (s === 'other_models_disabled' || s === 'other_sub_type_disabled') {
-    return t('webui.download.wizard.otherDisabledHint', {}, 'Other models routing is disabled — enable it in Settings or choose a custom folder.')
+    return t('webui.download.wizard.otherDisabledHint', {})
   }
   return s
 }
-
-const matchedRuleLabel = computed(() => {
-  const mr = routing.value?.matched_rule as { name?: string; base_model?: string; tag?: string; baseModel?: string } | string | null | undefined
-  if (!mr) return ''
-  if (typeof mr === 'string') return mr
-  if (mr.name) return mr.name
-  if (mr.base_model || mr.baseModel) return `base model "${mr.base_model || mr.baseModel}"`
-  if (mr.tag) return `tag "${mr.tag}"`
-  return ''
-})
 
 const urlTextareaEl = ref<HTMLTextAreaElement | null>(null)
 
@@ -1099,21 +1105,18 @@ onBeforeUnmount(() => {
         <div class="border-b border-line px-5 pb-4 pt-4">
           <div class="flex items-center justify-between">
             <h2 class="lm-t-h2 font-semibold text-ink-strong">
-              {{ t('webui.download.wizard.title', {}, 'Download models') }}
+              {{ t('webui.download.wizard.title', {}) }}
             </h2>
             <button
               type="button"
               class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
-              :aria-label="t('common.actions.close', {}, 'Close')"
+              :aria-label="t('common.actions.close', {})"
               data-testid="dl-close"
               @click="downloadWizardState.close()"
             >
               <X :size="18" />
             </button>
           </div>
-          <p class="mt-1 text-xs text-muted">
-            {{ t('webui.download.wizard.sourceSubtitle', {}, 'CivitAI, CivArchive, Hugging Face, ModelScope, OpenModelDB') }}
-          </p>
           <ol class="mt-3 flex items-center gap-2 rounded-[10px] border border-line bg-surface-2 px-3 py-2">
             <template v-for="(s, idx) in visibleSteps" :key="s.key">
               <li
@@ -1154,31 +1157,45 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Body -->
-        <div class="min-h-[260px] flex-1 overflow-y-auto px-5 py-4">
+        <div class="min-h-[200px] flex-1 overflow-y-auto px-5 py-4">
           <!-- Step 1: URLs -->
           <div v-if="step === 'urls'" class="space-y-3">
-            <textarea
-              ref="urlTextareaEl"
-              v-model="urlText"
-              data-testid="dl-url-textarea"
-              @paste="onUrlPaste"
-              rows="5"
-              :placeholder="t('webui.download.wizard.urlPlaceholder', {}, 'https://civitai.com/models/… (one or more URLs)')"
-              :class="[
-                'w-full rounded-xl border bg-surface px-3 py-2 text-sm text-ink outline-none',
-                urlErrors.length ? 'border-danger/60 focus:border-danger' : 'border-line focus:border-accent-border',
-              ]"
-              @input="urlErrors = []"
-            ></textarea>
-            <p class="lm-t-sm text-ink-soft">
-              {{
-                t(
-                  'webui.download.wizard.urlHint',
-                  {},
-                  'Supported: CivitAI, CivArchive, Hugging Face (URL or owner/repo), ModelScope and OpenModelDB URLs. Use one source family (CivitAI/CivArchive or external repositories) per batch.',
-                )
-              }}
-            </p>
+            <div>
+              <div class="mb-2 flex items-center justify-between">
+                <label for="dl-url-input" class="lm-t-sm font-medium text-ink">{{ t('webui.download.wizard.urlLabel') }}</label>
+                <span class="group relative inline-flex">
+                  <button
+                    type="button"
+                    class="rounded-md p-1 text-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :aria-label="t('webui.download.wizard.sourceSubtitle')"
+                    data-testid="dl-sources-info"
+                  >
+                    <Info :size="15" />
+                  </button>
+                  <span
+                    role="tooltip"
+                    class="pointer-events-none invisible absolute right-0 top-full z-20 mt-1.5 block w-72 rounded-lg border border-line bg-surface-2 p-2.5 text-xs font-normal leading-relaxed text-ink opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+                  >
+                    <span class="block font-medium text-ink">{{ t('webui.download.wizard.sourceSubtitle') }}</span>
+                    <span class="mt-1 block text-ink-soft">{{ t('webui.download.wizard.urlHint') }}</span>
+                  </span>
+                </span>
+              </div>
+              <textarea
+                id="dl-url-input"
+                ref="urlTextareaEl"
+                v-model="urlText"
+                data-testid="dl-url-textarea"
+                @paste="onUrlPaste"
+                rows="4"
+                :placeholder="t('webui.download.wizard.urlPlaceholder')"
+                :class="[
+                  'w-full rounded-xl border bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-ink outline-none',
+                  urlErrors.length ? 'border-danger/60 focus:border-danger' : 'border-line focus:border-accent-border',
+                ]"
+                @input="urlErrors = []"
+              ></textarea>
+            </div>
             <div v-if="urlErrors.length" class="space-y-1">
               <p v-for="(e, idx) in urlErrors" :key="idx" data-testid="dl-url-error" class="mt-1.5 text-xs text-danger">
                 {{ e.line ? `${e.line}: ` : '' }}{{ e.error }}
@@ -1189,13 +1206,9 @@ onBeforeUnmount(() => {
           <!-- Step 2: Review (includes version multi-select + per-item enable) -->
           <div v-else-if="step === 'review'" class="space-y-3">
             <div v-if="urlErrors.length" class="rounded-xl border border-danger/40 bg-danger/10 p-2.5 text-xs text-danger" data-testid="dl-review-url-errors">
-              <p class="font-medium">{{ t('webui.download.wizard.skippedLinesTitle', {}, 'Some lines were skipped (valid URLs continue below):') }}</p>
+              <p class="font-medium">{{ t('webui.download.wizard.skippedLinesTitle', {}) }}</p>
               <p v-for="(e, idx) in urlErrors" :key="idx" class="mt-0.5 break-words" :title="`${e.line} ${e.error}`">{{ e.line }} — {{ e.error }}</p>
             </div>
-
-            <p v-if="reviewItems.some((it) => it.versions.length > 1)" class="text-xs text-muted">
-              {{ t('webui.download.wizard.versionMultiHint', {}, 'Click a version card to select just that version, or tick checkboxes to download multiple versions together. Multi-version uses each version’s primary remaining file.') }}
-            </p>
 
             <div
               v-for="item in reviewItems"
@@ -1208,23 +1221,39 @@ onBeforeUnmount(() => {
             >
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
-                  <div class="font-medium text-ink-strong">{{ item.title }}</div>
-                  <div class="truncate text-xs text-ink-soft" :title="item.parsed.rawUrl">{{ item.parsed.rawUrl }}</div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="truncate text-sm font-semibold text-ink-strong">{{ item.title }}</span>
+                    <a
+                      :href="item.parsed.rawUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex shrink-0 rounded p-0.5 text-muted transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      :title="item.parsed.rawUrl"
+                      data-testid="dl-item-source-link"
+                    >
+                      <ExternalLink :size="13" />
+                    </a>
+                  </div>
+                  <p v-if="item.parsed.family === 'civitai' && sharedItemBaseModel(item)" class="mt-0.5 text-xs text-muted">
+                    {{ sharedItemBaseModel(item) }}
+                  </p>
                 </div>
-                <label class="flex flex-none cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-soft">
+                <label class="relative mt-1 inline-flex h-[17px] w-[30px] flex-none cursor-pointer items-center" :title="t('webui.download.wizard.includeLabel')">
                   <input
                     type="checkbox"
+                    class="peer sr-only"
                     :checked="item.enabled"
+                    :aria-label="t('webui.download.wizard.includeLabel')"
                     data-testid="dl-item-enabled"
                     :data-key="item.key"
                     @change="toggleItemEnabled(item, $event)"
                   />
-                  <span>{{ t('webui.download.wizard.includeLabel', {}, 'Include') }}</span>
+                  <span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-full bg-surface-3 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent after:absolute after:left-[2px] after:top-[2px] after:size-[13px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[13px]"></span>
                 </label>
               </div>
 
               <div v-if="item.loading" data-testid="dl-review-loading" class="mt-2 text-xs text-ink-soft">
-                {{ t('common.status.loading', {}, 'Loading…') }}
+                {{ t('common.status.loading', {}) }}
               </div>
               <p v-if="item.error" data-testid="dl-review-error" class="mt-2 text-xs text-danger">{{ item.error }}</p>
               <p
@@ -1232,78 +1261,71 @@ onBeforeUnmount(() => {
                 data-testid="dl-select-version-hint"
                 class="mt-2 text-xs text-amber"
               >
-                {{ t('webui.download.wizard.selectVersionHint', {}, 'Select a downloadable version to continue') }}
+                {{ t('webui.download.wizard.selectVersionHint', {}) }}
               </p>
 
               <div v-if="item.parsed.family === 'civitai' && item.versions.length" class="mt-3">
-                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span class="min-w-0 flex-1 truncate text-xs font-medium text-ink" :title="selectedVersionSummaryLabel(item)">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                  <span v-if="!isVersionsExpanded(item) && selectedVersionSummaryLabel(item)" class="min-w-0 flex-1 truncate text-xs text-muted" :title="selectedVersionSummaryLabel(item)">
                     {{ selectedVersionSummaryLabel(item) }}
                   </span>
-                  <div class="flex items-center gap-3">
+                  <div class="ml-auto flex shrink-0 items-center gap-3">
                     <button
                       v-if="item.versions.filter(isVersionSelectableForBatch).length > 1"
                       type="button"
-                      class="text-xs font-medium text-accent hover:underline"
+                      class="text-xs font-medium text-accent hover:underline disabled:opacity-50"
                       data-testid="dl-select-all-versions"
                       :data-key="item.key"
                       :disabled="!item.enabled"
                       @click="toggleAllVersionsForItem(item)"
-                    >{{ isAllAvailableVersionsChosen(item) ? t('webui.download.wizard.onlyFirstVersion', {}, 'Keep first only') : t('webui.download.wizard.selectAllVersions', {}, 'Select all available') }}</button>
+                    >{{ isAllAvailableVersionsChosen(item) ? t('webui.download.wizard.onlyFirstVersion') : t('webui.download.wizard.selectAllVersions') }}</button>
                     <button
                       type="button"
-                      class="text-xs font-medium text-accent hover:underline"
+                      class="text-xs font-medium text-ink-soft hover:text-ink disabled:opacity-50"
                       data-testid="dl-change-versions"
-                      :data-key="item.key"
+                      :disabled="!item.enabled"
                       @click="toggleVersionsExpanded(item)"
-                    >{{ isVersionsExpanded(item) ? t('webui.download.wizard.collapseVersions', {}, 'Collapse list') : t('webui.download.wizard.changeVersions', {}, 'Change version(s)') }}</button>
+                    >{{ isVersionsExpanded(item) ? t('webui.detail.collapse') : t('common.actions.change') }}</button>
                   </div>
                 </div>
-
-                <div
-                  v-if="isVersionsExpanded(item)"
-                  class="grid gap-2 sm:grid-cols-2"
-                  :class="{ 'pointer-events-none opacity-60': !item.enabled }"
-                >
+                <div v-if="isVersionsExpanded(item)" class="flex flex-col gap-1.5">
                   <div
                     v-for="v in item.versions"
                     :key="v.id"
-                    class="flex items-start gap-2 rounded-lg border p-2 transition-colors"
+                    class="flex items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors"
                     :class="isVersionChosen(item, v) ? 'border-accent-border bg-accent-soft' : 'border-line bg-surface'"
+                    data-testid="dl-version-row"
                   >
                     <input
                       type="checkbox"
-                      class="mt-1 size-3.5 flex-none accent-current"
-                      data-testid="dl-version-checkbox"
-                      :data-checkbox-version-id="v.id"
+                      class="size-3.5 flex-none accent-accent"
                       :checked="isVersionChosen(item, v)"
-                      :disabled="!isVersionSelectableForBatch(v)"
-                      :title="isVersionSelectableForBatch(v) ? t('webui.download.wizard.toggleVersionMulti', {}, 'Toggle in batch selection') : (v.usageControl && v.usageControl !== 'Download' ? t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only') : t('modals.download.alreadyInLibrary', {}, 'Already in library'))"
+                      :disabled="!item.enabled || !isVersionSelectableForBatch(v)"
+                      :aria-label="String(v.name || v.id)"
+                      data-testid="dl-version-checkbox"
+                      :data-checkbox-version-id="String(v.id)"
+                      :title="isVersionSelectableForBatch(v) ? t('webui.download.wizard.toggleVersionMulti') : (v.usageControl && v.usageControl !== 'Download' ? t('webui.detail.versions.onsiteOnly') : t('modals.download.alreadyInLibrary'))"
                       @change="toggleVersionMulti(item, v)"
                     />
                     <button
                       type="button"
+                      class="min-w-0 flex-1 text-left disabled:cursor-not-allowed disabled:opacity-60"
                       data-testid="dl-version-card"
                       :data-version-id="v.id"
                       :aria-pressed="isVersionChosen(item, v)"
                       :disabled="!isDownloadAllowedVersion(v)"
-                      :title="!isDownloadAllowedVersion(v) ? t('webui.detail.versions.onsiteOnly', {}, 'Generation on Civitai only') : undefined"
-                      class="min-w-0 flex-1 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                      :title="!isDownloadAllowedVersion(v) ? t('webui.detail.versions.onsiteOnly') : undefined"
                       @click="selectSingleVersion(item, v)"
                     >
-                      <div class="flex flex-wrap items-center justify-between gap-1">
-                        <span class="font-medium text-ink-strong">{{ v.name || String(v.id) }}</span>
-                        <span v-if="versionSizeLabel(v)" class="text-xs text-ink-soft">{{ versionSizeLabel(v) }}</span>
-                      </div>
-                      <div class="text-xs text-ink-soft">{{ v.baseModel || '' }}<span v-if="filterWeightFiles(v).length > 1" class="text-muted"> · {{ filterWeightFiles(v).length }} files</span></div>
-                      <div v-if="versionBadges(v).length" class="mt-1.5 flex flex-wrap gap-1">
-                        <span
-                          v-for="b in versionBadges(v)"
-                          :key="b.kind"
-                          :data-testid="'dl-badge-' + b.kind"
-                          :class="wizardBadgeClass(b.kind)"
-                        >
-                          {{ b.label }}
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span class="text-[13px] font-medium text-ink-strong">{{ v.name || String(v.id) }}</span>
+                          <span v-for="b in versionBadges(v)" :key="b.kind" :data-testid="'dl-badge-' + b.kind" :class="wizardBadgeClass(b.kind)">{{ b.label }}</span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-2.5 text-xs text-ink-soft">
+                          <span v-if="!sharedItemBaseModel(item) && v.baseModel" class="text-muted">{{ v.baseModel }}</span>
+                          <span v-if="filterWeightFiles(v).length > 1" class="text-muted">{{ filterWeightFiles(v).length }} files</span>
+                          <span v-if="versionSizeLabel(v)" class="font-mono">{{ versionSizeLabel(v) }}</span>
                         </span>
                       </div>
                     </button>
@@ -1319,21 +1341,18 @@ onBeforeUnmount(() => {
 
           <!-- Step 3: File — checkbox multi-select with routing-group lock & In Library disabled -->
           <div v-else-if="step === 'files'" class="space-y-4">
-            <p class="text-xs text-muted">
-              {{ t('webui.download.wizard.fileMultiHint', {}, 'Select one or more file variants to download them sequentially in one batch. Files already in your library are pre-checked off and disabled.') }}
-            </p>
-            <div v-for="item in fileStepItems" :key="item.key" class="space-y-2.5">
+                        <div v-for="item in fileStepItems" :key="item.key" class="space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="font-medium text-ink-strong">
                   {{ item.title }}
                   <span v-if="item.parsed.family !== 'external' && selectedVersionFor(item)" class="ml-1.5 text-xs font-normal text-muted">· {{ selectedVersionFor(item)?.name }}</span>
                 </div>
                 <span class="text-xs font-medium text-accent" data-testid="dl-files-selected-count">
-                  {{ item.parsed.family === 'external' ? selectedExternalFilenamesFor(item).length : currentItemFileIds(item).length }} {{ t('webui.download.wizard.filesSelectedCount', {}, 'files selected') }}
+                  {{ item.parsed.family === 'external' ? selectedExternalFilenamesFor(item).length : currentItemFileIds(item).length }} {{ t('webui.download.wizard.filesSelectedCount', {}) }}
                 </span>
               </div>
               <p v-if="isItemFileSelectionEmpty(item)" class="text-xs text-danger" data-testid="dl-files-empty-hint">
-                {{ t('webui.download.selectAtLeastOneFile', {}, 'Select at least one file') }}
+                {{ t('webui.download.selectAtLeastOneFile', {}) }}
               </p>
 
               <template v-if="item.parsed.family === 'external'">
@@ -1369,15 +1388,15 @@ onBeforeUnmount(() => {
               </template>
 
               <template v-else-if="selectedVersionFor(item)">
-                <div v-if="activeGroupLabel(item)" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-border/50 bg-accent-soft/30 px-3 py-2 text-xs text-ink" data-testid="dl-routing-lock-hint">
-                  <span>{{ activeGroupLabel(item) }}</span>
+                <div v-if="activeGroupShortLabel(item)" class="mb-2 flex items-center justify-between gap-2 text-xs text-muted" data-testid="dl-routing-lock-hint">
+                  <span class="inline-flex items-center rounded bg-surface-2 px-2 py-0.5 text-[11px] text-ink-soft">{{ activeGroupShortLabel(item) }}</span>
                   <button
                     type="button"
                     class="font-medium text-accent hover:underline"
                     data-testid="dl-select-all-group"
                     :data-key="item.key"
                     @click="selectAllFilesInActiveGroup(item)"
-                  >{{ t('webui.download.wizard.selectAllInGroup', {}, 'Select all remaining in group') }}</button>
+                  >{{ t('webui.download.wizard.selectAllInGroup') }}</button>
                 </div>
                 <div class="grid gap-2 sm:grid-cols-2">
                   <button
@@ -1389,6 +1408,7 @@ onBeforeUnmount(() => {
                     :aria-pressed="isItemFileSelected(item, f)"
                     :aria-disabled="isItemFileDisabled(item, f) ? 'true' : 'false'"
                     :disabled="isItemFileDisabled(item, f)"
+                    :title="isItemFileDisabled(item, f) ? groupLockTooltip(item) : undefined"
                     :class="[
                       'rounded-lg border p-2.5 text-left transition-colors',
                       isItemFileSelected(item, f) ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line bg-surface',
@@ -1408,13 +1428,13 @@ onBeforeUnmount(() => {
                         <div class="break-all text-sm font-medium text-ink-strong">{{ f.name }}</div>
                         <div class="mt-1.5 flex flex-wrap items-center gap-1">
                           <span v-if="isFileAlreadyInLibrary(selectedVersionFor(item)!, f)" class="lm-badge lm-badge-library" data-testid="dl-file-in-library">
-                            {{ t('modals.model.versions.badges.inLibrary', {}, 'In library') }}
+                            {{ t('modals.model.versions.badges.inLibrary', {}) }}
                           </span>
                           <span v-if="fileRoutingGroup(f) === 'diffusion'" data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">
-                            {{ t('webui.download.wizard.groupDiffusion', {}, 'Diffusion') }}
+                            {{ t('webui.download.wizard.groupDiffusion', {}) }}
                           </span>
                           <span v-else data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">
-                            {{ t('settings.aiProvider.model', {}, 'Model') }}
+                            {{ t('settings.aiProvider.model', {}) }}
                           </span>
                           <span v-if="fileMetaStr(f, 'size')" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileMetaStr(f, 'size') }}</span>
                           <span v-if="fileFormatLabel(f)" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileFormatLabel(f) }}</span>
@@ -1426,7 +1446,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
                 <p v-if="nonWeightOmittedCount(item) > 0" class="text-[11px] text-muted" data-testid="dl-omitted-files-note">
-                  {{ t('webui.download.wizard.omittedFilesNote', { count: nonWeightOmittedCount(item) }, `${nonWeightOmittedCount(item)} non-weight file(s) (e.g. VAE / training data) omitted from weight selection`) }}
+                  {{ t('webui.download.wizard.omittedFilesNote', { count: nonWeightOmittedCount(item) }) }}
                 </p>
               </template>
             </div>
@@ -1462,74 +1482,67 @@ onBeforeUnmount(() => {
                 class="flex-none text-xs font-medium text-accent hover:underline"
                 data-testid="dl-destination-change"
                 @click="changeDestinationSelection"
-              >{{ t('common.actions.change', {}, 'Change') }}</button>
+              >{{ t('common.actions.change', {}) }}</button>
             </div>
 
-            <!-- Root folder group: default-path switch + model root select -->
-            <div class="overflow-hidden rounded-xl border border-line bg-surface">
-              <div class="flex items-center justify-between gap-3 px-3 py-2.5">
-                <div class="min-w-0">
-                  <p class="lm-t-sm font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel', {}, 'Use default download path') }}</p>
-                  <p v-if="defaultPathSubLabel" class="mt-0.5 break-all font-mono text-[11px] text-muted">{{ defaultPathSubLabel }}</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  data-testid="dl-use-default"
-                  :aria-checked="destination.useDefaultPath"
-                  :aria-label="t('webui.download.wizard.defaultPathLabel', {}, 'Use default download path')"
+            <!-- Root selector: ALWAYS visible & enabled, independent of default-path switch -->
+            <div class="flex items-center justify-between gap-3">
+              <label class="lm-t-sm font-medium text-ink" for="dl-root-select">{{ t('webui.download.wizard.rootLabel') }}</label>
+              <select
+                id="dl-root-select"
+                v-model="destination.rootPath"
+                class="h-[34px] min-w-0 max-w-[65%] flex-1 rounded-lg border border-line bg-surface px-2.5 lm-t-xs text-ink"
+                @change="rootTouched = true"
+                data-testid="dl-root-select"
+              >
+                <option v-if="!availableRoots.length" value="" disabled>{{ t('webui.download.wizard.noRoots') }}</option>
+                <option v-for="r in availableRoots" :key="r" :value="r">{{ r }}</option>
+              </select>
+            </div>
+
+            <!-- Default-path switch row (no path subtitle) -->
+            <div class="flex items-center justify-between gap-3 py-0.5">
+              <span class="lm-t-sm font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel') }}</span>
+              <button
+                type="button"
+                role="switch"
+                data-testid="dl-use-default"
+                :aria-checked="destination.useDefaultPath"
+                :aria-label="t('webui.download.wizard.defaultPathLabel')"
+                :class="[
+                  'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
+                  destination.useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
+                ]"
+                @click="destination.useDefaultPath = !destination.useDefaultPath"
+              >
+                <span
                   :class="[
-                    'relative h-[17px] w-[30px] flex-none rounded-full transition-colors',
-                    destination.useDefaultPath ? 'bg-accent' : 'border border-line-strong bg-surface-3',
+                    'absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform',
+                    destination.useDefaultPath ? 'translate-x-[13px]' : 'translate-x-0',
                   ]"
-                  @click="destination.useDefaultPath = !destination.useDefaultPath"
-                >
-                  <span
-                    :class="[
-                      'absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform',
-                      destination.useDefaultPath ? 'translate-x-[13px]' : 'translate-x-0',
-                    ]"
-                  />
-                </button>
-              </div>
-              <div v-show="!destination.useDefaultPath" class="border-t border-line px-3 py-2.5">
-                <div class="mb-1.5 flex items-center justify-between gap-2">
-                  <label class="lm-t-xs font-medium text-ink-soft" for="dl-root-select">
-                    {{ t('webui.download.wizard.rootLabel', {}, 'Model root folder') }}
-                  </label>
-                  <button
-                    type="button"
-                    class="inline-flex h-6 items-center rounded-md px-2 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-50"
-                    :disabled="!destination.rootPath || destination.useDefaultPath"
-                    data-testid="dl-new-folder-toggle"
-                    @click="toggleWizardNewFolder"
-                  >{{ t('webui.download.wizard.newFolderAction', {}, '+ New folder') }}</button>
-                </div>
-                <select
-                  id="dl-root-select"
-                  v-model="destination.rootPath"
-                  @change="rootTouched = true"
-                  data-testid="dl-root-select"
-                  :disabled="destination.useDefaultPath"
-                  class="h-[34px] w-full rounded-lg border border-line bg-surface px-2.5 lm-t-sm text-ink disabled:opacity-60"
-                >
-                  <option v-if="!availableRoots.length" value="" disabled>
-                    {{ t('webui.download.wizard.noRoots', {}, 'No model roots configured') }}
-                  </option>
-                  <option v-for="r in availableRoots" :key="r" :value="r">{{ r }}</option>
-                </select>
-              </div>
+                />
+              </button>
             </div>
 
             <!-- Plain folder tree picker (collapses when Use default download path is on) -->
             <div v-show="!destination.useDefaultPath" data-testid="dl-folder-browser">
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <span class="lm-t-xs font-medium text-ink-soft">{{ t('webui.library.folders') }}</span>
+                <button
+                  type="button"
+                  class="inline-flex h-6 items-center rounded-md px-2 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-50"
+                  :disabled="!destination.rootPath"
+                  data-testid="dl-new-folder-toggle"
+                  @click="toggleWizardNewFolder"
+                >{{ t('webui.download.wizard.newFolderAction') }}</button>
+              </div>
               <FolderTree
                 ref="dlFolderTreeRef"
                 v-model:expanded="folderTreeExpanded"
                 :nodes="folderTree"
                 :selected-path="subfolderClean"
                 :disabled="destination.useDefaultPath"
-                :root-label="t('webui.download.wizard.rootFolderShort', {}, 'Root folder')"
+                :root-label="selectedRootName"
                 root-test-id="dl-tree-root"
                 node-test-id="dl-tree-folder"
                 expand-test-id="dl-tree-expand"
@@ -1547,30 +1560,21 @@ onBeforeUnmount(() => {
             <p v-if="createFolderError && !destination.useDefaultPath" class="m-0 lm-t-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
 
             <div class="space-y-1.5">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
-                <div class="flex items-center gap-2">
-                  <span>{{ t('webui.download.wizard.targetPreviewLabel', {}, 'Target preview') }}</span>
-                  <span v-if="destinationLoading" class="text-accent">{{ t('webui.download.wizard.resolvingRouting', {}, 'Checking route…') }}</span>
-                </div>
-                <div v-if="routing" class="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span class="text-muted">{{ t('webui.download.wizard.routingKind', {}, 'Routing root kind:') }}</span>
-                  <code data-testid="dl-routing-kind" class="font-mono font-semibold text-ink-strong">{{ routing.root_kind }}</code>
-                  <span v-if="matchedRuleLabel" class="lm-badge lm-badge-current" data-testid="dl-matched-rule">{{ t('webui.download.wizard.matchedRuleLabel', {}, 'Matched rule') }}: {{ matchedRuleLabel }}</span>
-                </div>
-              </div>
-              <p v-if="routing && (routing.is_diffusion_model || routing.root_kind === 'unet')" data-testid="dl-routing-lock" class="m-0 lm-t-xs text-accent">
-                {{ t('webui.download.wizard.routingLock', {}, 'Diffusion model files are routed to diffusion model roots under default rules') }}
-              </p>
-              <p v-if="routing && routing.disabled" class="m-0 lm-t-xs text-amber">{{ friendlyRoutingReason(routing.reason) }}</p>
-              <div data-testid="dl-target-preview" class="rounded-lg border border-line bg-surface px-3 py-2">
-                <ul v-if="finalJobs.length" class="space-y-1.5">
-                  <li v-for="j in finalJobs" :key="j.key" data-testid="dl-target-path-item" class="min-w-0">
-                    <div v-if="finalJobs.length > 1" class="truncate text-[11px] text-ink-soft">{{ j.label }}</div>
-                    <code class="block break-words font-mono lm-t-xs font-medium text-ink"><template v-for="(seg, i) in pathSegments(jobTargetPreview(j))" :key="i"><template v-if="i > 0">/<wbr /></template>{{ seg }}</template></code>
+              <p v-if="routing && routing.disabled" class="m-0 text-xs text-danger" data-testid="dl-routing-disabled">{{ friendlyRoutingReason(routing.reason) }}</p>
+              <div data-testid="dl-target-preview" class="rounded-lg border border-line bg-surface px-3 py-2.5" :title="cleanTargetPath">
+                <span v-if="destinationLoading" class="text-xs text-muted">{{ t('webui.download.wizard.resolvingRouting') }}</span>
+                <ul v-else-if="uniqueTargetDirs.length" class="m-0 list-none space-y-1 p-0">
+                  <li
+                    v-for="dir in uniqueTargetDirs"
+                    :key="dir"
+                    data-testid="dl-target-path-item"
+                    class="flex min-w-0 items-center gap-2"
+                    :title="dir"
+                  >
+                    <FolderIcon :size="14" class="flex-none text-accent" aria-hidden="true" />
+                    <code class="min-w-0 flex-1 break-all font-mono text-xs text-ink">{{ dir }}/</code>
                   </li>
                 </ul>
-                <code v-else class="block break-words font-mono lm-t-xs font-medium text-ink"><template v-for="(seg, i) in pathSegments(cleanTargetPath || t('webui.download.wizard.defaultPathLabel', {}, 'Default download path'))" :key="i"><template v-if="i > 0">/<wbr /></template>{{ seg }}</template></code>
-                <span v-if="destination.useDefaultPath" class="mt-1.5 inline-block text-[11px] text-muted">{{ t('webui.download.wizard.defaultRulesNote', {}, '(default rules)') }}</span>
               </div>
             </div>
           </div>
@@ -1579,16 +1583,17 @@ onBeforeUnmount(() => {
         <!-- Footer -->
         <div class="flex items-center justify-between gap-2 border-t border-line px-5 py-3">
           <div class="min-w-0 flex-1 text-xs text-muted">
-            <span v-if="step !== 'urls'" data-testid="dl-footer-summary" class="font-mono text-[11px] text-muted">{{ footerSummaryText }}</span>
+            <span v-if="step === 'review' || step === 'files'" data-testid="dl-footer-summary" class="font-mono text-[11px] text-muted">{{ footerSummaryText }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
+              v-if="step === 'urls'"
               type="button"
               data-testid="dl-cancel"
               class="rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
               @click="downloadWizardState.close()"
             >
-              {{ t('common.actions.close', {}, 'Close') }}
+              {{ t('common.actions.cancel') }}
             </button>
             <button
               v-if="step !== 'urls'"
@@ -1598,7 +1603,7 @@ onBeforeUnmount(() => {
               class="h-9 rounded-lg border border-line px-3.5 lm-t-sm font-medium text-ink hover:bg-hover disabled:opacity-50"
               @click="handleBack"
             >
-              {{ t('common.actions.back', {}, 'Back') }}
+              {{ t('common.actions.back', {}) }}
             </button>
             <button
               v-if="step !== 'destination'"

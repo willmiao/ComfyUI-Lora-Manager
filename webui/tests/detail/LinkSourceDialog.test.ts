@@ -5,6 +5,7 @@ import { setI18nMessagesForTests } from '@/i18n'
 import { fetchModelSources } from '@/api/lora'
 import LinkSourceDialog from '@/features/detail/components/LinkSourceDialog.vue'
 import { FALLBACK_MODEL_SOURCES } from '@/features/detail/linkSource'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/lora')>()),
@@ -73,7 +74,7 @@ function pressEscape(): boolean {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   fetchModelSourcesMock.mockReset().mockResolvedValue(FALLBACK_MODEL_SOURCES)
 })
 
@@ -91,16 +92,24 @@ describe('LinkSourceDialog', () => {
     expect(dialog.getAttribute('role')).toBe('dialog')
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(dialog.textContent).toContain('Link to CivitAI / CivArchive')
+    expect(dialog.textContent).not.toContain('CIVITAI / CIVARCHIVE')
+    // Target model name appears once as a single subtitle line.
+    expect(dialog.textContent?.split('Test Model')).toHaveLength(2)
     expect(exists('link-relink-warning')).toBe(true)
-    expect(q('link-relink-warning').textContent).toContain('Overwrites CivitAI metadata')
-    expect(q('link-relink-warning').textContent).toContain('trigger words and tags')
-    expect(q('link-relink-warning').className).toContain('border-amber/40')
-    expect(q('link-relink-warning').className).not.toContain('text-amber-200')
+    const warning = q('link-relink-warning')
+    expect(warning.textContent).toContain('Overwrites CivitAI metadata')
+    expect(warning.textContent).toContain('trigger words and tags')
+    expect(warning.textContent).not.toContain('potentially destructive')
+    expect(warning.textContent).not.toContain('unintended consequences')
+    expect(warning.querySelectorAll('li').length).toBeLessThanOrEqual(2)
+    expect(warning.querySelectorAll('p').length + warning.querySelectorAll('li').length).toBeLessThanOrEqual(3)
+    expect(warning.className).toContain('border-amber/40')
+    expect(warning.className).not.toContain('text-amber-200')
     expect(q<HTMLInputElement>('link-source-url-input').placeholder).toBe('https://civitai.com/models/12345')
     expect(document.activeElement).toBe(q('link-source-url-input'))
   })
 
-  it('switches to source mode, resets input/error, and shows provider chips and source warning absence', async () => {
+  it('switches to source mode, resets input/error, and omits fake provider chips until a platform is parsed', async () => {
     const wrapper = mountDialog()
     await settle()
     await typeUrl('bad-url')
@@ -114,22 +123,18 @@ describe('LinkSourceDialog', () => {
     expect(exists('link-source-error')).toBe(false)
     expect(exists('link-relink-warning')).toBe(false)
     expect(q('link-source-dialog').textContent).toContain('Link to Model Source')
-    expect(q('link-source-dialog').textContent).toContain('Hugging Face')
-    expect(q('link-source-dialog').textContent).toContain('OpenModelDB')
     expect(fetchModelSourcesMock).toHaveBeenCalled()
 
-    // Provider chips are 6px-radius chips (no pill/dot separators) rendered above the URL input.
-    const chipsContainer = q('link-source-chips')
-    expect(chipsContainer.textContent).not.toContain('·')
-    const chips = Array.from(chipsContainer.querySelectorAll<HTMLElement>('[data-testid="link-source-chip"]'))
-    expect(chips.length).toBeGreaterThanOrEqual(4)
-    expect(chips.every((c) => c.className.includes('rounded-[6px]') && !c.className.includes('rounded-full'))).toBe(true)
+    // No non-clickable provider chip farm or Supported providers label.
+    expect(exists('link-source-chips')).toBe(false)
+    expect(document.querySelectorAll('[data-testid="link-source-chip"]')).toHaveLength(0)
+    expect(q('link-source-dialog').textContent).not.toContain('Supported providers')
+    expect(exists('link-source-detected-platform')).toBe(false)
     const input = q('link-source-url-input')
-    expect(chipsContainer.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect((input as HTMLInputElement).placeholder).toBe('https://huggingface.co/owner/repo')
 
-    expect(q<HTMLInputElement>('link-source-url-input').placeholder).toBe(
-      'https://huggingface.co/owner/repo',
-    )
+    await typeUrl('https://huggingface.co/owner/repo')
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('Hugging Face')
   })
 
   it('shows live client error for invalid URLs, disables submit and blocks click/Enter submit', async () => {
@@ -184,8 +189,8 @@ describe('LinkSourceDialog', () => {
     await settle()
     await typeUrl('https://huggingface.co/owner/repo')
     expect(q('link-source-parsed').textContent).toContain('Hugging Face')
-    const hfChip = document.body.querySelector<HTMLElement>('[data-testid="link-source-chip"][data-platform="huggingface"]')!
-    expect(hfChip.className).toContain('bg-accent-soft')
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('Hugging Face')
+    expect(document.querySelectorAll('[data-testid="link-source-chip"]')).toHaveLength(0)
     q('link-source-submit').click()
     await settle()
     expect(wrapper.emitted('submit')).toEqual([
@@ -193,12 +198,13 @@ describe('LinkSourceDialog', () => {
     ])
   })
 
-  it('shows model-only parsed preview, rejects unsupported hosts in source mode and notes TensorArt non-AI enrichment', async () => {
+  it('shows model-only parsed preview, rejects unsupported hosts in source mode and omits AI enrichment note', async () => {
     const wrapper = mountDialog()
     await settle()
     await typeUrl('https://civitai.com/models/99')
     expect(q('link-source-parsed').textContent).toBe('✓ Parsed · model_id 99')
     expect(exists('link-source-error')).toBe(false)
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('CivitAI')
 
     await wrapper.setProps({ mode: 'source' })
     await settle()
@@ -213,20 +219,22 @@ describe('LinkSourceDialog', () => {
     await typeUrl('https://tensor.art/models/827823520299086029')
     expect(exists('link-source-error')).toBe(false)
     expect(q('link-source-parsed').textContent).toContain('TensorArt')
-    expect(q('link-source-enrich-note').textContent.length).toBeGreaterThan(0)
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('TensorArt')
+    expect(exists('link-source-enrich-note')).toBe(false)
+    expect(q('link-source-dialog').textContent).not.toContain('without AI metadata enrichment')
     expect(q<HTMLButtonElement>('link-source-submit').disabled).toBe(false)
   })
 
-  it('falls back to built-in provider chips when fetchModelSources fails', async () => {
+  it('falls back to built-in provider rules when fetchModelSources fails', async () => {
     fetchModelSourcesMock.mockRejectedValueOnce(new Error('offline'))
     mountDialog({ mode: 'source' })
     await settle()
-    const labels = Array.from(document.body.querySelectorAll('[data-testid="link-source-chip"]')).map((el) =>
-      el.textContent?.trim(),
-    )
-    expect(labels).toContain('Hugging Face')
-    expect(labels).toContain('OpenModelDB')
+    expect(document.querySelectorAll('[data-testid="link-source-chip"]')).toHaveLength(0)
     await typeUrl('https://huggingface.co/owner/repo')
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('Hugging Face')
+    expect(q<HTMLButtonElement>('link-source-submit').disabled).toBe(false)
+    await typeUrl('https://openmodeldb.info/models/4x-UltraSharp')
+    expect(q('link-source-detected-platform').textContent?.trim()).toBe('OpenModelDB')
     expect(q<HTMLButtonElement>('link-source-submit').disabled).toBe(false)
   })
 

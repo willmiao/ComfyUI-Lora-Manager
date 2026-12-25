@@ -36,3 +36,16 @@ describe('AgentEnrichSetupDialog', () => {
     wrapper.unmount()
   })
 })
+
+it('shows Checking... (not Saving…) while busy and non-repeating recheck failure hint', () => {
+  const wrapper = mount(AgentEnrichSetupDialog, {
+    props: { open: true, busy: true, recheckFailed: true },
+    attachTo: document.body,
+  })
+  const recheckBtn = document.body.querySelector('[data-testid="agent-setup-recheck"]') as HTMLButtonElement
+  expect(recheckBtn.textContent).toBe('Checking...')
+  expect(recheckBtn.textContent).not.toContain('Saving')
+  const paragraphs = Array.from(document.body.querySelectorAll('[data-testid="agent-setup-dialog"] p')).map((p) => p.textContent?.trim())
+  expect(new Set(paragraphs).size).toBe(paragraphs.length)
+  wrapper.unmount()
+})
