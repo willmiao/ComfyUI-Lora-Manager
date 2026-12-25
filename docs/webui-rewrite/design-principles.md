@@ -47,6 +47,12 @@
 
 ---
 
+
+### 1.2 合入 main 与 i18n 收口节奏（2026-12-25 用户拍板，优先级高于此前 F09 Tier B 桥接假设）
+- **全原生完成后才合入 `main`**：新 UI 在全部完成并稳定之前不合入主干，**目标终态不留“部分设置或功能必须跳回旧 UI 才能用”的状态**。因此不再以“跳经典 Settings 的 Bridge 元素”作为合入交付形态。
+- **现有 Bridge 的处理节奏（用户拍板）**：现阶段 Settings（About / Library / Organization / ComfyUI Nodes）里已有的跳经典 Bridge 行**本轮保留作过渡可达性**，不在原生替代功能尚未做好时半路砍掉可达性；它们统一列入**合 `main` 前的「全原生收尾」专项**——把还需要的路径/模板/规则等能力在新 UI 原生实现（或明确收敛砍掉无必要的功能项）后，**逐项替代并统一删除跳旧 UI 的 Bridge 行及相关 `settings_target` 过渡依赖**。此前 F09 §4/§6 中把 Tier B Bridge 当作长期终态的描述，按本条执行（合 main 前必须清干净）。
+- **i18n 收口延后**：等新 UI **全部完成并稳定后**再统一做 i18n 收口。过渡开发期间，新增或调整的英文文案键**只原地改 `locales/en.json`**，**不运行 `scripts/sync_translation_keys.py`** 生成非英 `[TODO: Translate]` 占位，**不做非英翻译**；非英语言文件中已有的真译文保持不动。非英界面运行时走 i18n 已有的英文 fallback 显示英文新文案即可。届时统一跑官方同步与翻译收口。
+
 ## 2. 九条设计铁律（验收标准）
 
 | # | 铁律 | 硬规则（怎么算违规） | 典型反例 → 正例 |
@@ -383,3 +389,12 @@
   - S2 复用了大量已翻译 `settings.*` label，仅新增 **1 个**壳层键 `webui.settings.keepOriginal`（非英 `[TODO: Translate]` 待翻译批次）；12 个共享英文 label 值句首小写（经脚本校验测试零硬编码断言，`sync_translation_keys.py` 后中文真译文原样保留）。
   - Vue `typecheck` **0 错**；`vitest` 全量 **126 文件 / 1090 测试全部通过**（新增 `AppSettingsDialogS2.test.ts` 9 项场景测试与 `comfySettingsNavigation.test.ts` 2 项协议测试，更新 S1 导航测试）；按钮顺序护栏全过，3 参内联 fallback 棘轮仍锁 **663**。经典 UI JS 套件 **284 文件 / 2768 测试全部通过**。
   - 沙盒 8210 浏览器 E2E **9/9 通过**（独立模式 5 页签与模拟插件模式 6 页签、`uri_template` 条件输入显隐、Switch 真后端保存持久化、真实模型根只读表、Bridge 真实新标签 URL 捕获验证 `ui=legacy` + `open=settings` + `settings_target` 透传、原生整理预览弹窗接力在顶层运行、800px 五 pill、ComfyUI Nodes 原生打开协议与反馈胶囊），整理预览只跑 dry-run 未做任何文件重命名，沙盒配置已恢复、沙盒已关闭。
+### 6.11 Interface 主题收敛（方案 A 色球胶囊行）实装（2026-12-25，本地 commit 未 push）
+- **起因与定稿**：用户看 S-V2 后指出 Appearance 与 Theme 区（3 张模式大预览卡 + 6 张迷你窗口大色卡，约 430px）过于喧宾夺主、挤压真正的界面显示设置，且干净态 `Save changes` 实心亮 accent 色块过大。先出 3 个收敛方案画稿（画布专页 `interface-compact`：A 色球胶囊行、B 三段式色票色带、C 下拉+Popover，均不带跳旧 UI 桥接元素），用户拍板选 **方案 A**。
+- **实装细节**：
+  - `ThemePresetPicker.vue` 非紧凑版（仅 Settings Interface 用）改为**单行 6 枚色球胶囊**（`grid-cols-6 gap-2`，窄容器 `<860px` 自动 3 列）：左为 22px 双色球（预设 `ground` 圆底 + 2px `surface` 描边 + 右下角 10px `accent` 小圆点），右为预设名（12.5px），选中仅 `border-accent-border bg-accent-soft` + accent 字色与小勾，去掉大卡片、预览插画与厚重外发光环。顶栏 Theme 菜单的 compact 色卡完全未动。
+  - `Interface` 的 Appearance 改为同一分组卡第一行的内联分段器（Sun/Moon/Monitor 小图标 + `Light / Dark / Auto` 文案，`data-testid="settings-theme-{light,dark,auto}"` 与 `aria-pressed` 契约不变，明暗本地即时预览不改服务端脏草稿）；第二行为 6 枚预设色球胶囊。整张主题卡高度实测 **<170px**（原主题+外观两大块约 430px，缩约三分之二），Interface 整页在脚栏上方完整装下无滚动。
+  - 下方新增原生 `Display & content` 3×2 网格卡：原有 `Display density` 紧凑下拉 + 4 个原开关（量化角标、NSFW 模糊、仅 SFW），并利用腾出的空间原生补齐两个 `ModelCard.vue` 真实读取的开关字段 **`autoplay_video_previews`**（label 复用已翻译键 `settings.videoSettings.autoplayVideoPreviews`，句首小写为 `'Autoplay video thumbnails'`）与 **`card_preview_cycle`**（label 复用 `settings.cardPreview.cycleOnHover`，句首小写为 `'Cycle example images on hover'`），一并接入统一 Save 草稿、搜索索引与脏计数。
+  - **干净态 `Save changes` 去亮紫**：未修改（或保存中）时用中性 `bg-surface-2 text-muted border-line` 弱对比灰底灰字；仅当 `isDirty` 时点亮 `bg-accent text-accent-ink` 实心主按钮。按钮 DOM 次序仍是 `Cancel` 左 `Save changes` 右。
+- **i18n 纪律**：本轮**零新增键**，只把上述 2 个共享英文 label 在 `en.json` 原地句首小写（测试引用 0 处），**未运行 `sync_translation_keys.py`**，**所有非英 locale 文件零改动**（验证 `git status locales/` 仅 `en.json`）；3 参 fallback 棘轮仍锁 **663**。
+- **验证**：`typecheck` 0 错，Vue 全量 **126 文件 / 1092 测试全部通过**（新增 Option A 布局与新开关保存、干净/脏态按钮样式 2 组测试，原主题测试与色卡测试原样通过）；经典 UI 套件 **284 文件 / 2768 测试通过**。沙盒 8210 浏览器实测 **4/4 通过**（干净 Save 中性灰底、Midnight 深色下 6 色球同一行且主题卡 <170px 整页不滚、点 Nord 切换实时预览并触发草稿后点亮 accent Save、浅色 Default 下显示正常；脏修改经 Cancel + 放弃确认还原，未写沙盒设置；本地主题改动仅在隔离测试浏览器 context 内）。沙盒已关闭，`8201`/`5174` 未动。
