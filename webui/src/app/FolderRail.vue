@@ -34,6 +34,7 @@ import { buildFolderTree, findFolder, folderAncestors, type ResolveFolderCandida
 import { createModelApi } from '@/api/modelApi'
 import { modelFolderTreeKey } from '@/api/queryKeys'
 import { pageStorageKeys } from '@/lib/storageKeys'
+import { rootLabelText } from '@/features/library/modelLibraryProfile'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import DeleteFolderDialog from '@/features/library/components/DeleteFolderDialog.vue'
 import {
@@ -91,6 +92,7 @@ const apiPrefix = props.apiPrefix || 'loras'
 const modelApi = createModelApi(apiPrefix)
 const storageKeys = pageStorageKeys(apiPrefix)
 const folderTreeKey = modelFolderTreeKey(apiPrefix)
+const rootLabel = rootLabelText(apiPrefix)
 const { filters, update, setFolder, setRecursive } = useLibraryRouteState(apiPrefix)
 const toast = useToastStore()
 const ui = useUiStore()
@@ -1316,7 +1318,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       @click="selectFolder('')"
     >
       <House :size="15" :stroke-width="1.7" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
-      <span class="min-w-0 flex-1 truncate">{{ apiPrefix === 'loras' ? t('sidebar.loraRoot', {}, 'LoRA root') : t('sidebar.modelRoot', {}, 'Root') }}</span>
+      <span class="min-w-0 flex-1 truncate">{{ rootLabel }}</span>
       <span
         v-if="!folderQuery.isPending.value"
         class="flex-none font-mono lm-t-micro tabular-nums"

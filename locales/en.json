@@ -1758,6 +1758,8 @@
     "modelRoot": "Root",
     "foldersTitle": "Folders",
     "loraRoot": "LoRA root",
+    "checkpointRoot": "Checkpoint root",
+    "embeddingRoot": "Embedding root",
     "foldersFailed": "Folders unavailable",
     "noFolders": "No subfolders yet.",
     "libraryStatus": {

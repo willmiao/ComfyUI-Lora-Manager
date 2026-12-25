@@ -1758,6 +1758,8 @@
         "modelRoot": "Racine",
         "foldersTitle": "[TODO: Translate] Folders",
         "loraRoot": "[TODO: Translate] LoRA root",
+        "checkpointRoot": "[TODO: Translate] Checkpoint root",
+        "embeddingRoot": "[TODO: Translate] Embedding root",
         "foldersFailed": "[TODO: Translate] Folders unavailable",
         "noFolders": "[TODO: Translate] No subfolders yet.",
         "libraryStatus": {

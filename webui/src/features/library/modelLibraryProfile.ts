@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import type { SortValue } from '@/api/types'
 
 /**
@@ -143,4 +144,18 @@ export function apiPrefixForModelType(modelType: unknown): string {
   if (value === 'checkpoint' || value === 'checkpoints' || value === 'diffusion_model') return 'checkpoints'
   if (value === 'embedding' || value === 'embeddings') return 'embeddings'
   return ''
+}
+
+/** Sidebar root row and breadcrumb root label (`LoRA root` / `Checkpoint root` / ...). */
+export function rootLabelText(apiPrefix: string | null | undefined): string {
+  switch (apiPrefix || 'loras') {
+    case 'loras':
+      return t('sidebar.loraRoot', {}, 'LoRA root')
+    case 'checkpoints':
+      return t('sidebar.checkpointRoot', {}, 'Checkpoint root')
+    case 'embeddings':
+      return t('sidebar.embeddingRoot', {}, 'Embedding root')
+    default:
+      return t('sidebar.modelRoot', {}, 'Root')
+  }
 }

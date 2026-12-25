@@ -20,7 +20,7 @@ vi.mock('@/api/workflow', async (importOriginal) => {
 
 import { getCardSubtypeBadge } from '@/lib/model'
 import { createInitialLibraryQuery, readLibraryFilters } from '@/features/library/libraryQuery'
-import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
+import { getModelLibraryProfile, rootLabelText } from '@/features/library/modelLibraryProfile'
 import {
   buildEmbeddingCode,
   buildModelCopyPayload,
@@ -87,6 +87,13 @@ describe('model library profiles, badges and card actions', () => {
     expect(overviewCapabilityFlags('embeddings', 5)).toEqual({ usageTips: false, triggerMode: 'hidden', samplingPresets: false })
     expect(overviewCapabilityFlags('checkpoints', 0)).toEqual({ usageTips: false, triggerMode: 'hidden', samplingPresets: true })
     expect(overviewCapabilityFlags('loras', 0)).toEqual({ usageTips: true, triggerMode: 'full', samplingPresets: false })
+  })
+
+  it('uses per-library root labels in sidebar and breadcrumbs', () => {
+    expect(rootLabelText('loras')).toBe('LoRA root')
+    expect(rootLabelText('checkpoints')).toBe('Checkpoint root')
+    expect(rootLabelText('embeddings')).toBe('Embedding root')
+    expect(rootLabelText('other')).toBe('Root')
   })
 
   it('scopes stored sort/folder state per pageType without cross-page bleed', () => {

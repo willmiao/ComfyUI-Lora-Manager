@@ -125,7 +125,7 @@ import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { getSubtypeBadge } from '@/lib/model'
-import { getModelLibraryProfile, profileForRoutePath } from './modelLibraryProfile'
+import { getModelLibraryProfile, profileForRoutePath, rootLabelText } from './modelLibraryProfile'
 import { buildModelCopyPayload, executePreparedModelSend, prepareModelSend, type PreparedModelSend } from './modelCopySend'
 import { fetchRootList } from '@/api/settingsExtras'
 import type { DetailResourceKind } from '@/features/detail/overviewCapabilities'
@@ -176,6 +176,7 @@ const profile = getModelLibraryProfile(apiPrefix)
 const modelApi = createModelApi(apiPrefix)
 const storageKeys = pageStorageKeys(profile.pageType)
 const folderTreeKey = modelFolderTreeKey(apiPrefix)
+const rootLabel = rootLabelText(apiPrefix)
 const detailResourceKind = apiPrefix as DetailResourceKind
 const pageTitle = computed(() =>
   apiPrefix === 'loras' ? t('webui.library.title', {}, 'LoRA Library') : (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback),
@@ -3106,7 +3107,7 @@ function clearFilters(): void {
                   :class="filters.folder === '' ? 'text-[15.5px] font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
                   @click="selectFolder('')"
                 >
-                  {{ apiPrefix === 'loras' ? t('sidebar.loraRoot', {}, 'LoRA root') : t('sidebar.modelRoot', {}) }}
+                  {{ rootLabel }}
                 </button>
                 <DropdownMenuRoot v-if="crumbSiblings('').length > 0">
                   <DropdownMenuTrigger as-child>
