@@ -44,6 +44,7 @@ import TaskCenterPanel from '@/components/TaskCenterPanel.vue'
 import type { ThemeMode } from '@/runtime/theme'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
+import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -496,7 +497,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               align="end"
               :side-offset="8"
               :collision-padding="10"
-              class="z-[70] min-w-[176px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+              class="z-[70] w-[252px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
               @close-auto-focus="onThemeMenuCloseAutoFocus"
             >
               <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
@@ -514,6 +515,10 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   <Check v-if="ui.themeMode === option.value" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
+              <div class="mt-1.5 border-t border-line pt-1.5">
+                <div class="px-1 pb-1.5 lm-t-xs font-medium text-subtle">{{ t('header.theme.presets', {}) }}</div>
+                <ThemePresetPicker compact />
+              </div>
             </DropdownMenuContent>
           </DropdownMenuPortal>
         </DropdownMenuRoot>

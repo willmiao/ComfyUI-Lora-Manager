@@ -338,7 +338,7 @@
       "switchToLight": "Switch to light theme",
       "switchToDark": "Switch to dark theme",
       "switchToAuto": "Switch to auto theme",
-      "presets": "Theme Presets",
+      "presets": "Theme presets",
       "default": "Default",
       "nord": "Nord",
       "midnight": "Midnight",

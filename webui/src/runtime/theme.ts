@@ -74,9 +74,9 @@ export function applyTheme(mode: ThemeMode, preset = readThemePreset()): Resolve
   return resolved
 }
 
-export function setThemeMode(mode: ThemeMode): ResolvedTheme {
+export function setThemeMode(mode: ThemeMode, preset = readThemePreset()): ResolvedTheme {
   writeStorage('theme', mode)
-  return applyTheme(mode)
+  return applyTheme(mode, preset)
 }
 
 export function initTheme(): { mode: ThemeMode; resolved: ResolvedTheme } {

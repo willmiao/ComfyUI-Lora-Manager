@@ -90,6 +90,12 @@ export const useUiStore = defineStore('ui', () => {
     resolvedTheme.value = persistThemeMode(mode)
   }
 
+  function setThemePreset(preset: string): void {
+    themePreset.value = preset || 'default'
+    writeStorage('theme_preset', themePreset.value)
+    resolvedTheme.value = applyTheme(themeMode.value, themePreset.value)
+  }
+
   function setSettings(next: AppSettings): void {
     settings.value = next || {}
     settingsLoaded.value = true
@@ -122,6 +128,7 @@ export const useUiStore = defineStore('ui', () => {
     standalone,
     init,
     setThemeMode,
+    setThemePreset,
     setSettings,
     setSearchOption,
     syncSystemTheme,
