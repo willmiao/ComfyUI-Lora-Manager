@@ -2960,7 +2960,7 @@ function clearFilters(): void {
             >{{ excludedTotal }}</span>
             <span
               v-if="!excludedMode"
-              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap lm-t-meta tabular-nums"
+              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap lm-t-xs tabular-nums"
               :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
               data-testid="library-count"
             ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
@@ -3783,7 +3783,7 @@ function clearFilters(): void {
           </section>
 
           <!-- Bottom window status / manual load-more (fixed height so fetch state never changes scrollHeight) -->
-          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex h-20 flex-col items-center justify-center gap-2 lm-t-meta text-subtle">
+          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex h-20 flex-col items-center justify-center gap-2 lm-t-xs text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
@@ -4057,7 +4057,7 @@ function clearFilters(): void {
       >
         <div role="dialog" aria-modal="true" class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]" data-testid="check-updates-confirm-dialog">
           <h3 class="lm-t-h2 font-semibold">{{ t('webui.updates.confirmTitle', {}, 'Check updates for all models?') }}</h3>
-          <p class="mt-2 lm-t-base leading-relaxed text-muted">{{ t('webui.updates.confirmBody', {}, 'Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.') }}</p>
+          <p class="mt-2 lm-t-base leading-relaxed text-muted">{{ t('webui.updates.confirmBody', {}) }}</p>
           <div class="mt-4 flex justify-end gap-2">
             <button type="button" class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover" data-testid="check-updates-confirm-cancel" @click="checkUpdatesConfirmOpen = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
             <button type="button" class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:bg-accent-strong" data-testid="check-updates-confirm-accept" @click="onCheckUpdatesFirstRunConfirm">{{ t('loras.controls.updates.check', {}, 'Check updates') }}</button>

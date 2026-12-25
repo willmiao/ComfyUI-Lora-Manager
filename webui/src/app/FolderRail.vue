@@ -1687,7 +1687,7 @@ const {
               :title="t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)')"
             >
               <span class="text-subtle">{{ t('sidebar.libraryDetails.onDisk', {}, 'On disk') }}</span>
-              <span class="tabular-nums lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.lora_size ?? overview.total_size) : '—' }}</span>
+              <span class="tabular-nums lm-t-xs text-ink-soft">{{ overview ? formatFileSize(overview.lora_size ?? overview.total_size) : '—' }}</span>
             </div>
 
             <div class="mt-3 flex flex-col gap-0.5 border-t border-line pt-2">

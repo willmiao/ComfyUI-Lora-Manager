@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-4">
-          <label for="move-root-select-el" class="mb-1.5 block lm-t-meta font-medium text-muted">
+          <label for="move-root-select-el" class="mb-1.5 block lm-t-xs font-medium text-muted">
             {{ t('webui.library.moveRootLabel', {}, 'Root folder') }}
           </label>
           <select
@@ -420,12 +420,12 @@ onBeforeUnmount(() => {
 
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="lm-t-meta font-medium text-muted">
+            <span class="lm-t-xs font-medium text-muted">
               {{ t('webui.library.moveFolderLabel', {}, 'Destination subfolder') }}
             </span>
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 lm-t-xs text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
               :disabled="useDefaultPath || busy || !selectedRoot"
               data-testid="move-new-folder-toggle"
               @click="toggleNewFolder"
@@ -463,7 +463,7 @@ onBeforeUnmount(() => {
           <p
             v-if="newFolderError"
             role="alert"
-            class="mt-1.5 lm-t-meta text-danger"
+            class="mt-1.5 lm-t-xs text-danger"
             data-testid="move-new-folder-error"
           >
             {{ newFolderError }}

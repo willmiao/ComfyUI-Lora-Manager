@@ -293,6 +293,7 @@ async def test_delete_folder_refuses_when_models_live_below(tmp_path: Path):
     assert target.exists()
     assert model_file.exists()
     assert scanner.removed_folders == []
+    assert "model file(s)" not in result["error"]
 
 
 @pytest.mark.asyncio
@@ -313,6 +314,7 @@ async def test_delete_folder_manifest_marks_models_excluded_from_the_library(tmp
     assert result["manifest"]["model_count"] == 1
     assert result["manifest"]["excluded_model_count"] == 1
     assert "excluded" in result["error"]
+    assert "model file(s)" not in result["error"]
     assert model_file.exists()
 
 
@@ -331,6 +333,7 @@ async def test_delete_folder_error_splits_excluded_from_visible_models(tmp_path:
     assert result["manifest"]["model_count"] == 2
     assert result["manifest"]["excluded_model_count"] == 1
     assert "1 of them excluded" in result["error"]
+    assert "model file(s)" not in result["error"]
 
 
 @pytest.mark.asyncio
@@ -345,6 +348,7 @@ async def test_delete_folder_does_not_claim_excluded_for_visible_models(tmp_path
 
     assert result["manifest"]["excluded_model_count"] == 0
     assert "excluded" not in result["error"]
+    assert "model file(s)" not in result["error"]
 
 
 @pytest.mark.asyncio

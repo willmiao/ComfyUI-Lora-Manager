@@ -323,7 +323,7 @@ watch(
       </div>
     </template>
 
-    <p v-if="!flatNodeRows.length && !newRowOpen" class="px-2 py-2 lm-t-meta text-muted">
+    <p v-if="!flatNodeRows.length && !newRowOpen" class="px-2 py-2 lm-t-xs text-muted">
       {{ emptyLabel || t('webui.library.moveNoSubfolders', {}, 'No subfolders yet') }}
     </p>
   </div>

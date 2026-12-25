@@ -249,7 +249,7 @@ async def test_delete_folder_not_empty_maps_to_409():
         {
             "success": False,
             "code": "not_empty",
-            "error": "Folder still contains 2 model file(s); delete or move them first",
+            "error": "Folder still contains model files: 2; delete or move them first",
             "manifest": {"model_count": 2},
         }
     )

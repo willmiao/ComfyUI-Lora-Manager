@@ -89,7 +89,7 @@ describe('i18n guardrails (P1 rule 8)', () => {
   it('inline t() fallback count never grows (ratchet budget only decreases)', () => {
     // Fallback text is shadowed by locales/en.json at runtime. Do not add new inline fallbacks;
     // add or reuse keys in locales/en.json and pass params as the 2nd argument instead.
-    const budget = 664
+    const budget = 663
     const current = ALL_T_CALLS.filter(({ call }) => call.args.length >= 3).length
     expect(current).toBeLessThanOrEqual(budget)
   })

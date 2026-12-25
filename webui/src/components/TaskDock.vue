@@ -62,7 +62,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
       <button
         v-if="store.collapsed"
         type="button"
-        class="pointer-events-auto ml-auto flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 lm-t-meta font-medium text-ink-soft shadow-[var(--lm-shadow)] transition-colors hover:bg-hover hover:text-ink"
+        class="pointer-events-auto ml-auto flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 lm-t-xs font-medium text-ink-soft shadow-[var(--lm-shadow)] transition-colors hover:bg-hover hover:text-ink"
         data-testid="task-dock-collapsed"
         @click="store.setCollapsed(false)"
       >
@@ -95,7 +95,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
           <div class="ml-auto flex items-center gap-1">
             <button
               type="button"
-              class="rounded-md px-1.5 py-0.5 lm-t-meta text-muted transition-colors hover:bg-hover hover:text-ink"
+              class="rounded-md px-1.5 py-0.5 lm-t-xs text-muted transition-colors hover:bg-hover hover:text-ink"
               data-testid="task-dock-clear"
               @click="store.clearCompleted()"
             >
@@ -193,7 +193,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
               {{ task.status === 'completed' ? t('settings.metadataArchive.completed') : task.status === 'error' ? t('modals.downloadBatchSummary.statFailed') : task.status === 'rate_limited' ? t('webui.tasks.rateLimited') : t('webui.tasks.statusCancelled') }}
             </div>
 
-            <p v-if="task.currentLabel" class="mt-1 truncate lm-t-meta text-muted" :title="task.currentLabel">
+            <p v-if="task.currentLabel" class="mt-1 truncate lm-t-xs text-muted" :title="task.currentLabel">
               {{ task.currentLabel }}
             </p>
             <p v-if="task.detail && task.detail !== task.errorText" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
@@ -201,7 +201,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
               {{ t('webui.tasks.okShort', {}) }} {{ task.counters?.ok ?? 0 }} · {{ t('webui.tasks.failShort', {}) }} {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · {{ t('webui.tasks.skipShort', {}) }} {{ task.counters.skip }}</template>
             </p>
             <p v-if="task.bytesLabel" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.bytesLabel }}</p>
-            <p v-if="task.errorText" class="mt-1 break-words lm-t-meta text-danger">{{ task.errorText }}</p>
+            <p v-if="task.errorText" class="mt-1 break-words lm-t-xs text-danger">{{ task.errorText }}</p>
           </div>
         </div>
       </div>

@@ -947,20 +947,20 @@ class ModelMoveService:
                 # because everything in it is excluded.
                 if excluded_count == model_count:
                     error = (
-                        f"Folder still contains {model_count} model file(s), "
+                        f"Folder still contains model files: {model_count}, "
                         "all excluded from the library; un-exclude or delete "
                         "them first"
                     )
                 elif excluded_count:
                     error = (
-                        f"Folder still contains {model_count} model file(s), "
-                        f"{excluded_count} of them excluded from the library; "
+                        f"Folder still contains model files: {model_count} "
+                        f"({excluded_count} of them excluded); "
                         "delete or move them first"
                     )
                 else:
                     error = (
-                        f"Folder still contains {model_count} model "
-                        "file(s); delete or move them first"
+                        f"Folder still contains model files: {model_count}; "
+                        "delete or move them first"
                     )
                 return {
                     "success": False,

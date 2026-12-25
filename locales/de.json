@@ -4194,7 +4194,7 @@
             "onlyShow": "[TODO: Translate] Only show updates",
             "checkAllShort": "[TODO: Translate] Check for updates…",
             "confirmTitle": "[TODO: Translate] Check updates for all models?",
-            "confirmBody": "[TODO: Translate] Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
+            "confirmBody": "[TODO: Translate] First check queries all tracked models on CivitAI (may make many API requests).",
             "checkDone": "[TODO: Translate] Updates available: {count}"
         },
         "autoOrganize": {

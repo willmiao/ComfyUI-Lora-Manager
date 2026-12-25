@@ -4339,7 +4339,7 @@ onBeforeUnmount(() => {
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                        class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
                         :disabled="detailsRetrying"
                         data-testid="detail-retry"
                         @click="retryDetails"
@@ -4365,7 +4365,7 @@ onBeforeUnmount(() => {
               <!-- Inline warning: keep the initial model data while details refresh failed -->
               <div
                 v-if="showWarning"
-                class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber/40 bg-amber/10 px-3 py-2 lm-t-meta text-ink-soft"
+                class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber/40 bg-amber/10 px-3 py-2 lm-t-xs text-ink-soft"
                 role="status"
                 data-testid="detail-warning"
               >
@@ -5305,7 +5305,7 @@ onBeforeUnmount(() => {
                       :href="detail.civitaiUrl"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 lm-t-meta font-medium text-accent transition-colors hover:bg-accent-soft lg:h-8"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft lg:h-8"
                       data-testid="detail-empty-civitai"
                     >
                       {{ t('webui.detail.openOnCivitai', {}) }}
@@ -5443,7 +5443,7 @@ onBeforeUnmount(() => {
                     <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
                       <button
                         type="button"
-                        class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 lm-t-meta font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                        class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                         data-testid="detail-filter-clear"
                         @click="setExampleFilter('all')"
                       >
@@ -5452,7 +5452,7 @@ onBeforeUnmount(() => {
                       <button
                         v-if="exampleFilter === 'custom'"
                         type="button"
-                        class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-meta font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
+                        class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
                         data-testid="detail-filter-import"
                         @click="openImportDialog"
                       >

@@ -675,7 +675,7 @@ onBeforeUnmount(() => {
               <Upload :size="16" :stroke-width="1.8" />
             </span>
             <div class="mt-1.5 lm-t-xs font-semibold text-ink">{{ dropTitleLabel }}</div>
-            <div class="mt-0.5 lm-t-meta text-subtle">{{ dropOrLabel }}</div>
+            <div class="mt-0.5 lm-t-xs text-subtle">{{ dropOrLabel }}</div>
             <button
               ref="browseButton"
               type="button"

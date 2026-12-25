@@ -4194,7 +4194,7 @@
       "onlyShow": "Only show updates",
       "checkAllShort": "Check for updates…",
       "confirmTitle": "Check updates for all models?",
-      "confirmBody": "Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
+      "confirmBody": "First check queries all tracked models on CivitAI (may make many API requests).",
       "checkDone": "Updates available: {count}"
     },
     "autoOrganize": {
