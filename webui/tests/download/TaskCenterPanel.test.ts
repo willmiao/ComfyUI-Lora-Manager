@@ -225,6 +225,7 @@ describe('TaskCenterPanel', () => {
     expect(barTrack.exists()).toBe(true)
 
     const clearBtn = () => wrapper.find<HTMLButtonElement>('[data-testid="task-center-clear-completed"]')
+    expect(clearBtn().text()).toBe('Clear finished')
     expect(clearBtn().element.disabled).toBe(false)
     await clearBtn().trigger('click')
     await nextTick()

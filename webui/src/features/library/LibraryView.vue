@@ -1002,7 +1002,7 @@ async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise
   }
   if (!String(ui.settings.example_images_path || '').trim()) {
     ui.settingsDialogOpen = true
-    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    toast.warning(t('webui.detail.noExamplePathHint', {}))
     return
   }
   try {
@@ -1017,7 +1017,7 @@ async function onFooterDownloadExamples(): Promise<void> {
   const model = footerChoice.model
   if (!model || footerChoice.busy) return
   if (!String(ui.settings.example_images_path || '').trim()) {
-    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    toast.warning(t('webui.detail.noExamplePathHint', {}))
     return
   }
   if (!model.sha256) {
@@ -1389,37 +1389,25 @@ const cleanupFoldersBusy = ref(false)
 async function onFetchAllMetadata(): Promise<void> {
   if (fetchAllBusy.value) return
   fetchAllBusy.value = true
-  toast.info(t('webui.fetchAll.started', {}, 'Fetching all CivitAI metadata — progress appears in Tasks'))
+  toast.info(t('webui.fetchAll.started', {}))
   try {
     const res = await fetchAllCivitaiMetadata()
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
     const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
     const reportKey = fetchReportStore.saveReport(summary)
     bindFetchReportTaskAction(taskStore, fetchReportStore, reportKey)
-    const reportToastOptions = {
-      actionLabel: t('webui.fetchAll.viewReport', {}, 'View report'),
-      onAction: () => {
-        fetchReportStore.openReport(reportKey)
-      },
-      duration: 12_000,
-    }
     if (summary.failedCount > 0 || summary.cancelled || summary.rateLimited) {
+      // Surface partial failures via the auto-opened report modal + Dock action, without a competing toast.
       fetchReportStore.openReport(reportKey)
-      if (summary.cancelled) toast.info(t('webui.fetchAll.cancelledInfo', {}, 'Metadata fetch cancelled — partial results in report'), reportToastOptions)
-      else if (summary.rateLimited) toast.warning(t('webui.fetchAll.rateLimitedInfo', {}, 'CivitAI rate limit reached — partial results in report'), reportToastOptions)
-      else toast.warning(t('webui.fetchAll.failuresInReport', { count: summary.failedCount }, `${summary.failedCount} item(s) failed — details in report`), reportToastOptions)
     } else {
-      toast.success(
-        res.message || t('webui.fetchAll.allUpdated', { count: summary.succeeded }, `${summary.succeeded} item(s) updated`),
-        { ...reportToastOptions, duration: 7000 },
-      )
+      toast.success(t('webui.fetchAll.allUpdatedShort', {}))
     }
   } catch (error) {
     const msg = (error as Error)?.message || ''
     if (/already running/i.test(msg)) {
       toast.info(t('webui.fetchAll.alreadyRunning', {}, 'Bulk metadata fetch is already running'))
     } else if (/abort|timeout|timed out/i.test(msg)) {
-      toast.info(t('webui.fetchAll.continuesInTasks', {}, 'Metadata fetch continues on the server — track progress in Tasks'))
+      toast.info(t('webui.fetchAll.continuesInTasks', {}))
     } else {
       toast.error(msg || t('webui.fetchAll.failed', {}, 'Could not fetch metadata from CivitAI'))
     }
@@ -1456,7 +1444,7 @@ async function onCleanupExampleFolders(): Promise<void> {
 
 async function onGlobalExampleSync(force: boolean): Promise<void> {
   if (!String(ui.settings.example_images_path || '').trim()) {
-    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    toast.warning(t('webui.detail.noExamplePathHint', {}))
     return
   }
   try {
@@ -1636,8 +1624,8 @@ const countNumberLabel = computed(() => {
 })
 const countUnitLabel = computed(() =>
   hasNarrowingFilter.value
-    ? t('webui.library.results', {}, 'RESULTS')
-    : t('webui.library.models', {}, 'MODELS'),
+    ? t('webui.library.results', {})
+    : t('webui.library.models', {}),
 )
 
 const narrowKey = computed(() =>
@@ -2424,7 +2412,7 @@ async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
 
 async function onBulkDownloadExamples(force = false): Promise<void> {
   if (!String(ui.settings.example_images_path || '').trim()) {
-    toast.warning(t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings first.'))
+    toast.warning(t('webui.detail.noExamplePathHint', {}))
     return
   }
   const hashes = selectedModelsWithFallback()
@@ -2975,7 +2963,7 @@ function clearFilters(): void {
             >{{ excludedTotal }}</span>
             <span
               v-if="!excludedMode"
-              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap font-mono lm-t-meta uppercase tabular-nums tracking-[0.08em]"
+              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap lm-t-meta tabular-nums"
               :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
               data-testid="library-count"
             ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
@@ -3818,12 +3806,12 @@ function clearFilters(): void {
               >
                 {{ t('webui.library.loadMore', {}, 'Load more') }}
               </button>
-              <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
+              <span class="lm-t-xs tabular-nums text-subtle">
                 {{ formatCountLocalized(loadedCount) }} / {{ formatCountLocalized(total) }}
               </span>
             </template>
             <template v-else>
-              <span class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">
+              <span class="lm-t-xs text-subtle">
                 {{ t('webui.library.allLoaded', { count: formatCountLocalized(total) }, `All ${formatCountLocalized(total)} models loaded`) }}
               </span>
             </template>

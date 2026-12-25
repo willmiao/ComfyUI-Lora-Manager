@@ -20,6 +20,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   TriangleAlert,
+  X,
 } from '@lucide/vue'
 import {
   DropdownMenuCheckboxItem,
@@ -1263,8 +1264,8 @@ const {
     @drop="onRailDrop"
   >
     <div class="flex flex-none items-center justify-between px-1.5 pb-3">
-      <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
-        {{ t('sidebar.foldersTitle', {}, 'FOLDERS') }}
+      <span class="lm-t-xs font-medium text-subtle">
+        {{ t('sidebar.foldersTitle', {}) }}
       </span>
       <div class="flex items-center gap-1">
         <button
@@ -1605,7 +1606,7 @@ const {
             :aria-label="t('sidebar.libraryDetails.open', {}, 'Open library details')"
             data-testid="folder-status-details-trigger"
           >
-            <span class="min-w-0 flex-1 truncate font-mono lm-t-micro tracking-[0.02em]">
+            <span class="min-w-0 flex-1 truncate lm-t-xs tabular-nums">
               <template v-if="overview">
                 {{ formatCountLocalized(overview.lora_count) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }} · {{ formatFileSize(overview.lora_size ?? overview.total_size) }}
               </template>
@@ -1622,33 +1623,36 @@ const {
             align="start"
             :side-offset="8"
             :collision-padding="10"
+            data-testid="folder-status-popover"
             class="z-[70] w-[320px] rounded-xl border border-line-strong bg-surface p-4 shadow-[var(--lm-menu-shadow)]"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
-                {{ t('sidebar.libraryDetails.title', {}, 'LIBRARY') }}
+              <span class="lm-t-sm font-semibold text-ink">
+                {{ t('sidebar.libraryDetails.title', {}) }}
               </span>
-              <span class="flex items-center gap-1.5 font-mono lm-t-micro text-subtle">
-                <span
-                  class="size-[5px] rounded-full"
-                  :class="statusState === 'ready' ? 'bg-success' : statusState === 'error' ? 'bg-danger' : 'bg-amber'"
-                />
-                {{ statusLabel }}
-              </span>
+              <button
+                type="button"
+                class="grid size-6 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                :aria-label="t('common.actions.close', {}, 'Close')"
+                data-testid="folder-status-details-close"
+                @click="detailsPopoverOpen = false"
+              >
+                <X :size="14" :stroke-width="1.8" aria-hidden="true" />
+              </button>
             </div>
 
             <div v-if="overview" class="mt-3 grid grid-cols-3 gap-2">
-              <div class="rounded-lg border border-line bg-ground px-2.5 py-2">
-                <div class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.loras', {}, 'LoRAs') }}</div>
-                <div class="mt-1 lm-t-stat font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.lora_count) }}</div>
+              <div class="flex flex-col gap-0.5">
+                <span class="lm-t-stat font-semibold tabular-nums text-ink">{{ formatCountLocalized(overview.lora_count) }}</span>
+                <span class="font-sans lm-t-xs text-muted">{{ t('sidebar.libraryDetails.loras', {}, 'LoRAs') }}</span>
               </div>
-              <div class="rounded-lg border border-line bg-ground px-2.5 py-2">
-                <div class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.checkpoints', {}, 'Checkpoints') }}</div>
-                <div class="mt-1 lm-t-stat font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.checkpoint_count) }}</div>
+              <div class="flex flex-col gap-0.5">
+                <span class="lm-t-stat font-semibold tabular-nums text-ink">{{ formatCountLocalized(overview.checkpoint_count) }}</span>
+                <span class="font-sans lm-t-xs text-muted">{{ t('sidebar.libraryDetails.checkpoints', {}, 'Checkpoints') }}</span>
               </div>
-              <div class="rounded-lg border border-line bg-ground px-2.5 py-2">
-                <div class="font-mono lm-t-micro uppercase tracking-[0.08em] text-subtle">{{ t('sidebar.libraryDetails.embeddings', {}, 'Embeddings') }}</div>
-                <div class="mt-1 lm-t-stat font-semibold tracking-[-0.02em] text-ink">{{ formatCountLocalized(overview.embedding_count) }}</div>
+              <div class="flex flex-col gap-0.5">
+                <span class="lm-t-stat font-semibold tabular-nums text-ink">{{ formatCountLocalized(overview.embedding_count) }}</span>
+                <span class="font-sans lm-t-xs text-muted">{{ t('sidebar.libraryDetails.embeddings', {}, 'Embeddings') }}</span>
               </div>
             </div>
             <div v-else-if="overviewQuery.isError.value" class="mt-3 flex items-center gap-2 rounded-lg border border-line bg-ground px-2.5 py-2 lm-t-xs text-danger">
@@ -1656,44 +1660,45 @@ const {
               {{ t('sidebar.libraryDetails.overviewFailed', {}, 'Library totals are unavailable right now.') }}
             </div>
 
-            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 lm-t-xs">
+            <div
+              class="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 lm-t-xs"
+              :title="t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)')"
+            >
               <span class="text-subtle">{{ t('sidebar.libraryDetails.onDisk', {}, 'On disk') }}</span>
-              <span class="font-mono lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.lora_size ?? overview.total_size) : '—' }}</span>
+              <span class="tabular-nums lm-t-meta text-ink-soft">{{ overview ? formatFileSize(overview.lora_size ?? overview.total_size) : '—' }}</span>
             </div>
-            <p class="mt-1 truncate lm-t-meta text-subtle">
-              {{ t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)') }}
-            </p>
 
-            <div class="mt-3 space-y-1.5 border-t border-line pt-2.5">
-              <div class="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  class="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
-                  :disabled="rescanMutation.isPending.value"
-                  @click="rescanMutation.mutate()"
-                >
-                  <LoaderCircle v-if="rescanMutation.isPending.value" :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
-                  <RefreshCw v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
+            <div class="mt-3 flex flex-col gap-0.5 border-t border-line pt-2">
+              <button
+                type="button"
+                data-testid="folder-status-rescan"
+                class="flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left lm-t-sm font-normal text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+                :disabled="rescanMutation.isPending.value"
+                @click="rescanMutation.mutate()"
+              >
+                <LoaderCircle v-if="rescanMutation.isPending.value" :size="14" :stroke-width="1.8" class="flex-none animate-spin" aria-hidden="true" />
+                <RefreshCw v-else :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
+                <span class="truncate">
                   {{ rescanMutation.isPending.value ? t('sidebar.libraryDetails.rescanning', {}, 'Rescanning…') : t('sidebar.libraryDetails.rescan', {}, 'Rescan') }}
-                </button>
-                <button
-                  type="button"
-                  data-testid="folder-status-find-duplicates"
-                  class="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-transparent lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                  @click="openDuplicatesFromStatus"
-                >
-                  <Files :size="12" :stroke-width="1.8" aria-hidden="true" />
-                  {{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}
-                </button>
-              </div>
+                </span>
+              </button>
+              <button
+                type="button"
+                data-testid="folder-status-find-duplicates"
+                class="flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left lm-t-sm font-normal text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                @click="openDuplicatesFromStatus"
+              >
+                <Files :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
+                <span class="truncate">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
+              </button>
               <button
                 type="button"
                 data-testid="folder-status-manage-excluded"
-                class="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-transparent lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left lm-t-sm font-normal text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 @click="openExcludedFromStatus"
               >
-                <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
-                {{ t('globalContextMenu.manageExcludedModels.label', {}, 'Manage Excluded Models') }}
+                <EyeOff :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
+                <span class="truncate">{{ t('globalContextMenu.manageExcludedModels.label', {}, 'Manage Excluded Models') }}</span>
               </button>
             </div>
           </PopoverContent>

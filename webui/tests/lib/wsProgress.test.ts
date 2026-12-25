@@ -84,6 +84,7 @@ describe('classifyFetchProgress', () => {
     })
     expect(running.kind).toBe('scan')
     expect(running.taskId).toBe('ws-scan')
+    expect(running.patch.title).toBe('Library scan')
     expect(running.patch.status).toBe('running')
     expect(running.patch.progress).toBe(42)
     expect(running.patch.canCancel).toBe(true)
@@ -143,7 +144,9 @@ describe('classifyFetchProgress', () => {
     expect(started.patch.progress).toBe(13)
     expect(started.patch.counters).toEqual({ ok: 20, fail: 3, skip: 5 })
     expect(started.patch.currentLabel).toBe('Cool LoRA')
-    expect(started.patch.detail).toContain('30')
+    expect(started.patch.title).toBe('Metadata fetch')
+    // `handled` repeat is dropped so the card never prints redundant `N handled` detail.
+    expect(started.patch.detail).toBeUndefined()
     expect(started.patch.canCancel).toBe(true)
 
     expect(classifyFetchProgress({ status: 'processing', total: 10 }).patch.status).toBe('running')
@@ -181,6 +184,7 @@ describe('classifyFetchProgress', () => {
     })
     expect(running.kind).toBe('examples')
     expect(running.taskId).toBe('ws-examples')
+    expect(running.patch.title).toBe('Example images sync')
     expect(running.patch.status).toBe('running')
     expect(running.patch.progress).toBe(63)
     expect(running.patch.currentLabel).toBe('Model A')

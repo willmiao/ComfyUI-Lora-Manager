@@ -142,7 +142,7 @@ describe('RichVersionsPanel F02/F03', () => {
   it('renders the no-model info box and skips API when modelId is null', async () => {
     const wrapper = await mountPanel({ modelId: null })
     expect(q('rich-versions-no-model').textContent).toContain(
-      'This model has no CivitAI model ID for version tracking.',
+      'This model is missing a CivitAI model id.',
     )
     expect(q('rich-versions-no-model').classList.contains('text-xs')).toBe(true)
     expect(api.fetchLoraUpdateVersionsRecord).not.toHaveBeenCalled()
@@ -279,7 +279,7 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(wrapper.findAll('[data-testid="version-buzz-price"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="rich-badge-paid"]').text()).toBe('Paid')
     const freeBadge = wrapper.get('[data-testid="rich-badge-free"]')
-    expect(freeBadge.text()).toBe('Free now')
+    expect(freeBadge.text()).toBe('Free Now')
     expect(freeBadge.classes()).toContain('text-success')
     expect(freeBadge.classes()).not.toContain('bg-surface-2')
   })
@@ -295,7 +295,7 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(wrapper.find('p.font-mono').text()).not.toContain('In library')
   })
 
-  it('On-site-only row renders disabled Download + Ignore/Unignore, no lone View text link, and icon link on every row', async () => {
+  it('On-site-only row renders disabled Download + ⋯ Ignore/Unignore menu, no lone View text link, and icon link on every row', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [makeVersion({ versionId: 201, isInLibrary: false, fileCount: 1, usageControl: 'DownloadOnSiteOnly' })],
     }))
@@ -305,8 +305,9 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(disabledDl.attributes('title')).toBeTruthy()
     expect(disabledDl.text()).toBe('Download')
     expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="version-ignore"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="rich-badge-onsite"]').text()).toBe('On-site only')
+    expect(wrapper.find('[data-testid="version-ignore"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="version-more"]').attributes('aria-haspopup')).toBe('menu')
+    expect(wrapper.get('[data-testid="rich-badge-onsite"]').text()).toBe('On-Site Only')
 
     expect(wrapper.find('[data-testid="version-open-civitai"]').exists()).toBe(false)
     const link = wrapper.get('a[data-testid="version-civitai-link"]')
@@ -318,13 +319,21 @@ describe('RichVersionsPanel F02/F03', () => {
       versions: [makeVersion({ versionId: 201, isInLibrary: false, fileCount: 1, usageControl: 'DownloadOnSiteOnly', shouldIgnore: true })],
     })
     api.setVersionUpdateIgnored.mockResolvedValue(updated)
+    await wrapper.get('[data-testid="version-more"]').trigger('click')
+    expect(wrapper.get('[data-testid="version-ignore"]').text()).toBe('Ignore')
     await wrapper.get('[data-testid="version-ignore"]').trigger('click')
     await settle()
     expect(api.setVersionUpdateIgnored).toHaveBeenCalledWith(42, 201, true)
+    // Menu closes after action; ignored row dims and offers Unignore via ⋯ without a persistent Ignore button.
+    expect(wrapper.find('[data-testid="version-ignore"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="rich-badge-ignored"]').text()).toBe('Ignored')
+    expect(wrapper.get('[data-testid="rich-version-row"]').classes()).toContain('rich-version-row--ignored')
+    expect(wrapper.get('[data-testid="rich-badge-ignored"]').classes()).not.toContain('bg-surface-2')
+    await wrapper.get('[data-testid="version-more"]').trigger('click')
     expect(wrapper.get('[data-testid="version-ignore"]').text()).toBe('Unignore')
   })
 
-  it('in-library single-file hides files/Download, multi-file shows N files wizard, plus Delete + Ignore', async () => {
+  it('in-library single-file hides files/Download, multi-file shows N files wizard, plus Delete + ⋯ Ignore menu', async () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
       versions: [
         makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
@@ -340,9 +349,10 @@ describe('RichVersionsPanel F02/F03', () => {
     await filesButtons[0]!.trigger('click')
     expect(wrapper.emitted('open-version-wizard')).toEqual([[expect.objectContaining({ versionId: 102 }), 'files']])
 
+    await wrapper.get('[data-testid="version-more"][data-version-id="101"]').trigger('click')
     const ignore = wrapper.get('[data-testid="version-ignore"][data-version-id="101"]')
-    expect(ignore.classes()).toContain('border-line')
-    expect(ignore.text()).toBe('Ignore version')
+    expect(ignore.attributes('role')).toBe('menuitem')
+    expect(ignore.text()).toBe('Ignore')
 
     const updated = makeRecord()
     updated.versions[0] = { ...updated.versions[0]!, shouldIgnore: true }
@@ -350,7 +360,23 @@ describe('RichVersionsPanel F02/F03', () => {
     await ignore.trigger('click')
     await settle()
     expect(api.setVersionUpdateIgnored).toHaveBeenCalledWith(42, 101, true)
+    await wrapper.get('[data-testid="version-more"][data-version-id="101"]').trigger('click')
     expect(wrapper.get('[data-testid="version-ignore"][data-version-id="101"]').text()).toBe('Unignore')
+  })
+
+  it('closes version ⋯ menu on Escape and outside pointerdown', async () => {
+    const wrapper = await mountPanel()
+    await wrapper.get('[data-testid="version-more"][data-version-id="101"]').trigger('click')
+    expect(wrapper.find('[data-testid="version-more-menu"]').exists()).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await settle()
+    expect(wrapper.find('[data-testid="version-more-menu"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="version-more"][data-version-id="101"]').trigger('click')
+    expect(wrapper.find('[data-testid="version-more-menu"]').exists()).toBe(true)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await settle()
+    expect(wrapper.find('[data-testid="version-more-menu"]').exists()).toBe(false)
   })
 
   it('multi-select replaces toolbar, hides row Delete/Ignore, disables non-remote rows and toggles Select all', async () => {
@@ -375,6 +401,7 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(wrapper.find('[data-testid="version-download"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="version-delete-local"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="version-ignore"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="version-more"]').exists()).toBe(false)
 
     const boxes = wrapper.findAll<HTMLInputElement>('[data-testid="version-select-checkbox"]')
     expect(boxes).toHaveLength(4)
@@ -521,7 +548,11 @@ describe('RichVersionsPanel F02/F03', () => {
     await settle()
     expect(api.fetchLoraUpdateVersionsRecord).toHaveBeenLastCalledWith(42, true)
 
-    await wrapper.get('[data-testid="versions-view-local"]').trigger('click')
+    const viewLocal = wrapper.get('[data-testid="versions-view-local"]')
+    expect(viewLocal.classes()).toContain('text-muted')
+    expect(viewLocal.classes()).not.toContain('border-accent-border')
+    expect(viewLocal.classes()).not.toContain('bg-accent-soft')
+    await viewLocal.trigger('click')
     expect(wrapper.emitted('view-local-versions')).toEqual([[{ filterMode: 'same-base', baseModel: 'FLUX.1 D' }]])
   })
 
@@ -683,7 +714,11 @@ describe('RichVersionsPanel F02/F03', () => {
     }))
     const wrapper = await mountPanel({ currentVersionId: 999 }, { versionGrouping: 'any' })
     expect(wrapper.get('[data-version-id="120"] [data-testid="rich-badge-downloaded"]').text()).toBe('Downloaded')
-    expect(wrapper.get('[data-version-id="120"] [data-testid="rich-badge-newer"]').text()).toBe('Newer Version')
+    const newerBadge = wrapper.get('[data-version-id="120"] [data-testid="rich-badge-newer"]')
+    expect(newerBadge.text()).toBe('Newer Version')
+    expect(newerBadge.classes()).toContain('text-amber')
+    expect(newerBadge.classes()).not.toContain('bg-surface-2')
+    expect(newerBadge.classes()).not.toContain('border')
     // Ignored remote does not get Newer Version
     expect(wrapper.find('[data-version-id="110"] [data-testid="rich-badge-newer"]').exists()).toBe(false)
     // SDXL base has no local version -> not Newer Version

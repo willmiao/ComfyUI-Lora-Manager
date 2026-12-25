@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { CheckCircle2, Info, TriangleAlert, X, XCircle } from '@lucide/vue'
 import { useToastStore, type ToastItem } from '@/stores/toasts'
+import { t } from '@/i18n'
 
 const toasts = useToastStore()
 
@@ -19,8 +20,8 @@ const toneFor = {
   info: 'text-accent border-accent-border',
 } as const
 
-// Ticks the progress bar and (Ns) label locally; dismissal itself is owned by
-// the store timer (and paused/resumed by hover or keyboard focus on a toast).
+// Ticks the progress bar locally; dismissal itself is owned by the store timer
+// (and paused/resumed by hover or keyboard focus on a toast).
 const now = ref(Date.now())
 let tickTimer: ReturnType<typeof setInterval> | null = null
 
@@ -32,10 +33,6 @@ function remainingMs(toast: ToastItem): number {
 function progressPercent(toast: ToastItem): number {
   if (toast.duration <= 0) return 0
   return Math.max(0, Math.min(100, (remainingMs(toast) / toast.duration) * 100))
-}
-
-function countdownSeconds(toast: ToastItem): number {
-  return Math.max(0, Math.ceil(remainingMs(toast) / 1000))
 }
 
 onMounted(() => {
@@ -55,7 +52,7 @@ onBeforeUnmount(() => {
     <div
       class="pointer-events-none fixed bottom-5 left-1/2 z-[136] flex w-[min(420px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2"
       role="region"
-      aria-label="Notifications"
+      :aria-label="t('header.actions.notifications')"
       aria-live="polite"
     >
       <TransitionGroup name="toast">
@@ -80,17 +77,17 @@ onBeforeUnmount(() => {
               :data-testid="`toast-action-${toast.id}`"
               @click="toasts.dismiss(toast.id); void toast.onAction?.()"
             >{{ toast.actionLabel }}</button>
+            <!-- Non-ticking screen-reader hint avoids spamming the polite live region every second. -->
             <span
-              v-if="toast.actionLabel && toast.onAction && toast.duration > 0"
-              class="font-mono lm-t-meta tabular-nums text-subtle"
-              aria-hidden="true"
-              :data-testid="`toast-countdown-${toast.id}`"
-            >({{ countdownSeconds(toast) }}s)</span>
+              v-if="toast.duration > 0"
+              class="sr-only"
+              :data-testid="`toast-duration-hint-${toast.id}`"
+            >{{ t('webui.toasts.autoDismissHint', {}) }}</span>
           </span>
           <button
             type="button"
             class="-mr-1 -mt-1 grid size-6 flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-            aria-label="Dismiss notification"
+            :aria-label="t('webui.toasts.dismissNotification', {})"
             @click="toasts.dismiss(toast.id)"
           >
             <X :size="13" :stroke-width="1.9" aria-hidden="true" />

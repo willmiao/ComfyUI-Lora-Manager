@@ -22,30 +22,21 @@ const closeBtnRef = ref<HTMLButtonElement | null>(null)
 const toast = useToastStore()
 
 const titleText = computed(() => {
-  if (props.summary?.rateLimited) return t('webui.fetchAll.rateLimitedTitle', {}, 'Metadata fetch paused — rate limit')
-  if (props.summary?.cancelled) return t('webui.fetchAll.cancelledTitle', {}, 'Metadata fetch cancelled')
-  return t('webui.fetchAll.reportTitle', {}, 'Metadata fetch report')
+  if (props.summary?.rateLimited) return t('webui.fetchAll.rateLimitedTitle', {})
+  if (props.summary?.cancelled) return t('webui.fetchAll.cancelledTitle', {})
+  return t('webui.fetchAll.reportTitle', {})
 })
 
 const subtitleText = computed(() => {
   const s = props.summary
   if (!s) return ''
-  const scanned = s.total || s.processed
-  const base = t(
-    'webui.fetchAll.reportSubtitle',
-    { succeeded: s.succeeded, failed: s.failedCount, skipped: s.skippedCount, total: scanned },
-    `${s.succeeded} updated, ${s.failedCount} failed, ${s.skippedCount} skipped — ${scanned} scanned`,
-  )
-  if (s.rateLimited) {
-    return `${base} · ${t('webui.fetchAll.rateLimitedHint', {}, 'CivitAI rate limit reached. Remaining items were deferred — retry later.')}`
-  }
-  if (s.cancelled) {
-    return `${base} · ${t('webui.fetchAll.cancelledHint', {}, 'The operation was stopped before all items finished.')}`
-  }
+  // Status/scope phrase only; never repeat the counts shown in the stat cards below.
+  if (s.rateLimited) return t('webui.fetchAll.rateLimitedHint')
+  if (s.cancelled) return t('webui.fetchAll.cancelledHint')
   if (s.offlineSkipped > 0 || s.notProcessed > 0) {
-    return `${base} · ${t('webui.fetchAll.offlineHint', { offline: s.offlineSkipped, remaining: s.notProcessed }, `${s.offlineSkipped} offline skipped, ${s.notProcessed} not processed`)}`
+    return t('webui.fetchAll.offlineHint', { offline: s.offlineSkipped, remaining: s.notProcessed })
   }
-  return base
+  return t('webui.fetchAll.reportScope', {})
 })
 
 const hasFailures = computed(() => Boolean(props.summary && (props.summary.failedCount > 0 || props.summary.failures.length > 0)))
@@ -66,7 +57,7 @@ async function onCopyReport(): Promise<void> {
       textarea.remove()
     }
   }
-  toast.success(t('webui.fetchAll.reportCopied', {}, 'Report copied to clipboard'))
+  toast.success(t('webui.fetchAll.reportCopied', {}))
 }
 
 function onDownloadCsv(): void {
@@ -76,7 +67,7 @@ function onDownloadCsv(): void {
     buildMetadataFailureCsvText(props.summary),
     'text/csv;charset=utf-8;',
   )
-  toast.success(t('webui.fetchAll.csvDownloadStarted', {}, 'CSV download started'))
+  toast.success(t('webui.fetchAll.csvDownloadStarted', {}))
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -126,7 +117,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="open && summary"
-      class="fixed inset-0 z-[118] grid place-items-center bg-black/55 p-4"
+      class="fixed inset-0 z-[118] grid place-items-center bg-[var(--lm-overlay)] p-4"
       data-testid="fetch-summary-overlay"
       @click.self="emit('close')"
     >
@@ -134,7 +125,7 @@ onBeforeUnmount(() => {
         ref="dialogRef"
         role="dialog"
         aria-modal="true"
-        aria-label="Metadata refresh report"
+        :aria-label="titleText"
         class="flex max-h-[86vh] w-[680px] max-w-full flex-col rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]"
         data-testid="fetch-summary-modal"
       >
@@ -159,20 +150,20 @@ onBeforeUnmount(() => {
             type="button"
             class="grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition-colors hover:bg-hover hover:text-ink"
             data-testid="fetch-summary-x"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             @click="emit('close')"
           >
             <X :size="16" :stroke-width="1.9" aria-hidden="true" />
           </button>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="lm-t-label font-medium text-subtle">{{ t('webui.fetchAll.statUpdated', {}, 'Updated') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('webui.fetchAll.statUpdated', {}) }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-updated">{{ summary.succeeded }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statFailed', {}, 'Failed') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statFailed', {}) }}</div>
             <div
               class="mt-0.5 font-mono text-lg font-semibold tabular-nums"
               :class="summary.failedCount > 0 ? 'text-danger' : 'text-ink'"
@@ -180,15 +171,15 @@ onBeforeUnmount(() => {
             >{{ summary.failedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statSkipped', {}, 'Skipped') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statSkipped', {}) }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-skipped">{{ summary.skippedCount }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statTotal', {}, 'Total scanned') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statTotal', {}) }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-total">{{ summary.total || summary.processed }}</div>
           </div>
           <div class="rounded-xl border border-line bg-surface-2 px-3 py-2">
-            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statDuration', {}, 'Duration') }}</div>
+            <div class="lm-t-label font-medium text-subtle">{{ t('modals.metadataFetchSummary.statDuration', {}) }}</div>
             <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink" data-testid="fetch-stat-duration">{{ Math.round(summary.elapsedSeconds) }}s</div>
           </div>
         </div>
@@ -216,7 +207,7 @@ onBeforeUnmount(() => {
           >
             {{ summary.succeeded > 0
               ? t('webui.fetchAll.allSucceeded', { count: summary.succeeded }, `All ${summary.succeeded} items updated successfully`)
-              : t('webui.fetchAll.noFailures', {}, 'No failures recorded.') }}
+              : t('webui.fetchAll.noFailures', {}) }}
           </div>
         </div>
 
@@ -229,7 +220,7 @@ onBeforeUnmount(() => {
             @click="onCopyReport"
           >
             <Copy :size="13" :stroke-width="1.8" aria-hidden="true" />
-            {{ t('modals.metadataFetchSummary.copyReport', {}, 'Copy report') }}
+            {{ t('modals.metadataFetchSummary.copyReport', {}) }}
           </button>
           <button
             v-if="hasFailures"
@@ -239,7 +230,7 @@ onBeforeUnmount(() => {
             @click="onDownloadCsv"
           >
             <Download :size="13" :stroke-width="1.8" aria-hidden="true" />
-            {{ t('modals.metadataFetchSummary.downloadCsv', {}, 'Download CSV') }}
+            {{ t('modals.metadataFetchSummary.downloadCsv', {}) }}
           </button>
           <button
             ref="closeBtnRef"
@@ -248,7 +239,7 @@ onBeforeUnmount(() => {
             data-testid="fetch-summary-close"
             @click="emit('close')"
           >
-            {{ t('common.actions.close', {}, 'Close') }}
+            {{ t('common.actions.close', {}) }}
           </button>
         </div>
       </div>

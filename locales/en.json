@@ -1754,7 +1754,7 @@
   },
   "sidebar": {
     "modelRoot": "Root",
-    "foldersTitle": "FOLDERS",
+    "foldersTitle": "Folders",
     "loraRoot": "LoRA root",
     "foldersFailed": "Folders unavailable",
     "noFolders": "No subfolders yet.",
@@ -1764,13 +1764,12 @@
       "error": "Library unavailable"
     },
     "libraryDetails": {
-      "title": "LIBRARY",
+      "title": "Library",
       "open": "Open library details",
       "models": "models",
       "onDisk": "On disk",
       "rescan": "Rescan",
       "rescanning": "Rescanning…",
-      "sizeNote": "Disk size counts model weights across all library roots; previews and sidecars are excluded.",
       "overviewFailed": "Library totals are unavailable right now.",
       "loras": "LoRAs",
       "checkpoints": "Checkpoints",
@@ -3645,15 +3644,17 @@
     }
   },
   "webui": {
+    "toasts": {
+      "dismissNotification": "Dismiss notification",
+      "autoDismissHint": "Dismisses automatically"
+    },
     "settings": {
+      "bridgeNewTabHint": "Opens in a new tab · keeps current interface",
       "uiModeLabel": "Web UI version",
       "uiModeHint": "Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
       "uiModeNext": "Studio Console (new UI)",
-      "uiModeNextDesc": "Modern single-page library interface",
       "uiModeLegacy": "Classic interface",
-      "uiModeLegacyDesc": "Original page-based LoRA Manager UI",
       "fullSettingsLabel": "Full settings & maintenance",
-      "fullSettingsHint": "Open advanced settings and maintenance tools in a classic page tab.",
       "fullSettingsLink": "Open full settings (paths, accounts, organization)",
       "saveFailed": "Could not save setting",
       "saving": "Saving…"
@@ -3703,8 +3704,8 @@
     },
     "library": {
       "title": "LoRA Library",
-      "models": "MODELS",
-      "results": "RESULTS",
+      "models": "models",
+      "results": "results",
       "allFolders": "All folders",
       "folders": "Folders",
       "sortBy": "SORT BY",
@@ -3830,6 +3831,9 @@
       "standaloneShort": "Standalone"
     },
     "detail": {
+      "suggestionsCount": "Suggestions ({count})",
+      "baseModelLabel": "Base model",
+      "fileNameLabel": "File name",
       "allExamples": "All examples",
       "backToOverview": "Back to overview",
       "close": "Close details",
@@ -3851,7 +3855,6 @@
       "exampleDeleted": "Example deleted",
       "exampleLabel": "EXAMPLE",
       "examplesCount": "{count} EXAMPLES",
-      "examplesHint": "CivitAI sync and custom imports share one gallery.",
       "fillFrame": "Fill stage frame",
       "fillShort": "Fill",
       "fitShort": "Fit",
@@ -3865,7 +3868,7 @@
       "importChangeSettings": "Change in Settings",
       "importClearAll": "Clear all",
       "importClose": "Close import dialog",
-      "importDestination": "DESTINATION",
+      "importDestination": "Destination",
       "importDropTitle": "Drop images or videos here",
       "importErrorSummary": "{count} file(s) could not be imported.",
       "importExamples": "Import examples",
@@ -3874,8 +3877,8 @@
       "importImporting": "Importing…",
       "importNotReady": "Model is not ready to import yet",
       "importNotReadyBody": "This model needs a file hash or file path before custom examples can be imported.",
-      "importQueueReady": "{count} FILES READY",
-      "importQueueSelected": "{count} FILES SELECTED",
+      "importQueueReady": "{count} files ready",
+      "importQueueSelected": "{count} files selected",
       "importReady": "Ready",
       "importRemove": "Remove {name}",
       "importRetryFailed": "Retry {count} failed",
@@ -3899,8 +3902,7 @@
       "nextModel": "Next model",
       "noCivitaiExamples": "No CivitAI examples yet.",
       "noCustomExamples": "No custom examples yet.",
-      "noExamplePathHint": "example_images_path is not configured. Set it in Settings to enable imports.",
-      "noExamplesBody": "Import your own images or videos, or add examples from CivitAI. The model preview still shows in the Showcase stage.",
+      "noExamplePathHint": "Example images folder is not set. Set one in Settings to use local example images.",
       "noExamplesTitle": "No examples yet",
       "noGenerationMeta": "No generation metadata found for this example.",
       "noSelection": "No model selected.",
@@ -3980,9 +3982,7 @@
       "locationOpenFailed": "Could not open folder location",
       "hashCalculated": "SHA256 hash calculated",
       "renameFile": "Rename file",
-      "renameDiskNote": "Renames the file on disk through the dedicated rename action.",
       "changeBaseModel": "Change base model",
-      "notSet": "Not set",
       "editUsageTips": "Edit usage tips",
       "collapse": "Collapse",
       "expandAll": "Expand all",
@@ -4028,6 +4028,9 @@
       "sendingImage": "Sending…"
     },
     "tasks": {
+      "titleExampleImagesSync": "Example images sync",
+      "titleMetadataFetch": "Metadata fetch",
+      "titleLibraryScan": "Library scan",
       "collapse": "Collapse tasks",
       "dismiss": "Dismiss task",
       "running": "Running",
@@ -4053,13 +4056,14 @@
       "clearCompleted": "Clear finished"
     },
     "fetchAll": {
+      "allUpdatedShort": "Metadata updated",
+      "reportScope": "CivitAI metadata refresh",
       "viewReport": "View report",
-      "started": "Fetching all CivitAI metadata — progress appears in Tasks",
-      "continuesInTasks": "Metadata fetch continues on the server — track progress in Tasks",
+      "started": "Fetching all metadata…",
+      "continuesInTasks": "Metadata fetch continues on the server",
       "failed": "Could not fetch metadata from CivitAI",
       "menuItem": "Fetch all CivitAI metadata",
       "cancelledInfo": "Metadata fetch cancelled — partial results in report",
-      "rateLimitedInfo": "CivitAI rate limit reached — partial results in report",
       "alreadyRunning": "Bulk metadata fetch is already running",
       "rateLimitedTitle": "Metadata fetch paused — rate limit",
       "cancelledTitle": "Metadata fetch cancelled",
@@ -4070,9 +4074,6 @@
       "csvDownloadStarted": "CSV download started",
       "statUpdated": "Updated",
       "noFailures": "No failures recorded.",
-      "failuresInReport": "{count} item(s) failed — details in report",
-      "allUpdated": "{count} item(s) updated",
-      "reportSubtitle": "{succeeded} updated, {failed} failed, {skipped} skipped — {total} scanned",
       "offlineHint": "{offline} offline skipped, {remaining} not processed",
       "allSucceeded": "All {count} items updated successfully"
     },

@@ -198,7 +198,7 @@
   - 本批 5 个核心弹窗组件（AutoOrganize / FilenameTemplate / FilterInspector / LinkSource / DuplicatesWorkspace）的 `t()`（及 `tAo`/`tFt`）内联英文 fallback 已剥离 178 处；全库 3 参 `t()` 棘轮预算从 Batch 1 的 **1354 收紧至精确的 1198**（只降不升），`t()` 字面键 0 缺失。
 - **验证结果**：`npm run typecheck` 0 错；`vitest` 全量 **121 文件 / 1046 测试全过**（含更新后的行为断言与更严格测试文案对齐）；`npm run build` 已更新 `static/webui/`（构建产物时间晚于全部源码）。在 `/tmp` 隔离沙盒（8210，已关闭）用 Playwright 验证 Filter（预设 3+More 及边界矩形）、Auto-organize 段高亮深浅双色、Filename Template 纯右键菜单打开、Link 警告与平台标签、Duplicates 单信号切换/确认框/钴蓝 CTA、Excluded 顶栏搜索隔离 URL `q` 与过滤空态（深色截图 + Excluded 浅色截图）全部通过并逐张目检。Showcase 未动，未 commit。
 
-#### Batch 3：任务/通知/弹层/Overview 层级与硬编码收口
+#### Batch 3（已完成 2026-12-25，落地结果见本节末「Batch 3 落地记录」）：任务/通知/弹层/Overview 层级与硬编码收口
 
 - **TaskDock / TaskCenter / Fetch 报告 / Toast**：
   - TaskDock 与 Bell 弹层互斥（打开 TaskCenter 时 Dock 折叠成胶囊），统一清理按钮文案；卡片内删 `` `${handled} handled` `` 重复计数，`Running`/`Paused` 不套 mono；卡内按钮字号从 `lm-t-meta`（10.5px）提到 ≥12px；任务标题硬编码 `'Library scan'`/`'Metadata fetch'`/`'Fetching metadata'`（`wsProgress.ts:93,126`、`App.vue:135-140`）改走 `t()`。
@@ -213,6 +213,31 @@
   - 侧栏状态卡与弹层：触发条 `N models · size` 去掉 `font-mono` 改 Inter `tabular-nums`；弹层头 `LIBRARY` mono 大写改 Inter `Library`（加右上 X），删掉与触发条重复的第二个 `Library ready` 绿点行；3 个 `bg-ground` 灰盒改无边框 3 列统计带（16px 半粗数字 + 11.5px Inter 标签，标签去 `font-mono uppercase`）；`Model weights on disk (excludes previews)` 脚注移 `title` 并清理死键 `sidebar.libraryDetails.sizeNote`；底部 3 个等宽描边灰盒按钮改菜单式无框行（32–34px 行高、左图标 + 文字）。Doctor 保持只在 Settings（后验红线）。
   - `AppSettingsDialog.vue`：删 `uiModeNextDesc`/`uiModeLegacyDesc` 复述标题的描述句与 `fullSettingsHint` 第三层重复；Help / Doctor / Updates 外链改 F09 规定的 Bridge row（带 `ExternalLink` 图标 + “新标签打开 · 不改变当前 Web UI 版本”副说明），并与表单草稿分区（不因 `Save` 灰死让用户误以为外链也不可用）。
 - **全局 Token / Mono / 字号清理**：33 处静态 `font-mono uppercase`（11 处包 `t()`）清零；修 `main.css` CJK 兜底漏掉非 `.font-mono` 的 `tracking-*`（如 `PROMPT` 的 `font-sans tracking-[0.04em]`）和 CSS 类 `.lm-hash-kind` 的 `text-transform:uppercase`；`LibraryView.vue` `MODELS` / `RESULTS` / `All {count} models loaded` 去 mono uppercase；228 处 `text-xs` 与 140 处 `text-[Npx]` 在触及的组件内优先收编为 `--lm-fs-*` / `.lm-t-*`（不搞一次性全库大重写，随各批次触碰组件顺带收口）。
+
+##### Batch 3 落地记录（2026-12-25 已完成代码实现、浏览器验证并本地提交，未 push）
+
+用户外出期间授权由主代理按文档倾向判断小分歧并合理本地提交。Batch 1/2 已先行本地提交（`ed068791` docs、`0f2ca5e7` feat，均未 push/pull/rebase）。
+
+- **判断拍板项处理**：`Update` 徽标按文档倾向**只保留 Versions 页签处**（移除作者行 `detail-update-chip` 重复胶囊）；**Showcase 100% 零 diff**（核查 Showcase 内无 `9–10px` 字号，故连字号微调也无需改）；**卡面徽标契约豁免**（`ModelCard.vue` 5 处 `font-mono uppercase` 徽标不动）；Doctor 保持只在 Settings（状态弹层不加 Doctor，Settings 中保留并改 Bridge row 样式）。
+- **任务 / Bell / Toast / Fetch 报告**：
+  - `ui.taskCenterOpen` 提升到 `ui` store，AppHeader Bell 与 TaskDock 实现**双向互斥**（打开 Bell 弹层时 Dock 折叠为胶囊；展开 Dock 时关闭 Bell TaskCenter，浏览器实测双向均通过）。TaskCenter `Clear` 与 Dock 统一为 `webui.tasks.clearCompleted`（`Clear finished`）。
+  - TaskDock 卡片按钮 `lm-t-meta` → `lm-t-sm`（≥12px，单测非空断言验证 `font-sans` 与 `lm-t-sm`），`Running`/`Paused` 改 `font-sans`，进度数字保持 mono tabular-nums；删去 `wsProgress.ts` 中冗余的 `` `${handled} handled` `` 细节文本。硬编码 `'Library scan'` / `'Metadata fetch'` / `'Fetching metadata'` / examples sync 标题（`wsProgress.ts` 与 `App.vue`）全部改走 `t()`（新增 3 个短任务标题键）。
+  - `MetadataFetchSummaryModal.vue`：副标题改为不重复统计卡数字的短范围/状态短语（`reportScope` 等），5 张统计卡改 `sm:grid-cols-5` 单行五列消除第 6 空格，遮罩 `bg-black/55` 改 `bg-[var(--lm-overlay)]`，限流提示只留一处。
+  - 通知通道收敛（`LibraryView.vue` `onFetchAllMetadata`）：全成功只发一条简短 `Metadata updated` toast（**不带 `View report` 按钮、不自动弹窗**）；失败/取消/限流**只自动打开报告弹窗 + 保留 Dock 持久 `View report` 入口**，删掉 12s 竞争 warning toast；启动 toast 去掉 `progress appears in Tasks` 布局指路话术，超时提示去掉 `track progress in Tasks` 指路句（保留服务端仍在运行的事实）。
+  - `ToastHost.vue`：删可见 mono `(Ns)` 文字倒计时（只留底部进度条与悬停暂停），保留非跳秒 `sr-only` 提示避免 live region 刷屏；`Notifications` 复用 `header.actions.notifications`，`Dismiss notification` 与 sr-only 自动关闭提示本地化（新建 `webui.toasts` 命名空间 2 个键）。
+- **Overview / Versions（`ModelDetailSheet.vue` / `RichVersionsPanel.vue`）**：
+  - 删 `renameDiskNote`、`examplesHint`、`noExamplesBody` 复述句；`notesShortcutHint` 移入 Save 按钮 `title`；`noExamplePathHint` 改为不含 `example_images_path` 键名的自然语言（同步更新 `en.json` 值并清理调用处旧内联 fallback）；Usage 空态改为无边框行内 `—` + Pencil（点击仍走原 `startInlineEdit('usage')`）；触发词建议合并为单个 `Suggestions ({count})` 标题并精简空建议文案。
+  - 修复 CSS：删去 blanket `.lm-ov-root h2` 一刀切覆盖，`Usage Tips`/`Trigger Words`/`Notes` 一级节标题统一 13px 而 `About`/`Model Description` 保持次级层次；Overview 正文统一 13px；`File Name`/`Base Model` 用新 `webui.detail.fileNameLabel`/`baseModelLabel` 句首小写键（不改经典 UI 共享的 `modals.model.metadata.fileName`）；`Model ID`/`Version ID` 改用 `t()` 且去 mono/uppercase；`.lm-hash-kind` 去 `uppercase`；哈希/ID 行的 4 个大复制图标改为行 `hover`/`focus-within`/键盘 focus-visible 时显现（剪贴板 handler 与 testid 全保留）。
+  - Versions：`View all local versions` 降为普通文字链；忽略行改为 `opacity-[0.55]` + `⋯` 菜单里的 `Ignore`/`Unignore`（同一 `setVersionUpdateIgnored` handler，Escape 关菜单还原焦点不误关详情、外部点击关闭，不再有 `Ignored` 徽章 + 常驻 `Ignore` 按钮并存）；`Newer Version` 改 `text-amber` 纯文字（无灰底胶囊）。B 组已核实并避开经典 UI 仍引用的 `modals.model.*` 键。
+- **状态弹层 / Settings / 全局 mono-CJK**：
+  - 侧栏状态弹层（`FolderRail.vue`）：触发条计数文字去 mono；标题 `Library`（更新 `sidebar.libraryDetails.title` 值，核实经典 UI 0 引用）+ 右上 X 关闭钮（`folder-status-details-close`）；删第二个 `Library ready` 绿点行；3 个灰盒改为无边框三列统计带（16px 半粗数字 + 11.5px Inter 标签）；`onDiskNoteShort` 脚注改放 `On disk` 行 `title`；底部 3 个动作改为 32px 无边框左图标菜单行（保留原 handler/disabled/testid，不加 Doctor）。`Find duplicates` 沿用现有键。
+  - `AppSettingsDialog.vue`：删 `uiModeNextDesc`/`uiModeLegacyDesc` 与 `fullSettingsHint`（新旧切换开关保留在 Settings 内）；Full settings / Help / Doctor / Updates 改为 4 个 F09 标准 Bridge `<a>` 行（左图标 + 标题 + 副说明 + 右 `ExternalLink`，`target=_blank rel=noopener noreferrer`，在脏表单 `Save` 灰死时依然可点），副说明统一短句 `Opens in a new tab · keeps current interface`（已对照 `webui_next.py` 桥接逻辑确认不改变当前界面版本的描述真实准确）。
+  - `LibraryView.vue`：`library-count` 去 `font-mono uppercase`（`webui.library.models`/`results` 值改 `models`/`results`），底部加载状态标签去 mono uppercase；`ExampleImportDialog` 5 处与 `NodeSelectorPopover` 1 处非卡面标签去 mono/uppercase（`importDestination`/`importQueueReady`/`importQueueSelected` 值同步改句首小写）。
+  - `main.css`：补 `html[lang^="zh"|"ja"|"ko"] [class*="tracking-"] { letter-spacing: normal; }`（浏览器实测非 mono `tracking-[0.04em]` 元素在 `zh-CN` 下 `letter-spacing: normal`）。
+- **i18n 与 fallback 收敛**：
+  - 本批新增 **11** 个短文案键（含新建 `webui.toasts` 子对象 2 键），更新 **10** 个 `webui.*`/`sidebar.*` 英文值（全部确认经典 UI 0 引用或不共享），删除 **12** 个零引用废弃键（11 个 `webui.*` + 1 个 `sidebar.libraryDetails.sizeNote`，删前做完整 dotted key + `t('leaf')` 短键 + 经典 UI 引用自检，0 误删）。保留 `modals.model.triggerWords.suggestions.*` 等经典 UI 仍在引用的键。`en.json` 总叶子 `3360 → 3359`（`webui.*` 维持 591）。已跑官方 `scripts/sync_translation_keys.py`（只留 `[TODO: Translate]`），后端 `tests/i18n/test_i18n.py` 23/23 通过。
+  - 用带自动整文件备份和切口括号不变量断言的安全剥离器批量清理了 Batch 3 组件内联 fallback（含 `ModelDetailSheet.vue` 312 处、`RichVersionsPanel.vue` 57 处），并把测试基建 `tests/components/fixtures.ts` 的 `resetI18n()` 改为真实 `enCatalog` fallback。全库 3 参 `t()` 棘轮预算从 Batch 2 的 **1198 收紧到精确的 736**（单批 -462，相对最初约 1415 已减少约 679 处），字面 `t()` 键 **0 缺失**。
+- **验证结果**：`npm run typecheck` 0 错；`vitest` 全量 **121 文件 / 1057 测试全部通过**（含 B3 新增的互斥、字号、预设与去三通道测试）；`npm run build` 已更新 `static/webui`。沙盒 8210（已关闭清理）Playwright 17/17 检查通过并逐张目检了 TaskDock/Bell 互斥截图、Fetch 报告弹窗、Toast 纯进度条、状态弹层、Settings Bridge 行、Overview（含 Showcase 完整保留与哈希行）截图。
 
 #### 需用户拍板的小分歧（不擅自二选一）
 

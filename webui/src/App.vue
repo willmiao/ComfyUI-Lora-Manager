@@ -134,10 +134,10 @@ onMounted(() => {
     const defaultKind = classified.kind === 'scan' ? 'scan' : classified.kind === 'examples' ? 'examples' : 'metadata'
     const defaultTitle =
       classified.kind === 'scan'
-        ? 'Library scan'
+        ? t('webui.tasks.titleLibraryScan', {})
         : classified.kind === 'examples'
-          ? 'Example images sync'
-          : 'Fetching metadata'
+          ? t('webui.tasks.titleExampleImagesSync', {})
+          : t('webui.tasks.titleMetadataFetch', {})
     const merged: TaskEntry = {
       id: classified.taskId,
       kind: defaultKind,
@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
       data-testid="sidebar-drawer-overlay"
       role="dialog"
       aria-modal="true"
-      :aria-label="t('sidebar.foldersTitle', {}, 'FOLDERS')"
+      :aria-label="t('sidebar.foldersTitle', {})"
     >
       <div class="fixed inset-0 bg-[var(--lm-overlay)]" data-testid="sidebar-drawer-backdrop" @click="sidebar.closeDrawer()" />
       <div

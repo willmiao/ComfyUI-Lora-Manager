@@ -285,3 +285,69 @@ describe('TaskDock rate limit status', () => {
     expect(el?.textContent).not.toBe('Failed')
   })
 })
+
+describe('TaskDock Batch 3 hierarchy and Bell mutual exclusion', () => {
+  it('renders Running/Paused labels in Inter (non-mono) and raises card action buttons to lm-t-sm', async () => {
+    const { useUiStore } = await import('@/stores/ui')
+    const store = useTaskStore(pinia)
+    useUiStore(pinia)
+    store.upsert(task('r1', { status: 'running', canPause: true, canCancel: true }))
+    store.upsert(task('p1', { status: 'paused', canPause: true, canCancel: false }))
+    store.upsert(task('e1', { status: 'error', progress: null, canCancel: false }))
+    store.registerRetryHandler('e1', () => {})
+    store.upsert(task('a1', { status: 'completed', progress: 100, canCancel: false, actionLabel: 'View report' }))
+    store.registerActionHandler('a1', () => {})
+
+    mountDock()
+    await settle()
+
+    const statusLabels = qAll('task-status-label')
+    expect(statusLabels.map((el) => el.textContent?.trim())).toEqual(['Running', 'Paused'])
+    for (const el of statusLabels) {
+      expect(el.classList.contains('font-sans')).toBe(true)
+      expect(el.classList.contains('font-mono')).toBe(false)
+    }
+
+    for (const testId of ['task-pause', 'task-cancel', 'task-retry', 'task-action']) {
+      const btn = q(testId)
+      expect(btn.classList.contains('lm-t-sm')).toBe(true)
+      expect(btn.classList.contains('lm-t-meta')).toBe(false)
+    }
+
+    // Unified clear label across Dock and Bell panel.
+    expect(q('task-dock-clear').textContent?.trim()).toBe('Clear finished')
+
+    // Metadata card detail does not repeat "N handled" when detail is absent; genuine error detail still renders.
+    expect(document.body.querySelector('[data-task-id="a1"]')?.textContent).not.toContain('handled')
+  })
+
+  it('expanding TaskDock closes an open Bell TaskCenter without loops', async () => {
+    const { useUiStore } = await import('@/stores/ui')
+    const ui = useUiStore(pinia)
+    const store = useTaskStore(pinia)
+    store.upsert(task('t1'))
+    store.setCollapsed(true)
+    ui.taskCenterOpen = true
+
+    mountDock()
+    await settle()
+
+    // Dock is collapsed so capsule renders.
+    const pill = q('task-dock-collapsed')
+    expect(ui.taskCenterOpen).toBe(true)
+
+    pill.click()
+    await settle()
+    expect(store.collapsed).toBe(false)
+    expect(ui.taskCenterOpen).toBe(false)
+
+    // Programmatic expand path also closes Bell.
+    store.setCollapsed(true)
+    ui.taskCenterOpen = true
+    await settle()
+    store.setCollapsed(false)
+    await settle()
+    expect(store.collapsed).toBe(false)
+    expect(ui.taskCenterOpen).toBe(false)
+  })
+})

@@ -101,3 +101,68 @@ describe('AppHeader i18n and focus rings', () => {
     }
   })
 })
+
+describe('AppHeader Bell TaskCenter state and TaskDock mutual exclusion', () => {
+  it('binds Bell to ui.taskCenterOpen, collapses TaskDock on open and closes on Escape/outside click', async () => {
+    const w = await mountHeader()
+    const { useUiStore } = await import('@/stores/ui')
+    const { useTaskStore } = await import('@/stores/tasks')
+    const ui = useUiStore()
+    const tasks = useTaskStore()
+    tasks.upsert({ id: 't1', kind: 'bulk', title: 'Job', status: 'running', progress: 20, createdAt: Date.now() })
+    expect(tasks.collapsed).toBe(false)
+
+    const trigger = w.find('[data-testid="header-task-center-trigger"]')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+
+    await trigger.trigger('click')
+    expect(ui.taskCenterOpen).toBe(true)
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(document.body.querySelector('[data-testid="task-center"]')).not.toBeNull()
+    expect(tasks.collapsed).toBe(true)
+
+    // Escape closes via TaskCenterPanel emit('close') -> ui.taskCenterOpen = false.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await w.vm.$nextTick()
+    expect(ui.taskCenterOpen).toBe(false)
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+
+    // Reopen, then pointerdown outside closes it.
+    await trigger.trigger('click')
+    expect(ui.taskCenterOpen).toBe(true)
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await w.vm.$nextTick()
+    expect(ui.taskCenterOpen).toBe(false)
+  })
+
+  it('never leaves Bell TaskCenter and TaskDock expanded at the same time when dock capsule is clicked', async () => {
+    const TaskDock = (await import('@/components/TaskDock.vue')).default
+    const { nextTick } = await import('vue')
+    const w = await mountHeader()
+    const { useUiStore } = await import('@/stores/ui')
+    const { useTaskStore } = await import('@/stores/tasks')
+    const ui = useUiStore()
+    const tasks = useTaskStore()
+    tasks.upsert({ id: 't1', kind: 'bulk', title: 'Job', status: 'running', progress: 20, createdAt: Date.now() })
+
+    const { getActivePinia } = await import('pinia')
+    const dockWrapper = mount(TaskDock, { attachTo: document.body, global: { plugins: [getActivePinia()!] } })
+    try {
+      await w.find('[data-testid="header-task-center-trigger"]').trigger('click')
+      await nextTick()
+      expect(ui.taskCenterOpen).toBe(true)
+      expect(tasks.collapsed).toBe(true)
+      expect(document.body.querySelector('[data-testid="task-dock-collapsed"]')).not.toBeNull()
+
+      ;(document.body.querySelector('[data-testid="task-dock-collapsed"]') as HTMLButtonElement).click()
+      await nextTick()
+      await nextTick()
+      expect(tasks.collapsed).toBe(false)
+      expect(ui.taskCenterOpen).toBe(false)
+      expect(document.body.querySelector('[data-testid="task-dock"]')).not.toBeNull()
+      expect(document.body.querySelector('[data-testid="task-center"]')).toBeNull()
+    } finally {
+      dockWrapper.unmount()
+    }
+  })
+})

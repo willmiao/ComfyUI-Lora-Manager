@@ -6,7 +6,7 @@ export function formatRelativeTime(ts: number, nowMs = Date.now()): string {
   const date = new Date(ts)
   if (Number.isNaN(date.getTime())) return ''
   const diffMs = nowMs - ts
-  if (diffMs < 60_000) return t('webui.tasks.justNow', {}, 'Just now')
+  if (diffMs < 60_000) return t('webui.tasks.justNow', {})
   if (diffMs < 3_600_000) {
     const minutes = Math.max(1, Math.floor(diffMs / 60_000))
     return t('webui.tasks.minutesAgo', { count: minutes }, `${minutes}m ago`)
@@ -49,9 +49,9 @@ function progressWidth(task: TaskEntry): string {
 }
 
 function historyStatusLabel(status: TaskStatus): string {
-  if (status === 'completed') return t('settings.metadataArchive.completed', {}, 'Completed')
-  if (status === 'error') return t('modals.downloadBatchSummary.statFailed', {}, 'Failed')
-  if (status === 'cancelled') return t('webui.tasks.statusCancelled', {}, 'Cancelled')
+  if (status === 'completed') return t('settings.metadataArchive.completed', {})
+  if (status === 'error') return t('modals.downloadBatchSummary.statFailed', {})
+  if (status === 'cancelled') return t('webui.tasks.statusCancelled', {})
   if (status === 'rate_limited') return t('webui.tasks.rateLimited')
   return status
 }
@@ -89,7 +89,7 @@ function openWizardFromTaskCenter(): void {
   <div
     v-if="open"
     role="dialog"
-    :aria-label="t('webui.tasks.title', {}, 'Tasks')"
+    :aria-label="t('webui.tasks.title', {})"
     data-state="open"
     data-testid="task-center"
     class="flex w-[380px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-line-strong bg-surface text-ink shadow-[var(--lm-menu-shadow)]"
@@ -99,7 +99,7 @@ function openWizardFromTaskCenter(): void {
     <!-- Header -->
     <div class="flex items-center justify-between border-b border-line px-3.5 py-2.5">
       <div class="flex items-center gap-2">
-        <h2 class="text-sm font-semibold text-ink-strong">{{ t('webui.tasks.title', {}, 'Tasks') }}</h2>
+        <h2 class="text-sm font-semibold text-ink-strong">{{ t('webui.tasks.title', {}) }}</h2>
         <span
           data-testid="task-center-active-count"
           class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
@@ -110,7 +110,7 @@ function openWizardFromTaskCenter(): void {
       <button
         type="button"
         data-testid="task-center-close"
-        :aria-label="t('common.actions.close', {}, 'Close')"
+        :aria-label="t('common.actions.close', {})"
         class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
         @click="emit('close')"
       >
@@ -128,7 +128,7 @@ function openWizardFromTaskCenter(): void {
         :class="activeTab === 'active' ? 'border-b-2 border-accent pb-1.5 text-accent font-semibold' : 'pb-1.5 text-ink-soft'"
         @click="activeTab = 'active'"
       >
-        {{ t('webui.tasks.tabActive', {}, 'Active') }}
+        {{ t('webui.tasks.tabActive', {}) }}
       </button>
       <button
         type="button"
@@ -138,7 +138,7 @@ function openWizardFromTaskCenter(): void {
         :class="activeTab === 'history' ? 'border-b-2 border-accent pb-1.5 text-accent font-semibold' : 'pb-1.5 text-ink-soft'"
         @click="activeTab = 'history'"
       >
-        {{ t('webui.tasks.tabHistory', {}, 'History') }}
+        {{ t('webui.tasks.tabHistory', {}) }}
       </button>
     </div>
 
@@ -146,7 +146,7 @@ function openWizardFromTaskCenter(): void {
     <div class="max-h-[360px] min-h-[140px] overflow-y-auto p-3">
       <div v-if="activeTab === 'active'" class="space-y-2">
         <p v-if="!activeTasks.length" data-testid="task-center-empty" class="py-6 text-center text-xs text-ink-soft">
-          {{ t('webui.tasks.noActive', {}, 'No active tasks') }}
+          {{ t('webui.tasks.noActive', {}) }}
         </p>
         <div
           v-for="task in activeTasks"
@@ -183,7 +183,7 @@ function openWizardFromTaskCenter(): void {
               class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover"
               @click="taskStore.togglePauseTask(task.id)"
             >
-              {{ task.status === 'paused' ? t('webui.tasks.resume', {}, 'Resume') : t('webui.tasks.pause', {}, 'Pause') }}
+              {{ task.status === 'paused' ? t('webui.tasks.resume', {}) : t('webui.tasks.pause', {}) }}
             </button>
             <button
               v-if="task.canCancel"
@@ -192,7 +192,7 @@ function openWizardFromTaskCenter(): void {
               class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-danger hover:bg-hover"
               @click="taskStore.cancelTask(task.id)"
             >
-              {{ t('common.actions.cancel', {}, 'Cancel') }}
+              {{ t('common.actions.cancel', {}) }}
             </button>
           </div>
         </div>
@@ -200,7 +200,7 @@ function openWizardFromTaskCenter(): void {
 
       <div v-else class="space-y-2">
         <p v-if="!taskStore.history.length" data-testid="task-center-history-empty" class="py-6 text-center text-xs text-ink-soft">
-          {{ t('webui.tasks.noHistory', {}, 'No recent task history') }}
+          {{ t('webui.tasks.noHistory', {}) }}
         </p>
         <div
           v-for="entry in taskStore.history"
@@ -241,7 +241,7 @@ function openWizardFromTaskCenter(): void {
                 class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
                 @click="void taskStore.retryTask(entry.id, entry)"
               >
-                {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
+                {{ t('modals.autoOrganizePreview.retry', {}) }}
               </button>
             </div>
           </div>
@@ -257,13 +257,13 @@ function openWizardFromTaskCenter(): void {
         :disabled="!taskStore.history.length"
         class="font-medium text-ink-soft transition-colors hover:text-ink disabled:opacity-50 disabled:hover:text-ink"
         @click="taskStore.clearCompleted()"
-      >{{ t('webui.tasks.clearCompleted', {}, 'Clear completed') }}</button>
+      >{{ t('webui.tasks.clearCompleted') }}</button>
       <button
         type="button"
         class="shrink-0 text-ink-soft hover:text-accent hover:underline"
         data-testid="task-center-open-download-wizard"
         @click="openWizardFromTaskCenter"
-      >{{ t('webui.download.openWizard', {}, 'Download models…') }}</button>
+      >{{ t('webui.download.openWizard', {}) }}</button>
     </div>
   </div>
 </template>

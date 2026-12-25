@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { Check, Download, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { Check, Download, Ellipsis, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck } from '@lucide/vue'
 import {
   collectBatchIds,
   deleteModelByPath,
@@ -69,6 +69,7 @@ const failedThumbIds = ref<number[]>([])
 const loading = ref(false)
 const error = ref('')
 const busyAction = ref(false)
+const openMenuVersionId = ref<number | null>(null)
 const deleteTarget = ref<UpdateVersionItem | null>(null)
 const deleteBusy = ref(false)
 const deleteError = ref('')
@@ -167,6 +168,7 @@ watch(
   () => {
     record.value = null
     error.value = ''
+    openMenuVersionId.value = null
     deleteTarget.value = null
     selectMode.value = false
     selectedIds.value = []
@@ -316,6 +318,12 @@ function badgeClass(kind: string): string {
     case 'library':
     case 'free':
       return `${base} border-success/30 bg-success/15 text-success`
+    case 'newer':
+      // Amber text label, distinct from pill badges like Downloaded.
+      return 'inline-flex items-center text-[11px] font-medium text-amber'
+    case 'ignored':
+      // Quiet muted status text; ignored rows already dim to 0.55 opacity.
+      return 'inline-flex items-center text-[11px] font-medium text-muted'
     case 'ea':
       return `${base} border-amber/30 bg-amber/15 text-amber`
     case 'paid':
@@ -347,8 +355,8 @@ function buzzTooltip(v: UpdateVersionItem): string {
           { date: dateLabel },
           'Early access until {date}, free to download after that',
         )
-      : t('modals.model.versions.badges.earlyAccessTooltip', {}, 'This version currently requires CivitAI early access')
-    : t('modals.model.versions.badges.paidTooltip', {}, 'This version requires payment to download')
+      : t('modals.model.versions.badges.earlyAccessTooltip', {})
+    : t('modals.model.versions.badges.paidTooltip', {})
   const parts = [base]
   const listPrice = Number((v as UpdateVersionItem & { listPriceBuzz?: number }).listPriceBuzz)
   if (Number.isFinite(listPrice) && listPrice > eaBuzz(v)) {
@@ -357,7 +365,7 @@ function buzzTooltip(v: UpdateVersionItem): string {
     )
   }
   if ((v as UpdateVersionItem & { acceptsBlueBuzz?: boolean }).acceptsBlueBuzz) {
-    parts.push(t('modals.model.versions.badges.priceBlueBuzzTooltip', {}, 'Can also be paid with Blue Buzz'))
+    parts.push(t('modals.model.versions.badges.priceBlueBuzzTooltip', {}))
   }
   return parts.join(' · ')
 }
@@ -375,11 +383,12 @@ function selectDisabledReason(v: UpdateVersionItem): string {
       'This version is only available for on-site generation on CivitAI',
     )
   }
-  return t('modals.download.alreadyInLibrary', {}, 'Already in library')
+  return t('modals.download.alreadyInLibrary', {})
 }
 
 function toggleSelectMode(): void {
   selectMode.value = !selectMode.value
+  openMenuVersionId.value = null
   if (!selectMode.value) selectedIds.value = []
 }
 
@@ -422,7 +431,7 @@ async function toggleIgnoreModel(): Promise<void> {
     toast.error(
       err instanceof Error
         ? err.message
-        : t('webui.detail.versions.ignoreModelFailed', {}, 'Could not update model ignore setting'),
+        : t('webui.detail.versions.ignoreModelFailed', {}),
     )
   } finally {
     busyAction.value = false
@@ -441,12 +450,60 @@ async function toggleIgnoreVersion(v: UpdateVersionItem): Promise<void> {
     toast.error(
       err instanceof Error
         ? err.message
-        : t('webui.detail.versions.ignoreVersionFailed', {}, 'Could not update version ignore setting'),
+        : t('webui.detail.versions.ignoreVersionFailed', {}),
     )
   } finally {
     busyAction.value = false
   }
 }
+
+function toggleVersionMenu(versionId: number): void {
+  openMenuVersionId.value = openMenuVersionId.value === versionId ? null : versionId
+}
+
+function closeVersionMenu(restoreFocus = false): void {
+  const closingId = openMenuVersionId.value
+  openMenuVersionId.value = null
+  if (restoreFocus && closingId !== null) {
+    void nextTick(() => {
+      document
+        .querySelector<HTMLButtonElement>(`[data-testid="version-more"][data-version-id="${closingId}"]`)
+        ?.focus()
+    })
+  }
+}
+
+function onVersionMenuIgnoreClick(v: UpdateVersionItem): void {
+  closeVersionMenu(false)
+  void toggleIgnoreVersion(v)
+}
+
+function onVersionMenuDocPointerDown(event: Event): void {
+  const target = event.target instanceof Element ? event.target : null
+  if (!target?.closest('[data-version-more-menu]')) closeVersionMenu(false)
+}
+
+function onVersionMenuDocKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && openMenuVersionId.value !== null) {
+    event.stopPropagation()
+    closeVersionMenu(true)
+  }
+}
+
+function removeVersionMenuListeners(): void {
+  document.removeEventListener('pointerdown', onVersionMenuDocPointerDown, true)
+  document.removeEventListener('keydown', onVersionMenuDocKeydown, true)
+}
+
+watch(openMenuVersionId, (id) => {
+  removeVersionMenuListeners()
+  if (id !== null) {
+    document.addEventListener('pointerdown', onVersionMenuDocPointerDown, true)
+    document.addEventListener('keydown', onVersionMenuDocKeydown, true)
+  }
+})
+
+onBeforeUnmount(removeVersionMenuListeners)
 
 function openDelete(v: UpdateVersionItem): void {
   deleteError.value = ''
@@ -482,17 +539,17 @@ async function confirmDelete(): Promise<void> {
     const res = await deleteModelByPath(path)
     const batchIds = collectBatchIds(res)
     deleteTarget.value = null
-    toast.info(t('webui.detail.versions.deletedStagedAll', {}, 'Removed from library — model file and sidecars staged for 20s undo'), {
+    toast.info(t('webui.detail.versions.deletedStagedAll', {}), {
       duration: 20000,
-      actionLabel: t('toast.undo.action', {}, 'Undo'),
+      actionLabel: t('toast.undo.action', {}),
       onAction: async () => {
         try {
           for (const id of batchIds) await undoDeleteBatch(id)
-          toast.success(t('webui.detail.versions.restored', {}, 'Restored local file'))
+          toast.success(t('webui.detail.versions.restored', {}))
           await load(false)
           emitDeletedLocal(path, replacementPath)
         } catch {
-          toast.error(t('webui.duplicates.undoFailed', {}, 'Could not undo delete'))
+          toast.error(t('webui.duplicates.undoFailed', {}))
         }
       },
     })
@@ -517,7 +574,7 @@ watch(() => batchSummaryState.summary, (s) => {
       class="rounded-xl border border-line bg-surface p-3.5 text-xs text-muted"
       data-testid="rich-versions-no-model"
     >
-      {{ t('modals.model.versions.missingModelId', {}, 'This model has no CivitAI model ID for version tracking.') }}
+      {{ t('modals.model.versions.missingModelId', {}) }}
     </div>
 
     <template v-else>
@@ -529,7 +586,7 @@ watch(() => batchSummaryState.summary, (s) => {
       >
         <div class="flex items-center gap-2.5">
           <span class="text-xs font-semibold text-ink">
-            {{ t('webui.detail.versions.selectedCount', { count: selectedIds.length }, 'Selected {count}') }}
+            {{ t('webui.detail.versions.selectedCount', { count: selectedIds.length }) }}
           </span>
           <button
             type="button"
@@ -537,7 +594,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-select-all"
             @click="toggleSelectAllVersions"
           >
-            {{ t('modals.download.selectAll', {}, 'Select all') }} ({{ eligibleCount }})
+            {{ t('modals.download.selectAll', {}) }} ({{ eligibleCount }})
           </button>
         </div>
         <div class="flex items-center gap-1.5">
@@ -547,7 +604,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-exit-select"
             @click="toggleSelectMode"
           >
-            {{ t('webui.detail.versions.exitSelection', {}, 'Exit') }}
+            {{ t('webui.detail.versions.exitSelection', {}) }}
           </button>
           <button
             type="button"
@@ -557,7 +614,7 @@ watch(() => batchSummaryState.summary, (s) => {
             @click="downloadSelectedVersions"
           >
             <Download :size="13" aria-hidden="true" />
-            <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }} ({{ selectedIds.length }})</span>
+            <span>{{ t('modals.model.versions.actions.download', {}) }} ({{ selectedIds.length }})</span>
           </button>
         </div>
       </div>
@@ -575,7 +632,7 @@ watch(() => batchSummaryState.summary, (s) => {
             class="inline-flex items-center gap-1.5 rounded text-xs text-ink-soft transition-colors hover:text-ink disabled:opacity-45"
             :aria-checked="Boolean(record?.shouldIgnore)"
             :disabled="busyAction || !record"
-            :title="t('modals.model.versions.actions.ignoreModelUpdates', {}, 'Ignore updates for this model')"
+            :title="t('modals.model.versions.actions.ignoreModelUpdates', {})"
             data-testid="versions-ignore-model"
             @click="toggleIgnoreModel"
           >
@@ -589,7 +646,7 @@ watch(() => batchSummaryState.summary, (s) => {
                 :class="record?.shouldIgnore ? 'right-[3px] bg-accent-ink' : 'left-[3px] bg-muted'"
               />
             </span>
-            <span>{{ t('webui.detail.versions.ignoreUpdates', {}, 'Ignore updates') }}</span>
+            <span>{{ t('webui.detail.versions.ignoreUpdates', {}) }}</span>
           </button>
 
           <span class="h-4 w-px bg-line" aria-hidden="true" />
@@ -597,29 +654,29 @@ watch(() => batchSummaryState.summary, (s) => {
           <div
             class="flex rounded-md bg-ground p-0.5"
             role="group"
-            :aria-label="t('modals.model.versions.filters.label', {}, 'Base filter')"
+            :aria-label="t('modals.model.versions.filters.label', {})"
           >
             <button
               type="button"
               class="h-[22px] rounded px-2 text-[11.5px] transition-colors"
               :class="filterMode === 'same-base' ? 'bg-active font-semibold text-ink' : 'text-muted hover:text-ink'"
               :aria-pressed="filterMode === 'same-base'"
-              :title="t('modals.model.versions.filters.tooltip.showSameBaseVersions', {}, 'Show only versions matching the current base model')"
+              :title="t('modals.model.versions.filters.tooltip.showSameBaseVersions', {})"
               data-testid="versions-filter-same-base"
               @click="setFilterMode('same-base')"
             >
-              {{ t('modals.model.versions.filters.state.showSameBase', {}, 'Same base') }}
+              {{ t('modals.model.versions.filters.state.showSameBase', {}) }}
             </button>
             <button
               type="button"
               class="h-[22px] rounded px-2 text-[11.5px] transition-colors"
               :class="filterMode === 'all' ? 'bg-active font-semibold text-ink' : 'text-muted hover:text-ink'"
               :aria-pressed="filterMode === 'all'"
-              :title="t('modals.model.versions.filters.tooltip.showAllVersions', {}, 'Switch to showing all versions')"
+              :title="t('modals.model.versions.filters.tooltip.showAllVersions', {})"
               data-testid="versions-filter-all"
               @click="setFilterMode('all')"
             >
-              {{ t('header.filter.all', {}, 'All') }}
+              {{ t('header.filter.all', {}) }}
             </button>
           </div>
         </div>
@@ -628,8 +685,8 @@ watch(() => batchSummaryState.summary, (s) => {
           <button
             type="button"
             class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-            :aria-label="t('webui.detail.versions.selectVersions', {}, 'Select versions')"
-            :title="t('webui.detail.versions.selectVersions', {}, 'Select versions')"
+            :aria-label="t('webui.detail.versions.selectVersions', {})"
+            :title="t('webui.detail.versions.selectVersions', {})"
             :aria-pressed="selectMode"
             data-testid="versions-select-toggle"
             @click="toggleSelectMode"
@@ -640,8 +697,8 @@ watch(() => batchSummaryState.summary, (s) => {
             type="button"
             class="inline-flex size-7 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
             :disabled="loading"
-            :aria-label="t('common.actions.refresh', {}, 'Refresh')"
-            :title="t('webui.detail.versions.refreshTooltip', {}, 'Refresh from CivitAI')"
+            :aria-label="t('common.actions.refresh', {})"
+            :title="t('webui.detail.versions.refreshTooltip', {})"
             data-testid="rich-versions-refresh"
             @click="load(true)"
           >
@@ -649,20 +706,20 @@ watch(() => batchSummaryState.summary, (s) => {
           </button>
           <button
             type="button"
-            class="inline-flex h-7 items-center rounded-[7px] border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/15 disabled:opacity-45"
+            class="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-ink hover:underline disabled:opacity-45"
             :disabled="modelId == null"
-            :title="t('modals.model.versions.actions.viewLocalTooltip', {}, 'Filter library to local versions of this model')"
+            :title="t('modals.model.versions.actions.viewLocalTooltip', {})"
             data-testid="versions-view-local"
             @click="emit('view-local-versions', { filterMode: filterMode, baseModel: effectiveCurrentBaseModel })"
           >
-            {{ t('modals.model.versions.actions.viewLocalVersions', {}, 'View local versions') }}
+            {{ t('modals.model.versions.actions.viewLocalVersions', {}) }}
           </button>
         </div>
       </div>
 
       <!-- F03 loading skeleton matching version row geometry -->
       <div v-if="loading && !record" class="space-y-2" role="status" data-testid="rich-versions-loading">
-        <span class="sr-only">{{ t('modals.model.loading.versions', {}, 'Loading versions…') }}</span>
+        <span class="sr-only">{{ t('modals.model.loading.versions', {}) }}</span>
         <div
           v-for="n in 3"
           :key="n"
@@ -690,7 +747,7 @@ watch(() => batchSummaryState.summary, (s) => {
           data-testid="rich-versions-retry"
           @click="load(false)"
         >
-          {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
+          {{ t('modals.autoOrganizePreview.retry', {}) }}
         </button>
       </div>
 
@@ -703,7 +760,7 @@ watch(() => batchSummaryState.summary, (s) => {
           class="rounded-xl border border-dashed border-line-strong bg-surface/50 px-4 py-5 text-center"
           data-testid="rich-versions-empty"
         >
-          <p class="text-xs font-semibold text-ink">{{ t('webui.detail.versions.empty', {}, 'No versions match this filter.') }}</p>
+          <p class="text-xs font-semibold text-ink">{{ t('webui.detail.versions.empty', {}) }}</p>
           <p v-if="filterMode !== 'all'" class="mt-1 text-xs text-muted" data-testid="rich-versions-filter-hint">
             {{ t('modals.model.versions.filters.empty') }}
           </p>
@@ -714,7 +771,7 @@ watch(() => batchSummaryState.summary, (s) => {
             data-testid="versions-show-all"
             @click="setFilterMode('all')"
           >
-            {{ t('webui.detail.versions.showAllVersions', {}, 'Show all versions') }}
+            {{ t('webui.detail.versions.showAllVersions', {}) }}
           </button>
         </div>
 
@@ -734,6 +791,7 @@ watch(() => batchSummaryState.summary, (s) => {
                 : selectMode && selectedIds.includes(v.versionId)
                   ? 'border-accent-border bg-accent-soft/15'
                   : 'border-line bg-surface',
+              v.shouldIgnore ? 'opacity-[0.55] rich-version-row--ignored' : '',
             ]"
             :data-version-id="v.versionId"
             :data-current="v.versionId === currentVersionId ? 'true' : 'false'"
@@ -792,8 +850,8 @@ watch(() => batchSummaryState.summary, (s) => {
                   target="_blank"
                   rel="noopener noreferrer"
                   class="inline-flex items-center justify-center text-muted transition-colors hover:text-accent"
-                  :title="t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View version on CivitAI')"
-                  :aria-label="t('modals.model.versions.actions.viewVersionOnCivitai', {}, 'View version on CivitAI')"
+                  :title="t('modals.model.versions.actions.viewVersionOnCivitai', {})"
+                  :aria-label="t('modals.model.versions.actions.viewVersionOnCivitai', {})"
                   data-testid="version-civitai-link"
                   @click.stop
                 >
@@ -804,7 +862,7 @@ watch(() => batchSummaryState.summary, (s) => {
                   class="inline-flex items-center rounded-[5px] bg-accent px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-accent-ink"
                   data-testid="rich-badge-current"
                 >
-                  {{ t('recipes.batchImport.current', {}, 'Current') }}
+                  {{ t('recipes.batchImport.current', {}) }}
                 </span>
                 <span
                   v-for="b in badgesFor(v)"
@@ -840,7 +898,7 @@ watch(() => batchSummaryState.summary, (s) => {
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex min-w-0 items-center gap-2 font-mono text-[11px]">
                       <span v-if="inlineFor(v)?.progress !== null" class="font-semibold text-accent">{{ Math.round(inlineFor(v)?.progress ?? 0) }}%</span>
-                      <span v-else class="text-ink-soft">{{ inlineFor(v)?.detail || t('webui.detail.versions.downloading', {}, 'Downloading…') }}</span>
+                      <span v-else class="text-ink-soft">{{ inlineFor(v)?.detail || t('webui.detail.versions.downloading', {}) }}</span>
                       <span v-if="inlineFor(v)?.bytesLabel" class="truncate text-muted">{{ inlineFor(v)?.bytesLabel }}</span>
                     </div>
                     <button
@@ -849,7 +907,7 @@ watch(() => batchSummaryState.summary, (s) => {
                       data-testid="version-download-cancel"
                       :disabled="inlineFor(v)?.canCancel === false"
                       @click="onCancelInline(inlineFor(v)!)"
-                    >{{ inlineFor(v)?.canCancel === false ? t('common.status.cancelling', {}, 'Cancelling…') : t('common.actions.cancel', {}, 'Cancel') }}</button>
+                    >{{ inlineFor(v)?.canCancel === false ? t('common.status.cancelling', {}) : t('common.actions.cancel', {}) }}</button>
                   </div>
                   <div class="mt-1.5 h-1 w-full overflow-hidden rounded bg-line">
                     <div
@@ -876,17 +934,17 @@ watch(() => batchSummaryState.summary, (s) => {
                       rel="noopener noreferrer"
                       class="inline-flex h-7 items-center rounded-md border border-amber/40 bg-amber/10 px-2.5 text-xs font-medium text-amber hover:underline"
                       data-testid="version-download-ea-link"
-                    >{{ t('webui.download.unlockOnCivitai', {}, 'Unlock on CivitAI') }} ↗</a>
+                    >{{ t('webui.download.unlockOnCivitai', {}) }} ↗</a>
                     <button
                       type="button"
                       class="inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft hover:bg-hover"
                       data-testid="version-download-error-retry"
                       @click="onDirectDownload(v)"
-                    >{{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}</button>
+                    >{{ t('modals.autoOrganizePreview.retry', {}) }}</button>
                     <button
                       type="button"
                       class="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
-                      :aria-label="t('common.actions.close', {}, 'Dismiss')"
+                      :aria-label="t('common.actions.close', {})"
                       data-testid="version-download-error-dismiss"
                       @click="dismissInlineVersionDownload(v.versionId)"
                     >×</button>
@@ -895,35 +953,21 @@ watch(() => batchSummaryState.summary, (s) => {
 
                 <!-- Normal row action buttons inside right column -->
                 <div v-else class="mt-2 flex flex-wrap items-center gap-1.5">
-                  <!-- On-site-only: disabled Download with reason + Ignore / Unignore -->
+                  <!-- On-site-only: disabled Download with reason -->
                   <template v-if="isOnSiteOnly(v)">
                     <button
                       type="button"
                       disabled
                       class="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-surface-2 px-2.5 text-xs font-medium text-muted disabled:cursor-not-allowed disabled:opacity-65"
-                      :title="t('modals.model.versions.actions.downloadNotAllowedTooltip', {}, 'Only downloadable via CivitAI on-site generator')"
+                      :title="t('modals.model.versions.actions.downloadNotAllowedTooltip', {})"
                       data-testid="version-download-disabled"
                     >
                       <Download :size="13" aria-hidden="true" />
-                      <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-                      :disabled="busyAction"
-                      :data-version-id="v.versionId"
-                      :data-ignored="v.shouldIgnore ? 'true' : 'false'"
-                      :title="v.shouldIgnore
-                        ? t('modals.model.versions.actions.unignoreTooltip', {}, 'Resume update notifications for this version')
-                        : t('modals.model.versions.actions.ignoreTooltip', {}, 'Ignore update notifications for this version')"
-                      data-testid="version-ignore"
-                      @click="toggleIgnoreVersion(v)"
-                    >
-                      {{ v.shouldIgnore ? t('modals.model.versions.actions.unignore', {}, 'Unignore') : t('modals.model.versions.actions.ignore', {}, 'Ignore version') }}
+                      <span>{{ t('modals.model.versions.actions.download', {}) }}</span>
                     </button>
                   </template>
 
-                  <!-- In library: Delete + optional N files + Ignore version / Unignore -->
+                  <!-- In library: Delete + optional N files -->
                   <template v-else-if="v.isInLibrary">
                     <button
                       v-if="v.filePath"
@@ -931,10 +975,10 @@ watch(() => batchSummaryState.summary, (s) => {
                       class="inline-flex h-7 items-center rounded-md border border-danger/35 bg-danger/10 px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger/15"
                       :data-version-id="v.versionId"
                       data-testid="version-delete-local"
-                      :title="t('modals.model.versions.actions.deleteTooltip', {}, 'Delete this local version')"
+                      :title="t('modals.model.versions.actions.deleteTooltip', {})"
                       @click="openDelete(v)"
                     >
-                      {{ t('modals.model.versions.actions.delete', {}, 'Delete') }}
+                      {{ t('modals.model.versions.actions.delete', {}) }}
                     </button>
                     <button
                       v-if="versionDownloadMode(v) !== 'hidden' && v.fileCount && v.fileCount > 1"
@@ -943,23 +987,9 @@ watch(() => batchSummaryState.summary, (s) => {
                       :data-mode="'files'"
                       :data-version-id="v.versionId"
                       data-testid="version-download-files"
-                      :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {}, 'Choose which files to download')"
+                      :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {})"
                       @click="emit('open-version-wizard', v, 'files')"
-                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}, 'files') }}</button>
-                    <button
-                      type="button"
-                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-                      :disabled="busyAction"
-                      :data-version-id="v.versionId"
-                      :data-ignored="v.shouldIgnore ? 'true' : 'false'"
-                      :title="v.shouldIgnore
-                        ? t('modals.model.versions.actions.unignoreTooltip', {}, 'Resume update notifications for this version')
-                        : t('modals.model.versions.actions.ignoreTooltip', {}, 'Ignore update notifications for this version')"
-                      data-testid="version-ignore"
-                      @click="toggleIgnoreVersion(v)"
-                    >
-                      {{ v.shouldIgnore ? t('modals.model.versions.actions.unignore', {}, 'Unignore') : t('modals.model.versions.actions.ignore', {}, 'Ignore version') }}
-                    </button>
+                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}) }}</button>
                   </template>
 
                   <!-- Remote downloadable: primary Download (primary weight file) + N files wizard -->
@@ -969,11 +999,11 @@ watch(() => batchSummaryState.summary, (s) => {
                       class="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-strong"
                       :data-version-id="v.versionId"
                       data-testid="version-download"
-                      :title="t('modals.model.versions.actions.downloadTooltip', {}, 'Download this version')"
+                      :title="t('modals.model.versions.actions.downloadTooltip', {})"
                       @click="onDirectDownload(v)"
                     >
                       <Download :size="13" aria-hidden="true" />
-                      <span>{{ t('modals.model.versions.actions.download', {}, 'Download') }}</span>
+                      <span>{{ t('modals.model.versions.actions.download', {}) }}</span>
                     </button>
                     <button
                       v-if="v.fileCount && v.fileCount > 1"
@@ -982,10 +1012,51 @@ watch(() => batchSummaryState.summary, (s) => {
                       :data-mode="'files'"
                       :data-version-id="v.versionId"
                       data-testid="version-download-files"
-                      :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {}, 'Choose which files to download')"
+                      :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {})"
                       @click="emit('open-version-wizard', v, 'files')"
-                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}, 'files') }}</button>
+                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}) }}</button>
                   </template>
+
+                  <!-- Overflow menu holds Ignore / Unignore so ignored rows never show a duplicate Ignore button. -->
+                  <div class="relative ml-auto" data-version-more-menu>
+                    <button
+                      type="button"
+                      class="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
+                      :class="openMenuVersionId === v.versionId ? 'bg-hover text-ink' : ''"
+                      :aria-label="t('modelCard.actions.moreActions', {})"
+                      :title="t('modelCard.actions.moreActions', {})"
+                      aria-haspopup="menu"
+                      :aria-expanded="openMenuVersionId === v.versionId ? 'true' : 'false'"
+                      data-testid="version-more"
+                      :data-version-id="v.versionId"
+                      @click="toggleVersionMenu(v.versionId)"
+                    >
+                      <Ellipsis :size="15" aria-hidden="true" />
+                    </button>
+                    <div
+                      v-if="openMenuVersionId === v.versionId"
+                      role="menu"
+                      class="absolute bottom-full right-0 z-30 mb-1 min-w-[150px] rounded-lg border border-line-strong bg-surface p-1 shadow-[var(--lm-menu-shadow)]"
+                      data-testid="version-more-menu"
+                      :data-version-id="v.versionId"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="flex h-7 w-full items-center rounded-md px-2.5 text-left text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
+                        :disabled="busyAction"
+                        :data-version-id="v.versionId"
+                        :data-ignored="v.shouldIgnore ? 'true' : 'false'"
+                        :title="v.shouldIgnore
+                          ? t('modals.model.versions.actions.unignoreTooltip', {})
+                          : t('modals.model.versions.actions.ignoreTooltip', {})"
+                        data-testid="version-ignore"
+                        @click="onVersionMenuIgnoreClick(v)"
+                      >
+                        {{ v.shouldIgnore ? t('modals.model.versions.actions.unignore', {}) : t('modals.model.versions.actions.ignore', {}) }}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </template>
             </div>
@@ -1009,3 +1080,9 @@ watch(() => batchSummaryState.summary, (s) => {
     />
   </div>
 </template>
+
+<style scoped>
+.rich-version-row--ignored {
+  opacity: 0.55;
+}
+</style>

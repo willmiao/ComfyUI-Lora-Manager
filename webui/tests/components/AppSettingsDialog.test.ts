@@ -6,6 +6,7 @@ import { saveAppSettings } from '@/api/lora'
 import { assignLocation } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/lora')>()),
@@ -88,5 +89,30 @@ describe('AppSettingsDialog', () => {
     expect(href('settings-open-help')).toContain('open=help')
     expect(href('settings-open-doctor')).toContain('open=doctor')
     expect(href('settings-open-update')).toContain('open=update')
+  })
+
+  it('renders clean radio labels without restated descriptions and Bridge rows active while Apply is disabled', async () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    await mountDialog('next')
+    // Apply is disabled because draftMode === activeMode, but bridge links stay clickable.
+    expect(el<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
+
+    const dialog = el('app-settings-dialog')
+    expect(dialog.textContent).not.toContain('Modern single-page library interface')
+    expect(dialog.textContent).not.toContain('Original page-based LoRA Manager UI')
+    expect(dialog.textContent).not.toContain('Open advanced settings and maintenance tools in a classic page tab.')
+    expect(el('ui-mode-next').textContent).toContain('Studio Console (new UI)')
+    expect(el('ui-mode-legacy').textContent).toContain('Classic interface')
+
+    for (const id of ['settings-open-full', 'settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
+      const link = el<HTMLAnchorElement>(id)
+      expect(link.tagName).toBe('A')
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toContain('noopener')
+      expect(link.getAttribute('aria-disabled')).toBeNull()
+      expect(link.className).toContain('hover:bg-hover')
+      expect(link.className).toContain('text-ink')
+      expect(link.textContent).toContain('Opens in a new tab · keeps current interface')
+    }
   })
 })

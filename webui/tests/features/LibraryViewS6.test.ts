@@ -9,7 +9,9 @@ import { setI18nMessagesForTests } from '@/i18n'
 import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
+import { useFetchReportStore } from '@/stores/fetchReport'
 import { readLibraryFilters } from '@/features/library/libraryQuery'
+import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchLoras: vi.fn(),
@@ -25,6 +27,7 @@ const api = vi.hoisted(() => ({
   setModelSourceUrl: vi.fn(),
   fetchLoraModelTypes: vi.fn(),
   pushLoraActiveFilters: vi.fn(),
+  fetchAllCivitaiMetadata: vi.fn(),
 }))
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -106,6 +109,7 @@ beforeEach(() => {
   api.setModelSourceUrl.mockReset().mockResolvedValue({ success: true })
   api.fetchLoraModelTypes.mockReset().mockResolvedValue([])
   api.pushLoraActiveFilters.mockReset().mockResolvedValue(undefined)
+  api.fetchAllCivitaiMetadata.mockReset().mockResolvedValue({ success: true, updated: 1, total: 1, processed: 1 })
 })
 
 afterEach(() => {
@@ -282,5 +286,66 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     bodyQ('link-source-submit').click()
     await settle(20)
     expect(api.relinkModelCivitai).toHaveBeenCalledWith('/m/alpha.safetensors', { modelId: 777, modelVersionId: 888, source: undefined })
+  })
+
+  it('renders library-count in Inter sentence case without mono/uppercase classes', async () => {
+    await mountLib()
+    const count = bodyQ('library-count')
+    expect(count.className).not.toContain('font-mono')
+    expect(count.className).not.toContain('uppercase')
+    expect(count.textContent).toContain('models')
+    expect(count.textContent).not.toContain('MODELS')
+  })
+
+  it('Fetch all metadata full success emits one short completion toast with no View report action or auto-opened modal', async () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    await mountLib()
+    const toastStore = useToastStore()
+    const reportStore = useFetchReportStore()
+    toastStore.clearAll()
+    await openMoreAndClick('more-fetch-all-metadata')
+    await settle(40)
+
+    expect(api.fetchAllCivitaiMetadata).toHaveBeenCalledTimes(1)
+    expect(reportStore.modalOpen).toBe(false)
+    const msgs = toastStore.items.map((t) => t.message)
+    expect(msgs).toContain('Fetching all metadata…')
+    expect(msgs).toContain('Metadata updated')
+    expect(toastStore.items.every((t) => !t.actionLabel && !t.onAction)).toBe(true)
+    expect(msgs.some((m) => /item\(s\)|progress appears in Tasks/.test(m))).toBe(false)
+  })
+
+  it('Fetch all metadata partial failure auto-opens report modal without a competing warning toast', async () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    api.fetchAllCivitaiMetadata.mockResolvedValue({
+      success: true,
+      updated: 1,
+      failure_count: 2,
+      failures: [{ name: 'A', error: 'HTTP 500' }],
+      total: 3,
+      processed: 3,
+    })
+    await mountLib()
+    const reportStore = useFetchReportStore()
+    useToastStore().clearAll()
+    await openMoreAndClick('more-fetch-all-metadata')
+    await settle(40)
+
+    expect(reportStore.modalOpen).toBe(true)
+    const items = useToastStore().items
+    expect(items.some((t) => t.kind === 'warning' || Boolean(t.actionLabel))).toBe(false)
+    expect(items.map((t) => t.message)).toContain('Fetching all metadata…')
+  })
+
+  it('Fetch all metadata timeout catch toast states server continuation without Tasks layout direction', async () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    api.fetchAllCivitaiMetadata.mockRejectedValue(new Error('Request timeout after 30000ms'))
+    await mountLib()
+    await openMoreAndClick('more-fetch-all-metadata')
+    await settle(30)
+
+    const msgs = useToastStore().items.map((t) => t.message)
+    expect(msgs).toContain('Metadata fetch continues on the server')
+    expect(msgs.some((m) => m.includes('track progress in Tasks'))).toBe(false)
   })
 })

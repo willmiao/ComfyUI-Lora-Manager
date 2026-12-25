@@ -49,7 +49,12 @@ const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
 const taskStore = useTaskStore()
-const taskCenterOpen = ref(false)
+const taskCenterOpen = computed({
+  get: () => ui.taskCenterOpen,
+  set: (value: boolean) => {
+    ui.taskCenterOpen = value
+  },
+})
 const taskCenterWrap = ref<HTMLElement | null>(null)
 
 function onTaskCenterOutsidePointerDown(event: PointerEvent): void {
@@ -59,8 +64,13 @@ function onTaskCenterOutsidePointerDown(event: PointerEvent): void {
 }
 
 watch(taskCenterOpen, (open) => {
-  if (open) document.addEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
-  else document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
+  if (open) {
+    // Keep the bottom-right TaskDock collapsed while the Bell TaskCenter is open.
+    taskStore.setCollapsed(true)
+    document.addEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
+  } else {
+    document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -401,7 +411,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @close-auto-focus="onSearchOptionsCloseAutoFocus"
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="font-mono lm-t-micro font-medium uppercase tracking-[0.12em] text-subtle">
+                <span class="lm-t-micro font-medium text-subtle">
                   {{ t('header.search.options', {}, 'Search options') }}
                 </span>
                 <span class="font-mono lm-t-micro text-subtle">{{ t('header.search.searchIn', {}, 'Search in') }}</span>

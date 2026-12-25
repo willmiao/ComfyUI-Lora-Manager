@@ -288,7 +288,8 @@ describe('ModelDetailSheet Batch 2 — links, creator, tags, usage, base and mod
     expect(api.saveModelMetadata).toHaveBeenCalledWith(DETAIL_PATH, { modelDescription: 'Updated local model description' })
 
     await click(q('detail-notes-edit'))
-    expect(textOf(document.body)).toContain('Ctrl/Cmd + Enter to save')
+    expect(q('detail-notes-save').getAttribute('title')).toContain('Ctrl/Cmd + Enter to save')
+    expect(textOf(q('detail-notes'))).not.toContain('Ctrl/Cmd + Enter to save')
   })
 
   it('offers tag suggestions, lowercases only new tags, enforces 30 limits and skips clean Save', async () => {

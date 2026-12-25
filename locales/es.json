@@ -1754,7 +1754,7 @@
     },
     "sidebar": {
         "modelRoot": "Raíz",
-        "foldersTitle": "[TODO: Translate] FOLDERS",
+        "foldersTitle": "[TODO: Translate] Folders",
         "loraRoot": "[TODO: Translate] LoRA root",
         "foldersFailed": "[TODO: Translate] Folders unavailable",
         "noFolders": "[TODO: Translate] No subfolders yet.",
@@ -1764,13 +1764,12 @@
             "error": "[TODO: Translate] Library unavailable"
         },
         "libraryDetails": {
-            "title": "[TODO: Translate] LIBRARY",
+            "title": "[TODO: Translate] Library",
             "open": "[TODO: Translate] Open library details",
             "models": "[TODO: Translate] models",
             "onDisk": "[TODO: Translate] On disk",
             "rescan": "[TODO: Translate] Rescan",
             "rescanning": "[TODO: Translate] Rescanning…",
-            "sizeNote": "[TODO: Translate] Disk size counts model weights across all library roots; previews and sidecars are excluded.",
             "overviewFailed": "[TODO: Translate] Library totals are unavailable right now.",
             "loras": "[TODO: Translate] LoRAs",
             "checkpoints": "[TODO: Translate] Checkpoints",
@@ -3645,15 +3644,17 @@
         }
     },
     "webui": {
+        "toasts": {
+            "dismissNotification": "[TODO: Translate] Dismiss notification",
+            "autoDismissHint": "[TODO: Translate] Dismisses automatically"
+        },
         "settings": {
+            "bridgeNewTabHint": "[TODO: Translate] Opens in a new tab · keeps current interface",
             "uiModeLabel": "[TODO: Translate] Web UI version",
             "uiModeHint": "[TODO: Translate] Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
             "uiModeNext": "[TODO: Translate] Studio Console (new UI)",
-            "uiModeNextDesc": "[TODO: Translate] Modern single-page library interface",
             "uiModeLegacy": "[TODO: Translate] Classic interface",
-            "uiModeLegacyDesc": "[TODO: Translate] Original page-based LoRA Manager UI",
             "fullSettingsLabel": "[TODO: Translate] Full settings & maintenance",
-            "fullSettingsHint": "[TODO: Translate] Open advanced settings and maintenance tools in a classic page tab.",
             "fullSettingsLink": "[TODO: Translate] Open full settings (paths, accounts, organization)",
             "saveFailed": "[TODO: Translate] Could not save setting",
             "saving": "[TODO: Translate] Saving…"
@@ -3703,8 +3704,8 @@
         },
         "library": {
             "title": "[TODO: Translate] LoRA Library",
-            "models": "[TODO: Translate] MODELS",
-            "results": "[TODO: Translate] RESULTS",
+            "models": "[TODO: Translate] models",
+            "results": "[TODO: Translate] results",
             "allFolders": "[TODO: Translate] All folders",
             "folders": "[TODO: Translate] Folders",
             "sortBy": "[TODO: Translate] SORT BY",
@@ -3830,6 +3831,9 @@
             "standaloneShort": "[TODO: Translate] Standalone"
         },
         "detail": {
+            "suggestionsCount": "[TODO: Translate] Suggestions ({count})",
+            "baseModelLabel": "[TODO: Translate] Base model",
+            "fileNameLabel": "[TODO: Translate] File name",
             "allExamples": "[TODO: Translate] All examples",
             "backToOverview": "[TODO: Translate] Back to overview",
             "close": "[TODO: Translate] Close details",
@@ -3851,7 +3855,6 @@
             "exampleDeleted": "[TODO: Translate] Example deleted",
             "exampleLabel": "[TODO: Translate] EXAMPLE",
             "examplesCount": "[TODO: Translate] {count} EXAMPLES",
-            "examplesHint": "[TODO: Translate] CivitAI sync and custom imports share one gallery.",
             "fillFrame": "[TODO: Translate] Fill stage frame",
             "fillShort": "[TODO: Translate] Fill",
             "fitShort": "[TODO: Translate] Fit",
@@ -3865,7 +3868,7 @@
             "importChangeSettings": "[TODO: Translate] Change in Settings",
             "importClearAll": "[TODO: Translate] Clear all",
             "importClose": "[TODO: Translate] Close import dialog",
-            "importDestination": "[TODO: Translate] DESTINATION",
+            "importDestination": "[TODO: Translate] Destination",
             "importDropTitle": "[TODO: Translate] Drop images or videos here",
             "importErrorSummary": "[TODO: Translate] {count} file(s) could not be imported.",
             "importExamples": "[TODO: Translate] Import examples",
@@ -3874,8 +3877,8 @@
             "importImporting": "[TODO: Translate] Importing…",
             "importNotReady": "[TODO: Translate] Model is not ready to import yet",
             "importNotReadyBody": "[TODO: Translate] This model needs a file hash or file path before custom examples can be imported.",
-            "importQueueReady": "[TODO: Translate] {count} FILES READY",
-            "importQueueSelected": "[TODO: Translate] {count} FILES SELECTED",
+            "importQueueReady": "[TODO: Translate] {count} files ready",
+            "importQueueSelected": "[TODO: Translate] {count} files selected",
             "importReady": "[TODO: Translate] Ready",
             "importRemove": "[TODO: Translate] Remove {name}",
             "importRetryFailed": "[TODO: Translate] Retry {count} failed",
@@ -3899,8 +3902,7 @@
             "nextModel": "[TODO: Translate] Next model",
             "noCivitaiExamples": "[TODO: Translate] No CivitAI examples yet.",
             "noCustomExamples": "[TODO: Translate] No custom examples yet.",
-            "noExamplePathHint": "[TODO: Translate] example_images_path is not configured. Set it in Settings to enable imports.",
-            "noExamplesBody": "[TODO: Translate] Import your own images or videos, or add examples from CivitAI. The model preview still shows in the Showcase stage.",
+            "noExamplePathHint": "[TODO: Translate] Example images folder is not set. Set one in Settings to use local example images.",
             "noExamplesTitle": "[TODO: Translate] No examples yet",
             "noGenerationMeta": "[TODO: Translate] No generation metadata found for this example.",
             "noSelection": "[TODO: Translate] No model selected.",
@@ -3980,9 +3982,7 @@
             "locationOpenFailed": "[TODO: Translate] Could not open folder location",
             "hashCalculated": "[TODO: Translate] SHA256 hash calculated",
             "renameFile": "[TODO: Translate] Rename file",
-            "renameDiskNote": "[TODO: Translate] Renames the file on disk through the dedicated rename action.",
             "changeBaseModel": "[TODO: Translate] Change base model",
-            "notSet": "[TODO: Translate] Not set",
             "editUsageTips": "[TODO: Translate] Edit usage tips",
             "collapse": "[TODO: Translate] Collapse",
             "expandAll": "[TODO: Translate] Expand all",
@@ -4028,6 +4028,9 @@
             "sendingImage": "[TODO: Translate] Sending…"
         },
         "tasks": {
+            "titleExampleImagesSync": "[TODO: Translate] Example images sync",
+            "titleMetadataFetch": "[TODO: Translate] Metadata fetch",
+            "titleLibraryScan": "[TODO: Translate] Library scan",
             "collapse": "[TODO: Translate] Collapse tasks",
             "dismiss": "[TODO: Translate] Dismiss task",
             "running": "[TODO: Translate] Running",
@@ -4053,13 +4056,14 @@
             "clearCompleted": "[TODO: Translate] Clear finished"
         },
         "fetchAll": {
+            "allUpdatedShort": "[TODO: Translate] Metadata updated",
+            "reportScope": "[TODO: Translate] CivitAI metadata refresh",
             "viewReport": "[TODO: Translate] View report",
-            "started": "[TODO: Translate] Fetching all CivitAI metadata — progress appears in Tasks",
-            "continuesInTasks": "[TODO: Translate] Metadata fetch continues on the server — track progress in Tasks",
+            "started": "[TODO: Translate] Fetching all metadata…",
+            "continuesInTasks": "[TODO: Translate] Metadata fetch continues on the server",
             "failed": "[TODO: Translate] Could not fetch metadata from CivitAI",
             "menuItem": "[TODO: Translate] Fetch all CivitAI metadata",
             "cancelledInfo": "[TODO: Translate] Metadata fetch cancelled — partial results in report",
-            "rateLimitedInfo": "[TODO: Translate] CivitAI rate limit reached — partial results in report",
             "alreadyRunning": "[TODO: Translate] Bulk metadata fetch is already running",
             "rateLimitedTitle": "[TODO: Translate] Metadata fetch paused — rate limit",
             "cancelledTitle": "[TODO: Translate] Metadata fetch cancelled",
@@ -4070,9 +4074,6 @@
             "csvDownloadStarted": "[TODO: Translate] CSV download started",
             "statUpdated": "[TODO: Translate] Updated",
             "noFailures": "[TODO: Translate] No failures recorded.",
-            "failuresInReport": "[TODO: Translate] {count} item(s) failed — details in report",
-            "allUpdated": "[TODO: Translate] {count} item(s) updated",
-            "reportSubtitle": "[TODO: Translate] {succeeded} updated, {failed} failed, {skipped} skipped — {total} scanned",
             "offlineHint": "[TODO: Translate] {offline} offline skipped, {remaining} not processed",
             "allSucceeded": "[TODO: Translate] All {count} items updated successfully"
         },

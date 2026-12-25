@@ -308,7 +308,8 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     expect(civitai.getAttribute('target')).toBe('_blank')
     expect(qExists('detail-empty-settings')).toBe(true)
     expect(textOf(q('detail-examples-empty'))).toContain('No examples yet')
-    expect(textOf(q('detail-examples-empty'))).toContain('The model preview still shows in the Showcase stage.')
+    expect(textOf(q('detail-examples-empty'))).not.toContain('The model preview still shows in the Showcase stage.')
+    expect(qExists('detail-empty-import')).toBe(true)
   })
 
   it('shows generation metadata, copies prompts and links the original', async () => {
@@ -961,6 +962,7 @@ describe('ModelDetailSheet — import examples integration', () => {
     expect(qExists('detail-examples-empty')).toBe(false)
     expect(qExists('detail-examples-path-banner')).toBe(true)
     expect(qExists('detail-empty-path-hint')).toBe(true)
+    expect(textOf(q('detail-empty-path-hint'))).not.toContain('example_images_path')
     expect(qExists('detail-empty-settings')).toBe(true)
   })
 

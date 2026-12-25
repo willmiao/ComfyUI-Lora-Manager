@@ -134,7 +134,7 @@ const formatsLabel = computed(() =>
   t('webui.detail.importFormats', {}, 'JPG · PNG · WEBP · GIF · WEBM · MP4'),
 )
 const cancelLabel = computed(() => t('common.actions.cancel', {}, 'Cancel'))
-const destinationLabel = computed(() => t('webui.detail.importDestination', {}, 'DESTINATION'))
+const destinationLabel = computed(() => t('webui.detail.importDestination', {}, 'Destination'))
 const changeSettingsLabel = computed(() =>
   t('webui.detail.importChangeSettings', {}, 'Change in Settings'),
 )
@@ -178,8 +178,8 @@ const allReady = computed(
 const queueHeading = computed(() => {
   const count = rows.value.length
   return allReady.value
-    ? t('webui.detail.importQueueReady', { count }, `${count} FILES READY`)
-    : t('webui.detail.importQueueSelected', { count }, `${count} FILES SELECTED`)
+    ? t('webui.detail.importQueueReady', { count }, `${count} files ready`)
+    : t('webui.detail.importQueueSelected', { count }, `${count} files selected`)
 })
 const totalSize = computed(() =>
   rows.value.reduce((sum, row) => sum + (Number.isFinite(row.file.size) ? row.file.size : 0), 0),
@@ -721,7 +721,7 @@ onBeforeUnmount(() => {
               @change="onInputChange"
             />
             <div
-              class="mt-2 font-mono lm-t-micro uppercase tracking-[0.04em] text-subtle"
+              class="mt-2 font-sans lm-t-micro text-subtle"
             >
               {{ formatsLabel }}
             </div>
@@ -740,7 +740,7 @@ onBeforeUnmount(() => {
           <div v-if="rows.length" class="mt-3.5">
             <div class="flex items-center justify-between gap-2">
               <span
-                class="font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-accent"
+                class="font-sans lm-t-micro font-medium text-accent"
               >
                 {{ queueHeading }}
               </span>
@@ -777,7 +777,7 @@ onBeforeUnmount(() => {
                     {{ row.name }}
                   </div>
                   <div
-                    class="mt-0.5 truncate font-mono lm-t-micro uppercase tracking-[0.03em] text-subtle"
+                    class="mt-0.5 truncate font-sans lm-t-micro text-subtle"
                   >
                     {{ rowMeta(row) }}
                   </div>
@@ -852,7 +852,7 @@ onBeforeUnmount(() => {
             <Folder :size="15" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
             <div class="min-w-0 flex-1">
               <div
-                class="font-mono lm-t-micro font-medium uppercase tracking-[0.08em] text-subtle"
+                class="font-sans lm-t-micro font-medium text-subtle"
               >
                 {{ destinationLabel }}
               </div>
@@ -874,7 +874,7 @@ onBeforeUnmount(() => {
           <!-- Footer -->
           <footer class="mt-4 flex items-center justify-between gap-3">
             <span
-              class="min-w-0 truncate font-mono lm-t-micro uppercase tracking-[0.04em] text-subtle"
+              class="min-w-0 truncate font-sans lm-t-micro text-subtle"
             >
               {{ summaryLabel }}
             </span>

@@ -1,5 +1,6 @@
 import type { AppSettings, LoraModel } from '@/api/types'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 /** Deterministic model fixture. Override only what a test cares about. */
 export function makeModel(overrides: Partial<LoraModel> = {}): LoraModel {
@@ -30,7 +31,7 @@ export function makeSettings(overrides: Partial<AppSettings> = {}): AppSettings 
   }
 }
 
-/** Empty catalog so `t(key, params, fallback)` returns the component's English fallback. */
+/** Empty local messages with the real en.json fallback, mirroring production runtime. */
 export function resetI18n(): void {
-  setI18nMessagesForTests('en', {}, {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
 }

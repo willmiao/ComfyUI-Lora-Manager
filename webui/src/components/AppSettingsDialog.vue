@@ -22,6 +22,9 @@ const saveError = ref('')
 // This dialog only renders inside the Studio SPA shell, so the active UI is next.
 const activeMode: UiMode = 'next'
 const canApply = computed(() => !saving.value && draftMode.value !== activeMode)
+const bridgeNewTabHint = computed(() =>
+  t('webui.settings.bridgeNewTabHint', {}),
+)
 
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled])',
@@ -71,7 +74,7 @@ async function onApply(): Promise<void> {
     // reload clean /loras so the shell middleware serves the chosen UI.
     assignLocation(runtime.url('/loras'))
   } catch (error) {
-    saveError.value = (error as Error)?.message || t('webui.settings.saveFailed', {}, 'Could not save setting')
+    saveError.value = (error as Error)?.message || t('webui.settings.saveFailed', {})
     saving.value = false
   }
 }
@@ -108,7 +111,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         ref="dialogEl"
         role="dialog"
         aria-modal="true"
-        :aria-label="t('common.actions.settings', {}, 'Settings')"
+        :aria-label="t('common.actions.settings', {})"
         class="flex max-h-[calc(100vh-32px)] w-full max-w-[480px] flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface text-ink shadow-[var(--lm-menu-shadow)]"
         data-testid="app-settings-dialog"
       >
@@ -117,13 +120,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
               <SettingsIcon :size="16" :stroke-width="1.8" />
             </span>
-            <h2 class="lm-t-h2 font-semibold text-ink-strong">{{ t('common.actions.settings', {}, 'Settings') }}</h2>
+            <h2 class="lm-t-h2 font-semibold text-ink-strong">{{ t('common.actions.settings', {}) }}</h2>
           </div>
           <button
             ref="closeBtnEl"
             type="button"
             class="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             :disabled="saving"
             data-testid="app-settings-close"
             @click="emit('close')"
@@ -135,42 +138,36 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <section aria-labelledby="ui-mode-section-title">
             <h3 id="ui-mode-section-title" class="lm-t-sm font-semibold text-ink">
-              {{ t('webui.settings.uiModeLabel', {}, 'Web UI version') }}
+              {{ t('webui.settings.uiModeLabel', {}) }}
             </h3>
             <p class="mt-1 lm-t-xs leading-relaxed text-muted">
-              {{ t('webui.settings.uiModeHint', {}, 'Choose which interface opens when visiting the LoRA page. Switching reloads the page.') }}
+              {{ t('webui.settings.uiModeHint', {}) }}
             </p>
-            <div class="mt-3 grid gap-2.5" role="radiogroup" :aria-label="t('webui.settings.uiModeLabel', {}, 'Web UI version')">
+            <div class="mt-3 grid gap-2.5" role="radiogroup" :aria-label="t('webui.settings.uiModeLabel', {})">
               <button
                 type="button"
                 role="radio"
                 :aria-checked="draftMode === 'next'"
-                class="flex flex-col items-start gap-1 rounded-xl border px-3.5 py-3 text-left transition-colors"
+                class="flex items-center rounded-xl border px-3.5 py-2.5 text-left transition-colors"
                 :class="draftMode === 'next' ? 'border-accent bg-accent-soft' : 'border-line-strong bg-surface-2 hover:bg-hover'"
                 data-testid="ui-mode-next"
                 @click="draftMode = 'next'"
               >
                 <span class="lm-t-base font-semibold text-ink-strong">
-                  {{ t('webui.settings.uiModeNext', {}, 'Studio Console (new UI)') }}
-                </span>
-                <span class="lm-t-xs text-muted">
-                  {{ t('webui.settings.uiModeNextDesc', {}, 'Modern single-page library interface') }}
+                  {{ t('webui.settings.uiModeNext', {}) }}
                 </span>
               </button>
               <button
                 type="button"
                 role="radio"
                 :aria-checked="draftMode === 'legacy'"
-                class="flex flex-col items-start gap-1 rounded-xl border px-3.5 py-3 text-left transition-colors"
+                class="flex items-center rounded-xl border px-3.5 py-2.5 text-left transition-colors"
                 :class="draftMode === 'legacy' ? 'border-accent bg-accent-soft' : 'border-line-strong bg-surface-2 hover:bg-hover'"
                 data-testid="ui-mode-legacy"
                 @click="draftMode = 'legacy'"
               >
                 <span class="lm-t-base font-semibold text-ink-strong">
-                  {{ t('webui.settings.uiModeLegacy', {}, 'Classic interface') }}
-                </span>
-                <span class="lm-t-xs text-muted">
-                  {{ t('webui.settings.uiModeLegacyDesc', {}, 'Original page-based LoRA Manager UI') }}
+                  {{ t('webui.settings.uiModeLegacy', {}) }}
                 </span>
               </button>
             </div>
@@ -178,57 +175,73 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
           <section class="border-t border-line pt-4" aria-labelledby="full-settings-title">
             <h3 id="full-settings-title" class="lm-t-sm font-semibold text-ink">
-              {{ t('webui.settings.fullSettingsLabel', {}, 'Full settings & maintenance') }}
+              {{ t('webui.settings.fullSettingsLabel', {}) }}
             </h3>
-            <p class="mt-1 lm-t-xs leading-relaxed text-muted">
-              {{ t('webui.settings.fullSettingsHint', {}, 'Open advanced settings and maintenance tools in a classic page tab.') }}
-            </p>
-            <div class="mt-2.5 flex flex-col gap-1.5">
+            <div class="mt-2 flex flex-col gap-0.5">
               <a
                 :href="classicModalHref('settings')"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface-2 px-3 py-2 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex min-h-[40px] items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-ink transition-colors hover:bg-hover"
                 data-testid="settings-open-full"
               >
-                <span class="flex items-center gap-2.5">
-                  <SettingsIcon :size="15" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('webui.settings.fullSettingsLink', {}, 'Open full settings (paths, accounts, organization)') }}
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <SettingsIcon :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-col">
+                    <span class="lm-t-sm text-ink">{{ t('webui.settings.fullSettingsLink', {}) }}</span>
+                    <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
+                  </span>
                 </span>
-                <ExternalLink :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
               </a>
-              <div class="grid grid-cols-3 gap-1.5">
-                <a
-                  :href="classicModalHref('help')"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2 py-2 lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                  data-testid="settings-open-help"
-                >
-                  <LifeBuoy :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('common.actions.help', {}, 'Help') }}
-                </a>
-                <a
-                  :href="classicModalHref('doctor')"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2 py-2 lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                  data-testid="settings-open-doctor"
-                >
-                  <Stethoscope :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('doctor.title', {}, 'Doctor') }}
-                </a>
-                <a
-                  :href="classicModalHref('update')"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2 py-2 lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                  data-testid="settings-open-update"
-                >
-                  <RefreshCw :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
-                  {{ t('update.tabs.updates', {}, 'Updates') }}
-                </a>
-              </div>
+              <a
+                :href="classicModalHref('help')"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex min-h-[40px] items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-ink transition-colors hover:bg-hover"
+                data-testid="settings-open-help"
+              >
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <LifeBuoy :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-col">
+                    <span class="lm-t-sm text-ink">{{ t('common.actions.help', {}) }}</span>
+                    <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
+                  </span>
+                </span>
+                <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+              </a>
+              <a
+                :href="classicModalHref('doctor')"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex min-h-[40px] items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-ink transition-colors hover:bg-hover"
+                data-testid="settings-open-doctor"
+              >
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <Stethoscope :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-col">
+                    <span class="lm-t-sm text-ink">{{ t('doctor.title', {}) }}</span>
+                    <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
+                  </span>
+                </span>
+                <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+              </a>
+              <a
+                :href="classicModalHref('update')"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex min-h-[40px] items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-ink transition-colors hover:bg-hover"
+                data-testid="settings-open-update"
+              >
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <RefreshCw :size="15" :stroke-width="1.8" class="flex-none text-muted" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-col">
+                    <span class="lm-t-sm text-ink">{{ t('update.tabs.updates', {}) }}</span>
+                    <span class="lm-t-xs text-muted">{{ bridgeNewTabHint }}</span>
+                  </span>
+                </span>
+                <ExternalLink :size="13" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+              </a>
             </div>
           </section>
 
@@ -245,7 +258,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             data-testid="app-settings-cancel"
             @click="emit('close')"
           >
-            {{ t('common.actions.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}) }}
           </button>
           <button
             type="button"
@@ -254,7 +267,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             data-testid="app-settings-apply"
             @click="onApply"
           >
-            {{ saving ? t('webui.settings.saving', {}, 'Saving…') : t('common.actions.save', {}, 'Save') }}
+            {{ saving ? t('webui.settings.saving', {}) : t('common.actions.save', {}) }}
           </button>
         </div>
       </div>

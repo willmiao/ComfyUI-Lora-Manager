@@ -498,3 +498,8 @@ html[lang^="ja"] .uppercase,
 html[lang^="ko"] .uppercase {
   text-transform: none !important;
 }
+html[lang^="zh"] [class*="tracking-"],
+html[lang^="ja"] [class*="tracking-"],
+html[lang^="ko"] [class*="tracking-"] {
+  letter-spacing: normal;
+}

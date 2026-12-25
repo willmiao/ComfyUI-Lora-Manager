@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center justify-between gap-2">
             <span class="truncate text-[13px] font-semibold text-ink" data-testid="node-selector-title">{{ headerTitle }}</span>
             <span
-              class="flex-none rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase text-accent"
+              class="flex-none rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-accent"
               data-testid="node-selector-mode-badge"
             >{{ modeLabel }}</span>
           </div>

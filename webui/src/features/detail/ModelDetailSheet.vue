@@ -283,7 +283,7 @@ const showWarning = computed(() => Boolean(detail.value) && detailsError.value)
 
 const loadErrorDetail = computed(() => {
   if (detailsQuery.error.value) return (detailsQuery.error.value as Error).message || String(detailsQuery.error.value)
-  if (!props.filePath && !props.initialModel) return t('webui.detail.noSelection', {}, 'No model selected.')
+  if (!props.filePath && !props.initialModel) return t('webui.detail.noSelection', {})
   return ''
 })
 
@@ -307,17 +307,17 @@ const hasVersions = computed(() => detail.value?.modelId != null)
 
 const availableTabs = computed<DetailTabItem[]>(() => {
   const tabs: DetailTabItem[] = [
-    { key: 'overview', label: t('statistics.tabs.overview', {}, 'Overview') },
+    { key: 'overview', label: t('statistics.tabs.overview', {}) },
     {
       key: 'examples',
-      label: t('modals.model.tabs.examples', {}, 'Examples'),
+      label: t('modals.model.tabs.examples', {}),
       count: detail.value?.examples.length ?? 0,
     },
   ]
   if (hasVersions.value) {
     tabs.push({
       key: 'versions',
-      label: t('modals.model.tabs.versions', {}, 'Versions'),
+      label: t('modals.model.tabs.versions', {}),
     })
   }
   return tabs
@@ -396,7 +396,7 @@ watch(() => [props.open, props.filePath] as const, resetTransientState)
  * ------------------------------------------------------------------------- */
 
 const subtypeBadge = computed(() => getSubtypeBadge(detail.value?.subtype))
-const baseLabel = computed(() => detail.value?.baseModel || t('modals.model.metadata.unknown', {}, 'Unknown'))
+const baseLabel = computed(() => detail.value?.baseModel || t('modals.model.metadata.unknown', {}))
 const baseLabelUpper = computed(() => baseLabel.value.toUpperCase())
 
 const visibleTags = computed(() => detail.value?.tags.slice(0, MAX_VISIBLE_TAGS) ?? [])
@@ -423,13 +423,13 @@ const hasCreatorRow = computed(() =>
 const effectiveFavorite = computed(() => props.favorite ?? detail.value?.favorite ?? false)
 const favoriteLabel = computed(() =>
   effectiveFavorite.value
-    ? t('modelCard.actions.removeFromFavorites', {}, 'Remove from favorites')
-    : t('modelCard.actions.addToFavorites', {}, 'Add to favorites'),
+    ? t('modelCard.actions.removeFromFavorites', {})
+    : t('modelCard.actions.addToFavorites', {}),
 )
 
 const civitaiHeaderLink = computed(() =>
   detail.value?.civitaiPageUrl
-    ? { href: detail.value.civitaiPageUrl, label: t('modelCard.actions.viewOnCivitai', {}, 'View on CivitAI') }
+    ? { href: detail.value.civitaiPageUrl, label: t('modelCard.actions.viewOnCivitai', {}) }
     : null,
 )
 
@@ -439,7 +439,7 @@ const sourceHeaderLink = computed(() => {
   const label = current.sourcePageLabel || 'Source'
   const text =
     label === 'Hugging Face'
-      ? t('modelCard.actions.viewOnHuggingFace', {}, 'View on Hugging Face')
+      ? t('modelCard.actions.viewOnHuggingFace', {})
       : t('modelCard.actions.viewOnSource', { source: label }, `View on ${label}`)
   return { href: current.sourcePageUrl, label: text }
 })
@@ -462,7 +462,7 @@ const currentCreator = computed<CreatorSelection | null>(() => {
   return { username, image: detail.value?.creatorImage || null }
 })
 const creatorManualHint = computed(() =>
-  t('modals.model.metadata.creatorManualHint', {}, "Added manually. Metadata refresh won't overwrite it."),
+  t('modals.model.metadata.creatorManualHint', {}),
 )
 
 function toggleCreatorPicker(): void {
@@ -537,8 +537,8 @@ const usageTipChips = computed<UsageTipChip[]>(() => {
   const hasMin = minRaw !== undefined && minRaw !== null && minRaw !== ''
   const hasMax = maxRaw !== undefined && maxRaw !== null && maxRaw !== ''
   if (hasMin || hasMax) {
-    const minLabel = t('modals.model.usageTips.strengthMin', {}, 'Strength Min')
-    const maxLabel = t('modals.model.usageTips.strengthMax', {}, 'Strength Max')
+    const minLabel = t('modals.model.usageTips.strengthMin', {})
+    const maxLabel = t('modals.model.usageTips.strengthMax', {})
     const minText = hasMin ? formatTipValue(minRaw) : ''
     const maxText = hasMax ? formatTipValue(maxRaw) : ''
     const label =
@@ -553,7 +553,7 @@ const usageTipChips = computed<UsageTipChip[]>(() => {
     ].join(' · ')
     const compactRange = hasMin && hasMax ? `${minText}–${maxText}` : ''
     if (compactRange) {
-      chips.push({ key: 'strength_min_max', label: t('webui.detail.rangeShort', {}, 'Range'), value: compactRange, title })
+      chips.push({ key: 'strength_min_max', label: t('webui.detail.rangeShort', {}), value: compactRange, title })
     } else if (hasMin) {
       chips.push({ key: 'strength_min_max', label: minLabel, value: minText, title })
     } else {
@@ -578,9 +578,9 @@ const shaShort = computed(() => {
   const sha = detail.value?.sha256 || ''
   if (sha) return sha.length > 20 ? `${sha.slice(0, 10)}…${sha.slice(-6)}` : sha
   const status = (detail.value?.hashStatus || '').toLowerCase()
-  if (status === 'failed') return t('modals.model.metadata.hashFailed', {}, 'Calculation failed')
+  if (status === 'failed') return t('modals.model.metadata.hashFailed', {})
   if (status === 'pending' || status === 'calculating') {
-    return t('modals.model.metadata.hashPending', {}, 'Not calculated yet')
+    return t('modals.model.metadata.hashPending', {})
   }
   return '—'
 })
@@ -594,13 +594,13 @@ const showModelDescription = computed(() => {
 
 const currentVersionId = computed(() => detail.value?.versionId ?? null)
 
-const deleteModelLabel = computed(() => t('modals.deleteModel.title', {}, 'Delete Model'))
+const deleteModelLabel = computed(() => t('modals.deleteModel.title', {}))
 const sendToWorkflowLabel = computed(() =>
-  t('modals.model.actions.sendToWorkflow', {}, 'Send to ComfyUI'),
+  t('modals.model.actions.sendToWorkflow', {}),
 )
 
 const inLibraryLabel = computed(() => {
-  const inLibrary = t('modals.model.versions.badges.inLibrary', {}, 'In library')
+  const inLibrary = t('modals.model.versions.badges.inLibrary', {})
   return `${inLibrary} · ${baseLabel.value}`
 })
 
@@ -657,13 +657,13 @@ watch(
 function nsfwLabelFor(level: number | null | undefined): string {
   switch (nsfwLabelKind(level)) {
     case 'xxx':
-      return t('modelCard.nsfw.xxxRated', {}, 'XXX-rated Content')
+      return t('modelCard.nsfw.xxxRated', {})
     case 'x':
-      return t('modelCard.nsfw.xRated', {}, 'X-rated Content')
+      return t('modelCard.nsfw.xRated', {})
     case 'r':
-      return t('modelCard.nsfw.rRated', {}, 'R-rated Content')
+      return t('modelCard.nsfw.rRated', {})
     default:
-      return t('modelCard.nsfw.matureContent', {}, 'Mature Content')
+      return t('modelCard.nsfw.matureContent', {})
   }
 }
 
@@ -735,9 +735,9 @@ const filterCounts = computed(() => ({
 
 const remoteExampleFilterLabel = computed(() => {
   const remote = examples.value.filter((example) => example.source !== 'custom')
-  if (!remote.length) return t('webui.detail.sourceCivitai', {}, 'CivitAI')
+  if (!remote.length) return t('webui.detail.sourceCivitai', {})
   const platforms = new Set(remote.map((example) => example.platform || 'civitai'))
-  if (platforms.size > 1) return t('webui.detail.remoteSourceFilter', {}, 'Remote')
+  if (platforms.size > 1) return t('webui.detail.remoteSourceFilter', {})
   return examplePlatformLabel(remote[0]!)
 })
 
@@ -887,7 +887,7 @@ function exampleAltFor(example: ModelDetailExample): string {
 function ratingLabel(level: number | null | undefined): string {
   const normalized = normalizedExampleRating(level)
   const option = EXAMPLE_RATING_OPTIONS.find((entry) => entry.level === normalized)
-  return option ? t(option.labelKey, {}, option.fallback) : t('webui.rating.unrated', {}, 'Unrated')
+  return option ? t(option.labelKey, {}, option.fallback) : t('webui.rating.unrated', {})
 }
 
 const examplesCountLabel = computed(() => {
@@ -1017,7 +1017,7 @@ const lightboxItems = computed(() =>
         isVideo: showHeroVideo.value,
         blurred: heroBlurActive.value,
         nsfwLabel: heroNsfwLabel.value,
-        badgeLabel: t('webui.detail.previewBadge', {}, 'PREVIEW'),
+        badgeLabel: t('webui.detail.previewBadge', {}),
         caption: heroAlt.value,
         originalHref: previewSrc.value || undefined,
       }
@@ -1032,10 +1032,10 @@ const lightboxItems = computed(() =>
       isVideo: example.isVideo,
       blurred: isExampleBlurred(example),
       nsfwLabel: nsfwLabelFor(example.nsfwLevel),
-      badgeLabel: `${t('webui.detail.exampleLabel', {}, 'EXAMPLE')} ${exampleOrdinal(example)} · ${
+      badgeLabel: `${t('webui.detail.exampleLabel', {})} ${exampleOrdinal(example)} · ${
         example.source === 'custom'
-          ? t('webui.detail.sourceCustom', {}, 'CUSTOM')
-          : t('webui.detail.sourceCivitai', {}, 'CIVITAI')
+          ? t('webui.detail.sourceCustom', {})
+          : t('webui.detail.sourceCivitai', {})
       }`,
       caption: example.meta?.prompt || exampleAltFor(example),
       originalHref: mediaUrl || undefined,
@@ -1068,13 +1068,13 @@ const contextParams = computed(() => {
   const meta = contextMeta.value
   if (!meta) return []
   const rows: { key: string; label: string; value: string }[] = [
-    { key: 'steps', label: t('webui.detail.paramSteps', {}, 'STEPS'), value: meta.steps },
-    { key: 'sampler', label: t('webui.detail.paramSampler', {}, 'SAMPLER'), value: meta.sampler },
-    { key: 'cfg', label: t('modals.model.samplingPresets.cfg', {}, 'CFG'), value: meta.cfgScale },
-    { key: 'seed', label: t('webui.detail.paramSeed', {}, 'SEED'), value: meta.seed },
-    { key: 'size', label: t('webui.detail.paramSize', {}, 'SIZE'), value: meta.size },
-    { key: 'clipSkip', label: t('webui.detail.paramClipSkip', {}, 'CLIP SKIP'), value: meta.clipSkip },
-    { key: 'model', label: t('webui.detail.paramModel', {}, 'MODEL'), value: meta.model },
+    { key: 'steps', label: t('webui.detail.paramSteps', {}), value: meta.steps },
+    { key: 'sampler', label: t('webui.detail.paramSampler', {}), value: meta.sampler },
+    { key: 'cfg', label: t('modals.model.samplingPresets.cfg', {}), value: meta.cfgScale },
+    { key: 'seed', label: t('webui.detail.paramSeed', {}), value: meta.seed },
+    { key: 'size', label: t('webui.detail.paramSize', {}), value: meta.size },
+    { key: 'clipSkip', label: t('webui.detail.paramClipSkip', {}), value: meta.clipSkip },
+    { key: 'model', label: t('webui.detail.paramModel', {}), value: meta.model },
   ]
   return rows.filter((row) => row.value)
 })
@@ -1093,14 +1093,14 @@ const contextLink = computed<{ href: string; label: string } | null>(() => {
       }
     }
     if (example.source === 'civitai' && detail.value?.civitaiUrl) {
-      return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }
+      return { href: detail.value.civitaiUrl, label: t('webui.detail.openOnCivitai', {}) }
     }
     const href = runtime.mediaUrl(example.url)
-    return href ? { href, label: t('webui.detail.openOriginal', {}, 'Open original') } : null
+    return href ? { href, label: t('webui.detail.openOriginal', {}) } : null
   }
   const previewUrl = previewSrc.value
   return previewUrl && !usingFallback.value
-    ? { href: previewUrl, label: t('webui.detail.openOriginal', {}, 'Open original') }
+    ? { href: previewUrl, label: t('webui.detail.openOriginal', {}) }
     : null
 })
 
@@ -1119,7 +1119,7 @@ function exampleBlurStyle(example: ModelDetailExample | null | undefined): Recor
 }
 
 function showcaseItemLabel(item: ShowcaseItem): string {
-  if (item.kind === 'preview') return t('webui.detail.viewPreview', {}, 'View preview')
+  if (item.kind === 'preview') return t('webui.detail.viewPreview', {})
   return item.example ? exampleAltFor(item.example) : ''
 }
 
@@ -1196,10 +1196,10 @@ function setExampleFilter(filter: ExampleFilter): void {
 const filteredEmptyLabel = computed(() => {
   if (!examples.value.length) return ''
   if (exampleFilter.value === 'custom') {
-    return t('webui.detail.noCustomExamples', {}, 'No custom examples yet.')
+    return t('webui.detail.noCustomExamples', {})
   }
   if (exampleFilter.value === 'civitai') {
-    return t('webui.detail.noCivitaiExamples', {}, 'No CivitAI examples yet.')
+    return t('webui.detail.noCivitaiExamples', {})
   }
   return ''
 })
@@ -1278,7 +1278,7 @@ async function updateExampleRating(example: ModelDetailExample, level: number): 
   if (ratingBusyKey.value) return
   if (!canManageExamples.value) {
     toast.error(
-      t('webui.detail.ratingNeedsHash', {}, 'The model hash is not ready yet, so the content rating cannot be changed.'),
+      t('webui.detail.ratingNeedsHash', {}),
     )
     return
   }
@@ -1333,7 +1333,7 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
   if (example.key === effectivePreviewSourceKey.value) return
   const modelPath = targetFilePath.value
   if (!modelPath) {
-    toast.error(t('webui.detail.setPreviewFailed', { message: 'Missing model path' }, 'Failed to set preview: {message}'))
+    toast.error(t('webui.detail.setPreviewFailed', { message: 'Missing model path' }))
     return
   }
   previewBusyKey.value = example.key
@@ -1378,7 +1378,7 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
     stageMediaFailed.value = false
     heroRevealed.value = false
     }
-    toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
+    toast.success(t('toast.api.previewUpdated', {}))
     // The detail cache already holds the new preview URL/level; refresh only
     // the list thumbnails so the sheet never flashes the old preview.
     void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
@@ -1448,13 +1448,13 @@ function openPreviewRatingMenu(event: MouseEvent): void {
 async function copyExamplePrompt(example: ModelDetailExample): Promise<void> {
   const prompt = example.meta?.prompt || ''
   if (!prompt) return
-  await copyValue(prompt, t('webui.detail.promptCopied', {}, 'Prompt copied to clipboard.'))
+  await copyValue(prompt, t('webui.detail.promptCopied', {}))
 }
 
 async function copyExampleNegative(example: ModelDetailExample): Promise<void> {
   const negative = example.meta?.negativePrompt || ''
   if (!negative) return
-  await copyValue(negative, t('webui.detail.negativePromptCopied', {}, 'Negative prompt copied to clipboard.'))
+  await copyValue(negative, t('webui.detail.negativePromptCopied', {}))
 }
 
 function onExampleMenuClose(): void {
@@ -1540,7 +1540,7 @@ async function confirmDeleteExample(): Promise<void> {
   const target = deleteTarget.value
   if (!target || deleteBusy.value) return
   if (!target.customId || !modelHash.value) {
-    deleteError.value = t('webui.detail.deleteNeedsHash', {}, 'The model hash is not ready yet, so this example cannot be deleted.')
+    deleteError.value = t('webui.detail.deleteNeedsHash', {})
     return
   }
   deleteBusy.value = true
@@ -1571,7 +1571,7 @@ async function confirmDeleteExample(): Promise<void> {
     deleteTargetKey.value = null
     }
     restoreExampleFocus(target.key)
-    toast.success(t('webui.detail.exampleDeleted', {}, 'Example deleted'))
+    toast.success(t('webui.detail.exampleDeleted', {}))
     invalidateShowcaseCaches()
   } catch (error) {
     deleteError.value = (error as Error)?.message || String(error)
@@ -1647,7 +1647,7 @@ async function copyValue(value: string, message: string): Promise<boolean> {
     toast.success(message)
     return true
   } catch {
-    toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+    toast.error(t('webui.library.clipboardFailed', {}))
     return false
   }
 }
@@ -1856,7 +1856,7 @@ const baseMenuRows = computed<BaseMenuRow[]>(() => {
   const rows: BaseMenuRow[] = []
   let index = 0
   if (choices.suggested.length) {
-    rows.push({ key: 'header-suggested', header: t('modals.model.metadata.baseModelSuggested', {}, 'Suggested') })
+    rows.push({ key: 'header-suggested', header: t('modals.model.metadata.baseModelSuggested', {}) })
     for (const value of choices.suggested) {
       rows.push({ key: `s-${value}`, value, index: index++, custom: false })
     }
@@ -2325,19 +2325,19 @@ function appendTagValues(rawValues: string[]): boolean {
   const incoming = rawValues.map((value) => value.trim().toLowerCase()).filter(Boolean)
   if (!incoming.length) return true
   if (incoming.some((tag) => tag.length > 30)) {
-    inlineError.value = t('modelTags.validation.maxLength', {}, 'Tag should not exceed 30 characters')
+    inlineError.value = t('modelTags.validation.maxLength', {})
     return false
   }
   const seenBatch = new Set<string>()
   for (const tag of incoming) {
     if (seenBatch.has(tag) || tagDraftLowerSet.value.has(tag)) {
-      inlineError.value = t('modelTags.validation.duplicate', {}, 'This tag already exists')
+      inlineError.value = t('modelTags.validation.duplicate', {})
       return false
     }
     seenBatch.add(tag)
   }
   if (tagDrafts.value.length + incoming.length > 30) {
-    inlineError.value = t('modelTags.validation.maxCount', {}, 'Maximum 30 tags allowed')
+    inlineError.value = t('modelTags.validation.maxCount', {})
     return false
   }
   tagDrafts.value = [...tagDrafts.value, ...incoming]
@@ -2374,8 +2374,8 @@ function onTagDraftKeydown(event: KeyboardEvent): void {
 
 function triggerValidationMessages() {
   return {
-    tooMany: () => t('toast.triggerWords.tooMany', {}, 'Maximum 100 trigger words allowed'),
-    tooLong: () => t('toast.triggerWords.tooLong', {}, 'Trigger word should not exceed 500 words'),
+    tooMany: () => t('toast.triggerWords.tooMany', {}),
+    tooLong: () => t('toast.triggerWords.tooLong', {}),
     empty: (index: number) =>
       t('webui.detail.triggerEmptyPhrase', { index }, `Trigger phrase #${index} is empty. Remove the chip or enter text.`),
     duplicate: (word: string) =>
@@ -2462,18 +2462,18 @@ async function saveInlineEdit(): Promise<void> {
   if (field === 'model') {
     const value = inlineDraft.value.trim()
     if (!value) {
-      inlineError.value = t('webui.detail.modelNameRequired', {}, 'Model name is required.')
+      inlineError.value = t('webui.detail.modelNameRequired', {})
       return
     }
     if (value.length > MAX_MODEL_NAME_LENGTH) {
-      inlineError.value = t('webui.detail.modelNameTooLong', { max: MAX_MODEL_NAME_LENGTH }, 'Model name must be {max} characters or fewer.')
+      inlineError.value = t('webui.detail.modelNameTooLong', { max: MAX_MODEL_NAME_LENGTH })
       return
     }
     patch = { model_name: value }
   } else if (field === 'version') {
     const value = inlineDraft.value.trim()
     if (!value || value.length > 100) {
-      inlineError.value = t('webui.detail.versionNameInvalid', {}, 'Version name must be 1–100 characters.')
+      inlineError.value = t('webui.detail.versionNameInvalid', {})
       return
     }
     patch = { civitai: { name: value } }
@@ -2505,18 +2505,18 @@ async function saveInlineEdit(): Promise<void> {
   } else if (field === 'usage') {
     const result = buildUsageTipsFromDraft(current.usageTips, usageDraft, {
       labels: {
-        strength: t('modals.model.usageTips.strength', {}, 'Strength'),
-        clipStrength: t('modals.model.usageTips.clipStrength', {}, 'Clip strength'),
-        clipSkip: t('modals.model.usageTips.clipSkip', {}, 'Clip skip'),
-        min: t('modals.model.usageTips.strengthMin', {}, 'Strength Min'),
-        max: t('modals.model.usageTips.strengthMax', {}, 'Strength Max'),
+        strength: t('modals.model.usageTips.strength', {}),
+        clipStrength: t('modals.model.usageTips.clipStrength', {}),
+        clipSkip: t('modals.model.usageTips.clipSkip', {}),
+        min: t('modals.model.usageTips.strengthMin', {}),
+        max: t('modals.model.usageTips.strengthMax', {}),
       },
       number: (label) => t('webui.detail.usageNumberInvalid', { label }, `${label} must be a number.`),
       integer: (label) => t('webui.detail.usageIntegerInvalid', { label }, `${label} must be a whole number.`),
-      rangeOrder: () => t('webui.detail.usageRangeOrderInvalid', {}, 'Strength range min must be less than or equal to max.'),
+      rangeOrder: () => t('webui.detail.usageRangeOrderInvalid', {}),
     })
     if (result.error || !result.tips) {
-      inlineError.value = result.error || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
+      inlineError.value = result.error || t('webui.metadata.saveFailed', {})
       return
     }
     patch = { usage_tips: JSON.stringify(result.tips) }
@@ -2530,7 +2530,7 @@ async function saveInlineEdit(): Promise<void> {
     if (field === 'file') {
       const res = await renameModelFile(fp, stemForRename)
       renamedPath = res.new_file_path || ''
-      if (!renamedPath) throw new Error(t('webui.metadata.renameFailed', {}, 'Could not rename model file'))
+      if (!renamedPath) throw new Error(t('webui.metadata.renameFailed', {}))
     } else {
       const res = await saveModelMetadata(fp, patch)
       if (res && (res as { success?: boolean }).success === false) {
@@ -2545,10 +2545,10 @@ async function saveInlineEdit(): Promise<void> {
     clearInlineEditorState()
     void nextTick(() => restoreInlineTriggerFocus(field, returnEl))
     if (renamedPath && renamedPath !== fp) emit('path-changed', renamedPath)
-    toast.success(t('webui.metadata.saved', {}, 'Metadata saved'))
+    toast.success(t('webui.metadata.saved', {}))
   } catch (error) {
     inlineError.value =
-      (error as Error)?.message || t('webui.metadata.saveFailed', {}, 'Could not save metadata')
+      (error as Error)?.message || t('webui.metadata.saveFailed', {})
   } finally {
     inlineBusy.value = false
   }
@@ -2558,7 +2558,7 @@ async function copyInlineValue(key: string, value: string, message?: string): Pr
   if (!value) return
   const ok = await copyValue(
     value,
-    message || t('toast.api.copiedToClipboard', {}, 'Copied to clipboard'),
+    message || t('toast.api.copiedToClipboard', {}),
   )
   if (!ok) return
   copiedKey.value = key
@@ -2574,12 +2574,12 @@ async function onOpenLocation(): Promise<void> {
   try {
     const res = await openModelFileLocation(targetFilePath.value)
     if (res.mode === 'clipboard' && res.path) {
-      await copyValue(res.path, t('webui.detail.pathCopied', {}, 'File path copied to clipboard.'))
+      await copyValue(res.path, t('webui.detail.pathCopied', {}))
     } else {
-      toast.success(res.message || t('webui.detail.locationOpened', {}, 'Opened model folder'))
+      toast.success(res.message || t('webui.detail.locationOpened', {}))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.detail.locationOpenFailed', {}, 'Could not open folder location'))
+    toast.error((error as Error)?.message || t('webui.detail.locationOpenFailed', {}))
   } finally {
     locationBusy.value = false
   }
@@ -2593,13 +2593,13 @@ async function onOpenSidecarLocation(): Promise<void> {
     if (res.mode === 'clipboard' && res.path) {
       await copyValue(
         res.path,
-        t('modals.model.openSidecarLocation.copied', { path: res.path }, 'Path copied to clipboard: {{path}}'),
+        t('modals.model.openSidecarLocation.copied', { path: res.path }),
       )
     } else {
-      toast.success(t('modals.model.openSidecarLocation.success', {}, 'Metadata location opened successfully'))
+      toast.success(t('modals.model.openSidecarLocation.success', {}))
     }
   } catch {
-    toast.error(t('modals.model.openSidecarLocation.failed', {}, 'Failed to open metadata location'))
+    toast.error(t('modals.model.openSidecarLocation.failed', {}))
   } finally {
     sidecarLocationBusy.value = false
   }
@@ -2616,9 +2616,9 @@ async function onCalculateHash(): Promise<void> {
       queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
       queryClient.invalidateQueries({ queryKey: ['loras'] }),
     ])
-    toast.success(t('webui.detail.hashCalculated', {}, 'SHA256 hash calculated'))
+    toast.success(t('webui.detail.hashCalculated', {}))
   } catch (error) {
-    hashError.value = (error as Error)?.message || t('modals.model.metadata.hashFailed', {}, 'Calculation failed')
+    hashError.value = (error as Error)?.message || t('modals.model.metadata.hashFailed', {})
     toast.error(hashError.value)
   } finally {
     hashBusy.value = false
@@ -2685,13 +2685,13 @@ async function confirmModelDelete(): Promise<void> {
     if (batchIds.length) {
       toast.info(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`), {
         duration: 20000,
-        actionLabel: t('toast.undo.action', {}, 'Undo'),
+        actionLabel: t('toast.undo.action', {}),
         onAction: async () => {
           try {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
             await queryClient.invalidateQueries({ queryKey: ['loras'] })
             await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
-            toast.success(t('toast.undo.restored', {}, 'Item restored'))
+            toast.success(t('toast.undo.restored', {}))
           } catch (error) {
             const message = (error as Error)?.message || ''
             toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
@@ -2756,19 +2756,19 @@ async function performModelSend(
     await updateLoraCode({ lora_code: syntax, mode, node_ids: nodeIds })
     toast.success(
       mode === 'replace'
-        ? t('uiHelpers.workflow.loraReplaced', {}, 'LoRA replaced in workflow')
-        : t('uiHelpers.workflow.loraAdded', {}, 'LoRA added to workflow'),
+        ? t('uiHelpers.workflow.loraReplaced', {})
+        : t('uiHelpers.workflow.loraAdded', {}),
     )
     return true
   } catch (error) {
     if (isStandaloneWorkflowError(error)) {
       toast.warning(
-        t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'),
+        t('webui.workflow.unavailableStandalone', {}),
       )
     } else {
       toast.error(
         (error as Error)?.message ||
-          t('uiHelpers.workflow.loraFailedToSend', {}, 'Failed to send LoRA to workflow'),
+          t('uiHelpers.workflow.loraFailedToSend', {}),
       )
     }
     return false
@@ -2780,7 +2780,7 @@ async function performModelSend(
 async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
   if (isWorkflowStandalone.value) {
     toast.warning(
-      t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'),
+      t('webui.workflow.unavailableStandalone', {}),
     )
     return
   }
@@ -2792,7 +2792,7 @@ async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
     const targets = filterLoraTargetNodes(nodesMap, modelSendSettings.value)
     if (!targets.length) {
       toast.warning(
-        t('uiHelpers.workflow.noSupportedNodes', {}, 'No supported target nodes found in workflow'),
+        t('uiHelpers.workflow.noSupportedNodes', {}),
       )
       return
     }
@@ -2809,16 +2809,16 @@ async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
   } catch (error) {
     if (isStandaloneWorkflowError(error)) {
       toast.warning(
-        t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'),
+        t('toast.general.cannotInteractStandalone', {}),
       )
     } else if (error instanceof WorkflowBridgeError && error.kind === 'empty') {
       toast.warning(
-        t('uiHelpers.workflow.noSupportedNodes', {}, 'No supported target nodes found in workflow'),
+        t('uiHelpers.workflow.noSupportedNodes', {}),
       )
     } else {
       toast.error(
         (error as Error)?.message ||
-          t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'),
+          t('uiHelpers.workflow.communicationFailed', {}),
       )
     }
   } finally {
@@ -2914,11 +2914,11 @@ async function performImageSend(source: ImageSourceInput, nodeIds: NodeReference
         t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }, `Partially sent (${result.succeededCount ?? 0} ok, ${result.failedCount ?? 0} failed)`),
       )
     } else {
-      toast.success(t('uiHelpers.workflow.imageSent', {}, 'Image sent to workflow'))
+      toast.success(t('uiHelpers.workflow.imageSent', {}))
     }
     return true
   } catch (error) {
-    toast.error((error as Error)?.message || t('uiHelpers.workflow.imageSendFailed', { message: '' }, 'Failed to send image to workflow'))
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.imageSendFailed', { message: '' }))
     return false
   } finally {
     imageSendBusy.value = false
@@ -2927,21 +2927,21 @@ async function performImageSend(source: ImageSourceInput, nodeIds: NodeReference
 
 async function onLightboxSendImage(key: string): Promise<void> {
   if (props.settings.standalone_mode || ui.settings.standalone_mode) {
-    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    toast.warning(t('webui.workflow.unavailableStandalone', {}))
     return
   }
   if (imageSendBusy.value) return
   imageSendBusy.value = true
   const source = imageSourceForKey(key)
   if (!source) {
-    toast.warning(t('uiHelpers.workflow.imageSourceMissing', {}, 'No image source provided'))
+    toast.warning(t('uiHelpers.workflow.imageSourceMissing', {}))
     return
   }
   try {
     const nodesMap = await fetchWorkflowRegistry()
     const resolved = resolveImageSendTargetKeys(nodesMap)
     if (resolved.error || !resolved.keys.length) {
-      toast.warning(resolved.error || t('uiHelpers.workflow.noImageTargets', {}, 'No compatible image targets in the workflow'))
+      toast.warning(resolved.error || t('uiHelpers.workflow.noImageTargets', {}))
       return
     }
     if (resolved.markerIgnored) {
@@ -2968,9 +2968,9 @@ async function onLightboxSendImage(key: string): Promise<void> {
   } catch (error) {
     const msg = (error as Error)?.message || ''
     if (msg.includes('Standalone Mode Active')) {
-      toast.warning(t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'))
+      toast.warning(t('toast.general.cannotInteractStandalone', {}))
     } else {
-      toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
+      toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}))
     }
   } finally {
     imageSendBusy.value = false
@@ -3082,9 +3082,9 @@ function selectorRefs(keys: string[]): NodeReference[] {
 function handleWorkflowFetchError(error: unknown): void {
   const msg = (error as Error)?.message || ''
   if (msg.includes('Standalone Mode Active')) {
-    toast.warning(t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'))
+    toast.warning(t('toast.general.cannotInteractStandalone', {}))
   } else {
-    toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
+    toast.error(msg || t('uiHelpers.workflow.communicationFailed', {}))
   }
 }
 
@@ -3099,10 +3099,10 @@ async function performPromptInject(text: string, keys: string[]): Promise<void> 
         t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }, `Partially sent (${result.succeededCount ?? 0} ok, ${result.failedCount ?? 0} failed)`),
       )
     } else {
-      toast.success(t('uiHelpers.workflow.promptSent', {}, 'Prompt sent to workflow'))
+      toast.success(t('uiHelpers.workflow.promptSent', {}))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('uiHelpers.workflow.promptFailed', {}, 'Failed to send prompt'))
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.promptFailed', {}))
   } finally {
     promptSendBusy.value = false
   }
@@ -3110,12 +3110,12 @@ async function performPromptInject(text: string, keys: string[]): Promise<void> 
 
 async function onSendPromptToWorkflow(negative: boolean, event: MouseEvent): Promise<void> {
   if (props.settings.standalone_mode || ui.settings.standalone_mode) {
-    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    toast.warning(t('webui.workflow.unavailableStandalone', {}))
     return
   }
   let promptText = (negative ? contextMeta.value?.negativePrompt : contextMeta.value?.prompt) || ''
   if (!promptText.trim()) {
-    toast.warning(t('toast.recipes.noPromptToSend', {}, 'No prompt to send'))
+    toast.warning(t('toast.recipes.noPromptToSend', {}))
     return
   }
   if (props.settings.strip_lora_on_copy || ui.settings.strip_lora_on_copy) promptText = stripLoraTags(promptText)
@@ -3127,7 +3127,7 @@ async function onSendPromptToWorkflow(negative: boolean, event: MouseEvent): Pro
     workflowTextNodesMap.value = nodesMap || {}
     const resolved = resolvePromptSendTargetKeys(nodesMap, { negative })
     if (resolved.error || !resolved.keys.length) {
-      toast.warning(resolved.error || t('uiHelpers.workflow.noPromptTargets', {}, 'No compatible prompt targets in the workflow'))
+      toast.warning(resolved.error || t('uiHelpers.workflow.noPromptTargets', {}))
       return
     }
     if (resolved.keys.length === 1) {
@@ -3142,8 +3142,8 @@ async function onSendPromptToWorkflow(negative: boolean, event: MouseEvent): Pro
     workflowTextParamSelector.kind = 'prompt'
     workflowTextParamSelector.text = promptText
     workflowTextParamSelector.actionLabel = negative
-      ? t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')
-      : t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')
+      ? t('webui.detail.sendNegativePromptToWorkflow', {})
+      : t('webui.detail.sendPromptToWorkflow', {})
     workflowTextParamSelector.keys = [...resolved.keys]
     workflowTextParamSelector.open = true
   } catch (error) {
@@ -3182,13 +3182,13 @@ async function performGenParamsSend(params: Record<string, unknown>, keys: strin
       }
     }
     if (sentCount > 0 && failedCount === 0) {
-      toast.success(t('webui.detail.genParamsSent', {}, 'Generation parameters sent to workflow'))
+      toast.success(t('webui.detail.genParamsSent', {}))
     } else if (sentCount > 0) {
       toast.warning(
         t('webui.detail.genParamsPartial', { sent: sentCount, failed: failedCount }, `Partially updated (${sentCount} ok, ${failedCount} failed)`),
       )
     } else {
-      toast.error(t('webui.detail.genParamsSendFailed', {}, 'Failed to update generation parameters'))
+      toast.error(t('webui.detail.genParamsSendFailed', {}))
     }
   } finally {
     genParamsSendBusy.value = false
@@ -3197,12 +3197,12 @@ async function performGenParamsSend(params: Record<string, unknown>, keys: strin
 
 async function onSendGenParamsToWorkflow(event: MouseEvent): Promise<void> {
   if (props.settings.standalone_mode || ui.settings.standalone_mode) {
-    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    toast.warning(t('webui.workflow.unavailableStandalone', {}))
     return
   }
   const params = contextSendableParams.value
   if (!Object.keys(params).length) {
-    toast.warning(t('webui.detail.noSendableGenParams', {}, 'No sendable generation parameters found.'))
+    toast.warning(t('webui.detail.noSendableGenParams', {}))
     return
   }
   try {
@@ -3210,7 +3210,7 @@ async function onSendGenParamsToWorkflow(event: MouseEvent): Promise<void> {
     workflowTextNodesMap.value = nodesMap || {}
     const resolved = resolveGenParamsSendTargetKeys(nodesMap)
     if (resolved.error || !resolved.keys.length) {
-      toast.warning(resolved.error || t('uiHelpers.workflow.noGenParamsTargets', {}, 'No node marked as Send Gen Params Target'))
+      toast.warning(resolved.error || t('uiHelpers.workflow.noGenParamsTargets', {}))
       return
     }
     if (resolved.keys.length === 1) {
@@ -3223,7 +3223,7 @@ async function onSendGenParamsToWorkflow(event: MouseEvent): Promise<void> {
     workflowTextParamSelector.mode = 'replace'
     workflowTextParamSelector.kind = 'params'
     workflowTextParamSelector.params = { ...params }
-    workflowTextParamSelector.actionLabel = t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')
+    workflowTextParamSelector.actionLabel = t('webui.detail.sendParamsToWorkflow', {})
     workflowTextParamSelector.keys = [...resolved.keys]
     workflowTextParamSelector.open = true
   } catch (error) {
@@ -3621,7 +3621,7 @@ onBeforeUnmount(() => {
           >
             <div class="flex items-center justify-between gap-2 max-lg:pr-12">
               <span class="font-sans text-xs font-semibold text-muted">
-                {{ t('webui.detail.showcase', {}, 'Showcase') }}
+                {{ t('webui.detail.showcase', {}) }}
               </span>
               <div v-if="detail" class="flex min-w-0 items-center gap-2.5">
                 <span
@@ -3722,7 +3722,7 @@ onBeforeUnmount(() => {
                   <div class="flex h-full w-full items-center justify-center">
                     <div class="flex items-center gap-2 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3.5 py-2 lm-t-micro font-medium text-[var(--lm-on-art)] shadow-lg backdrop-blur-md">
                       <LoaderCircle :size="14" :stroke-width="2" class="animate-spin text-accent" aria-hidden="true" />
-                      <span>{{ t('webui.detail.stageLoading', {}, 'Loading media…') }}</span>
+                      <span>{{ t('webui.detail.stageLoading', {}) }}</span>
                     </div>
                   </div>
                 </div>
@@ -3733,26 +3733,26 @@ onBeforeUnmount(() => {
                     class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
                     :title="
                       stageFit === 'contain'
-                        ? t('webui.detail.fillFrame', {}, 'Fill stage frame')
-                        : t('webui.detail.fitToFrame', {}, 'Fit image to stage')
+                        ? t('webui.detail.fillFrame', {})
+                        : t('webui.detail.fitToFrame', {})
                     "
                     :aria-label="
                       stageFit === 'contain'
-                        ? t('webui.detail.fillFrame', {}, 'Fill stage frame')
-                        : t('webui.detail.fitToFrame', {}, 'Fit image to stage')
+                        ? t('webui.detail.fillFrame', {})
+                        : t('webui.detail.fitToFrame', {})
                     "
                     data-testid="detail-stage-fit"
                     :data-fit="stageFit"
                     @click="toggleStageFit"
                   >
-                    {{ stageFit === 'contain' ? t('webui.detail.fitShort', {}, 'Fit') : t('webui.detail.fillShort', {}, 'Fill') }}
+                    {{ stageFit === 'contain' ? t('webui.detail.fitShort', {}) : t('webui.detail.fillShort', {}) }}
                   </button>
                   <button
                     v-if="stageImageSendable"
                     type="button"
                     class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
-                    :aria-label="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
-                    :title="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
+                    :aria-label="t('modals.model.showcase.sendImage', {})"
+                    :title="t('modals.model.showcase.sendImage', {})"
                     :disabled="imageSendBusy"
                     data-testid="detail-stage-send-image"
                     @click.stop="onLightboxSendImage(selectedKey)"
@@ -3763,8 +3763,8 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9 lg:w-9"
-                    :aria-label="t('webui.detail.openViewer', {}, 'Open full-screen viewer')"
-                    :title="t('webui.detail.openViewer', {}, 'Open full-screen viewer')"
+                    :aria-label="t('webui.detail.openViewer', {})"
+                    :title="t('webui.detail.openViewer', {})"
                     data-testid="detail-stage-expand"
                     @click="openLightbox"
                   >
@@ -3788,12 +3788,12 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
-                    :aria-label="t('modelCard.actions.show', {}, 'Show')"
+                    :aria-label="t('modelCard.actions.show', {})"
                     data-testid="detail-nsfw-show"
                     @click="revealStage"
                   >
                     <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
-                    <span>{{ t('modelCard.actions.show', {}, 'Show') }}</span>
+                    <span>{{ t('modelCard.actions.show', {}) }}</span>
                   </button>
                 </div>
 
@@ -3802,8 +3802,8 @@ onBeforeUnmount(() => {
                   type="button"
                   class="absolute left-2.5 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-[var(--lm-glass)] lg:h-8 lg:w-8"
                   :disabled="!stageHasPrev"
-                  :aria-label="t('webui.detail.previousExample', {}, 'Previous example')"
-                  :title="t('webui.detail.previousExample', {}, 'Previous example')"
+                  :aria-label="t('webui.detail.previousExample', {})"
+                  :title="t('webui.detail.previousExample', {})"
                   data-testid="detail-stage-prev"
                   @click="stepShowcase(-1)"
                 >
@@ -3814,8 +3814,8 @@ onBeforeUnmount(() => {
                   type="button"
                   class="absolute right-2.5 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-[var(--lm-glass)] lg:h-8 lg:w-8"
                   :disabled="!stageHasNext"
-                  :aria-label="t('webui.detail.nextExample', {}, 'Next example')"
-                  :title="t('webui.detail.nextExample', {}, 'Next example')"
+                  :aria-label="t('webui.detail.nextExample', {})"
+                  :title="t('webui.detail.nextExample', {})"
                   data-testid="detail-stage-next"
                   @click="stepShowcase(1)"
                 >
@@ -3911,19 +3911,19 @@ onBeforeUnmount(() => {
                     <button
                       type="button"
                       class="inline-flex h-5 items-center rounded-full bg-[var(--lm-accent)] px-2 lm-t-micro font-semibold text-[var(--lm-accent-ink)] transition-colors hover:bg-[var(--lm-accent-strong)]"
-                      :aria-label="t('modelCard.actions.show', {}, 'Show')"
+                      :aria-label="t('modelCard.actions.show', {})"
                       data-testid="detail-showcase-thumb-show"
                       @click.stop="item.kind === 'preview' ? revealHero() : item.example && revealExample(item.example.key)"
                     >
-                      {{ t('modelCard.actions.show', {}, 'Show') }}
+                      {{ t('modelCard.actions.show', {}) }}
                     </button>
                   </div>
                 </div>
                 <button
                   type="button"
                   class="grid size-16 shrink-0 place-items-center rounded-[10px] border border-dashed border-line-strong text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  :aria-label="t('webui.detail.importExamples', {}, 'Import examples')"
-                  :title="t('webui.detail.importExamples', {}, 'Import examples')"
+                  :aria-label="t('webui.detail.importExamples', {})"
+                  :title="t('webui.detail.importExamples', {})"
                   data-testid="detail-showcase-add"
                   @click="openImportDialog"
                 >
@@ -3955,7 +3955,7 @@ onBeforeUnmount(() => {
                 <div v-if="activeExample" class="flex flex-wrap items-center justify-between gap-2">
                   <div v-if="activeExample" class="flex min-w-0 items-center gap-2">
                     <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">
-                      {{ t('webui.detail.exampleLabel', {}, 'EXAMPLE') }} {{ exampleOrdinal(activeExample) }}
+                      {{ t('webui.detail.exampleLabel', {}) }} {{ exampleOrdinal(activeExample) }}
                     </span>
                     <span
                       class="inline-flex h-5 items-center rounded border px-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em]"
@@ -3993,17 +3993,17 @@ onBeforeUnmount(() => {
                       <Star v-else :size="11" :stroke-width="1.9" aria-hidden="true" />
                       <span>{{
                         previewBusy
-                          ? t('webui.quantization.setting', {}, 'Setting…')
+                          ? t('webui.quantization.setting', {})
                           : activeExampleIsPreviewSource
-                            ? t('webui.detail.currentPreview', {}, 'Current preview')
-                            : t('webui.detail.setAsPreview', {}, 'Set as preview')
+                            ? t('webui.detail.currentPreview', {})
+                            : t('webui.detail.setAsPreview', {})
                       }}</span>
                     </button>
                     <button
                       type="button"
                       class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line-strong bg-ground text-ink-soft transition-colors hover:bg-hover hover:text-ink lg:h-8 lg:w-8"
-                      :aria-label="t('webui.detail.moreExampleActions', {}, 'More example actions')"
-                      :title="t('webui.detail.moreExampleActions', {}, 'More example actions')"
+                      :aria-label="t('webui.detail.moreExampleActions', {})"
+                      :title="t('webui.detail.moreExampleActions', {})"
                       data-testid="detail-example-more"
                       @click="activeExample && openExampleActions(activeExample, $event, 'actions')"
                     >
@@ -4036,8 +4036,8 @@ onBeforeUnmount(() => {
                     v-if="Object.keys(contextSendableParams).length"
                     type="button"
                     class="grid h-7 w-7 shrink-0 place-items-center self-start rounded-md border border-line bg-surface text-subtle transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
-                    :aria-label="t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')"
-                    :title="t('webui.detail.sendParamsToWorkflow', {}, 'Send parameters to workflow')"
+                    :aria-label="t('webui.detail.sendParamsToWorkflow', {})"
+                    :title="t('webui.detail.sendParamsToWorkflow', {})"
                     :disabled="genParamsSendBusy"
                     data-testid="detail-send-gen-params"
                     @click="onSendGenParamsToWorkflow"
@@ -4049,14 +4049,14 @@ onBeforeUnmount(() => {
                 <div v-if="contextMeta?.prompt" class="mt-1.5" data-testid="detail-example-prompt">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
-                      {{ t('webui.detail.promptLabel', {}, 'PROMPT') }}
+                      {{ t('webui.detail.promptLabel', {}) }}
                     </span>
                     <div class="flex items-center gap-0.5">
                       <button
                         type="button"
                         class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
-                        :aria-label="t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')"
-                        :title="t('webui.detail.sendPromptToWorkflow', {}, 'Send prompt to workflow')"
+                        :aria-label="t('webui.detail.sendPromptToWorkflow', {})"
+                        :title="t('webui.detail.sendPromptToWorkflow', {})"
                         :disabled="promptSendBusy"
                         data-testid="detail-send-prompt-workflow"
                         @click="onSendPromptToWorkflow(false, $event)"
@@ -4066,8 +4066,8 @@ onBeforeUnmount(() => {
                       <button
                         type="button"
                         class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
-                        :aria-label="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
-                        :title="t('webui.detail.copyPrompt', {}, 'Copy prompt')"
+                        :aria-label="t('webui.detail.copyPrompt', {})"
+                        :title="t('webui.detail.copyPrompt', {})"
                         data-testid="detail-copy-prompt"
                         @click="contextExample && copyExamplePrompt(contextExample)"
                       >
@@ -4083,14 +4083,14 @@ onBeforeUnmount(() => {
                 <div v-if="contextMeta?.negativePrompt" class="mt-1" data-testid="detail-example-negative">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
-                      {{ t('webui.detail.negativePrompt', {}, 'NEGATIVE') }}
+                      {{ t('webui.detail.negativePrompt', {}) }}
                     </span>
                     <div class="flex items-center gap-0.5">
                       <button
                         type="button"
                         class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
-                        :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')"
-                        :title="t('webui.detail.sendNegativePromptToWorkflow', {}, 'Send negative prompt to workflow')"
+                        :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {})"
+                        :title="t('webui.detail.sendNegativePromptToWorkflow', {})"
                         :disabled="promptSendBusy"
                         data-testid="detail-send-negative-workflow"
                         @click="onSendPromptToWorkflow(true, $event)"
@@ -4100,8 +4100,8 @@ onBeforeUnmount(() => {
                       <button
                         type="button"
                         class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
-                        :aria-label="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
-                        :title="t('webui.detail.copyNegativePrompt', {}, 'Copy negative prompt')"
+                        :aria-label="t('webui.detail.copyNegativePrompt', {})"
+                        :title="t('webui.detail.copyNegativePrompt', {})"
                         data-testid="detail-copy-negative"
                         @click="contextExample && copyExampleNegative(contextExample)"
                       >
@@ -4120,8 +4120,8 @@ onBeforeUnmount(() => {
                   :data-testid="activeExample ? 'detail-example-no-meta' : 'detail-preview-no-meta'"
                 >{{
                   activeExample
-                    ? t('webui.detail.noGenerationMeta', {}, 'No generation metadata found for this example.')
-                    : t('webui.detail.noPreviewGenerationMeta', {}, 'No generation metadata found for this preview.')
+                    ? t('webui.detail.noGenerationMeta', {})
+                    : t('webui.detail.noPreviewGenerationMeta', {})
                 }}</p>
 
                 <div class="mt-1.5 flex flex-nowrap items-center justify-between gap-2">
@@ -4130,14 +4130,14 @@ onBeforeUnmount(() => {
                     type="button"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 lg:h-8"
                     :disabled="!canManageExamples"
-                    :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
-                    :title="t('webui.detail.contentRating', {}, 'Content rating')"
+                    :aria-label="t('webui.detail.contentRating', {})"
+                    :title="t('webui.detail.contentRating', {})"
                     data-testid="detail-rating"
                     @click="activeExample && openExampleActions(activeExample, $event, 'rating', 'left')"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
                     <span class="font-sans text-xs font-medium text-subtle">
-                      {{ t('webui.detail.contentRating', {}, 'Content rating') }}
+                      {{ t('webui.detail.contentRating', {}) }}
                     </span>
                     {{ ' ' }}
                     <span class="font-mono text-[11.5px] font-semibold text-ink">{{ activeExampleRatingLabel }}</span>
@@ -4147,14 +4147,14 @@ onBeforeUnmount(() => {
                     v-else
                     type="button"
                     class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
-                    :aria-label="t('webui.detail.contentRating', {}, 'Content rating')"
+                    :aria-label="t('webui.detail.contentRating', {})"
                     :disabled="previewRatingBusy"
                     data-testid="detail-preview-rating"
                     aria-haspopup="menu"
                     @click="openPreviewRatingMenu"
                   >
                     <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-                    <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
+                    <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
                     <span class="font-mono text-[11.5px] font-semibold text-ink">{{ contextRatingLabel }}</span>
                     <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
                   </button>
@@ -4184,8 +4184,8 @@ onBeforeUnmount(() => {
                   <Images :size="13" :stroke-width="1.7" aria-hidden="true" />
                   {{
                     activeTab === 'examples'
-                      ? t('webui.detail.backToOverview', {}, 'Back to overview')
-                      : t('webui.detail.allExamples', {}, 'All examples')
+                      ? t('webui.detail.backToOverview', {})
+                      : t('webui.detail.allExamples', {})
                   }}
                 </button>
                 <span class="font-mono text-xs text-subtle" aria-hidden="true" data-testid="detail-stage-nav-hint">← / →</span>
@@ -4203,7 +4203,7 @@ onBeforeUnmount(() => {
             <div class="flex min-h-[30px] shrink-0 items-center justify-between gap-2 max-lg:pr-12">
               <div
                 v-if="detail"
-                class="flex min-w-0 items-center gap-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.1em] text-subtle"
+                class="flex min-w-0 items-center gap-1.5 font-sans lm-t-micro font-semibold tracking-[0.06em] text-subtle"
                 data-testid="detail-breadcrumb"
               >
                 <span class="text-accent">{{ subtypeBadge.badge }}</span>
@@ -4217,8 +4217,8 @@ onBeforeUnmount(() => {
                   type="button"
                   class="grid h-10 w-10 place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft lg:h-[30px] lg:w-[30px]"
                   :disabled="!hasPrev"
-                  :aria-label="t('webui.detail.previousModel', {}, 'Previous model')"
-                  :title="t('webui.detail.previousModel', {}, 'Previous model')"
+                  :aria-label="t('webui.detail.previousModel', {})"
+                  :title="t('webui.detail.previousModel', {})"
                   data-testid="detail-prev"
                   @click="onPrevious"
                 >
@@ -4228,8 +4228,8 @@ onBeforeUnmount(() => {
                   type="button"
                   class="grid h-10 w-10 place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft lg:h-[30px] lg:w-[30px]"
                   :disabled="!hasNext"
-                  :aria-label="t('webui.detail.nextModel', {}, 'Next model')"
-                  :title="t('webui.detail.nextModel', {}, 'Next model')"
+                  :aria-label="t('webui.detail.nextModel', {})"
+                  :title="t('webui.detail.nextModel', {})"
                   data-testid="detail-next"
                   @click="onNext"
                 >
@@ -4240,8 +4240,8 @@ onBeforeUnmount(() => {
                   ref="closeButton"
                   type="button"
                   class="fixed right-3 top-3 z-[95] grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] transition-colors hover:bg-hover lg:static lg:right-auto lg:top-auto lg:z-auto lg:h-[30px] lg:w-[30px] lg:rounded-lg lg:border-transparent lg:bg-transparent lg:text-subtle lg:shadow-none lg:hover:bg-hover lg:hover:text-ink"
-                  :aria-label="t('webui.detail.close', {}, 'Close details')"
-                  :title="t('webui.detail.close', {}, 'Close details')"
+                  :aria-label="t('webui.detail.close', {})"
+                  :title="t('webui.detail.close', {})"
                   data-testid="detail-close"
                   @click="requestClose"
                 >
@@ -4254,24 +4254,24 @@ onBeforeUnmount(() => {
             <div v-if="detail" class="mt-2.5 min-w-0">
               <div v-if="activeInlineField !== 'model'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
                 <DialogTitle as="h1" class="min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
-                <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('modals.model.actions.editModelName', {}, 'Edit model name')" :title="t('modals.model.actions.editModelName', {}, 'Edit model name')" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
+                <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('modals.model.actions.editModelName', {})" :title="t('modals.model.actions.editModelName', {})" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
                   <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
                 </button>
               </div>
               <template v-else>
                 <DialogTitle as="h1" class="sr-only">{{ headingModelName }}</DialogTitle>
                 <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <input v-model="inlineDraft" type="text" class="lm-inline-input h-9 min-w-[170px] flex-1 text-sm font-semibold" :aria-label="t('webui.detail.editMetadataModelName', {}, 'Model name')" data-inline-input="true" data-testid="detail-model-name-input" @keydown.enter.prevent="saveInlineEdit">
-                  <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                  <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                  <input v-model="inlineDraft" type="text" class="lm-inline-input h-9 min-w-[170px] flex-1 text-sm font-semibold" :aria-label="t('webui.detail.editMetadataModelName', {})" data-inline-input="true" data-testid="detail-model-name-input" @keydown.enter.prevent="saveInlineEdit">
+                  <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
+                  <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
                 </div>
                 <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
               </template>
             </div>
-            <DialogTitle v-else as="h1" class="sr-only">{{ t('webui.detail.title', {}, 'Model details') }}</DialogTitle>
+            <DialogTitle v-else as="h1" class="sr-only">{{ t('webui.detail.title', {}) }}</DialogTitle>
 
             <DialogDescription class="sr-only">
-              {{ t('webui.detail.dialogDescription', {}, 'Model details, examples, versions and file information.') }}
+              {{ t('webui.detail.dialogDescription', {}) }}
             </DialogDescription>
 
             <!-- Loading skeleton -->
@@ -4280,7 +4280,7 @@ onBeforeUnmount(() => {
               class="mt-4 flex flex-1 flex-col gap-4"
               role="status"
               aria-busy="true"
-              :aria-label="t('webui.detail.loading', {}, 'Loading model details')"
+              :aria-label="t('webui.detail.loading', {})"
               data-testid="detail-loading"
             >
               <div class="flex items-center gap-2">
@@ -4319,7 +4319,7 @@ onBeforeUnmount(() => {
                   </span>
                   <div class="min-w-0 flex-1">
                     <h2 class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-                      {{ t('webui.detail.loadErrorTitle', {}, 'Could not load model details') }}
+                      {{ t('webui.detail.loadErrorTitle', {}) }}
                     </h2>
                     <p class="mt-1 lm-t-xs leading-relaxed text-muted">
                       {{
@@ -4351,7 +4351,7 @@ onBeforeUnmount(() => {
                           aria-hidden="true"
                         />
                         <RefreshCw v-else :size="12" :stroke-width="1.9" aria-hidden="true" />
-                        {{ t('common.actions.retry', {}, 'Retry') }}
+                        {{ t('common.actions.retry', {}) }}
                       </button>
                     </div>
                   </div>
@@ -4370,7 +4370,7 @@ onBeforeUnmount(() => {
               >
                 <TriangleAlert :size="13" :stroke-width="1.8" class="shrink-0 text-amber" aria-hidden="true" />
                 <span class="min-w-0 flex-1">
-                  {{ t('webui.detail.loadWarning', {}, 'Could not refresh details. Showing the saved information.') }}
+                  {{ t('webui.detail.loadWarning', {}) }}
                 </span>
                 <button
                   type="button"
@@ -4385,20 +4385,20 @@ onBeforeUnmount(() => {
                     :class="{ 'animate-spin': detailsRetrying }"
                     aria-hidden="true"
                   />
-                  {{ t('common.actions.retry', {}, 'Retry') }}
+                  {{ t('common.actions.retry', {}) }}
                 </button>
               </div>
 
               <!-- Identity: version + creator meta on one line, tags without Base duplication, clean actions. -->
               <div class="mt-1.5 min-w-0" data-testid="detail-version-area">
                 <div v-if="activeInlineField !== 'version'" class="lm-lowfreq-row flex min-h-[28px] min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="detail-version-row">
-                  <span class="text-xs text-subtle">{{ t('modals.model.metadata.version', {}, 'Version') }}</span>
+                  <span class="text-xs text-subtle">{{ t('modals.model.metadata.version', {}) }}</span>
                   <span class="min-w-0 max-w-[260px] truncate text-[13px] font-medium text-ink" :title="detail.versionName || undefined" data-testid="detail-version-name">{{ detail.versionName || '—' }}</span>
                   <button
                     type="button"
                     class="lm-field-edit-btn lm-lowfreq-edit-btn"
-                    :aria-label="t('modals.model.actions.editVersionName', {}, 'Edit version name')"
-                    :title="t('modals.model.actions.editVersionName', {}, 'Edit version name')"
+                    :aria-label="t('modals.model.actions.editVersionName', {})"
+                    :title="t('modals.model.actions.editVersionName', {})"
                     data-testid="detail-edit-version-name"
                     @click="startInlineEdit('version', $event.currentTarget)"
                   >
@@ -4431,16 +4431,16 @@ onBeforeUnmount(() => {
                         </a>
                         <span
                           v-if="detail.creatorSource === 'manual'"
-                          class="ml-1 inline-flex h-4 items-center rounded border border-line px-1 font-mono text-[9px] text-subtle"
+                          class="ml-1 inline-flex h-4 items-center rounded border border-line px-1 lm-t-micro text-subtle"
                           :title="creatorManualHint"
                           data-testid="detail-creator-manual"
-                        >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}, 'Manual')) }}</span>
+                        >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {})) }}</span>
                         <button
                           v-if="supportsCreatorEditing"
                           type="button"
                           class="lm-field-edit-btn lm-lowfreq-edit-btn"
-                          :aria-label="t('modals.model.metadata.creatorEdit', {}, 'Edit creator')"
-                          :title="t('modals.model.metadata.creatorEdit', {}, 'Edit creator')"
+                          :aria-label="t('modals.model.metadata.creatorEdit', {})"
+                          :title="t('modals.model.metadata.creatorEdit', {})"
                           aria-haspopup="dialog"
                           :aria-expanded="creatorPickerOpen"
                           data-testid="detail-edit-creator"
@@ -4453,14 +4453,14 @@ onBeforeUnmount(() => {
                         v-else-if="supportsCreatorEditing"
                         type="button"
                         class="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-strong px-2 text-xs text-subtle transition-colors hover:border-accent hover:text-accent"
-                        :title="t('modals.model.metadata.creatorAdd', {}, 'Add creator')"
+                        :title="t('modals.model.metadata.creatorAdd', {})"
                         aria-haspopup="dialog"
                         :aria-expanded="creatorPickerOpen"
                         data-testid="detail-add-creator"
                         @click="toggleCreatorPicker"
                       >
                         <Plus :size="11" :stroke-width="2" aria-hidden="true" />
-                        {{ t('modals.model.metadata.creatorAdd', {}, 'Add creator') }}
+                        {{ t('modals.model.metadata.creatorAdd', {}) }}
                       </button>
                       <CreatorPickerPopover
                         v-model:open="creatorPickerOpen"
@@ -4473,22 +4473,15 @@ onBeforeUnmount(() => {
                     </div>
                     <span v-if="updatedLabel && (detail.creatorName || supportsCreatorEditing)" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
                     <span v-if="updatedLabel" class="text-xs text-subtle" data-testid="detail-updated">{{ updatedLabel }}</span>
-                    <span
-                      v-if="hasEffectiveUpdate"
-                      class="inline-flex h-5 items-center rounded-[5px] bg-amber/15 px-1.5 font-mono lm-t-micro font-semibold text-amber"
-                      :title="t('modelCard.badges.updateAvailable', {}, 'Update available')"
-                      :aria-label="t('modelCard.badges.updateAvailable', {}, 'Update available')"
-                      data-testid="detail-update-chip"
-                    >{{ t('modelCard.badges.update', {}, 'Update') }}</span>
                   </div>
                 </div>
 
                 <div v-else class="py-1" data-testid="detail-version-inline-editor">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <label for="detail-version-input" class="sr-only">{{ t('webui.detail.editMetadataVersion', {}, 'Version name') }}</label>
+                    <label for="detail-version-input" class="sr-only">{{ t('webui.detail.editMetadataVersion', {}) }}</label>
                     <input id="detail-version-input" v-model="inlineDraft" type="text" class="lm-inline-input min-w-[150px] flex-1" data-inline-input="true" data-testid="detail-version-input" @keydown.enter.prevent="saveInlineEdit">
-                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-version-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                    <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-version-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
+                    <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
                   </div>
                   <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                 </div>
@@ -4513,12 +4506,12 @@ onBeforeUnmount(() => {
                     v-if="activeInlineField !== 'tags'"
                     type="button"
                     class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :aria-label="t('webui.detail.addTag', {}, 'Add tag')"
+                    :aria-label="t('webui.detail.addTag', {})"
                     data-testid="detail-add-tag"
                     @click="startInlineEdit('tags', $event.currentTarget)"
                   >
                     <Plus :size="11" :stroke-width="2" aria-hidden="true" />
-                    <span>{{ t('webui.detail.addTag', {}, 'Add tag') }}</span>
+                    <span>{{ t('webui.detail.addTag', {}) }}</span>
                   </button>
                 </div>
 
@@ -4542,7 +4535,7 @@ onBeforeUnmount(() => {
                         >
                           <span
                             class="inline-flex h-6 w-4 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-subtle hover:text-ink"
-                            :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')"
+                            :aria-label="t('common.reorder.dragHandle', {})"
                             data-testid="detail-tag-drag-handle"
                             @pointerdown.stop="onTagHandlePointerDown(slot.sourceIndex, $event)"
                           >
@@ -4559,15 +4552,15 @@ onBeforeUnmount(() => {
                       v-model="tagInputDraft"
                       type="text"
                       class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-[12.5px] text-ink focus:border-accent focus:outline-none"
-                      :placeholder="t('webui.library.bulkTagsPlaceholder', {}, 'Add tag…')"
-                      :aria-label="t('header.filter.modelTags', {}, 'Tags')"
+                      :placeholder="t('webui.library.bulkTagsPlaceholder', {})"
+                      :aria-label="t('header.filter.modelTags', {})"
                       data-inline-input="true"
                       data-testid="detail-tag-input"
                       @keydown="onTagDraftKeydown"
                     >
                   </div>
                   <div v-if="tagSuggestionsLoading || allTagSuggestions.length" class="mt-2 flex max-h-[96px] flex-wrap items-center gap-1.5 overflow-y-auto" data-testid="detail-tag-suggestions">
-                    <span class="w-full text-[11px] text-subtle">{{ t('webui.detail.suggestionsLabel', {}, 'Suggestions') }}</span>
+                    <span class="w-full text-[11px] text-subtle">{{ t('webui.detail.suggestionsLabel', {}) }}</span>
                     <button
                       v-for="tag in allTagSuggestions"
                       :key="tag"
@@ -4585,8 +4578,8 @@ onBeforeUnmount(() => {
                   </div>
                   <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   <div class="mt-2 flex justify-end gap-1.5">
-                    <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-tags-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
+                    <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-tags-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                   </div>
                 </div>
               </div>
@@ -4596,7 +4589,7 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                    :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax') : sendToWorkflowLabel"
+                    :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
                     :aria-busy="modelSendBusy ? 'true' : undefined"
                     data-testid="detail-send-workflow"
                     @click="onSendModelToWorkflow($event)"
@@ -4652,7 +4645,7 @@ onBeforeUnmount(() => {
                     v-if="licenseIcons.length"
                     class="flex items-center gap-1.5"
                     role="group"
-                    :aria-label="t('modals.model.license.restrictionsLabel', {}, 'License permissions')"
+                    :aria-label="t('modals.model.license.restrictionsLabel', {})"
                     data-testid="detail-license-icons"
                   >
                     <span
@@ -4687,7 +4680,7 @@ onBeforeUnmount(() => {
               <div
                 ref="tablistEl"
                 role="tablist"
-                :aria-label="t('webui.detail.tabsLabel', {}, 'Model information')"
+                :aria-label="t('webui.detail.tabsLabel', {})"
                 class="mt-4 flex shrink-0 items-center gap-5 border-b border-line"
                 data-testid="detail-tabs"
               >
@@ -4720,7 +4713,7 @@ onBeforeUnmount(() => {
                     v-if="tab.key === 'versions' && hasEffectiveUpdate"
                     class="rounded bg-amber/15 px-1 font-mono text-[10px] font-semibold leading-4 text-amber"
                     data-testid="detail-versions-update-badge"
-                  >{{ t('modelCard.badges.update', {}, 'Update') }}</span>
+                  >{{ t('modelCard.badges.update', {}) }}</span>
                 </button>
               </div>
 
@@ -4736,50 +4729,49 @@ onBeforeUnmount(() => {
                 <!-- Common local context: 3 compact full-width rows. -->
                 <section class="lm-ov-context" data-testid="detail-file-info">
                   <div v-if="activeInlineField !== 'file'" class="lm-context-row lm-lowfreq-row">
-                    <span class="lm-context-label">{{ t('modals.model.metadata.fileName', {}, 'File name') }}</span>
+                    <span class="lm-context-label">{{ t('webui.detail.fileNameLabel', {}) }}</span>
                     <span class="lm-ov-mono-val truncate font-mono text-xs font-medium text-ink" :title="actualDiskFileName" data-testid="detail-meta-file">{{ displayFileStem || '—' }}</span>
                     <span class="shrink-0 font-mono text-xs tabular-nums text-muted" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
-                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.renameFile', {}, 'Rename file')" :title="t('webui.detail.renameFile', {}, 'Rename file')" data-testid="detail-edit-file-name" @click="startInlineEdit('file', $event.currentTarget)">
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.renameFile', {})" :title="t('webui.detail.renameFile', {})" data-testid="detail-edit-file-name" @click="startInlineEdit('file', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <div v-else class="py-1.5">
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <label for="detail-file-name-input" class="sr-only">{{ t('webui.detail.renameFile', {}, 'Rename file') }}</label>
+                      <label for="detail-file-name-input" class="sr-only">{{ t('webui.detail.renameFile', {}) }}</label>
                       <input id="detail-file-name-input" v-model="inlineDraft" type="text" class="lm-inline-input min-w-[120px] flex-1 font-mono" data-inline-input="true" data-testid="detail-file-name-input" @keydown.enter.prevent="saveInlineEdit">
                       <span v-if="fileExtensionSuffix" class="font-mono text-xs text-subtle">{{ fileExtensionSuffix }}</span>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-file-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-file-name-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-file-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-file-name-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
                     </div>
-                    <p class="mt-1 text-[11px] text-subtle">{{ t('webui.detail.renameDiskNote', {}, 'Renames the file on disk through the dedicated rename action.') }}</p>
                     <p v-if="inlineError" role="alert" class="mt-1 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   </div>
 
                   <div class="lm-context-row" :class="{ 'lm-context-row--three': !isCentralizedSidecar }">
-                    <span class="lm-context-label">{{ t('modals.model.metadata.location', {}, 'Location') }}</span>
+                    <span class="lm-context-label">{{ t('modals.model.metadata.location', {}) }}</span>
                     <button type="button" class="truncate text-left font-mono text-xs text-ink-soft transition-colors hover:text-accent" :title="detail.location" data-testid="detail-meta-location" @click="onOpenLocation">{{ compactLocationLabel }}</button>
-                    <button v-if="isCentralizedSidecar" type="button" class="lm-field-edit-btn" :disabled="sidecarLocationBusy" :aria-label="t('modals.model.actions.openSidecarLocation', {}, 'Open metadata location')" :title="t('modals.model.actions.openSidecarLocation', {}, 'Open metadata location')" data-testid="detail-open-sidecar-location" @click="onOpenSidecarLocation">
+                    <button v-if="isCentralizedSidecar" type="button" class="lm-field-edit-btn" :disabled="sidecarLocationBusy" :aria-label="t('modals.model.actions.openSidecarLocation', {})" :title="t('modals.model.actions.openSidecarLocation', {})" data-testid="detail-open-sidecar-location" @click="onOpenSidecarLocation">
                       <FileText :size="13" :stroke-width="1.8" aria-hidden="true" />
                     </button>
-                    <button type="button" class="lm-field-edit-btn" :disabled="locationBusy" :aria-label="t('modals.model.actions.openFileLocation', {}, 'Open folder location')" :title="t('modals.model.actions.openFileLocation', {}, 'Open folder location')" data-testid="detail-open-location" @click="onOpenLocation">
+                    <button type="button" class="lm-field-edit-btn" :disabled="locationBusy" :aria-label="t('modals.model.actions.openFileLocation', {})" :title="t('modals.model.actions.openFileLocation', {})" data-testid="detail-open-location" @click="onOpenLocation">
                       <FolderOpen :size="13" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
 
                   <div v-if="activeInlineField !== 'base'" class="lm-context-row lm-context-row--three lm-lowfreq-row">
-                    <span class="lm-context-label">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</span>
+                    <span class="lm-context-label">{{ t('webui.detail.baseModelLabel', {}) }}</span>
                     <div class="min-w-0">
                       <span class="inline-flex h-7 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent" :title="baseLabel" data-testid="detail-base-chip">
                         <span class="truncate" data-testid="detail-meta-base">{{ baseLabel }}</span>
                       </span>
                     </div>
-                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.changeBaseModel', {}, 'Change base model')" :title="t('webui.detail.changeBaseModel', {}, 'Change base model')" data-testid="detail-edit-base-model" @click="startInlineEdit('base', $event.currentTarget)">
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.changeBaseModel', {})" :title="t('webui.detail.changeBaseModel', {})" data-testid="detail-edit-base-model" @click="startInlineEdit('base', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <div v-else class="py-1">
                     <div class="flex flex-wrap items-center gap-1.5">
-                    <label for="detail-base-input" class="sr-only">{{ t('modals.model.metadata.baseModel', {}, 'Base model') }}</label>
+                    <label for="detail-base-input" class="sr-only">{{ t('webui.detail.baseModelLabel', {}) }}</label>
                       <div class="relative min-w-[150px] flex-1">
                         <input
                           id="detail-base-input"
@@ -4807,7 +4799,7 @@ onBeforeUnmount(() => {
                           data-testid="detail-base-options"
                         >
                           <template v-for="row in baseMenuRows" :key="row.key">
-                            <li v-if="'header' in row" class="px-2 pb-0.5 pt-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-subtle" role="presentation">{{ row.header }}</li>
+                            <li v-if="'header' in row" class="px-2 pb-0.5 pt-1.5 lm-t-xs font-semibold text-subtle" role="presentation">{{ row.header }}</li>
                             <li
                               v-else
                               :id="`base-option-${row.index}`"
@@ -4827,18 +4819,23 @@ onBeforeUnmount(() => {
                           </template>
                         </ul>
                       </div>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   </div>
                 </section>
 
                 <!-- LoRA slot: Usage Tips compact strip. -->
-                <section v-if="capabilities.usageTips" class="lm-ov-usage @container" data-testid="detail-usage-tips-card">
+                <section
+                  v-if="capabilities.usageTips"
+                  class="lm-ov-usage @container"
+                  :class="{ 'lm-ov-usage--empty': !usageTipChips.length && activeInlineField !== 'usage' }"
+                  data-testid="detail-usage-tips-card"
+                >
                   <template v-if="activeInlineField !== 'usage'">
-                    <div class="flex min-h-[42px] flex-wrap items-center gap-x-4 gap-y-1">
-                      <h2 class="shrink-0 font-sans text-[13.5px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}, 'Usage Tips') }}</h2>
+                    <div class="lm-ov-usage-row flex min-h-[42px] flex-wrap items-center gap-x-4 gap-y-1">
+                      <h2 class="shrink-0 font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}) }}</h2>
                       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                         <template v-if="usageTipChips.length">
                           <span v-for="chip in usageTipChips" :key="chip.key" class="inline-flex items-baseline gap-1.5 text-[12.5px]" :title="chip.title" data-testid="detail-usage-tip">
@@ -4846,10 +4843,10 @@ onBeforeUnmount(() => {
                             <span class="font-mono font-semibold text-ink">{{ chip.value }}</span>
                           </span>
                         </template>
-                        <span v-else class="text-xs text-subtle" data-testid="detail-no-usage-tips">{{ t('webui.detail.notSet', {}, 'Not set') }}</span>
+                        <span v-else class="lm-t-xs text-muted" data-testid="detail-no-usage-tips">—</span>
                       </div>
                       <div class="ml-auto flex items-center gap-0.5">
-                        <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editUsageTips', {}, 'Edit usage tips')" :title="t('webui.detail.editUsageTips', {}, 'Edit usage tips')" data-testid="detail-usage-tips-add" @click="startInlineEdit('usage', $event.currentTarget)">
+                        <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editUsageTips', {})" :title="t('webui.detail.editUsageTips', {})" data-testid="detail-usage-tips-add" @click="startInlineEdit('usage', $event.currentTarget)">
                           <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </div>
@@ -4859,30 +4856,30 @@ onBeforeUnmount(() => {
                   <div v-else class="py-2" data-testid="detail-usage-editor">
                     <div class="grid grid-cols-2 gap-x-3 gap-y-2 @md:grid-cols-4">
                       <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.strength', {}, 'Strength') }}</span>
+                        <span>{{ t('modals.model.usageTips.strength', {}) }}</span>
                         <input v-model="usageDraft.strength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-inline-input="true" data-testid="detail-usage-strength" @keydown.enter.prevent="saveInlineEdit">
                       </label>
                       <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.clipSkip', {}, 'Clip skip') }}</span>
+                        <span>{{ t('modals.model.usageTips.clipSkip', {}) }}</span>
                         <input v-model="usageDraft.clipSkip" type="text" inputmode="numeric" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip-skip" @keydown.enter.prevent="saveInlineEdit">
                       </label>
                       <div class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.strengthRange', {}, 'Strength range') }}</span>
+                        <span>{{ t('modals.model.usageTips.strengthRange', {}) }}</span>
                         <div class="mt-1 flex items-center gap-1">
-                          <input v-model="usageDraft.strengthMin" type="text" inputmode="decimal" placeholder="0.6" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMin', {}, 'Strength min')" data-testid="detail-usage-min" @input="onUsageRangeFieldInput($event)" @keydown.enter.prevent="saveInlineEdit">
+                          <input v-model="usageDraft.strengthMin" type="text" inputmode="decimal" placeholder="0.6" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMin', {})" data-testid="detail-usage-min" @input="onUsageRangeFieldInput($event)" @keydown.enter.prevent="saveInlineEdit">
                           <span class="shrink-0 text-subtle" aria-hidden="true">–</span>
-                          <input v-model="usageDraft.strengthMax" type="text" inputmode="decimal" placeholder="0.9" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMax', {}, 'Strength max')" data-testid="detail-usage-max" @input="onUsageRangeFieldInput($event)" @keydown.enter.prevent="saveInlineEdit">
+                          <input v-model="usageDraft.strengthMax" type="text" inputmode="decimal" placeholder="0.9" class="lm-inline-input min-w-0 flex-1 font-mono" :aria-label="t('modals.model.usageTips.strengthMax', {})" data-testid="detail-usage-max" @input="onUsageRangeFieldInput($event)" @keydown.enter.prevent="saveInlineEdit">
                         </div>
                       </div>
                       <label class="text-xs text-muted">
-                        <span>{{ t('modals.model.usageTips.clipStrength', {}, 'Clip strength') }}</span>
+                        <span>{{ t('modals.model.usageTips.clipStrength', {}) }}</span>
                         <input v-model="usageDraft.clipStrength" type="text" inputmode="decimal" class="lm-inline-input mt-1 w-full font-mono" data-testid="detail-usage-clip" @keydown.enter.prevent="saveInlineEdit">
                       </label>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                     <div class="mt-2 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-usage-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-usage-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-usage-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-usage-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
                   </div>
                 </section>
@@ -4895,7 +4892,7 @@ onBeforeUnmount(() => {
                 >
                   <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
                     <h2 class="font-sans text-[13px] font-semibold text-ink">
-                      {{ t('modals.model.triggerWords.label', {}, 'Trigger Words') }}
+                      {{ t('modals.model.triggerWords.label', {}) }}
                       <span v-if="detail.triggerWords.length" class="ml-1.5 font-mono text-[11px] font-normal text-subtle">{{ detail.triggerWords.length }}</span>
                     </h2>
                     <div class="flex items-center gap-0.5">
@@ -4906,13 +4903,13 @@ onBeforeUnmount(() => {
                         :aria-expanded="triggersExpanded ? 'true' : 'false'"
                         data-testid="detail-triggers-expand"
                         @click="triggersExpanded = !triggersExpanded"
-                      >{{ triggersExpanded ? t('webui.detail.collapse', {}, 'Collapse') : t('webui.detail.expandAll', {}, 'Expand all') }}</button>
+                      >{{ triggersExpanded ? t('webui.detail.collapse', {}) : t('webui.detail.expandAll', {}) }}</button>
                       <button
                         v-if="activeInlineField !== 'triggers'"
                         type="button"
                         class="lm-field-edit-btn lm-edit-btn-quiet"
-                        :aria-label="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')"
-                        :title="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')"
+                        :aria-label="t('modals.model.triggerWords.edit', {})"
+                        :title="t('modals.model.triggerWords.edit', {})"
                         data-testid="detail-edit-triggers"
                         @click="startInlineEdit('triggers', $event.currentTarget)"
                       >
@@ -4940,40 +4937,37 @@ onBeforeUnmount(() => {
                       >
                         <span
                           class="inline-flex h-7 w-6 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-subtle hover:bg-hover hover:text-ink"
-                          :aria-label="t('common.reorder.dragHandle', {}, 'Drag to reorder')"
+                          :aria-label="t('common.reorder.dragHandle', {})"
                           data-testid="detail-trigger-drag-handle"
                           @pointerdown.stop="onTriggerHandlePointerDown(slot.sourceIndex, $event)"
                         >
                           <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
                         </span>
-                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-[12.5px] text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {}, 'Edit trigger word')} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
-                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {}, 'Remove trigger word')" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
+                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-[12.5px] text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {})} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
+                        <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {})" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
                           <X :size="12" aria-hidden="true" />
                         </button>
                       </div>
                       </template>
                     </div>
                     <div class="mt-2 flex items-center gap-1.5">
-                      <input v-model="triggerInputDraft" type="text" class="lm-inline-input h-8 flex-1 font-mono" :placeholder="t('webui.detail.triggerAddPlaceholder', {}, 'Add a trigger phrase…')" :aria-label="t('webui.detail.triggerAddLabel', {}, 'Add trigger phrase')" data-testid="detail-trigger-add-input" @keydown.enter.prevent="addTriggerPhrase">
-                      <button type="button" class="lm-inline-cancel-btn" style="height:32px" data-testid="detail-trigger-add-btn" @click="addTriggerPhrase">{{ t('common.actions.add', {}, 'Add') }}</button>
+                      <input v-model="triggerInputDraft" type="text" class="lm-inline-input h-8 flex-1 font-mono" :placeholder="t('webui.detail.triggerAddPlaceholder', {})" :aria-label="t('webui.detail.triggerAddLabel', {})" data-testid="detail-trigger-add-input" @keydown.enter.prevent="addTriggerPhrase">
+                      <button type="button" class="lm-inline-cancel-btn" style="height:32px" data-testid="detail-trigger-add-btn" @click="addTriggerPhrase">{{ t('common.actions.add', {}) }}</button>
                     </div>
                     <div class="mt-2 text-[11.5px]" data-testid="detail-trigger-suggestions">
                       <div v-if="triggerSuggestionsLoading" class="flex items-center gap-1.5 text-subtle" data-testid="detail-trigger-suggestions-loading">
                         <LoaderCircle :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
-                        <span>{{ t('modals.model.triggerWords.suggestions.loading', {}, 'Loading suggestions...') }}</span>
+                        <span>{{ t('modals.model.triggerWords.suggestions.loading', {}) }}</span>
                       </div>
                       <p v-else-if="triggerSuggestionsError" class="text-danger" data-testid="detail-trigger-suggestions-error">
-                        {{ t('toast.triggerWords.loadFailed', {}, 'Could not load trained words') }}
+                        {{ t('toast.triggerWords.loadFailed', {}) }}
                       </p>
                       <p v-else-if="!triggerSuggestionsRaw.length" class="text-subtle" data-testid="detail-trigger-suggestions-empty">
-                        {{ t('modals.model.triggerWords.suggestions.noTrainedWords', {}, 'No trained words or class tokens found in this model. You can manually enter trigger words.') }}
+                        {{ t('modals.model.triggerWords.suggestions.noSuggestions', {}) }}
                       </p>
                       <template v-else>
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <span class="text-subtle">
-                            {{ t('modals.model.triggerWords.suggestions.wordSuggestions', {}, 'Word Suggestions') }} ·
-                            {{ t('modals.model.triggerWords.suggestions.wordsFound', { count: triggerSuggestionsRaw.length }, `${triggerSuggestionsRaw.length} words found`) }}
-                          </span>
+                          <span class="text-subtle" data-testid="detail-trigger-suggestions-header">{{ t('webui.detail.suggestionsCount', { count: triggerSuggestionsRaw.length }) }}</span>
                           <button
                             v-if="triggerSuggestionsRaw.length > TRIGGER_SUGGESTION_PREVIEW_COUNT"
                             type="button"
@@ -4982,7 +4976,7 @@ onBeforeUnmount(() => {
                             @click="showAllTriggerSuggestions = !showAllTriggerSuggestions"
                           >{{
                             showAllTriggerSuggestions
-                              ? t('webui.detail.collapse', {}, 'Collapse')
+                              ? t('webui.detail.collapse', {})
                               : t('webui.detail.showAllSuggestions', { count: triggerSuggestionsRaw.length }, `Show all (${triggerSuggestionsRaw.length})`)
                           }}</button>
                         </div>
@@ -5007,7 +5001,7 @@ onBeforeUnmount(() => {
                           >
                             <Check v-if="usedTriggerWordSet.has(item.word)" :size="10" aria-hidden="true" />
                             <span v-if="item.isClassToken" class="rounded bg-accent/15 px-1 font-sans text-[9.5px] font-semibold uppercase text-accent">
-                              {{ t('modals.model.triggerWords.suggestions.classToken', {}, 'Class Token') }}
+                              {{ t('modals.model.triggerWords.suggestions.classToken', {}) }}
                             </span>
                             <span>{{ item.word }}</span>
                             <span v-if="!item.isClassToken && item.frequency > 0" class="font-mono text-[10px] text-subtle" data-testid="detail-trigger-suggestion-freq">{{ item.frequency }}</span>
@@ -5017,8 +5011,8 @@ onBeforeUnmount(() => {
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                     <div class="mt-2.5 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-triggers-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-triggers-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-triggers-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-triggers-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
                   </template>
                   <template v-else>
@@ -5034,7 +5028,7 @@ onBeforeUnmount(() => {
                         :key="word"
                         type="button"
                         class="lm-trig-chip"
-                        :title="t('modals.model.triggerWords.copyOrEditWord', {}, 'Click to copy, double-click to edit')"
+                        :title="t('modals.model.triggerWords.copyOrEditWord', {})"
                         data-testid="detail-trigger-word"
                         @click="scheduleTriggerWordCopy(word)"
                         @dblclick="onTriggerChipDoubleClick(word, index, $event)"
@@ -5042,17 +5036,17 @@ onBeforeUnmount(() => {
                         <span class="truncate">{{ word }}</span>
                       </button>
                     </div>
-                    <p v-else class="mt-1 text-xs text-subtle" data-testid="detail-no-trigger-words">{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}, 'No trigger word needed') }}</p>
+                    <p v-else class="mt-1 text-xs text-subtle" data-testid="detail-no-trigger-words">{{ t('modals.model.triggerWords.noTriggerWordsNeeded', {}) }}</p>
                   </template>
                 </section>
 
                 <!-- Embedding compact token strip (only mounted when capability says non-empty). -->
                 <div v-if="capabilities.triggerMode === 'compact' && activeInlineField !== 'triggers'" class="mt-2.5 flex items-center gap-2 rounded-lg border border-line bg-surface/60 px-3 py-1.5" data-testid="detail-trigger-compact-strip">
-                  <span class="shrink-0 text-xs font-medium text-muted">{{ t('modals.model.triggerWords.label', {}, 'Trigger words') }}</span>
+                  <span class="shrink-0 text-xs font-medium text-muted">{{ t('modals.model.triggerWords.label', {}) }}</span>
                   <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <button v-for="word in detail.triggerWords" :key="word" type="button" class="lm-trig-chip" style="height:24px" :title="word" data-testid="detail-trigger-word" @click="onCopyTriggerWord(word)"><span class="truncate">{{ word }}</span></button>
                   </div>
-                  <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')" :title="t('modals.model.triggerWords.edit', {}, 'Edit trigger words')" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
+                  <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('modals.model.triggerWords.edit', {})" :title="t('modals.model.triggerWords.edit', {})" data-testid="detail-edit-triggers" @click="startInlineEdit('triggers', $event.currentTarget)">
                     <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
@@ -5060,8 +5054,8 @@ onBeforeUnmount(() => {
                 <!-- Notes: direct reading + explicit inline edit, measured ~4-line collapse. -->
                 <section class="lm-ov-text-block" data-testid="detail-notes">
                   <div class="flex min-h-7 items-center justify-between gap-2">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.notes', {}, 'Notes') }}</h2>
-                    <button v-if="!notesEditing" type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editNotes', {}, 'Edit notes')" :title="t('webui.detail.editNotes', {}, 'Edit notes')" data-testid="detail-notes-edit" @click="startNotesEdit($event)">
+                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.notes', {}) }}</h2>
+                    <button v-if="!notesEditing" type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editNotes', {})" :title="t('webui.detail.editNotes', {})" data-testid="detail-notes-edit" @click="startNotesEdit($event)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
@@ -5070,32 +5064,38 @@ onBeforeUnmount(() => {
                       v-model="inlineDraft"
                       rows="3"
                       class="lm-inline-textarea mt-1.5"
-                      :placeholder="t('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...')"
-                      :aria-label="t('webui.detail.notes', {}, 'Notes')"
+                      :placeholder="t('modals.model.metadata.addNotesPlaceholder', {})"
+                      :aria-label="t('webui.detail.notes', {})"
                       data-inline-input="true"
                       data-testid="detail-notes-input"
                       @keydown.meta.enter.prevent="saveInlineEdit"
                       @keydown.ctrl.enter.prevent="saveInlineEdit"
                     />
-                    <p class="mt-1 text-[11px] text-subtle">{{ t('webui.detail.notesShortcutHint', {}, 'Ctrl/Cmd + Enter to save · Esc to cancel') }}</p>
                     <p v-if="notesError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-notes-error">{{ notesError }}</p>
                     <div class="mt-2 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="notesBusy" data-testid="detail-notes-cancel" @click="cancelNotesEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="notesBusy" data-testid="detail-notes-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="notesBusy" data-testid="detail-notes-cancel" @click="cancelNotesEdit">{{ t('common.actions.cancel', {}) }}</button>
+                      <button
+                        type="button"
+                        class="lm-inline-save-btn"
+                        :disabled="notesBusy"
+                        :title="t('webui.detail.notesShortcutHint', {})"
+                        data-testid="detail-notes-save"
+                        @click="saveInlineEdit"
+                      >{{ t('common.actions.save', {}) }}</button>
                     </div>
                   </template>
                   <template v-else-if="detail.notes">
                     <div class="lm-fade-host" :class="{ 'is-clamped': !notesExpanded }"><p ref="notesBodyEl" class="lm-ov-notes-body" :class="{ 'is-collapsed': !notesExpanded }" data-testid="detail-notes-text">{{ detail.notes }}</p></div>
-                    <button v-if="notesOverflow || notesExpanded" type="button" class="lm-text-link-btn" :aria-expanded="notesExpanded ? 'true' : 'false'" data-testid="detail-notes-toggle" @click="notesExpanded = !notesExpanded">{{ notesExpanded ? t('modals.model.notes.showLess', {}, 'Show less') : t('modals.model.notes.showMore', {}, 'Show more') }}</button>
+                    <button v-if="notesOverflow || notesExpanded" type="button" class="lm-text-link-btn" :aria-expanded="notesExpanded ? 'true' : 'false'" data-testid="detail-notes-toggle" @click="notesExpanded = !notesExpanded">{{ notesExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                   </template>
-                  <button v-else type="button" class="mt-1 text-left text-xs text-subtle hover:text-accent" data-testid="detail-notes-empty" @click="startNotesEdit($event)">{{ t('modals.model.metadata.addNotesPlaceholder', {}, 'Add your notes here...') }}</button>
+                  <button v-else type="button" class="mt-1 text-left text-xs text-subtle hover:text-accent" data-testid="detail-notes-empty" @click="startNotesEdit($event)">{{ t('modals.model.metadata.addNotesPlaceholder', {}) }}</button>
                 </section>
 
                 <!-- About this version: remote version notes (any linked entity type), omitted when empty. -->
                 <section v-if="detail.descriptionHtml" class="lm-ov-text-block" data-testid="detail-description-card">
                   <div class="flex min-h-7 items-center justify-between gap-2">
-                    <h2 class="font-sans text-xs font-semibold text-muted">{{ t('modals.model.metadata.aboutThisVersion', {}, 'About this version') }}</h2>
-                    <button v-if="aboutOverflow || aboutExpanded" type="button" class="lm-text-link-btn" :aria-expanded="aboutExpanded ? 'true' : 'false'" data-testid="detail-about-toggle" @click="aboutExpanded = !aboutExpanded">{{ aboutExpanded ? t('modals.model.notes.showLess', {}, 'Show less') : t('modals.model.notes.showMore', {}, 'Show more') }}</button>
+                    <h2 class="font-sans text-xs font-semibold text-muted">{{ t('modals.model.metadata.aboutThisVersion', {}) }}</h2>
+                    <button v-if="aboutOverflow || aboutExpanded" type="button" class="lm-text-link-btn" :aria-expanded="aboutExpanded ? 'true' : 'false'" data-testid="detail-about-toggle" @click="aboutExpanded = !aboutExpanded">{{ aboutExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                   </div>
                   <div class="lm-fade-host" :class="{ 'is-clamped': !aboutExpanded }"><div ref="aboutBodyEl" class="lm-detail-description lm-ov-about-body" :class="{ 'is-collapsed': !aboutExpanded }" data-testid="detail-description" v-html="detail.descriptionHtml" /></div>
                 </section>
@@ -5103,23 +5103,23 @@ onBeforeUnmount(() => {
                 <!-- Local model-level description kept accessible without touching non-Overview tabs. -->
                 <details v-if="showModelDescription && (detail.modelDescriptionHtml || activeInlineField === 'modelDescription')" :open="activeInlineField === 'modelDescription' || undefined" class="lm-ov-desc-details" data-testid="detail-model-description-card">
                   <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-muted hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
-                    <span>{{ t('modals.model.tabs.description', {}, 'Model Description') }}</span>
+                    <span>{{ t('modals.model.tabs.description', {}) }}</span>
                     <span class="inline-flex items-center gap-1">
                       <ChevronDown :size="13" :stroke-width="1.8" aria-hidden="true" />
                     </span>
                   </summary>
                   <div v-if="activeInlineField !== 'modelDescription'" class="mt-2 flex items-start justify-between gap-2">
                     <div class="lm-detail-description min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
-                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('modals.model.description.editTitle', {}, 'Edit model description')" :title="t('modals.model.description.editTitle', {}, 'Edit model description')" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
+                    <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('modals.model.description.editTitle', {})" :title="t('modals.model.description.editTitle', {})" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </div>
                   <div v-else class="mt-2" data-testid="detail-model-description-editor">
-                    <textarea v-model="inlineDraft" rows="3" class="lm-inline-textarea w-full" :aria-label="t('modals.model.tabs.description', {}, 'Model Description')" data-inline-input="true" data-testid="detail-model-description-input" @keydown.meta.enter.prevent="saveInlineEdit" @keydown.ctrl.enter.prevent="saveInlineEdit" />
+                    <textarea v-model="inlineDraft" rows="3" class="lm-inline-textarea w-full" :aria-label="t('modals.model.tabs.description', {})" data-inline-input="true" data-testid="detail-model-description-input" @keydown.meta.enter.prevent="saveInlineEdit" @keydown.ctrl.enter.prevent="saveInlineEdit" />
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                     <div class="mt-2 flex justify-end gap-1.5">
-                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-model-description-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}, 'Cancel') }}</button>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-description-save" @click="saveInlineEdit">{{ t('common.actions.save', {}, 'Save') }}</button>
+                      <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-model-description-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-description-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
                   </div>
                 </details>
@@ -5129,20 +5129,20 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- Low-priority hash/ID footnote: borderless, low contrast, copyable, omits missing values. -->
-                <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {}, 'Hashes and IDs')" data-testid="detail-hash-footer">
+                <div class="lm-hash-footnote" role="group" :aria-label="t('webui.detail.hashesAndIds', {})" data-testid="detail-hash-footer">
                   <div class="lm-hash-left">
                     <span class="lm-hash-entry">
                       <span class="lm-hash-kind">SHA256</span>
                       <template v-if="effectiveSha">
                         <span class="lm-hash-value" :title="effectiveSha" data-testid="detail-meta-sha">{{ effectiveShaShort }}</span>
-                        <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'sha' }" :aria-label="t('webui.detail.copyHash', {}, 'Copy SHA256')" :title="t('webui.detail.copyHash', {}, 'Copy SHA256')" data-testid="detail-copy-hash" @click="copyInlineValue('sha', effectiveSha, t('webui.detail.hashCopied', {}, 'SHA256 hash copied to clipboard.'))">
+                        <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'sha' }" :aria-label="t('webui.detail.copyHash', {})" :title="t('webui.detail.copyHash', {})" data-testid="detail-copy-hash" @click="copyInlineValue('sha', effectiveSha, t('webui.detail.hashCopied', {}))">
                           <Check v-if="copiedKey === 'sha'" :size="11" :stroke-width="2.2" aria-hidden="true" />
                           <Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
                         </button>
                       </template>
                       <template v-else-if="isLazyHashPending">
-                        <span class="lm-hash-pending" data-testid="detail-hash-status">{{ hashBusy || detail.hashStatus === 'calculating' ? t('modals.model.metadata.hashCalculating', {}, 'Calculating...') : detail.hashStatus === 'failed' ? t('modals.model.metadata.hashFailed', {}, 'Calculation failed') : t('modals.model.metadata.hashPending', {}, 'Not calculated yet') }}</span>
-                        <button type="button" class="lm-hash-calc" :disabled="hashBusy" data-testid="detail-calc-hash" @click="onCalculateHash">{{ detail.hashStatus === 'failed' && !hashBusy ? t('common.actions.retry', {}, 'Retry') : t('webui.detail.calculateHash', {}, 'Calculate') }}</button>
+                        <span class="lm-hash-pending" data-testid="detail-hash-status">{{ hashBusy || detail.hashStatus === 'calculating' ? t('modals.model.metadata.hashCalculating', {}) : detail.hashStatus === 'failed' ? t('modals.model.metadata.hashFailed', {}) : t('modals.model.metadata.hashPending', {}) }}</span>
+                        <button type="button" class="lm-hash-calc" :disabled="hashBusy" data-testid="detail-calc-hash" @click="onCalculateHash">{{ detail.hashStatus === 'failed' && !hashBusy ? t('common.actions.retry', {}) : t('webui.detail.calculateHash', {}) }}</button>
                       </template>
                       <span v-else class="lm-hash-pending" data-testid="detail-meta-sha">—</span>
                     </span>
@@ -5150,7 +5150,7 @@ onBeforeUnmount(() => {
                       <span class="lm-hash-sep" aria-hidden="true">·</span>
                       <span class="lm-hash-kind">AutoV3</span>
                       <span class="lm-hash-value" :title="detail.autov3" data-testid="detail-meta-autov3">{{ detail.autov3 }}</span>
-                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'auto' }" :aria-label="t('webui.detail.copyAutoV3', {}, 'Copy AutoV3 hash')" :title="t('webui.detail.copyAutoV3', {}, 'Copy AutoV3 hash')" data-testid="detail-copy-autov3" @click="copyInlineValue('auto', detail.autov3)">
+                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'auto' }" :aria-label="t('webui.detail.copyAutoV3', {})" :title="t('webui.detail.copyAutoV3', {})" data-testid="detail-copy-autov3" @click="copyInlineValue('auto', detail.autov3)">
                         <Check v-if="copiedKey === 'auto'" :size="11" :stroke-width="2.2" aria-hidden="true" /><Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </span>
@@ -5158,17 +5158,17 @@ onBeforeUnmount(() => {
 
                   <div v-if="validModelId || validVersionId" class="lm-hash-ids">
                     <span v-if="validModelId" class="lm-hash-entry" data-testid="detail-id-footer">
-                      <span class="lm-hash-kind">Model ID</span>
-                      <span class="lm-hash-value" data-testid="detail-meta-model-id">{{ detail.modelId }}</span>
-                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'mid' }" :aria-label="t('webui.detail.copyModelId', {}, 'Copy Model ID')" :title="t('webui.detail.copyModelId', {}, 'Copy Model ID')" data-testid="detail-copy-model-id" @click="copyInlineValue('mid', String(detail.modelId))">
+                      <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiModelId', {}) }}</span>
+                      <span class="lm-hash-value" :title="String(detail.modelId)" data-testid="detail-meta-model-id">{{ detail.modelId }}</span>
+                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'mid' }" :aria-label="t('webui.detail.copyModelId', {})" :title="t('webui.detail.copyModelId', {})" data-testid="detail-copy-model-id" @click="copyInlineValue('mid', String(detail.modelId))">
                         <Check v-if="copiedKey === 'mid'" :size="11" :stroke-width="2.2" aria-hidden="true" /><Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </span>
                     <span v-if="validVersionId" class="lm-hash-entry">
                       <span v-if="validModelId" class="lm-hash-sep" aria-hidden="true">·</span>
-                      <span class="lm-hash-kind">Version ID</span>
-                      <span class="lm-hash-value" data-testid="detail-meta-version-id">{{ detail.versionId }}</span>
-                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'vid' }" :aria-label="t('webui.detail.copyVersionId', {}, 'Copy Version ID')" :title="t('webui.detail.copyVersionId', {}, 'Copy Version ID')" data-testid="detail-copy-version-id" @click="copyInlineValue('vid', String(detail.versionId))">
+                      <span class="lm-hash-kind">{{ t('modals.model.metadata.civitaiVersionId', {}) }}</span>
+                      <span class="lm-hash-value" :title="String(detail.versionId)" data-testid="detail-meta-version-id">{{ detail.versionId }}</span>
+                      <button type="button" class="lm-hash-copy" :class="{ 'is-copied': copiedKey === 'vid' }" :aria-label="t('webui.detail.copyVersionId', {})" :title="t('webui.detail.copyVersionId', {})" data-testid="detail-copy-version-id" @click="copyInlineValue('vid', String(detail.versionId))">
                         <Check v-if="copiedKey === 'vid'" :size="11" :stroke-width="2.2" aria-hidden="true" /><Copy v-else :size="11" :stroke-width="1.8" aria-hidden="true" />
                       </button>
                     </span>
@@ -5195,7 +5195,7 @@ onBeforeUnmount(() => {
                   <span>{{ t('modals.model.showcase.hiddenBySfw', { count: detail.hiddenExampleCount }, `${detail.hiddenExampleCount} hidden by SFW-only setting`) }}</span>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {}, 'Filter examples')">
+                  <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {})">
                     <button
                       type="button"
                       class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
@@ -5208,7 +5208,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-examples-filter-all"
                       @click="setExampleFilter('all')"
                     >
-                      {{ t('header.filter.all', {}, 'All') }}
+                      {{ t('header.filter.all', {}) }}
                       <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.all }}</span>
                     </button>
                     <button
@@ -5238,7 +5238,7 @@ onBeforeUnmount(() => {
                       data-testid="detail-examples-filter-custom"
                       @click="setExampleFilter('custom')"
                     >
-                      {{ t('modals.model.samplingPresets.custom', {}, 'Custom') }}
+                      {{ t('modals.model.samplingPresets.custom', {}) }}
                       <span class="font-mono lm-t-micro opacity-70">{{ filterCounts.custom }}</span>
                     </button>
                   </div>
@@ -5249,7 +5249,7 @@ onBeforeUnmount(() => {
                     @click="openImportDialog"
                   >
                     <Upload :size="12" :stroke-width="1.8" aria-hidden="true" />
-                    {{ t('webui.detail.importExamples', {}, 'Import examples') }}
+                    {{ t('webui.detail.importExamples', {}) }}
                   </button>
                 </div>
 
@@ -5264,13 +5264,13 @@ onBeforeUnmount(() => {
                   <p
                     class="min-w-0 flex-1 font-sans text-xs leading-relaxed text-muted"
                     data-testid="detail-empty-path-hint"
-                  >{{ t('webui.detail.noExamplePathHint', {}, 'example_images_path is not configured. Set it in Settings to enable imports.') }}</p>
+                  >{{ t('webui.detail.noExamplePathHint', {}) }}</p>
                   <button
                     type="button"
                     class="inline-flex h-7 shrink-0 items-center rounded-lg border border-line-strong bg-surface px-2.5 font-sans text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                     data-testid="detail-empty-settings"
                     @click="onImportOpenSettings"
-                  >{{ t('uiHelpers.exampleImages.openSettings', {}, 'Open settings') }}</button>
+                  >{{ t('uiHelpers.exampleImages.openSettings', {}) }}</button>
                 </div>
 
                 <!-- Empty gallery -->
@@ -5285,17 +5285,10 @@ onBeforeUnmount(() => {
                   <h3 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
                     {{
                       detail.hiddenExampleCount > 0
-                        ? t('modals.model.showcase.allFiltered', {}, 'All example images are filtered due to NSFW content settings')
-                        : t('webui.detail.noExamplesTitle', {}, 'No examples yet')
+                        ? t('modals.model.showcase.allFiltered', {})
+                        : t('webui.detail.noExamplesTitle', {})
                     }}
                   </h3>
-                  <p class="mt-1 max-w-[320px] lm-t-xs leading-relaxed text-muted">
-                    {{
-                      detail.hiddenExampleCount > 0
-                        ? t('modals.model.showcase.sfwOnlyEnabled', {}, 'Your settings are currently set to show only safe-for-work content')
-                        : t('webui.detail.noExamplesBody', {}, 'Import your own images or videos, or add examples from CivitAI. The model preview still shows in the Showcase stage.')
-                    }}
-                  </p>
                   <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
@@ -5304,7 +5297,7 @@ onBeforeUnmount(() => {
                       @click="openImportDialog"
                     >
                       <Upload :size="13" :stroke-width="1.8" aria-hidden="true" />
-                      {{ t('webui.detail.importExamples', {}, 'Import examples') }}
+                      {{ t('webui.detail.importExamples', {}) }}
                     </button>
                     <a
                       v-if="detail.civitaiUrl"
@@ -5314,7 +5307,7 @@ onBeforeUnmount(() => {
                       class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 lm-t-meta font-medium text-accent transition-colors hover:bg-accent-soft lg:h-8"
                       data-testid="detail-empty-civitai"
                     >
-                      {{ t('webui.detail.openOnCivitai', {}, 'Open on CivitAI') }}
+                      {{ t('webui.detail.openOnCivitai', {}) }}
                       <ExternalLink :size="12" :stroke-width="1.7" aria-hidden="true" />
                     </a>
                   </div>
@@ -5380,7 +5373,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-example-preview-badge"
                       >
                         <Star :size="8" :stroke-width="2" fill="currentColor" aria-hidden="true" />
-                        {{ t('webui.detail.previewBadge', {}, 'PREVIEW') }}
+                        {{ t('webui.detail.previewBadge', {}) }}
                       </span>
                       <span
                         class="pointer-events-none absolute bottom-2 left-2 z-20 inline-flex h-[18px] items-center rounded px-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.06em]"
@@ -5396,8 +5389,8 @@ onBeforeUnmount(() => {
                       <button
                         type="button"
                         class="absolute right-1.5 top-1.5 z-30 grid h-9 w-9 place-items-center rounded-lg border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:h-7 lg:w-7"
-                        :aria-label="t('webui.detail.moreExampleActions', {}, 'More example actions')"
-                        :title="t('webui.detail.moreExampleActions', {}, 'More example actions')"
+                        :aria-label="t('webui.detail.moreExampleActions', {})"
+                        :title="t('webui.detail.moreExampleActions', {})"
                         data-testid="detail-example-more"
                         :data-example-key="example.key"
                         @click.stop="openExampleActions(example, $event, 'actions')"
@@ -5430,12 +5423,12 @@ onBeforeUnmount(() => {
                         <button
                           type="button"
                           class="pointer-events-auto inline-flex h-7 items-center gap-1 rounded-full bg-[var(--lm-accent)] px-3 lm-t-micro font-semibold text-[var(--lm-accent-ink)] transition-colors hover:bg-[var(--lm-accent-strong)]"
-                          :aria-label="t('modelCard.actions.show', {}, 'Show')"
+                          :aria-label="t('modelCard.actions.show', {})"
                           data-testid="detail-example-nsfw-show"
                           @click.stop="revealExample(example.key)"
                         >
                           <Eye :size="12" :stroke-width="1.8" aria-hidden="true" />
-                          {{ t('modelCard.actions.show', {}, 'Show') }}
+                          {{ t('modelCard.actions.show', {}) }}
                         </button>
                       </div>
                     </div>
@@ -5453,7 +5446,7 @@ onBeforeUnmount(() => {
                         data-testid="detail-filter-clear"
                         @click="setExampleFilter('all')"
                       >
-                        {{ t('webui.detail.showAllExamples', {}, 'Show all examples') }}
+                        {{ t('webui.detail.showAllExamples', {}) }}
                       </button>
                       <button
                         v-if="exampleFilter === 'custom'"
@@ -5463,14 +5456,10 @@ onBeforeUnmount(() => {
                         @click="openImportDialog"
                       >
                         <Upload :size="12" :stroke-width="1.8" aria-hidden="true" />
-                        {{ t('webui.detail.importExamples', {}, 'Import examples') }}
+                        {{ t('webui.detail.importExamples', {}) }}
                       </button>
                     </div>
                   </div>
-                  <p class="mt-3 flex items-center gap-1.5 lm-t-micro text-subtle">
-                    <Images :size="11" :stroke-width="1.7" aria-hidden="true" />
-                    {{ t('webui.detail.examplesHint', {}, 'CivitAI sync and custom imports share one gallery.') }}
-                  </p>
                 </template>
               </div>
 
@@ -5513,10 +5502,10 @@ onBeforeUnmount(() => {
               data-testid="detail-discard-dialog"
             >
               <h2 id="detail-discard-title" class="text-sm font-semibold text-ink">
-                {{ t('webui.detail.discardInlineTitle', {}, 'Discard unsaved changes?') }}
+                {{ t('webui.detail.discardInlineTitle', {}) }}
               </h2>
               <p id="detail-discard-body" class="mt-1.5 text-xs leading-relaxed text-muted">
-                {{ t('webui.detail.metaModal.discardBody', {}, 'Your edits since opening this editor will be lost.') }}
+                {{ t('webui.detail.metaModal.discardBody', {}) }}
               </p>
               <div class="mt-4 flex justify-end gap-2">
                 <button
@@ -5525,14 +5514,14 @@ onBeforeUnmount(() => {
                   class="lm-inline-cancel-btn"
                   data-testid="detail-discard-cancel"
                   @click="cancelDiscardConfirm"
-                >{{ t('webui.detail.metaModal.keepEditing', {}, 'Keep editing') }}</button>
+                >{{ t('webui.detail.metaModal.keepEditing', {}) }}</button>
                 <button
                   ref="discardConfirmBtn"
                   type="button"
                   class="inline-flex h-8 items-center justify-center rounded-[7px] border border-danger/45 bg-danger/15 px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25"
                   data-testid="detail-discard-confirm"
                   @click="confirmDiscardAndRun"
-                >{{ t('webui.detail.metaModal.discardChanges', {}, 'Discard changes') }}</button>
+                >{{ t('webui.detail.metaModal.discardChanges', {}) }}</button>
               </div>
             </div>
           </div>
@@ -5595,7 +5584,7 @@ onBeforeUnmount(() => {
     :x="imageSendSelector.x"
     :y="imageSendSelector.y"
     mode="replace"
-    :action-label="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
+    :action-label="t('modals.model.showcase.sendImage', {})"
     :elevated="true"
     :nodes="imageSelectorNodes"
     :can-send-all="imageSelectorNodes.length > 1"
@@ -5933,7 +5922,7 @@ video.lm-detail-media {
   grid-template-columns: 82px minmax(0, 1fr) auto;
 }
 .lm-context-label {
-  font-size: 12.5px;
+  font-size: var(--lm-fs-xs);
   color: var(--lm-muted);
 }
 .lm-ov-usage {
@@ -5943,6 +5932,15 @@ video.lm-detail-media {
   border-radius: 10px;
   background: var(--lm-surface);
   padding: 4px 14px;
+}
+.lm-ov-usage--empty {
+  margin-top: 4px;
+  border-color: transparent;
+  background: transparent;
+  padding: 2px 0;
+}
+.lm-ov-usage--empty .lm-ov-usage-row {
+  min-height: 28px;
 }
 .lm-ov-trigger {
   min-width: 0;
@@ -6022,10 +6020,6 @@ video.lm-detail-media {
   background: var(--lm-ground);
   padding: 0 5px 0 4px;
 }
-.lm-ov-root h2 {
-  font-size: 13.5px;
-  color: var(--lm-ink-soft);
-}
 .lm-ov-desc-details summary {
   font-size: 13px;
   color: var(--lm-ink-soft);
@@ -6038,11 +6032,15 @@ video.lm-detail-media {
 }
 .lm-ov-notes-body {
   margin: 4px 0 0;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.58;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--lm-ink-soft);
+}
+.lm-ov-about-body,
+.lm-ov-desc-details .lm-detail-description {
+  font-size: 13px;
 }
 .lm-ov-notes-body.is-collapsed {
   max-height: 88px;
@@ -6220,16 +6218,18 @@ video.lm-detail-media {
   white-space: nowrap;
 }
 .lm-hash-kind {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: var(--lm-fs-xs);
   color: color-mix(in srgb, var(--lm-ink) 55%, transparent);
 }
 .lm-hash-value {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: color-mix(in srgb, var(--lm-ink) 68%, transparent);
+  font-size: var(--lm-fs-xs);
+  color: color-mix(in srgb, var(--lm-ink) 72%, transparent);
 }
 .lm-hash-pending {
   font-family: var(--font-mono);
@@ -6241,23 +6241,39 @@ video.lm-detail-media {
 }
 .lm-hash-copy {
   display: inline-flex;
-  width: 18px;
+  width: 20px;
   height: 22px;
+  flex: none;
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  color: var(--lm-ink);
-  opacity: 0.38;
+  color: var(--lm-muted);
+  opacity: 0;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.lm-hash-entry:hover .lm-hash-copy,
+.lm-hash-entry:focus-within .lm-hash-copy,
+.lm-hash-copy:focus-visible {
+  opacity: 1;
 }
 .lm-hash-copy:hover,
 .lm-hash-copy:focus-visible {
   background: var(--lm-hover);
+  color: var(--lm-ink);
   opacity: 1;
-  outline: none;
+}
+.lm-hash-copy:focus-visible {
+  outline: 1px solid var(--lm-accent);
+  outline-offset: 1px;
 }
 .lm-hash-copy.is-copied {
   color: var(--lm-success);
   opacity: 1;
+}
+@media (hover: none) {
+  .lm-hash-copy {
+    opacity: 0.8;
+  }
 }
 .lm-hash-calc {
   display: inline-flex;

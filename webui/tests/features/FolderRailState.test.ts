@@ -8,6 +8,7 @@ import { setI18nMessagesForTests } from '@/i18n'
 import { formatFileSize } from '@/lib/format'
 import { readLibraryFilters } from '@/features/library/libraryQuery'
 import { writeStorage } from '@/runtime/theme'
+import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchFolderIndex: vi.fn(),
@@ -287,6 +288,7 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
   })
 
   it('sidebar bottom stats use LoRA count and LoRA size instead of all-model totals', async () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     api.fetchCollectionOverview.mockResolvedValue({
       success: true,
       data: {
@@ -304,6 +306,36 @@ describe('FolderRail Batch 4 state, counts and multi-root actions', () => {
     expect(triggerText).toContain(formatFileSize(512 * 1024 * 1024))
     expect(triggerText).not.toContain('1,009')
     expect(triggerText).not.toContain(formatFileSize(999 * 1024 * 1024 * 1024))
+    const triggerValue = bq('folder-status-details-trigger').querySelector('span')!
+    expect(triggerValue.className).toContain('tabular-nums')
+    expect(triggerValue.className).not.toContain('font-mono')
+
+    // Popover contract: clean Inter header + close X, borderless stat band, tooltip note, menu rows.
+    bq('folder-status-details-trigger').click()
+    await settle(40)
+    const popover = bq('folder-status-popover')
+    expect(popover.textContent).toContain('Library')
+    expect(popover.textContent).not.toContain('Library ready')
+    const titleEl = popover.querySelector('span.lm-t-sm') as HTMLElement
+    expect(titleEl.className).not.toContain('font-mono')
+    expect(titleEl.className).not.toContain('uppercase')
+    expect(popover.querySelectorAll('p')).toHaveLength(0)
+    const onDiskRow = Array.from(popover.querySelectorAll<HTMLElement>('div')).find((el) =>
+      el.getAttribute('title')?.includes('Model weights on disk'),
+    )
+    expect(onDiskRow?.getAttribute('title')).toBe('Model weights on disk (excludes previews)')
+    expect(popover.textContent).not.toContain('Model weights on disk (excludes previews)')
+
+    for (const id of ['folder-status-rescan', 'folder-status-find-duplicates', 'folder-status-manage-excluded']) {
+      const btn = bq(id)
+      expect(btn.className).toContain('h-[32px]')
+      expect(btn.className).not.toContain('justify-center')
+      expect(btn.className).not.toMatch(/(^|\s)border(\s|$)/)
+    }
+
+    bq('folder-status-details-close').click()
+    await settle(40)
+    expect(document.body.querySelector('[data-testid="folder-status-popover"]')).toBeNull()
   })
 
   it('facet filter changes keep unfiltered folder index and never collapse tree to skeletons', async () => {

@@ -239,6 +239,17 @@ describe('MetadataFetchSummaryModal', () => {
     await nextTick()
 
     expect(q('fetch-summary-modal')).toBeTruthy()
+    expect(q('fetch-summary-overlay').classList.contains('bg-[var(--lm-overlay)]')).toBe(true)
+    expect(q('fetch-summary-overlay').classList.contains('bg-black/55')).toBe(false)
+    const statGrid = q('fetch-stat-updated').parentElement!.parentElement!
+    expect(statGrid.classList.contains('sm:grid-cols-5')).toBe(true)
+    expect(statGrid.classList.contains('sm:grid-cols-3')).toBe(false)
+    expect(statGrid.children).toHaveLength(5)
+    // Subtitle is a short scope phrase, never repeating stat card numbers.
+    const subtitle = q('fetch-summary-subtitle').textContent?.trim() ?? ''
+    expect(subtitle).toBe('CivitAI metadata refresh')
+    expect(subtitle).not.toMatch(/\d/)
+    expect(q('fetch-summary-modal').getAttribute('aria-label')).toBe('Metadata fetch report')
     expect(q('fetch-stat-updated').textContent).toBe('7')
     expect(q('fetch-stat-failed').textContent).toBe('2')
     expect(q('fetch-stat-failed').classList.contains('text-danger')).toBe(true)
@@ -257,12 +268,21 @@ describe('MetadataFetchSummaryModal', () => {
   })
 
   it('shows rate-limit / cancelled titles and success state without Copy/CSV when no failures', () => {
-    const limitedWrapper = mountModal(normalizeFetchSummary({ success: false, message: 'Rate limit detected' }))
+    const limitedWrapper = mountModal(normalizeFetchSummary({ success: false, message: 'Rate limit detected', updated: 4, total: 20, failure_count: 1 }))
     expect(document.querySelector('[data-testid="fetch-summary-modal"] h2')?.textContent).toBe('Metadata fetch paused — rate limit')
+    const limitedSubtitle = document.querySelector('[data-testid="fetch-summary-subtitle"]')?.textContent?.trim() ?? ''
+    // Single rate-limit hint line without repeating the stat card numbers.
+    expect(limitedSubtitle).toBe('CivitAI rate limit reached. Remaining items were deferred — retry later.')
+    expect(limitedSubtitle).not.toContain('4')
+    expect(limitedSubtitle).not.toContain('20')
+    expect(document.body.textContent?.split('CivitAI rate limit reached')).toHaveLength(2)
     limitedWrapper.unmount()
 
-    const cancelledWrapper = mountModal(normalizeFetchSummary({ success: false, message: 'Operation cancelled' }))
+    const cancelledWrapper = mountModal(normalizeFetchSummary({ success: false, message: 'Operation cancelled', updated: 4, total: 20 }))
     expect(document.querySelector('[data-testid="fetch-summary-modal"] h2')?.textContent).toBe('Metadata fetch cancelled')
+    const cancelledSubtitle = document.querySelector('[data-testid="fetch-summary-subtitle"]')?.textContent?.trim() ?? ''
+    expect(cancelledSubtitle).toBe('The operation was stopped before all items finished.')
+    expect(cancelledSubtitle).not.toContain('4')
     cancelledWrapper.unmount()
 
     mountModal(normalizeFetchSummary({ updated: 15, total: 15, failure_count: 0, failures: [] }))

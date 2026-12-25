@@ -239,12 +239,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(textOf(q('detail-breadcrumb'))).toContain('LORA')
     expect(textOf(q('detail-breadcrumb'))).not.toContain('FLUX.1 D')
 
-    // Creator row: avatar, name, updated date and update chip.
+    // Creator row: avatar, name and updated date; Update badge lives only on Versions tab.
     expect(q('detail-creator-name').textContent?.trim()).toBe('Alicient')
     expect(q('detail-creator-avatar').getAttribute('src')).toBe('https://image.civitai.com/avatar.jpeg')
     expect(q('detail-updated').textContent?.trim()).toMatch(/^Updated /)
-    expect(q('detail-update-chip').textContent?.trim()).toBe('Update')
-    expect(q('detail-update-chip').getAttribute('title')).toBe('Update available')
+    expect(qExists('detail-update-chip')).toBe(false)
+    expect(textOf(q('detail-versions-update-badge'))).toBe('Update')
 
     // Tags: base chip + first 12 tags.
     expect(textOf(q('detail-base-chip'))).toBe('Flux.1 D')
@@ -307,6 +307,15 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(textOf(q('detail-meta-version-id'))).toBe('746484')
     expect(textOf(q('detail-meta-model-id'))).toBe('667004')
     expect(q('detail-id-footer').contains(q('detail-meta-model-id'))).toBe(true)
+    // Sentence-case sans labels and translated Model ID / Version ID labels.
+    expect(Array.from(q('detail-file-info').querySelectorAll('.lm-context-label')).map((el) => el.textContent?.trim())).toEqual([
+      'File name',
+      'Location',
+      'Base model',
+    ])
+    const hashKinds = Array.from(q('detail-hash-footer').querySelectorAll('.lm-hash-kind')).map((el) => el.textContent?.trim())
+    expect(hashKinds).toContain('Model ID')
+    expect(hashKinds).toContain('Version ID')
     expect(qExists('detail-in-library')).toBe(false)
     expect(qExists('detail-generated-with')).toBe(false)
     expect(qExists('detail-the-look')).toBe(false)
@@ -409,8 +418,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-copy-all-trigger-words')).toBe(false)
     expect(qExists('detail-usage-add-param')).toBe(false)
     expect(qExists('detail-edit-tags')).toBe(false)
-    expect(textOf(q('detail-no-usage-tips'))).toBe('Not set')
+    expect(textOf(q('detail-no-usage-tips'))).toBe('—')
+    expect(q('detail-usage-tips-card').classList.contains('lm-ov-usage--empty')).toBe(true)
+    expect(qExists('detail-usage-editor')).toBe(false)
     expect(qExists('detail-usage-tips-add')).toBe(true)
+    await click(q('detail-usage-tips-add'))
+    expect(qExists('detail-usage-editor')).toBe(true)
     expect(qExists('detail-notes')).toBe(true)
     expect(q('detail-notes-edit').querySelector('svg')).not.toBeNull()
     expect(qExists('detail-no-description')).toBe(false)
@@ -1305,6 +1318,8 @@ describe('ModelDetailSheet — F01 header actions, Notes and Overview grid', () 
     expect(wrapper.emitted('close')).toBeUndefined()
 
     await click(q('detail-notes-edit'))
+    expect(q('detail-notes-save').getAttribute('title')).toContain('Ctrl/Cmd + Enter to save')
+    expect(textOf(q('detail-notes'))).not.toContain('Ctrl/Cmd + Enter to save')
     api.fetchLoraDetails.mockResolvedValue({
       success: true,
       metadata: makeDetailMetadata({ notes: 'Updated inline note' }),
@@ -1694,6 +1709,9 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     await settle()
 
     expect(qExists('detail-trigger-suggestions-loading')).toBe(false)
+    expect(textOf(q('detail-trigger-suggestions-header'))).toBe('Suggestions (22)')
+    expect(textOf(q('detail-trigger-suggestions'))).not.toContain('Word Suggestions')
+    expect(textOf(q('detail-trigger-suggestions'))).not.toContain('words found')
     expect(qa('detail-trigger-suggestion')).toHaveLength(16)
     expect(qa('detail-trigger-suggestion')[0]!.getAttribute('data-class-token')).toBe('true')
     expect(textOf(qa('detail-trigger-suggestion')[0]!)).toContain('Class Token')

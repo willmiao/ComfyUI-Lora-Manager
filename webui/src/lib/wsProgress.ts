@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 export interface WebSocketLike {
   readyState: number
   send?(data: string): void
@@ -90,7 +92,7 @@ function classifyScan(msg: ProgressMessage): ClassifiedProgress {
 
   const progressValue = asFiniteNumber(msg.progress)
   const patch: ClassifiedProgress['patch'] = {
-    title: 'Library scan',
+    title: t('webui.tasks.titleLibraryScan', {}),
     status,
     canCancel: status === 'running',
   }
@@ -124,15 +126,13 @@ function classifyMetadata(msg: ProgressMessage): ClassifiedProgress {
   if (skip !== undefined) counters.skip = skip
 
   const patch: ClassifiedProgress['patch'] = {
-    title: 'Metadata fetch',
+    title: t('webui.tasks.titleMetadataFetch', {}),
     status,
     progress: ratioPercent(msg.processed, msg.total),
     canCancel: status === 'running',
   }
   if (Object.keys(counters).length > 0) patch.counters = counters
   if (typeof msg.current_name === 'string') patch.currentLabel = msg.current_name
-  const handled = asFiniteNumber(msg.handled)
-  if (handled !== undefined) patch.detail = `${handled} handled`
   if (status === 'error' && typeof msg.error === 'string') patch.errorText = msg.error
 
   return { kind: 'metadata', taskId: 'ws-metadata', patch }
@@ -150,7 +150,7 @@ function classifyExamples(msg: ProgressMessage): ClassifiedProgress {
   }
 
   const patch: ClassifiedProgress['patch'] = {
-    title: 'Example images sync',
+    title: t('webui.tasks.titleExampleImagesSync', {}),
     status,
     progress: ratioPercent(msg.processed, msg.total),
     canCancel: status === 'running' || status === 'paused',

@@ -18,6 +18,14 @@ watch(
   { immediate: true },
 )
 
+// Expanding TaskDock closes the header Bell TaskCenter so only one task surface is expanded.
+watch(
+  () => store.collapsed,
+  (collapsed) => {
+    if (!collapsed && uiStore.taskCenterOpen) uiStore.taskCenterOpen = false
+  },
+)
+
 function hasProgress(task: TaskEntry): boolean {
   return task.progress !== null && task.progress !== undefined
 }
@@ -59,7 +67,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
         @click="store.setCollapsed(false)"
       >
         <ListTodo :size="14" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ store.activeCount || store.items.length }} {{ (store.activeCount || store.items.length) === 1 ? t('webui.tasks.taskOne', {}, 'task') : t('webui.tasks.taskMany', {}, 'tasks') }}</span>
+        <span>{{ store.activeCount || store.items.length }} {{ (store.activeCount || store.items.length) === 1 ? t('webui.tasks.taskOne', {}) : t('webui.tasks.taskMany', {}) }}</span>
         <span
           v-if="aggregateProgressPercent !== null"
           class="font-mono text-muted"
@@ -76,7 +84,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
       >
         <div class="flex items-center gap-2 border-b border-line px-3 py-2">
           <h2 class="lm-t-xs font-semibold text-ink-strong">
-            {{ t('webui.tasks.title', {}, 'Tasks') }}
+            {{ t('webui.tasks.title', {}) }}
           </h2>
           <span
             class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
@@ -96,7 +104,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
             <button
               type="button"
               class="grid size-6 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
-              :aria-label="t('webui.tasks.collapse', {}, 'Collapse tasks')"
+              :aria-label="t('webui.tasks.collapse', {})"
               data-testid="task-dock-collapse"
               @click="store.setCollapsed(true)"
             >
@@ -120,25 +128,25 @@ const aggregateProgressPercent = computed<number | null>(() => {
                 <button
                   v-if="task.canPause"
                   type="button"
-                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                   data-testid="task-pause"
                   @click="store.togglePauseTask(task.id)"
                 >
-                  {{ task.status === 'paused' ? t('webui.tasks.resume', {}, 'Resume') : t('webui.tasks.pause', {}, 'Pause') }}
+                  {{ task.status === 'paused' ? t('webui.tasks.resume', {}) : t('webui.tasks.pause', {}) }}
                 </button>
                 <button
                   v-if="task.status === 'error' && store.hasRetryHandler(task.id)"
                   type="button"
-                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-meta font-medium text-accent transition-colors hover:bg-hover"
+                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-sm font-medium text-accent transition-colors hover:bg-hover"
                   data-testid="task-retry"
                   @click="void store.retryTask(task.id, task)"
                 >
-                  {{ t('modals.autoOrganizePreview.retry', {}, 'Retry') }}
+                  {{ t('modals.autoOrganizePreview.retry', {}) }}
                 </button>
                 <button
                   v-if="task.actionLabel && store.hasActionHandler(task.id)"
                   type="button"
-                  class="rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-meta font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink"
+                  class="rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-sm font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink"
                   data-testid="task-action"
                   @click="store.runActionHandler(task.id)"
                 >
@@ -147,17 +155,17 @@ const aggregateProgressPercent = computed<number | null>(() => {
                 <button
                   v-if="task.canCancel"
                   type="button"
-                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-meta text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                   data-testid="task-cancel"
                   @click="store.cancelTask(task.id)"
                 >
-                  {{ t('common.actions.cancel', {}, 'Cancel') }}
+                  {{ t('common.actions.cancel', {}) }}
                 </button>
                 <button
                   v-if="task.status === 'completed' || task.status === 'error' || task.status === 'cancelled' || task.status === 'rate_limited'"
                   type="button"
                   class="grid size-5 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink"
-                  :aria-label="t('webui.tasks.dismiss', {}, 'Dismiss task')"
+                  :aria-label="t('webui.tasks.dismiss', {})"
                   data-testid="task-dismiss"
                   @click="store.remove(task.id)"
                 >
@@ -167,9 +175,9 @@ const aggregateProgressPercent = computed<number | null>(() => {
             </div>
 
             <div v-if="task.status === 'running' || task.status === 'paused'" class="mt-1.5">
-              <div class="flex items-center justify-between font-mono text-[11px] text-muted">
-                <span>{{ task.status === 'paused' ? t('webui.tasks.paused', {}, 'Paused') : t('webui.tasks.running', {}, 'Running') }}</span>
-                <span v-if="hasProgress(task)" data-testid="task-progress-text">{{ Math.round(task.progress ?? 0) }}%</span>
+              <div class="flex items-center justify-between text-[11px] text-muted">
+                <span class="font-sans" data-testid="task-status-label">{{ task.status === 'paused' ? t('webui.tasks.paused', {}) : t('webui.tasks.running', {}) }}</span>
+                <span v-if="hasProgress(task)" class="font-mono tabular-nums" data-testid="task-progress-text">{{ Math.round(task.progress ?? 0) }}%</span>
               </div>
               <div class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
                 <div
@@ -190,7 +198,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
             </p>
             <p v-if="task.detail && task.detail !== task.errorText" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
             <p v-if="hasCounters(task)" class="mt-0.5 font-mono text-[11px] text-muted">
-              {{ t('webui.tasks.okShort', {}, 'OK') }} {{ task.counters?.ok ?? 0 }} · {{ t('webui.tasks.failShort', {}, 'Fail') }} {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · {{ t('webui.tasks.skipShort', {}, 'Skip') }} {{ task.counters.skip }}</template>
+              {{ t('webui.tasks.okShort', {}) }} {{ task.counters?.ok ?? 0 }} · {{ t('webui.tasks.failShort', {}) }} {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · {{ t('webui.tasks.skipShort', {}) }} {{ task.counters.skip }}</template>
             </p>
             <p v-if="task.bytesLabel" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.bytesLabel }}</p>
             <p v-if="task.errorText" class="mt-1 break-words lm-t-meta text-danger">{{ task.errorText }}</p>

@@ -60,6 +60,7 @@ export const useUiStore = defineStore('ui', () => {
   const filterPanelOpen = ref(false)
   const settingsDialogOpen = ref(false)
   const detailOverlayOpen = ref(false)
+  const taskCenterOpen = ref(false)
   const excludedModeActive = ref(false)
   const excludedSearchDraft = ref('')
   const duplicatesModeActive = ref(false)
@@ -112,6 +113,7 @@ export const useUiStore = defineStore('ui', () => {
     filterPanelOpen,
     settingsDialogOpen,
     detailOverlayOpen,
+    taskCenterOpen,
     excludedModeActive,
     excludedSearchDraft,
     duplicatesModeActive,
