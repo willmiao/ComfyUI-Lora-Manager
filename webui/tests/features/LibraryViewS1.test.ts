@@ -5,6 +5,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import { formatFileSize } from '@/lib/format'
 import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
 
@@ -160,6 +161,36 @@ describe('LibraryView S1 integration', () => {
     // recursive=false is a folder scope mode, not a removable facet chip.
     expect(document.body.textContent).not.toContain('Direct files only')
     expect(document.body.textContent).toContain('Root files only')
+  })
+
+  it('merges location, count, filters and actions into one compact bar and shows LoRA-only size beside count', async () => {
+    api.fetchCollectionOverview.mockResolvedValue({
+      success: true,
+      data: {
+        total_models: 500,
+        lora_count: 2,
+        checkpoint_count: 490,
+        embedding_count: 8,
+        total_size: 999 * 1024 * 1024 * 1024,
+        lora_size: 512 * 1024 * 1024,
+      },
+    })
+    await mountLibrary('/loras')
+
+    const bar = byTestId('library-location-bar')!
+    expect(bar).toBeTruthy()
+    expect(bar.querySelector('h1')?.className).toContain('sr-only')
+    expect(bar.querySelector('nav[aria-label]')).toBeTruthy()
+    expect(bar.querySelector('[data-testid="library-count"]')).toBeTruthy()
+    expect(bar.querySelector('[data-testid="toolbar-download"]')).toBeTruthy()
+    expect(bar.textContent).toContain('Favorites')
+    expect(bar.textContent).toContain('Updates')
+
+    const sizeEl = bar.querySelector('[data-testid="library-disk-size"]')!
+    expect(sizeEl).toBeTruthy()
+    expect(sizeEl.textContent).toContain(formatFileSize(512 * 1024 * 1024))
+    expect(sizeEl.textContent).not.toContain(formatFileSize(999 * 1024 * 1024 * 1024))
+    expect(byTestId('library-count')!.textContent).not.toContain(formatFileSize(512 * 1024 * 1024))
   })
 
   it('copies folder-path syntax with trigger words (D1)', async () => {

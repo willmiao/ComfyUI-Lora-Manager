@@ -112,7 +112,7 @@ import {
 import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
-import { fetchModelSources } from '@/api/lora'
+import { fetchCollectionOverview, fetchModelSources } from '@/api/lora'
 import { enrichSourceMenuState } from '@/lib/modelSource'
 import { requestEnrichModels } from './agentEnrichRunner'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
@@ -139,7 +139,7 @@ import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
 import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
-import { formatCompactCount, formatCount } from '@/lib/format'
+import { formatCompactCount, formatCount, formatFileSize } from '@/lib/format'
 import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
 import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -1628,6 +1628,25 @@ const countUnitLabel = computed(() =>
     : t('webui.library.models', {}),
 )
 
+// Compact location bar keeps the LoRA-only on-disk size next to the count.
+const libraryOverviewQuery = useQuery({
+  queryKey: ['stats', 'collection-overview'],
+  queryFn: async () => {
+    try {
+      return await fetchCollectionOverview()
+    } catch {
+      return null
+    }
+  },
+  staleTime: 120_000,
+  retry: false,
+  enabled: computed(() => !duplicatesMode.value),
+})
+const loraDiskSizeLabel = computed(() => {
+  const size = libraryOverviewQuery.data.value?.data?.lora_size
+  return typeof size === 'number' && size > 0 ? formatFileSize(size) : ''
+})
+
 const narrowKey = computed(() =>
   [filterKey(filters.value), searchOptionsKey(ui.searchOptions)].join('\u0000'),
 )
@@ -2946,286 +2965,12 @@ function clearFilters(): void {
   >
     <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown" @contextmenu="onGridContextMenu">
       <div v-if="listQuery.isFetching.value" class="pointer-events-none sticky top-0 z-20 -mt-[2px] h-[2px] overflow-hidden bg-accent/15" data-testid="library-fetch-progress"><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
-      <div class="library-content mx-auto w-full px-5 pb-28 pt-6 sm:px-7">
-        <!-- Page heading -->
-        <div v-if="!duplicatesMode" class="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div v-if="!duplicatesMode" class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 class="m-0 lm-t-h1 font-semibold leading-none tracking-[-0.035em] text-ink-strong">
-              {{ excludedMode ? t('webui.excluded.bannerTitle', {}, 'Excluded models') : t('webui.library.title', {}, 'LoRA Library') }}
-            </h1>
-            <span
-              v-if="excludedMode"
-              class="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-accent"
-              data-testid="excluded-count-badge"
-            >{{ excludedTotal }}</span>
-            <span
-              v-if="!excludedMode"
-              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap lm-t-xs tabular-nums"
-              :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
-              data-testid="library-count"
-            ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
-          </div>
+      <div class="library-content mx-auto w-full px-5 pb-28 pt-4 sm:px-7">
+        <!-- Compact single-row location + controls bar -->
+        <div v-if="!duplicatesMode" class="flex min-h-[38px] flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="library-location-bar">
+          <h1 v-if="!excludedMode" class="sr-only">{{ t('webui.library.title', {}, 'LoRA Library') }}</h1>
 
-          <div class="flex flex-wrap items-center gap-1.5">
-            <div v-if="excludedMode" class="flex items-center gap-2" data-testid="excluded-h1-actions">
-<label class="sr-only" for="excluded-sort-select">{{ t('webui.excluded.sortLabel') }}</label>
-            <select
-              id="excluded-sort-select"
-              v-model="excludedSort"
-              class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft outline-none hover:bg-hover"
-              data-testid="excluded-sort-select"
-            >
-              <option value="name:asc">A - Z</option>
-              <option value="name:desc">Z - A</option>
-              <option value="date:desc">{{ t('webui.sort.newestFirst') }}</option>
-              <option value="date:asc">{{ t('webui.sort.oldestFirst') }}</option>
-            </select>
-            <button
-              type="button"
-              class="inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
-              data-testid="excluded-back"
-              @click="exitExcludedView"
-            >{{ t('webui.library.backToLibrary') }}</button>
-            </div>
-            <!-- Refresh split button -->
-            <div class="flex items-center">
-              <button
-                type="button"
-                class="flex h-[34px] items-center gap-1.5 rounded-l-[9px] border border-r-0 border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
-                :disabled="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value"
-                :title="`${t('loras.controls.refresh.title', {}, 'Refresh model list')} (R)`"
-                @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
-              >
-                <LoaderCircle v-if="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
-                <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
-                <span>{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
-                <kbd
-                  class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono lm-t-kbd text-subtle"
-                >R</kbd>
-              </button>
-              <DropdownMenuRoot>
-                <DropdownMenuTrigger as-child>
-                  <button
-                    ref="refreshMenuTriggerEl"
-                    type="button"
-                    @keydown="onRefreshMenuTriggerKeydown"
-                    @pointerdown="onRefreshMenuTriggerPointerdown"
-                    class="grid h-[34px] w-[27px] place-items-center rounded-r-[9px] border border-line-strong bg-transparent text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
-                    :disabled="refreshMutation.isPending.value"
-                    :aria-label="t('webui.library.refreshOptions', {}, 'Refresh options')"
-                    :title="t('webui.library.refreshOptions', {}, 'Refresh options')"
-                  >
-                    <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuContent
-                    align="end"
-                    :side-offset="8"
-                    :collision-padding="10"
-                    class="z-[70] min-w-[228px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
-                    @close-auto-focus="onRefreshMenuCloseAutoFocus"
-                  >
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                      {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
-                      @select="refresh(false)"
-                    >
-                      <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
-                      <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
-                      :title="t('loras.controls.refresh.fullTooltip', {}, 'Reload all model details from metadata files—use if the library looks out of date or after manual edits.')"
-                      @select="refresh(true)"
-                    >
-                      <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('loras.controls.refresh.full', {}, 'Rebuild Cache') }}</span>
-                    </DropdownMenuItem>
-                    <template v-if="loraRootOptions.length">
-                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                        {{ t('webui.library.scanRoots', {}, 'Scan individual root') }}
-                      </DropdownMenuLabel>
-                      <DropdownMenuItem
-                        v-for="root in loraRootOptions"
-                        :key="root"
-                        class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
-                        :title="root"
-                        data-testid="refresh-root-option"
-                        @select="scanSingleRoot(root)"
-                      >
-                        <FolderOpen :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                        <span class="flex-1 truncate">{{ rootMenuLabel(root) }}</span>
-                      </DropdownMenuItem>
-                    </template>
-                  </DropdownMenuContent>
-                </DropdownMenuPortal>
-              </DropdownMenuRoot>
-            </div>
-
-            <button
-              v-if="!excludedMode && !duplicatesMode"
-              type="button"
-              class="flex h-[34px] items-center gap-1.5 rounded-[9px] border px-2.5 lm-t-sm font-medium transition-colors"
-              :class="
-                selection.bulkMode
-                  ? 'border-accent-border bg-accent-soft text-ink-strong'
-                  : 'border-line-strong bg-transparent text-ink-soft hover:bg-hover hover:text-ink'
-              "
-              :aria-pressed="selection.bulkMode"
-              :title="`${t('loras.controls.bulk.title', {}, 'Bulk Operations')} (B)`"
-              @click="selection.toggleBulk()"
-            >
-              <Check :size="14" :stroke-width="1.8" aria-hidden="true" />
-              <span>{{ t('loras.controls.bulk.action', {}, 'Bulk') }}</span>
-              <kbd
-                class="action-kbd rounded border px-1 py-px font-mono lm-t-kbd"
-                :class="selection.bulkMode ? 'border-accent-border bg-accent-softer text-accent' : 'border-[var(--lm-line-bright)] bg-surface-2 text-subtle'"
-              >B</kbd>
-            </button>
-
-            <button
-              v-if="!excludedMode && !duplicatesMode"
-              type="button"
-              class="flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
-              :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
-              data-testid="toolbar-download"
-              @click="openDownloadWizard"
-            >
-              <Download :size="14" :stroke-width="2" aria-hidden="true" />
-              <span>{{ t('loras.controls.download.action', {}, 'Download') }}</span>
-            </button>
-
-            <DropdownMenuRoot>
-              <DropdownMenuTrigger as-child>
-                <button
-                  ref="moreMenuTriggerEl"
-                  type="button"
-                  @keydown="onMoreMenuTriggerKeydown"
-                  @pointerdown="onMoreMenuTriggerPointerdown"
-                  class="grid size-[34px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                  :aria-label="t('webui.library.moreActions', {}, 'More actions')"
-                  :title="t('webui.library.moreActions', {}, 'More actions')"
-                >
-                  <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuContent
-                  align="end"
-                  :side-offset="8"
-                  :collision-padding="10"
-                  class="z-[70] min-w-[236px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
-                  @close-auto-focus="onMoreMenuCloseAutoFocus"
-                >
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    @select="copyViewLink"
-                  >
-                    <Copy :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.library.copyViewLink', {}, 'Copy view link') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    :aria-checked="Boolean(ui.settings.group_by_model)"
-                    data-testid="more-group-by-model"
-                    @select="toggleGroupByModel"
-                  >
-                    <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}, 'Group by model') }}</span>
-                    <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
-                  </DropdownMenuItem>
-
-                  <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-auto-organize"
-                    @select="openAutoOrganizeModal([])"
-                  >
-                    <FolderTree :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    :disabled="cleanupFoldersBusy"
-                    data-testid="more-cleanup-example-folders"
-                    @select="onCleanupExampleFolders"
-                  >
-                    <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}, 'Cleaning example folders…') : t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-examples-missing"
-                    @select="onGlobalExampleSync(false)"
-                  >
-                    <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}, 'Download missing examples (all)') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-examples-force"
-                    @select="onGlobalExampleSync(true)"
-                  >
-                    <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.examples.forceRedownload', {}, 'Force re-download examples') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-fetch-all-metadata"
-                    @select="onFetchAllMetadata"
-                  >
-                    <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-fetch-licenses"
-                    @select="onFetchMissingLicenses"
-                  >
-                    <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-check-updates-all"
-                    @select="runCheckUpdatesAll()"
-                  >
-                    <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.updates.checkAll', {}, 'Check updates for all') }}</span>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                  <DropdownMenuItem
-                    v-if="!excludedMode"
-                    :class="moreItemClass"
-                    data-testid="more-excluded-models"
-                    @select="enterExcludedView"
-                  >
-                    <EyeOff :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('webui.excluded.menuItem', {}, 'Excluded models') }}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :class="moreItemClass"
-                    data-testid="more-duplicates"
-                    @select="enterDuplicatesMode"
-                  >
-                    <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                    <span class="flex-1">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenuRoot>
-          </div>
-        </div>
-
-        <!-- Breadcrumb + view controls -->
-        <div v-show="!excludedMode && !duplicatesMode" class="mt-3 flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div class="flex min-w-0 items-center gap-2">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <button
               v-if="sidebar.isNarrow || sidebar.hidden"
               type="button"
@@ -3237,78 +2982,34 @@ function clearFilters(): void {
             >
               <PanelLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
             </button>
-            <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" :aria-label="t('webui.library.breadcrumbAria', {})">
-            <House :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
-            <span class="flex flex-none items-center">
-              <button
-                type="button"
-                class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
-                :class="filters.folder === '' ? 'text-ink-soft' : 'text-muted hover:text-ink'"
-                @click="selectFolder('')"
-              >
-                {{ t('sidebar.loraRoot', {}, 'LoRA root') }}
-              </button>
-              <DropdownMenuRoot v-if="crumbSiblings('').length > 0">
-                <DropdownMenuTrigger as-child>
-                  <button
-                    type="button"
-                    class="grid size-5 place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
-                    :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
-                    data-testid="crumb-menu-root"
-                  >
-                    <ChevronDown :size="11" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" class="z-[80] max-h-[320px] min-w-[168px] max-w-[260px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
-                    <DropdownMenuItem
-                      v-for="sib in crumbSiblings('')"
-                      :key="sib.path"
-                      :class="moreItemClass"
-                      :title="sib.path"
-                      :data-testid="`crumb-item-${sib.path}`"
-                      @select="selectFolder(sib.path)"
-                    >
-                      <Check v-if="filters.folder === sib.path" :size="12" class="flex-none text-accent" />
-                      <span v-else class="size-3 flex-none" />
-                      <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenuPortal>
-              </DropdownMenuRoot>
-            </span>
-            <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
-            <button
-              type="button"
-              class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
-              :class="filters.folder === '' ? 'text-ink-soft' : 'text-muted hover:text-ink'"
-              @click="onBreadcrumbScopeClick"
-            >
-              {{
-                filters.recursive === false
-                  ? (filters.folder === '' ? t('webui.library.rootFilesOnly', {}, 'Root files only') : t('webui.library.directFilesOnly', {}, 'Direct files only'))
-                  : t('webui.library.allFolders', {}, 'All folders')
-              }}
-            </button>
-            <template v-for="crumb in breadcrumbs" :key="crumb.path">
-              <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
-              <span class="flex min-w-0 items-center">
+
+            <template v-if="excludedMode">
+              <h1 class="m-0 text-[15.5px] font-semibold leading-none text-ink-strong">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h1>
+              <span
+                class="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-accent"
+                data-testid="excluded-count-badge"
+              >{{ excludedTotal }}</span>
+            </template>
+
+            <template v-else>
+              <nav class="flex min-w-0 flex-wrap items-center gap-1 leading-tight" :aria-label="t('webui.library.breadcrumbAria', {})">
+              <House :size="15" :stroke-width="1.8" class="flex-none text-accent" aria-hidden="true" />
+              <span class="flex flex-none items-center">
                 <button
                   type="button"
-                  class="min-w-0 truncate rounded px-1 py-0.5 transition-colors hover:bg-hover"
-                  :class="crumb.path === filters.folder ? 'font-medium text-ink' : 'text-muted hover:text-ink'"
-                  :title="crumb.path"
-                  @click="selectFolder(crumb.path)"
+                  class="flex-none rounded px-1 py-0.5 transition-colors hover:bg-hover"
+                  :class="filters.folder === '' ? 'text-[15.5px] font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
+                  @click="selectFolder('')"
                 >
-                  {{ crumb.label }}
+                  {{ t('sidebar.loraRoot', {}, 'LoRA root') }}
                 </button>
-                <DropdownMenuRoot v-if="crumbSiblings(crumb.path).length > 1">
+                <DropdownMenuRoot v-if="crumbSiblings('').length > 0">
                   <DropdownMenuTrigger as-child>
                     <button
                       type="button"
-                      class="grid size-5 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
+                      class="grid size-5 place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
                       :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
-                      :data-testid="`crumb-menu-${crumb.path}`"
+                      data-testid="crumb-menu-root"
                     >
                       <ChevronDown :size="11" aria-hidden="true" />
                     </button>
@@ -3316,14 +3017,14 @@ function clearFilters(): void {
                   <DropdownMenuPortal>
                     <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" class="z-[80] max-h-[320px] min-w-[168px] max-w-[260px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
                       <DropdownMenuItem
-                        v-for="sib in crumbSiblings(crumb.path)"
+                        v-for="sib in crumbSiblings('')"
                         :key="sib.path"
                         :class="moreItemClass"
                         :title="sib.path"
                         :data-testid="`crumb-item-${sib.path}`"
                         @select="selectFolder(sib.path)"
                       >
-                        <Check v-if="sib.path === crumb.path" :size="12" class="flex-none text-accent" />
+                        <Check v-if="filters.folder === sib.path" :size="12" class="flex-none text-accent" />
                         <span v-else class="size-3 flex-none" />
                         <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
                       </DropdownMenuItem>
@@ -3331,213 +3032,538 @@ function clearFilters(): void {
                   </DropdownMenuPortal>
                 </DropdownMenuRoot>
               </span>
+              <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
+              <button
+                type="button"
+                class="flex-none rounded px-1.5 py-0.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
+                @click="onBreadcrumbScopeClick"
+              >
+                {{
+                  filters.recursive === false
+                    ? (filters.folder === '' ? t('webui.library.rootFilesOnly', {}, 'Root files only') : t('webui.library.directFilesOnly', {}, 'Direct files only'))
+                    : t('webui.library.allFolders', {}, 'All folders')
+                }}
+              </button>
+              <template v-for="crumb in breadcrumbs" :key="crumb.path">
+                <ChevronRight :size="11" :stroke-width="2" class="flex-none text-faint" aria-hidden="true" />
+                <span class="flex min-w-0 items-center">
+                  <button
+                    type="button"
+                    class="min-w-0 truncate rounded px-1 py-0.5 transition-colors hover:bg-hover"
+                    :class="crumb.path === filters.folder ? 'text-[15.5px] font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
+                    :title="crumb.path"
+                    @click="selectFolder(crumb.path)"
+                  >
+                    {{ crumb.label }}
+                  </button>
+                  <DropdownMenuRoot v-if="crumbSiblings(crumb.path).length > 1">
+                    <DropdownMenuTrigger as-child>
+                      <button
+                        type="button"
+                        class="grid size-5 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
+                        :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
+                        :data-testid="`crumb-menu-${crumb.path}`"
+                      >
+                        <ChevronDown :size="11" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" class="z-[80] max-h-[320px] min-w-[168px] max-w-[260px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                        <DropdownMenuItem
+                          v-for="sib in crumbSiblings(crumb.path)"
+                          :key="sib.path"
+                          :class="moreItemClass"
+                          :title="sib.path"
+                          :data-testid="`crumb-item-${sib.path}`"
+                          @select="selectFolder(sib.path)"
+                        >
+                          <Check v-if="sib.path === crumb.path" :size="12" class="flex-none text-accent" />
+                          <span v-else class="size-3 flex-none" />
+                          <span class="min-w-0 flex-1 truncate">{{ sib.name }}</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuRoot>
+                </span>
             </template>
             </nav>
+            <span
+              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap lm-t-xs tabular-nums"
+              :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
+              data-testid="library-count"
+            ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
+            <span
+              v-if="loraDiskSizeLabel"
+              class="hidden whitespace-nowrap text-xs tabular-nums text-subtle min-[1401px]:inline"
+              data-testid="library-disk-size"
+              :title="t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)')"
+            >· {{ loraDiskSizeLabel }}</span>
+            </template>
           </div>
 
-          <div v-if="!selection.bulkMode" class="flex flex-wrap items-center gap-1.5">
-            <DropdownMenuRoot v-if="subtypeQuickOptions.length > 1">
-              <DropdownMenuTrigger as-child>
-                <button
-                  ref="modelTypeMenuTriggerEl"
-                  type="button"
-                  @keydown="onModelTypeMenuTriggerKeydown"
-                  @pointerdown="onModelTypeMenuTriggerPointerdown"
-                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
-                  data-testid="toolbar-model-type"
-                >
-                  <span>{{ modelTypeQuickLabel }}</span>
-                  <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
-                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                    data-testid="model-type-option-all"
-                    @select="clearQuickModelTypes"
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <div v-show="!excludedMode" class="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div v-if="!selection.bulkMode" class="flex flex-wrap items-center gap-1.5">
+              <DropdownMenuRoot v-if="subtypeQuickOptions.length > 1">
+                <DropdownMenuTrigger as-child>
+                  <button
+                    ref="modelTypeMenuTriggerEl"
+                    type="button"
+                    @keydown="onModelTypeMenuTriggerKeydown"
+                    @pointerdown="onModelTypeMenuTriggerPointerdown"
+                    class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
+                    data-testid="toolbar-model-type"
                   >
-                    <span>{{ t('loras.controls.modelType.all', {}, 'All Types') }}</span>
-                    <Check v-if="!filters.modelTypes.length" :size="13" class="text-accent" aria-hidden="true" />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    v-for="option in subtypeQuickOptions"
-                    :key="option.value"
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                    :data-testid="`model-type-option-${option.value}`"
-                    @select.prevent="toggleQuickModelType(option.value)"
+                    <span>{{ modelTypeQuickLabel }}</span>
+                    <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                      data-testid="model-type-option-all"
+                      @select="clearQuickModelTypes"
+                    >
+                      <span>{{ t('loras.controls.modelType.all', {}, 'All Types') }}</span>
+                      <Check v-if="!filters.modelTypes.length" :size="13" class="text-accent" aria-hidden="true" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      v-for="option in subtypeQuickOptions"
+                      :key="option.value"
+                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                      :data-testid="`model-type-option-${option.value}`"
+                      @select.prevent="toggleQuickModelType(option.value)"
+                    >
+                      <span>{{ option.label }}</span>
+                      <Check v-if="filters.modelTypes.includes(option.value)" :size="13" class="text-accent" aria-hidden="true" />
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenuPortal>
+              </DropdownMenuRoot>
+              <DropdownMenuRoot>
+                <DropdownMenuTrigger as-child>
+                  <button
+                    ref="sortMenuTriggerEl"
+                    type="button"
+                    @keydown="onSortMenuTriggerKeydown"
+                    @pointerdown="onSortMenuTriggerPointerdown"
+                    class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                    :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
+                    :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}, 'Sorting is fixed to version order while viewing local versions') : undefined"
+                    :disabled="Boolean(filters.vlmModelId)"
                   >
-                    <span>{{ option.label }}</span>
-                    <Check v-if="filters.modelTypes.includes(option.value)" :size="13" class="text-accent" aria-hidden="true" />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenuRoot>
-            <DropdownMenuRoot>
-              <DropdownMenuTrigger as-child>
+                    <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
+                    <span>{{ currentSortLabel }}</span>
+                    <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuContent
+                    align="end"
+                    :side-offset="8"
+                    :collision-padding="10"
+                    class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+                    @close-auto-focus="onSortMenuCloseAutoFocus"
+                  >
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                      {{ t('webui.library.sortBy', {}) }}
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
+                      <template v-for="(group, index) in sortGroups" :key="group.titleKey">
+                        <div v-if="index > 0" class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" aria-hidden="true" />
+                        <div class="px-2 pb-0.5 pt-1.5 lm-t-xs font-medium text-muted">
+                          {{ t(group.titleKey, {}, group.fallback) }}
+                        </div>
+                        <DropdownMenuRadioItem
+                          v-for="option in group.options"
+                          :key="option.value"
+                          :value="option.value"
+                          class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
+                        >
+                          <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
+                          <Check v-if="isSortSelected(option.value)" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                        </DropdownMenuRadioItem>
+                      </template>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenuPortal>
+              </DropdownMenuRoot>
+
+              <span class="mx-1 h-4 w-px flex-none bg-line" aria-hidden="true" />
+
+              <button
+                type="button"
+                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
+                :class="
+                  filters.favoritesOnly
+                    ? 'border-accent-border bg-accent-soft text-ink-strong'
+                    : 'border-transparent text-muted hover:border-line-strong hover:bg-surface hover:text-ink'
+                "
+                :aria-pressed="filters.favoritesOnly"
+                :title="t('loras.controls.favorites.title', {}, 'Show Favorites Only')"
+                @click="setFavoritesOnly(!filters.favoritesOnly)"
+              >
+                <Star
+                  :size="13"
+                  :stroke-width="1.7"
+                  :fill="filters.favoritesOnly ? 'var(--lm-gold)' : 'none'"
+                  :class="filters.favoritesOnly ? 'text-gold' : ''"
+                  aria-hidden="true"
+                />
+                <span>{{ t('loras.controls.favorites.action', {}, 'Favorites') }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
+                :class="
+                  filters.updatesOnly
+                    ? 'border-accent-border bg-accent-soft text-ink-strong'
+                    : 'border-transparent text-muted hover:border-line-strong hover:bg-surface hover:text-ink'
+                "
+                :aria-pressed="filters.updatesOnly"
+                :title="t('loras.controls.updates.title', {}, 'Show models with updates available')"
+                @click="setUpdatesOnly(!filters.updatesOnly)"
+              >
+                <span class="size-[5px] rounded-full bg-amber" aria-hidden="true" />
+                <span>{{ t('loras.controls.updates.action', {}, 'Updates') }}</span>
+                <span
+                  v-if="updatesCount > 0"
+                  class="rounded bg-surface-2 px-1 font-mono lm-t-micro tabular-nums text-ink-soft"
+                >{{ formatCompactCountLocalized(updatesCount) }}</span>
+              </button>
+              <DropdownMenuRoot>
+                <DropdownMenuTrigger as-child>
+                  <button
+                    type="button"
+                    class="ml-0.5 grid size-[28px] place-items-center rounded-[7px] text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                    :aria-label="t('webui.updates.moreActions', {}, 'More update actions')"
+                    data-testid="updates-menu-trigger"
+                  >
+                    <ChevronDown :size="13" :stroke-width="2" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                    <DropdownMenuItem
+                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                      data-testid="updates-menu-only"
+                      @select="setUpdatesOnly(!filters.updatesOnly)"
+                    >
+                      <span>{{ t('webui.updates.onlyShow', {}, 'Only show updates') }}</span>
+                      <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                      data-testid="updates-menu-check-all"
+                      @select="runCheckUpdatesAll()"
+                    >
+                      <span>{{ t('webui.updates.checkAllShort', {}, 'Check for updates…') }}</span>
+                      <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenuPortal>
+              </DropdownMenuRoot>
+            </div>
+
+            <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
+              <span class="flex flex-wrap items-center gap-x-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
+                <span class="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" />
+                <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`) }}</span>
+                <span v-if="hiddenSelectedCount > 0" class="lm-t-xs font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }, `(${hiddenSelectedCount} outside filter)`) }}</span>
+              </span>
+              <button
+                type="button"
+                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                :aria-label="t('webui.bulk.actionsMenu', {})"
+                aria-haspopup="menu"
+                :aria-expanded="bulkMenu ? 'true' : 'false'"
+                data-testid="bulk-actions-trigger"
+                @click="openBulkActionsMenu"
+              >
+                <span>{{ t('webui.bulk.actionsMenu', {}) }}</span>
+                <ChevronDown :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                :disabled="displayModels.length === 0 || allLoadedSelected"
+                :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
+                data-testid="bulk-select-all"
+                @click="selectAllLoaded"
+              >
+                <Check :size="12" :stroke-width="1.8" aria-hidden="true" />
+                {{ allLoadedSelected ? t('webui.bulk.allSelected', {}, 'All loaded selected') : t('webui.bulk.selectAllLoaded', { count: loadedCount }, `Select all ${loadedCount} loaded`) }}
+              </button>
+              <button
+                v-if="selection.count > 0"
+                type="button"
+                class="flex h-[28px] items-center rounded-[7px] px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+                data-testid="bulk-clear-selection-top"
+                @click="selection.clear()"
+              >
+                {{ t('loras.bulkOperations.clear', {}) }}
+              </button>
+            </div>
+            </div>
+            <span v-show="!excludedMode" class="mx-0.5 h-4 w-px flex-none bg-line-strong" aria-hidden="true" />
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div v-if="excludedMode" class="flex items-center gap-2" data-testid="excluded-h1-actions">
+  <label class="sr-only" for="excluded-sort-select">{{ t('webui.excluded.sortLabel') }}</label>
+              <select
+                id="excluded-sort-select"
+                v-model="excludedSort"
+                class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft outline-none hover:bg-hover"
+                data-testid="excluded-sort-select"
+              >
+                <option value="name:asc">A - Z</option>
+                <option value="name:desc">Z - A</option>
+                <option value="date:desc">{{ t('webui.sort.newestFirst') }}</option>
+                <option value="date:asc">{{ t('webui.sort.oldestFirst') }}</option>
+              </select>
+              <button
+                type="button"
+                class="inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
+                data-testid="excluded-back"
+                @click="exitExcludedView"
+              >{{ t('webui.library.backToLibrary') }}</button>
+              </div>
+              <!-- Refresh split button -->
+              <div class="flex items-center">
                 <button
-                  ref="sortMenuTriggerEl"
                   type="button"
-                  @keydown="onSortMenuTriggerKeydown"
-                  @pointerdown="onSortMenuTriggerPointerdown"
-                  class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                  :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
-                  :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}, 'Sorting is fixed to version order while viewing local versions') : undefined"
-                  :disabled="Boolean(filters.vlmModelId)"
+                  class="flex h-[32px] items-center gap-1.5 rounded-l-[9px] border border-r-0 border-line-strong bg-transparent px-2.5 max-[1400px]:px-2 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                  :disabled="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value"
+                  :title="`${t('loras.controls.refresh.title', {}, 'Refresh model list')} (R)`"
+                  @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
                 >
-                  <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
-                  <span>{{ currentSortLabel }}</span>
-                  <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                  <LoaderCircle v-if="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
+                  <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
+                  <span class="max-[1400px]:hidden">{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
+                  <kbd
+                    class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono lm-t-kbd text-subtle max-[1400px]:hidden"
+                  >R</kbd>
                 </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuContent
-                  align="end"
-                  :side-offset="8"
-                  :collision-padding="10"
-                  class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
-                  @close-auto-focus="onSortMenuCloseAutoFocus"
-                >
-                  <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                    {{ t('webui.library.sortBy', {}) }}
-                  </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
-                    <template v-for="(group, index) in sortGroups" :key="group.titleKey">
-                      <div v-if="index > 0" class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" aria-hidden="true" />
-                      <div class="px-2 pb-0.5 pt-1.5 lm-t-xs font-medium text-muted">
-                        {{ t(group.titleKey, {}, group.fallback) }}
-                      </div>
-                      <DropdownMenuRadioItem
-                        v-for="option in group.options"
-                        :key="option.value"
-                        :value="option.value"
-                        class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
+                <DropdownMenuRoot>
+                  <DropdownMenuTrigger as-child>
+                    <button
+                      ref="refreshMenuTriggerEl"
+                      type="button"
+                      @keydown="onRefreshMenuTriggerKeydown"
+                      @pointerdown="onRefreshMenuTriggerPointerdown"
+                      class="grid h-[32px] w-[27px] place-items-center rounded-r-[9px] border border-line-strong bg-transparent text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
+                      :disabled="refreshMutation.isPending.value"
+                      :aria-label="t('webui.library.refreshOptions', {}, 'Refresh options')"
+                      :title="t('webui.library.refreshOptions', {}, 'Refresh options')"
+                    >
+                      <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuContent
+                      align="end"
+                      :side-offset="8"
+                      :collision-padding="10"
+                      class="z-[70] min-w-[228px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+                      @close-auto-focus="onRefreshMenuCloseAutoFocus"
+                    >
+                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                        {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
+                        @select="refresh(false)"
                       >
-                        <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
-                        <Check v-if="isSortSelected(option.value)" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
-                      </DropdownMenuRadioItem>
-                    </template>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenuRoot>
+                        <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                        <span class="flex-1">{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
+                        <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
+                        :title="t('loras.controls.refresh.fullTooltip', {}, 'Reload all model details from metadata files—use if the library looks out of date or after manual edits.')"
+                        @select="refresh(true)"
+                      >
+                        <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                        <span class="flex-1">{{ t('loras.controls.refresh.full', {}, 'Rebuild Cache') }}</span>
+                      </DropdownMenuItem>
+                      <template v-if="loraRootOptions.length">
+                        <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
+                        <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                          {{ t('webui.library.scanRoots', {}, 'Scan individual root') }}
+                        </DropdownMenuLabel>
+                        <DropdownMenuItem
+                          v-for="root in loraRootOptions"
+                          :key="root"
+                          class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
+                          :title="root"
+                          data-testid="refresh-root-option"
+                          @select="scanSingleRoot(root)"
+                        >
+                          <FolderOpen :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                          <span class="flex-1 truncate">{{ rootMenuLabel(root) }}</span>
+                        </DropdownMenuItem>
+                      </template>
+                    </DropdownMenuContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuRoot>
+              </div>
 
-            <span class="mx-1 h-4 w-px flex-none bg-line" aria-hidden="true" />
+              <button
+                v-if="!excludedMode && !duplicatesMode"
+                type="button"
+                class="flex h-[32px] items-center gap-1.5 rounded-[9px] border px-2.5 lm-t-sm font-medium transition-colors"
+                :class="
+                  selection.bulkMode
+                    ? 'border-accent-border bg-accent-soft text-ink-strong'
+                    : 'border-line-strong bg-transparent text-ink-soft hover:bg-hover hover:text-ink'
+                "
+                :aria-pressed="selection.bulkMode"
+                :title="`${t('loras.controls.bulk.title', {}, 'Bulk Operations')} (B)`"
+                @click="selection.toggleBulk()"
+              >
+                <Check :size="14" :stroke-width="1.8" aria-hidden="true" />
+                <span>{{ t('loras.controls.bulk.action', {}, 'Bulk') }}</span>
+                <kbd
+                  class="action-kbd rounded border px-1 py-px font-mono lm-t-kbd"
+                  :class="selection.bulkMode ? 'border-accent-border bg-accent-softer text-accent' : 'border-[var(--lm-line-bright)] bg-surface-2 text-subtle'"
+                >B</kbd>
+              </button>
 
-            <button
-              type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
-              :class="
-                filters.favoritesOnly
-                  ? 'border-accent-border bg-accent-soft text-ink-strong'
-                  : 'border-transparent text-muted hover:border-line-strong hover:bg-surface hover:text-ink'
-              "
-              :aria-pressed="filters.favoritesOnly"
-              :title="t('loras.controls.favorites.title', {}, 'Show Favorites Only')"
-              @click="setFavoritesOnly(!filters.favoritesOnly)"
-            >
-              <Star
-                :size="13"
-                :stroke-width="1.7"
-                :fill="filters.favoritesOnly ? 'var(--lm-gold)' : 'none'"
-                :class="filters.favoritesOnly ? 'text-gold' : ''"
-                aria-hidden="true"
-              />
-              <span>{{ t('loras.controls.favorites.action', {}, 'Favorites') }}</span>
-            </button>
+              <button
+                v-if="!excludedMode && !duplicatesMode"
+                type="button"
+                class="flex h-[32px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
+                :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
+                data-testid="toolbar-download"
+                @click="openDownloadWizard"
+              >
+                <Download :size="14" :stroke-width="2" aria-hidden="true" />
+                <span>{{ t('loras.controls.download.action', {}, 'Download') }}</span>
+              </button>
 
-            <button
-              type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
-              :class="
-                filters.updatesOnly
-                  ? 'border-accent-border bg-accent-soft text-ink-strong'
-                  : 'border-transparent text-muted hover:border-line-strong hover:bg-surface hover:text-ink'
-              "
-              :aria-pressed="filters.updatesOnly"
-              :title="t('loras.controls.updates.title', {}, 'Show models with updates available')"
-              @click="setUpdatesOnly(!filters.updatesOnly)"
-            >
-              <span class="size-[5px] rounded-full bg-amber" aria-hidden="true" />
-              <span>{{ t('loras.controls.updates.action', {}, 'Updates') }}</span>
-              <span
-                v-if="updatesCount > 0"
-                class="rounded bg-surface-2 px-1 font-mono lm-t-micro tabular-nums text-ink-soft"
-              >{{ formatCompactCountLocalized(updatesCount) }}</span>
-            </button>
-            <DropdownMenuRoot>
-              <DropdownMenuTrigger as-child>
-                <button
-                  type="button"
-                  class="ml-0.5 grid size-[28px] place-items-center rounded-[7px] text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
-                  :aria-label="t('webui.updates.moreActions', {}, 'More update actions')"
-                  data-testid="updates-menu-trigger"
-                >
-                  <ChevronDown :size="13" :stroke-width="2" aria-hidden="true" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                    data-testid="updates-menu-only"
-                    @select="setUpdatesOnly(!filters.updatesOnly)"
+              <DropdownMenuRoot>
+                <DropdownMenuTrigger as-child>
+                  <button
+                    ref="moreMenuTriggerEl"
+                    type="button"
+                    @keydown="onMoreMenuTriggerKeydown"
+                    @pointerdown="onMoreMenuTriggerPointerdown"
+                    class="grid size-[32px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                    :aria-label="t('webui.library.moreActions', {}, 'More actions')"
+                    :title="t('webui.library.moreActions', {}, 'More actions')"
                   >
-                    <span>{{ t('webui.updates.onlyShow', {}, 'Only show updates') }}</span>
-                    <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                    data-testid="updates-menu-check-all"
-                    @select="runCheckUpdatesAll()"
+                    <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuContent
+                    align="end"
+                    :side-offset="8"
+                    :collision-padding="10"
+                    class="z-[70] min-w-[236px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+                    @close-auto-focus="onMoreMenuCloseAutoFocus"
                   >
-                    <span>{{ t('webui.updates.checkAllShort', {}, 'Check for updates…') }}</span>
-                    <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenuRoot>
-          </div>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      @select="copyViewLink"
+                    >
+                      <Copy :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.library.copyViewLink', {}, 'Copy view link') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      :aria-checked="Boolean(ui.settings.group_by_model)"
+                      data-testid="more-group-by-model"
+                      @select="toggleGroupByModel"
+                    >
+                      <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}, 'Group by model') }}</span>
+                      <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
+                    </DropdownMenuItem>
 
-          <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
-            <span class="flex flex-wrap items-center gap-x-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
-              <span class="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" />
-              <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`) }}</span>
-              <span v-if="hiddenSelectedCount > 0" class="lm-t-xs font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }, `(${hiddenSelectedCount} outside filter)`) }}</span>
-            </span>
-            <button
-              type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-              :aria-label="t('webui.bulk.actionsMenu', {})"
-              aria-haspopup="menu"
-              :aria-expanded="bulkMenu ? 'true' : 'false'"
-              data-testid="bulk-actions-trigger"
-              @click="openBulkActionsMenu"
-            >
-              <span>{{ t('webui.bulk.actionsMenu', {}) }}</span>
-              <ChevronDown :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
-              :disabled="displayModels.length === 0 || allLoadedSelected"
-              :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
-              data-testid="bulk-select-all"
-              @click="selectAllLoaded"
-            >
-              <Check :size="12" :stroke-width="1.8" aria-hidden="true" />
-              {{ allLoadedSelected ? t('webui.bulk.allSelected', {}, 'All loaded selected') : t('webui.bulk.selectAllLoaded', { count: loadedCount }, `Select all ${loadedCount} loaded`) }}
-            </button>
-            <button
-              v-if="selection.count > 0"
-              type="button"
-              class="flex h-[28px] items-center rounded-[7px] px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
-              data-testid="bulk-clear-selection-top"
-              @click="selection.clear()"
-            >
-              {{ t('loras.bulkOperations.clear', {}) }}
-            </button>
+                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-auto-organize"
+                      @select="openAutoOrganizeModal([])"
+                    >
+                      <FolderTree :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      :disabled="cleanupFoldersBusy"
+                      data-testid="more-cleanup-example-folders"
+                      @select="onCleanupExampleFolders"
+                    >
+                      <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}, 'Cleaning example folders…') : t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-examples-missing"
+                      @select="onGlobalExampleSync(false)"
+                    >
+                      <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}, 'Download missing examples (all)') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-examples-force"
+                      @select="onGlobalExampleSync(true)"
+                    >
+                      <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.examples.forceRedownload', {}, 'Force re-download examples') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-fetch-all-metadata"
+                      @select="onFetchAllMetadata"
+                    >
+                      <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-fetch-licenses"
+                      @select="onFetchMissingLicenses"
+                    >
+                      <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-check-updates-all"
+                      @select="runCheckUpdatesAll()"
+                    >
+                      <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.updates.checkAll', {}, 'Check updates for all') }}</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
+                    <DropdownMenuItem
+                      v-if="!excludedMode"
+                      :class="moreItemClass"
+                      data-testid="more-excluded-models"
+                      @select="enterExcludedView"
+                    >
+                      <EyeOff :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.excluded.menuItem', {}, 'Excluded models') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-duplicates"
+                      @select="enterDuplicatesMode"
+                    >
+                      <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenuPortal>
+              </DropdownMenuRoot>
+            </div>
           </div>
         </div>
 
@@ -3666,7 +3692,7 @@ function clearFilters(): void {
         <!-- Initial load -->
         <div
           v-if="!excludedMode && isPending && !listQuery.data.value"
-          class="library-grid mt-[18px]"
+          class="library-grid mt-[14px]"
           aria-hidden="true"
           data-testid="library-skeleton"
         >
@@ -3747,7 +3773,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="virtualGridSectionStyle" :aria-label="t('webui.library.gridAria', {})" data-testid="library-grid">
+          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[14px]" :style="virtualGridSectionStyle" :aria-label="t('webui.library.gridAria', {})" data-testid="library-grid">
             <div
               v-for="row in virtualRows"
               :key="`row-${row.rowIndex}`"
