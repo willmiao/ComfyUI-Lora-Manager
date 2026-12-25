@@ -14,7 +14,7 @@
 |---|---|
 | Vue SPA 实际接管的路由 | **仅 `/loras`**（`py/routes/webui_next.py:36` `PREVIEW_PAGE_PATHS = {"/loras"}`；`webui/src/router/index.ts:13-23` 只有 `/loras` 路由，其余 `*` 重定向到 `/loras`） |
 | 顶栏跳经典**整页**导航 | **7 个**（Recipes、Checkpoints、Embeddings、Other、Workflows、Wildcards、Statistics）——全部是经典 HTML 页，Vue 尚无对应页面（`webui/src/app/AppHeader.vue:94-100`） |
-| Settings 跳经典的 `<a target="_blank">` 链接元素 | **16 个元素**（对应 12 处 `classicBridgeHref` 模板绑定 + 4 个 About `classicModalHref` 链接；共 10 个独立 Bridge testid，另 6 个是模板摘要行的小图标编辑链接 `settings-edit-filename-*` / `settings-edit-pathtemplate-*`） |
+| Settings 跳经典的 `<a target="_blank">` 链接元素 | 原 **16 个元素**；Batch 1A 删除 Nodes 的 2 个 S2W Bridge 后，当前剩余 **14 个元素**（10 个 `settings_target` 链接 + 4 个 About 链接）（对应 12 处 `classicBridgeHref` 模板绑定 + 4 个 About `classicModalHref` 链接；共 10 个独立 Bridge testid，另 6 个是模板摘要行的小图标编辑链接 `settings-edit-filename-*` / `settings-edit-pathtemplate-*`） |
 | 经典 Settings 控制的后端设置键 | **约 78 个独立键**（另有若干纯动作按钮） |
 | Vue Settings 已原生保存的后端键 | **22 个（约 28%）**（另加浏览器本地保存的主题明暗 `theme_mode` 与预设 `theme_preset`） |
 | 未原生的后端设置键 | **56 个**（本报告 Part 3 已按后端就绪度与消费方全部归类） |
@@ -90,6 +90,8 @@
 ## 2. 必须先拍板的两个合 `main` 范围问题
 
 ### Q1（决定 10 倍工程量）：顶栏 7 个非 LoRA 模块整页在合 `main` 时的定位
+
+> **【已于 2026-12-25 拍板】选 A1（子选项 A1 暂隐未重做入口）**：本轮合 `main` 只承诺 `/loras` 新 UI 本体（含 Settings 与 About 工具面板）全原生、界面内零跳旧 UI；7 个未重做模块的顶栏链接在过渡期保留方便对照，到批次 4 在新 UI 顶栏暂隐。
 - **选项 A —— 分阶段合入（推荐）：本轮合 `main` 承诺“LoRA 新界面（`/loras` 新 UI 本体 + 原生 Settings + 原生 About 工具面板）完全不依赖旧 UI”。**
   对顶栏 7 个尚未重做的模块页有两个子选项：
   - **A1（彻底无经典跳转）**：新 UI 顶栏暂时隐藏尚未 Vue 化的 7 个模块导航入口（用户想用经典模块时通过显式的“经典界面”入口进入），等对应模块 Vue 化后逐个加回。
@@ -227,3 +229,13 @@
 
 ## 附：推荐立即先跑的最小闭环（批 1 里最划算的第一步）
 如果先拍板 Q1/Q2 的小子项不想等，也可以**先开工批 1 中完全不受 Q1 影响的部分**（General 下载源/下载后端/Proxy/Backup + Interface 已确认消费的卡片与语法开关 + Nodes 的 `send_to_workflow_exclusions` 双列表以立即清掉 Nodes 2 个 Bridge + 批次 0 小修复），把 `default_*_root` 等 Library 部分紧接其后。这样第一刀就能删掉至少 2–3 个 Bridge，并让用户日常高频项先在原生落地。
+
+---
+
+## 6. 施工进度追踪
+
+- [x] **审计与 Q1 拍板（2026-12-25）**：审计落盘；Q1 拍板选 **A1**（本轮合 main 只承诺 `/loras` 新 UI 零跳旧 UI，7 个未重做非 LoRA 模块入口于批 4 在新 UI 顶栏暂隐）。Q2（`Web UI version` 切换器与 `ui=legacy` 桥去留）留待批 4 前拍板。
+- [x] **批次 0（已落地）**：路径模板摘要默认值回退对齐 Python 后端默认值；删死代码 `buildEnrichSettingsBridgeUrl`；`FilenameTemplateDialog` 兜底改原生 `ui.openSettings('general')`。
+- [x] **批次 1A 首批（已落地）**：General `civitai_host`、`Downloads`（`download_backend` + 条件 `aria2c_path`）、`Proxy` 卡（含只写密码与 `__DELETE__` 清除）、`Backups` 卡（自动备份、保留数、导出 ZIP、导入 ZIP 确认+重启提示、打开目录）；ComfyUI Nodes 的 `send_to_workflow_exclusions` 原生双文本域（**已删除 Nodes 分区 2 个 Bridge，Nodes 分区已全原生零 Bridge**）。剩余跳经典 `<a>` 14 个。
+- [ ] **批次 1A 剩余部分（待做）**：Interface 已确认消费的卡片/语法/排序开关组（`model_name_display`、`card_info_display`、`mature_blur_level`、`show_version_on_card`、`card_preview_cycle_interval`、`lora_syntax_format`、`include_trigger_words`、`model_card_footer_action`、`card_blur_amount`、`use_new_license_icons`、`tag_sort_order`、`group_by_model`）；Library 4 个 `default_*_root` 真实 roots 下拉（**完成后删 `settings-library-model-paths-bridge`**）与 Version scope / Price tracking / Metadata 配置与 Archive 状态下载移除卡；Organization `skip_previously_downloaded_model_versions` Switch（`auto_organize_exclusions` 归入原生列表编辑器批）。
+- [ ] **批次 2 / 批次 3 / 批次 4**：按 Part 5 顺序推进；每删一个 Bridge 前先确认上表对应原生前置条件已完成。非 LoRA 专属模块开关按 A1 决策**不做进新 UI Settings**。
