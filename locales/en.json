@@ -432,7 +432,7 @@
       "downloads": "Downloads",
       "videoSettings": "Video Settings",
       "cardPreview": "Card Preview",
-      "layoutSettings": "Layout Settings",
+      "layoutSettings": "Layout settings",
       "sorting": "Sorting",
       "licenseIcons": "License Icons",
       "misc": "Miscellaneous",
@@ -442,7 +442,7 @@
       "extraFolderPaths": "Extra Folder Paths",
       "downloadPathTemplates": "Download Path Templates",
       "priorityTags": "Priority tags",
-      "versionScope": "Version Scope",
+      "versionScope": "Version scope",
       "priceTracking": "Buzz Download Prices",
       "exampleImages": "Example images",
       "autoOrganize": "Auto-organize",
@@ -496,7 +496,7 @@
       "blurNsfwContentHelp": "Blur mature (NSFW) content preview images",
       "showOnlySfw": "Show only SFW results",
       "showOnlySfwHelp": "Filter out all NSFW content when browsing and searching",
-      "matureBlurThreshold": "Mature Blur Threshold",
+      "matureBlurThreshold": "Mature blur threshold",
       "matureBlurThresholdHelp": "Set which rating level starts blur filtering when NSFW blur is enabled.",
       "matureBlurThresholdOptions": {
         "pg13": "PG13 and above",
@@ -512,7 +512,7 @@
     "cardPreview": {
       "cycleOnHover": "Cycle example images on hover",
       "cycleOnHoverHelp": "When hovering a card's preview image, cycle through its example images. Hovering the card header or footer does not start cycling, so action buttons and tooltips stay usable. The selected preview image itself stays unchanged. Video previews are not affected.",
-      "cycleInterval": "Cycle Interval",
+      "cycleInterval": "Cycle interval",
       "cycleIntervalHelp": "Time between example image switches while hovering a card."
     },
     "autoOrganizeExclusions": {
@@ -630,7 +630,7 @@
       "help": "When enabled, versions downloaded before will be skipped."
     },
     "layoutSettings": {
-      "groupByModel": "Group by Model",
+      "groupByModel": "Group by model",
       "groupByModelHelp": "When enabled, only the latest version of each CivitAI model is shown as a single card. Older versions are hidden.",
       "stickyControls": "Keep Action Bar Visible",
       "stickyControlsHelp": "When enabled, the action bar (Refresh, Download, etc.) stays pinned at the top while scrolling, together with the breadcrumb navigation.",
@@ -655,10 +655,10 @@
       },
       "showFolderSidebar": "Show Folder Sidebar",
       "showFolderSidebarHelp": "Toggle the folder navigation sidebar on model pages. When disabled, the sidebar and hover area stay hidden.",
-      "cardInfoDisplay": "Card Info Display",
+      "cardInfoDisplay": "Card info display",
       "cardInfoDisplayOptions": {
-        "always": "Always Visible",
-        "hover": "Reveal on Hover"
+        "always": "Always visible",
+        "hover": "Hover"
       },
       "cardInfoDisplayHelp": "Choose when to display model information and action buttons",
       "showcaseLayout": "Showcase Layout",
@@ -667,23 +667,23 @@
         "gallery": "Gallery",
         "vertical": "Vertical List"
       },
-      "showVersionOnCard": "Show Version on Card",
+      "showVersionOnCard": "Show version on card",
       "showVersionOnCardHelp": "Show or hide the version name on model cards",
       "showQuantizationOnCard": "Show quantization on card",
       "showQuantizationOnCardHelp": "Display the quantization level (e.g. Q4_K_M, FP8) next to the version name on model cards",
-      "modelCardFooterAction": "Model Card Button Action",
+      "modelCardFooterAction": "Model card button action",
       "modelCardFooterActionOptions": {
-        "exampleImages": "Open Example Images",
-        "replacePreview": "Replace Preview"
+        "exampleImages": "Example images",
+        "replacePreview": "Replace preview"
       },
       "modelCardFooterActionHelp": "Choose what the bottom-right card button does",
-      "modelNameDisplay": "Model Name Display",
+      "modelNameDisplay": "Model name display",
       "modelNameDisplayOptions": {
         "modelName": "Model Name",
         "fileName": "File Name"
       },
       "modelNameDisplayHelp": "Choose what to display in the model card footer",
-      "cardBlurAmount": "Card Overlay Blur",
+      "cardBlurAmount": "Card overlay blur",
       "cardBlurAmountHelp": "Adjust the blur intensity of the header and footer overlays on model and recipe cards (0 = no blur, 20 = maximum blur)."
     },
     "folderSettings": {
@@ -911,7 +911,7 @@
       "restartRequired": "Requires restart"
     },
     "versionGrouping": {
-      "label": "Version Grouping",
+      "label": "Version grouping",
       "help": "Decide how versions are grouped for display: by base model or all together. Also controls update badge logic and the VLM version list filtering.",
       "options": {
         "sameBase": "Group by base model (same_base)",
@@ -919,11 +919,11 @@
       }
     },
     "hideEarlyAccessUpdates": {
-      "label": "Hide Early Access Updates",
+      "label": "Hide early access updates",
       "help": "When enabled, models with only early access updates will not show 'Update available' badge"
     },
     "hidePaidUpdates": {
-      "label": "Hide Paid Updates",
+      "label": "Hide paid updates",
       "help": "When enabled, models with only paid updates will not show 'Update available' badge"
     },
     "priceTracking": {
@@ -938,9 +938,9 @@
       "useNewStyleHelp": "Display license permissions with colored indicators (new style) or restriction-only icons (classic style). Mirroring the current CivitAI design."
     },
     "misc": {
-      "includeTriggerWords": "Include Trigger Words in LoRA Syntax",
+      "includeTriggerWords": "Include trigger words in LoRA syntax",
       "includeTriggerWordsHelp": "Include trained trigger words when copying LoRA syntax to clipboard",
-      "loraSyntaxFormat": "LoRA Syntax Format",
+      "loraSyntaxFormat": "LoRA syntax format",
       "loraSyntaxFormatHelp": "LoRA syntax format. Full includes subfolder path (<lora:style/anime/x:1.0>) for lossless model resolution. Legacy uses filename only (<lora:x:1.0>) — A1111 convention, may be ambiguous with duplicate filenames across folders.",
       "loraSyntaxFormatOptions": {
         "full": "Full path (subfolder/name)",
@@ -954,12 +954,12 @@
       "statusAvailable": "Available",
       "statusUnavailable": "Not Available",
       "enabled": "Enabled",
-      "management": "Database Management",
+      "management": "Database management",
       "managementHelp": "Download or remove the metadata archive database",
-      "downloadButton": "Download Database",
+      "downloadButton": "Download database",
       "downloadingButton": "Downloading...",
       "downloadedButton": "Downloaded",
-      "removeButton": "Remove Database",
+      "removeButton": "Remove database",
       "removingButton": "Removing...",
       "downloadSuccess": "Metadata archive database downloaded successfully",
       "downloadError": "Failed to download metadata archive database",
@@ -3662,6 +3662,7 @@
     "proxyPwdWillClear": "Saved proxy password will be cleared on save",
     "backupImportRestartNote": "After restoring, restart the LoRA Manager server and reload the page for restored settings to take effect.",
     "backupRestoredRestart": "Backup restored. Restart server and reload page to apply.",
+    "cardContentSyntax": "Content & syntax",
     "saveChanges": "Save changes",
       "unsavedCount": "{count} unsaved",
       "discardTitle": "Discard unsaved changes?",

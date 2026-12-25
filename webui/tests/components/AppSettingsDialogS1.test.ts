@@ -1,6 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi } from 'vitest'
+import { flushPromises,
+  mount,
+  type VueWrapper } from '@vue/test-utils'
+import { createPinia,
+  setActivePinia } from 'pinia'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import {
   fetchLlmModels,
@@ -9,8 +18,10 @@ import {
   fetchVersionInfo,
   openSettingsLocation,
   saveAppSettings,
+  fetchBaseModels,
 } from '@/api/lora'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
@@ -22,6 +33,7 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   fetchSettings: vi.fn(),
   fetchLlmModels: vi.fn(),
   fetchLoraRoots: vi.fn(),
+  fetchBaseModels: vi.fn(),
   fetchVersionInfo: vi.fn(),
   openSettingsLocation: vi.fn(),
 }))
@@ -30,6 +42,12 @@ vi.mock('@/api/maintenance', () => ({
   exportBackupZip: vi.fn(),
   importBackupZip: vi.fn(),
   openBackupLocation: vi.fn(),
+}))
+vi.mock('@/api/settingsExtras', () => ({
+  fetchRootList: vi.fn(),
+  fetchMetadataArchiveStatus: vi.fn(),
+  removeMetadataArchive: vi.fn(),
+  startMetadataArchiveDownload: vi.fn(),
 }))
 vi.mock('@/lib/navigation', () => ({ assignLocation: vi.fn() }))
 vi.mock('@/i18n', async (importOriginal) => ({
@@ -75,6 +93,11 @@ beforeEach(() => {
   vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
   vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: ['gpt-4o-mini', 'gpt-4o'] })
   vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: [] })
+  vi.mocked(fetchBaseModels).mockReset().mockResolvedValue([{ name: 'Flux.1 D' }, { name: 'SDXL 1.0' }])
+  vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/models/${kind}-a`, `/models/${kind}-b`])
+  vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
+  vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
+  vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
   vi.mocked(fetchVersionInfo).mockReset().mockResolvedValue({ success: true, version: '0.0.0-test' })
   vi.mocked(openSettingsLocation).mockReset().mockResolvedValue({ success: true, path: '/tmp/settings.json', mode: 'clipboard' })
   vi.mocked(assignLocation).mockReset()

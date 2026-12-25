@@ -1,6 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi } from 'vitest'
+import { flushPromises,
+  mount,
+  type VueWrapper } from '@vue/test-utils'
+import { createPinia,
+  setActivePinia } from 'pinia'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import {
   fetchLlmModels,
@@ -9,8 +18,10 @@ import {
   fetchVersionInfo,
   openSettingsLocation,
   saveAppSettings,
+  fetchBaseModels,
 } from '@/api/lora'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
@@ -23,6 +34,7 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   fetchSettings: vi.fn(),
   fetchLlmModels: vi.fn(),
   fetchLoraRoots: vi.fn(),
+  fetchBaseModels: vi.fn(),
   fetchVersionInfo: vi.fn(),
   openSettingsLocation: vi.fn(),
 }))
@@ -31,6 +43,12 @@ vi.mock('@/api/maintenance', () => ({
   exportBackupZip: vi.fn(),
   importBackupZip: vi.fn(),
   openBackupLocation: vi.fn(),
+}))
+vi.mock('@/api/settingsExtras', () => ({
+  fetchRootList: vi.fn(),
+  fetchMetadataArchiveStatus: vi.fn(),
+  removeMetadataArchive: vi.fn(),
+  startMetadataArchiveDownload: vi.fn(),
 }))
 vi.mock('@/lib/navigation', () => ({ assignLocation: vi.fn() }))
 vi.mock('@/lib/comfySettingsNavigation', () => ({ openComfyUISettingsNative: vi.fn() }))
@@ -82,6 +100,11 @@ beforeEach(() => {
   vi.mocked(fetchSettings).mockReset().mockResolvedValue({ success: true, settings: {} as never })
   vi.mocked(fetchLlmModels).mockReset().mockResolvedValue({ success: true, models: [] })
   vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: ['/m/loras-a', '/m/loras-b'] })
+  vi.mocked(fetchBaseModels).mockReset().mockResolvedValue([{ name: 'Flux.1 D' }, { name: 'SDXL 1.0' }])
+  vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/models/${kind}-a`, `/models/${kind}-b`])
+  vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
+  vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
+  vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
   vi.mocked(fetchVersionInfo).mockReset().mockResolvedValue({ success: true, version: '1.3.4' })
   vi.mocked(openSettingsLocation).mockReset().mockResolvedValue({ success: true })
   vi.mocked(openComfyUISettingsNative).mockReset().mockResolvedValue('existing')
@@ -151,26 +174,24 @@ describe('AppSettingsDialog — F09 Stage S2', () => {
     expect(assignLocation).not.toHaveBeenCalled()
   })
 
-  it('renders real read-only model roots list and valid Tier B model paths Bridge link', async () => {
-    await mountDialog()
+  it('renders native default-root dropdowns from real roots and removes the model paths bridge link', async () => {
+    vi.mocked(fetchRootList).mockImplementation(async (kind) => kind === 'loras' ? ['/data/loras', '/data/loras-2'] : [])
+    const { wrapper: w } = await mountDialog({ standalone_mode: false, default_lora_root: '' })
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
     q('settings-nav-library').click()
     await flushPromises()
-    await flushPromises()
 
-    const list = q('settings-library-roots-list')
-    expect(list.querySelectorAll('li')).toHaveLength(2)
-    expect(list.textContent).toContain('/m/loras-a')
-    expect(list.textContent).toContain('/m/loras-b')
-
-    const bridge = q<HTMLAnchorElement>('settings-library-model-paths-bridge')
-    expect(bridge.tagName).toBe('A')
-    expect(bridge.getAttribute('target')).toBe('_blank')
-    expect(bridge.getAttribute('rel')).toContain('noopener')
-    const href = bridge.getAttribute('href') || ''
-    expect(href).toContain('ui=legacy')
-    expect(href).toContain('open=settings')
-    expect(href).toContain('settings_target=defaultLoraRoot')
-    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+    expect(exists('settings-library-model-paths-bridge')).toBe(false)
+    const sel = q<HTMLSelectElement>('settings-field-default_lora_root')
+    const values = Array.from(sel.options).map((o) => o.value)
+    expect(values).toEqual(['', '/data/loras', '/data/loras-2'])
+    expect(exists('settings-field-default_checkpoint_root')).toBe(true)
+    expect(exists('settings-field-default_unet_root')).toBe(true)
+    expect(exists('settings-field-default_embedding_root')).toBe(true)
+    expect(q('settings-library-roots-list')).toBeTruthy()
+    expect(q<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
   })
 
   it('shows filename and path template summaries with per-type classic edit deep links', async () => {
@@ -220,25 +241,13 @@ describe('AppSettingsDialog — F09 Stage S2', () => {
     })
   })
 
-  it('keeps Organization Tier B Bridge rows active with verified settings_target IDs', async () => {
+  it('keeps remaining Organization priority-tags Bridge active while exclusions and skip-base bridges are native', async () => {
     await mountDialog()
     q('settings-nav-organization').click()
     await flushPromises()
-    const cases = [
-      ['settings-bridge-auto-organize-exclusions', 'settings_target=autoOrganizeExclusions'],
-      ['settings-bridge-priority-tags', 'settings_target=loraPriorityTagsInput'],
-      ['settings-bridge-download-rules', 'settings_target=downloadSkipBaseModelsToggle'],
-    ] as const
-    for (const [id, param] of cases) {
-      const a = q<HTMLAnchorElement>(id)
-      expect(a.tagName).toBe('A')
-      expect(a.getAttribute('href')).toContain('ui=legacy')
-      expect(a.getAttribute('href')).toContain('open=settings')
-      expect(a.getAttribute('href')).toContain(param)
-      expect(a.getAttribute('rel')).toContain('noopener')
-      expect(a.getAttribute('title')).toContain('Opens in a new tab')
-    }
-    expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(true)
+    expect(exists('settings-bridge-auto-organize-exclusions')).toBe(false)
+    expect(exists('settings-bridge-download-rules')).toBe(false)
+    expect(q<HTMLAnchorElement>('settings-bridge-priority-tags').getAttribute('href')).toContain('settings_target=loraPriorityTagsInput')
   })
 
   it('opens native FilenameTemplateDialog cleanly when clean, and asks before discarding dirty draft', async () => {

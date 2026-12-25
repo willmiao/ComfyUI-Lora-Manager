@@ -25,6 +25,7 @@ import {
 } from '@lucide/vue'
 import { AVAILABLE_LOCALES, loadI18n, normalizeLocale, t } from '@/i18n'
 import {
+  fetchBaseModels,
   fetchLlmModels,
   fetchLoraRoots,
   fetchSettings,
@@ -35,6 +36,7 @@ import {
 import { runtime } from '@/runtime/adapter'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, type RootKind } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
@@ -42,7 +44,7 @@ import type { ThemeMode } from '@/runtime/theme'
 
 type UiMode = 'next' | 'legacy'
 type SectionId = 'general' | 'interface' | 'library' | 'organization' | 'nodes' | 'about'
-type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled' | 'show_version_on_card' | 'group_by_model' | 'use_new_license_icons' | 'include_trigger_words' | 'hide_early_access_updates' | 'hide_paid_updates' | 'price_tracking_enabled' | 'enable_civarchive_api' | 'enable_openmodeldb_api' | 'skip_previously_downloaded_model_versions'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -114,13 +116,79 @@ const NON_SECRET_FIELDS = [
   'proxy_username',
   'backup_auto_enabled',
   'backup_retention_count',
+  'model_name_display',
+  'card_info_display',
+  'model_card_footer_action',
+  'card_preview_cycle_interval',
+  'show_version_on_card',
+  'group_by_model',
+  'use_new_license_icons',
+  'mature_blur_level',
+  'lora_syntax_format',
+  'include_trigger_words',
+  'card_blur_amount',
+  'tag_sort_order',
+  'default_lora_root',
+  'default_checkpoint_root',
+  'default_unet_root',
+  'default_embedding_root',
+  'unknown_base_model_routing',
+  'version_grouping',
+  'hide_early_access_updates',
+  'hide_paid_updates',
+  'price_tracking_enabled',
+  'price_check_ttl_hours',
+  'enable_civarchive_api',
+  'enable_openmodeldb_api',
+  'metadata_provider_order',
+  'skip_previously_downloaded_model_versions',
 ] as const
 
 type NonSecretKey = (typeof NON_SECRET_FIELDS)[number]
 const SECRET_FIELDS = ['civitai_api_key', 'huggingface_api_key', 'llm_api_key'] as const
 type SecretKey = (typeof SECRET_FIELDS)[number]
 
-const draft = reactive<Record<NonSecretKey, string | boolean>>({
+const NUMERIC_SPECS: Record<string, { min: number; max: number; integer?: boolean }> = {
+  backup_retention_count: { min: 1, max: 10000, integer: true },
+  price_check_ttl_hours: { min: 1, max: 10000, integer: true },
+  card_preview_cycle_interval: { min: 0.5, max: 3 },
+  card_blur_amount: { min: 0, max: 20, integer: true },
+}
+
+const NEW_SCALAR_DEFAULTS: Record<string, string | boolean> = {
+  model_name_display: 'model_name',
+  card_info_display: 'always',
+  model_card_footer_action: 'replace_preview',
+  card_preview_cycle_interval: '2',
+  show_version_on_card: true,
+  group_by_model: false,
+  use_new_license_icons: true,
+  mature_blur_level: 'R',
+  lora_syntax_format: 'legacy',
+  include_trigger_words: false,
+  card_blur_amount: '8',
+  tag_sort_order: '',
+  default_lora_root: '',
+  default_checkpoint_root: '',
+  default_unet_root: '',
+  default_embedding_root: '',
+  unknown_base_model_routing: 'diffusion_model',
+  version_grouping: 'same_base',
+  hide_early_access_updates: false,
+  hide_paid_updates: false,
+  price_tracking_enabled: false,
+  price_check_ttl_hours: '24',
+  enable_civarchive_api: true,
+  enable_openmodeldb_api: true,
+  metadata_provider_order: 'civitai_archive_sqlite',
+  skip_previously_downloaded_model_versions: false,
+}
+
+interface SelectOpt { value: string; label: string }
+interface RowDef { key: NonSecretKey; kind: 'select' | 'switch'; label: string; options?: SelectOpt[] }
+interface CellDef { key: NonSecretKey; kind: 'select' | 'switch' | 'range'; label: string; options?: SelectOpt[] }
+
+const draft = reactive<Record<NonSecretKey, string | boolean>>(Object.assign({
   webui_ui_mode: 'next',
   language: 'en',
   llm_provider: 'openai',
@@ -150,7 +218,7 @@ const draft = reactive<Record<NonSecretKey, string | boolean>>({
   proxy_username: '',
   backup_auto_enabled: true,
   backup_retention_count: '5',
-})
+}, NEW_SCALAR_DEFAULTS) as Record<NonSecretKey, string | boolean>)
 const secretDraft = reactive<Record<SecretKey | 'proxy_password', string>>({
   civitai_api_key: '',
   huggingface_api_key: '',
@@ -170,6 +238,20 @@ const pendingBackupFile = ref<File | null>(null)
 const backupFileInput = ref<HTMLInputElement | null>(null)
 const backupConfirmCardEl = ref<HTMLElement | null>(null)
 const backupImportCancelEl = ref<HTMLButtonElement | null>(null)
+const metadataSkipText = ref('')
+const baselineMetadataSkip = ref('')
+const autoOrgExclText = ref('')
+const baselineAutoOrgExcl = ref('')
+const skipBaseModels = ref<string[]>([])
+const baselineSkipBaseModels = ref<string[]>([])
+const skipBasePick = ref('')
+const baseModelOptions = ref<string[]>([])
+const rootOptions = reactive<Record<RootKind, string[]>>({ loras: [], checkpoints: [], unet: [], embeddings: [] })
+const archiveStatus = ref<{ isAvailable: boolean; isEnabled: boolean; sizeLabel: string } | null>(null)
+const archiveBusy = ref(false)
+const archiveStatusMsg = ref('')
+const archiveStatusOk = ref(true)
+const archiveProgressText = ref('')
 const baseline = ref<Record<NonSecretKey, string | boolean>>({ ...draft })
 
 const inputCls = 'h-10 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 text-[13px] text-ink outline-none transition-colors focus:border-accent'
@@ -200,9 +282,7 @@ const isDirty = computed(() => unsavedCount.value > 0)
 const unsavedCount = computed(() => {
   let n = 0
   for (const key of NON_SECRET_FIELDS) {
-    if (key === 'backup_retention_count') {
-      if (Number(draft[key]) !== Number(baseline.value[key])) n += 1
-    } else if (draft[key] !== baseline.value[key]) n += 1
+    if (draftFieldChanged(key)) n += 1
   }
   for (const key of SECRET_FIELDS) {
     if (secretDraft[key].trim().length > 0) n += 1
@@ -210,6 +290,9 @@ const unsavedCount = computed(() => {
   if (proxyPasswordCleared.value || secretDraft.proxy_password.trim().length > 0) n += 1
   if (s2wClassesText.value !== baselineS2W.value.classes) n += 1
   if (s2wTitlesText.value !== baselineS2W.value.titles) n += 1
+  if (parseLines(metadataSkipText.value).join('\n') !== baselineMetadataSkip.value) n += 1
+  if (parseLines(autoOrgExclText.value).join('\n') !== baselineAutoOrgExcl.value) n += 1
+  if ([...skipBaseModels.value].sort().join('\u0001') !== [...baselineSkipBaseModels.value].sort().join('\u0001')) n += 1
   return n
 })
 const examplePathInvalid = computed(() => Boolean(saveError.value) && failedKeys.value.includes('example_images_path'))
@@ -261,11 +344,41 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'backup_retention_count', section: 'general', label: t('settings.backup.retention', {}) },
   { fieldId: 's2w_node_classes', section: 'nodes', label: t('settings.sendToWorkflowExclusions.nodeClasses.label', {}) },
   { fieldId: 's2w_title_patterns', section: 'nodes', label: t('settings.sendToWorkflowExclusions.titlePatterns.label', {}) },
+  { fieldId: 'model_name_display', section: 'interface', label: t('settings.layoutSettings.modelNameDisplay', {}) },
+  { fieldId: 'card_info_display', section: 'interface', label: t('settings.layoutSettings.cardInfoDisplay', {}) },
+  { fieldId: 'model_card_footer_action', section: 'interface', label: t('settings.layoutSettings.modelCardFooterAction', {}) },
+  { fieldId: 'card_preview_cycle_interval', section: 'interface', label: t('settings.cardPreview.cycleInterval', {}) },
+  { fieldId: 'show_version_on_card', section: 'interface', label: t('settings.layoutSettings.showVersionOnCard', {}) },
+  { fieldId: 'group_by_model', section: 'interface', label: t('settings.layoutSettings.groupByModel', {}) },
+  { fieldId: 'use_new_license_icons', section: 'interface', label: t('settings.licenseIcons.useNewStyle', {}) },
+  { fieldId: 'mature_blur_level', section: 'interface', label: t('settings.contentFiltering.matureBlurThreshold', {}) },
+  { fieldId: 'lora_syntax_format', section: 'interface', label: t('settings.misc.loraSyntaxFormat', {}) },
+  { fieldId: 'include_trigger_words', section: 'interface', label: t('settings.misc.includeTriggerWords', {}) },
+  { fieldId: 'card_blur_amount', section: 'interface', label: t('settings.layoutSettings.cardBlurAmount', {}) },
+  { fieldId: 'tag_sort_order', section: 'interface', label: t('settings.tagSortOrder.title', {}) },
+  { fieldId: 'default_lora_root', section: 'library', label: t('settings.folderSettings.defaultLoraRoot', {}) },
+  { fieldId: 'default_checkpoint_root', section: 'library', label: t('settings.folderSettings.defaultCheckpointRoot', {}) },
+  { fieldId: 'default_unet_root', section: 'library', label: t('settings.folderSettings.defaultUnetRoot', {}) },
+  { fieldId: 'default_embedding_root', section: 'library', label: t('settings.folderSettings.defaultEmbeddingRoot', {}) },
+  { fieldId: 'unknown_base_model_routing', section: 'library', label: t('settings.unknownBaseModelRouting.label', {}) },
+  { fieldId: 'version_grouping', section: 'library', label: t('settings.versionGrouping.label', {}) },
+  { fieldId: 'hide_early_access_updates', section: 'library', label: t('settings.hideEarlyAccessUpdates.label', {}) },
+  { fieldId: 'hide_paid_updates', section: 'library', label: t('settings.hidePaidUpdates.label', {}) },
+  { fieldId: 'price_tracking_enabled', section: 'library', label: t('settings.priceTracking.enabled', {}) },
+  { fieldId: 'price_check_ttl_hours', section: 'library', label: t('settings.priceTracking.refreshHours', {}) },
+  { fieldId: 'enable_civarchive_api', section: 'library', label: t('settings.metadataArchive.enableCivarchiveApi', {}) },
+  { fieldId: 'enable_openmodeldb_api', section: 'library', label: t('settings.metadataArchive.enableOpenmodeldbApi', {}) },
+  { fieldId: 'metadata_provider_order', section: 'library', label: t('settings.metadataArchive.providerOrder', {}) },
+  { fieldId: 'metadata_refresh_skip_paths', section: 'library', label: t('settings.metadataRefreshSkipPaths.label', {}) },
+  { fieldId: 'skip_previously_downloaded_model_versions', section: 'organization', label: t('settings.skipPreviouslyDownloadedModelVersions.label', {}) },
+  { fieldId: 'auto_organize_exclusions', section: 'organization', label: t('settings.autoOrganizeExclusions.label', {}) },
+  { fieldId: 'download_skip_base_models', section: 'organization', label: t('settings.downloadSkipBaseModels.label', {}) },
   ]
   return items.filter((entry) => {
     if (entry.fieldId === 'example_images_local_root') return draft.example_images_open_mode !== 'system'
     if (entry.fieldId === 'example_images_open_uri_template') return draft.example_images_open_mode === 'uri_template'
     if (entry.fieldId === 'aria2c_path') return draft.download_backend === 'aria2'
+    if (entry.fieldId === 'price_check_ttl_hours') return Boolean(draft.price_tracking_enabled)
     if (['proxy_type', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password'].includes(entry.fieldId)) return Boolean(draft.proxy_enabled)
     if (entry.section === 'nodes') return !ui.standalone
     return true
@@ -324,6 +437,12 @@ function syncDraft(): void {
   draft.proxy_username = String(s.proxy_username || '')
   draft.backup_auto_enabled = s.backup_auto_enabled !== false
   draft.backup_retention_count = String(s.backup_retention_count ?? 5)
+  const settingsMap = s as Record<string, unknown>
+  for (const [key, def] of Object.entries(NEW_SCALAR_DEFAULTS)) {
+    const raw = settingsMap[key]
+    if (typeof def === 'boolean') draft[key as NonSecretKey] = typeof raw === 'boolean' ? raw : def
+    else draft[key as NonSecretKey] = raw === undefined || raw === null ? def : String(raw)
+  }
   secretDraft.proxy_password = ''
   proxyPasswordCleared.value = false
   showProxyPwd.value = false
@@ -340,6 +459,23 @@ function syncDraft(): void {
   showCivitai.value = false
   showHf.value = false
   showLlmKey.value = false
+
+  metadataSkipText.value = parseLines(listToLines(s.metadata_refresh_skip_paths)).join('\n')
+  baselineMetadataSkip.value = metadataSkipText.value
+  autoOrgExclText.value = parseLines(listToLines(s.auto_organize_exclusions)).join('\n')
+  baselineAutoOrgExcl.value = autoOrgExclText.value
+  const rawSkip = Array.isArray(s.download_skip_base_models)
+    ? s.download_skip_base_models.map((x: unknown) => String(x).trim()).filter(Boolean)
+    : parseLines(listToLines(s.download_skip_base_models))
+  skipBaseModels.value = Array.from(new Set(rawSkip))
+  baselineSkipBaseModels.value = [...skipBaseModels.value]
+  skipBasePick.value = ''
+  baseModelOptions.value = []
+  rootOptions.loras = []; rootOptions.checkpoints = []; rootOptions.unet = []; rootOptions.embeddings = []
+  archiveStatus.value = null
+  archiveStatusMsg.value = ''
+  archiveStatusOk.value = true
+  archiveProgressText.value = ''
   baseline.value = { ...draft }
   saveError.value = ''
   failedKeys.value = []
@@ -540,6 +676,186 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+function draftFieldChanged(key: NonSecretKey): boolean {
+  if (key in NUMERIC_SPECS) return Number(draft[key]) !== Number(baseline.value[key])
+  return draft[key] !== baseline.value[key]
+}
+
+function draftPayloadValue(key: NonSecretKey): unknown {
+  const spec = NUMERIC_SPECS[key]
+  if (!spec) return draft[key]
+  const num = Number(draft[key])
+  const val = Number.isFinite(num) ? Math.min(spec.max, Math.max(spec.min, num)) : spec.min
+  return spec.integer ? Math.round(val) : val
+}
+
+function optsOf(baseKey: string, pairs: [string, string][]): SelectOpt[] {
+  void baseKey
+  return pairs.map(([value, lk]) => ({ value, label: t(lk, {}) }))
+}
+
+function gridCellClass(idx: number, total: number): string {
+  const parts: string[] = ['border-line']
+  const desktopLastTwo = total % 2 === 0 && idx >= total - 2
+  if (!desktopLastTwo && idx !== total - 1) parts.push('border-b border-line')
+  if (idx === total - 2 && total % 2 === 1) parts.push('border-b border-line')
+  if (idx % 2 === 0 && idx !== total - 1) parts.push('sm:border-r')
+  if (idx === total - 2) parts.push('max-[639px]:border-b max-[639px]:border-line')
+  return parts.join(' ')
+}
+
+const layoutCells = computed<CellDef[]>(() => [
+  { key: 'model_name_display', kind: 'select', label: t('settings.layoutSettings.modelNameDisplay', {}), options: optsOf('', [['model_name', 'settings.layoutSettings.modelNameDisplayOptions.modelName'], ['file_name', 'settings.layoutSettings.modelNameDisplayOptions.fileName']]) },
+  { key: 'card_info_display', kind: 'select', label: t('settings.layoutSettings.cardInfoDisplay', {}), options: optsOf('', [['always', 'settings.layoutSettings.cardInfoDisplayOptions.always'], ['hover', 'settings.layoutSettings.cardInfoDisplayOptions.hover']]) },
+  { key: 'model_card_footer_action', kind: 'select', label: t('settings.layoutSettings.modelCardFooterAction', {}), options: optsOf('', [['example_images', 'settings.layoutSettings.modelCardFooterActionOptions.exampleImages'], ['replace_preview', 'settings.layoutSettings.modelCardFooterActionOptions.replacePreview']]) },
+  { key: 'card_preview_cycle_interval', kind: 'select', label: t('settings.cardPreview.cycleInterval', {}), options: ['0.5', '1', '1.5', '2', '2.5', '3'].map((v) => ({ value: v, label: v + 's' })) },
+  { key: 'show_version_on_card', kind: 'switch', label: t('settings.layoutSettings.showVersionOnCard', {}) },
+  { key: 'group_by_model', kind: 'switch', label: t('settings.layoutSettings.groupByModel', {}) },
+  { key: 'use_new_license_icons', kind: 'switch', label: t('settings.licenseIcons.useNewStyle', {}) },
+  { key: 'card_blur_amount', kind: 'range', label: t('settings.layoutSettings.cardBlurAmount', {}) },
+])
+
+const contentRows = computed<RowDef[]>(() => [
+  { key: 'mature_blur_level', kind: 'select', label: t('settings.contentFiltering.matureBlurThreshold', {}), options: optsOf('', [['PG13', 'settings.contentFiltering.matureBlurThresholdOptions.pg13'], ['R', 'settings.contentFiltering.matureBlurThresholdOptions.r'], ['X', 'settings.contentFiltering.matureBlurThresholdOptions.x'], ['XXX', 'settings.contentFiltering.matureBlurThresholdOptions.xxx']]) },
+  { key: 'lora_syntax_format', kind: 'select', label: t('settings.misc.loraSyntaxFormat', {}), options: optsOf('', [['full', 'settings.misc.loraSyntaxFormatOptions.full'], ['legacy', 'settings.misc.loraSyntaxFormatOptions.legacy']]) },
+  { key: 'include_trigger_words', kind: 'switch', label: t('settings.misc.includeTriggerWords', {}) },
+])
+
+const versionRows = computed<RowDef[]>(() => [
+  { key: 'version_grouping', kind: 'select', label: t('settings.versionGrouping.label', {}), options: optsOf('', [['same_base', 'settings.versionGrouping.options.sameBase'], ['any', 'settings.versionGrouping.options.any']]) },
+  { key: 'hide_early_access_updates', kind: 'switch', label: t('settings.hideEarlyAccessUpdates.label', {}) },
+  { key: 'hide_paid_updates', kind: 'switch', label: t('settings.hidePaidUpdates.label', {}) },
+  { key: 'price_tracking_enabled', kind: 'switch', label: t('settings.priceTracking.enabled', {}) },
+])
+
+const metadataRows = computed<RowDef[]>(() => [
+  { key: 'enable_civarchive_api', kind: 'switch', label: t('settings.metadataArchive.enableCivarchiveApi', {}) },
+  { key: 'enable_openmodeldb_api', kind: 'switch', label: t('settings.metadataArchive.enableOpenmodeldbApi', {}) },
+  { key: 'metadata_provider_order', kind: 'select', label: t('settings.metadataArchive.providerOrder', {}), options: optsOf('', [['civitai_archive_sqlite', 'settings.metadataArchive.providerOrderCivitaiArchiveSqlite'], ['civitai_sqlite_archive', 'settings.metadataArchive.providerOrderCivitaiSqliteArchive']]) },
+])
+
+const defaultRootRows = computed(() => {
+  const defs: { fieldId: NonSecretKey; kind: RootKind; label: string }[] = [
+    { fieldId: 'default_lora_root', kind: 'loras', label: t('settings.folderSettings.defaultLoraRoot', {}) },
+    { fieldId: 'default_checkpoint_root', kind: 'checkpoints', label: t('settings.folderSettings.defaultCheckpointRoot', {}) },
+    { fieldId: 'default_unet_root', kind: 'unet', label: t('settings.folderSettings.defaultUnetRoot', {}) },
+    { fieldId: 'default_embedding_root', kind: 'embeddings', label: t('settings.folderSettings.defaultEmbeddingRoot', {}) },
+  ]
+  return defs.map((d) => {
+    const cur = String(draft[d.fieldId] || '')
+    const opts = [...rootOptions[d.kind]]
+    if (cur && !opts.includes(cur)) opts.push(cur)
+    return { ...d, opts }
+  })
+})
+
+const remainingBaseOptions = computed(() => baseModelOptions.value.filter((n) => !skipBaseModels.value.includes(n)))
+
+const compactSelectCls = 'h-9 w-full appearance-none rounded-[8px] border border-line-strong bg-[var(--lm-input)] pl-2.5 pr-8 text-[12.5px] text-ink outline-none focus:border-accent'
+
+function onInputDraft(key: NonSecretKey, ev: Event): void {
+  draft[key] = (ev.target as HTMLInputElement).value
+}
+
+function onSelectDraft(key: NonSecretKey, ev: Event): void {
+  draft[key] = (ev.target as HTMLSelectElement).value
+}
+
+function switchBtnClass(active: unknown): string {
+  return active ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2'
+}
+
+async function loadDefaultRootOptions(): Promise<void> {
+  const kinds: RootKind[] = ['loras', 'checkpoints', 'unet', 'embeddings']
+  await Promise.all(kinds.map(async (k) => {
+    try {
+      rootOptions[k] = await fetchRootList(k)
+    } catch {
+      rootOptions[k] = []
+    }
+  }))
+}
+
+async function loadBaseModelOptions(): Promise<void> {
+  try {
+    const list = await fetchBaseModels()
+    baseModelOptions.value = Array.from(new Set(list.map((b) => b.name).filter(Boolean)))
+  } catch {
+    baseModelOptions.value = []
+  }
+}
+
+function addSkipBase(): void {
+  const v = skipBasePick.value.trim()
+  if (v && !skipBaseModels.value.includes(v)) skipBaseModels.value = [...skipBaseModels.value, v]
+  skipBasePick.value = ''
+}
+
+function removeSkipBase(name: string): void {
+  skipBaseModels.value = skipBaseModels.value.filter((n) => n !== name)
+}
+
+function formatBytes(n?: number): string {
+  if (!n || n <= 0) return ''
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB'
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB'
+}
+
+async function loadArchiveStatus(): Promise<void> {
+  try {
+    const st = await fetchMetadataArchiveStatus()
+    archiveStatus.value = { isAvailable: st.isAvailable, isEnabled: st.isEnabled, sizeLabel: formatBytes(st.databaseSize) }
+  } catch {
+    archiveStatus.value = null
+  }
+}
+
+async function refreshServerSettingsIntoStore(): Promise<void> {
+  try {
+    const fresh = await fetchSettings()
+    if (fresh?.success && fresh.settings) ui.setSettings({ ...ui.settings, ...fresh.settings })
+  } catch { /* best-effort */ }
+}
+
+async function onDownloadArchive(): Promise<void> {
+  if (archiveBusy.value) return
+  archiveBusy.value = true
+  archiveStatusMsg.value = ''
+  archiveProgressText.value = t('settings.metadataArchive.downloadingButton', {})
+  try {
+    await startMetadataArchiveDownload((m) => { archiveProgressText.value = m })
+    archiveStatusMsg.value = t('settings.metadataArchive.downloadSuccess', {})
+    archiveStatusOk.value = true
+    await Promise.all([loadArchiveStatus(), refreshServerSettingsIntoStore()])
+  } catch (e) {
+    archiveStatusMsg.value = (e as Error)?.message || t('settings.metadataArchive.downloadError', {})
+    archiveStatusOk.value = false
+  } finally {
+    archiveBusy.value = false
+    archiveProgressText.value = ''
+  }
+}
+
+async function onRemoveArchive(): Promise<void> {
+  if (archiveBusy.value) return
+  archiveBusy.value = true
+  archiveStatusMsg.value = ''
+  archiveStatusOk.value = true
+  try {
+    await removeMetadataArchive()
+    archiveStatusMsg.value = t('settings.metadataArchive.removeSuccess', {})
+    archiveStatusOk.value = true
+    await Promise.all([loadArchiveStatus(), refreshServerSettingsIntoStore()])
+  } catch (e) {
+    archiveStatusMsg.value = (e as Error)?.message || t('settings.metadataArchive.removeError', {})
+    archiveStatusOk.value = false
+  } finally {
+    archiveBusy.value = false
+  }
+}
+
 function parseLines(text: string): string[] {
   const parts = text.split(/[\n,]+/).map((p) => p.trim()).filter(Boolean)
   return Array.from(new Set(parts))
@@ -569,8 +885,7 @@ function readS2WMap(raw: unknown): { node_classes: unknown; title_patterns: unkn
 function buildPayload(): Record<string, unknown> {
   const patch: Record<string, unknown> = {}
   for (const key of NON_SECRET_FIELDS) {
-    const changed = key === 'backup_retention_count' ? Number(draft[key]) !== Number(baseline.value[key]) : draft[key] !== baseline.value[key]
-    if (changed) patch[key] = draft[key]
+    if (draftFieldChanged(key)) patch[key] = draftPayloadValue(key)
   }
   if ('backup_retention_count' in patch) {
     const parsed = Number.parseInt(String(patch.backup_retention_count), 10)
@@ -590,6 +905,15 @@ function buildPayload(): Record<string, unknown> {
       node_classes: parseLines(s2wClassesText.value),
       title_patterns: parseLines(s2wTitlesText.value),
     }
+  }
+  if (parseLines(metadataSkipText.value).join('\n') !== baselineMetadataSkip.value) {
+    patch.metadata_refresh_skip_paths = parseLines(metadataSkipText.value)
+  }
+  if (parseLines(autoOrgExclText.value).join('\n') !== baselineAutoOrgExcl.value) {
+    patch.auto_organize_exclusions = parseLines(autoOrgExclText.value)
+  }
+  if ([...skipBaseModels.value].sort().join('\u0001') !== [...baselineSkipBaseModels.value].sort().join('\u0001')) {
+    patch.download_skip_base_models = [...skipBaseModels.value]
   }
   return patch
 }
@@ -686,6 +1010,9 @@ async function onSave(): Promise<void> {
     if ('llm_api_key' in payload) storePatch.llm_api_key_set = true
     if ('proxy_password' in payload) storePatch.proxy_password_set = payload.proxy_password !== '__DELETE__'
     if ('send_to_workflow_exclusions' in payload) storePatch.send_to_workflow_exclusions = payload.send_to_workflow_exclusions
+    for (const k of ['metadata_refresh_skip_paths', 'auto_organize_exclusions', 'download_skip_base_models']) {
+      if (k in payload) storePatch[k] = payload[k]
+    }
     ui.setSettings({ ...ui.settings, ...storePatch })
     if ('language' in payload) {
       await loadI18n(String(payload.language))
@@ -784,8 +1111,9 @@ watch(
   () => activeSection.value,
   (sec) => {
     if (sec === 'about') ensureVersionLoaded()
-    if (sec === 'library') void loadLoraRoots()
+    if (sec === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
     if (sec === 'general') void loadBackupStatus()
+    if (sec === 'organization') void loadBaseModelOptions()
     comfyFeedback.value = null
   },
 )
@@ -796,8 +1124,9 @@ watch(
     if (open) {
       syncDraft()
       applyNavRequest()
-      if (activeSection.value === 'library') void loadLoraRoots()
+      if (activeSection.value === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
       if (activeSection.value === 'general') void loadBackupStatus()
+      if (activeSection.value === 'organization') void loadBaseModelOptions()
       void loadModelsForProvider()
       ensureVersionLoaded()
     } else if (wasOpen) {
@@ -1403,6 +1732,89 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
               </div>
+
+              <div class="mt-3.5 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-layout-extra">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.layoutSettings', {}) }}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2">
+                <div
+                  v-for="(cell, idx) in layoutCells"
+                  :key="cell.key"
+                  class="flex min-h-[50px] items-center justify-between gap-3 px-[18px] py-2.5"
+                  :class="gridCellClass(idx, layoutCells.length)"
+                >
+                  <label :for="`settings-field-${cell.key}`" class="text-[13px] font-medium text-ink">{{ cell.label }}</label>
+                  <div v-if="cell.kind === 'select'" class="relative w-[142px] shrink-0">
+                    <select :id="`settings-field-${cell.key}`" :value="String(draft[cell.key])" @change="onSelectDraft(cell.key, $event)" :data-testid="`settings-field-${cell.key}`" :class="compactSelectCls">
+                      <option v-for="o in cell.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                  <div v-else-if="cell.kind === 'range'" class="flex items-center gap-2">
+                    <input :id="`settings-field-${cell.key}`" :value="String(draft[cell.key])" @input="onInputDraft(cell.key, $event)" type="range" min="0" max="20" step="1" :data-testid="`settings-field-${cell.key}`" class="w-[86px] accent-accent" />
+                    <span class="w-5 text-right font-mono text-[12px] text-muted">{{ draft[cell.key] }}</span>
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${cell.key}`"
+                    :data-testid="`settings-field-${cell.key}`"
+                    :aria-checked="draft[cell.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="switchBtnClass(draft[cell.key])"
+                    @click="toggleSwitch(cell.key as SwitchKey)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[cell.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                </div>
+              </div>
+
+              <div class="mt-3.5 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-content-syntax">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardContentSyntax', {}) }}</div>
+                <div
+                  v-for="(row, rIdx) in contentRows"
+                  :key="row.key"
+                  class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
+                  :class="row.kind === 'switch' ? 'justify-between' : ''"
+                >
+                  <label :for="`settings-field-${row.key}`" class="text-[13.5px] font-medium text-ink" :class="row.kind === 'select' ? 'w-[196px] shrink-0 max-[1199px]:w-[170px]' : ''">{{ row.label }}</label>
+                  <div v-if="row.kind === 'select'" class="relative w-[210px] shrink-0 max-w-full">
+                    <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" class="w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 pr-9 text-[12.5px] text-ink outline-none h-10 focus:border-accent">
+                      <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${row.key}`"
+                    :data-testid="`settings-field-${row.key}`"
+                    :aria-checked="draft[row.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="switchBtnClass(draft[row.key])"
+                    @click="toggleSwitch(row.key as SwitchKey)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[row.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-start gap-[18px] px-[18px] py-2.5">
+                  <label for="settings-field-tag_sort_order" class="w-[196px] shrink-0 pt-2 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.tagSortOrder.title', {}) }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <textarea
+                      id="settings-field-tag_sort_order"
+                      :value="String(draft.tag_sort_order)"
+                      @input="draft.tag_sort_order = ($event.target as HTMLTextAreaElement).value"
+                      rows="2"
+                      data-testid="settings-field-tag_sort_order"
+                      :placeholder="t('settings.tagSortOrder.placeholder', {})"
+                      class="w-full resize-y rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                      :class="fieldRingClass('tag_sort_order')"
+                    />
+                  </div>
+                </div>
+              </div>
             </section>
 
             <!-- Library -->
@@ -1410,6 +1822,40 @@ onBeforeUnmount(() => {
               <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.library', {}) }}</h3>
 
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="flex items-center justify-between border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">
+                  <span>{{ t('settings.nav.modelPaths', {}) }}</span>
+                  <span v-if="loraRoots.length" class="font-mono text-[11.5px] font-normal text-subtle">{{ loraRoots.length }}</span>
+                </div>
+                <div
+                  v-for="(r, idx) in defaultRootRows"
+                  :key="r.fieldId"
+                  class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
+                >
+                  <label :for="`settings-field-${r.fieldId}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ r.label }}</label>
+                  <div class="relative min-w-[220px] flex-1">
+                    <select :id="`settings-field-${r.fieldId}`" :value="String(draft[r.fieldId])" @change="onSelectDraft(r.fieldId, $event)" :data-testid="`settings-field-${r.fieldId}`" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 font-mono text-[12.5px] text-ink outline-none h-10 focus:border-accent', fieldRingClass(r.fieldId)]">
+                      <option value="" class="font-sans">{{ t('settings.folderSettings.noDefault', {}) }}</option>
+                      <option v-for="o in r.opts" :key="o" :value="o">{{ o }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label for="settings-field-unknown_base_model_routing" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.unknownBaseModelRouting.label', {}) }}</label>
+                  <div class="relative w-[300px] shrink-0 max-w-full">
+                    <select id="settings-field-unknown_base_model_routing" v-model="draft.unknown_base_model_routing" data-testid="settings-field-unknown_base_model_routing" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 text-[12.5px] text-ink outline-none h-10 focus:border-accent', fieldRingClass('unknown_base_model_routing')]">
+                      <option value="diffusion_model">{{ t('settings.unknownBaseModelRouting.options.diffusionModel', {}) }}</option>
+                      <option value="checkpoint">{{ t('settings.unknownBaseModelRouting.options.checkpoint', {}) }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
+                <ul v-if="loraRoots.length" class="max-h-[140px] overflow-y-auto" data-testid="settings-library-roots-list">
+                  <li v-for="root in loraRoots" :key="root" class="truncate border-b border-line px-[18px] py-2 font-mono text-[12px] text-ink-soft last:border-b-0" :title="root">{{ root }}</li>
+                </ul>
+              </div>
+
+<div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.exampleImages', {}) }}</div>
 
                 <div class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2.5">
@@ -1515,25 +1961,104 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
-                <div class="flex items-center justify-between border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">
-                  <span>{{ t('settings.nav.modelPaths', {}) }}</span>
-                  <span v-if="loraRoots.length" class="font-mono text-[11.5px] font-normal text-subtle">{{ loraRoots.length }}</span>
-                </div>
-                <ul v-if="loraRoots.length" class="max-h-[160px] overflow-y-auto" data-testid="settings-library-roots-list">
-                  <li v-for="root in loraRoots" :key="root" class="truncate border-b border-line px-[18px] py-2 font-mono text-[12px] text-ink-soft last:border-b-0" :title="root">{{ root }}</li>
-                </ul>
-                <a
-                  :href="classicBridgeHref('settings', 'defaultLoraRoot')"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :title="bridgeNewTabHint"
-                  class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover"
-                  data-testid="settings-library-model-paths-bridge"
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.versionScope', {}) }}</div>
+                <div
+                  v-for="(row, rIdx) in versionRows"
+                  :key="row.key"
+                  class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
+                  :class="row.kind === 'switch' ? 'justify-between' : ''"
                 >
-                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sections.folderSettings', {}) }}</span>
-                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </a>
+                  <label :for="`settings-field-${row.key}`" class="text-[13.5px] font-medium text-ink" :class="row.kind === 'select' ? 'w-[196px] shrink-0 max-[1199px]:w-[170px]' : ''">{{ row.label }}</label>
+                  <div v-if="row.kind === 'select'" class="relative w-[310px] shrink-0 max-w-full">
+                    <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 text-[12.5px] text-ink outline-none h-10 focus:border-accent', fieldRingClass(row.key)]">
+                      <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${row.key}`"
+                    :data-testid="`settings-field-${row.key}`"
+                    :aria-checked="draft[row.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[switchBtnClass(draft[row.key]), fieldRingClass(row.key)]"
+                    @click="toggleSwitch(row.key as SwitchKey)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[row.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div v-if="draft.price_tracking_enabled" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                  <label for="settings-field-price_check_ttl_hours" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.priceTracking.refreshHours', {}) }}</label>
+                  <div class="flex flex-1 items-center">
+                    <input id="settings-field-price_check_ttl_hours" v-model="draft.price_check_ttl_hours" type="number" min="1" step="1" data-testid="settings-field-price_check_ttl_hours" class="w-[110px]" :class="[inputCls, fieldRingClass('price_check_ttl_hours')]" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.metadata', {}) }}</div>
+                <div
+                  v-for="(row, rIdx) in metadataRows"
+                  :key="row.key"
+                  class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
+                  :class="row.kind === 'switch' ? 'justify-between' : ''"
+                >
+                  <label :for="`settings-field-${row.key}`" class="text-[13.5px] font-medium text-ink" :class="row.kind === 'select' ? 'w-[196px] shrink-0 max-[1199px]:w-[170px]' : ''">{{ row.label }}</label>
+                  <div v-if="row.kind === 'select'" class="relative w-[310px] shrink-0 max-w-full">
+                    <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 text-[12.5px] text-ink outline-none h-10 focus:border-accent', fieldRingClass(row.key)]">
+                      <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${row.key}`"
+                    :data-testid="`settings-field-${row.key}`"
+                    :aria-checked="draft[row.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[switchBtnClass(draft[row.key]), fieldRingClass(row.key)]"
+                    @click="toggleSwitch(row.key as SwitchKey)"
+                  >
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[row.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-start gap-[18px] border-b border-line px-[18px] py-2.5">
+                  <label for="settings-field-metadata_refresh_skip_paths" class="w-[196px] shrink-0 pt-2 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.metadataRefreshSkipPaths.label', {}) }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <textarea
+                      id="settings-field-metadata_refresh_skip_paths"
+                      v-model="metadataSkipText"
+                      rows="2"
+                      data-testid="settings-field-metadata_refresh_skip_paths"
+                      :placeholder="t('settings.metadataRefreshSkipPaths.placeholder', {})"
+                      class="w-full resize-y rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                      :class="fieldRingClass('metadata_refresh_skip_paths')"
+                    />
+                  </div>
+                </div>
+                <div class="px-[18px] py-3" data-testid="settings-archive-block">
+                  <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                    <span class="font-medium text-ink-soft">{{ t('settings.metadataArchive.management', {}) }}</span>
+                    <span v-if="archiveStatus" class="font-mono text-[12px] text-muted" data-testid="settings-archive-status">
+                      {{ archiveStatus.isAvailable ? t('settings.metadataArchive.statusAvailable', {}) : t('settings.metadataArchive.statusUnavailable', {}) }}<template v-if="archiveStatus.sizeLabel"> · {{ archiveStatus.sizeLabel }}</template>
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" class="h-9 rounded-[9px] border border-accent-border bg-accent-soft px-3 text-[12.5px] font-semibold text-accent transition-colors hover:opacity-90 disabled:opacity-50" :disabled="archiveBusy" data-testid="settings-archive-download" @click="onDownloadArchive">
+                      {{ archiveBusy ? t('settings.metadataArchive.downloadingButton', {}) : t('settings.metadataArchive.downloadButton', {}) }}
+                    </button>
+                    <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50" :disabled="archiveBusy || !archiveStatus?.isAvailable" data-testid="settings-archive-remove" @click="onRemoveArchive">
+                      {{ t('settings.metadataArchive.removeButton', {}) }}
+                    </button>
+                    <span v-if="archiveProgressText" class="text-[12px] text-muted" data-testid="settings-archive-progress">{{ archiveProgressText }}</span>
+                  </div>
+                  <p v-if="archiveStatusMsg" role="status" data-testid="settings-archive-feedback" class="mt-2 text-[12px] leading-snug" :class="archiveStatusOk ? 'text-success' : 'text-danger'">{{ archiveStatusMsg }}</p>
+                </div>
               </div>
             </section>
 
@@ -1606,7 +2131,41 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                            <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-org-simple-card">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.autoOrganize', {}) }}</div>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
+                  <label for="settings-field-skip_previously_downloaded_model_versions" class="text-[13.5px] font-medium text-ink">{{ t('settings.skipPreviouslyDownloadedModelVersions.label', {}) }}</label>
+                  <button type="button" role="switch" id="settings-field-skip_previously_downloaded_model_versions" data-testid="settings-field-skip_previously_downloaded_model_versions" :aria-checked="draft.skip_previously_downloaded_model_versions ? 'true' : 'false'" class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="switchBtnClass(draft.skip_previously_downloaded_model_versions)" @click="toggleSwitch('skip_previously_downloaded_model_versions')">
+                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.skip_previously_downloaded_model_versions ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-start gap-[18px] border-b border-line px-[18px] py-2.5">
+                  <label for="settings-field-auto_organize_exclusions" class="w-[196px] shrink-0 pt-2 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.autoOrganizeExclusions.label', {}) }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <textarea id="settings-field-auto_organize_exclusions" v-model="autoOrgExclText" rows="2" data-testid="settings-field-auto_organize_exclusions" :placeholder="t('settings.autoOrganizeExclusions.placeholder', {})" class="w-full resize-y rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent" :class="fieldRingClass('auto_organize_exclusions')" />
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2.5">
+                  <label for="settings-field-download_skip_base_models" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.downloadSkipBaseModels.label', {}) }}</label>
+                  <div class="flex min-w-[240px] flex-1 flex-wrap items-center gap-1.5">
+                    <span data-testid="settings-skip-base-chips" class="contents">
+                      <span v-for="name in skipBaseModels" :key="name" class="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[12px] text-ink">
+                        <span>{{ name }}</span>
+                        <button type="button" class="ml-0.5 text-subtle hover:text-danger" :aria-label="'Remove ' + name" :data-testid="`settings-skip-base-remove-${name}`" @click="removeSkipBase(name)"><X :size="11" :stroke-width="2" /></button>
+                      </span>
+                    </span>
+                    <div class="relative">
+                      <select id="settings-field-download_skip_base_models" v-model="skipBasePick" data-testid="settings-field-download_skip_base_models" class="h-8 w-[160px] appearance-none rounded-lg border border-line-strong bg-[var(--lm-input)] pl-2.5 pr-7 text-[12px] text-ink outline-none focus:border-accent" @change="addSkipBase">
+                        <option value="">+ {{ t('common.actions.add', {}) }}</option>
+                        <option v-for="name in remainingBaseOptions" :key="name" :value="name">{{ name }}</option>
+                      </select>
+                      <ChevronDown :size="12" class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+<div class="overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="flex min-h-[54px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
                   <label for="settings-field-unsorted_fallback_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.priorityTags.unsortedFallback.label', {}) }}</label>
                   <button
@@ -1637,16 +2196,8 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <a :href="classicBridgeHref('settings', 'autoOrganizeExclusions')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-auto-organize-exclusions">
-                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.autoOrganizeExclusions.label', {}) }}</span>
-                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </a>
-                <a :href="classicBridgeHref('settings', 'loraPriorityTagsInput')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-priority-tags">
+                <a :href="classicBridgeHref('settings', 'loraPriorityTagsInput')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-priority-tags">
                   <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sections.priorityTags', {}) }}</span>
-                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </a>
-                <a :href="classicBridgeHref('settings', 'downloadSkipBaseModelsToggle')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-download-rules">
-                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.downloadSkipBaseModels.label', {}) }}</span>
                   <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </a>
               </div>
