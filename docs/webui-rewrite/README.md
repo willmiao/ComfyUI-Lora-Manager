@@ -1,8 +1,12 @@
 # WebUI rewrite — implementation status
 
 The design source of truth is the Open Artifacts canvas **LoRA Manager WebUI
-重设计 · 工作台方案** (`artifacts/lora-manager-webui-重设计-工作台方案/`), and
-the legacy parity contract is [contracts.md](./contracts.md). This file tracks
+重设计 · 工作台方案** (`artifacts/lora-manager-webui-重设计-工作台方案/`).
+For UI copy reduction, information hierarchy, visual rhythm and i18n discipline,
+the highest-priority reference is [design-principles.md](./design-principles.md)
+and the canvas page **设计铁律与减法重设计** (`P1` / `F10` / `F11`, overriding
+conflicting copy/layout clauses in F00–F09). The legacy parity contract is
+[contracts.md](./contracts.md). This file tracks
 what the current branch implements and what remains on the classic UI. The
 full `/loras` single-page gap matrix, backend/WS contracts, bridge candidates and
 phased completion plan are in [loras-parity.md](./loras-parity.md) (proposed for

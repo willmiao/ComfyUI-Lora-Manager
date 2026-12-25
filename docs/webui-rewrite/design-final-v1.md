@@ -5,14 +5,16 @@
 > 唯一实现基准：Open Artifacts 画布 **LoRA Manager WebUI 重设计 · 工作台方案** → 新增页面 **「设计定稿 v1」**（`page` id：`final`）。
 > 原「界面设计」（画板 01–29）、「设计系统」（System）与「实现路线」页原样保留，供并排对照与 History 追溯。
 > 凡原画板与本文件 / F00–F09 画板冲突，以 **F00–F09 + 本文件** 为准；其中 **文末「补充定稿 F09」与「后验决策补记（2026-12-25）」优先级最高**（含用户锁定的右键菜单与新旧 UI 切换红线，覆盖本文早期段落中关于卡片 `Edit metadata…` 入口的提议）。
+>
+> **【2026-12-25 文案与层级最高基准】**：界面文案、信息层级、视觉节奏与 i18n 纪律以 **[design-principles.md](./design-principles.md)** 及画布新页 **「设计铁律与减法重设计」**（`page` id：`principles`，画板 `P1` / `F10` / `F11`）为最高优先级（次于用户锁定红线，高于 F00–F09 与本文早期段落的界面文案规定）。本文记录的历史问题清单中，部分项后续已修好（销项见 `design-principles.md` §4.A）。
 
 - 画布链接：<http://127.0.0.1:4800/a/art_0mxy23euha0e51f0c5c61ffea>
 - 定稿画板：
   - `F00` `FinalTokens.dc.html`：设计基准 Token、字号、色彩、控件、CJK 与键盘/触屏契约
-  - `F01` `FinalDetailOverview.dc.html`：Model Detail Overview 定稿（1264×828 Shell、Send 主 CTA、6 格元数据、Notes、Preview 去重）
+  - `F01` `FinalDetailOverview.dc.html`：【局部已过时，画布标题已标注】现行已验收 Overview 以 Overview 内联编辑版与 `design-qa.md` 为准（1264×884、3 行 context 表、无 `The look`/`Edit metadata` 文字钮；6 格网格与双列 Trigger/Usage 不再作为定稿）
   - `F02` `FinalDetailVersions.dc.html`：Model Detail Versions Tab 定稿（统一工具条、默认 Same base、48×60 竖图、Download+N files、按钮在右列）
   - `F03` `FinalVersionStates.dc.html`：Versions 状态补全（行内进度/错误、骨架/空态、多选模式、Ignore 开启态、VLM 横幅位置）
-  - `F04` `FinalEditMetadata.dc.html`：Edit Metadata 宽模态定稿（替代 22 号抽屉）+ Creator 搜索、放弃确认、保存失败/校验错误、事务契约
+  - `F04` `FinalEditMetadata.dc.html`：【已作废，仅历史参考】2026-12-25 已撤销，元数据编辑采用 Overview 字段级内联编辑器（画布板内已加撤销横幅）
   - `F05` `FinalBulkCards.dc.html`：顶部吸附批量命令条 + 共享批量菜单（含 Favorite、Copy all syntax 一级项）+ 4 图标卡片 + 触屏单 `…` 按钮
   - `F06` `FinalFilterInspector.dc.html`：352px Filter Inspector 定稿（三态 `✓/−` 标记、`2+ · 1−`、中性 Any/All、分隔线、预设规则、`Show N results →`）
   - `F07` `FinalRules.dc.html`：其余画板（菜单、Dry-run、弹窗浮层、下载、任务/状态、Excluded/Duplicates/移动端）的统一修正契约
@@ -58,9 +60,10 @@
 
 - **Focus Sheet 尺寸**：System 与画板 03 均明确为 **`1264×828`**（1440 视口左右留 88px、上下 36px，圆角 20）；实现 [ModelDetailSheet.vue:2136](../webui/src/features/detail/ModelDetailSheet.vue#L2136) 是 `w-[min(1400px,...)] h-[min(880px,...)]`（几乎铺满屏幕，留 24px 边），失去 Focus Sheet 悬浮层级。定稿 F01 回归 `min(1264px, calc(100vw-64px))` × `min(828px, calc(100vh-64px))`。
 - **主操作栏错配（重大功能缺失）**：画板 03 主按钮是实心钴蓝 **`Send to ComfyUI`**、次按钮 `View on CivitAI`、星、复制 icon、编辑 icon，最右 **`Delete` 危险图标钮**。实现把 **`Copy LoRA syntax`** 做成了唯一主色 CTA，**完全没有模型 Send to ComfyUI 按钮**（只有 Lightbox 里的发图片按钮），也**完全没有 Delete 模型按钮**（`…` 菜单里只有 Copy path / Copy file name / Copy SHA256 三项）。Tags 行也漏了画板 03 的 **`+ Add tag`**。定稿 F01 全部恢复并保留清晰的 `Edit metadata` 文字按钮（因卡片铅笔已移除，详情页入口要醒目）。~~同时右键菜单补充 `Edit metadata…` 入口~~ **【已作废，见文末 2026-12-25 后验决策：卡片右键明确不加 `Edit metadata…`，编辑统一走详情 Overview 字段级内联编辑器】。**
+  - *【2026-12-25 后续更正】`Send to ComfyUI`、收藏、许可证、Delete、Tags `+ Add tag` 已落地；`Edit metadata` 文字按钮已改为标题/各字段旁 Pencil 就地编辑（见上行后验决策），头部不再放 `Copy syntax` 与 `More` 按钮。*
 - **Showcase Preview 重复卡片**：画板核心规则「Preview 是一种角色，同一来源只出现一次」。实现 `showcaseItems` 把 Preview 和全部示例直接拼接，若 Preview 引用 Example 01，胶片带前两张是同一张图（实测截图已复现：首格 ★ 与第二格 `01` 完全重复，计数也变成 `11`）。定稿按 `previewSourceExample` 去重胶片带、Stage 计数仍基于真实示例数（或 Preview 角色单独映射并明确计数口径，实现时按 `10 examples` 计数不膨胀）。
 - **Stage 与胶片带形状**：默认 `stageFit` 实现为 `fit`（留模糊灰边）而画板默认 `cover`（可保留 Fit/Fill 切换但默认 cover）；Stage 左上徽章实现为圆角胶囊 `★ PREVIEW`，画板是 `r7` 矩形 + 眼睛图标 + `Preview`；胶片带实现是 `76×54` 横图（还加了左下序号角标），画板是 **`64×64` 方图** r10、激活 2px 蓝边 + 光晕、角标圆形蓝底星、`+` 虚线方块内只有加号无 `ADD` 文字。定稿 F01 对齐。
-- **Overview 文件元数据网格出现空格**：实现 2 列网格放了 **7 个格子**（多塞了一个 `Model ID`），右下角第 8 格为空缺色块（实测截图可见灰色空格）；且 Version ID 在网格和底部 footer 重复出现。定稿 F01 网格严格 **6 格**（File name+真实扩展名 / Size / Location / Base model / SHA256+复制 / Quantization），底部只留 `MODEL ID` + `In library · Base`。
+- **Overview 文件元数据网格出现空格**：实现 2 列网格放了 **7 个格子**（多塞了一个 `Model ID`），右下角第 8 格为空缺色块（实测截图可见灰色空格）；且 Version ID 在网格和底部 footer 重复出现。~~定稿 F01 网格严格 **6 格**~~ **【已被已验收 Overview 取代】**：现行为一张 context 面板内的 **3 行 hairline 字段**（File name 去扩展名 + Size / Location / Base model）+ 底部扁平 SHA256/AutoV3/Model ID/Version ID 脚条，不再用 6 格灰盒或 Quantization 格（定量与出处见 `design-qa.md`）。
 - **Overview 缺 Notes、Usage tips 不可交互**：画板 03 有独立 `Notes` 卡（实现只在抽屉里有，Overview 完全没有）和带 `+` 的 Usage tips 区；实现 Overview 的 Usage tips 只是死文本（空态只显示 `No usage tips saved`）。定稿 F01 在 Overview 补回 Notes（支持就地编辑保存 `notes`）和 Usage tips 预设添加入口。
 - **Examples Tab 网格**：画板 12 是 **3 列正方形（1:1）**卡片；实现 [ModelDetailSheet.vue:3497+] 是 2 列 `aspect-[3/4]` 大竖卡；来源徽章 `CIVITAI/CUSTOM` 位置、`Import examples` 放在 Tab 栏右侧等也与画板不符（实现放在内容区右上）。
 - **示例与导入入口问题**：
@@ -104,7 +107,7 @@
   - Dark `--lm-danger: #c98e93` 浅粉背景下用 `bg-danger text-white`（`DuplicatesWorkspace.vue:523,626`）对比度只有约 2.6:1。
 - **中文上套 mono + 大写 + 字距**：全项目 71 处 `font-mono uppercase tracking-*`（43 处直接包 `t()`），其中 **14 处现在已经把中文**（`触发词`、`文件名`、`位置`、`基础模型`、`搜索选项` 等）用 JetBrains Mono 加 `0.1em+` 字距渲染；System 明确禁止中文加字距、规定 Mono 只用于机器事实。定稿 F00 给出全局 `:lang()` CSS 兜底 + 区块标题/字段标签改 Inter 的规则。
 - **Edit Metadata Drawer（画板 22 本身也需重构）**：实现还额外偏离了画板 22（画板画的是紧凑 chip 流 + 同行输入框，实现改成了每个触发词一整行 3 个箭头按钮；画板 CivitAI 行显示真实 URL，实现却写成静态 `View on CivitAI` 副标题配 Relink 按钮；画板量化与评分并排且标签是干净的 PG/PG13/R/X/XXX，实现堆叠并加 `1 PG / 4 R` 位掩码数字）。更严重的数据丢失 Bug 已在上一轮审计核实：usage_tips 丢 `strength_min/max` 与自定义键、改 Creator 复用旧头像、rename 关闭抽屉丢草稿且文件名写死 `.safetensors`、Save 不 flush 未提交标签/触发词、关闭无确认且脏计数矛盾、保存错误横幅藏在滚动区顶部、44/48 个 key 未翻译、`webui.detail` 里混入 55 个重复点号垃圾键。定稿 `F04` 以专业宽模态重构替代画板 22（保留一次 diff 保存优势，补齐功能与事务契约）。
-- **Download Wizard**：步骤流与画板不一致且多出一个纯重复的 `Summary` 步（定稿改为 `URLs → Review & Version → [Files] → Destination`，在 Destination 直接下载）；步骤指示器是纯文字 `1. URL` 而非画板的圆圈步骤条；Destination 缺已选摘要条、与 Move 共用 `FolderTree` 的承诺未实现（画的是 144px 高平铺列表）；**确认列表 `jobTargetPreview()` 只返回目录路径不含文件名**（所有行显示同一个目录路径）；成功计数用蓝色 `text-accent` 而非绿 `text-success`。
+- **Download Wizard**：步骤流与画板不一致且多出一个纯重复的 `Summary` 步（定稿改为 `URLs → Review & Version → [Files] → Destination`，在 Destination 直接下载）；步骤指示器是纯文字 `1. URL` 而非画板的圆圈步骤条；Destination 缺已选摘要条、与 Move 共用 `FolderTree` 的承诺未实现（画的是 144px 高平铺列表）；确认列表 `jobTargetPreview()` 所有行显示同一个目录路径（按各 job 实际目录解析即可）——**【2026-12-25 用户拍板】预览“只返回目录、不含文件名与扩展名”正是目标行为，不补文件名；且 Use default download path 下 `Model root` 必须始终可选（现行 `:disabled="useDefaultPath"` 限制需放开）**；成功计数用蓝色 `text-accent` 而非绿 `text-success`。
 - **Task Dock / Task Center**：`TaskDock.vue` 硬编码英文 `'Resume'/'Pause'`；画板 24 有“Bulk 出现时 Dock 上移”的旧注已过时；Task Center 历史仅存内存（画板标 `PERSISTED CLIENT-SIDE`），错误文字用灰色非语义色。侧栏状态弹层缺 `Excluded` / `Find duplicates` 快捷入口（两个功能在 SPA 早已原生实现却藏在 More 菜单深处）。
 - **Excluded 视图**：顶栏搜索框仍在写普通库 `q` 参数，在 Excluded 界面打字毫无效果（画板 27 顶部就是 `Search excluded models…`）；点击左侧文件夹不退出 Excluded 模式；H1 还显示 `LoRA Library`；右键菜单把正常卡的全部操作都留在 Excluded 卡上（还留下从未被赋值的死 `excludedMenu` 代码）。定稿保留了实现里“恢复后留在当前视图支持连续恢复 + Undo toast”的优点并写进 F07 契约（替代画板“恢复一次就退回主库”的旧文案）。
 - **Duplicates**：候选卡固定 210px 宽横向溢出（画板为 flex 等分）；`Original` 标签写死给数组第 0 项 `idx === 0`（换了保留项也不变）；标记按钮永远写 `Keep`（应为 `Keeping this file` / `Keep instead`）；确认弹窗清单只打印一串纯 mono 路径（画板是缩略图 + 文件名 + 路径 + 大小）；待删标记珊瑚色（画板）与红色（实现）不一致，定稿 F07 采用 Coral 区分“可恢复暂存”与永久危险红，Undo toast 文案清理 `file(s)` 括号并保持 bottom-center 不与 Dock 冲突。
@@ -113,11 +116,11 @@
 
 ## 2. 定稿相对原画板的关键优化决策汇总（实现时照此执行）
 
-1. **统一 Shell 几何**：所有 Model Detail Tab 共享同一个 `1264×828` 居中 Focus Sheet（圆角 20，`--lm-sheet` 背景）和 **580px** 固定左 Showcase；切换 Tab 不改变 Sheet 或左栏宽度。`<768px` 手机才切全屏单栏布局，平板 768–1023px 保留更宽适配。
+1. **统一 Shell 几何**：所有 Model Detail Tab 共享同一个居中 Focus Sheet（圆角 20，`--lm-sheet` 背景）和固定左 Showcase 宽度（切换 Tab 不改变 Sheet 或左栏宽度）。**【尺寸更新】**已验收桌面尺寸为 `min(1264px, …) × min(884px, 100dvh-48px)`，左栏 `clamp(440px, 44vw, 580px)`（上限 580px），取代早期 `1264×828` / 固定 580px 写法。`<768px` 手机才切全屏单栏布局，平板 768–1023px 保留更宽适配。
 2. **字体与 Mono 分工**：界面标题/区块标题/字段标签/正文全部用 Inter；JetBrains Mono 只用于大小、哈希、ID、计数、键帽和机器常量。任何 `t()` 中文/日文/韩文环境全局关闭 `letter-spacing` 与 `text-transform: uppercase`。新增专用 token：`--lm-fs-detail:22px`（详情 H1）、`--lm-fs-dialog:17px`（弹窗 H2，取代过小的 15px `h2` 或做语义区分）、`--lm-fs-section:13.5px`（区块标题）、`--lm-fs-label:12px`。卡片标题保留已批准的可读大小（默认 13.5px，`weight` 定稿用 600）与短底部渐变。
 3. **一个视图一个主 CTA**：详情页主 CTA 是 `Send to ComfyUI`（`text-accent-ink`），`Copy syntax` 收为 icon 按钮；Duplicate cleanup 主确认按钮也采用钴蓝 accent（因为 staged delete 可 20s Undo），而永久性的「放弃修改 Discard」「Delete Model」用固定深红 `#A94752` 白字。普通确认弹窗按钮高 34px（弹窗内紧凑行内按钮可用 30–32px）。
-4. **元数据编辑（替代画板 22）**：~~采用 1040×880 宽模态，入口从卡片右键菜单 `Edit metadata…` 与详情页按钮进入~~ **【已被后验决策取代：实际落地为详情 Overview 字段级内联编辑器，`EditMetadataModal` 已移除；卡片右键与卡片铅笔均不提供 `Edit metadata…`】。**保留单次批量 `save-metadata` 优势；文件名改动并入 Save 事务且不在中途关窗；Relink/外链走内联面板或同窗步骤切换，不叠第二层弹窗也不让基线漂移吞草稿。
-5. **批量模式（用户拍板：批量命令条暂不调整）**：保持当前已提交的顶部 `● N selected` + `Bulk Operations ▾` 单菜单按钮 + `Select all N loaded` + `Clear Selection` 形态，不加吸附/一键按钮；保留菜单含 Favorite；仅修 `Copy all syntax` 在 standalone 下藏在禁用 Send 子菜单不可达的 Bug 及共享菜单视觉规范（行高 32px、12px 字号、禁用原因 tooltip 可用）；Toast 和 Task Dock 固定 `bottom:20px`（已生效）。
+4. **元数据编辑（替代画板 22）**：~~采用 1040×880 宽模态，入口从卡片右键菜单 `Edit metadata…` 与详情页按钮进入~~ **【已被后验决策取代：实际落地为详情 Overview 字段级内联编辑器，`EditMetadataModal` 已移除；卡片右键与卡片铅笔均不提供 `Edit metadata…`】。**~~保留单次批量 `save-metadata` 优势；文件名改动并入 Save 事务~~ **【实际落地为逐字段内联保存 `/save-metadata`（保存前 flush 当前编辑器草稿），文件名改动走独立 `/rename` 接口】**；Relink/外链不叠第二层弹窗也不让基线漂移吞草稿。
+5. **批量模式（用户拍板：批量命令条暂不调整）**：保持当前已提交的顶部 `● N selected` + `Bulk Operations ▾` 单菜单按钮 + `Select all N loaded` + `Clear Selection` 形态，不加吸附/一键按钮；保留菜单含 Favorite；仅修 `Copy all syntax` 在 standalone 下藏在禁用 Send 子菜单不可达的 Bug 及共享菜单视觉规范（~~行高 32px、12px 字号~~ **按后验锁定为 34px / 13px**、禁用原因 tooltip 可用）；Toast 和 Task Dock 固定 `bottom:20px`（已生效）。
 
 ### 用户 4 项拍板记录（2026-12-23）
 1. 批量命令条暂不调整（见上条）。
