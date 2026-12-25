@@ -247,8 +247,10 @@
   - About 删除 `Open full settings`（`settings-open-full`），将 Help / Doctor / Updates 改为 3 个原生弹窗：`HelpDialog`（代码核实的真实快捷键 + 官方公网文档链接）、`DoctorPanelDialog`（真实 5 项诊断、环境信息与复制、只读 ZIP 支持包导出、重建缓存/修重名文件二次确认）、`AppUpdateDialog`（真实只读版本与更新检查、release/nightly 选择、切换通道与执行更新均需二次确认，成功后用户手动 Reload）。
   - 清理 `classicModalHref` 与 `bridgeNewTabHint`。**Settings 弹窗内 `<a>` 标签总数实测 = 0（全分区）**，子弹窗打开期间 Settings 全局键盘监听不抢占 Esc/快捷键。
 - [x] **批次 4 已拍板 A1 部分（已落地）**：新增 `webui/src/app/moduleNavVisibility.ts` 的 `SHOW_CLASSIC_MODULE_NAV = false`，在 `AppHeader.vue` 的单一 `navItems` computed 同时过滤桌面与移动导航，暂隐 7 个非 LoRA 经典模块入口（沙盒实测顶栏 `text: "LoRAs", links: ["/loras?ui=next"]`）。非 LoRA 专属开关不进新 UI Settings 保持不变。模块直接 URL 仍可访问以便有意对照；后续模块 Vue 化或需临时恢复对照链接时改 `SHOW_CLASSIC_MODULE_NAV` 即可。
-- [ ] **仍留给用户回来拍板/验收的事项**：
-  - **Q2**：General 的 `Web UI version`（Studio Console / Classic）切换器与 Settings 里 Interface version 相关项、`webui_next.py` 的 `ui=legacy` 处理与 cookie 同步——按要求**全部保留未动**，待用户拍板去留。
-  - 7 个非 LoRA 模块（Recipes、Checkpoints、Embeddings、Other、Workflows、Wildcards、Statistics）的独立 Vue 页面 Epic（本轮不在范围）。
+- [x] **Q2 已拍板 A（2026-12-25）**：两套 UI 并行过渡一段时间。General 的 `Web UI version`（Studio Console / Classic）切换器（`webui_ui_mode`）、`lm_ui_next` cookie 同步与 `webui_next.py` 的 `ui=legacy` / `ui=exit` 参数机制**全部保留不删**。用户主动选 Classic 并保存可切回经典；Settings 内被动跳旧 UI 的链接已清零。
+- [x] **自更新开发仓库保护（2026-12-25，已落地）**：`UpdateRoutes._self_update_block_reason` 在 `perform-update` 和 `switch-channel` 最前端拦截以下情况并返回 **HTTP 403 `{success:false, error}`**（不触碰任何 git/文件 I/O）：① `LORA_MANAGER_DISABLE_SELF_UPDATE=1`（或 true/yes/on）环境变量；② 有效 Git 仓库处于非 `main`/`master` 分支（如开发分支 `feature/*`）；③ 存在未提交的已跟踪源码改动（`repo.is_dirty(untracked_files=False)`）。正常用户安装（干净的 main/master、detached release tag、ZIP 安装）不受影响。`AppUpdateDialog` 显示安装方式行（`Git · 分支 · hash` 或 `ZIP package`），收到该保护错误后禁用 Update / Switch 按钮防止重复点击。新增 pytest 与 Vue 测试覆盖。
+- [ ] **后续待办（非本轮阻塞项）**：
+  - 7 个非 LoRA 模块（Recipes、Checkpoints、Embeddings、Other、Workflows、Wildcards、Statistics）的独立 Vue 页面 Epic（本轮按 A1 暂隐入口）。
+  - 待 7 个模块 Vue 化、准备正式退役旧 UI 时，再移除 `Web UI version` 切换器、`lm_ui_next` 预览分流中间件与 `bridge.ts` / AppHeader 内残留经典链接分支。
   - i18n 非英同步与翻译收口（按用户指令延后到 UI 稳定后统一执行官方脚本与翻译）。
-  - **安全未实测的线上破坏性接口**（仅在 mock 单测与沙盒 Cancel 网络审计中验证，绝不在真实/共享仓库上执行）：`perform-update`、`switch-channel`（后端按 `__file__` 定位插件目录直接 git checkout/clean，即使在 worktree 沙盒运行也会改动本仓库代码！）、`doctor/repair-cache`、`doctor/resolve-filename-conflicts`、`sidecars/migrate` 真实移动文件。
+  - **仍只在 mock/沙盒 Cancel 验证、未在真实磁盘实测的维护操作**：`doctor/repair-cache`、`doctor/resolve-filename-conflicts`、`sidecars/migrate` 真实移动文件（`perform-update` / `switch-channel` 在正常安装形态上的真实执行同样未在本仓库实跑，但开发分支保护已在沙盒实测生效）。
