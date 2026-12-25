@@ -1,7 +1,14 @@
 # WebUI rewrite — implementation status
 
 The design source of truth is the Open Artifacts canvas **LoRA Manager WebUI
-重设计 · 工作台方案** (`artifacts/lora-manager-webui-重设计-工作台方案/`).
+重设计 · 工作台方案** (artifact `art_0mxy23euha0e51f0c5c61ffea`, local folder
+`artifacts/lora-manager-webui-重设计-工作台方案/` under the main checkout,
+viewable while the local Open Artifacts daemon runs at
+<http://127.0.0.1:4800/a/art_0mxy23euha0e51f0c5c61ffea>). Key canvas pages:
+`principles` (design iron rules / copy reduction), `final` (定稿 v1),
+`interface-compact` (current theme-preset swatch scheme A — kept as implemented;
+alternative B/C boards were removed), and `library-header` (compact Library
+header proposals; `LibraryHeaderHA` H-A is the implemented location bar).
 For UI copy reduction, information hierarchy, visual rhythm and i18n discipline,
 the highest-priority reference is [design-principles.md](./design-principles.md)
 and the canvas page **设计铁律与减法重设计** (`P1` / `F10` / `F11`, overriding
