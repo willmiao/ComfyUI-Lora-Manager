@@ -515,8 +515,54 @@ describe('Updater changelog array rendering regression', () => {
     q('settings-open-update').click()
     await flushPromises()
     expect(exists('app-update-dialog')).toBe(true)
-    expect(q('app-update-changelog').textContent).toContain('- Feature one')
-    expect(q('app-update-changelog').textContent).toContain('- Bugfix two')
+    expect(q('app-update-changelog').textContent).toContain('Feature one')
+    expect(q('app-update-changelog').textContent).toContain('Bugfix two')
+    expect(q('app-update-changelog').querySelectorAll('li').length).toBe(2)
     expect(q('app-update-install-type').textContent).toContain('main')
+  })
+
+  it('renders multi-release markdown changelog with bold strong tags, Latest badge and XSS sanitization', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.3',
+      latest_version: 'v1.3.4',
+      update_available: true,
+      has_git: false,
+      changelog: ['**New** first'],
+      releases: [
+        {
+          version: 'v1.3.4',
+          is_latest: true,
+          published_at: '2026-12-20T10:00:00Z',
+          changelog: ['**Trigger-word meanings** -- Toggle meanings', 'Use `<lora:x>` syntax <script>window.__pwned=1</script>'],
+        },
+        {
+          version: 'v1.3.3',
+          is_latest: false,
+          published_at: '2026-12-10T10:00:00Z',
+          changelog: ['Stage schedules'],
+        },
+      ],
+    } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+
+    const box = q('app-update-changelog')
+    expect(box.querySelectorAll('section').length).toBe(2)
+    expect(exists('app-update-release-0')).toBe(true)
+    expect(exists('app-update-release-1')).toBe(true)
+    expect(box.textContent).toContain('Latest')
+    expect(box.textContent).toContain('v1.3.4')
+    // **bold** rendered as real <strong> tags, no literal ** asterisks remain for that item
+    const firstStrong = box.querySelector('li strong')
+    expect(firstStrong).not.toBeNull()
+    expect(firstStrong!.textContent).toBe('Trigger-word meanings')
+    // <script> stripped, angle brackets in <lora:x> kept as literal text not element
+    expect(box.querySelector('script')).toBeNull()
+    expect(box.textContent).toContain('<lora:x>')
+    expect((window as unknown as Record<string, unknown>).__pwned).toBeUndefined()
   })
 })

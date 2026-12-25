@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RefreshCw, TriangleAlert, X } from '@lucide/vue'
 import { t } from '@/i18n'
 import { checkAppUpdates, performAppUpdate, switchAppChannel, type AppUpdateCheckResult } from '@/api/updater'
+import { formatChangelogItemMarkdown } from '@/lib/changelogMarkdown'
 import { useUiStore } from '@/stores/ui'
 
 const props = defineProps<{ open: boolean }>()
@@ -35,21 +36,47 @@ const installTypeText = computed(() => {
   return t('webui.settings.zipInstallLabel', {})
 })
 
-const changelogText = computed(() => {
-  const raw = result.value?.changelog
-  if (!raw) return ''
-  if (Array.isArray(raw)) {
-    return raw.map((item) => `- ${String(item)}`).join('\n\n')
+interface ReleaseNoteGroup {
+  version: string
+  isLatest: boolean
+  dateText: string
+  items: string[]
+}
+
+interface RawReleaseEntry {
+  version?: string
+  changelog?: unknown
+  published_at?: string
+  is_latest?: boolean
+}
+
+const releaseNoteGroups = computed<ReleaseNoteGroup[]>(() => {
+  const r = result.value
+  if (!r || r.success === false) return []
+  const toItems = (list: unknown): string[] => {
+    const arr = Array.isArray(list) ? list : list ? [list] : []
+    return arr.map((it) => formatChangelogItemMarkdown(it)).filter((html) => html.length > 0)
   }
-  const s = String(raw)
-  const trimmed = s.trim()
-  if (trimmed.startsWith('[')) {
-    try {
-      const arr = JSON.parse(trimmed)
-      if (Array.isArray(arr)) return arr.map((item) => `- ${String(item)}`).join('\n\n')
-    } catch { /* plain text fallback */ }
+  const rawReleases = (r as AppUpdateCheckResult & { releases?: RawReleaseEntry[] }).releases
+  if (Array.isArray(rawReleases) && rawReleases.length) {
+    return rawReleases.slice(0, 5).map((rel) => {
+      const dateRaw = String(rel.published_at || '')
+      return {
+        version: String(rel.version || ''),
+        isLatest: Boolean(rel.is_latest),
+        dateText: /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw.slice(0, 10) : '',
+        items: toItems(rel.changelog),
+      }
+    })
   }
-  return s
+  const items = toItems(r.changelog)
+  if (!items.length) return []
+  return [{
+    version: String(r.latest_version || ''),
+    isLatest: false,
+    dateText: '',
+    items,
+  }]
 })
 
 function close(): void {
@@ -243,9 +270,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             </div>
           </div>
 
-          <!-- Changelog -->
-          <div v-if="changelogText" class="rounded-[12px] border border-line bg-surface px-4 py-3">
-            <pre class="max-h-[180px] overflow-y-auto whitespace-pre-wrap font-sans text-[12px] leading-relaxed text-ink-soft" data-testid="app-update-changelog">{{ changelogText }}</pre>
+          <!-- Release notes: sanitized inline markdown grouped by release version -->
+          <div v-if="result && (releaseNoteGroups.length || !checking)" class="rounded-[12px] border border-line bg-surface px-4 py-3" data-testid="app-update-changelog">
+            <div v-if="!releaseNoteGroups.length" class="text-[12px] text-muted">{{ t('update.noChangelogAvailable', {}) }}</div>
+            <div v-else class="max-h-[260px] space-y-3 overflow-y-auto pr-1">
+              <section v-for="(group, gi) in releaseNoteGroups" :key="group.version + '-' + gi" class="space-y-1.5" :data-testid="`app-update-release-${gi}`">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span v-if="group.isLatest" class="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">{{ t('update.latestBadge', {}) }}</span>
+                  <span class="font-mono text-[12.5px] font-semibold text-ink-strong">{{ t('common.status.version', {}) }} {{ group.version }}</span>
+                  <span v-if="group.dateText" class="text-[11.5px] text-subtle">{{ group.dateText }}</span>
+                </div>
+                <ul class="list-disc space-y-1.5 pl-4 text-[12.5px] leading-relaxed text-ink-soft [&_strong]:font-semibold [&_strong]:text-ink [&_em]:italic [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11.5px] [&_code]:text-ink [&_a]:text-accent [&_a]:underline">
+                  <li v-for="(html, ii) in group.items" :key="ii" v-html="html" />
+                </ul>
+              </section>
+            </div>
           </div>
 
           <!-- Channel switch warning when selected channel differs from installed channel -->
