@@ -885,14 +885,14 @@ onBeforeUnmount(stopCycle)
         <button
           v-if="showQuantChip"
           type="button"
-          class="shrink-0 rounded border border-accent-border bg-accent-soft px-1 py-px font-mono lm-t-micro font-semibold leading-none text-accent transition-colors hover:border-accent"
+          class="shrink-0 rounded border border-accent-border bg-accent-soft px-1.5 py-0.5 font-mono lm-t-micro font-semibold leading-none text-accent transition-colors hover:border-accent"
           :title="`${model.quantization} — ${quantLabel}`"
           :aria-label="quantLabel"
           data-testid="card-quant-badge"
           @click="onQuantClick"
         >{{ model.quantization }}</button>
         <div
-          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-sans lm-t-card-meta leading-none tracking-[0.02em] text-muted"
+          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-sans lm-t-card-meta leading-none tracking-normal text-muted"
           :title="metaRowTitle"
           data-testid="card-meta"
         >
@@ -924,14 +924,15 @@ onBeforeUnmount(stopCycle)
               >{{ metaParts.version }}</span>
             </template>
           </template>
-          <template v-if="metaParts.size">
-            <span v-if="hasMiddleSlot" class="shrink-0 opacity-50" aria-hidden="true">·</span>
-            <span class="shrink-0 font-mono tabular-nums" :class="{ 'ml-auto': !metaParts.version && !showVersionsLink }" data-testid="card-meta-size">{{ metaParts.size }}</span>
-          </template>
-          <template v-if="showUsageCount">
-            <span class="shrink-0 opacity-50" aria-hidden="true">·</span>
-            <span class="shrink-0 tabular-nums text-ink-soft" :title="usageTitle" data-testid="card-usage-count">{{ model.usage_count }}×</span>
-          </template>
+          <span v-if="metaParts.size || showUsageCount" class="ml-auto inline-flex shrink-0 items-center gap-1.5">
+            <template v-if="metaParts.size">
+              <span class="shrink-0 font-mono tabular-nums" data-testid="card-meta-size">{{ metaParts.size }}</span>
+            </template>
+            <template v-if="showUsageCount">
+              <span v-if="metaParts.size" class="shrink-0 opacity-50" aria-hidden="true">·</span>
+              <span class="shrink-0 tabular-nums text-ink-soft" :title="usageTitle" data-testid="card-usage-count">{{ model.usage_count }}×</span>
+            </template>
+          </span>
         </div>
       </div>
           </div>
@@ -1059,11 +1060,12 @@ onBeforeUnmount(stopCycle)
 }
 
 .lm-hl-badge {
-  font-size: 9.5px;
+  font-size: 11px;
+  line-height: 1;
 }
 @media (min-width: 1600px) {
   .lm-hl-badge {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 .lm-hl-high {

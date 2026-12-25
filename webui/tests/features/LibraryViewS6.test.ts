@@ -102,6 +102,11 @@ async function openMoreAndClick(testId: string): Promise<void> {
   await settle(20)
 }
 
+async function clickFetchToolbar(): Promise<void> {
+  document.querySelector<HTMLElement>('[data-testid="toolbar-fetch-metadata"]')!.click()
+  await settle(20)
+}
+
 beforeEach(() => {
   setI18nMessagesForTests('en', {})
   localStorage.clear()
@@ -295,13 +300,34 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(api.relinkModelCivitai).toHaveBeenCalledWith('/m/alpha.safetensors', { modelId: 777, modelVersionId: 888, source: undefined })
   })
 
+  it('keeps Fetch in the toolbar once, Bulk as an icon toggle, and filter chips borderless', async () => {
+    await mountLib()
+    expect(document.querySelector('[data-testid="toolbar-fetch-metadata"]')).toBeTruthy()
+    const moreBtn = document.querySelector<HTMLElement>('[aria-label="More actions"]')!
+    moreBtn.click()
+    await settle(15)
+    expect(document.querySelector('[data-testid="more-fetch-all-metadata"]')).toBeNull()
+    expect(document.querySelector('[data-testid="more-bulk-toggle"]')).toBeTruthy()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await settle(15)
+
+    const bulkBtn = document.querySelector<HTMLElement>('[data-testid="toolbar-bulk-toggle"]')!
+    expect(bulkBtn.textContent?.trim()).toBe('')
+    bulkBtn.click()
+    await settle(20)
+    expect(document.querySelector('[data-testid="bulk-toolbar-strip"]')).toBeTruthy()
+    document.querySelector<HTMLElement>('[data-testid="toolbar-bulk-toggle"]')!.click()
+    await settle(20)
+    expect(document.querySelector('[data-testid="bulk-toolbar-strip"]')).toBeNull()
+  })
+
   it('Fetch all metadata full success emits one short completion toast with no View report action or auto-opened modal', async () => {
     setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     await mountLib()
     const toastStore = useToastStore()
     const reportStore = useFetchReportStore()
     toastStore.clearAll()
-    await openMoreAndClick('more-fetch-all-metadata')
+    await clickFetchToolbar()
     await settle(40)
 
     expect(api.fetchAllCivitaiMetadata).toHaveBeenCalledTimes(1)
@@ -326,7 +352,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     await mountLib()
     const reportStore = useFetchReportStore()
     useToastStore().clearAll()
-    await openMoreAndClick('more-fetch-all-metadata')
+    await clickFetchToolbar()
     await settle(40)
 
     expect(reportStore.modalOpen).toBe(true)
@@ -339,7 +365,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     api.fetchAllCivitaiMetadata.mockRejectedValue(new Error('Request timeout after 30000ms'))
     await mountLib()
-    await openMoreAndClick('more-fetch-all-metadata')
+    await clickFetchToolbar()
     await settle(30)
 
     const msgs = useToastStore().items.map((t) => t.message)

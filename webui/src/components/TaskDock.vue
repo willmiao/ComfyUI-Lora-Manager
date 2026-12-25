@@ -182,7 +182,7 @@ const aggregateProgressPercent = computed<number | null>(() => {
               <div class="mt-1 h-1 overflow-hidden rounded-full bg-surface-3">
                 <div
                   v-if="hasProgress(task)"
-                  class="h-full rounded-full bg-accent transition-all"
+                  class="h-full rounded-full bg-accent transition-[width] duration-200"
                   :style="{ width: progressWidth(task) }"
                   data-testid="task-progress-bar"
                 />

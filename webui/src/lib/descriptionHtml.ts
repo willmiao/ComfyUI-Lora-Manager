@@ -9,8 +9,10 @@ const STRIP_TAGS =
 
 export function sanitizeDescriptionHtml(value: unknown): string {
   if (value === null || value === undefined) return ''
-  const source = String(value)
+  const source = String(value).trim()
   if (!source.trim()) return ''
+  // CivitAI serializes missing version/model descriptions as the literal string "null".
+  if (source.toLowerCase() === 'null' || source.toLowerCase() === 'undefined') return ''
   if (typeof DOMParser === 'undefined') return ''
   const documentNode = new DOMParser().parseFromString(source, 'text/html')
   documentNode.querySelectorAll(STRIP_TAGS).forEach((element) => element.remove())

@@ -740,7 +740,7 @@ function openSettings(): void {
             </p>
             <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">
               <div
-                class="h-full bg-accent transition-all"
+                class="h-full bg-accent transition-[width] duration-200"
                 :style="{ width: `${applyProgress ?? 20}%` }"
               />
             </div>

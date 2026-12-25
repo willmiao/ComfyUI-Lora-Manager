@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Download, Ellipsis, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { Check, Download, Ellipsis, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck, Trash2 } from '@lucide/vue'
 import {
   collectBatchIds,
   deleteModelByPath,
@@ -54,6 +54,60 @@ const toast = useToastStore()
 const uiStore = useUiStore()
 const taskStore = useTaskStore()
 const queryClient = useQueryClient()
+
+// Shared row-level action button spec: equal geometry, semantic color only.
+const ROW_BTN =
+  'lm-version-action-btn inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-xs font-medium transition-colors'
+
+// Equal-width floor shared across rows, derived from the widest natural button
+// content in the current locale (no fixed px width, never clips long labels).
+const versionsListEl = ref<HTMLElement | null>(null)
+const actionMinW = ref(0)
+let measureQueued = false
+const actionListStyle = computed(() =>
+  actionMinW.value > 0 ? `--lm-version-action-min-w: ${actionMinW.value}px` : '',
+)
+
+function measureActionWidths(): void {
+  const root = versionsListEl.value
+  if (!root) {
+    if (actionMinW.value !== 0) actionMinW.value = 0
+    return
+  }
+  const buttons = Array.from(root.querySelectorAll<HTMLElement>('.lm-version-action-btn'))
+  let maxW = 0
+  for (const btn of buttons) {
+    // Measure children rather than button width so min-width never feeds back into growth.
+    const kids = Array.from(btn.children) as HTMLElement[]
+    let contentW = 0
+    for (const kid of kids) contentW += kid.getBoundingClientRect().width
+    const cs = getComputedStyle(btn)
+    const gapRaw = cs.columnGap && cs.columnGap !== 'normal' ? cs.columnGap : cs.gap
+    const gap = parseFloat(gapRaw || '') || 6
+    const gaps = Math.max(0, kids.length - 1) * gap
+    const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+    const border = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
+    const naturalW = contentW + gaps + pad + border
+    if (naturalW > maxW) maxW = naturalW
+  }
+  const next = maxW >= 24 ? Math.ceil(maxW) : 0
+  if (next !== actionMinW.value) actionMinW.value = next
+}
+
+function scheduleMeasureActionWidths(): void {
+  if (measureQueued) return
+  measureQueued = true
+  void nextTick(() => {
+    measureQueued = false
+    measureActionWidths()
+  })
+}
+
+onMounted(scheduleMeasureActionWidths)
+onUpdated(scheduleMeasureActionWidths)
+if (typeof document !== 'undefined' && document.fonts?.ready) {
+  void document.fonts.ready.then(() => scheduleMeasureActionWidths())
+}
 
 function defaultFilterMode(): 'same-base' | 'all' {
   const strategy = uiStore.settings?.version_grouping
@@ -642,8 +696,8 @@ watch(() => batchSummaryState.summary, (s) => {
               aria-hidden="true"
             >
               <span
-                class="absolute top-[2.5px] size-[11px] rounded-full transition-all"
-                :class="record?.shouldIgnore ? 'right-[3px] bg-accent-ink' : 'left-[3px] bg-muted'"
+                class="absolute left-[3px] top-[2.5px] size-[11px] rounded-full transition-transform duration-150"
+                :class="record?.shouldIgnore ? 'translate-x-[11px] bg-accent-ink' : 'translate-x-0 bg-muted'"
               />
             </span>
             <span>{{ t('webui.detail.versions.ignoreUpdates', {}) }}</span>
@@ -775,7 +829,13 @@ watch(() => batchSummaryState.summary, (s) => {
           </button>
         </div>
 
-        <ul v-else class="space-y-2" data-testid="rich-versions-list">
+        <ul
+          v-else
+          ref="versionsListEl"
+          class="space-y-2"
+          :style="actionListStyle"
+          data-testid="rich-versions-list"
+        >
           <template v-for="(v, idx) in filtered" :key="v.versionId">
             <li
               v-if="idx === localDividerIndex"
@@ -875,7 +935,7 @@ watch(() => batchSummaryState.summary, (s) => {
                 </span>
               </div>
 
-              <p class="mt-1 font-mono text-[11px] text-muted">
+              <p class="mt-1 font-sans text-[11.5px] tabular-nums text-muted">
                 <span>{{ v.baseModel }}</span>
                 <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
                 <span v-if="formatSize(v.sizeBytes)"> · {{ formatSize(v.sizeBytes) }}</span>
@@ -952,17 +1012,17 @@ watch(() => batchSummaryState.summary, (s) => {
                 </div>
 
                 <!-- Normal row action buttons inside right column -->
-                <div v-else class="mt-2 flex flex-wrap items-center gap-1.5">
+                <div v-else class="mt-2 flex flex-wrap items-center justify-end gap-1.5">
                   <!-- On-site-only: disabled Download with reason -->
                   <template v-if="isOnSiteOnly(v)">
                     <button
                       type="button"
                       disabled
-                      class="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-surface-2 px-2.5 text-xs font-medium text-muted disabled:cursor-not-allowed disabled:opacity-65"
+                      :class="[ROW_BTN, 'border-line bg-surface-2 text-muted disabled:cursor-not-allowed disabled:opacity-60']"
                       :title="t('modals.model.versions.actions.downloadNotAllowedTooltip', {})"
                       data-testid="version-download-disabled"
                     >
-                      <Download :size="13" aria-hidden="true" />
+                      <Download :size="13" :stroke-width="1.7" aria-hidden="true" />
                       <span>{{ t('modals.model.versions.actions.download', {}) }}</span>
                     </button>
                   </template>
@@ -972,53 +1032,54 @@ watch(() => batchSummaryState.summary, (s) => {
                     <button
                       v-if="v.filePath"
                       type="button"
-                      class="inline-flex h-7 items-center rounded-md border border-danger/35 bg-danger/10 px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger/15"
+                      :class="[ROW_BTN, 'border-line-strong bg-surface-2 text-muted hover:border-danger/40 hover:bg-danger/10 hover:text-danger']"
                       :data-version-id="v.versionId"
                       data-testid="version-delete-local"
                       :title="t('modals.model.versions.actions.deleteTooltip', {})"
                       @click="openDelete(v)"
                     >
-                      {{ t('modals.model.versions.actions.delete', {}) }}
+                      <Trash2 :size="13" :stroke-width="1.7" aria-hidden="true" />
+                      <span>{{ t('modals.model.versions.actions.delete', {}) }}</span>
                     </button>
                     <button
                       v-if="versionDownloadMode(v) !== 'hidden' && v.fileCount && v.fileCount > 1"
                       type="button"
-                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                      :class="[ROW_BTN, 'border-line-strong bg-surface-2 text-ink-soft hover:bg-hover hover:text-ink']"
                       :data-mode="'files'"
                       :data-version-id="v.versionId"
                       data-testid="version-download-files"
                       :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {})"
                       @click="emit('open-version-wizard', v, 'files')"
-                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}) }}</button>
+                    ><span>{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}) }}</span></button>
                   </template>
 
                   <!-- Remote downloadable: primary Download (primary weight file) + N files wizard -->
                   <template v-else>
                     <button
                       type="button"
-                      class="inline-flex h-7 items-center gap-1 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-strong"
+                      :class="[ROW_BTN, 'border-line-strong bg-surface-2 text-ink hover:bg-hover']"
                       :data-version-id="v.versionId"
                       data-testid="version-download"
                       :title="t('modals.model.versions.actions.downloadTooltip', {})"
                       @click="onDirectDownload(v)"
                     >
-                      <Download :size="13" aria-hidden="true" />
+                      <Download :size="13" :stroke-width="1.7" aria-hidden="true" />
                       <span>{{ t('modals.model.versions.actions.download', {}) }}</span>
                     </button>
                     <button
                       v-if="v.fileCount && v.fileCount > 1"
                       type="button"
-                      class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                      :class="[ROW_BTN, 'border-line-strong bg-surface-2 text-ink-soft hover:bg-hover hover:text-ink']"
                       :data-mode="'files'"
                       :data-version-id="v.versionId"
                       data-testid="version-download-files"
                       :title="t('modals.model.versions.actions.downloadChooseFilesTooltip', {})"
                       @click="emit('open-version-wizard', v, 'files')"
-                    >{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}) }}</button>
+                    ><span>{{ v.fileCount }} {{ t('modals.download.fileSelection.files', {}) }}</span></button>
                   </template>
 
                   <!-- Overflow menu holds Ignore / Unignore so ignored rows never show a duplicate Ignore button. -->
-                  <div class="relative ml-auto" data-version-more-menu>
+                  <div class="relative" data-version-more-menu>
                     <button
                       type="button"
                       class="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
@@ -1084,5 +1145,8 @@ watch(() => batchSummaryState.summary, (s) => {
 <style scoped>
 .rich-version-row--ignored {
   opacity: 0.55;
+}
+.lm-version-action-btn {
+  min-width: var(--lm-version-action-min-w, 0px);
 }
 </style>

@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  CloudDownload,
   Copy,
   Download,
   Upload,
@@ -22,6 +23,7 @@ import {
   WifiOff,
   X,
   Search,
+  SquareCheck,
   EyeOff,
   Files,
   FileText,
@@ -2928,10 +2930,9 @@ function clearFilters(): void {
 <template>
   <div
     ref="libraryShellEl"
-    class="library-shell relative flex min-h-0 flex-1 flex-row"
+    class="library-shell relative flex min-h-0 flex-1 flex-row bg-ground"
     :data-density="ui.density"
     :data-card-info="ui.settings.card_info_display || 'always'"
-    style="background: radial-gradient(900px 360px at 72% -8%, var(--lm-glow), transparent 68%), var(--lm-ground)"
   >
     <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown" @contextmenu="onGridContextMenu">
       <div class="library-content mx-auto w-full px-5 pb-28 pt-0 sm:px-7">
@@ -2944,7 +2945,7 @@ function clearFilters(): void {
         >
           <h1 v-if="!excludedMode" class="sr-only">{{ t('webui.library.title', {}, 'LoRA Library') }}</h1>
 
-          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
             <button
               v-if="sidebar.isNarrow || sidebar.hidden"
               type="button"
@@ -3064,7 +3065,7 @@ function clearFilters(): void {
             <span
               v-if="hasNarrowingFilter"
               role="img"
-              class="-ml-1.5 inline-flex size-4 flex-none items-center justify-center"
+              class="-ml-2 inline-flex size-3 flex-none items-center justify-center"
               :aria-label="t('header.filter.title', {}, 'Filters')"
               :title="t('header.filter.title', {}, 'Filters')"
               data-testid="location-filter-active-dot"
@@ -3072,7 +3073,7 @@ function clearFilters(): void {
             </template>
           </div>
 
-          <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
             <div v-show="!excludedMode" class="flex min-w-0 flex-wrap items-center gap-1.5">
             <div v-if="!selection.bulkMode" class="flex flex-wrap items-center gap-1.5">
               <DropdownMenuRoot v-if="subtypeQuickOptions.length > 1">
@@ -3082,7 +3083,8 @@ function clearFilters(): void {
                     type="button"
                     @keydown="onModelTypeMenuTriggerKeydown"
                     @pointerdown="onModelTypeMenuTriggerPointerdown"
-                    class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
+                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
+                    :class="filters.modelTypes.length ? 'bg-accent-soft text-ink-strong' : 'text-ink-soft hover:bg-hover hover:text-ink'"
                     data-testid="toolbar-model-type"
                   >
                     <span>{{ modelTypeQuickLabel }}</span>
@@ -3120,7 +3122,7 @@ function clearFilters(): void {
                     type="button"
                     @keydown="onSortMenuTriggerKeydown"
                     @pointerdown="onSortMenuTriggerPointerdown"
-                    class="flex h-[30px] items-center gap-1.5 rounded-[7px] px-2 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                     :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
                     :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}, 'Sorting is fixed to version order while viewing local versions') : undefined"
                     :disabled="Boolean(filters.vlmModelId)"
@@ -3166,11 +3168,11 @@ function clearFilters(): void {
 
               <button
                 type="button"
-                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
+                class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm transition-colors"
                 :class="
                   filters.favoritesOnly
-                    ? 'border-accent-border bg-accent-soft text-ink-strong'
-                    : 'border-transparent text-muted hover:border-line-strong hover:bg-surface hover:text-ink'
+                    ? 'bg-accent-soft text-ink-strong'
+                    : 'text-muted hover:bg-hover hover:text-ink'
                 "
                 :aria-pressed="filters.favoritesOnly"
                 :title="t('loras.controls.favorites.title', {}, 'Show Favorites Only')"
@@ -3186,57 +3188,64 @@ function clearFilters(): void {
                 <span>{{ t('loras.controls.favorites.action', {}, 'Favorites') }}</span>
               </button>
 
-              <button
-                type="button"
-                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border px-2 lm-t-sm transition-colors"
-                :class="
-                  filters.updatesOnly
-                    ? 'border-accent-border bg-accent-soft text-ink-strong'
-                    : 'border-transparent text-muted hover:border-line-strong hover:bg-surface hover:text-ink'
-                "
-                :aria-pressed="filters.updatesOnly"
-                :title="t('loras.controls.updates.title', {}, 'Show models with updates available')"
-                @click="setUpdatesOnly(!filters.updatesOnly)"
-              >
-                <span class="size-[5px] rounded-full bg-amber" aria-hidden="true" />
-                <span>{{ t('loras.controls.updates.action', {}, 'Updates') }}</span>
-                <span
-                  v-if="updatesCount > 0"
-                  class="rounded bg-surface-2 px-1 font-mono lm-t-micro tabular-nums text-ink-soft"
-                >{{ formatCompactCountLocalized(updatesCount) }}</span>
-              </button>
-              <DropdownMenuRoot>
-                <DropdownMenuTrigger as-child>
-                  <button
-                    type="button"
-                    class="ml-0.5 grid size-[28px] place-items-center rounded-[7px] text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
-                    :aria-label="t('webui.updates.moreActions', {}, 'More update actions')"
-                    data-testid="updates-menu-trigger"
-                  >
-                    <ChevronDown :size="13" :stroke-width="2" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
-                    <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                      data-testid="updates-menu-only"
-                      @select="setUpdatesOnly(!filters.updatesOnly)"
+              <div class="flex items-center">
+                <button
+                  type="button"
+                  class="flex h-8 items-center gap-1.5 rounded-l-lg px-2.5 lm-t-sm transition-colors"
+                  :class="
+                    filters.updatesOnly
+                      ? 'bg-accent-soft text-ink-strong'
+                      : 'text-muted hover:bg-hover hover:text-ink'
+                  "
+                  :aria-pressed="filters.updatesOnly"
+                  :title="t('loras.controls.updates.title', {}, 'Show models with updates available')"
+                  @click="setUpdatesOnly(!filters.updatesOnly)"
+                >
+                  <span class="size-[5px] rounded-full bg-amber" aria-hidden="true" />
+                  <span>{{ t('loras.controls.updates.action', {}, 'Updates') }}</span>
+                  <span
+                    v-if="updatesCount > 0"
+                    class="font-mono lm-t-xs tabular-nums text-subtle"
+                  >{{ formatCompactCountLocalized(updatesCount) }}</span>
+                </button>
+                <DropdownMenuRoot>
+                  <DropdownMenuTrigger as-child>
+                    <button
+                      type="button"
+                      class="grid h-8 w-5 place-items-center rounded-r-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      :class="
+                        filters.updatesOnly
+                          ? 'bg-accent-soft text-ink-strong hover:bg-accent-soft'
+                          : 'text-subtle hover:bg-hover hover:text-ink'
+                      "
+                      :aria-label="t('webui.updates.moreActions', {}, 'More update actions')"
+                      data-testid="updates-menu-trigger"
                     >
-                      <span>{{ t('webui.updates.onlyShow', {}, 'Only show updates') }}</span>
-                      <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                      data-testid="updates-menu-check-all"
-                      @select="runCheckUpdatesAll()"
-                    >
-                      <span>{{ t('webui.updates.checkAllShort', {}, 'Check for updates…') }}</span>
-                      <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenuPortal>
-              </DropdownMenuRoot>
+                      <ChevronDown :size="11" :stroke-width="2" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuContent align="end" :side-offset="6" class="z-[70] min-w-[208px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                      <DropdownMenuItem
+                        class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                        data-testid="updates-menu-only"
+                        @select="setUpdatesOnly(!filters.updatesOnly)"
+                      >
+                        <span>{{ t('webui.updates.onlyShow', {}, 'Only show updates') }}</span>
+                        <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                        data-testid="updates-menu-check-all"
+                        @select="runCheckUpdatesAll()"
+                      >
+                        <span>{{ t('webui.updates.checkAllShort', {}, 'Check for updates…') }}</span>
+                        <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuRoot>
+              </div>
             </div>
 
             <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
@@ -3247,7 +3256,7 @@ function clearFilters(): void {
               </span>
               <button
                 type="button"
-                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 :aria-label="t('webui.bulk.actionsMenu', {})"
                 aria-haspopup="menu"
                 :aria-expanded="bulkMenu ? 'true' : 'false'"
@@ -3259,7 +3268,7 @@ function clearFilters(): void {
               </button>
               <button
                 type="button"
-                class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                 :disabled="displayModels.length === 0 || allLoadedSelected"
                 :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
                 data-testid="bulk-select-all"
@@ -3271,7 +3280,7 @@ function clearFilters(): void {
               <button
                 v-if="selection.count > 0"
                 type="button"
-                class="flex h-[28px] items-center rounded-[7px] px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-8 items-center rounded-lg px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
                 data-testid="bulk-clear-selection-top"
                 @click="selection.clear()"
               >
@@ -3305,7 +3314,7 @@ function clearFilters(): void {
               <div class="flex items-center">
                 <button
                   type="button"
-                  class="flex h-[32px] items-center gap-1.5 rounded-l-[9px] border border-r-0 border-line-strong bg-transparent px-2.5 max-[1400px]:px-2 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                  class="flex h-8 items-center gap-1.5 rounded-l-lg border border-r-0 border-line-strong bg-transparent px-2.5 max-[1400px]:px-2 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
                   :disabled="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value"
                   :title="`${t('loras.controls.refresh.title', {}, 'Refresh model list')} (R)`"
                   @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
@@ -3324,7 +3333,7 @@ function clearFilters(): void {
                       type="button"
                       @keydown="onRefreshMenuTriggerKeydown"
                       @pointerdown="onRefreshMenuTriggerPointerdown"
-                      class="grid h-[32px] w-[27px] place-items-center rounded-r-[9px] border border-line-strong bg-transparent text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
+                      class="grid h-8 w-7 place-items-center rounded-r-lg border border-line-strong bg-transparent text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
                       :disabled="refreshMutation.isPending.value"
                       :aria-label="t('webui.library.refreshOptions', {}, 'Refresh options')"
                       :title="t('webui.library.refreshOptions', {}, 'Refresh options')"
@@ -3384,34 +3393,41 @@ function clearFilters(): void {
               <button
                 v-if="!excludedMode && !duplicatesMode"
                 type="button"
-                class="flex h-[32px] items-center gap-1.5 rounded-[9px] border px-2.5 lm-t-sm font-medium transition-colors"
-                :class="
-                  selection.bulkMode
-                    ? 'border-accent-border bg-accent-soft text-ink-strong'
-                    : 'border-line-strong bg-transparent text-ink-soft hover:bg-hover hover:text-ink'
-                "
-                :aria-pressed="selection.bulkMode"
-                :title="`${t('loras.controls.bulk.title', {}, 'Bulk Operations')} (B)`"
-                @click="selection.toggleBulk()"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                :disabled="fetchAllBusy"
+                :title="t('loras.controls.fetch.title', {})"
+                data-testid="toolbar-fetch-metadata"
+                @click="onFetchAllMetadata"
               >
-                <Check :size="14" :stroke-width="1.8" aria-hidden="true" />
-                <span>{{ t('loras.controls.bulk.action', {}, 'Bulk') }}</span>
-                <kbd
-                  class="action-kbd rounded border px-1 py-px font-mono lm-t-kbd"
-                  :class="selection.bulkMode ? 'border-accent-border bg-accent-softer text-accent' : 'border-[var(--lm-line-bright)] bg-surface-2 text-subtle'"
-                >B</kbd>
+                <LoaderCircle v-if="fetchAllBusy" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
+                <CloudDownload v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
+                <span class="max-[480px]:hidden">{{ t('loras.controls.fetch.action', {}) }}</span>
               </button>
 
               <button
                 v-if="!excludedMode && !duplicatesMode"
                 type="button"
-                class="flex h-[32px] items-center gap-1.5 rounded-[9px] bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
+                class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
                 :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
                 data-testid="toolbar-download"
                 @click="openDownloadWizard"
               >
                 <Download :size="14" :stroke-width="2" aria-hidden="true" />
                 <span>{{ t('loras.controls.download.action', {}, 'Download') }}</span>
+              </button>
+
+              <button
+                v-if="!excludedMode && !duplicatesMode"
+                type="button"
+                class="grid size-8 place-items-center rounded-lg border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                :class="selection.bulkMode ? 'border-accent-border bg-accent-soft text-accent' : 'border-line-strong bg-transparent text-muted hover:bg-hover hover:text-ink'"
+                :aria-pressed="selection.bulkMode"
+                :aria-label="t('loras.controls.bulk.title', {})"
+                :title="`${t('loras.controls.bulk.title', {})} (B)`"
+                data-testid="toolbar-bulk-toggle"
+                @click="selection.toggleBulk()"
+              >
+                <SquareCheck :size="15" :stroke-width="1.8" aria-hidden="true" />
               </button>
 
               <DropdownMenuRoot>
@@ -3421,7 +3437,7 @@ function clearFilters(): void {
                     type="button"
                     @keydown="onMoreMenuTriggerKeydown"
                     @pointerdown="onMoreMenuTriggerPointerdown"
-                    class="grid size-[32px] place-items-center rounded-[9px] border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                    class="grid size-8 place-items-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                     :aria-label="t('webui.library.moreActions', {}, 'More actions')"
                     :title="t('webui.library.moreActions', {}, 'More actions')"
                   >
@@ -3442,6 +3458,16 @@ function clearFilters(): void {
                     >
                       <Copy :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
                       <span class="flex-1">{{ t('webui.library.copyViewLink', {}, 'Copy view link') }}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      v-if="!excludedMode && !duplicatesMode"
+                      :class="moreItemClass"
+                      data-testid="more-bulk-toggle"
+                      @select="selection.toggleBulk()"
+                    >
+                      <SquareCheck :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('loras.controls.bulk.title', {}) }}</span>
+                      <kbd class="font-mono lm-t-kbd text-faint">B</kbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -3490,14 +3516,6 @@ function clearFilters(): void {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
-                      data-testid="more-fetch-all-metadata"
-                      @select="onFetchAllMetadata"
-                    >
-                      <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata') }}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      :class="moreItemClass"
                       data-testid="more-fetch-licenses"
                       @select="onFetchMissingLicenses"
                     >
@@ -3509,7 +3527,7 @@ function clearFilters(): void {
                       data-testid="more-check-updates-all"
                       @select="runCheckUpdatesAll()"
                     >
-                      <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
                       <span class="flex-1">{{ t('webui.updates.checkAll', {}, 'Check updates for all') }}</span>
                     </DropdownMenuItem>
 
@@ -3819,7 +3837,7 @@ function clearFilters(): void {
 
     <div
       v-if="ui.filterPanelOpen && inspectorAsDrawer"
-      class="fixed inset-x-0 bottom-0 top-[58px] z-[85] bg-[var(--lm-overlay)]"
+      class="fixed inset-x-0 bottom-0 top-[58px] z-[85] bg-[rgba(6,8,12,0.16)]"
       data-testid="filter-inspector-backdrop"
       @click="ui.filterPanelOpen = false"
     />

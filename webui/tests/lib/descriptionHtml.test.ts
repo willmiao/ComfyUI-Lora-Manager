@@ -44,6 +44,13 @@ describe('sanitizeDescriptionHtml', () => {
     expect(sanitizeDescriptionHtml(undefined)).toBe('')
     expect(sanitizeDescriptionHtml(123)).toContain('123')
   })
+
+  it('treats serialized null and undefined strings from CivitAI as empty', () => {
+    expect(sanitizeDescriptionHtml('null')).toBe('')
+    expect(sanitizeDescriptionHtml('  NULL ')).toBe('')
+    expect(sanitizeDescriptionHtml('undefined')).toBe('')
+    expect(sanitizeDescriptionHtml('<p>null</p>'.replace('null', 'useful notes'))).toContain('useful notes')
+  })
 })
 
 describe('formatIsoDate', () => {

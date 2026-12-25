@@ -278,7 +278,7 @@ watch(
         >
           <Folder :size="13" class="shrink-0" aria-hidden="true" />
           <span class="truncate">{{ entry.node.name }}</span>
-          <span v-if="showCounts && entry.node.count > 0" class="ml-auto shrink-0 font-mono text-[10px] text-muted">{{ entry.node.count }}</span>
+          <span v-if="showCounts && entry.node.count > 0" class="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-muted">{{ entry.node.count }}</span>
         </button>
       </div>
 

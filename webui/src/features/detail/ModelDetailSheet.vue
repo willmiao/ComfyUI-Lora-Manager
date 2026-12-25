@@ -722,6 +722,14 @@ const deleteBusy = ref(false)
 const deleteError = ref<string | null>(null)
 
 const examples = computed(() => detail.value?.examples ?? [])
+const failedExampleImages = reactive(new Set<string>())
+watch(
+  () => props.filePath,
+  () => failedExampleImages.clear(),
+)
+function onExampleImageError(key: string): void {
+  failedExampleImages.add(key)
+}
 const customExampleCount = computed(() => examples.value.filter((example) => example.source === 'custom').length)
 const filteredExamples = computed(() => {
   if (exampleFilter.value === 'all') return examples.value
@@ -4834,7 +4842,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-usage-tips-card"
                 >
                   <template v-if="activeInlineField !== 'usage'">
-                    <div class="lm-ov-usage-row flex min-h-[42px] flex-wrap items-center gap-x-4 gap-y-1">
+                    <div class="lm-ov-usage-row flex min-h-[42px] flex-wrap items-center gap-x-2.5 gap-y-1">
                       <h2 class="shrink-0 font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}) }}</h2>
                       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                         <template v-if="usageTipChips.length">
@@ -5094,7 +5102,7 @@ onBeforeUnmount(() => {
                 <!-- About this version: remote version notes (any linked entity type), omitted when empty. -->
                 <section v-if="detail.descriptionHtml" class="lm-ov-text-block" data-testid="detail-description-card">
                   <div class="flex min-h-7 items-center justify-between gap-2">
-                    <h2 class="font-sans text-xs font-semibold text-muted">{{ t('modals.model.metadata.aboutThisVersion', {}) }}</h2>
+                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.aboutThisVersion', {}) }}</h2>
                     <button v-if="aboutOverflow || aboutExpanded" type="button" class="lm-text-link-btn" :aria-expanded="aboutExpanded ? 'true' : 'false'" data-testid="detail-about-toggle" @click="aboutExpanded = !aboutExpanded">{{ aboutExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                   </div>
                   <div class="lm-fade-host" :class="{ 'is-clamped': !aboutExpanded }"><div ref="aboutBodyEl" class="lm-detail-description lm-ov-about-body" :class="{ 'is-collapsed': !aboutExpanded }" data-testid="detail-description" v-html="detail.descriptionHtml" /></div>
@@ -5102,14 +5110,14 @@ onBeforeUnmount(() => {
 
                 <!-- Local model-level description kept accessible without touching non-Overview tabs. -->
                 <details v-if="showModelDescription && (detail.modelDescriptionHtml || activeInlineField === 'modelDescription')" :open="activeInlineField === 'modelDescription' || undefined" class="lm-ov-desc-details" data-testid="detail-model-description-card">
-                  <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-muted hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
+                  <summary class="flex cursor-pointer list-none items-center justify-between text-[13px] font-medium text-ink-soft hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
                     <span>{{ t('modals.model.tabs.description', {}) }}</span>
                     <span class="inline-flex items-center gap-1">
-                      <ChevronDown :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <ChevronDown :size="13" :stroke-width="1.8" class="lm-desc-chevron text-subtle" aria-hidden="true" />
                     </span>
                   </summary>
                   <div v-if="activeInlineField !== 'modelDescription'" class="mt-2 flex items-start justify-between gap-2">
-                    <div class="lm-detail-description min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
+                    <div class="lm-detail-description min-w-0 flex-1 py-0.5" data-testid="detail-model-description" v-html="detail.modelDescriptionHtml" />
                     <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn shrink-0" :aria-label="t('modals.model.description.editTitle', {})" :title="t('modals.model.description.editTitle', {})" data-testid="detail-model-description-edit" @click="startInlineEdit('modelDescription', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
@@ -5123,7 +5131,7 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                 </details>
-                <div v-else-if="showModelDescription" class="flex items-center justify-between py-1 text-xs text-muted" data-testid="detail-model-description-empty">
+                <div v-else-if="showModelDescription" class="flex items-center justify-between py-2 text-[13px] text-muted" data-testid="detail-model-description-empty">
                   <span>{{ t('modals.model.tabs.description') }}</span>
                   <button type="button" class="font-medium text-accent hover:underline" data-testid="detail-model-description-add" @click="startInlineEdit('modelDescription', $event.currentTarget)">{{ t('common.actions.add') }}</button>
                 </div>
@@ -5385,6 +5393,7 @@ onBeforeUnmount(() => {
                         />
                         <img
                           v-else
+                          v-show="!failedExampleImages.has(example.key)"
                           class="lm-detail-media"
                           :class="{ 'is-blurred': isExampleBlurred(example) }"
                           :src="example.thumbUrl || example.url"
@@ -5395,19 +5404,27 @@ onBeforeUnmount(() => {
                           decoding="async"
                           draggable="false"
                           data-testid="detail-example-image"
+                          @error="onExampleImageError(example.key)"
                         />
+                        <span
+                          v-if="failedExampleImages.has(example.key)"
+                          class="pointer-events-none absolute inset-0 grid place-items-center text-subtle"
+                          aria-hidden="true"
+                        >
+                          <ImageOff :size="22" :stroke-width="1.5" />
+                        </span>
                       </button>
 
                       <span
                         v-if="example.key === effectivePreviewSourceKey"
-                        class="pointer-events-none absolute left-2 top-2 z-20 inline-flex h-[18px] items-center gap-1 rounded bg-accent px-1.5 font-mono lm-t-micro font-semibold uppercase tracking-[0.06em] text-accent-ink"
+                        class="pointer-events-none absolute left-2 top-2 z-20 inline-flex h-5 items-center gap-1 rounded bg-accent px-1.5 font-mono lm-t-micro font-semibold uppercase tracking-[0.04em] text-accent-ink"
                         data-testid="detail-example-preview-badge"
                       >
-                        <Star :size="8" :stroke-width="2" fill="currentColor" aria-hidden="true" />
+                        <Star :size="10" :stroke-width="2" fill="currentColor" aria-hidden="true" />
                         {{ t('webui.detail.previewBadge', {}) }}
                       </span>
                       <span
-                        class="pointer-events-none absolute bottom-2 left-2 z-20 inline-flex h-[18px] items-center rounded px-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.06em]"
+                        class="pointer-events-none absolute bottom-2 left-2 z-20 inline-flex h-5 items-center rounded px-1.5 font-mono lm-t-micro font-medium uppercase tracking-[0.04em]"
                         :class="[
                           example.source === 'custom'
                             ? 'border border-accent-border bg-[rgba(7,10,14,0.62)] uppercase text-[var(--lm-on-art)] backdrop-blur-sm'
@@ -5965,10 +5982,12 @@ video.lm-detail-media {
   padding: 4px 14px;
 }
 .lm-ov-usage--empty {
-  margin-top: 4px;
+  margin-top: 10px;
   border-color: transparent;
+  border-bottom-color: var(--lm-line);
+  border-radius: 0;
   background: transparent;
-  padding: 2px 0;
+  padding: 0 0 4px;
 }
 .lm-ov-usage--empty .lm-ov-usage-row {
   min-height: 28px;
@@ -6054,6 +6073,13 @@ video.lm-detail-media {
 .lm-ov-desc-details summary {
   font-size: 13px;
   color: var(--lm-ink-soft);
+}
+.lm-ov-desc-details .lm-desc-chevron {
+  transform: rotate(-90deg);
+  transition: transform 150ms ease-out;
+}
+.lm-ov-desc-details[open] .lm-desc-chevron {
+  transform: rotate(0deg);
 }
 .lm-ov-text-block {
   min-width: 0;

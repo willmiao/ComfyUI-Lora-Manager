@@ -3,6 +3,7 @@ import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactiv
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   ExternalLink,
   Eye,
@@ -775,13 +776,10 @@ function optsOf(baseKey: string, pairs: [string, string][]): SelectOpt[] {
 }
 
 function gridCellClass(idx: number, total: number): string {
-  const parts: string[] = ['border-line']
-  const desktopLastTwo = total % 2 === 0 && idx >= total - 2
-  if (!desktopLastTwo && idx !== total - 1) parts.push('border-b border-line')
-  if (idx === total - 2 && total % 2 === 1) parts.push('border-b border-line')
-  if (idx % 2 === 0 && idx !== total - 1) parts.push('sm:border-r')
-  if (idx === total - 2) parts.push('max-[639px]:border-b max-[639px]:border-line')
-  return parts.join(' ')
+  const lastRowStart = total % 2 === 0 ? total - 2 : total - 1
+  if (idx < lastRowStart) return 'border-b border-line'
+  if (idx < total - 1) return 'border-line max-[639px]:border-b max-[639px]:border-line'
+  return 'border-line'
 }
 
 const layoutCells = computed<CellDef[]>(() => [
@@ -1786,7 +1784,7 @@ onBeforeUnmount(() => {
               </template>
             </nav>
 
-            <div class="mt-auto mx-3.5 mb-3.5 hidden flex-col gap-2 rounded-[12px] border border-line bg-surface p-3 min-[960px]:flex">
+            <div class="mt-auto mx-4 mb-3 hidden flex-col gap-2 border-t border-line pt-3 pb-1 min-[960px]:flex">
               <button
                 type="button"
                 class="flex w-full items-center gap-2 text-left text-[12.5px] font-medium text-ink-soft hover:text-ink"
@@ -1798,8 +1796,7 @@ onBeforeUnmount(() => {
                 <span class="flex-1">settings.json</span>
                 <FolderOpen :size="13" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
               </button>
-              <div v-if="settingsFilePath" class="truncate font-mono text-[10.5px] text-subtle" :title="settingsFilePath">{{ settingsFilePath }}</div>
-              <div class="flex items-center justify-between gap-2 border-t border-line pt-2">
+              <div class="flex items-center justify-between gap-2">
                 <span class="shrink-0 text-[11.5px] text-subtle">LoRA Manager</span>
                 <span v-if="shortAppVersion" class="shrink-0 font-mono text-[11px] text-muted" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
               </div>
@@ -2066,7 +2063,7 @@ onBeforeUnmount(() => {
                     :class="[draft.proxy_enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('proxy_enabled')]"
                     @click="toggleSwitch('proxy_enabled')"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.proxy_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.proxy_enabled ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <template v-if="draft.proxy_enabled">
@@ -2154,7 +2151,7 @@ onBeforeUnmount(() => {
                     :class="[draft.backup_auto_enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('backup_auto_enabled')]"
                     @click="toggleSwitch('backup_auto_enabled')"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.backup_auto_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.backup_auto_enabled ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
@@ -2208,7 +2205,7 @@ onBeforeUnmount(() => {
               </div>
 
               <div class="grid grid-cols-1 overflow-hidden rounded-[14px] border border-line bg-surface sm:grid-cols-2" data-testid="settings-display-content-card">
-                <div class="flex min-h-[50px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 sm:border-r">
+                <div class="flex min-h-[50px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5">
                   <label for="settings-field-display_density" class="text-[13px] font-medium text-ink">{{ t('settings.layoutSettings.displayDensity', {}) }}</label>
                   <div class="relative w-[126px] shrink-0">
                     <select
@@ -2229,9 +2226,9 @@ onBeforeUnmount(() => {
                 <div
                   v-for="cell in [
                     { key: 'show_quantization_on_card', label: t('settings.layoutSettings.showQuantizationOnCard', {}), cls: 'border-b border-line' },
-                    { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}), cls: 'border-b border-line sm:border-r' },
+                    { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}), cls: 'border-b border-line' },
                     { key: 'show_only_sfw', label: t('settings.contentFiltering.showOnlySfw', {}), cls: 'border-b border-line' },
-                    { key: 'autoplay_video_previews', label: t('settings.videoSettings.autoplayVideoPreviews', {}), cls: 'max-[639px]:border-b max-[639px]:border-line sm:border-r' },
+                    { key: 'autoplay_video_previews', label: t('settings.videoSettings.autoplayVideoPreviews', {}), cls: 'max-[639px]:border-b max-[639px]:border-line' },
                     { key: 'card_preview_cycle', label: t('settings.cardPreview.cycleOnHover', {}), cls: '' },
                   ]"
                   :key="cell.key"
@@ -2249,7 +2246,7 @@ onBeforeUnmount(() => {
                     :class="[draft[cell.key as SwitchKey] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(cell.key)]"
                     @click="toggleSwitch(cell.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[cell.key as SwitchKey] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[cell.key as SwitchKey] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
               </div>
@@ -2285,7 +2282,7 @@ onBeforeUnmount(() => {
                     :class="switchBtnClass(draft[cell.key])"
                     @click="toggleSwitch(cell.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[cell.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[cell.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 </div>
@@ -2317,7 +2314,7 @@ onBeforeUnmount(() => {
                     :class="switchBtnClass(draft[row.key])"
                     @click="toggleSwitch(row.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[row.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[row.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <div class="flex flex-wrap items-start gap-[18px] px-[18px] py-2.5">
@@ -2346,7 +2343,6 @@ onBeforeUnmount(() => {
                 <div class="flex items-center justify-between border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">
                   <span>{{ t('settings.nav.modelPaths', {}) }}</span>
                   <span class="flex items-center gap-2.5">
-                    <span v-if="loraRoots.length" class="font-mono text-[11.5px] font-normal text-subtle">{{ loraRoots.length }}</span>
                     <button type="button" class="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink hover:bg-hover" data-testid="settings-open-root-manager" @click="rootsManagerOpen = true">{{ t('webui.settings.manageModelFolders', {}) }}</button>
                   </span>
                 </div>
@@ -2374,9 +2370,15 @@ onBeforeUnmount(() => {
                     <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
-                <ul v-if="loraRoots.length" class="max-h-[140px] overflow-y-auto" data-testid="settings-library-roots-list">
-                  <li v-for="root in loraRoots" :key="root" class="truncate border-b border-line px-[18px] py-2 font-mono text-[12px] text-ink-soft last:border-b-0" :title="root">{{ root }}</li>
-                </ul>
+                <div v-if="loraRoots.length" class="bg-surface-2/40">
+                  <div class="flex items-center justify-between px-[18px] pt-2.5 pb-1 text-[11.5px] font-medium text-subtle">
+                    <span>{{ t('webui.settings.loraFolders') }}</span>
+                    <span class="font-mono tabular-nums">{{ loraRoots.length }}</span>
+                  </div>
+                  <ul class="max-h-[140px] overflow-y-auto" data-testid="settings-library-roots-list">
+                    <li v-for="root in loraRoots" :key="root" class="truncate px-[18px] py-1.5 font-mono text-[11.5px] text-muted last:pb-2.5" :title="root">{{ root }}</li>
+                  </ul>
+                </div>
               </div>
 
 <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
@@ -2430,7 +2432,7 @@ onBeforeUnmount(() => {
                     :class="[draft[sw.key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(sw.key)]"
                     @click="toggleSwitch(sw.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[sw.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[sw.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
 
@@ -2511,7 +2513,7 @@ onBeforeUnmount(() => {
                     :class="[switchBtnClass(draft[row.key]), fieldRingClass(row.key)]"
                     @click="toggleSwitch(row.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[row.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[row.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <div v-if="draft.price_tracking_enabled" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
@@ -2548,7 +2550,7 @@ onBeforeUnmount(() => {
                     :class="[switchBtnClass(draft[row.key]), fieldRingClass(row.key)]"
                     @click="toggleSwitch(row.key as SwitchKey)"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft[row.key] ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[row.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <div class="flex flex-wrap items-start gap-[18px] border-b border-line px-[18px] py-2.5">
@@ -2627,7 +2629,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
                 <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
-                  <label :for="`settings-field-filename_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium max-[1199px]:w-[170px]" :class="filenameActiveType === tab.key ? 'text-accent' : 'text-ink'">{{ tab.label }}</label>
+                  <label :for="`settings-field-filename_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ tab.label }}</label>
                   <div class="min-w-[240px] flex-1">
                     <input
                       :id="`settings-field-filename_tpl_${tab.key}`"
@@ -2645,12 +2647,12 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="px-[18px] py-2.5">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="font-medium text-ink">{{ filenameActiveType === 'lora' ? 'LoRA' : filenameActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
+                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="ml-0.5 font-medium text-accent">{{ filenameActiveType === 'lora' ? 'LoRA' : filenameActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
                     <button
                       v-for="(ph, idx) in FILENAME_PLACEHOLDERS"
                       :key="ph"
                       type="button"
-                      class="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-[11.5px] text-ink-soft transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
+                      class="rounded-md border border-line bg-transparent px-2 py-1 font-mono text-[11.5px] text-ink-soft transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
                       :data-testid="`settings-filename-ph-${idx}`"
                       :title="ph"
                       @click="insertTokenIntoInput('filename', ph)"
@@ -2664,7 +2666,7 @@ onBeforeUnmount(() => {
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-path-templates">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.downloadPathTemplates.title', {}) }}</div>
                 <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-3 border-b border-line px-[18px] py-2">
-                  <label :for="`settings-field-path_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium max-[1199px]:w-[170px]" :class="pathActiveType === tab.key ? 'text-accent' : 'text-ink'">{{ tab.label }}</label>
+                  <label :for="`settings-field-path_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ tab.label }}</label>
                   <div class="relative w-[190px] shrink-0 max-w-full">
                     <select
                       :id="`settings-path-preset-${tab.key}`"
@@ -2692,7 +2694,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="px-[18px] py-2.5">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="font-medium text-ink">{{ pathActiveType === 'lora' ? 'LoRA' : pathActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
+                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="ml-0.5 font-medium text-accent">{{ pathActiveType === 'lora' ? 'LoRA' : pathActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
                     <button
                       v-for="(ph, idx) in PATH_PLACEHOLDERS"
                       :key="ph"
@@ -2712,7 +2714,7 @@ onBeforeUnmount(() => {
                 <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
                   <label for="settings-field-skip_previously_downloaded_model_versions" class="text-[13.5px] font-medium text-ink">{{ t('settings.skipPreviouslyDownloadedModelVersions.label', {}) }}</label>
                   <button type="button" role="switch" id="settings-field-skip_previously_downloaded_model_versions" data-testid="settings-field-skip_previously_downloaded_model_versions" :aria-checked="draft.skip_previously_downloaded_model_versions ? 'true' : 'false'" class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="switchBtnClass(draft.skip_previously_downloaded_model_versions)" @click="toggleSwitch('skip_previously_downloaded_model_versions')">
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.skip_previously_downloaded_model_versions ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.skip_previously_downloaded_model_versions ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <div class="flex flex-wrap items-start gap-[18px] border-b border-line px-[18px] py-2.5">
@@ -2868,7 +2870,7 @@ onBeforeUnmount(() => {
                     :class="[draft.unsorted_fallback_enabled ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('unsorted_fallback_enabled')]"
                     @click="toggleSwitch('unsorted_fallback_enabled')"
                   >
-                    <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.unsorted_fallback_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.unsorted_fallback_enabled ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
                 <div class="flex min-h-[54px] flex-wrap items-center gap-[18px] px-[18px] py-2">
@@ -2901,7 +2903,7 @@ onBeforeUnmount(() => {
                       type="button"
                       id="settings-field-open_comfyui_settings"
                       data-testid="settings-open-comfyui-settings-btn"
-                      class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90"
+                      class="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface-2 px-4 text-[13px] font-medium text-ink transition-colors hover:bg-hover"
                       @click="onOpenComfyUISettings"
                     >
                       {{ t('settings.comfyuiNodes.openButton', {}) }}
@@ -2954,37 +2956,40 @@ onBeforeUnmount(() => {
 
             <!-- About -->
             <section v-else data-testid="settings-panel-about">
-              <div class="mb-3.5 flex items-center justify-between">
+              <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.about', {}) }}</h3>
-                <span v-if="appVersion" class="font-mono text-[12px] text-subtle" data-testid="settings-app-version">{{ appVersion }}</span>
+                <span class="inline-flex items-baseline gap-2 text-[12px] text-subtle">
+                  <span>LoRA Manager</span>
+                  <span v-if="appVersion" class="font-mono text-[11.5px] text-muted" data-testid="settings-app-version">{{ appVersion }}</span>
+                </span>
               </div>
 
               <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
                 <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-help" @click="helpOpen = true">
                   <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
                     <span class="text-[13.5px] font-medium text-ink">{{ t('common.actions.help', {}) }}</span>
                   </span>
-                  <span class="text-muted" aria-hidden="true">›</span>
+                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
                 <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor" @click="doctorOpen = true">
                   <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
                     <span class="text-[13.5px] font-medium text-ink">{{ t('doctor.title', {}) }}</span>
                   </span>
-                  <span class="text-muted" aria-hidden="true">›</span>
+                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
                 <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-update" @click="updateOpen = true">
                   <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
                     <span class="text-[13.5px] font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
                   </span>
-                  <span class="text-muted" aria-hidden="true">›</span>
+                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
 <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-location" @click="onOpenSettingsLocation">
                   <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-accent" aria-hidden="true"><FileText :size="16" :stroke-width="1.8" /></span>
-                    <span class="font-mono text-[13px] font-medium text-ink">settings.json</span>
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><FileText :size="16" :stroke-width="1.8" /></span>
+                    <span class="font-sans text-[13.5px] font-medium text-ink">settings.json</span>
                   </span>
                   <span class="flex min-w-0 items-center gap-2 text-muted">
                     <span v-if="settingsFilePath" class="max-w-[260px] truncate font-mono text-[11.5px] text-subtle">{{ settingsFilePath }}</span>

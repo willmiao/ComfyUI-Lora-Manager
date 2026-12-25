@@ -375,7 +375,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           :value="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           :data-testid="ui.excludedModeActive ? 'excluded-search-input' : 'header-search-input'"
           :aria-label="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder')"
-          :placeholder="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder', {}, 'Search LoRAs, tags, trigger words…')"
+          :placeholder="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder', {}, 'Search models, tags, triggers')"
           class="h-full min-w-0 flex-1 bg-transparent lm-t-base text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
           autocomplete="off"
           spellcheck="false"
@@ -470,7 +470,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           <span
             v-if="headerFilterCount > 0"
             class="absolute -right-1.5 -top-1.5 grid min-w-[17px] place-items-center rounded-full border-2 border-surface bg-accent px-0.5 font-mono lm-t-micro font-semibold leading-none text-accent-ink"
-            style="height: 15px;"
+            style="height: 17px;"
             data-testid="header-filter-count"
           >{{ headerFilterCount }}</span>
         </button>
@@ -545,7 +545,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             <Bell :size="17" :stroke-width="1.6" aria-hidden="true" />
             <span
               v-if="taskStore.activeCount > 0"
-              class="absolute -right-1 -top-1 grid min-w-[16px] place-items-center rounded-full bg-accent px-0.5 font-mono lm-t-micro font-semibold leading-[14px] text-accent-ink"
+              class="absolute -right-1 -top-1 grid min-w-[18px] place-items-center rounded-full bg-accent px-0.5 font-mono lm-t-micro font-semibold leading-[16px] text-accent-ink"
               data-testid="header-task-count"
             >{{ taskStore.activeCount }}</span>
           </button>
@@ -560,7 +560,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 
 <style scoped>
 .header-search {
-  width: clamp(190px, 22vw, 318px);
+  width: clamp(280px, 25vw, 360px);
   height: 36px;
 }
 
@@ -619,7 +619,10 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
     gap: 8px;
   }
   .brand-name {
-    font-size: 12.5px;
+    display: none;
+  }
+  .header-right {
+    gap: 6px;
   }
   .search-kbd {
     display: none;
@@ -628,9 +631,11 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
     display: flex;
     flex: 1;
     width: auto;
-    min-width: 80px;
+    min-width: 120px;
     max-width: none;
     height: 34px;
+    padding-left: 10px;
+    gap: 6px;
   }
   .header-search input {
     font-size: 16px;

@@ -1213,7 +1213,7 @@ onBeforeUnmount(() => {
             <div
               v-for="item in reviewItems"
               :key="item.key"
-              class="rounded-xl border p-3 transition-all"
+              class="rounded-xl border p-3 transition-colors"
               :class="item.enabled ? 'border-line bg-surface' : 'border-dashed border-line-strong bg-surface-2/50 opacity-60'"
               data-testid="dl-review-item"
               :data-key="item.key"

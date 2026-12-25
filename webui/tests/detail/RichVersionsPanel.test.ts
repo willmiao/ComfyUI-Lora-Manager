@@ -211,9 +211,9 @@ describe('RichVersionsPanel F02/F03', () => {
     const rightCol = byVersionId('102').find('.min-w-0.flex-1')
     expect(rightCol.find('[data-testid="version-download"]').exists()).toBe(true)
 
-    // Title 13px + mono 11px meta
+    // Title 13px + 11.5px sans meta
     expect(byVersionId('101').find('.text-\\[13px\\]').exists()).toBe(true)
-    expect(byVersionId('101').find('p.font-mono.text-\\[11px\\]').exists()).toBe(true)
+    expect(byVersionId('101').find('p.tabular-nums.text-\\[11\\.5px\\]').exists()).toBe(true)
   })
 
   it('uses translated t() badge labels in the panel', async () => {
@@ -244,8 +244,9 @@ describe('RichVersionsPanel F02/F03', () => {
     const wrapper = await mountPanel({ currentVersionId: 999 })
     const dl = wrapper.get('[data-testid="version-download"]')
     expect(dl.text()).toBe('Download')
-    expect(dl.classes()).toContain('bg-accent')
-    expect(dl.classes()).toContain('text-accent-ink')
+    expect(dl.classes()).toContain('bg-surface-2')
+    expect(dl.classes()).toContain('text-ink')
+    expect(dl.classes()).toContain('border-line-strong')
     expect(dl.classes()).not.toContain('text-white')
 
     const filesBtn = wrapper.get('[data-testid="version-download-files"]')
@@ -292,7 +293,7 @@ describe('RichVersionsPanel F02/F03', () => {
     api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({ versions: [ea] }))
     const wrapper = await mountPanel({ currentVersionId: 999 })
     expect(wrapper.get('[data-testid="rich-badge-ea"]').text()).toBe('EA · 13d')
-    expect(wrapper.find('p.font-mono').text()).not.toContain('In library')
+    expect(wrapper.find('p.tabular-nums').text()).not.toContain('In library')
   })
 
   it('On-site-only row renders disabled Download + ⋯ Ignore/Unignore menu, no lone View text link, and icon link on every row', async () => {
@@ -331,6 +332,62 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(wrapper.get('[data-testid="rich-badge-ignored"]').classes()).not.toContain('bg-surface-2')
     await wrapper.get('[data-testid="version-more"]').trigger('click')
     expect(wrapper.get('[data-testid="version-ignore"]').text()).toBe('Unignore')
+  })
+
+  it('uses one shared row button spec and icons across Download, Delete and N files buttons', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 3, filePath: '/m/v1.safetensors' }),
+        makeVersion({ versionId: 102, isInLibrary: false, fileCount: 2, filePath: '' }),
+      ],
+    }))
+    const wrapper = await mountPanel({ currentVersionId: 999 })
+    const del = wrapper.get('[data-testid="version-delete-local"]')
+    const files = wrapper.get('[data-testid="version-download-files"]')
+    const dl = wrapper.get('[data-testid="version-download"]')
+    expect(del.text()).toBe('Delete')
+    expect(del.find('svg').exists()).toBe(true)
+    expect(dl.find('svg').exists()).toBe(true)
+    for (const cls of ['h-7', 'rounded-md', 'border', 'px-2.5', 'gap-1.5']) {
+      expect(del.classes()).toContain(cls)
+      expect(files.classes()).toContain(cls)
+      expect(dl.classes()).toContain(cls)
+    }
+    for (const el of [del, files, dl]) {
+      expect(el.classes()).toContain('bg-surface-2')
+      expect(el.classes()).not.toContain('bg-accent')
+    }
+  })
+
+  it('derives one shared min-width CSS variable from the widest natural button width', async () => {
+    api.fetchLoraUpdateVersionsRecord.mockResolvedValue(makeRecord({
+      versions: [
+        makeVersion({ versionId: 101, isInLibrary: true, fileCount: 1, filePath: '/m/v1.safetensors' }),
+        makeVersion({ versionId: 102, isInLibrary: false, fileCount: 1, filePath: '' }),
+      ],
+    }))
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const tag = this.tagName.toLowerCase()
+      const w = tag === 'svg' ? 13 : tag === 'span' ? (this.textContent === 'Delete' ? 40 : 65) : 0
+      return { width: w, height: 20, top: 0, left: 0, right: w, bottom: 20, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    try {
+      const wrapper = await mountPanel({ currentVersionId: 999 })
+      await settle()
+      const list = wrapper.get('[data-testid="rich-versions-list"]').element as HTMLElement
+      const dl = wrapper.get('[data-testid="version-download"]').element
+      const cs = getComputedStyle(dl)
+      const gap = parseFloat(cs.gap || '') || 6
+      const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+      const border = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
+      const expectedMax = Math.ceil(13 + gap + 65 + pad + border)
+      expect(list.style.getPropertyValue('--lm-version-action-min-w')).toBe(`${expectedMax}px`)
+      for (const btn of wrapper.findAll('.lm-version-action-btn')) {
+        expect(btn.classes()).toContain('whitespace-nowrap')
+      }
+    } finally {
+      rectSpy.mockRestore()
+    }
   })
 
   it('in-library single-file hides files/Download, multi-file shows N files wizard, plus Delete + ⋯ Ignore menu', async () => {
@@ -651,11 +708,11 @@ describe('RichVersionsPanel F02/F03', () => {
     expect(links[0]!.attributes('target')).toBe('_blank')
     expect(links[0]!.attributes('rel')).toBe('noopener noreferrer')
 
-    const meta = wrapper.get('[data-version-id="101"] p.font-mono').text()
+    const meta = wrapper.get('[data-version-id="101"] p.tabular-nums').text()
     expect(meta).toContain('2025')
     expect(meta).toContain('Mar')
     expect(meta).toContain('2.0 GB')
-    expect(wrapper.get('[data-version-id="205"] p.font-mono').text()).toContain('1.5 KB')
+    expect(wrapper.get('[data-version-id="205"] p.tabular-nums').text()).toContain('1.5 KB')
   })
 
   it('uses record current version baseModel for Same base filter and view-local payload', async () => {

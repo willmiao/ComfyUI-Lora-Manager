@@ -48,7 +48,7 @@ const ui = useUiStore()
 const toast = useToastStore()
 
 const CHIP_BASE = 'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 lm-t-label font-medium transition-colors'
-const CHIP_COUNT_CLASS = 'flex-none font-mono text-[11px] opacity-80 tabular-nums'
+const CHIP_COUNT_CLASS = 'flex-none font-mono text-[11px] text-subtle tabular-nums'
 const chipCountLocale = () => (i18nState.locale && i18nState.locale !== 'en' ? i18nState.locale : 'en-US')
 const formatChipCount = (value: number): string => formatCompactCount(value, chipCountLocale())
 const chipCountTitle = (label: string, value: number): string => formatCountTitle(label, value, chipCountLocale())
@@ -237,7 +237,7 @@ const savePresetTooltip = computed(() =>
 function triChipClass(state: FacetState): string {
   if (state === 'include') return `${CHIP_BASE} border-accent-border bg-accent-soft text-ink-strong`
   if (state === 'exclude') return `${CHIP_BASE} border-danger/40 bg-danger/10 text-danger`
-  return `${CHIP_BASE} border-line bg-surface-2 text-ink-soft hover:bg-hover hover:text-ink`
+  return `${CHIP_BASE} border-line bg-transparent text-ink-soft hover:bg-hover hover:text-ink`
 }
 
 function triMarker(state: FacetState): string {
@@ -675,7 +675,7 @@ onBeforeUnmount(() => {
             v-for="p in presets.slice(0, 3)"
             :key="p.name"
             class="group inline-flex h-7 items-center overflow-hidden rounded-[7px] border transition-colors"
-            :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-surface-2 hover:bg-hover'"
+            :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-transparent hover:bg-hover'"
           >
             <button
               type="button"
@@ -958,12 +958,12 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- 4. Model types & Auto tags -->
-      <section class="mt-3 space-y-2.5 border-t border-line pt-3">
-        <div class="flex items-start gap-2.5">
-          <h3 class="w-[76px] flex-none pt-1 font-sans lm-t-sm font-semibold text-ink">
+      <section class="mt-3 space-y-3 border-t border-line pt-3">
+        <div class="space-y-2">
+          <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.modelTypes', {}) }}
           </h3>
-          <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
+          <div class="flex min-w-0 flex-wrap gap-1.5">
             <button
               v-for="item in modelTypes"
               :key="item.type"
@@ -984,11 +984,11 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-        <div class="flex items-start gap-2.5">
-          <h3 class="w-[76px] flex-none pt-1 font-sans lm-t-sm font-semibold text-ink">
+        <div class="space-y-2">
+          <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.autoTags', {}) }}
           </h3>
-          <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
+          <div class="flex min-w-0 flex-wrap gap-1.5">
             <button
               v-for="opt in AUTO_TAG_OPTIONS"
               :key="opt"
@@ -1026,7 +1026,7 @@ onBeforeUnmount(() => {
             <span
               v-if="advancedActiveCount > 0"
               data-testid="filter-license-more-count"
-              class="rounded bg-accent-soft px-1 font-mono text-[10px] text-accent"
+              class="rounded bg-accent-soft px-1 font-mono text-[11px] text-accent"
             >{{ advancedActiveCount }}</span>
             <ChevronUp v-if="moreLicensesOpen" :size="13" aria-hidden="true" />
             <ChevronDown v-else :size="13" aria-hidden="true" />

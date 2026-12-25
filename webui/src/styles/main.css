@@ -144,8 +144,8 @@
    changing the design language.
 --------------------------------------------------------------------------- */
 :root {
-  --lm-fs-micro: 10px;
-  --lm-fs-meta: 10.5px;
+  --lm-fs-micro: 11px;
+  --lm-fs-meta: 11px;
   --lm-fs-xs: 11.5px;
   --lm-fs-sm: 12.5px;
   --lm-fs-section: 13.5px;
@@ -161,10 +161,10 @@
   --lm-fs-rail: 12.5px;
   --lm-fs-rail-root: 13px;
   --lm-fs-card-title: 13.5px;
-  --lm-fs-card-meta: 10.5px;
-  --lm-fs-badge: 10px;
-  --lm-fs-update: 10px;
-  --lm-fs-kbd: 9.5px;
+  --lm-fs-card-meta: 11px;
+  --lm-fs-badge: 11px;
+  --lm-fs-update: 11px;
+  --lm-fs-kbd: 11px;
   --lm-card-meta-h: 18px;
   --lm-card-meta-line: 8px;
   --lm-card-chip-h: 24px;
@@ -175,7 +175,7 @@
 
 @media (min-width: 1600px) {
   :root {
-    --lm-fs-micro: 10.5px;
+    --lm-fs-micro: 11px;
     --lm-fs-meta: 11px;
     --lm-fs-xs: 12.5px;
     --lm-fs-sm: 13px;
@@ -189,9 +189,9 @@
     --lm-fs-rail-root: 13.5px;
     --lm-fs-card-title: 14.5px;
     --lm-fs-card-meta: 11px;
-    --lm-fs-badge: 10px;
-    --lm-fs-update: 10px;
-    --lm-fs-kbd: 10px;
+    --lm-fs-badge: 11px;
+    --lm-fs-update: 11px;
+    --lm-fs-kbd: 11px;
     --lm-card-meta-h: 21px;
     --lm-card-meta-line: 9px;
     --lm-card-chip-h: 25px;
@@ -217,9 +217,9 @@
     --lm-fs-rail-root: 14px;
     --lm-fs-card-title: 15px;
     --lm-fs-card-meta: 11.5px;
-    --lm-fs-badge: 10.5px;
-    --lm-fs-update: 10.5px;
-    --lm-fs-kbd: 10.5px;
+    --lm-fs-badge: 11px;
+    --lm-fs-update: 11px;
+    --lm-fs-kbd: 11px;
     --lm-card-meta-h: 22px;
     --lm-card-meta-line: 10px;
     --lm-card-chip-h: 26px;
