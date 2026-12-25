@@ -27,9 +27,11 @@ import {
   Shield,
   Star,
   TriangleAlert,
+  SlidersHorizontal,
   Trash2,
   Upload,
   X,
+  Zap,
 } from '@lucide/vue'
 import { useChipPointerSort } from './useChipPointerSort'
 import {
@@ -52,6 +54,7 @@ import {
   undoDeleteBatch,
 } from '@/api/lora'
 import { createModelApi } from '@/api/modelApi'
+import { activateWildcard, deactivateWildcard, sendWorkflowToComfy } from '@/api/resourcePages'
 import {
   modelDetailPrefixKey,
   modelDetailQueryKey,
@@ -64,6 +67,8 @@ import {
   type PreparedModelSend,
 } from '@/features/library/modelCopySend'
 import SamplingPresetSection from './components/SamplingPresetSection.vue'
+import WorkflowSummaryPanel from './components/WorkflowSummaryPanel.vue'
+import WildcardDetailPanel from './components/WildcardDetailPanel.vue'
 import type {
   AppSettings,
   ExampleImageFile,
@@ -463,7 +468,7 @@ const creatorPickerOpen = ref(false)
 const creatorChipWrapEl = ref<HTMLElement | null>(null)
 const supportsCreatorEditing = computed(() => props.resourceKind !== 'workflows')
 const creatorMetadataPrefix = computed(() =>
-  ['loras', 'checkpoints', 'embeddings'].includes(props.resourceKind) ? props.resourceKind : 'loras',
+  ['loras', 'checkpoints', 'embeddings', 'other', 'wildcards'].includes(props.resourceKind) ? props.resourceKind : 'loras',
 )
 const currentCreator = computed<CreatorSelection | null>(() => {
   const username = detail.value?.creatorName?.trim() || ''
@@ -605,8 +610,80 @@ const currentVersionId = computed(() => detail.value?.versionId ?? null)
 
 const deleteModelLabel = computed(() => t('modals.deleteModel.title', {}))
 const sendToWorkflowLabel = computed(() =>
-  t('modals.model.actions.sendToWorkflow', {}),
+  props.resourceKind === 'workflows'
+    ? t('workflows.contextMenu.sendToComfy', {})
+    : t('modals.model.actions.sendToWorkflow', {}),
 )
+const isWildcardDetail = computed(() => props.resourceKind === 'wildcards')
+const wildcardSettingsOpen = ref(false)
+const wildcardActionBusy = ref(false)
+const resourcePanelModel = computed<Record<string, unknown>>(() => ({
+  ...((props.initialModel as unknown as Record<string, unknown> | undefined) || {}),
+  ...(((detailsQuery.data.value as unknown as { metadata?: Record<string, unknown> } | undefined)?.metadata) || {}),
+}))
+const wildcardActiveState = computed(() => Boolean(resourcePanelModel.value.active))
+const workflowNodeCount = computed<number | null>(() => {
+  const raw = resourcePanelModel.value.node_count
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : null
+})
+const workflowModelRefs = computed<string[]>(() =>
+  Array.isArray(resourcePanelModel.value.model_refs)
+    ? (resourcePanelModel.value.model_refs as unknown[]).map(String).filter(Boolean)
+    : [],
+)
+const workflowFormat = computed<string | null>(() => {
+  const raw = resourcePanelModel.value.workflow_format
+  return typeof raw === 'string' && raw ? raw : null
+})
+
+function applyWildcardResourceUpdate(resource: Record<string, unknown>): void {
+  const fp = targetFilePath.value
+  if (fp) {
+    queryClient.setQueryData<unknown>(modelDetailQueryKey(apiPrefix.value, fp), (old: unknown) =>
+      old && typeof old === 'object'
+        ? {
+            ...(old as Record<string, unknown>),
+            metadata: {
+              ...(((old as Record<string, unknown>).metadata as Record<string, unknown> | undefined) || {}),
+              ...resource,
+            },
+          }
+        : old,
+    )
+  }
+  void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix.value) })
+  void queryClient.invalidateQueries({ queryKey: [apiPrefix.value] })
+}
+
+async function onToggleWildcardFromDetail(): Promise<void> {
+  const fp = targetFilePath.value
+  if (!fp || wildcardActionBusy.value) return
+  wildcardActionBusy.value = true
+  try {
+    if (wildcardActiveState.value) {
+      const res = await deactivateWildcard(fp)
+      applyWildcardResourceUpdate(res.resource || { active: false })
+      toast.success(t('wildcards.messages.deactivated', {}))
+    } else {
+      const res = await activateWildcard(
+        fp,
+        String(resourcePanelModel.value.activation_namespace || ''),
+        (resourcePanelModel.value.activation_aliases as Record<string, string> | undefined) || {},
+      )
+      applyWildcardResourceUpdate(res.resource || { active: true })
+      toast.success(t('wildcards.messages.activated', {}))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('wildcards.activation.failed', {}))
+    wildcardSettingsOpen.value = true
+  } finally {
+    wildcardActionBusy.value = false
+  }
+}
+
+function onWildcardResourceUpdated(resource: Record<string, unknown>): void {
+  applyWildcardResourceUpdate(resource)
+}
 
 const inLibraryLabel = computed(() => {
   const inLibrary = t('modals.model.versions.badges.inLibrary', {})
@@ -2910,6 +2987,24 @@ async function performModelSend(
 }
 
 async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
+  if (props.resourceKind === 'other' || props.resourceKind === 'wildcards') return
+  if (props.resourceKind === 'workflows') {
+    if (isWorkflowStandalone.value) {
+      toast.warning(t('webui.workflow.unavailableStandalone', {}))
+      return
+    }
+    if (modelSendBusy.value) return
+    modelSendBusy.value = true
+    try {
+      await sendWorkflowToComfy(targetFilePath.value)
+      toast.success(t('workflows.sendToComfy.success', {}))
+    } catch (error) {
+      toast.error(t('workflows.sendToComfy.failed', { message: (error as Error)?.message || '' }))
+    } finally {
+      modelSendBusy.value = false
+    }
+    return
+  }
   if (isWorkflowStandalone.value) {
     toast.warning(
       t('webui.workflow.unavailableStandalone', {}),
@@ -4726,7 +4821,33 @@ onBeforeUnmount(() => {
 
               <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 pb-1" data-testid="detail-actions">
                 <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <template v-if="isWildcardDetail">
+                    <button
+                      type="button"
+                      class="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                      :title="wildcardActiveState ? t('wildcards.actions.deactivate', {}) : t('wildcards.actions.activate', {})"
+                      :disabled="wildcardActionBusy"
+                      :aria-pressed="wildcardActiveState ? 'true' : 'false'"
+                      data-testid="detail-wildcard-toggle"
+                      @click="onToggleWildcardFromDetail"
+                    >
+                      <LoaderCircle v-if="wildcardActionBusy" :size="14" class="animate-spin" aria-hidden="true" />
+                      <Zap v-else :size="14" :fill="wildcardActiveState ? 'currentColor' : 'none'" aria-hidden="true" />
+                      {{ wildcardActiveState ? t('wildcards.actions.deactivate', {}) : t('wildcards.actions.activate', {}) }}
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex h-[36px] w-[36px] items-center justify-center rounded-lg border border-line-strong bg-surface text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                      :title="t('wildcards.activation.settingsTitle', {})"
+                      :aria-label="t('wildcards.activation.settingsTitle', {})"
+                      data-testid="detail-wildcard-settings"
+                      @click="wildcardSettingsOpen = true"
+                    >
+                      <SlidersHorizontal :size="15" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                  </template>
                   <button
+                    v-if="props.resourceKind !== 'other' && !isWildcardDetail"
                     type="button"
                     class="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                     :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
@@ -5190,6 +5311,26 @@ onBeforeUnmount(() => {
                     <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
+
+                <!-- Workflow graph summary and wildcard key browser slots. -->
+                <WorkflowSummaryPanel
+                  v-if="props.resourceKind === 'workflows'"
+                  :key="targetFilePath"
+                  :file-path="targetFilePath"
+                  :node-count="workflowNodeCount"
+                  :workflow-format="workflowFormat"
+                  :model-refs="workflowModelRefs"
+                  :standalone="isWorkflowStandalone"
+                />
+                <WildcardDetailPanel
+                  v-if="isWildcardDetail"
+                  :key="targetFilePath"
+                  :file-path="targetFilePath"
+                  :model="resourcePanelModel"
+                  :settings-open="wildcardSettingsOpen"
+                  @update:settings-open="wildcardSettingsOpen = $event"
+                  @resource-updated="onWildcardResourceUpdated"
+                />
 
                 <!-- Checkpoint Sampling Presets slot (Recommended / Custom + send). -->
                 <SamplingPresetSection

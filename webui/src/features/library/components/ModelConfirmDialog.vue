@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { EyeOff, LoaderCircle, Trash2 } from '@lucide/vue'
+import { EyeOff, LoaderCircle, RotateCcw, Trash2 } from '@lucide/vue'
 import { t } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{
     open: boolean
-    kind: 'delete' | 'bulk-delete' | 'exclude'
+    kind: 'delete' | 'bulk-delete' | 'exclude' | 'restore-workflow'
     count?: number
     modelName?: string
     filePath?: string
@@ -41,8 +41,10 @@ let lastOverlayPointerDownAt = 0
 
 const isExclude = computed(() => props.kind === 'exclude')
 const isBulk = computed(() => props.kind === 'bulk-delete')
+const isRestore = computed(() => props.kind === 'restore-workflow')
 
 const titleText = computed(() => {
+  if (isRestore.value) return t('workflows.restoreDownloaded.title', {})
   if (props.kind === 'bulk-delete') {
     return t('webui.library.confirmBulkDeleteTitle', {})
   }
@@ -53,6 +55,7 @@ const titleText = computed(() => {
 })
 
 const bodyText = computed(() => {
+  if (isRestore.value) return t('workflows.restoreDownloaded.message', {})
   if (props.kind === 'bulk-delete') {
     return t(
       'modals.bulkDelete.message',
@@ -71,6 +74,7 @@ const bodyText = computed(() => {
 })
 
 const warningText = computed(() => {
+  if (isRestore.value) return t('workflows.restoreDownloaded.message', {})
   if (isExclude.value) {
     return t(
       'webui.confirm.excludeNonDestructiveHint',
@@ -82,6 +86,7 @@ const warningText = computed(() => {
 })
 
 const acceptLabel = computed(() => {
+  if (isRestore.value) return t('workflows.restoreDownloaded.confirmButton', {})
   if (props.kind === 'bulk-delete') {
     return props.count === 1 ? t('common.actions.delete', {}) : t('webui.library.bulkDeleteConfirmCta', { count: props.count })
   }
@@ -216,6 +221,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           >
             <EyeOff v-if="isExclude" :size="18" :stroke-width="1.7" />
+            <RotateCcw v-else-if="isRestore" :size="18" :stroke-width="1.7" />
             <Trash2 v-else :size="18" :stroke-width="1.7" />
           </span>
           <h2 id="model-confirm-title" class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong">
@@ -272,7 +278,7 @@ onBeforeUnmount(() => {
             ref="acceptButton"
             type="button"
             class="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
-            :class="isExclude
+            :class="isExclude || isRestore
               ? 'border border-amber/40 bg-amber/10 text-amber hover:bg-amber/20'
               : 'bg-danger-solid text-danger-solid-ink shadow-[0_2px_8px_rgba(169,71,82,0.28)] hover:bg-danger-solid/90'"
             :disabled="busy"

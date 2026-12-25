@@ -150,7 +150,7 @@ export function createRuntimeAdapter(options: RuntimeAdapterOptions = {}): Runti
     },
     legacyUrl(pathOverride) {
       const target = pathOverride || path
-      if (target === '/loras' || target === '/checkpoints' || target === '/embeddings') {
+      if (['loras', 'checkpoints', 'embeddings', 'other', 'workflows', 'wildcards'].some((seg) => target === `/${seg}`)) {
         return `${basePath}${target}?ui=legacy`
       }
       return prefix(target)

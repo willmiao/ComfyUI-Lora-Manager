@@ -23,6 +23,7 @@ import {
   Trash2,
   Link2,
   WandSparkles,
+  Zap,
 } from '@lucide/vue'
 import type { LoraModel } from '@/api/types'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
@@ -45,8 +46,9 @@ const props = withDefaults(
     menuTestId?: string
     sendKind?: CardSendKind
     supportsMoveOther?: boolean
+    libraryKind?: string
   }>(),
-  { standalone: false, excluded: false, enrichState: undefined, menuTestId: 'card-context-menu', sendKind: 'lora', supportsMoveOther: false },
+  { standalone: false, excluded: false, enrichState: undefined, menuTestId: 'card-context-menu', sendKind: 'lora', supportsMoveOther: false, libraryKind: 'loras' },
 )
 
 const emit = defineEmits<{
@@ -75,6 +77,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   eyeOff: EyeOff,
   link: Link2,
   wand: WandSparkles,
+  zap: Zap,
   restore: RotateCcw,
 }
 
@@ -108,6 +111,8 @@ const items = computed(() => {
       ...cardMenuContext(props.model, props.favorite, props.standalone, props.excluded, props.enrichState),
       sendKind: props.sendKind,
       moveOtherLabel,
+      libraryKind: props.libraryKind,
+      wildcardActive: Boolean(props.model.active),
     }),
   )
 })

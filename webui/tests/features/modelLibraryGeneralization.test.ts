@@ -18,9 +18,9 @@ vi.mock('@/api/workflow', async (importOriginal) => {
   }
 })
 
-import { getCardSubtypeBadge } from '@/lib/model'
+import { getCardSubtypeBadge, getSubtypeBadge } from '@/lib/model'
 import { createInitialLibraryQuery, readLibraryFilters } from '@/features/library/libraryQuery'
-import { getModelLibraryProfile, rootLabelText } from '@/features/library/modelLibraryProfile'
+import { getModelLibraryProfile, profileForRoutePath, rootLabelText } from '@/features/library/modelLibraryProfile'
 import {
   buildEmbeddingCode,
   buildModelCopyPayload,
@@ -29,7 +29,7 @@ import {
   filterWidgetTargetNodes,
   prepareModelSend,
 } from '@/features/library/modelCopySend'
-import { buildCardMenuItems } from '@/features/library/modelActions'
+import { buildCardMenuItems, cardMenuContext } from '@/features/library/modelActions'
 import { overviewCapabilityFlags } from '@/features/detail/overviewCapabilities'
 import type { LoraModel } from '@/api/types'
 import { setI18nMessagesForTests } from '@/i18n'
@@ -93,7 +93,10 @@ describe('model library profiles, badges and card actions', () => {
     expect(rootLabelText('loras')).toBe('LoRA root')
     expect(rootLabelText('checkpoints')).toBe('Checkpoint root')
     expect(rootLabelText('embeddings')).toBe('Embedding root')
-    expect(rootLabelText('other')).toBe('Root')
+    expect(rootLabelText('other')).toBe('Other root')
+    expect(rootLabelText('workflows')).toBe('Workflow root')
+    expect(rootLabelText('wildcards')).toBe('Wildcard root')
+    expect(rootLabelText('unknown')).toBe('Root')
   })
 
   it('scopes stored sort/folder state per pageType without cross-page bleed', () => {
@@ -205,5 +208,46 @@ describe('model library profiles, badges and card actions', () => {
     const result = await executePreparedModelSend(prepared!)
     expect(result.ok).toBe(true)
     expect(wfMocks.injectPromptTextToNodes).toHaveBeenCalledWith('embedding:char/detail', [{ node_id: 'p1', graph_id: null }], 'append')
+  })
+})
+
+
+describe('Other, Workflows and Wildcards profiles and card menus', () => {
+  it('exposes expected profiles and compact badges', () => {
+    expect(getModelLibraryProfile('other')).toMatchObject({ sendKind: 'none', copyKind: 'filename', subtypeBadgeMode: 'all', enableSettingKey: 'enable_other_models' })
+    expect(getModelLibraryProfile('workflows')).toMatchObject({ sendKind: 'workflow-open', copyKind: 'workflow-json', subtypeBadgeMode: 'none', enableSettingKey: 'enable_workflows' })
+    expect(getModelLibraryProfile('wildcards')).toMatchObject({ sendKind: 'none', copyKind: 'none', wildcardActivation: true, enableSettingKey: 'enable_wildcards' })
+    expect(profileForRoutePath('/workflows')?.apiPrefix).toBe('workflows')
+    expect(getCardSubtypeBadge('upscaler', 'all')).toBe('UPS')
+    expect(getSubtypeBadge('upscaler').full).toBe('Upscaler')
+    expect(getCardSubtypeBadge('text_encoder', 'all')).toBe('TE')
+    expect(getCardSubtypeBadge('clip_vision', 'all')).toBe('CV')
+    expect(getCardSubtypeBadge('controlnet', 'all')).toBe('CN')
+    expect(getCardSubtypeBadge('workflow', 'none')).toBeNull()
+  })
+
+  it('tailors card context menus for workflows, wildcards and other', () => {
+    const wf = buildCardMenuItems({
+      ...cardMenuContext(model({}), false),
+      libraryKind: 'workflows',
+      standalone: true,
+    })
+    const wfIds = wf.map((i) => i.id)
+    expect(wfIds).toEqual(expect.arrayContaining(['workflow-open-comfy', 'workflow-copy', 'workflow-update-from-comfy', 'workflow-restore']))
+    expect(wfIds).not.toContain('copy-syntax')
+    expect(wfIds).not.toContain('send-workflow')
+    expect(wfIds).not.toContain('edit-precision')
+    expect(wf.find((i) => i.id === 'workflow-open-comfy')?.disabled).toBe(true)
+
+    const wcInactive = buildCardMenuItems({ ...cardMenuContext(model({}), false), libraryKind: 'wildcards', wildcardActive: false })
+    expect(wcInactive.map((i) => i.id)).toEqual(expect.arrayContaining(['wildcard-details', 'wildcard-toggle-active']))
+    expect(wcInactive.find((i) => i.id === 'wildcard-toggle-active')?.labelKey).toBe('wildcards.actions.activateWithOptions')
+    expect(wcInactive.map((i) => i.id)).not.toContain('copy-syntax')
+    const wcActive = buildCardMenuItems({ ...cardMenuContext(model({}), false), libraryKind: 'wildcards', wildcardActive: true })
+    expect(wcActive.find((i) => i.id === 'wildcard-toggle-active')?.labelKey).toBe('wildcards.actions.deactivate')
+
+    const otherItems = buildCardMenuItems({ ...cardMenuContext(model({}), false), libraryKind: 'other' })
+    expect(otherItems.map((i) => i.id)).not.toContain('send-append')
+    expect(otherItems.find((i) => i.id === 'copy-syntax')?.labelKey).toBe('loras.contextMenu.copyFilename')
   })
 })

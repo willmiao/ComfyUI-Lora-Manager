@@ -1681,6 +1681,12 @@
     "workflows": {
         "title": "ワークフロー",
         "itemLabel": "ワークフロー",
+        "summary": {
+            "title": "[TODO: Translate] Workflow graph",
+            "nodes": "[TODO: Translate] Nodes",
+            "format": "[TODO: Translate] Format",
+            "modelRefs": "[TODO: Translate] Referenced model files"
+        },
         "filter": {
             "title": "ワークフローをフィルタ"
         },
@@ -1760,6 +1766,9 @@
         "loraRoot": "[TODO: Translate] LoRA root",
         "checkpointRoot": "[TODO: Translate] Checkpoint root",
         "embeddingRoot": "[TODO: Translate] Embedding root",
+        "otherRoot": "[TODO: Translate] Other root",
+        "workflowRoot": "[TODO: Translate] Workflow root",
+        "wildcardRoot": "[TODO: Translate] Wildcard root",
         "foldersFailed": "[TODO: Translate] Folders unavailable",
         "noFolders": "[TODO: Translate] No subfolders yet.",
         "libraryStatus": {

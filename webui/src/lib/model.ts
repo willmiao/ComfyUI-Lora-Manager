@@ -33,6 +33,13 @@ const COMPACT_SUBTYPE_BADGES: Record<string, string> = {
   checkpoint: 'CKPT',
   diffusion_model: 'DM',
   embedding: 'EMB',
+  vae: 'VAE',
+  upscaler: 'UPS',
+  text_encoder: 'TE',
+  clip_vision: 'CV',
+  controlnet: 'CN',
+  workflow: 'WF',
+  wildcard: 'WLD',
 }
 
 /**

@@ -18,13 +18,15 @@ import {
   Trash2,
   WandSparkles,
   X,
+  Zap,
 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t as translateMenu } from '@/i18n'
 
 export interface BulkMenuState {
   /** Send strategy kind (`lora` default keeps Append/Replace flyout). */
-  sendKind?: 'lora' | 'model-widget' | 'prompt-append'
+  sendKind?: 'lora' | 'model-widget' | 'prompt-append' | 'workflow-open' | 'none'
+  wildcardBulk?: boolean
   count: number
   standalone: boolean
   /** Number of selected items whose `skip_metadata_refresh` flag is known true. */
@@ -81,7 +83,20 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   items.push(item('bulk-enrich-ai', 'loras.bulkOperations.enrichHfAgent', 'Enrich Metadata with AI', 0, WandSparkles))
 
   // 1. Workflow
-  if (state.sendKind && state.sendKind !== 'lora') {
+  if (state.wildcardBulk) {
+    items.push(
+      item('bulk-wildcard-activate', 'wildcards.actions.activate', 'Activate', 1, Zap, {
+        label: t('wildcards.actions.activate', undefined, 'Activate'),
+        testid: 'bulk-menu-wildcard-activate',
+      }),
+      item('bulk-wildcard-deactivate', 'wildcards.actions.deactivate', 'Deactivate', 1, Zap, {
+        label: t('wildcards.actions.deactivate', undefined, 'Deactivate'),
+        testid: 'bulk-menu-wildcard-deactivate',
+      }),
+    )
+  } else if (state.sendKind === 'none' || state.sendKind === 'workflow-open') {
+    // Workflow / other pages have no per-item LoRA syntax bulk send.
+  } else if (state.sendKind && state.sendKind !== 'lora') {
     items.push(
       item('bulk-send-append', 'checkpoints.contextMenu.sendToWorkflow', 'Send to Workflow', 1, Send, {
         label:

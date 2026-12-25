@@ -29,6 +29,24 @@ export const router = createRouter({
       meta: { title: 'Embeddings', apiPrefix: 'embeddings', pageType: 'embeddings' },
     },
     {
+      path: '/other',
+      name: 'library-other',
+      component: LibraryView,
+      meta: { title: 'Other', apiPrefix: 'other', pageType: 'other' },
+    },
+    {
+      path: '/workflows',
+      name: 'library-workflows',
+      component: LibraryView,
+      meta: { title: 'Workflows', apiPrefix: 'workflows', pageType: 'workflows' },
+    },
+    {
+      path: '/wildcards',
+      name: 'library-wildcards',
+      component: LibraryView,
+      meta: { title: 'Wildcards', apiPrefix: 'wildcards', pageType: 'wildcards' },
+    },
+    {
       // The SPA shell is only served for migrated pages; keep an in-app
       // fallback so a stale link never renders a blank screen.
       path: '/:pathMatch(.*)*',

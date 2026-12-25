@@ -123,6 +123,16 @@ import {
 } from '@/api/workflow'
 import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
+import {
+  activateWildcard,
+  bulkSetWildcardsActive,
+  deactivateWildcard,
+  fetchSettingsSnapshot,
+  fetchWorkflowDocument,
+  restoreWorkflowDownloaded,
+  sendWorkflowToComfy,
+  updateWorkflowFromComfy,
+} from '@/api/resourcePages'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { getSubtypeBadge } from '@/lib/model'
 import { getModelLibraryProfile, profileForRoutePath, rootLabelText } from './modelLibraryProfile'
@@ -322,6 +332,119 @@ function closeGlobalMenu(): void { globalMenu.value = null }
 const moreItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
 
 // Classic-aligned global maintenance menu: maintenance jobs first, view entries second, Group by model fixed at bottom.
+const featureSettingKey = computed(() => profile.enableSettingKey || '')
+const featureRootsQuery = useQuery({
+  queryKey: computed(() => [apiPrefix, 'roots'] as const),
+  queryFn: () => modelApi.roots(),
+  enabled: computed(() => Boolean(featureSettingKey.value)),
+  retry: false,
+  staleTime: 15_000,
+})
+const featureDisabled = computed(() => {
+  if (!featureSettingKey.value) return false
+  if (!Object.keys(ui.settings || {}).length) return false
+  return (ui.settings as Record<string, unknown>)[featureSettingKey.value] === false
+})
+const featureNoPaths = computed(
+  () =>
+    Boolean(featureSettingKey.value) &&
+    !featureDisabled.value &&
+    featureRootsQuery.isSuccess.value &&
+    (featureRootsQuery.data.value?.roots?.length ?? 0) === 0,
+)
+const featureBannerVisible = computed(
+  () => (featureDisabled.value || featureNoPaths.value) && !excludedMode.value && !duplicatesMode.value,
+)
+const enablingFeature = ref(false)
+
+const featureBannerCopy = computed(() => {
+  const noPaths = featureNoPaths.value && !featureDisabled.value
+  const standalone = Boolean(ui.settings.standalone_mode)
+  if (apiPrefix === 'other') {
+    if (!noPaths) {
+      return {
+        mode: 'enable' as const,
+        title: t('other.disabled.title', {}),
+        description: t('other.disabled.description', {}),
+        hint: t('other.disabled.hint', {}),
+        buttonLabel: t('other.disabled.enableButton', {}),
+      }
+    }
+    return {
+      mode: 'open-settings' as const,
+      title: t('other.noPaths.title', {}),
+      description: standalone ? t('other.noPaths.descriptionStandalone', {}) : t('other.noPaths.descriptionComfyUI', {}),
+      hint: standalone ? t('other.noPaths.hintStandalone', {}) : t('other.noPaths.hintComfyUI', {}),
+      buttonLabel: t('other.noPaths.openSettings', {}),
+    }
+  }
+  if (apiPrefix === 'workflows') {
+    if (!noPaths) {
+      return {
+        mode: 'enable' as const,
+        title: t('workflows.disabled.title', {}),
+        description: t('workflows.disabled.description', {}),
+        hint: t('workflows.disabled.hint', {}),
+        buttonLabel: t('workflows.disabled.enableButton', {}),
+      }
+    }
+    return {
+      mode: 'open-settings' as const,
+      title: t('workflows.noPaths.title', {}),
+      description: t('workflows.noPaths.description', {}),
+      hint: t('workflows.noPaths.hint', {}),
+      buttonLabel: t('workflows.noPaths.openSettings', {}),
+    }
+  }
+  if (apiPrefix === 'wildcards') {
+    if (!noPaths) {
+      return {
+        mode: 'enable' as const,
+        title: t('wildcards.disabled.title', {}),
+        description: t('wildcards.disabled.description', {}),
+        hint: t('wildcards.disabled.hint', {}),
+        buttonLabel: t('wildcards.disabled.enableButton', {}),
+      }
+    }
+    return {
+      mode: 'open-settings' as const,
+      title: t('wildcards.noPaths.title', {}),
+      description: t('wildcards.noPaths.description', {}),
+      hint: '',
+      buttonLabel: t('wildcards.noPaths.openSettings', {}),
+    }
+  }
+  return { mode: 'enable' as const, title: '', description: '', hint: '', buttonLabel: '' }
+})
+
+function onFeatureBannerAction(): void {
+  if (featureBannerCopy.value.mode === 'open-settings') {
+    ui.openSettings('library', apiPrefix === 'workflows' ? 'workflow_path' : '')
+    return
+  }
+  void onEnableFeature()
+}
+
+async function onEnableFeature(): Promise<void> {
+  if (!featureSettingKey.value || enablingFeature.value) return
+  enablingFeature.value = true
+  try {
+    await saveAppSettings({ [featureSettingKey.value]: true })
+    const fresh = await fetchSettingsSnapshot()
+    ui.setSettings(fresh)
+    void modelApi.scan({ fullRebuild: false })
+    await queryClient.invalidateQueries()
+    void featureRootsQuery.refetch()
+  } catch (error) {
+    const message = (error as Error)?.message || ''
+    if (apiPrefix === 'workflows') toast.error(t('workflows.disabled.enableFailed', { message }))
+    else if (apiPrefix === 'wildcards') toast.error(t('wildcards.disabled.enableFailed', { message }))
+    else toast.error(t('other.disabled.enableFailed', { message }))
+  } finally {
+    enablingFeature.value = false
+  }
+}
+
 const globalMenuItems = computed<ContextMenuActionItem[]>(() => [
   {
     id: 'global-examples',
@@ -489,6 +612,29 @@ function onCardMenuSelect(id: CardMenuActionId): void {
     return
   }
   switch (id) {
+    case 'workflow-open-comfy':
+      void onOpenWorkflowInComfy(model)
+      break
+    case 'workflow-copy':
+      void onCopyWorkflowJson(model)
+      break
+    case 'workflow-update-from-comfy':
+      void onUpdateWorkflowFromComfy(model)
+      break
+    case 'workflow-restore':
+      confirmState.targets = [model]
+      confirmState.filePaths = [model.file_path]
+      confirmState.kind = 'restore-workflow'
+      confirmState.busy = false
+      confirmState.error = ''
+      confirmState.open = true
+      break
+    case 'wildcard-details':
+      openDetail(model)
+      break
+    case 'wildcard-toggle-active':
+      void onToggleWildcardCard(model)
+      break
     case 'enrich-hf-llm':
       onRequestEnrichModels([model])
       break
@@ -768,6 +914,11 @@ const sendSelector = reactive<{
 }>({ open: false, x: 0, y: 0, mode: 'append', models: [], nodes: [] })
 
 function onSendToWorkflowFromCard(model: LoraModel, modifiers?: { shiftKey?: boolean }): void {
+  if (profile.sendKind === 'none') return
+  if (profile.sendKind === 'workflow-open') {
+    void onOpenWorkflowInComfy(model)
+    return
+  }
   void sendModelsToWorkflow([model], modifiers?.shiftKey ? 'replace' : 'append')
 }
 
@@ -1951,7 +2102,93 @@ function rootMenuLabel(root: string): string {
 // ---------------------------------------------------------------------------
 // Card actions
 // ---------------------------------------------------------------------------
+async function onCopyWorkflowJson(model: LoraModel): Promise<void> {
+  try {
+    const workflow = await fetchWorkflowDocument(model.file_path)
+    await copyText(JSON.stringify(workflow))
+    toast.success(t('toast.api.copiedToClipboard', {}))
+  } catch (error) {
+    toast.error(t('workflows.copyWorkflow.failed', { message: (error as Error)?.message || '' }))
+  }
+}
+
+async function onOpenWorkflowInComfy(model: LoraModel): Promise<void> {
+  if (ui.settings.standalone_mode) {
+    toast.warning(t('webui.workflow.unavailableStandalone', {}))
+    return
+  }
+  try {
+    await sendWorkflowToComfy(model.file_path)
+    toast.success(t('workflows.sendToComfy.success', {}))
+  } catch (error) {
+    toast.error(t('workflows.sendToComfy.failed', { message: (error as Error)?.message || '' }))
+  }
+}
+
+async function onUpdateWorkflowFromComfy(model: LoraModel): Promise<void> {
+  try {
+    await updateWorkflowFromComfy(model.file_path)
+    toast.success(t('workflows.updateFromComfy.success', {}))
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
+  } catch (error) {
+    const kind = (error as { kind?: string })?.kind
+    if (kind === 'no_changes') toast.info(t('workflows.updateFromComfy.noChanges', {}))
+    else if (kind === 'cancelled') toast.info(t('workflows.updateFromComfy.cancelled', {}))
+    else toast.error(t('workflows.updateFromComfy.failed', { message: (error as Error)?.message || '' }))
+  }
+}
+
+async function onToggleWildcardCard(model: LoraModel): Promise<void> {
+  try {
+    if (model.active) {
+      await deactivateWildcard(model.file_path)
+      toast.success(t('wildcards.messages.deactivated', {}))
+    } else {
+      await activateWildcard(
+        model.file_path,
+        model.activation_namespace || '',
+        model.activation_aliases || {},
+      )
+      toast.success(t('wildcards.messages.activated', {}))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('wildcards.activation.failed', {}))
+    if (!model.active) openDetail(model)
+    return
+  }
+  void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
+}
+
+async function onBulkSetWildcardActive(active: boolean): Promise<void> {
+  const paths = [...selection.selected]
+  if (!paths.length) return
+  try {
+    await bulkSetWildcardsActive(paths, active)
+    toast.success(active ? t('wildcards.messages.activated', {}) : t('wildcards.messages.deactivated', {}))
+    selection.clear()
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
+  } catch (error) {
+    toast.error((error as Error)?.message || t('wildcards.activation.failed', {}))
+  }
+}
+
 async function onCopySyntax(model: LoraModel): Promise<void> {
+  if (profile.copyKind === 'workflow-json') {
+    await onCopyWorkflowJson(model)
+    return
+  }
+  if (profile.copyKind === 'filename' && apiPrefix !== 'checkpoints') {
+    try {
+      await copyText(model.file_name)
+      toast.success(t('modelCard.actions.modelNameCopied', {}))
+    } catch {
+      toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+    }
+    return
+  }
   try {
     const copy = buildModelCopyPayload(model, profile, ui.settings)
     await copyText(copy.text)
@@ -2141,6 +2378,7 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() =>
       favoriteLabel: bulkFavoriteLabel.value,
       favoriteBusy: bulkFavoriteBusy.value,
       sendKind: profile.sendKind,
+      wildcardBulk: profile.wildcardActivation,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
   ),
@@ -2177,6 +2415,12 @@ function onBulkMenuSelect(id: string): void {
   const bulkAnchor = bulkMenu.value ? { x: bulkMenu.value.x, y: bulkMenu.value.y } : null
   closeBulkMenu()
   switch (id) {
+    case 'bulk-wildcard-activate':
+      void onBulkSetWildcardActive(true)
+      break
+    case 'bulk-wildcard-deactivate':
+      void onBulkSetWildcardActive(false)
+      break
     case 'bulk-enrich-ai':
       onRequestEnrichModels(selectedModelsWithFallback())
       break
@@ -2560,7 +2804,7 @@ async function onBulkDownloadExamples(force = false): Promise<void> {
 /* Delete / Exclude confirm + Undo */
 const confirmState = reactive<{
   open: boolean
-  kind: 'delete' | 'bulk-delete' | 'exclude'
+  kind: 'delete' | 'bulk-delete' | 'exclude' | 'restore-workflow'
   targets: LoraModel[]
   filePaths: string[]
   busy: boolean
@@ -2568,7 +2812,7 @@ const confirmState = reactive<{
 }>({ open: false, kind: 'delete', targets: [], filePaths: [], busy: false, error: '' })
 
 function openConfirmDialog(
-  kind: 'delete' | 'bulk-delete' | 'exclude',
+  kind: 'delete' | 'bulk-delete' | 'exclude' | 'restore-workflow',
   targets: LoraModel[],
   paths?: string[],
 ): void {
@@ -2593,6 +2837,14 @@ async function onConfirmAction(): Promise<void> {
   const paths = [...confirmState.filePaths]
   const kind = confirmState.kind
   try {
+    if (kind === 'restore-workflow') {
+      await restoreWorkflowDownloaded(paths[0]!)
+      confirmState.open = false
+      void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
+      toast.success(t('workflows.restoreDownloaded.success', {}))
+      return
+    }
     if (kind === 'exclude') {
       await modelApi.setExcluded(paths[0]!, true)
       confirmState.open = false
@@ -3771,11 +4023,14 @@ function clearFilters(): void {
                   :excluded="true"
                   :subtype-badge-mode="profile.subtypeBadgeMode"
                   :send-kind="profile.sendKind"
+                  :copy-kind="profile.copyKind"
+                  :wildcard-activation="profile.wildcardActivation"
                   @activate="onActivate"
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
                   @copy-syntax="onCopySyntax"
-                    @send-to-workflow="onSendToWorkflowFromCard"
+                  @toggle-wildcard="onToggleWildcardCard"
+                  @send-to-workflow="onSendToWorkflowFromCard"
                   @edit-quant="openQuantization"
                   @drop-preview="onDropPreview"
                 />
@@ -3808,9 +4063,33 @@ function clearFilters(): void {
           </template>
         </div>
 
+        <!-- Opt-in feature enable / missing folder onboarding -->
+        <div
+          v-if="featureBannerVisible"
+          class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
+          role="region"
+          data-testid="feature-onboarding-banner"
+        >
+          <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-accent">
+            <FolderOpen :size="20" :stroke-width="1.7" aria-hidden="true" />
+          </span>
+          <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">{{ featureBannerCopy.title }}</h2>
+          <p class="mt-2 max-w-[560px] lm-t-sm leading-relaxed text-muted">{{ featureBannerCopy.description }}</p>
+          <p v-if="featureBannerCopy.hint" class="mt-1.5 max-w-[520px] text-xs leading-relaxed text-subtle">{{ featureBannerCopy.hint }}</p>
+          <button
+            type="button"
+            class="mt-5 flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-60"
+            :disabled="enablingFeature"
+            data-testid="feature-onboarding-action"
+            @click="onFeatureBannerAction"
+          >
+            {{ featureBannerCopy.buttonLabel }}
+          </button>
+        </div>
+
         <!-- Initial load -->
         <div
-          v-if="!excludedMode && isPending && !listQuery.data.value"
+          v-else-if="!excludedMode && isPending && !listQuery.data.value"
           class="library-grid mt-[14px]"
           aria-hidden="true"
           data-testid="library-skeleton"
@@ -3915,11 +4194,14 @@ function clearFilters(): void {
                   :excluded="Boolean(cell.model.exclude)"
                   :subtype-badge-mode="profile.subtypeBadgeMode"
                   :send-kind="profile.sendKind"
+                  :copy-kind="profile.copyKind"
+                  :wildcard-activation="profile.wildcardActivation"
                   @open-versions="onOpenVersions"
                   @activate="onActivate"
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
                   @copy-syntax="onCopySyntax"
+                  @toggle-wildcard="onToggleWildcardCard"
                   @send-to-workflow="onSendToWorkflowFromCard"
                   @edit-quant="openQuantization"
                   @drop-preview="onDropPreview"
@@ -4065,6 +4347,7 @@ function clearFilters(): void {
       :standalone="Boolean(ui.settings.standalone_mode)"
       :enrich-state="cardMenuEnrichState"
       :send-kind="profile.sendKind"
+      :library-kind="apiPrefix"
       :supports-move-other="profile.supportsMoveOtherSubtype"
       @select="onCardMenuSelect"
       @close="closeCardMenu"

@@ -14,6 +14,26 @@ export interface LoraModel {
   file_path: string
   file_size?: number
   modified?: number
+  active?: boolean
+  activation_namespace?: string
+  activation_aliases?: Record<string, string>
+  entries?: Array<{
+    key: string
+    effective_key?: string
+    values_count?: number
+    source_path?: string
+    reference_problem?: string | null
+    [key: string]: unknown
+  }>
+  entry_count?: number
+  value_count?: number
+  errors?: string[]
+  unsupported_files?: string[]
+  wildcard_format?: string
+  workflow_format?: string
+  node_count?: number
+  node_classes?: string[]
+  model_refs?: string[]
   tags?: string[]
   from_civitai?: boolean
   usage_count?: number

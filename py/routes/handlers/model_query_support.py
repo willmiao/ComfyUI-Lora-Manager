@@ -161,6 +161,15 @@ async def build_model_details_response(
                 status=404,
             )
         details = dict(metadata)
+        # Merge service-formatted fields (canonical sub_type, wildcard active
+        # state and decorated entries, workflow refs, quantization, ...).
+        # Full civitai sidecar data is applied below so it takes precedence.
+        try:
+            formatted = await service.format_response(dict(details))
+            if isinstance(formatted, dict):
+                details.update(formatted)
+        except Exception:
+            logger.debug("format_response enrichment skipped for details", exc_info=True)
         try:
             annotated = await service.annotate_update_flags([details])
             if annotated:

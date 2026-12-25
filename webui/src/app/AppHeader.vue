@@ -96,9 +96,9 @@ const allNavItems: NavItem[] = [
   { key: 'recipes', path: '/loras/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen },
   { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck, native: true },
   { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code, native: true },
-  { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models' },
-  { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows' },
-  { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards' },
+  { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models', native: true },
+  { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows', native: true },
+  { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards', native: true },
   { key: 'statistics', path: '/statistics', labelKey: 'header.navigation.statistics', fallback: 'Stats', icon: ChartColumn },
 ]
 

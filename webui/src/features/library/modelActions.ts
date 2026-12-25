@@ -19,6 +19,12 @@ export type CardMenuActionId =
   | 'edit-precision'
   | 'move-model'
   | 'move-other'
+  | 'workflow-open-comfy'
+  | 'workflow-copy'
+  | 'workflow-update-from-comfy'
+  | 'workflow-restore'
+  | 'wildcard-details'
+  | 'wildcard-toggle-active'
   | 'link-model'
   | 'link-civitai'
   | 'link-source'
@@ -48,6 +54,7 @@ export type CardMenuIcon =
   | 'eyeOff'
   | 'link'
   | 'wand'
+  | 'zap'
   | 'restore'
 
 export interface CardMenuItem {
@@ -82,6 +89,9 @@ export interface CardMenuContext {
   sendKind?: CardSendKind
   /** Checkpoint `move-other` target sub-type label (e.g. `Diffusion Model`). */
   moveOtherLabel?: string
+  /** Library kind used to tailor card menu for other/workflows/wildcards. */
+  libraryKind?: string
+  wildcardActive?: boolean
 }
 
 export function cardMenuContext(
@@ -341,6 +351,96 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     icon: 'trash',
     danger: true,
   })
+
+  const libraryKind = ctx.libraryKind || 'loras'
+  if (libraryKind === 'other') {
+    const hidden = new Set(['send-workflow', 'send-append', 'send-replace'])
+    const filtered = items.filter((item) => !hidden.has(item.id))
+    const copyItem = filtered.find((item) => item.id === 'copy-syntax')
+    if (copyItem) {
+      copyItem.labelKey = 'loras.contextMenu.copyFilename'
+      copyItem.fallback = 'Copy model filename'
+    }
+    return filtered
+  }
+
+  if (libraryKind === 'workflows' || libraryKind === 'wildcards') {
+    const hidden = new Set([
+      'send-workflow',
+      'send-append',
+      'send-replace',
+      'copy-syntax',
+      'edit-precision',
+      'enrich-hf-llm',
+      'open-example-images',
+      'download-examples',
+    ])
+    const filtered = items.filter((item) => !hidden.has(item.id))
+    const insertAt = Math.max(0, filtered.findIndex((item) => item.group === 1 || item.group >= 2))
+    const groupOne: CardMenuItem[] =
+      libraryKind === 'workflows'
+        ? [
+            leaf({
+              id: 'workflow-open-comfy',
+              group: 1,
+              labelKey: 'workflows.contextMenu.sendToComfy',
+              fallback: 'Open in ComfyUI',
+              icon: 'send',
+              disabled: ctx.standalone,
+              disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode') : undefined,
+              testid: 'card-menu-workflow-open-comfy',
+            }),
+            leaf({
+              id: 'workflow-copy',
+              group: 1,
+              labelKey: 'workflows.contextMenu.copyWorkflow',
+              fallback: 'Copy Workflow',
+              icon: 'copy',
+              testid: 'card-menu-workflow-copy',
+            }),
+            leaf({
+              id: 'workflow-update-from-comfy',
+              group: 1,
+              labelKey: 'workflows.contextMenu.updateFromComfy',
+              fallback: 'Update from ComfyUI',
+              icon: 'refresh',
+              disabled: ctx.standalone,
+              disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode') : undefined,
+              testid: 'card-menu-workflow-update-from-comfy',
+            }),
+            leaf({
+              id: 'workflow-restore',
+              group: 1,
+              labelKey: 'workflows.contextMenu.restoreDownloaded',
+              fallback: 'Restore Downloaded Version',
+              icon: 'restore',
+              testid: 'card-menu-workflow-restore',
+            }),
+          ]
+        : [
+            leaf({
+              id: 'wildcard-details',
+              group: 1,
+              labelKey: 'wildcards.actions.details',
+              fallback: 'Details',
+              icon: 'file',
+              testid: 'card-menu-wildcard-details',
+            }),
+            leaf({
+              id: 'wildcard-toggle-active',
+              group: 1,
+              labelKey: ctx.wildcardActive ? 'wildcards.actions.deactivate' : 'wildcards.actions.activateWithOptions',
+              fallback: ctx.wildcardActive ? 'Deactivate' : 'Activate...',
+              icon: 'zap',
+              testid: 'card-menu-wildcard-toggle',
+            }),
+          ]
+    // Insert ahead of group 2/3 metadata items: place workflow/wildcard actions right after group 0 items.
+    const firstAfterGroup0 = filtered.findIndex((item) => item.group > 0)
+    const spliceIndex = firstAfterGroup0 === -1 ? filtered.length : firstAfterGroup0
+    filtered.splice(spliceIndex, 0, ...groupOne)
+    return filtered
+  }
 
   return items
 }

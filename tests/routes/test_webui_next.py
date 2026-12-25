@@ -315,6 +315,11 @@ def _build_app(static_root: Optional[Path]) -> web.Application:
         "/embeddings",
         lambda request: web.Response(text="legacy-embeddings", content_type="text/html"),
     )
+    for page in ("/other", "/workflows", "/wildcards"):
+        app.router.add_get(
+            page,
+            lambda request, marker=page: web.Response(text=f"legacy{marker}", content_type="text/html"),
+        )
     app.router.add_post("/loras", _legacy_post)
     app.router.add_get("/loras/recipes", _legacy_recipes)
     app.router.add_get("/api/lm/loras/list", _legacy_api)
@@ -661,12 +666,20 @@ async def test_default_module_middleware_uses_static_root(
 
 
 def test_preview_allowlist_covers_native_model_pages() -> None:
-    assert PREVIEW_PAGE_PATHS == frozenset({"/loras", "/checkpoints", "/embeddings"})
+    assert PREVIEW_PAGE_PATHS == frozenset(
+        {"/loras", "/checkpoints", "/embeddings", "/other", "/workflows", "/wildcards"}
+    )
 
 
 @pytest.mark.parametrize(
     ("path", "legacy_marker"),
-    [("/checkpoints", "legacy-checkpoints"), ("/embeddings", "legacy-embeddings")],
+    [
+        ("/checkpoints", "legacy-checkpoints"),
+        ("/embeddings", "legacy-embeddings"),
+        ("/other", "legacy/other"),
+        ("/workflows", "legacy/workflows"),
+        ("/wildcards", "legacy/wildcards"),
+    ],
 )
 async def test_checkpoints_and_embeddings_preview_shell_and_legacy_bridge(
     tmp_path: Path, path: str, legacy_marker: str

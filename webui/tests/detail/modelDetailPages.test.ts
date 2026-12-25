@@ -78,6 +78,19 @@ vi.mock('@/api/samplingPresets', async (importOriginal) => {
   }
 })
 
+
+const resourceMocks = vi.hoisted(() => ({
+  sendWorkflowToComfy: vi.fn(),
+  activateWildcard: vi.fn(),
+  deactivateWildcard: vi.fn(),
+  fetchWorkflowDocument: vi.fn(),
+  fetchWildcardEntryValues: vi.fn(),
+}))
+vi.mock('@/api/resourcePages', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/resourcePages')>()
+  return { ...actual, ...resourceMocks }
+})
+
 import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
 import { makeDetailMetadata, makeListModel, makeSettings } from './sheetFixtures'
 import { resetI18n } from '../components/fixtures'
@@ -190,5 +203,62 @@ describe('ModelDetailSheet on Checkpoints and Embeddings pages', () => {
       [{ node_id: 'u1', graph_id: null }],
     )
     expect(wfMocks.updateLoraCode).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('ModelDetailSheet on Workflows, Wildcards and Other pages', () => {
+  it('Workflows detail shows graph summary, Open in ComfyUI primary action, and no trigger/sampling modules', async () => {
+    resourceMocks.sendWorkflowToComfy.mockResolvedValue({ success: true })
+    await mountDetail('workflows', {
+      file_path: '/m/workflows/portrait.json',
+      file_name: 'portrait.json',
+      sub_type: 'workflow',
+      node_count: 18,
+      workflow_format: 'ui',
+      model_refs: ['realvisxl.safetensors'],
+    })
+    expect(document.body.querySelector('[data-testid="workflow-summary-panel"]')).toBeTruthy()
+    expect(document.body.querySelector('[data-testid="workflow-node-count"]')?.textContent).toBe('18')
+    expect(document.body.querySelector('[data-testid="sampling-preset-section"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="detail-trigger-words-card"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="detail-trigger-compact-strip"]')).toBeNull()
+
+    const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="detail-send-workflow"]')!
+    expect(btn.textContent).toContain('Open in ComfyUI')
+  })
+
+  it('Wildcards detail renders key browser and primary Activate toggle instead of Send', async () => {
+    resourceMocks.activateWildcard.mockResolvedValue({ success: true, resource: { active: true } })
+    await mountDetail('wildcards', {
+      file_path: '/m/wildcards/hair.txt',
+      file_name: 'hair.txt',
+      sub_type: 'wildcard',
+      active: false,
+      entries: [{ key: 'hair', effective_key: 'hair', values_count: 3 }],
+      entry_count: 1,
+      activation_namespace: '',
+      activation_aliases: {},
+    })
+    expect(document.body.querySelector('[data-testid="wildcard-detail-panel"]')).toBeTruthy()
+    expect(document.body.querySelector('[data-testid="detail-send-workflow"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="sampling-preset-section"]')).toBeNull()
+
+    const toggle = document.body.querySelector<HTMLButtonElement>('[data-testid="detail-wildcard-toggle"]')!
+    expect(toggle.textContent).toContain('Activate')
+    toggle.click()
+    await settle()
+    expect(resourceMocks.activateWildcard).toHaveBeenCalledWith('/m/wildcards/hair.txt', '', {})
+  })
+
+  it('Other detail hides Send and trigger/usage/sampling modules', async () => {
+    await mountDetail('other', {
+      file_path: '/m/vae/vae_ft.safetensors',
+      file_name: 'vae_ft.safetensors',
+      sub_type: 'vae',
+    })
+    expect(document.body.querySelector('[data-testid="detail-send-workflow"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="sampling-preset-section"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="detail-trigger-words-card"]')).toBeNull()
   })
 })

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Star } from '@lucide/vue'
+import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Star, Zap } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCardSubtypeBadge, getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge, type SubtypeBadgeMode } from '@/lib/model'
+import type { CardCopyKind, CardSendKind } from '../modelLibraryProfile'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
@@ -47,7 +48,9 @@ const props = withDefaults(
     usageSort?: boolean
     showSubtype?: boolean
     subtypeBadgeMode?: SubtypeBadgeMode
-    sendKind?: 'lora' | 'model-widget' | 'prompt-append'
+    sendKind?: CardSendKind
+    copyKind?: CardCopyKind
+    wildcardActivation?: boolean
     showFavorite?: boolean
     draggableCard?: boolean
     bulkSelectedPaths?: string[]
@@ -63,6 +66,7 @@ const props = withDefaults(
     showSubtype: true,
     subtypeBadgeMode: 'non-dominant',
     sendKind: 'lora',
+    wildcardActivation: false,
     showFavorite: true,
     draggableCard: true,
     bulkSelectedPaths: () => [],
@@ -77,6 +81,7 @@ const emit = defineEmits<{
   'toggle-favorite': [model: LoraModel]
   'open-source': [model: LoraModel]
   'copy-syntax': [model: LoraModel]
+  'toggle-wildcard': [model: LoraModel]
   'send-to-workflow': [model: LoraModel, modifiers: ModelCardModifiers]
   'edit-quant': [model: LoraModel, pos: { x: number; y: number }]
   'drop-preview': [model: LoraModel, file: File]
@@ -115,14 +120,31 @@ const sourceLabel = computed(() => {
   return t('modelCard.actions.viewOnSource', { source: target.label }, `View on ${target.label}`)
 })
 
+const showSendButton = computed(
+  () =>
+    props.sendKind !== 'none' &&
+    !props.wildcardActivation &&
+    !(props.sendKind === 'workflow-open' && Boolean(props.settings?.standalone_mode)),
+)
+const showCopyButton = computed(() => props.copyKind !== 'none' && !props.wildcardActivation)
+const wildcardToggleLabel = computed(() =>
+  props.model.active
+    ? t('wildcards.actions.deactivate', {}, 'Deactivate')
+    : t('wildcards.actions.activate', {}, 'Activate'),
+)
 const copyLabel = computed(() => {
   const badge = subtype.value.badge
   if (badge === 'CHECKPOINT') return t('modelCard.actions.copyCheckpointName', {}, 'Copy checkpoint name')
   if (badge === 'EMBEDDING') return t('modelCard.actions.copyEmbeddingName', {}, 'Copy embedding name')
+  if (props.copyKind === 'workflow-json') return t('modelCard.actions.copyWorkflowToClipboard', {}, 'Copy workflow to clipboard')
+  if (props.copyKind === 'filename') return t('loras.contextMenu.copyFilename', {}, 'Copy model filename')
   return t('modelCard.actions.copyLoRASyntax', {}, 'Copy LoRA Syntax')
 })
 
 const sendLabel = computed(() => {
+  if (props.sendKind === 'workflow-open') {
+    return t('modelCard.actions.openInComfyUI', {}, 'Open in ComfyUI')
+  }
   if (props.settings?.standalone_mode) {
     return t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
   }
@@ -340,6 +362,11 @@ function onCopySyntax(event?: Event): void {
   event?.stopPropagation()
   if (event) blurOnMouseClick(event)
   emit('copy-syntax', props.model)
+}
+
+function onWildcardToggleClick(event: MouseEvent): void {
+  event.stopPropagation()
+  emit('toggle-wildcard', props.model)
 }
 
 function onSendClick(event: MouseEvent): void {
@@ -858,6 +885,20 @@ onBeforeUnmount(stopCycle)
           <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
         </button>
         <button
+          v-if="wildcardActivation"
+          type="button"
+          class="lm-card-pill-btn grid place-items-center rounded-md transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+          :class="model.active ? 'text-[var(--lm-gold)]' : 'text-[var(--lm-on-art)]'"
+          :title="wildcardToggleLabel"
+          :aria-label="wildcardToggleLabel"
+          :aria-pressed="model.active ? 'true' : 'false'"
+          data-testid="card-wildcard-toggle"
+          @click="onWildcardToggleClick"
+        >
+          <Zap :size="14" :stroke-width="1.7" :fill="model.active ? 'currentColor' : 'none'" aria-hidden="true" />
+        </button>
+        <button
+          v-if="showSendButton"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
           :aria-label="sendLabel"
@@ -869,6 +910,7 @@ onBeforeUnmount(stopCycle)
           <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
         </button>
         <button
+          v-if="showCopyButton"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
           :aria-label="copyLabel"

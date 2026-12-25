@@ -10,7 +10,8 @@ import type { SortValue } from '@/api/types'
  * opt in by registering only their overrides.
  */
 export type SubtypeBadgeMode = 'non-dominant' | 'all' | 'none'
-export type CardSendKind = 'lora' | 'model-widget' | 'prompt-append'
+export type CardSendKind = 'lora' | 'model-widget' | 'prompt-append' | 'workflow-open' | 'none'
+export type CardCopyKind = 'lora' | 'filename' | 'embedding' | 'workflow-json' | 'none'
 
 export interface ModelLibraryProfile {
   /** URL route path, e.g. `/loras` or `/checkpoints`. */
@@ -27,6 +28,11 @@ export interface ModelLibraryProfile {
   exampleModelTypes: string[]
   subtypeBadgeMode: SubtypeBadgeMode
   sendKind: CardSendKind
+  copyKind: CardCopyKind
+  /** Wildcards show an activation bolt toggle instead of Send/Copy on cards. */
+  wildcardActivation: boolean
+  /** Opt-in setting key gating this library (`enable_other_models`, etc.). */
+  enableSettingKey?: string
   supportsUsageTips: boolean
   supportsTriggerWords: boolean
   supportsSamplingPresets: boolean
@@ -52,6 +58,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     exampleModelTypes: ['lora'],
     subtypeBadgeMode: 'non-dominant',
     sendKind: 'lora',
+    copyKind: 'lora',
+    wildcardActivation: false,
     supportsUsageTips: true,
     supportsTriggerWords: true,
     supportsSamplingPresets: false,
@@ -71,6 +79,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     exampleModelTypes: ['checkpoint'],
     subtypeBadgeMode: 'all',
     sendKind: 'model-widget',
+    copyKind: 'filename',
+    wildcardActivation: false,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: true,
@@ -91,6 +101,8 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     exampleModelTypes: ['embedding'],
     subtypeBadgeMode: 'none',
     sendKind: 'prompt-append',
+    copyKind: 'embedding',
+    wildcardActivation: false,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: false,
@@ -100,6 +112,72 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     nounFallback: 'Embedding',
     pluralNounKey: 'header.navigation.embeddings',
     pluralNounFallback: 'Embeddings',
+  },
+  other: {
+    routePath: '/other',
+    apiPrefix: 'other',
+    pageType: 'other',
+    navKey: 'other',
+    modelType: 'other',
+    exampleModelTypes: ['other'],
+    subtypeBadgeMode: 'all',
+    sendKind: 'none',
+    copyKind: 'filename',
+    wildcardActivation: false,
+    enableSettingKey: 'enable_other_models',
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'name:asc',
+    nounKey: '',
+    nounFallback: 'Other model',
+    pluralNounKey: 'header.navigation.other',
+    pluralNounFallback: 'Other Models',
+  },
+  workflows: {
+    routePath: '/workflows',
+    apiPrefix: 'workflows',
+    pageType: 'workflows',
+    navKey: 'workflows',
+    modelType: 'workflow',
+    exampleModelTypes: ['workflow'],
+    subtypeBadgeMode: 'none',
+    sendKind: 'workflow-open',
+    copyKind: 'workflow-json',
+    wildcardActivation: false,
+    enableSettingKey: 'enable_workflows',
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'name:asc',
+    nounKey: '',
+    nounFallback: 'Workflow',
+    pluralNounKey: 'header.navigation.workflows',
+    pluralNounFallback: 'Workflows',
+  },
+  wildcards: {
+    routePath: '/wildcards',
+    apiPrefix: 'wildcards',
+    pageType: 'wildcards',
+    navKey: 'wildcards',
+    modelType: 'wildcard',
+    exampleModelTypes: ['wildcard'],
+    subtypeBadgeMode: 'none',
+    sendKind: 'none',
+    copyKind: 'none',
+    wildcardActivation: true,
+    enableSettingKey: 'enable_wildcards',
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'name:asc',
+    nounKey: '',
+    nounFallback: 'Wildcard',
+    pluralNounKey: 'header.navigation.wildcards',
+    pluralNounFallback: 'Wildcards',
   },
 }
 
@@ -117,6 +195,8 @@ export function getModelLibraryProfile(apiPrefix: string | null | undefined): Mo
     exampleModelTypes: [singular],
     subtypeBadgeMode: 'all',
     sendKind: 'model-widget',
+    copyKind: 'filename',
+    wildcardActivation: false,
     supportsUsageTips: false,
     supportsTriggerWords: false,
     supportsSamplingPresets: false,
@@ -143,6 +223,9 @@ export function apiPrefixForModelType(modelType: unknown): string {
   if (value === 'lora' || value === 'loras') return 'loras'
   if (value === 'checkpoint' || value === 'checkpoints' || value === 'diffusion_model') return 'checkpoints'
   if (value === 'embedding' || value === 'embeddings') return 'embeddings'
+  if (value === 'other' || value === 'others') return 'other'
+  if (value === 'workflow' || value === 'workflows') return 'workflows'
+  if (value === 'wildcard' || value === 'wildcards') return 'wildcards'
   return ''
 }
 
@@ -155,6 +238,12 @@ export function rootLabelText(apiPrefix: string | null | undefined): string {
       return t('sidebar.checkpointRoot', {}, 'Checkpoint root')
     case 'embeddings':
       return t('sidebar.embeddingRoot', {}, 'Embedding root')
+    case 'other':
+      return t('sidebar.otherRoot', {}, 'Other root')
+    case 'workflows':
+      return t('sidebar.workflowRoot', {}, 'Workflow root')
+    case 'wildcards':
+      return t('sidebar.wildcardRoot', {}, 'Wildcard root')
     default:
       return t('sidebar.modelRoot', {}, 'Root')
   }
