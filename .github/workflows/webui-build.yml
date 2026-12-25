@@ -1,0 +1,55 @@
+name: Web UI Build & Artifacts
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - feature/**
+    paths:
+      - 'webui/**'
+      - 'locales/**'
+      - 'static/webui/**'
+      - 'scripts/check_webui_build.mjs'
+      - '.githooks/**'
+      - '.github/workflows/webui-build.yml'
+  pull_request:
+    paths:
+      - 'webui/**'
+      - 'locales/**'
+      - 'static/webui/**'
+      - 'scripts/check_webui_build.mjs'
+      - '.githooks/**'
+      - '.github/workflows/webui-build.yml'
+
+jobs:
+  test-and-verify-artifacts:
+    name: Test webui and verify static/webui freshness
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Install webui dependencies
+        working-directory: webui
+        run: npm ci
+
+      - name: Run webui unit tests
+        working-directory: webui
+        run: npm run test
+
+      - name: Typecheck webui
+        working-directory: webui
+        run: npm run typecheck
+
+      # --verify builds into a temp dir and diffs against the committed static/webui.
+      # Do NOT run `npm run build` before this step, as it overwrites static/webui in place.
+      - name: Verify committed static/webui matches source build
+        run: node scripts/check_webui_build.mjs --verify

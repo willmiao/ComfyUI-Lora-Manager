@@ -7,7 +7,7 @@ This file contains the persistent rules for coding assistants working in this re
 - Plugin entry: `__init__.py`; route registration: `py/lora_manager.py`.
 - Services: `py/services/`; route handlers: `py/routes/handlers/`.
 - Recipe system: `py/recipes/`; custom nodes: `py/nodes/`.
-- Web UI: `static/` and `templates/`.
+- Legacy Web UI: `static/js/` and `templates/`; new Studio Console SPA: `webui/src/` (Vue 3 + Vite), built into the git-tracked production bundle `static/webui/` and served at `/loras?ui=next`.
 - ComfyUI widgets: `web/comfyui/`; Vue source: `vue-widgets/`.
 - Architecture details: `docs/architecture/overview.md`.
 
@@ -20,6 +20,15 @@ cd vue-widgets
 npm run build
 npm run typecheck
 npm test
+```
+
+Studio Console SPA (`webui/`; note root `npm test` does not cover `webui/`):
+
+```bash
+cd webui
+npm run test
+npm run typecheck
+npm run build
 ```
 
 After adding UI strings to `locales/en.json`, run:
@@ -49,6 +58,19 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 - Use `app.registerExtension()` and `node.addDOMWidget(...)` for ComfyUI widgets; shared utilities live in `web/comfyui/utils.js`.
 - See `docs/dom_widget_dev_guide.md` and `docs/comfyui-dual-mode-widgets.md` before changing widget integration or dual-mode rendering.
 
+### Studio Console SPA (`webui/`)
+
+- Production at `/loras?ui=next` serves `static/webui/` (resolved via `static/webui/manifest.json`), **not** `webui/src/`. `static/webui/` is tracked in git and must be committed together with `webui/` source changes.
+- After any change to `webui/**` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `package*.json`, `vite.config.*`, `tsconfig*.json`), run `cd webui && npm run build` before committing **and before reporting the task as verified/done**. Locale JSON files in `locales/` are fetched at runtime and do not require a rebuild on their own.
+- Verify in a real browser against the **rebuilt production bundle** (`?ui=next` served by the backend). jsdom unit tests and the Vite dev server (`npm run dev`) do not prove the production bundle works. Follow `docs/testing/ui-verification.md` for sandbox isolation rules.
+- Freshness guards: `node scripts/check_webui_build.mjs --staged` (staged-input vs staged-artifact check) and `npm run check:webui-build` (`--verify`: clean build into a temp dir, byte-compare against `static/webui/`). CI workflow `.github/workflows/webui-build.yml` runs webui tests, typecheck, and `--verify`.
+- Optional pre-commit hook (`.githooks/pre-commit`, opt-in only — do not set shared `core.hooksPath` blindly when worktrees lack `.githooks`):
+
+  ```bash
+  git config extensions.worktreeConfig true
+  git config --worktree core.hooksPath .githooks
+  ```
+
 ## Data, Routing, and Path Safety
 
 - `.civitai.info` files belong to third-party apps and are read-only. LoRA Manager owns `.metadata.json` sidecars; never write, modify, or delete `.civitai.info` files.
@@ -69,6 +91,7 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
 ## UI Verification
 
 - Agents are expected to perform UI visual and interaction verification themselves using browser automation, screenshots, and DOM measurements when changes affect layout, density, controls, or visual behavior. Do not defer browser verification to the user by rule.
+- For `webui/` UI changes, run `cd webui && npm run build` first and verify the rebuilt `static/webui` bundle served at `?ui=next`, not just jsdom tests or `npm run dev`.
 - Read `docs/testing/ui-verification.md` before browser, headless, or E2E verification.
 - Sandbox live checks with `--settings-path <sandbox>/settings` and model folders under `/tmp`; never write real settings, model libraries, workflows, caches, or other user state.
 

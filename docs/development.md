@@ -94,6 +94,40 @@ npm test
 
 Use `npm run dev` for watch-mode builds during widget development. Production output is written to `web/comfyui/vue-widgets/`.
 
+## New web UI (Studio Console SPA, `webui/`)
+
+From `webui/`:
+
+```bash
+npm ci
+npm run test        # Vitest suite for webui/
+npm run typecheck   # vue-tsc --noEmit
+npm run build       # vue-tsc --noEmit + vite build -> ../static/webui
+npm run dev         # Vite dev server on port 5173 proxying to LM_BACKEND (default http://127.0.0.1:8188)
+```
+
+Production (`/loras?ui=next`) serves `static/webui/` using `static/webui/manifest.json`. `static/webui/` is **tracked in git**: whenever you change `webui` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `webui/package*.json`, `vite.config.*`, `tsconfig*.json`), run `npm run build` and commit the updated `static/webui/` together with the source. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect build hashes.
+
+Before committing or delivering a UI change, verify in a real browser against the rebuilt `static/webui` bundle (`?ui=next`), not only Vitest/jsdom or `npm run dev` (see `docs/testing/ui-verification.md`).
+
+Artifact consistency checks (from repository root):
+
+```bash
+node scripts/check_webui_build.mjs --staged   # fast staged-input check (used by pre-commit hook)
+npm run check:webui-build                     # clean temp build + SHA-256 comparison vs static/webui
+```
+
+CI (`.github/workflows/webui-build.yml`) runs webui unit tests, typecheck, and `--verify` on pushes to `main`, `master`, and `feature/**` and on matching pull requests.
+
+Optional local pre-commit hook (versioned in `.githooks/pre-commit`, opt-in only). Because git hooks paths live in `.git/config` by default and are **shared across worktrees**, prefer per-worktree configuration so branches without `.githooks/` cannot break commits with exit 127:
+
+```bash
+git config extensions.worktreeConfig true
+git config --worktree core.hooksPath .githooks
+```
+
+If you use `git config core.hooksPath .githooks` globally for the repo instead, make sure `.githooks/pre-commit` exists in every active worktree. To disable for one worktree: `git config --worktree --unset core.hooksPath` (or `git config --unset core.hooksPath` for shared config).
+
 ## Test conventions
 
 Backend configuration lives in `pytest.ini`, including `--import-mode=importlib` and `testpaths=tests`. Fixtures in `tests/conftest.py` mock ComfyUI dependencies; use `tmp_path_factory` for isolation. Relevant markers include `@pytest.mark.asyncio` and `@pytest.mark.no_settings_dir_isolation` for tests that need real settings paths.

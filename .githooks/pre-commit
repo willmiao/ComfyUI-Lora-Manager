@@ -1,0 +1,18 @@
+#!/bin/sh
+# Pre-commit guard: webui source changes must ship rebuilt static/webui artifacts.
+# Safe to opt in per worktree via `core.hooksPath` (see docs/development.md).
+
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+script="$repo_root/scripts/check_webui_build.mjs"
+
+# Guard against shared hook paths resolving into a worktree without this payload.
+if [ ! -f "$script" ]; then
+  exit 0
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: 'node' not found on PATH; cannot verify webui build staging." >&2
+  exit 1
+fi
+
+exec node "$script" --staged
