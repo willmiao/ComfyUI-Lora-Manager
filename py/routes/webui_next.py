@@ -31,9 +31,19 @@ from ..utils.url_utils import relative_root_prefix
 
 logger = logging.getLogger(__name__)
 
-# Page paths eligible for the preview. Kept to the LoRAs page for now so the
-# other manager pages and every API route keep using the legacy UI.
-PREVIEW_PAGE_PATHS: frozenset[str] = frozenset({"/loras"})
+# Native Vue module page paths eligible for the opt-in preview shell. Classic
+# templates still serve these URLs for non-opted-in requests and `ui=legacy`,
+# keeping both UIs available in parallel; every API route stays untouched.
+PREVIEW_PAGE_PATHS: frozenset[str] = frozenset({
+    "/loras",
+    "/loras/recipes",
+    "/checkpoints",
+    "/embeddings",
+    "/other",
+    "/workflows",
+    "/wildcards",
+    "/statistics",
+})
 
 # Preview opt-in cookie: 30 days, shared across all LoRA Manager pages so the
 # choice sticks while the user navigates.

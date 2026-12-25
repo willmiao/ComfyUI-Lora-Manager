@@ -10,6 +10,8 @@ cache/
 civitai/
 stats/
 wildcards/
+!webui/src/features/wildcards/
+!webui/tests/features/wildcards/
 backups/
 # Portable-mode centralized sidecar storage (<repo>/sidecars): user data that
 # must survive pulls and stay out of git status

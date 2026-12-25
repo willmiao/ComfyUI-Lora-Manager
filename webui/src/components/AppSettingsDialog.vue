@@ -49,7 +49,7 @@ import type { ThemeMode } from '@/runtime/theme'
 
 type UiMode = 'next' | 'legacy'
 type SectionId = 'general' | 'interface' | 'library' | 'organization' | 'nodes' | 'about'
-type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled' | 'show_version_on_card' | 'group_by_model' | 'use_new_license_icons' | 'include_trigger_words' | 'hide_early_access_updates' | 'hide_paid_updates' | 'price_tracking_enabled' | 'enable_civarchive_api' | 'enable_openmodeldb_api' | 'skip_previously_downloaded_model_versions'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled' | 'show_version_on_card' | 'group_by_model' | 'use_new_license_icons' | 'include_trigger_words' | 'hide_early_access_updates' | 'hide_paid_updates' | 'price_tracking_enabled' | 'enable_civarchive_api' | 'enable_openmodeldb_api' | 'skip_previously_downloaded_model_versions' | 'enable_workflows' | 'enable_wildcards' | 'enable_other_models'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -149,6 +149,11 @@ const NON_SECRET_FIELDS = [
   'skip_previously_downloaded_model_versions',
   'sidecar_storage_mode',
   'sidecar_storage_path',
+  'enable_workflows',
+  'enable_wildcards',
+  'enable_other_models',
+  'workflow_path',
+  'wildcard_path',
 ] as const
 
 type NonSecretKey = (typeof NON_SECRET_FIELDS)[number]
@@ -191,6 +196,11 @@ const NEW_SCALAR_DEFAULTS: Record<string, string | boolean> = {
   skip_previously_downloaded_model_versions: false,
   sidecar_storage_mode: 'alongside',
   sidecar_storage_path: '',
+  enable_workflows: false,
+  enable_wildcards: false,
+  enable_other_models: false,
+  workflow_path: '',
+  wildcard_path: '',
 }
 
 interface SelectOpt { value: string; label: string }
@@ -401,6 +411,11 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'download_root_rules', section: 'organization', label: t('settings.downloadRootRules.title', {}) },
   { fieldId: 'sidecar_storage_mode', section: 'library', label: t('settings.sidecarStorage.mode', {}) },
   { fieldId: 'sidecar_storage_path', section: 'library', label: t('settings.sidecarStorage.path', {}) },
+  { fieldId: 'enable_workflows', section: 'library', label: t('header.navigation.workflows', {}) },
+  { fieldId: 'enable_wildcards', section: 'library', label: t('header.navigation.wildcards', {}) },
+  { fieldId: 'enable_other_models', section: 'library', label: t('header.navigation.other', {}) },
+  { fieldId: 'workflow_path', section: 'library', label: t('webui.settings.workflowLibraryFolderLabel', {}) },
+  { fieldId: 'wildcard_path', section: 'library', label: t('webui.settings.wildcardLibraryFolderLabel', {}) },
   ]
   return items.filter((entry) => {
     if (entry.fieldId === 'example_images_local_root') return draft.example_images_open_mode !== 'system'
@@ -828,6 +843,16 @@ const defaultRootRows = computed(() => {
     return { ...d, opts }
   })
 })
+
+const moduleLibrarySwitches = computed(() => [
+  { key: 'enable_workflows' as SwitchKey, label: t('header.navigation.workflows', {}), help: t('settings.folderSettings.enableWorkflowsHelp', {}) },
+  { key: 'enable_wildcards' as SwitchKey, label: t('header.navigation.wildcards', {}), help: t('settings.folderSettings.enableWildcardsHelp', {}) },
+  { key: 'enable_other_models' as SwitchKey, label: t('header.navigation.other', {}), help: t('settings.folderSettings.enableOtherModelsHelp', {}) },
+])
+const moduleLibraryPaths = computed(() => [
+  { key: 'workflow_path' as const, label: t('webui.settings.workflowLibraryFolderLabel', {}), placeholder: t('settings.folderSettings.workflowFolderPlaceholder', {}), help: t('settings.folderSettings.workflowFolderHelp', {}) },
+  { key: 'wildcard_path' as const, label: t('webui.settings.wildcardLibraryFolderLabel', {}), placeholder: t('settings.folderSettings.wildcardFolderPlaceholder', {}), help: t('settings.folderSettings.wildcardFolderHelp', {}) },
+])
 
 const remainingBaseOptions = computed(() => baseModelOptions.value.filter((n) => !skipBaseModels.value.includes(n)))
 
@@ -2377,6 +2402,37 @@ onBeforeUnmount(() => {
                 <ul v-if="loraRoots.length" class="max-h-[140px] overflow-y-auto" data-testid="settings-library-roots-list">
                   <li v-for="root in loraRoots" :key="root" class="truncate border-b border-line px-[18px] py-2 font-mono text-[12px] text-ink-soft last:border-b-0" :title="root">{{ root }}</li>
                 </ul>
+              </div>
+
+<div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-module-libraries">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.moduleLibrariesCard', {}) }}</div>
+                <div v-for="sw in moduleLibrarySwitches" :key="sw.key" class="flex min-h-[54px] items-center justify-between gap-4 border-b border-line px-[18px] py-2" :title="sw.help">
+                  <label :for="`settings-field-${sw.key}`" class="text-[13.5px] font-medium text-ink">{{ sw.label }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${sw.key}`"
+                    :data-testid="`settings-field-${sw.key}`"
+                    :aria-checked="draft[sw.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft[sw.key] ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass(sw.key)]"
+                    @click="toggleSwitch(sw.key)"
+                  ><span class="absolute top-[2px] h-[16px] w-[16px] rounded-full transition-transform" :class="draft[sw.key] ? 'translate-x-[17px] bg-accent-ink' : 'translate-x-[2px] bg-muted'" /></button>
+                </div>
+                <div v-for="row in moduleLibraryPaths" :key="row.key" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2 last:border-b-0">
+                  <label :for="`settings-field-${row.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ row.label }}</label>
+                  <input
+                    :id="`settings-field-${row.key}`"
+                    v-model="draft[row.key]"
+                    type="text"
+                    autocomplete="off"
+                    :placeholder="row.placeholder"
+                    :data-testid="`settings-field-${row.key}`"
+                    :title="row.help"
+                    class="h-10 min-w-[220px] flex-1 rounded-[10px] border border-line-strong bg-[var(--lm-input)] px-3 font-mono text-[12.5px] text-ink outline-none focus:border-accent"
+                    :class="fieldRingClass(row.key)"
+                  />
+                </div>
               </div>
 
 <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">

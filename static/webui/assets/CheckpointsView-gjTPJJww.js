@@ -1,0 +1,1 @@
+import{Cr as e,_r as t,jr as n}from"./index-Cu3FD8Zr.js";import{t as r}from"./ModelFamilyView-WuQ4aCbJ.js";var i=e({__name:`CheckpointsView`,setup(e){return(e,i)=>(n(),t(r,{prefix:`checkpoints`}))}});export{i as default};
