@@ -84,18 +84,6 @@ export async function restoreWorkflowDownloaded(filePath: string, client: HttpCl
   return data
 }
 
-export interface WorkflowComfyState {
-  client_id?: string
-  file_path?: string
-  sha256?: string
-  dirty?: boolean
-}
-
-export async function fetchWorkflowComfyStates(client: HttpClient = defaultHttp): Promise<WorkflowComfyState[]> {
-  const data = await client.get<{ success?: boolean; states?: WorkflowComfyState[] }>('/api/lm/workflows/comfyui-state')
-  return Array.isArray(data?.states) ? data.states : []
-}
-
 /* ----------------------------- Wildcards ----------------------------- */
 
 export interface WildcardActivateResult extends Record<string, unknown> {

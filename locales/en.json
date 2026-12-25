@@ -1681,12 +1681,6 @@
   "workflows": {
     "title": "Workflows",
     "itemLabel": "Workflow",
-    "summary": {
-      "title": "Workflow graph",
-      "nodes": "Nodes",
-      "format": "Format",
-      "modelRefs": "Referenced model files"
-    },
     "filter": {
       "title": "Filter Workflows"
     },

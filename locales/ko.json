@@ -1681,12 +1681,6 @@
     "workflows": {
         "title": "워크플로",
         "itemLabel": "워크플로",
-        "summary": {
-            "title": "[TODO: Translate] Workflow graph",
-            "nodes": "[TODO: Translate] Nodes",
-            "format": "[TODO: Translate] Format",
-            "modelRefs": "[TODO: Translate] Referenced model files"
-        },
         "filter": {
             "title": "워크플로 필터"
         },

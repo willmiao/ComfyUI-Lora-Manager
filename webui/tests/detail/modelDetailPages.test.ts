@@ -208,7 +208,7 @@ describe('ModelDetailSheet on Checkpoints and Embeddings pages', () => {
 
 
 describe('ModelDetailSheet on Workflows, Wildcards and Other pages', () => {
-  it('Workflows detail shows graph summary, Open in ComfyUI primary action, and no trigger/sampling modules', async () => {
+  it('Workflows detail matches legacy Overview (no custom graph panel or triggers) with Open in ComfyUI action', async () => {
     resourceMocks.sendWorkflowToComfy.mockResolvedValue({ success: true })
     await mountDetail('workflows', {
       file_path: '/m/workflows/portrait.json',
@@ -218,14 +218,16 @@ describe('ModelDetailSheet on Workflows, Wildcards and Other pages', () => {
       workflow_format: 'ui',
       model_refs: ['realvisxl.safetensors'],
     })
-    expect(document.body.querySelector('[data-testid="workflow-summary-panel"]')).toBeTruthy()
-    expect(document.body.querySelector('[data-testid="workflow-node-count"]')?.textContent).toBe('18')
+    expect(document.body.querySelector('[data-testid="workflow-summary-panel"]')).toBeNull()
     expect(document.body.querySelector('[data-testid="sampling-preset-section"]')).toBeNull()
     expect(document.body.querySelector('[data-testid="detail-trigger-words-card"]')).toBeNull()
     expect(document.body.querySelector('[data-testid="detail-trigger-compact-strip"]')).toBeNull()
 
     const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="detail-send-workflow"]')!
     expect(btn.textContent).toContain('Open in ComfyUI')
+    btn.click()
+    await settle()
+    expect(resourceMocks.sendWorkflowToComfy).toHaveBeenCalledWith('/m/workflows/portrait.json')
   })
 
   it('Wildcards detail renders key browser and primary Activate toggle instead of Send', async () => {

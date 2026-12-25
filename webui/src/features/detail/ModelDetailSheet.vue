@@ -67,7 +67,6 @@ import {
   type PreparedModelSend,
 } from '@/features/library/modelCopySend'
 import SamplingPresetSection from './components/SamplingPresetSection.vue'
-import WorkflowSummaryPanel from './components/WorkflowSummaryPanel.vue'
 import WildcardDetailPanel from './components/WildcardDetailPanel.vue'
 import type {
   AppSettings,
@@ -622,19 +621,6 @@ const resourcePanelModel = computed<Record<string, unknown>>(() => ({
   ...(((detailsQuery.data.value as unknown as { metadata?: Record<string, unknown> } | undefined)?.metadata) || {}),
 }))
 const wildcardActiveState = computed(() => Boolean(resourcePanelModel.value.active))
-const workflowNodeCount = computed<number | null>(() => {
-  const raw = resourcePanelModel.value.node_count
-  return typeof raw === 'number' && Number.isFinite(raw) ? raw : null
-})
-const workflowModelRefs = computed<string[]>(() =>
-  Array.isArray(resourcePanelModel.value.model_refs)
-    ? (resourcePanelModel.value.model_refs as unknown[]).map(String).filter(Boolean)
-    : [],
-)
-const workflowFormat = computed<string | null>(() => {
-  const raw = resourcePanelModel.value.workflow_format
-  return typeof raw === 'string' && raw ? raw : null
-})
 
 function applyWildcardResourceUpdate(resource: Record<string, unknown>): void {
   const fp = targetFilePath.value
@@ -5312,16 +5298,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
 
-                <!-- Workflow graph summary and wildcard key browser slots. -->
-                <WorkflowSummaryPanel
-                  v-if="props.resourceKind === 'workflows'"
-                  :key="targetFilePath"
-                  :file-path="targetFilePath"
-                  :node-count="workflowNodeCount"
-                  :workflow-format="workflowFormat"
-                  :model-refs="workflowModelRefs"
-                  :standalone="isWorkflowStandalone"
-                />
+                <!-- Wildcard key browser slot. -->
                 <WildcardDetailPanel
                   v-if="isWildcardDetail"
                   :key="targetFilePath"

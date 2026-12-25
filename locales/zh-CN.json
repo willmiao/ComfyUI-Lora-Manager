@@ -1681,12 +1681,6 @@
     "workflows": {
         "title": "工作流",
         "itemLabel": "工作流",
-        "summary": {
-            "title": "[TODO: Translate] Workflow graph",
-            "nodes": "[TODO: Translate] Nodes",
-            "format": "[TODO: Translate] Format",
-            "modelRefs": "[TODO: Translate] Referenced model files"
-        },
         "filter": {
             "title": "筛选工作流"
         },
