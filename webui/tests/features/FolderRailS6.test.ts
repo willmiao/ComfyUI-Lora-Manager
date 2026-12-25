@@ -376,26 +376,11 @@ describe('FolderRail S6 folder context operations', () => {
     expect(document.body.querySelector('[data-folder-rel="EmptyOnly"]')).toBeNull()
   })
 
-  it('6. status card popover links navigate to native duplicates and dispatch excluded event', async () => {
+  it('6. rail does not duplicate the header duplicates/excluded entry points in a bottom card', async () => {
     await mountRail('/loras')
-    const onExcluded = vi.fn()
-    window.addEventListener('lm:open-excluded', onExcluded)
-    try {
-      bq('folder-status-details-trigger').click()
-      await settle(40)
-
-      bq('folder-status-find-duplicates').click()
-      await settle(20)
-      expect(router.currentRoute.value.query.view).toBe('duplicates')
-
-      bq('folder-status-details-trigger').click()
-      await settle(40)
-      bq('folder-status-manage-excluded').click()
-      await settle(20)
-      expect(onExcluded).toHaveBeenCalledTimes(1)
-      expect(router.currentRoute.value.query.view).toBeUndefined()
-    } finally {
-      window.removeEventListener('lm:open-excluded', onExcluded)
-    }
+    expect(document.querySelector('[data-testid="folder-status-card"]')).toBeNull()
+    expect(document.querySelector('[data-testid="folder-status-find-duplicates"]')).toBeNull()
+    expect(document.querySelector('[data-testid="folder-status-manage-excluded"]')).toBeNull()
+    expect(document.querySelector('[data-testid="folder-status-rescan"]')).toBeNull()
   })
 })

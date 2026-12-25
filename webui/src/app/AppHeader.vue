@@ -201,6 +201,11 @@ function focusSearch(): void {
   searchInput.value?.select()
 }
 
+const isApplePlatform =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+const searchShortcutLabel = isApplePlatform ? '⌘F' : 'Ctrl+F'
+
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (!isLibrary.value || event.defaultPrevented) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
@@ -380,7 +385,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         <button
           v-if="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           type="button"
-          class="ml-auto grid h-6 w-[42px] flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+          class="ml-auto grid h-6 w-7 flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
           :aria-label="t('settings.search.clear', {}, 'Clear search')"
           @click="clearSearch"
         >
@@ -388,8 +393,9 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         </button>
         <kbd
           v-else
-          class="search-kbd flex w-[42px] flex-none justify-center whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1.5 py-0.5 font-mono lm-t-kbd text-subtle"
-        >Ctrl F</kbd>
+          data-testid="header-search-kbd"
+          class="search-kbd ml-auto flex h-5 flex-none items-center whitespace-nowrap rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1.5 font-mono lm-t-kbd leading-none text-subtle"
+        >{{ searchShortcutLabel }}</kbd>
 
         <PopoverRoot v-if="!ui.excludedModeActive">
           <PopoverTrigger as-child>

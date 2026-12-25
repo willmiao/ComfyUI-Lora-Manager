@@ -7,6 +7,7 @@ import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
 
 let wrapper: VueWrapper | null = null
+const originalPlatform = window.navigator.platform
 
 async function mountHeader(query = '') {
   const pinia = createPinia()
@@ -30,6 +31,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  Object.defineProperty(window.navigator, 'platform', { configurable: true, value: originalPlatform })
   wrapper?.unmount()
   wrapper = null
   document.body.innerHTML = ''
@@ -58,6 +60,23 @@ describe('AppHeader i18n and focus rings', () => {
     expect(ui.settingsDialogOpen).toBe(false)
     await w.find('[data-testid="header-settings-trigger"]').trigger('click')
     expect(ui.settingsDialogOpen).toBe(true)
+  })
+
+  it('sizes the search shortcut kbd by content with horizontal padding and shows platform label', async () => {
+    Object.defineProperty(window.navigator, 'platform', { configurable: true, value: 'Linux x86_64' })
+    const w = await mountHeader()
+    const kbd = w.find('[data-testid="header-search-kbd"]')
+    expect(kbd.exists()).toBe(true)
+    expect(kbd.text()).toBe('Ctrl+F')
+    expect(kbd.classes()).toContain('px-1.5')
+    expect(kbd.classes().some((c) => /^w-\[/.test(c))).toBe(false)
+
+    wrapper?.unmount()
+    Object.defineProperty(window.navigator, 'platform', { configurable: true, value: 'MacIntel' })
+    const macW = await mountHeader()
+    const macKbd = macW.find('[data-testid="header-search-kbd"]')
+    expect(macKbd.text()).toBe('⌘F')
+    expect(macKbd.classes().some((c) => /^w-\[/.test(c))).toBe(false)
   })
 
   it('rebinds header search to Excluded query in Excluded mode (no URL q change) and hides it in Duplicates mode', async () => {

@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsDownUp,
-  EyeOff,
-  Files,
   FolderPlus,
   FolderInput,
   House,
@@ -31,16 +29,11 @@ import {
   DropdownMenuRoot,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  PopoverContent,
-  PopoverPortal,
-  PopoverRoot,
-  PopoverTrigger,
 } from 'reka-ui'
 import {
   buildFolderTree,
   cancelCurrentLoraTask,
   createModelFolder,
-  fetchCollectionOverview,
   fetchFolderIndex,
   fetchLoraRoots,
   fetchUnifiedFolderNodes,
@@ -70,7 +63,7 @@ import {
 } from '@/features/library/folderActions'
 import { formatGateEventsText, summarizeGateEvents } from '@/features/library/updateChecks'
 import type { FolderNode } from '@/api/types'
-import { formatCompactCount, formatCount, formatCountTitle, formatFileSize } from '@/lib/format'
+import { formatCompactCount, formatCount, formatCountTitle } from '@/lib/format'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
 import { t } from '@/i18n'
 import {
@@ -117,13 +110,6 @@ const folderQuery = useQuery({
   queryFn: () => fetchFolderIndex(),
   staleTime: 60_000,
   placeholderData: keepPreviousData,
-})
-
-const overviewQuery = useQuery({
-  queryKey: ['stats', 'collection-overview'],
-  queryFn: () => fetchCollectionOverview(),
-  staleTime: 120_000,
-  retry: 1,
 })
 
 const sessionValidFolders = new Set<string>()
@@ -179,7 +165,6 @@ const tree = computed<FolderNode[]>(() => {
   return showEmptyFolders.value ? merged : filterNonEmptyFolderTree(merged)
 })
 const rootCount = computed(() => Number(folderQuery.data.value?.root?.count) || 0)
-const overview = computed(() => overviewQuery.data.value?.data)
 
 function readStoredExpanded(): Set<string> {
   const raw = readStorage(EXPANDED_STORAGE_KEY)
@@ -1191,64 +1176,9 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
   }
 }
 
-const rescanMutation = useMutation({
-  mutationFn: () => scanLoras({ fullRebuild: false }),
-  onSuccess: async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['loras'] }),
-      queryClient.invalidateQueries({ queryKey: ['stats'] }),
-      queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
-    ])
-    toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
-  },
-  onError: (error: unknown) => {
-    toast.error(
-      t('webui.library.refreshFailed', { message: (error as Error)?.message || '' }, 'Could not refresh the library.'),
-    )
-  },
-})
-
-const statusState = computed<'loading' | 'ready' | 'error'>(() => {
-  // Folder data drives whether the library itself is usable; a failed totals
-  // query only degrades the details popover and must not mark the library
-  // unavailable while the grid is working.
-  if (folderQuery.isError.value) return 'error'
-  if (folderQuery.isPending.value) return 'loading'
-  return 'ready'
-})
-
-const statusLabel = computed(() => {
-  if (statusState.value === 'error') return t('sidebar.libraryStatus.error', {}, 'Library unavailable')
-  if (statusState.value === 'loading') return t('sidebar.libraryStatus.loading', {}, 'Loading library')
-  return t('sidebar.libraryStatus.ready', {}, 'Library ready')
-})
-
 const countLocale = () => (ui.settings.language && ui.settings.language !== 'en' ? ui.settings.language : 'en-US')
 const formatCountLocalized = (value: number) => formatCount(value, ui.settings.language === 'en' ? 'en-US' : undefined)
 const formatCompactCountLocalized = (value: number) => formatCompactCount(value, countLocale())
-const detailsPopoverOpen = ref(false)
-
-function openDuplicatesFromStatus(): void {
-  detailsPopoverOpen.value = false
-  void router.push({ path: route.path, query: { ...route.query, view: 'duplicates' } }).catch(() => {})
-}
-
-function openExcludedFromStatus(): void {
-  detailsPopoverOpen.value = false
-  if (route.query.view === 'duplicates') {
-    const next = { ...route.query } as Record<string, unknown>
-    delete next.view
-    void router.push({ path: route.path, query: next as never }).catch(() => {})
-  }
-  window.dispatchEvent(new CustomEvent('lm:open-excluded'))
-}
-
-const {
-  triggerEl: detailsTriggerEl,
-  onTriggerKeydown: onDetailsTriggerKeydown,
-  onTriggerPointerdown: onDetailsTriggerPointerdown,
-  onCloseAutoFocus: onDetailsCloseAutoFocus,
-} = useTriggerFocusRestore()
 </script>
 
 <template>
@@ -1598,135 +1528,6 @@ const {
       <span class="min-w-0 flex-1 leading-snug">
         {{ t('webui.folder.dropToMoveHint', { count: cardDragSession.paths.length }) }}
       </span>
-    </div>
-
-    <!-- Status + details -->
-    <div class="mt-3 flex-none border-t border-line pt-2.5">
-      <div class="rounded-[10px] border border-line bg-surface-2/40 p-2" data-testid="folder-status-card">
-        <div class="flex items-center justify-between px-0.5">
-          <span class="flex min-w-0 items-center gap-1.5 lm-t-xs text-muted">
-            <span
-              class="size-[5px] flex-none rounded-full"
-              :class="{
-                'bg-success shadow-[0_0_0_3px_rgba(111,198,144,.1)]': statusState === 'ready',
-                'bg-amber': statusState === 'loading',
-                'bg-danger': statusState === 'error',
-              }"
-            />
-            <span class="truncate">{{ statusLabel }}</span>
-          </span>
-        </div>
-
-        <PopoverRoot v-model:open="detailsPopoverOpen">
-        <PopoverTrigger as-child>
-          <button
-            ref="detailsTriggerEl"
-            type="button"
-            @keydown="onDetailsTriggerKeydown"
-            @pointerdown="onDetailsTriggerPointerdown"
-            class="mt-1 flex h-8 w-full items-center justify-between gap-2 rounded-md px-1 text-left text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
-            :aria-label="t('sidebar.libraryDetails.open', {}, 'Open library details')"
-            data-testid="folder-status-details-trigger"
-          >
-            <span class="min-w-0 flex-1 truncate lm-t-xs tabular-nums">
-              <template v-if="overview">
-                {{ formatCountLocalized(overview.lora_count) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }} · {{ formatFileSize(overview.lora_size ?? overview.total_size) }}
-              </template>
-              <template v-else>
-                {{ formatCountLocalized(rootCount) }} {{ t('sidebar.libraryDetails.models', {}, 'models') }}
-              </template>
-            </span>
-            <ChevronRight :size="12" :stroke-width="2" class="flex-none text-subtle" aria-hidden="true" />
-          </button>
-        </PopoverTrigger>
-        <PopoverPortal>
-          <PopoverContent @close-auto-focus="onDetailsCloseAutoFocus"
-            side="top"
-            align="start"
-            :side-offset="8"
-            :collision-padding="10"
-            data-testid="folder-status-popover"
-            class="z-[70] w-[320px] rounded-xl border border-line-strong bg-surface p-4 shadow-[var(--lm-menu-shadow)]"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <span class="lm-t-sm font-semibold text-ink">
-                {{ t('sidebar.libraryDetails.title', {}) }}
-              </span>
-              <button
-                type="button"
-                class="grid size-6 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-                :aria-label="t('common.actions.close', {}, 'Close')"
-                data-testid="folder-status-details-close"
-                @click="detailsPopoverOpen = false"
-              >
-                <X :size="14" :stroke-width="1.8" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div v-if="overview" class="mt-3 grid grid-cols-3 gap-2">
-              <div class="flex flex-col gap-0.5">
-                <span class="lm-t-stat font-semibold tabular-nums text-ink">{{ formatCountLocalized(overview.lora_count) }}</span>
-                <span class="font-sans lm-t-xs text-muted">{{ t('sidebar.libraryDetails.loras', {}, 'LoRAs') }}</span>
-              </div>
-              <div class="flex flex-col gap-0.5">
-                <span class="lm-t-stat font-semibold tabular-nums text-ink">{{ formatCountLocalized(overview.checkpoint_count) }}</span>
-                <span class="font-sans lm-t-xs text-muted">{{ t('sidebar.libraryDetails.checkpoints', {}, 'Checkpoints') }}</span>
-              </div>
-              <div class="flex flex-col gap-0.5">
-                <span class="lm-t-stat font-semibold tabular-nums text-ink">{{ formatCountLocalized(overview.embedding_count) }}</span>
-                <span class="font-sans lm-t-xs text-muted">{{ t('sidebar.libraryDetails.embeddings', {}, 'Embeddings') }}</span>
-              </div>
-            </div>
-            <div v-else-if="overviewQuery.isError.value" class="mt-3 flex items-center gap-2 rounded-lg border border-line bg-ground px-2.5 py-2 lm-t-xs text-danger">
-              <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
-              {{ t('sidebar.libraryDetails.overviewFailed', {}, 'Library totals are unavailable right now.') }}
-            </div>
-
-            <div
-              class="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 lm-t-xs"
-              :title="t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)')"
-            >
-              <span class="text-subtle">{{ t('sidebar.libraryDetails.onDisk', {}, 'On disk') }}</span>
-              <span class="tabular-nums lm-t-xs text-ink-soft">{{ overview ? formatFileSize(overview.lora_size ?? overview.total_size) : '—' }}</span>
-            </div>
-
-            <div class="mt-3 flex flex-col gap-0.5 border-t border-line pt-2">
-              <button
-                type="button"
-                data-testid="folder-status-rescan"
-                class="flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left lm-t-sm font-normal text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
-                :disabled="rescanMutation.isPending.value"
-                @click="rescanMutation.mutate()"
-              >
-                <LoaderCircle v-if="rescanMutation.isPending.value" :size="14" :stroke-width="1.8" class="flex-none animate-spin" aria-hidden="true" />
-                <RefreshCw v-else :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
-                <span class="truncate">
-                  {{ rescanMutation.isPending.value ? t('sidebar.libraryDetails.rescanning', {}, 'Rescanning…') : t('sidebar.libraryDetails.rescan', {}, 'Rescan') }}
-                </span>
-              </button>
-              <button
-                type="button"
-                data-testid="folder-status-find-duplicates"
-                class="flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left lm-t-sm font-normal text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                @click="openDuplicatesFromStatus"
-              >
-                <Files :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
-                <span class="truncate">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
-              </button>
-              <button
-                type="button"
-                data-testid="folder-status-manage-excluded"
-                class="flex h-[32px] w-full items-center gap-2 rounded-md px-2 text-left lm-t-sm font-normal text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-                @click="openExcludedFromStatus"
-              >
-                <EyeOff :size="14" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
-                <span class="truncate">{{ t('globalContextMenu.manageExcludedModels.label', {}, 'Manage Excluded Models') }}</span>
-              </button>
-            </div>
-          </PopoverContent>
-        </PopoverPortal>
-        </PopoverRoot>
-      </div>
     </div>
 
     <AppContextMenu
