@@ -426,12 +426,7 @@ const updatedLabel = computed(() => {
   return t('webui.detail.updated', { date }, `Updated ${date}`)
 })
 
-const hasCreatorRow = computed(() =>
-  Boolean(
-    detail.value &&
-      (supportsCreatorEditing.value || detail.value.creatorName || updatedLabel.value || detail.value.updateAvailable),
-  ),
-)
+const hasCreatorRow = computed(() => Boolean(detail.value))
 
 const effectiveFavorite = computed(() => props.favorite ?? detail.value?.favorite ?? false)
 const favoriteLabel = computed(() =>
@@ -465,10 +460,7 @@ const creatorProfileUrl = computed(() => {
 
 const creatorPickerOpen = ref(false)
 const creatorChipWrapEl = ref<HTMLElement | null>(null)
-const supportsCreatorEditing = computed(() => props.resourceKind !== 'workflows')
-const creatorMetadataPrefix = computed(() =>
-  ['loras', 'checkpoints', 'embeddings', 'other', 'wildcards'].includes(props.resourceKind) ? props.resourceKind : 'loras',
-)
+const creatorMetadataPrefix = computed(() => props.resourceKind || 'loras')
 const currentCreator = computed<CreatorSelection | null>(() => {
   const username = detail.value?.creatorName?.trim() || ''
   if (!username) return null
@@ -4657,7 +4649,6 @@ onBeforeUnmount(() => {
                           data-testid="detail-creator-manual"
                         >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}))) }}</span>
                         <button
-                          v-if="supportsCreatorEditing"
                           type="button"
                           class="lm-field-edit-btn lm-lowfreq-edit-btn"
                           :aria-label="t('modals.model.metadata.creatorEdit', {})"
@@ -4671,7 +4662,7 @@ onBeforeUnmount(() => {
                         </button>
                       </template>
                       <button
-                        v-else-if="supportsCreatorEditing"
+                        v-else
                         type="button"
                         class="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-strong px-2 text-xs text-subtle transition-colors hover:border-accent hover:text-accent"
                         :title="t('modals.model.metadata.creatorAdd', {})"
@@ -4692,7 +4683,7 @@ onBeforeUnmount(() => {
                         @saved="onCreatorSaved"
                       />
                     </div>
-                    <span v-if="updatedLabel && (detail.creatorName || supportsCreatorEditing)" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
+                    <span v-if="updatedLabel" class="size-[3px] shrink-0 rounded-full bg-line-bright" aria-hidden="true" />
                     <span v-if="updatedLabel" class="text-xs text-subtle" data-testid="detail-updated">{{ updatedLabel }}</span>
                   </div>
                 </div>

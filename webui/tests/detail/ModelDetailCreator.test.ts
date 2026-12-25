@@ -141,11 +141,15 @@ describe('ModelDetailSheet creator editing', () => {
     expect(q('detail-add-creator').textContent).toContain('Add creator')
   })
 
-  it('keeps creator editing hidden for workflows', async () => {
+  it('allows creator viewing and editing for workflows with the edit pencil and add chip', async () => {
     await mountSheet({ resourceKind: 'workflows' })
     expect(q('detail-creator-link').getAttribute('href')).toContain('/user/Alicient')
-    expect(maybeQ('detail-edit-creator')).toBeNull()
+    expect(q('detail-edit-creator')).toBeTruthy()
     expect(maybeQ('detail-add-creator')).toBeNull()
+
+    q('detail-edit-creator').click()
+    await settle()
+    expect(maybeQ('creator-picker-popover')).toBeTruthy()
   })
 
   it('toggles picker from pencil, and Escape closes only the picker before closing the sheet', async () => {

@@ -264,3 +264,41 @@ describe('ModelDetailSheet on Workflows, Wildcards and Other pages', () => {
     expect(document.body.querySelector('[data-testid="detail-trigger-words-card"]')).toBeNull()
   })
 })
+
+
+describe('ModelDetailSheet creator editing on Workflows', () => {
+  it('shows creator chip when present and allows manual creator selection persisted with workflows prefix', async () => {
+    const firstW = await mountDetail('workflows', {
+      file_path: '/m/workflows/with_author.json',
+      civitai: { creator: { username: 'ExistingAuthor' } },
+    })
+    expect(document.body.querySelector('[data-testid="detail-creator-name"]')?.textContent).toContain('ExistingAuthor')
+    expect(document.body.querySelector('[data-testid="detail-edit-creator"]')).toBeTruthy()
+    firstW.unmount()
+    wrappers.length = 0
+
+    api.saveModelMetadata.mockResolvedValue({ success: true })
+    api.fetchCreators.mockResolvedValue({ creators: [], total: 0, libraryTotal: 0 })
+    const empty = await mountDetail('workflows', { file_path: '/m/workflows/no_author.json', civitai: { creator: null } })
+    void empty
+    const addBtn = document.body.querySelector<HTMLButtonElement>('[data-testid="detail-add-creator"]')!
+    expect(addBtn).toBeTruthy()
+    addBtn.click()
+    await settle()
+    const input = document.body.querySelector<HTMLInputElement>('[data-testid="creator-picker-input"]')!
+    input.value = 'NewWorkflowAuthor'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    await new Promise((r) => setTimeout(r, 320))
+    await settle()
+    const createBtn = document.body.querySelector<HTMLButtonElement>('[data-testid="creator-picker-create"]')!
+    expect(createBtn).toBeTruthy()
+    createBtn.click()
+    await settle()
+    expect(api.saveModelMetadata).toHaveBeenCalledWith(
+      '/m/workflows/no_author.json',
+      { civitai: { creator: { username: 'NewWorkflowAuthor', image: null, source: 'manual' } } },
+      'workflows',
+    )
+  })
+})
