@@ -191,7 +191,8 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
       const bases = (call[0] as { base_model?: string[] })?.base_model || []
       expect(bases).not.toContain(EMPTY_WILDCARD_MARKER)
     }
-    expect(q('library-count-number').textContent?.trim()).toBe('0')
+    expect(q('library-empty')).toBeTruthy()
+    expect(document.querySelectorAll('[data-testid="model-card"]')).toHaveLength(0)
     expect(q('active-filter-chip').textContent).toContain('No preset matches')
     expect(q('active-filter-chip').textContent).not.toContain(EMPTY_WILDCARD_MARKER)
   })

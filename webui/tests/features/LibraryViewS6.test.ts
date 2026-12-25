@@ -295,15 +295,6 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(api.relinkModelCivitai).toHaveBeenCalledWith('/m/alpha.safetensors', { modelId: 777, modelVersionId: 888, source: undefined })
   })
 
-  it('renders library-count in Inter sentence case without mono/uppercase classes', async () => {
-    await mountLib()
-    const count = bodyQ('library-count')
-    expect(count.className).not.toContain('font-mono')
-    expect(count.className).not.toContain('uppercase')
-    expect(count.textContent).toContain('models')
-    expect(count.textContent).not.toContain('MODELS')
-  })
-
   it('Fetch all metadata full success emits one short completion toast with no View report action or auto-opened modal', async () => {
     setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     await mountLib()

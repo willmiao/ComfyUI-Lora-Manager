@@ -112,7 +112,7 @@ import {
 import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
-import { fetchCollectionOverview, fetchModelSources } from '@/api/lora'
+import { fetchModelSources } from '@/api/lora'
 import { enrichSourceMenuState } from '@/lib/modelSource'
 import { requestEnrichModels } from './agentEnrichRunner'
 import { clearNativeTextSelection } from '@/lib/nativeSelection'
@@ -139,7 +139,7 @@ import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
 import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
 import { i18nState, t } from '@/i18n'
-import { formatCompactCount, formatCount, formatFileSize } from '@/lib/format'
+import { formatCompactCount, formatCount } from '@/lib/format'
 import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
 import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -1617,36 +1617,6 @@ const hasNarrowingFilter = computed(
     activeFilterCount(filters.value) > 0 ||
     Boolean(filters.value.vlmModelId),
 )
-const countNumberLabel = computed(() => {
-  if ((isPending.value && !listQuery.data.value) || listQuery.isPlaceholderData.value) return '…'
-  const locale = i18nState.locale === 'en' ? 'en-US' : i18nState.locale
-  return formatCount(total.value, locale)
-})
-const countUnitLabel = computed(() =>
-  hasNarrowingFilter.value
-    ? t('webui.library.results', {})
-    : t('webui.library.models', {}),
-)
-
-// Compact location bar keeps the LoRA-only on-disk size next to the count.
-const libraryOverviewQuery = useQuery({
-  queryKey: ['stats', 'collection-overview'],
-  queryFn: async () => {
-    try {
-      return await fetchCollectionOverview()
-    } catch {
-      return null
-    }
-  },
-  staleTime: 120_000,
-  retry: false,
-  enabled: computed(() => !duplicatesMode.value),
-})
-const loraDiskSizeLabel = computed(() => {
-  const size = libraryOverviewQuery.data.value?.data?.lora_size
-  return typeof size === 'number' && size > 0 ? formatFileSize(size) : ''
-})
-
 const narrowKey = computed(() =>
   [filterKey(filters.value), searchOptionsKey(ui.searchOptions)].join('\u0000'),
 )
@@ -3087,17 +3057,6 @@ function clearFilters(): void {
                 </span>
             </template>
             </nav>
-            <span
-              class="inline-flex items-baseline gap-x-1.5 whitespace-nowrap lm-t-xs tabular-nums"
-              :class="hasNarrowingFilter ? 'text-accent' : 'text-subtle'"
-              data-testid="library-count"
-            ><span class="inline-block text-right" data-testid="library-count-number">{{ countNumberLabel }}</span><span>{{ countUnitLabel }}</span></span>
-            <span
-              v-if="loraDiskSizeLabel"
-              class="hidden whitespace-nowrap text-xs tabular-nums text-subtle min-[1401px]:inline"
-              data-testid="library-disk-size"
-              :title="t('webui.folderOps.onDiskNoteShort', {}, 'Model weights on disk (excludes previews)')"
-            >· {{ loraDiskSizeLabel }}</span>
             </template>
           </div>
 
