@@ -296,7 +296,7 @@ export async function requestEnrichModels(
 
   if (skippedPaths.length) {
     deps.toasts.info(
-      t('webui.agentEnrich.skippedSources', { count: skippedPaths.length }, `${skippedPaths.length} model(s) without a supported model source will be skipped`),
+      t('webui.agentEnrich.skippedSources', { count: skippedPaths.length }),
     )
   }
 

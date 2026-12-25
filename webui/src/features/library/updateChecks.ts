@@ -1,5 +1,6 @@
 import type { UpdateVersionItem } from '@/api/lora'
 import { readStorage, writeStorage } from '@/runtime/theme'
+import { t } from '@/i18n'
 
 /** Classic key inside lora_manager_* namespace (`storageHelpers.getStorageItem`). */
 export const UPDATE_ACK_STORAGE_KEY = 'ack_check_updates_for_all_models'
@@ -27,8 +28,8 @@ export function summarizeGateEvents(events: unknown): { becameFree: number; newG
 export function formatGateEventsText(events: unknown): string {
   const { becameFree, newGate } = summarizeGateEvents(events)
   const parts: string[] = []
-  if (becameFree) parts.push(`${becameFree} version(s) became free`)
-  if (newGate) parts.push(`${newGate} version(s) entered early access / paid gating`)
+  if (becameFree) parts.push(t('webui.updates.gateBecameFree', { count: becameFree }))
+  if (newGate) parts.push(t('webui.updates.gateNewGate', { count: newGate }))
   return parts.join(' · ')
 }
 

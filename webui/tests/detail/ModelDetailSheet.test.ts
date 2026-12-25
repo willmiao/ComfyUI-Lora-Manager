@@ -1714,7 +1714,7 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     expect(textOf(q('detail-trigger-suggestions'))).not.toContain('words found')
     expect(qa('detail-trigger-suggestion')).toHaveLength(16)
     expect(qa('detail-trigger-suggestion')[0]!.getAttribute('data-class-token')).toBe('true')
-    expect(textOf(qa('detail-trigger-suggestion')[0]!)).toContain('Class Token')
+    expect(textOf(qa('detail-trigger-suggestion')[0]!)).toContain('Class token')
     expect(qa('detail-trigger-suggestion-freq').length).toBeGreaterThan(0)
 
     const existingSuggestion = qa<HTMLButtonElement>('detail-trigger-suggestion').find(
@@ -1768,6 +1768,12 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     // Escape on an open Base combobox closes only the dropdown first; second Escape cancels the field.
     await click(q('detail-edit-base-model'))
     const baseInput = q<HTMLInputElement>('detail-base-input')
+    // Guarantee the combobox is open before first Escape so it cannot bubble into cancelling the field.
+    if (baseInput.getAttribute('aria-expanded') !== 'true') {
+      baseInput.dispatchEvent(new FocusEvent('focus'))
+      await settle()
+    }
+    expect(baseInput.getAttribute('aria-expanded')).toBe('true')
     dispatchKey(baseInput, 'Escape')
     await settle()
     expect(baseInput.isConnected).toBe(true)

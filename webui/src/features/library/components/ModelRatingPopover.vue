@@ -15,7 +15,7 @@ const props = withDefaults(
   {
     currentLevel: null,
     ratings: undefined,
-    title: 'Preview rating',
+    title: '',
     subtitle: '',
   },
 )
@@ -72,14 +72,11 @@ function levelLabel(level: number): string {
   return match ? match.label : String(level)
 }
 
+const displayTitle = computed(() => props.title || t('webui.rating.title', {}))
+
 const effectiveSubtitle = computed(() => {
   if (props.ratings) {
-    if (isMixed.value) return t('modals.contentRating.multiple', {}, 'Multiple values')
-    return t(
-      'webui.rating.currentLabel',
-      { value: levelLabel(effectiveLevel.value ?? 0) },
-      `Current: ${levelLabel(effectiveLevel.value ?? 0)}`,
-    )
+    return isMixed.value ? t('modals.contentRating.multiple', {}, 'Multiple values') : ''
   }
   return props.subtitle
 })
@@ -224,7 +221,7 @@ onBeforeUnmount(() => {
       <div
         ref="popoverEl"
         role="menu"
-        :aria-label="title"
+        :aria-label="displayTitle"
         class="fixed z-[95] w-64 max-w-[calc(100vw-16px)] rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         data-testid="model-rating-popover"
@@ -232,8 +229,8 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop
       >
         <div class="px-2.5 pb-1.5 pt-1">
-          <div class="lm-t-sm font-semibold text-ink-strong">{{ title }}</div>
-          <div v-if="effectiveSubtitle" class="mt-0.5 lm-t-micro text-subtle" data-testid="model-rating-subtitle">
+          <div class="lm-t-sm font-semibold text-ink-strong">{{ displayTitle }}</div>
+          <div v-if="effectiveSubtitle" class="mt-0.5 lm-t-xs text-subtle" data-testid="model-rating-subtitle">
             {{ effectiveSubtitle }}
           </div>
         </div>
@@ -274,7 +271,7 @@ onBeforeUnmount(() => {
             :aria-checked="isOptionActive(0) ? 'true' : 'false'"
             @click="choose(0)"
           >
-            {{ unratedLabel }} (0)
+            {{ unratedLabel }}
           </button>
         </div>
       </div>

@@ -463,6 +463,7 @@ onBeforeUnmount(() => {
         :aria-activedescendant="activeDescendant"
         :aria-label="t('modals.model.metadata.creator', {}, 'Creator')"
         :placeholder="t('modals.model.metadata.creatorSearchPlaceholder', {}, 'Search creators or type a new name...')"
+        :title="t('modals.model.metadata.creatorKeyboardHint', {}, '↑↓ navigate · ↵ select · esc cancel')"
         :disabled="saving"
         class="lm-creator-input"
         data-testid="creator-picker-input"
@@ -508,9 +509,6 @@ onBeforeUnmount(() => {
           <Trash2 :size="12" :stroke-width="1.8" aria-hidden="true" />
         </button>
       </span>
-      <span v-else class="lm-creator-current-count">
-        {{ t('modals.model.metadata.creatorLibraryCount', { count: libraryTotal || total }, `${libraryTotal || total} in library`) }}
-      </span>
     </div>
 
     <div :id="listboxId" role="listbox" :aria-label="t('modals.model.metadata.creatorLibraryHeader', {}, 'Creators in your library')" class="lm-creator-listbox">
@@ -529,7 +527,6 @@ onBeforeUnmount(() => {
         >
           <span class="lm-creator-create-icon" aria-hidden="true"><Plus :size="13" :stroke-width="2" /></span>
           <span class="lm-creator-create-label">{{ createLabelParts(option.name)[0] }}<strong>{{ option.name }}</strong>{{ createLabelParts(option.name)[1] }}</span>
-          <span class="lm-creator-new-badge">{{ t('modals.model.metadata.creatorNew', {}, 'New creator') }}</span>
         </div>
         <div
           v-else
@@ -582,7 +579,6 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="lm-creator-footer">
-      <span class="lm-creator-hint">{{ t('modals.model.metadata.creatorKeyboardHint', {}, '↑↓ navigate · ↵ select · esc cancel') }}</span>
       <span class="lm-creator-result-count">{{ countLabel }}</span>
     </div>
     <div class="sr-only" aria-live="polite">{{ liveText }}</div>
@@ -729,11 +725,6 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-.lm-creator-current-count {
-  flex: none;
-  color: var(--lm-subtle);
-}
-
 .lm-creator-listbox {
   max-height: 248px;
   overflow-y: auto;
@@ -785,16 +776,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.lm-creator-new-badge {
-  flex: none;
-  border-radius: 4px;
-  background: var(--lm-accent-soft);
-  color: var(--lm-accent);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
 }
 
 .lm-creator-option-avatar {
@@ -857,17 +838,13 @@ onBeforeUnmount(() => {
 .lm-creator-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   border-top: 1px solid var(--lm-line);
   background: var(--lm-surface-2);
   padding: 6px 10px;
-  font-size: 10.5px;
+  font-size: var(--lm-fs-xs);
   color: var(--lm-muted);
-}
-
-.lm-creator-hint {
-  white-space: nowrap;
 }
 
 .lm-creator-result-count {

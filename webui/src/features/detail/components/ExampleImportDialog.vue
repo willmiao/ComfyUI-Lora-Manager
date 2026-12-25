@@ -117,13 +117,6 @@ const blockedReason = computed<BlockedReason | null>(() => {
 })
 
 const titleLabel = computed(() => t('webui.detail.importTitle', {}, 'Import custom examples'))
-const subtitleLabel = computed(() =>
-  t(
-    'webui.detail.importSubtitle',
-    {},
-    "Add your own stills or clips to this model's gallery. Files stay on this machine in your examples folder.",
-  ),
-)
 const closeLabel = computed(() => t('webui.detail.importClose', {}, 'Close import dialog'))
 const browseLabel = computed(() => t('webui.detail.importBrowse', {}, 'Browse files'))
 const dropTitleLabel = computed(() =>
@@ -153,11 +146,7 @@ const blockedBody = computed(() =>
         {},
         'This model needs a file hash or file path before custom examples can be imported.',
       )
-    : t(
-        'webui.detail.importBlockedBody',
-        {},
-        'Set example_images_path in Settings to choose where custom examples are stored on this machine, then try again.',
-      ),
+    : t('webui.detail.importBlockedBody'),
 )
 const blockedCancelLabel = computed(() =>
   blockedReason.value === 'model'
@@ -175,39 +164,31 @@ const failedOnly = computed(
 const allReady = computed(
   () => rows.value.length > 0 && rows.value.every((row) => row.status === 'ready'),
 )
-const queueHeading = computed(() => {
-  const count = rows.value.length
-  return allReady.value
-    ? t('webui.detail.importQueueReady', { count }, `${count} files ready`)
-    : t('webui.detail.importQueueSelected', { count }, `${count} files selected`)
-})
 const totalSize = computed(() =>
   rows.value.reduce((sum, row) => sum + (Number.isFinite(row.file.size) ? row.file.size : 0), 0),
 )
 const summaryLabel = computed(() => {
   const count = rows.value.length
   const size = formatFileSize(totalSize.value)
-  return t('webui.detail.importSummary', { count, size }, `${count} files · ${size}`)
+  return count === 1
+    ? t('webui.detail.importSummaryOne', { count, size })
+    : t('webui.detail.importSummary', { count, size })
 })
 const skippedMessage = computed(() => {
   const count = skippedCount.value
   if (count <= 0) return ''
-  return t(
-    'webui.detail.importUnsupported',
-    { count },
-    `${count} file(s) skipped: unsupported format.`,
-  )
+  return count === 1
+    ? t('webui.detail.importUnsupportedOne', { count })
+    : t('webui.detail.importUnsupported', { count })
 })
 const inlineErrors = computed(() =>
   rows.value.filter((row) => row.status === 'error' && row.error).map((row) => row.error),
 )
 const errorSummaryHeading = computed(() => {
   const count = inlineErrors.value.length
-  return t(
-    'webui.detail.importErrorSummary',
-    { count },
-    `${count} file(s) could not be imported.`,
-  )
+  return count === 1
+    ? t('webui.detail.importErrorSummaryOne', { count })
+    : t('webui.detail.importErrorSummary', { count })
 })
 const submitLabel = computed(() => {
   if (busy.value) return t('webui.detail.importImporting', {}, 'Importing…')
@@ -338,7 +319,7 @@ function rowStatusLabel(row: QueueRow): string {
     case 'error':
       return row.error || t('webui.detail.importRowFailed', {}, 'Could not import this file.')
     default:
-      return t('webui.detail.importReady', {}, 'Ready')
+      return ''
   }
 }
 
@@ -599,7 +580,6 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="example-import-title"
-        aria-describedby="example-import-desc"
         tabindex="-1"
         data-testid="example-import-dialog"
         class="fixed left-1/2 top-1/2 z-[95] w-[min(580px,calc(100vw-24px))] max-h-[calc(100vh-24px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[16px] border border-line-strong bg-surface p-[22px_24px_20px] text-ink shadow-[var(--lm-shadow)] outline-none"
@@ -619,9 +599,6 @@ onBeforeUnmount(() => {
             >
               {{ titleLabel }}
             </h2>
-            <p id="example-import-desc" class="mt-1 lm-t-sm leading-[1.55] text-subtle">
-              {{ subtitleLabel }}
-            </p>
           </div>
           <button
             ref="closeButton"
@@ -721,7 +698,7 @@ onBeforeUnmount(() => {
               @change="onInputChange"
             />
             <div
-              class="mt-2 font-sans lm-t-micro text-subtle"
+              class="mt-2 font-sans lm-t-xs text-subtle"
             >
               {{ formatsLabel }}
             </div>
@@ -731,24 +708,19 @@ onBeforeUnmount(() => {
             v-if="skippedMessage"
             data-testid="example-import-skipped"
             role="status"
-            class="mt-2 lm-t-meta text-amber"
+            class="mt-2 lm-t-xs text-amber"
           >
             {{ skippedMessage }}
           </p>
 
           <!-- Queue -->
           <div v-if="rows.length" class="mt-3.5">
-            <div class="flex items-center justify-between gap-2">
-              <span
-                class="font-sans lm-t-micro font-medium text-accent"
-              >
-                {{ queueHeading }}
-              </span>
+            <div class="flex items-center justify-end gap-2">
               <button
                 type="button"
                 data-testid="example-import-clear"
                 :disabled="busy"
-                class="rounded-md px-1.5 py-0.5 lm-t-micro font-medium text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle"
+                class="rounded-md px-1.5 py-0.5 lm-t-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle"
                 @click="clearAll"
               >
                 {{ t('webui.detail.importClearAll', {}, 'Clear all') }}
@@ -773,17 +745,17 @@ onBeforeUnmount(() => {
                   <ImageIcon v-else :size="14" :stroke-width="1.7" />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <div class="truncate lm-t-meta font-medium text-ink" :title="row.name">
+                  <div class="truncate lm-t-xs font-medium text-ink" :title="row.name">
                     {{ row.name }}
                   </div>
                   <div
-                    class="mt-0.5 truncate font-sans lm-t-micro text-subtle"
+                    class="mt-0.5 truncate font-sans lm-t-xs text-subtle"
                   >
                     {{ rowMeta(row) }}
                   </div>
                 </div>
                 <span
-                  class="inline-flex max-w-[190px] shrink-0 items-center gap-1 lm-t-micro font-medium"
+                  class="inline-flex max-w-[220px] shrink-0 items-center gap-1 lm-t-xs font-medium"
                   :class="rowStatusClass(row)"
                   :title="rowStatusLabel(row)"
                 >
@@ -801,7 +773,7 @@ onBeforeUnmount(() => {
                     aria-hidden="true"
                   />
                   <Check v-else :size="11" :stroke-width="2.2" aria-hidden="true" />
-                  <span class="truncate">{{ rowStatusLabel(row) }}</span>
+                  <span v-if="rowStatusLabel(row)" class="truncate">{{ rowStatusLabel(row) }}</span>
                 </span>
                 <button
                   type="button"
@@ -822,25 +794,16 @@ onBeforeUnmount(() => {
             v-if="inlineErrors.length"
             data-testid="example-import-error"
             role="alert"
-            class="mt-2 flex items-start gap-2 rounded-[10px] border border-danger/35 bg-danger/10 px-2.5 py-2"
+            class="mt-2 flex items-center gap-2 rounded-[10px] border border-danger/35 bg-danger/10 px-2.5 py-2"
           >
             <TriangleAlert
               :size="14"
               :stroke-width="1.8"
-              class="mt-0.5 shrink-0 text-danger"
+              class="shrink-0 text-danger"
               aria-hidden="true"
             />
             <div class="min-w-0 flex-1">
-              <p class="lm-t-meta font-medium text-ink">{{ errorSummaryHeading }}</p>
-              <ul class="mt-1 list-disc space-y-0.5 pl-4 lm-t-xs leading-relaxed text-muted">
-                <li
-                  v-for="(message, index) in inlineErrors"
-                  :key="`${index}-${message}`"
-                  class="break-words"
-                >
-                  {{ message }}
-                </li>
-              </ul>
+              <p class="lm-t-xs font-medium text-ink">{{ errorSummaryHeading }}</p>
             </div>
           </div>
 
@@ -852,11 +815,11 @@ onBeforeUnmount(() => {
             <Folder :size="15" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
             <div class="min-w-0 flex-1">
               <div
-                class="font-sans lm-t-micro font-medium text-subtle"
+                class="font-sans lm-t-xs font-medium text-subtle"
               >
                 {{ destinationLabel }}
               </div>
-              <div class="mt-0.5 truncate lm-t-meta text-ink-soft" :title="destination">
+              <div class="mt-0.5 truncate lm-t-xs text-ink-soft" :title="destination">
                 {{ destination }}
               </div>
             </div>
@@ -864,7 +827,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="example-import-settings"
               :disabled="busy"
-              class="shrink-0 rounded-md px-1 py-0.5 lm-t-meta font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:text-accent"
+              class="shrink-0 rounded-md px-1 py-0.5 lm-t-xs font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:text-accent"
               @click="openSettings"
             >
               {{ changeSettingsLabel }}
@@ -874,7 +837,7 @@ onBeforeUnmount(() => {
           <!-- Footer -->
           <footer class="mt-4 flex items-center justify-between gap-3">
             <span
-              class="min-w-0 truncate font-sans lm-t-micro text-subtle"
+              class="min-w-0 truncate font-sans lm-t-xs text-subtle"
             >
               {{ summaryLabel }}
             </span>

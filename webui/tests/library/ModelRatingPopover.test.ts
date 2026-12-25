@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ModelRatingPopover from '@/features/library/components/ModelRatingPopover.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 const wrappers: VueWrapper[] = []
 
@@ -42,7 +43,7 @@ function exists(testId: string): boolean {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
@@ -58,12 +59,12 @@ describe('ModelRatingPopover', () => {
     const pop = q('model-rating-popover')
     expect(pop.className).toContain('z-[95]')
     expect(pop.className).toContain('w-64')
-    expect(pop.textContent).toContain('Preview rating')
+    expect(pop.textContent).toContain('Content rating')
     expect(q('model-rating-backdrop').className).toContain('z-[94]')
 
     const opts = options()
     expect(opts.map((o) => o.dataset.level)).toEqual(['1', '2', '4', '8', '16', '0'])
-    expect(opts.map((o) => o.textContent?.trim())).toEqual(['PG', 'PG-13', 'R', 'X', 'XXX', 'Unrated (0)'])
+    expect(opts.map((o) => o.textContent?.trim())).toEqual(['PG', 'PG13', 'R', 'X', 'XXX', 'Unrated'])
     expect(opts.map((o) => o.getAttribute('aria-checked'))).toEqual([
       'false',
       'false',

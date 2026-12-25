@@ -363,7 +363,7 @@ const emptyPlanText = computed<string>(() => {
   if (filterTab.value === 'moves') return tAo('emptyMoves', {})
   if (filterTab.value === 'skipped') {
     if (applyResult.value && skippedRows.value.length === 0 && counts.value.skipped > 0) {
-      return tAo('resultSkippedSummaryOnly', { count: counts.value.skipped }, `Skipped ${counts.value.skipped} item(s) in this run (per-item skip details are recorded in the preview only).`)
+      return tAo('resultSkippedSummaryOnly', { count: counts.value.skipped })
     }
     return tAo('emptySkipped', {})
   }

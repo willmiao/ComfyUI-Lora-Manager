@@ -286,7 +286,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
     <div class="flex min-w-0 items-center gap-4">
       <RouterLink
         :to="libraryLink"
-        aria-label="LoRA Manager home"
+        :aria-label="t('header.brandHomeAria', {})"
         class="flex flex-none items-center gap-[9px]"
       >
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
@@ -298,7 +298,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
       </RouterLink>
 
-      <nav class="header-nav flex min-w-0 items-center gap-0.5" aria-label="Main navigation">
+      <nav class="header-nav flex min-w-0 items-center gap-0.5" :aria-label="t('header.mainNavAria', {})">
         <template v-for="item in navItems" :key="item.key">
           <RouterLink
             v-if="item.current"
@@ -313,7 +313,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           <a
             v-else
             :href="runtime.legacyUrl(item.path)"
-            :title="`${t(item.labelKey, {}, item.fallback)} — classic UI`"
+            :title="t(item.labelKey, {})"
             class="nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-sm font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
           >
             <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
@@ -395,8 +395,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @keydown="onSearchOptionsTriggerKeydown"
               @pointerdown="onSearchOptionsTriggerPointerdown"
               class="grid size-[26px] flex-none place-items-center rounded-md text-subtle transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-accent-soft data-[state=open]:text-accent"
-              :aria-label="t('header.search.options', {}, 'Search options')"
-              :title="t('header.search.options', {}, 'Search options')"
+              :aria-label="t('webui.search.optionsTitle', {})"
+              :title="t('webui.search.optionsTitle', {})"
             >
               <SlidersHorizontal :size="14" :stroke-width="1.7" aria-hidden="true" />
             </button>
@@ -410,11 +410,10 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               class="z-[70] w-[264px] rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
               @close-auto-focus="onSearchOptionsCloseAutoFocus"
             >
-              <div class="flex items-center justify-between gap-2">
-                <span class="lm-t-micro font-medium text-subtle">
-                  {{ t('header.search.options', {}, 'Search options') }}
+              <div class="flex items-center">
+                <span class="lm-t-xs font-medium text-subtle">
+                  {{ t('webui.search.optionsTitle', {}) }}
                 </span>
-                <span class="font-mono lm-t-micro text-subtle">{{ t('header.search.searchIn', {}, 'Search in') }}</span>
               </div>
               <div class="mt-2.5 flex flex-col gap-1">
                 <button
@@ -439,8 +438,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   </span>
                 </button>
               </div>
-              <p class="mt-2 border-t border-line pt-2 lm-t-meta leading-relaxed text-subtle">
-                {{ t('header.search.optionsHint', {}, 'At least one field stays selected. Options apply to the header search.') }}
+              <p class="mt-2 border-t border-line pt-2 lm-t-xs leading-relaxed text-subtle">
+                {{ t('header.search.optionsHint', {}) }}
               </p>
             </PopoverContent>
           </PopoverPortal>

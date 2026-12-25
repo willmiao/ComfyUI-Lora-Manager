@@ -5,6 +5,7 @@ import ModelRatingPopover from '@/features/library/components/ModelRatingPopover
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
 import BulkTagsDialog from '@/features/library/components/BulkTagsDialog.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 const wrappers: VueWrapper[] = []
 
@@ -62,7 +63,7 @@ function qAll(testId: string): HTMLElement[] {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
@@ -71,17 +72,16 @@ afterEach(() => {
 })
 
 describe('Batch 5: ModelRatingPopover', () => {
-  it('renders Unrated (0) option, emits numeric 0 and close on click, and highlights when current is 0', async () => {
+  it('renders Unrated option, emits numeric 0 and close on click, and highlights when current is 0', async () => {
     const wrapper = mountRating({ ratings: [0, 0], subtitle: 'Multiple values' })
     await settle()
 
     const unrated = document.body.querySelector<HTMLElement>('[data-testid="model-rating-option"][data-level="0"]')!
     expect(unrated).toBeTruthy()
-    expect(unrated.textContent?.trim()).toBe('Unrated (0)')
+    expect(unrated.textContent?.trim()).toBe('Unrated')
     expect(unrated.getAttribute('aria-checked')).toBe('true')
     expect(unrated.className).toContain('bg-accent-soft')
-    expect(q('model-rating-subtitle').textContent).toContain('Current: Unrated')
-    expect(q('model-rating-subtitle').textContent).not.toContain('Multiple values')
+    expect(qAll('model-rating-subtitle')).toHaveLength(0)
 
     unrated.click()
     await settle()
@@ -89,19 +89,17 @@ describe('Batch 5: ModelRatingPopover', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('shows Current label and ignores static Multiple values subtitle when ratings are all equal', async () => {
+  it('hides redundant Current subtitle and ignores static Multiple values subtitle when ratings are all equal', async () => {
     const wrapper = mountRating({ ratings: [4, 4], subtitle: 'Multiple values' })
     await settle()
-    expect(q('model-rating-subtitle').textContent).toContain('Current: R')
-    expect(q('model-rating-subtitle').textContent).not.toContain('Multiple values')
+    expect(qAll('model-rating-subtitle')).toHaveLength(0)
     const checked = qAll('model-rating-option').filter((el) => el.getAttribute('aria-checked') === 'true')
     expect(checked.map((el) => el.dataset.level)).toEqual(['4'])
 
     // Non-option level values still agree -> not mixed.
     await wrapper.setProps({ ratings: [3, 3] })
     await settle()
-    expect(q('model-rating-subtitle').textContent).toContain('Current:')
-    expect(q('model-rating-subtitle').textContent).not.toContain('Multiple values')
+    expect(qAll('model-rating-subtitle')).toHaveLength(0)
   })
 
   it('shows Multiple values and highlights nothing when ratings are mixed', async () => {
@@ -181,9 +179,9 @@ describe('Batch 5: NodeSelectorPopover', () => {
   })
 
   it('includes node class name in exclude aria-label/title and localizes Main graph', async () => {
-    setI18nMessagesForTests('en', {
+    setI18nMessagesForTests('en',  {
       webui: { detail: { mainGraph: 'Root graph' } },
-    })
+    }, enCatalog as Record<string, unknown>)
     const wrapper = mountNodeSelector()
     await settle()
 
@@ -193,7 +191,7 @@ describe('Batch 5: NodeSelectorPopover', () => {
     expect(qAll('node-selector-item')[0]!.textContent).not.toContain('Main graph')
     expect(qAll('node-selector-item')[0]!.textContent).toContain('Root graph')
 
-    setI18nMessagesForTests('en', {})
+    setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
     await wrapper.setProps({ x: 110 })
     await settle()
     expect(qAll('node-selector-item')[0]!.textContent).toContain('Main graph')
@@ -206,7 +204,7 @@ describe('Batch 5: BulkTagsDialog', () => {
     await settle()
 
     const summary = q('bulk-tags-summary')
-    expect(summary.textContent?.trim()).toBe('4 model(s) · 0 tag(s)')
+    expect(summary.textContent?.trim()).toBe('4 models · 0 tags')
     expect(summary.className).not.toContain('uppercase')
 
     const overlay = q('bulk-tags-overlay')
@@ -229,11 +227,11 @@ describe('Batch 5: BulkTagsDialog', () => {
     await settle()
 
     expect(qAll('bulk-tags-chip').map((el) => el.dataset.tag)).toEqual(['anime', longTag.toLowerCase()])
-    expect(summary.textContent?.trim()).toBe('4 model(s) · 2 tag(s)')
+    expect(summary.textContent?.trim()).toBe('4 models · 2 tags')
 
-    setI18nMessagesForTests('en', {
+    setI18nMessagesForTests('en',  {
       webui: { bulk: { tagDialogSummary: '{count} selected / {tags} tags chosen' } },
-    })
+    }, enCatalog as Record<string, unknown>)
     await nextTick()
     expect(summary.textContent).toBe('4 selected / 2 tags chosen')
   })

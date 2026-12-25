@@ -858,7 +858,7 @@ async function onNodeSelectorExclude(comfyClass: string): Promise<void> {
       toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not save node exclusion')
+    toast.error((error as Error)?.message || t('webui.library.saveNodeExclusionFailed', {}))
   }
 }
 
@@ -1007,9 +1007,9 @@ async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise
   }
   try {
     await startExampleImagesDownload([model.sha256], force)
-    toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
+    toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not start example images download')
+    toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
   }
 }
 
@@ -1028,9 +1028,9 @@ async function onFooterDownloadExamples(): Promise<void> {
   try {
     await startExampleImagesDownload(model.sha256 ? [model.sha256] : [], false)
     footerChoice.open = false
-    toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
+    toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not start example images download')
+    toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
   } finally {
     footerChoice.busy = false
   }
@@ -1226,12 +1226,12 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
           void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
           toast.success(t('webui.excluded.reExcludedToast', {}, 'Excluded again'))
         } catch (err) {
-          toast.error((err as Error)?.message || 'Could not undo restore')
+          toast.error((err as Error)?.message || t('webui.excluded.undoRestoreFailed', {}))
         }
       },
     })
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not restore model')
+    toast.error((error as Error)?.message || t('webui.excluded.restoreFailed', {}))
   } finally {
     restoringExcludedPath.value = ''
   }
@@ -1250,7 +1250,7 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
   checkUpdatesConfirmOpen.value = false
   checkUpdatesAllBusy.value = true
   const taskId = 'updates-check-all'
-  taskStore.upsert({ id: taskId, kind: 'updates', title: 'Check model updates', status: 'running', detail: 'Checking CivitAI for updates…', canCancel: true, createdAt: Date.now() })
+  taskStore.upsert({ id: taskId, kind: 'updates', title: t('webui.tasks.titleCheckUpdates', {}), status: 'running', detail: t('webui.tasks.detailCheckingUpdates', {}), canCancel: true, createdAt: Date.now() })
   taskStore.registerCancelHandler(taskId, async () => {
     await cancelTaskApi().catch(() => {})
     taskStore.patch(taskId, { status: 'cancelled', canCancel: false })
@@ -1266,7 +1266,7 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
       status: cancelled ? 'cancelled' : 'completed',
       progress: 100,
       canCancel: false,
-      detail: gateSummary.total > 0 ? gateText : `${recordsCount} update(s)`,
+      detail: gateSummary.total > 0 ? gateText : t('webui.updates.countShort', { count: recordsCount }),
     })
     if (gateSummary.total > 0) {
       toast.info(gateText, {
@@ -1276,7 +1276,7 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
       })
     } else {
       toast[recordsCount ? 'success' : 'info'](
-        t('webui.updates.checkDone', { count: recordsCount }, `${recordsCount} update(s) available`),
+        t('webui.updates.checkDone', { count: recordsCount }),
         {
           actionLabel: recordsCount ? t('webui.updates.showUpdates', {}, 'Show updates') : undefined,
           onAction: recordsCount ? () => { void update({ updatesOnly: true }, { push: true }) } : undefined,
@@ -1284,8 +1284,8 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
       )
     }
   } catch (error) {
-    taskStore.patch(taskId, { status: 'error', canCancel: false, errorText: (error as Error)?.message || 'Update check failed' })
-    toast.error((error as Error)?.message || 'Update check failed')
+    taskStore.patch(taskId, { status: 'error', canCancel: false, errorText: (error as Error)?.message || t('webui.updates.checkFailed', {}) })
+    toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   } finally {
     taskStore.unregisterCancelHandler(taskId)
     checkUpdatesAllBusy.value = false
@@ -1425,15 +1425,15 @@ async function onCleanupExampleFolders(): Promise<void> {
     const failures = Number(r.move_failures || 0)
     if (r.success || r.partial_success) {
       if (moved > 0) {
-        toast.success(t('webui.cleanupExamples.done', { count: moved }, `Cleaned ${moved} orphaned example image folder(s)`))
+        toast.success(t('webui.cleanupExamples.done', { count: moved }))
       } else {
         toast.info(t('webui.cleanupExamples.none', {}, 'No orphaned example image folders to clean'))
       }
       if (r.partial_success) {
-        toast.warning(t('webui.cleanupExamples.partial', { count: failures }, `Partial cleanup — ${failures} folder(s) could not be moved`))
+        toast.warning(t('webui.cleanupExamples.partial', { count: failures }))
       }
     } else {
-      toast.error(String(r.error || 'Could not clean example image folders'))
+      toast.error(String(r.error || t('webui.cleanupExamples.error', {})))
     }
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.cleanupExamples.error', {}, 'Could not clean example image folders'))
@@ -1451,11 +1451,11 @@ async function onGlobalExampleSync(force: boolean): Promise<void> {
     await startExampleImagesDownload([], force)
     toast.success(
       force
-        ? t('webui.examples.forceStarted', {}, 'Forced example images sync started — progress in Tasks')
-        : t('webui.examples.missingStarted', {}, 'Missing example images sync started — progress in Tasks'),
+        ? t('webui.examples.forceStarted', {})
+        : t('webui.examples.missingStarted', {}),
     )
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not start example images sync')
+    toast.error((error as Error)?.message || t('webui.examples.syncStartFailed', {}))
   }
 }
 
@@ -1977,7 +1977,7 @@ async function onBulkFavorite(): Promise<void> {
 
   const summary = await taskStore.runBulkTask({
     kind: 'bulk',
-    title: next ? 'Favoriting models' : 'Unfavoriting models',
+    title: next ? t('webui.tasks.titleFavoriting', {}) : t('webui.tasks.titleUnfavoriting', {}),
     items: paths,
     concurrency: 6,
     worker: async (p) => {
@@ -1998,8 +1998,8 @@ async function onBulkFavorite(): Promise<void> {
       summary.failed > 0
         ? t('webui.bulk.partialResult', { ok: summary.succeeded, fail: summary.failed }, `${summary.succeeded} updated, ${summary.failed} failed`)
         : next
-          ? t('webui.bulk.favoriteDone', { count: summary.succeeded }, `${summary.succeeded} selected model(s) added to favorites.`)
-          : t('webui.bulk.unfavoriteDone', { count: summary.succeeded }, `${summary.succeeded} selected model(s) removed from favorites.`),
+          ? t('webui.bulk.favoriteDone', { count: summary.succeeded })
+          : t('webui.bulk.unfavoriteDone', { count: summary.succeeded }),
     )
     selection.exitBulk()
   }
@@ -2022,9 +2022,6 @@ const allLoadedSelected = computed(
 
 function selectAllLoaded(): void {
   selection.selectAllLoaded(displayModels.value.map((model) => model.file_path))
-  toast.success(
-    t('toast.models.selectedAdditional', { count: loadedCount.value, type: 'model' }, `Selected ${loadedCount.value} loaded model(s).`),
-  )
 }
 
 function openBulkActionsMenu(event: MouseEvent): void {
@@ -2137,18 +2134,18 @@ function onBulkMenuSelect(id: string): void {
       break
     }
     case 'bulk-refresh':
-      void runBulkLoop('Refreshing metadata', selection.selected.map((p) => p), (p) => fetchModelMetadataRefresh(p))
+      void runBulkLoop(t('webui.tasks.titleRefreshMetadata', {}), selection.selected.map((p) => p), (p) => fetchModelMetadataRefresh(p))
       break
     case 'bulk-check-updates':
       void onBulkCheckUpdates()
       break
     case 'bulk-skip-refresh':
-      void runBulkLoop('Skipping metadata refresh', [...selection.selected], (p) =>
+      void runBulkLoop(t('webui.tasks.titleSkipRefreshMetadata', {}), [...selection.selected], (p) =>
         saveModelMetadata(p, { skip_metadata_refresh: true }).then(() => undefined),
       )
       break
     case 'bulk-resume-refresh':
-      void runBulkLoop('Resuming metadata refresh', [...selection.selected], (p) =>
+      void runBulkLoop(t('webui.tasks.titleResumeRefreshMetadata', {}), [...selection.selected], (p) =>
         saveModelMetadata(p, { skip_metadata_refresh: false }).then(() => undefined),
       )
       break
@@ -2226,7 +2223,7 @@ async function onBulkTagsApply(payload: { mode: 'append' | 'replace'; tags: stri
   bulkTagsBusy.value = true
   try {
     await runBulkLoop(
-      payload.mode === 'replace' ? 'Replacing tags' : 'Adding tags',
+      payload.mode === 'replace' ? t('webui.tasks.titleReplacingTags', {}) : t('webui.tasks.titleAddingTags', {}),
       [...selection.selected],
       (p) =>
         payload.mode === 'replace'
@@ -2351,7 +2348,7 @@ async function onBaseModelApply(name: string): Promise<void> {
   if (!name.trim()) return
   baseModelDialog.busy = true
   try {
-    await runBulkLoop('Setting base model', [...selection.selected], (p) =>
+    await runBulkLoop(t('webui.tasks.titleSettingBaseModel', {}), [...selection.selected], (p) =>
       saveModelMetadata(p, { base_model: name }).then(() => undefined),
     )
     baseModelDialog.open = false
@@ -2365,7 +2362,7 @@ const bulkRatingPop = reactive({ open: false, x: 0, y: 0 })
 
 async function onBulkRatingSelect(level: number): Promise<void> {
   bulkRatingPop.open = false
-  await runBulkLoop('Setting content rating', [...selection.selected], (p) =>
+  await runBulkLoop(t('webui.tasks.titleSettingContentRating', {}), [...selection.selected], (p) =>
     saveModelMetadata(p, { preview_nsfw_level: level }).then(() => undefined),
   )
 }
@@ -2385,11 +2382,11 @@ async function onBulkCheckUpdates(): Promise<void> {
   try {
     const res = await refreshLoraUpdates({ model_ids: ids })
     const count = Array.isArray(res.records) ? res.records.length : 0
-    toast.success(t('webui.bulk.updatesChecked', { count }, `Update check finished: ${count} update(s) found`))
+    toast.success(t('webui.bulk.updatesChecked', { count }))
     selection.exitBulk()
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
   } catch (error) {
-    toast.error((error as Error)?.message || 'Update check failed')
+    toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   }
 }
 
@@ -2403,10 +2400,10 @@ async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
   try {
     const res = await refreshLoraUpdates({ model_ids: [id] })
     const count = Array.isArray(res.records) ? res.records.length : 0
-    toast.success(t('webui.bulk.updatesChecked', { count }, `Update check finished: ${count} update(s) found`))
+    toast.success(t('webui.bulk.updatesChecked', { count }))
     await queryClient.invalidateQueries({ queryKey: ['loras'] })
   } catch (error) {
-    toast.error((error as Error)?.message || 'Update check failed')
+    toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   }
 }
 
@@ -2433,9 +2430,9 @@ async function onBulkDownloadExamples(force = false): Promise<void> {
   }
   try {
     await startExampleImagesDownload(hashes, force)
-    toast.success(t('webui.bulk.exampleDownloadStarted', {}, 'Example images download started — track progress in Tasks'))
+    toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
-    toast.error((error as Error)?.message || 'Could not start example images download')
+    toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
   }
 }
 
@@ -2523,7 +2520,7 @@ async function onConfirmAction(): Promise<void> {
         failedCount > 0
           ? t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`)
           : kind === 'bulk-delete'
-            ? t('toast.undo.deletedBulk', { count: totalDeleted }, `Deleted ${totalDeleted} item(s)`)
+            ? t('webui.bulk.deletedToastCount', { count: totalDeleted })
             : t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`)
       const pushToast = failedCount > 0 ? toast.warning.bind(toast) : toast.info.bind(toast)
       pushToast(message, {
@@ -2548,10 +2545,10 @@ async function onConfirmAction(): Promise<void> {
     } else if (failedCount > 0) {
       toast.warning(t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`))
     } else {
-      toast.success(t('webui.bulk.deletedToastCount', { count: totalDeleted }, `${totalDeleted} deleted`))
+      toast.success(t('webui.bulk.deletedToastCount', { count: totalDeleted }))
     }
   } catch (error) {
-    confirmState.error = (error as Error)?.message || 'Operation failed'
+    confirmState.error = (error as Error)?.message || t('webui.bulk.operationFailed', {})
   } finally {
     confirmState.busy = false
   }
@@ -3240,7 +3237,7 @@ function clearFilters(): void {
             >
               <PanelLeft :size="15" :stroke-width="1.8" aria-hidden="true" />
             </button>
-            <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" aria-label="Breadcrumb">
+            <nav class="flex min-w-0 items-center gap-1.5 lm-t-xs" :aria-label="t('webui.library.breadcrumbAria', {})">
             <House :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
             <span class="flex flex-none items-center">
               <button
@@ -3403,7 +3400,7 @@ function clearFilters(): void {
                   @close-auto-focus="onSortMenuCloseAutoFocus"
                 >
                   <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                    {{ t('webui.library.sortBy', {}, 'SORT BY') }}
+                    {{ t('webui.library.sortBy', {}) }}
                   </DropdownMenuLabel>
                   <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
                     <template v-for="(group, index) in sortGroups" :key="group.titleKey">
@@ -3525,7 +3522,7 @@ function clearFilters(): void {
               type="button"
               class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
               :disabled="displayModels.length === 0 || allLoadedSelected"
-              :title="allLoadedSelected ? 'All loaded models are selected' : 'Select all loaded models'"
+              :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
               data-testid="bulk-select-all"
               @click="selectAllLoaded"
             >
@@ -3616,7 +3613,7 @@ function clearFilters(): void {
             {{ excludedSearch.trim() ? t('webui.excluded.emptyMatch') : t('webui.excluded.empty') }}
           </div>
           <template v-else>
-            <section class="library-grid" :style="gridColumnStyle" aria-label="Excluded models" data-testid="excluded-grid">
+            <section class="library-grid" :style="gridColumnStyle" :aria-label="t('webui.excluded.menuItem', {})" data-testid="excluded-grid">
               <div
                 v-for="(model, index) in excludedItems"
                 :key="model.file_path"
@@ -3722,13 +3719,13 @@ function clearFilters(): void {
           </h2>
           <p class="mt-1 max-w-[500px] lm-t-xs leading-relaxed text-muted">
             <template v-if="hasNarrowingFilter">
-              {{ t('webui.library.noResultsBody', {}, 'Try a different name, clear the search, or turn off the favorites and updates filters.') }}
+              {{ t('webui.library.noResultsBody', {}) }}
             </template>
             <template v-else-if="filters.folder">
               {{ t('webui.library.folderEmptyBody', {}, 'This folder has no LoRAs in it. Pick another folder or return to the library root.') }}
             </template>
             <template v-else>
-              {{ t('webui.library.emptyBody', {}, 'Scan your LoRA folders from the classic UI, or download a model to get started.') }}
+              {{ t('webui.library.emptyBody', {}) }}
             </template>
           </p>
           <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -3755,7 +3752,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="virtualGridSectionStyle" aria-label="LoRA models" data-testid="library-grid">
+          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[18px]" :style="virtualGridSectionStyle" :aria-label="t('webui.library.gridAria', {})" data-testid="library-grid">
             <div
               v-for="row in virtualRows"
               :key="`row-${row.rowIndex}`"

@@ -477,7 +477,7 @@ onBeforeUnmount(() => {
             <Shield :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
               {{ t('webui.detail.contentRating', {}, 'Content rating') }}
-            </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 font-mono text-xs text-subtle">
+            </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 text-xs text-subtle">
               {{ currentRatingLabel }}
               <ChevronRight :size="11" :stroke-width="1.9" aria-hidden="true" />
             </span>

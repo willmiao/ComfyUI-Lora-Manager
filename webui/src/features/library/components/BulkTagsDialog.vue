@@ -264,14 +264,14 @@ onBeforeUnmount(() => {
 
         <div class="mt-4">
           <label for="bulk-tags-input-el" class="mb-1.5 block lm-t-xs font-medium text-muted">
-            {{ t('webui.library.bulkTagsLabel', {}, 'Tags (press Enter or comma to add)') }}
+            {{ t('webui.library.bulkTagsLabel', {}) }}
           </label>
           <div class="rounded-xl border border-line-strong bg-surface-2 p-2 focus-within:border-accent-border">
             <div v-if="chips.length" class="mb-2 flex flex-wrap gap-1.5">
               <span
                 v-for="tag in chips"
                 :key="tag"
-                class="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 font-mono text-[11px] text-accent"
+                class="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-xs text-accent"
                 data-testid="bulk-tags-chip"
                 :data-tag="tag"
               >
@@ -279,7 +279,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="rounded p-0.5 hover:bg-accent/10 disabled:pointer-events-none disabled:opacity-45"
-                  :aria-label="`Remove tag ${tag}`"
+                  :aria-label="t('webui.library.removeTagAria', { tag })"
                   :disabled="busy"
                   @click="removeTag(tag)"
                 >
@@ -292,8 +292,9 @@ onBeforeUnmount(() => {
               ref="inputEl"
               v-model="draft"
               type="text"
-              class="w-full bg-transparent px-1 py-1 font-mono lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
+              class="w-full bg-transparent px-1 py-1 lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
               :placeholder="t('webui.library.bulkTagsPlaceholder', {}, 'Add tag…')"
+              :title="t('webui.library.bulkTagsHint', {})"
               :disabled="busy"
               data-testid="bulk-tags-input"
               @keydown="onInputKeydown"
@@ -302,7 +303,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="suggestions.length" class="mt-4" data-testid="bulk-tags-suggestions">
-          <p class="mb-1.5 lm-t-meta font-medium text-muted">
+          <p class="mb-1.5 lm-t-xs font-medium text-muted">
             {{ t('webui.library.bulkTagsSuggestions', {}, 'Suggestions') }}
           </p>
           <div v-if="filteredSuggestions.length" class="flex flex-wrap gap-1.5">
@@ -310,7 +311,7 @@ onBeforeUnmount(() => {
               v-for="suggestion in filteredSuggestions"
               :key="suggestion"
               type="button"
-              class="rounded-md border border-line-strong bg-surface-2 px-2 py-1 font-mono text-[11px] text-ink-soft transition-colors hover:border-accent-border hover:text-accent disabled:cursor-default"
+              class="rounded-md border border-line-strong bg-surface-2 px-2 py-1 lm-t-xs text-ink-soft transition-colors hover:border-accent-border hover:text-accent disabled:cursor-default"
               :class="{ 'opacity-40': isAdded(suggestion) }"
               :disabled="busy || isAdded(suggestion)"
               data-testid="bulk-tags-suggestion"
@@ -320,12 +321,12 @@ onBeforeUnmount(() => {
               {{ suggestion }}
             </button>
           </div>
-          <p v-else class="lm-t-meta text-muted">{{ t('webui.library.bulkTagsNoMatch', {}, 'No matching suggestions') }}</p>
+          <p v-else class="lm-t-xs text-muted">{{ t('webui.library.bulkTagsNoMatch', {}, 'No matching suggestions') }}</p>
         </div>
 
         <div class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-3">
-          <span class="font-mono text-[11px] tracking-wide text-muted" data-testid="bulk-tags-summary">
-            {{ t('webui.bulk.tagDialogSummary', { count, tags: chips.length }, `${count} model(s) · ${chips.length} tag(s)`) }}
+          <span class="lm-t-xs text-muted" data-testid="bulk-tags-summary">
+            {{ t('webui.bulk.tagDialogSummary', { count, tags: chips.length }) }}
           </span>
           <div class="flex items-center gap-2">
             <button

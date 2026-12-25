@@ -153,8 +153,8 @@ onBeforeUnmount(() => {
             <h2 id="base-model-title" class="lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.library.baseModelTitle', {}, 'Set base model') }}
             </h2>
-            <p class="lm-t-meta text-muted">
-              {{ t('webui.library.baseModelSubtitle', { count }, `Apply to ${count} selected model(s)`) }}
+            <p class="lm-t-xs text-muted">
+              {{ t('webui.library.baseModelSubtitle', { count }) }}
             </p>
           </div>
         </div>
@@ -188,8 +188,8 @@ onBeforeUnmount(() => {
             <span class="truncate">{{ model.name }}</span>
             <span v-if="model.count !== undefined" class="shrink-0 font-mono text-[11px] text-muted">{{ model.count }}</span>
           </button>
-          <p v-if="!filteredOptions.length" class="px-3 py-3 lm-t-meta text-muted">
-            {{ t('webui.library.baseModelNoMatch', {}, 'No matching base models — press Save to use the typed value') }}
+          <p v-if="!filteredOptions.length" class="px-3 py-3 lm-t-xs text-muted">
+            {{ t('webui.library.baseModelNoMatch', {}) }}
           </p>
         </div>
 

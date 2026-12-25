@@ -1,4 +1,5 @@
 import type { LoraModel } from '@/api/types'
+import { t } from '@/i18n'
 import { getCivitaiTarget } from '@/lib/model'
 
 export type CardMenuActionId =
@@ -177,7 +178,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       fallback: 'Send to Workflow (Append)',
       icon: 'send',
       disabled: sendDisabled,
-      disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
+      disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
       hint: '',
       testid: 'card-menu-send-append',
     }),
@@ -188,7 +189,7 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       fallback: 'Send to Workflow (Replace)',
       icon: 'send',
       disabled: sendDisabled,
-      disabledReason: sendDisabled ? 'Unavailable in standalone mode — use Copy syntax' : undefined,
+      disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
       hint: '',
       testid: 'card-menu-send-replace',
     }),

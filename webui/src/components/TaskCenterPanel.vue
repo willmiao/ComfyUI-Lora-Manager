@@ -222,7 +222,7 @@ function openWizardFromTaskCenter(): void {
             {{ entry.errorText || entry.detail }}
           </p>
           <div class="mt-1.5 flex items-center justify-between gap-2">
-            <span data-testid="task-center-history-time" class="text-[10px] text-ink-soft" :title="formatTime(entry.createdAt)">{{ formatRelativeTime(entry.createdAt) }}</span>
+            <span data-testid="task-center-history-time" class="lm-t-xs text-ink-soft" :title="formatTime(entry.createdAt)">{{ formatRelativeTime(entry.createdAt) }}</span>
             <div class="flex items-center gap-1.5">
               <button
                 v-if="entry.actionLabel && taskStore.hasActionHandler(entry.id, entry.actionHistoryKey)"

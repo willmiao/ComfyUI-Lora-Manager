@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import QuantizationPopover from '@/features/library/components/QuantizationPopover.vue'
 import type { LoraModel } from '@/api/types'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 function makeModel(overrides: Partial<LoraModel> = {}): LoraModel {
   return {
@@ -50,7 +51,7 @@ function exists(testId: string): boolean {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
@@ -60,15 +61,15 @@ afterEach(() => {
 })
 
 describe('QuantizationPopover', () => {
-  it('renders label, preset chips and MANUAL OVERRIDE badge only for manual source; initializes draft', async () => {
+  it('renders label, preset chips and manual override badge only for manual source; initializes draft', async () => {
     mountPopover({ model: makeModel({ quantization: 'NVFP4', quantization_source: 'manual' }) })
     await settle()
     expect(q('quantization-popover').textContent).toContain('Precision')
     expect(q('quantization-popover').textContent).not.toContain('Flux Detail LoRA')
-    expect(q('quant-manual-badge').textContent).toContain('MANUAL OVERRIDE')
+    expect(q('quant-manual-badge').textContent).toContain('Manual override')
     expect(q('quant-manual-badge').className).toContain('text-amber')
     expect(q('quant-manual-badge').className).not.toContain('text-amber-400')
-    expect(q('quant-manual-hint').className).toContain('text-amber')
+    expect(q('quant-manual-badge').getAttribute('title')).toContain('Manual overrides are protected from automatic quantization detection')
     expect(q('quant-save').className).toContain('text-accent-ink')
     expect(q('quant-save').className).not.toContain('text-white')
     expect(q<HTMLInputElement>('quant-input').value).toBe('NVFP4')
@@ -176,7 +177,7 @@ describe('QuantizationPopover', () => {
     })
     await settle()
     expect(q<HTMLButtonElement>('quant-reset-auto').disabled).toBe(false)
-    expect(exists('quant-manual-hint')).toBe(true)
+    expect(q('quant-manual-badge').getAttribute('title')).toContain('Manual overrides are protected from automatic quantization detection')
   })
 
   it('disables Save and Reset when busy', () => {
@@ -186,11 +187,11 @@ describe('QuantizationPopover', () => {
   })
 
   it('uses translated keys for save/cancel/reset and compact readable typography', () => {
-    setI18nMessagesForTests('en', {
+    setI18nMessagesForTests('en',  {
       common: { actions: { save: 'Save now', cancel: 'Cancel now' } },
       modelCard: { footer: { quantResetAuto: 'Auto reset' } },
       webui: { common: { save: 'WRONG_SAVE', cancel: 'WRONG_CANCEL' }, quantization: { resetAuto: 'WRONG_RESET' } },
-    })
+    }, enCatalog as Record<string, unknown>)
     mountPopover()
     expect(q('quant-save').textContent).toContain('Save now')
     expect(q('quant-cancel').textContent).toContain('Cancel now')

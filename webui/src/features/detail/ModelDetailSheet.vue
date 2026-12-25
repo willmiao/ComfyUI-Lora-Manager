@@ -1597,7 +1597,9 @@ function onExamplesImported(summary: { count: number; errors: string[] }): void 
     selectedKey.value = 'preview'
     invalidateShowcaseCaches()
     toast.success(
-      t('webui.detail.importedCount', { count: summary.count }, `${summary.count} example(s) imported`),
+      summary.count === 1
+        ? t('webui.detail.importedCountOne', { count: summary.count })
+        : t('webui.detail.importedCount', { count: summary.count }),
     )
   }
 }
@@ -2478,9 +2480,12 @@ async function saveInlineEdit(): Promise<void> {
     }
     patch = { civitai: { name: value } }
   } else if (field === 'file') {
-    const stemError = validateFileStem(stemForRename)
-    if (stemError) {
-      inlineError.value = stemError
+    if (!stripModelExtension(stemForRename).trim()) {
+      inlineError.value = t('toast.models.filenameCannotBeEmpty', {})
+      return
+    }
+    if (validateFileStem(stemForRename)) {
+      inlineError.value = t('settings.filenameTemplates.validation.invalidChars', {})
       return
     }
   } else if (field === 'base') {
@@ -2534,7 +2539,7 @@ async function saveInlineEdit(): Promise<void> {
     } else {
       const res = await saveModelMetadata(fp, patch)
       if (res && (res as { success?: boolean }).success === false) {
-        throw new Error(String((res as { error?: string }).error || 'Save failed'))
+        throw new Error(String((res as { error?: string }).error || t('webui.metadata.saveFailed', {})))
       }
     }
     await Promise.allSettled([
@@ -4262,8 +4267,8 @@ onBeforeUnmount(() => {
                 <DialogTitle as="h1" class="sr-only">{{ headingModelName }}</DialogTitle>
                 <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                   <input v-model="inlineDraft" type="text" class="lm-inline-input h-9 min-w-[170px] flex-1 text-sm font-semibold" :aria-label="t('webui.detail.editMetadataModelName', {})" data-inline-input="true" data-testid="detail-model-name-input" @keydown.enter.prevent="saveInlineEdit">
-                  <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                   <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                  <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-model-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                 </div>
                 <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
               </template>
@@ -4480,8 +4485,8 @@ onBeforeUnmount(() => {
                   <div class="flex flex-wrap items-center gap-1.5">
                     <label for="detail-version-input" class="sr-only">{{ t('webui.detail.editMetadataVersion', {}) }}</label>
                     <input id="detail-version-input" v-model="inlineDraft" type="text" class="lm-inline-input min-w-[150px] flex-1" data-inline-input="true" data-testid="detail-version-input" @keydown.enter.prevent="saveInlineEdit">
-                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-version-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                    <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-version-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                   </div>
                   <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                 </div>
@@ -4741,8 +4746,8 @@ onBeforeUnmount(() => {
                       <label for="detail-file-name-input" class="sr-only">{{ t('webui.detail.renameFile', {}) }}</label>
                       <input id="detail-file-name-input" v-model="inlineDraft" type="text" class="lm-inline-input min-w-[120px] flex-1 font-mono" data-inline-input="true" data-testid="detail-file-name-input" @keydown.enter.prevent="saveInlineEdit">
                       <span v-if="fileExtensionSuffix" class="font-mono text-xs text-subtle">{{ fileExtensionSuffix }}</span>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-file-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                       <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" data-testid="detail-file-name-cancel" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-file-name-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   </div>
@@ -4819,8 +4824,8 @@ onBeforeUnmount(() => {
                           </template>
                         </ul>
                       </div>
-                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                       <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
+                      <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
                   </div>
@@ -5000,8 +5005,8 @@ onBeforeUnmount(() => {
                             @click="applyTriggerSuggestion(item.word)"
                           >
                             <Check v-if="usedTriggerWordSet.has(item.word)" :size="10" aria-hidden="true" />
-                            <span v-if="item.isClassToken" class="rounded bg-accent/15 px-1 font-sans text-[9.5px] font-semibold uppercase text-accent">
-                              {{ t('modals.model.triggerWords.suggestions.classToken', {}) }}
+                            <span v-if="item.isClassToken" class="rounded bg-accent/15 px-1 font-sans lm-t-xs font-semibold text-accent">
+                              {{ t('webui.detail.classTokenLabel') }}
                             </span>
                             <span>{{ item.word }}</span>
                             <span v-if="!item.isClassToken && item.frequency > 0" class="font-mono text-[10px] text-subtle" data-testid="detail-trigger-suggestion-freq">{{ item.frequency }}</span>
@@ -5198,7 +5203,7 @@ onBeforeUnmount(() => {
                   <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {})">
                     <button
                       type="button"
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-xs font-medium transition-colors lg:h-7"
                       :class="
                         exampleFilter === 'all'
                           ? 'border-accent bg-accent-soft text-accent'
@@ -5213,7 +5218,7 @@ onBeforeUnmount(() => {
                     </button>
                     <button
                       type="button"
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-xs font-medium transition-colors lg:h-7"
                       :class="
                         exampleFilter === 'civitai'
                           ? 'border-accent bg-accent-soft text-accent'
@@ -5228,7 +5233,7 @@ onBeforeUnmount(() => {
                     </button>
                     <button
                       type="button"
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-micro font-medium transition-colors lg:h-7"
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-xs font-medium transition-colors lg:h-7"
                       :class="
                         exampleFilter === 'custom'
                           ? 'border-accent bg-accent-soft text-accent'
@@ -5244,7 +5249,7 @@ onBeforeUnmount(() => {
                   </div>
                   <button
                     type="button"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-micro font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-7"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-7"
                     data-testid="detail-import-open"
                     @click="openImportDialog"
                   >

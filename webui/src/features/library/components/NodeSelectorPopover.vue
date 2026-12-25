@@ -218,10 +218,6 @@ onBeforeUnmount(() => {
               data-testid="node-selector-mode-badge"
             >{{ modeLabel }}</span>
           </div>
-          <div class="mt-0.5 lm-t-xs text-muted" data-testid="node-selector-subtitle">
-            {{ t('uiHelpers.nodeSelector.selectTargetNode', {}, 'Select target node') }}
-            · {{ t('webui.nodeSelector.compatibleNodesCount', { count: nodes.length }, `${nodes.length} compatible nodes`) }}
-          </div>
         </div>
 
         <div class="max-h-[320px] overflow-y-auto">
@@ -249,7 +245,7 @@ onBeforeUnmount(() => {
                   <span class="flex-none font-mono text-[10.5px] text-muted">#{{ node.id }}</span>
                   <span class="truncate text-xs font-medium text-ink">{{ node.title }}</span>
                 </span>
-                <span class="mt-0.5 block truncate font-mono text-[10.5px] text-muted">{{ nodeMetaLine(node) }}</span>
+                <span class="mt-0.5 block truncate font-mono lm-t-xs text-muted">{{ nodeMetaLine(node) }}</span>
               </span>
             </button>
 
@@ -283,7 +279,7 @@ onBeforeUnmount(() => {
             @click="sendToAll"
           >
             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
-            <span>{{ t('webui.nodeSelector.sendToAllCount', { count: nodes.length }, `Send to all ${nodes.length} nodes`) }}</span>
+            <span>{{ nodes.length === 1 ? t('webui.nodeSelector.sendToSingle', {}) : t('webui.nodeSelector.sendToAllCount', { count: nodes.length }) }}</span>
           </button>
         </div>
       </div>

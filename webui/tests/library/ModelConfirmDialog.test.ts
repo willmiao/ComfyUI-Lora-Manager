@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 let wrappers: VueWrapper[] = []
 
@@ -32,7 +33,7 @@ function q<T extends HTMLElement = HTMLElement>(testId: string): T {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
@@ -52,7 +53,7 @@ describe('ModelConfirmDialog', () => {
 
     expect(q('model-confirm-dialog').getAttribute('role')).toBe('alertdialog')
     expect(q('model-confirm-dialog').getAttribute('aria-modal')).toBe('true')
-    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete Model')
+    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete model')
     expect(q('model-confirm-dialog').textContent).toContain('Dream LoRA')
     expect(q('model-confirm-dialog').textContent).toContain('/models/loras/dream.safetensors')
     expect(q('model-confirm-dialog').textContent).toContain('20.0 MB')
@@ -79,16 +80,16 @@ describe('ModelConfirmDialog', () => {
   it('renders bulk-delete count emphasis and exclude copy with amber styling', async () => {
     mountDialog({ kind: 'bulk-delete', count: 7 })
     await settle()
-    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete Multiple Models')
-    expect(q('model-confirm-count').textContent?.trim()).toBe('7 models will be deleted')
-    expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete All')
+    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Delete models')
+    expect(document.querySelector('[data-testid="model-confirm-count"]')).toBeNull()
+    expect(q('model-confirm-accept').textContent?.trim()).toBe('Delete 7 models')
 
     wrappers.splice(0).forEach((w) => w.unmount())
     document.body.innerHTML = ''
 
     const exclude = mountDialog({ kind: 'exclude' })
     await settle()
-    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Exclude Model')
+    expect(document.body.querySelector('#model-confirm-title')?.textContent?.trim()).toBe('Exclude model')
     expect(q('model-confirm-dialog').textContent).toContain("Excluded models won't appear in searches or model lists.")
     expect(q('model-confirm-dialog').textContent).not.toContain('permanently delete')
     const accept = q('model-confirm-accept')

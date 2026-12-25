@@ -80,7 +80,7 @@ async function onAgentSetupRecheck(): Promise<void> {
       agentStore.recheckFailed = true
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.settings.saveFailed', {}, 'Could not load settings'))
+    toast.error((error as Error)?.message || t('webui.settings.loadFailed', {}))
   } finally {
     agentStore.setupBusy = false
   }
@@ -189,10 +189,10 @@ onMounted(() => {
         try {
           if (current?.status === 'paused') {
             await resumeExampleImagesSync()
-            tasks.patch(merged.id, { status: 'running', detail: 'Resuming example downloads…' })
+            tasks.patch(merged.id, { status: 'running', detail: t('webui.tasks.resumingExamples', {}) })
           } else {
             await pauseExampleImagesSync()
-            tasks.patch(merged.id, { status: 'paused', detail: 'Paused example downloads' })
+            tasks.patch(merged.id, { status: 'paused', detail: t('webui.tasks.pausedExamples', {}) })
           }
         } catch {
           // Keep current status when pause/resume transport fails.

@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 interface TestNode {
   key: string
@@ -59,7 +60,7 @@ function exists(testId: string): boolean {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
@@ -81,8 +82,7 @@ describe('NodeSelectorPopover', () => {
     expect(q('node-selector-mode-badge').className).not.toContain('font-mono')
     expect(q('node-selector-mode-badge').className).toContain('text-accent')
     expect(pop.textContent).not.toContain('Append LoRA')
-    expect(pop.textContent).toContain('Select target node')
-    expect(pop.textContent).toContain('3 compatible nodes')
+    expect(pop.textContent).not.toContain('compatible nodes')
     expect(pop.textContent).toContain('Send to all 3 nodes')
     expect(q('node-selector-send-all').className).toContain('bg-accent')
     expect(q('node-selector-send-all').className).toContain('text-accent-ink')
@@ -117,7 +117,7 @@ describe('NodeSelectorPopover', () => {
   })
 
   it('prefers actionLabel override for header title and resolves translated badge/subtitle/footer labels', async () => {
-    setI18nMessagesForTests('en', {
+    setI18nMessagesForTests('en',  {
       uiHelpers: {
         nodeSelector: {
           append: 'Append custom',
@@ -128,7 +128,7 @@ describe('NodeSelectorPopover', () => {
       },
       modals: { model: { actions: { sendToWorkflow: 'Send custom title' } } },
       webui: { nodeSelector: { compatibleNodesCount: '{count} compatible custom', sendToAllCount: 'Send {count} now' } },
-    })
+    }, enCatalog as Record<string, unknown>)
     const wrapper = mountPopover({ actionLabel: 'Custom action' })
     await settle()
     expect(q('node-selector-title').textContent?.trim()).toBe('Custom action')
@@ -138,8 +138,6 @@ describe('NodeSelectorPopover', () => {
     await settle()
     expect(q('node-selector-title').textContent?.trim()).toBe('Send custom title')
     expect(q('node-selector-mode-badge').textContent?.trim()).toBe('Replace custom')
-    expect(q('node-selector').textContent).toContain('Choose node')
-    expect(q('node-selector').textContent).toContain('3 compatible custom')
     expect(q('node-selector-send-all').textContent).toContain('Send 3 now')
     expect(qAll('node-selector-exclude')[0]!.getAttribute('aria-label')).toBe('Exclude node type (LoraLoader)')
   })

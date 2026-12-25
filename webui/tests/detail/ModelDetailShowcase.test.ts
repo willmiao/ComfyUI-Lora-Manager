@@ -1000,7 +1000,7 @@ describe('ModelDetailSheet — import examples integration', () => {
     expect(qExists('detail-examples')).toBe(true)
     expect(api.fetchLoraDetails.mock.calls.length).toBeGreaterThan(detailsBefore)
     expect(api.fetchExampleImageFiles.mock.calls.length).toBeGreaterThan(filesBefore)
-    expect(toastMessages(toast)).toContain('1 example(s) imported')
+    expect(toastMessages(toast)).toContain('1 example imported')
     expect(qExists('detail-sheet')).toBe(true)
   })
 

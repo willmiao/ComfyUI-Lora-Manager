@@ -232,9 +232,7 @@ onBeforeUnmount(() => {
                     </a>
                   </div>
                 </div>
-                <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">
-                  <template v-if="!r.cancelled">{{ t('modals.downloadBatchSummary.statFailed', {}, 'Failed') }}: </template>{{ r.error }}
-                </p>
+                <p v-if="r.error" data-testid="dl-summary-error" class="mt-1.5 text-xs text-danger">{{ r.error }}</p>
               </div>
             </li>
           </ul>
@@ -248,14 +246,6 @@ onBeforeUnmount(() => {
             @click="void copyReport()"
           >
             {{ t('modals.downloadBatchSummary.copyReport', {}, 'Copy Report') }}
-          </button>
-          <button
-            type="button"
-            data-testid="dl-summary-close-bottom"
-            class="rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
-            @click="batchSummaryState.close()"
-          >
-            {{ t('common.actions.close', {}, 'Close') }}
           </button>
           <button
             type="button"

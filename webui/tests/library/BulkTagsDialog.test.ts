@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import BulkTagsDialog from '@/features/library/components/BulkTagsDialog.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 
 let wrappers: VueWrapper[] = []
 
@@ -44,7 +45,7 @@ async function typeAndKey(input: HTMLInputElement, value: string, key: string): 
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {

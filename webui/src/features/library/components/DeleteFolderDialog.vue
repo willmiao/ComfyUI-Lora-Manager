@@ -339,8 +339,8 @@ function rootRowStatusText(row: RootCandidateRow): string {
     const count = Number(r.model_count ?? nested.model_count ?? 0) || 0
     const excluded = Number(r.excluded_model_count ?? nested.excluded_model_count ?? 0) || 0
     return excluded > 0
-      ? t('sidebar.folderRoot.notEmptyExcludedStatus', { count, excluded }, `contains ${count} model file(s), ${excluded} excluded`)
-      : t('sidebar.folderRoot.notEmptyStatus', { count }, `contains ${count} model file(s) — delete or move them first`)
+      ? t('webui.folderOps.deleteFolder.rootNotEmptyExcluded', { count, excluded })
+      : t('webui.folderOps.deleteFolder.rootNotEmpty', { count })
   }
   if (r.code === 'busy') return t('sidebar.folderRoot.busyStatus', {}, 'a deletion is still pending')
   if (r.code === 'missing') return t('sidebar.folderRoot.missingStatus', {}, 'no longer exists on disk')
@@ -394,7 +394,7 @@ function notifyDeleted(items: Array<{ path: string; result: DeleteFolderResultDt
   )
   if (otherItems > 0) {
     toast.success(
-      t('sidebar.deleteFolderResult.successWithFiles', { name: props.folderRel, count: otherItems }, `Folder "${props.folderRel}" deleted along with ${otherItems} other item(s)`),
+      t('webui.folderOps.deleteFolder.deletedWithFiles', { name: props.folderRel, count: otherItems }),
     )
     return
   }
@@ -637,7 +637,7 @@ async function runConfirm(): Promise<void> {
               <span class="font-mono font-semibold text-ink" data-testid="delete-folder-symlink-count">{{ symlinkCount }}</span>
             </div>
             <p v-if="excludedModelCount > 0" class="pt-1 text-amber" data-testid="delete-folder-excluded-warning">
-              {{ t('webui.folderOps.deleteFolder.excludedLine', { count: excludedModelCount }, 'Includes {count} hidden/excluded model file(s)') }}
+              {{ t('webui.folderOps.deleteFolder.excludedLine', { count: excludedModelCount }) }}
             </p>
           </div>
 
@@ -672,7 +672,7 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-not-empty-warning"
           >
             <p class="font-semibold">
-              {{ t('webui.folderOps.deleteFolder.notEmptyTitle', { count: modelCount }, 'Folder contains {count} model file(s)') }}
+              {{ t('webui.folderOps.deleteFolder.notEmptyTitle', { count: modelCount }) }}
             </p>
             <p class="leading-relaxed">
               {{ t('webui.folderOps.deleteFolder.notEmptyBody', {}, 'Move or delete the model files first. Only folders without model weights can be deleted.') }}
@@ -680,11 +680,7 @@ async function runConfirm(): Promise<void> {
             <div v-if="excludedModelCount > 0" class="space-y-1.5 leading-relaxed">
               <p>
                 {{
-                  t(
-                    'webui.folderOps.deleteFolder.excludedHint',
-                    { count: excludedModelCount },
-                    'Some ({count}) are hidden excluded models — use “Manage excluded” in the sidebar to reveal them before moving or deleting.',
-                  )
+                  t('webui.folderOps.deleteFolder.excludedHint', { count: excludedModelCount })
                 }}
               </p>
               <button

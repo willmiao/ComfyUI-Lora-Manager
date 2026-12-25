@@ -249,6 +249,8 @@
         }
     },
     "header": {
+        "mainNavAria": "[TODO: Translate] Main navigation",
+        "brandHomeAria": "[TODO: Translate] LoRA Manager home",
         "appTitle": "LoRA Manager",
         "navigation": {
             "loras": "LoRAs",
@@ -265,7 +267,7 @@
             "options": "Opciones de búsqueda",
             "searchIn": "Buscar en:",
             "label": "[TODO: Translate] Search",
-            "optionsHint": "[TODO: Translate] At least one field stays selected. Options apply to the header search.",
+            "optionsHint": "[TODO: Translate] Keep at least one field selected",
             "notAvailable": "Búsqueda no disponible en la página de estadísticas",
             "filters": {
                 "filename": "Nombre de archivo",
@@ -2038,7 +2040,7 @@
             "resultStateNote": "[TODO: Translate] Results above reflect this execution run. Use Refresh Preview to re-plan remaining items.",
             "resultTitle": "[TODO: Translate] Auto-organize results",
             "resultCleanBanner": "[TODO: Translate] Completed: {moved} moved · {skipped} skipped",
-            "resultSkippedSummaryOnly": "[TODO: Translate] Skipped {count} item(s) in this run (per-item skip details are recorded in the preview only).",
+            "resultSkippedSummaryOnly": "[TODO: Translate] Skipped in this run: {count}",
             "copyReport": "Copiar informe",
             "refresh": "Actualizar vista previa",
             "apply": "Organizar ({count})",
@@ -3649,6 +3651,7 @@
             "autoDismissHint": "[TODO: Translate] Dismisses automatically"
         },
         "settings": {
+            "loadFailed": "[TODO: Translate] Could not load settings",
             "bridgeNewTabHint": "[TODO: Translate] Opens in a new tab · keeps current interface",
             "uiModeLabel": "[TODO: Translate] Web UI version",
             "uiModeHint": "[TODO: Translate] Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
@@ -3656,7 +3659,7 @@
             "uiModeLegacy": "[TODO: Translate] Classic interface",
             "fullSettingsLabel": "[TODO: Translate] Full settings & maintenance",
             "fullSettingsLink": "[TODO: Translate] Open full settings (paths, accounts, organization)",
-            "saveFailed": "[TODO: Translate] Could not save setting",
+            "saveFailed": "[TODO: Translate] Could not save settings",
             "saving": "[TODO: Translate] Saving…"
         },
         "agentEnrich": {
@@ -3665,7 +3668,7 @@
             "openSettings": "[TODO: Translate] Open AI settings",
             "checkAgain": "[TODO: Translate] Check again & run",
             "setupHint": "[TODO: Translate] Setup…",
-            "skippedSources": "[TODO: Translate] {count} model(s) without a supported model source will be skipped",
+            "skippedSources": "[TODO: Translate] Will skip models without a supported source: {count}",
             "cancelledToast": "[TODO: Translate] AI metadata enrichment cancelled"
         },
         "metadata": {
@@ -3677,10 +3680,11 @@
             "linkFailed": "[TODO: Translate] Could not link model source"
         },
         "search": {
+            "optionsTitle": "[TODO: Translate] Search options",
             "placeholder": "[TODO: Translate] Search LoRAs, tags, trigger words…"
         },
         "rating": {
-            "currentLabel": "[TODO: Translate] Current: {value}",
+            "title": "[TODO: Translate] Content rating",
             "unrated": "[TODO: Translate] Unrated"
         },
         "filename": {
@@ -3703,12 +3707,21 @@
             "vlmDisabledHint": "[TODO: Translate] Sorting is fixed to version order while viewing local versions"
         },
         "library": {
+            "gridAria": "[TODO: Translate] LoRA models",
+            "breadcrumbAria": "[TODO: Translate] Breadcrumb",
+            "saveNodeExclusionFailed": "[TODO: Translate] Could not save node exclusion",
+            "confirmExcludeTitle": "[TODO: Translate] Exclude model",
+            "confirmBulkDeleteTitle": "[TODO: Translate] Delete models",
+            "confirmDeleteTitle": "[TODO: Translate] Delete model",
+            "bulkDeleteConfirmCta": "[TODO: Translate] Delete {count} models",
+            "bulkTagsHint": "[TODO: Translate] Press Enter or comma to add",
+            "removeTagAria": "[TODO: Translate] Remove tag {tag}",
             "title": "[TODO: Translate] LoRA Library",
             "models": "[TODO: Translate] models",
             "results": "[TODO: Translate] results",
             "allFolders": "[TODO: Translate] All folders",
             "folders": "[TODO: Translate] Folders",
-            "sortBy": "[TODO: Translate] SORT BY",
+            "sortBy": "[TODO: Translate] Sort by",
             "moreActions": "[TODO: Translate] More actions",
             "copyViewLink": "[TODO: Translate] Copy view link",
             "scanRoots": "[TODO: Translate] Scan individual root",
@@ -3724,22 +3737,22 @@
             "loadErrorTitle": "[TODO: Translate] Could not load the library",
             "loadErrorBody": "[TODO: Translate] The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.",
             "emptyTitle": "[TODO: Translate] No LoRAs here yet",
-            "emptyBody": "[TODO: Translate] Scan your LoRA folders from the classic UI, or download a model to get started.",
+            "emptyBody": "[TODO: Translate] Download a model to get started.",
             "folderEmptyBody": "[TODO: Translate] This folder has no LoRAs in it. Pick another folder or return to the library root.",
             "noResultsTitle": "[TODO: Translate] No LoRAs match this search",
-            "noResultsBody": "[TODO: Translate] Try a different name, clear the search, or turn off the favorites and updates filters.",
+            "noResultsBody": "[TODO: Translate] Clear filters or try another search.",
             "clearFilters": "[TODO: Translate] Clear all",
             "backToRoot": "[TODO: Translate] Back to LoRA root",
             "baseModelChip": "[TODO: Translate] Base",
             "directFilesOnly": "[TODO: Translate] Direct files only",
             "rootFilesOnly": "[TODO: Translate] Root files only",
             "sortShuffleGroup": "[TODO: Translate] Shuffle",
-            "baseModelNoMatch": "[TODO: Translate] No matching base models — press Save to use the typed value",
+            "baseModelNoMatch": "[TODO: Translate] No matching base models",
             "baseModelSearchPlaceholder": "[TODO: Translate] Search or enter base model…",
             "baseModelTitle": "[TODO: Translate] Set base model",
             "bulkTagsApply": "[TODO: Translate] Apply tags",
             "bulkTagsApplying": "[TODO: Translate] Applying…",
-            "bulkTagsLabel": "[TODO: Translate] Tags (press Enter or comma to add)",
+            "bulkTagsLabel": "[TODO: Translate] Tags",
             "bulkTagsNoMatch": "[TODO: Translate] No matching suggestions",
             "bulkTagsPlaceholder": "[TODO: Translate] Add tag…",
             "bulkTagsSuggestions": "[TODO: Translate] Suggestions",
@@ -3755,9 +3768,8 @@
             "moveTreeRoot": "[TODO: Translate] Root (no subfolder)",
             "moveUseDefaultPathHint": "[TODO: Translate] Move into the folder template under the selected root",
             "allVersionsChip": "[TODO: Translate] All versions: {name}",
-            "baseModelSubtitle": "[TODO: Translate] Apply to {count} selected model(s)",
+            "baseModelSubtitle": "[TODO: Translate] {count} selected",
             "bulkTagsReplaceWarning": "[TODO: Translate] Replaces all existing tags on {count} selected models",
-            "confirmBulkCount": "[TODO: Translate] {count} models will be deleted",
             "groupToggleFailed": "[TODO: Translate] Could not update grouping setting",
             "moveSubmitMany": "[TODO: Translate] Move {count} items",
             "moveTitleMany": "[TODO: Translate] Move {count} LoRAs to folder",
@@ -3776,20 +3788,22 @@
             "removeFilterChip": "[TODO: Translate] Remove filter: {label}"
         },
         "bulk": {
+            "exampleDownloadStartFailed": "[TODO: Translate] Could not start example images download",
+            "operationFailed": "[TODO: Translate] Operation failed",
             "addTags": "[TODO: Translate] Add tags…",
             "deleteOne": "[TODO: Translate] Delete {count} model…",
             "hintInline": "[TODO: Translate] Click or drag to select · Shift-click for range",
-            "tagDialogSummary": "[TODO: Translate] {count} model(s) · {tags} tag(s)",
+            "tagDialogSummary": "[TODO: Translate] {count} models · {tags} tags",
             "applyFilenameTemplateSelected": "[TODO: Translate] Apply filename template…",
             "movePartialDetail": "[TODO: Translate] {ok} moved, {fail} failed: {details}",
             "outsideFilter": "[TODO: Translate] ({count} outside filter)",
             "deletedPartial": "[TODO: Translate] Deleted {deleted} of {total} items",
             "selectAllLoaded": "[TODO: Translate] Select all {count} loaded",
             "allSelected": "[TODO: Translate] All loaded selected",
-            "favoriteDone": "[TODO: Translate] {count} selected model(s) added to favorites.",
+            "favoriteDone": "[TODO: Translate] Added to favorites: {count}",
             "copiedAll": "[TODO: Translate] LoRA syntax copied",
-            "deletedToastCount": "[TODO: Translate] {count} models deleted",
-            "exampleDownloadStarted": "[TODO: Translate] Example images download started — track progress in Tasks",
+            "deletedToastCount": "[TODO: Translate] Deleted models: {count}",
+            "exampleDownloadStarted": "[TODO: Translate] Example images download started",
             "noExampleHashes": "[TODO: Translate] Selected models have no hashes available for example download",
             "examplePartialHashes": "[TODO: Translate] Only {count} selected models have known hashes; downloading examples for those",
             "excludedOk": "[TODO: Translate] Model excluded from library",
@@ -3802,8 +3816,8 @@
             "partialResultFail": "[TODO: Translate] {ok} updated, {fail} failed{name}",
             "cancelledSummary": "[TODO: Translate] Cancelled after {ok} updated",
             "doneSummary": "[TODO: Translate] {count} models updated",
-            "unfavoriteDone": "[TODO: Translate] {count} selected model(s) removed from favorites.",
-            "updatesChecked": "[TODO: Translate] Update check finished: {count} update(s) found",
+            "unfavoriteDone": "[TODO: Translate] Removed from favorites: {count}",
+            "updatesChecked": "[TODO: Translate] Updates found: {count}",
             "deleteCount": "[TODO: Translate] Delete {count} models…",
             "autoOrganize": "[TODO: Translate] Auto-organize…",
             "copyAllSyntax": "[TODO: Translate] Copy all syntax",
@@ -3831,6 +3845,11 @@
             "standaloneShort": "[TODO: Translate] Standalone"
         },
         "detail": {
+            "classTokenLabel": "[TODO: Translate] Class token",
+            "importSummaryOne": "[TODO: Translate] {count} file · {size}",
+            "importedCountOne": "[TODO: Translate] {count} example imported",
+            "importErrorSummaryOne": "[TODO: Translate] {count} file could not be imported.",
+            "importUnsupportedOne": "[TODO: Translate] {count} file skipped: unsupported format.",
             "suggestionsCount": "[TODO: Translate] Suggestions ({count})",
             "baseModelLabel": "[TODO: Translate] Base model",
             "fileNameLabel": "[TODO: Translate] File name",
@@ -3861,7 +3880,7 @@
             "fitToFrame": "[TODO: Translate] Fit image to stage",
             "filterExamples": "[TODO: Translate] Filter examples",
             "hashCopied": "[TODO: Translate] SHA256 hash copied to clipboard.",
-            "importBlockedBody": "[TODO: Translate] Set example_images_path in Settings to choose where custom examples are stored on this machine, then try again.",
+            "importBlockedBody": "[TODO: Translate] Select an examples folder in Settings to store custom examples.",
             "importBlockedCancel": "[TODO: Translate] Not now",
             "importBlockedTitle": "[TODO: Translate] Example images folder not set",
             "importBrowse": "[TODO: Translate] Browse files",
@@ -3870,27 +3889,23 @@
             "importClose": "[TODO: Translate] Close import dialog",
             "importDestination": "[TODO: Translate] Destination",
             "importDropTitle": "[TODO: Translate] Drop images or videos here",
-            "importErrorSummary": "[TODO: Translate] {count} file(s) could not be imported.",
+            "importErrorSummary": "[TODO: Translate] {count} files could not be imported.",
             "importExamples": "[TODO: Translate] Import examples",
             "importFormats": "[TODO: Translate] JPG · PNG · WEBP · GIF · WEBM · MP4",
             "importImported": "[TODO: Translate] Imported",
             "importImporting": "[TODO: Translate] Importing…",
             "importNotReady": "[TODO: Translate] Model is not ready to import yet",
             "importNotReadyBody": "[TODO: Translate] This model needs a file hash or file path before custom examples can be imported.",
-            "importQueueReady": "[TODO: Translate] {count} files ready",
-            "importQueueSelected": "[TODO: Translate] {count} files selected",
-            "importReady": "[TODO: Translate] Ready",
             "importRemove": "[TODO: Translate] Remove {name}",
             "importRetryFailed": "[TODO: Translate] Retry {count} failed",
             "importRowFailed": "[TODO: Translate] Could not import this file.",
             "importSubmit": "[TODO: Translate] Import {count} file",
             "importSubmitMany": "[TODO: Translate] Import {count} files",
-            "importSubtitle": "[TODO: Translate] Add your own stills or clips to this model's gallery. Files stay on this machine in your examples folder.",
             "importSummary": "[TODO: Translate] {count} files · {size}",
             "importTitle": "[TODO: Translate] Import custom examples",
-            "importUnsupported": "[TODO: Translate] {count} file(s) skipped: unsupported format.",
+            "importUnsupported": "[TODO: Translate] {count} files skipped: unsupported format.",
             "importUploading": "[TODO: Translate] Uploading…",
-            "importedCount": "[TODO: Translate] {count} example(s) imported",
+            "importedCount": "[TODO: Translate] {count} examples imported",
             "loadErrorBody": "[TODO: Translate] The model details could not be loaded right now. Try again or open the classic UI.",
             "loadErrorTitle": "[TODO: Translate] Could not load model details",
             "loadWarning": "[TODO: Translate] Could not refresh details. Showing the saved information.",
@@ -4018,16 +4033,29 @@
         },
         "quantization": {
             "label": "[TODO: Translate] Precision / Quantization",
-            "manualBadge": "[TODO: Translate] MANUAL OVERRIDE",
+            "manualBadge": "[TODO: Translate] Manual override",
             "manualHint": "[TODO: Translate] Manual overrides are protected from automatic quantization detection until you Reset to Auto.",
             "setting": "[TODO: Translate] Setting…"
         },
         "workflow": {
             "noTargetNodes": "[TODO: Translate] No matching nodes on canvas",
-            "unavailableStandalone": "[TODO: Translate] Unavailable in standalone mode — use Copy syntax",
+            "unavailableStandalone": "[TODO: Translate] Unavailable in standalone mode",
             "sendingImage": "[TODO: Translate] Sending…"
         },
         "tasks": {
+            "pausedExamples": "[TODO: Translate] Paused example downloads",
+            "resumingExamples": "[TODO: Translate] Resuming example downloads…",
+            "titleSettingContentRating": "[TODO: Translate] Setting content rating",
+            "titleSettingBaseModel": "[TODO: Translate] Setting base model",
+            "titleAddingTags": "[TODO: Translate] Adding tags",
+            "titleReplacingTags": "[TODO: Translate] Replacing tags",
+            "titleResumeRefreshMetadata": "[TODO: Translate] Resuming metadata refresh",
+            "titleSkipRefreshMetadata": "[TODO: Translate] Skipping metadata refresh",
+            "titleRefreshMetadata": "[TODO: Translate] Refreshing metadata",
+            "titleUnfavoriting": "[TODO: Translate] Unfavoriting models",
+            "titleFavoriting": "[TODO: Translate] Favoriting models",
+            "detailCheckingUpdates": "[TODO: Translate] Checking CivitAI for updates…",
+            "titleCheckUpdates": "[TODO: Translate] Check model updates",
             "titleExampleImagesSync": "[TODO: Translate] Example images sync",
             "titleMetadataFetch": "[TODO: Translate] Metadata fetch",
             "titleLibraryScan": "[TODO: Translate] Library scan",
@@ -4078,8 +4106,9 @@
             "allSucceeded": "[TODO: Translate] All {count} items updated successfully"
         },
         "examples": {
-            "forceStarted": "[TODO: Translate] Forced example images sync started — progress in Tasks",
-            "missingStarted": "[TODO: Translate] Missing example images sync started — progress in Tasks",
+            "syncStartFailed": "[TODO: Translate] Could not start example images sync",
+            "forceStarted": "[TODO: Translate] Forced example images sync started",
+            "missingStarted": "[TODO: Translate] Missing example images sync started",
             "downloadMissingAll": "[TODO: Translate] Download missing examples (all)",
             "forceRedownload": "[TODO: Translate] Force re-download examples"
         },
@@ -4145,6 +4174,8 @@
             "batchFinishedSkippedSummary": "[TODO: Translate] Downloads finished: {succeeded} downloaded, {skipped} skipped"
         },
         "excluded": {
+            "restoreFailed": "[TODO: Translate] Could not restore model",
+            "undoRestoreFailed": "[TODO: Translate] Could not undo restore",
             "restoredToast": "[TODO: Translate] Model restored to library",
             "menuItem": "[TODO: Translate] Excluded models",
             "bannerTitle": "[TODO: Translate] Excluded models",
@@ -4155,6 +4186,10 @@
             "reExcludedToast": "[TODO: Translate] Excluded again"
         },
         "updates": {
+            "checkFailed": "[TODO: Translate] Update check failed",
+            "countShort": "[TODO: Translate] Updates: {count}",
+            "gateNewGate": "[TODO: Translate] Versions entered early access / paid gating: {count}",
+            "gateBecameFree": "[TODO: Translate] Versions became free: {count}",
             "showUpdates": "[TODO: Translate] Show updates",
             "checkAll": "[TODO: Translate] Check updates for all",
             "moreActions": "[TODO: Translate] More update actions",
@@ -4162,18 +4197,22 @@
             "checkAllShort": "[TODO: Translate] Check for updates…",
             "confirmTitle": "[TODO: Translate] Check updates for all models?",
             "confirmBody": "[TODO: Translate] Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
-            "checkDone": "[TODO: Translate] {count} update(s) available"
+            "checkDone": "[TODO: Translate] Updates available: {count}"
         },
         "autoOrganize": {
             "title": "[TODO: Translate] Auto-organize…",
             "resultsExpired": "[TODO: Translate] Detailed results for this run are no longer in memory — run Auto-organize preview again for a fresh summary"
         },
         "folder": {
+            "updatesCheckFailed": "[TODO: Translate] Folder update check failed",
+            "scanFailed": "[TODO: Translate] Could not scan folder",
+            "operationFailed": "[TODO: Translate] Folder operation failed",
+            "resolveFailed": "[TODO: Translate] Could not resolve folder path",
             "created": "[TODO: Translate] Folder created",
             "renamed": "[TODO: Translate] Folder renamed",
-            "dropToMoveHint": "[TODO: Translate] Move {count} model(s) — drop on a folder",
+            "dropToMoveHint": "[TODO: Translate] Move models to folder: {count}",
             "scanned": "[TODO: Translate] Scanned folder: {name}",
-            "updatesChecked": "[TODO: Translate] Checked updates in folder: {count} update(s)",
+            "updatesChecked": "[TODO: Translate] Updates found in folder: {count}",
             "nameTooLong": "[TODO: Translate] Folder name is too long (max 120 characters)",
             "runningShort": "[TODO: Translate] Running…",
             "expandAria": "[TODO: Translate] Expand {name}",
@@ -4236,8 +4275,8 @@
             "error": "[TODO: Translate] Could not clean example image folders",
             "busy": "[TODO: Translate] Cleaning example folders…",
             "menuItem": "[TODO: Translate] Clean up example folders",
-            "done": "[TODO: Translate] Cleaned {count} orphaned example image folder(s)",
-            "partial": "[TODO: Translate] Partial cleanup — {count} folder(s) could not be moved"
+            "done": "[TODO: Translate] Orphaned folders cleaned: {count}",
+            "partial": "[TODO: Translate] Partial cleanup — folders not moved: {count}"
         },
         "filter": {
             "morePresets": "[TODO: Translate] More",
@@ -4278,20 +4317,23 @@
                 "renameCount": "[TODO: Translate] Rename {count} files"
             },
             "deleteFolder": {
+                "deletedWithFiles": "[TODO: Translate] Folder \"{name}\" deleted · other items removed: {count}",
+                "rootNotEmptyExcluded": "[TODO: Translate] Model files inside: {count} · excluded: {excluded}",
+                "rootNotEmpty": "[TODO: Translate] Model files inside: {count} — move or delete them first",
                 "removingShort": "[TODO: Translate] Removing…",
                 "loadError": "[TODO: Translate] Could not inspect folder contents",
                 "removedToast": "[TODO: Translate] Folder removed from library list",
                 "deletedToast": "[TODO: Translate] Folder deleted permanently",
                 "deleteFailedNetwork": "[TODO: Translate] Network error while deleting folder",
-                "subtitleWithRoot": "[TODO: Translate] Model root: {root} · this action cannot be undone",
-                "subtitle": "[TODO: Translate] Review folder contents · this action cannot be undone",
+                "subtitleWithRoot": "[TODO: Translate] Model root: {root}",
+                "subtitle": "[TODO: Translate] Review folder contents",
                 "modelsRow": "[TODO: Translate] Model files",
                 "nonModelRow": "[TODO: Translate] Other (non-model) files",
                 "subfoldersRow": "[TODO: Translate] Subfolders",
                 "symlinksRow": "[TODO: Translate] Symlinks (links removed, targets kept)",
-                "excludedLine": "[TODO: Translate] Includes {count} hidden/excluded model file(s)",
+                "excludedLine": "[TODO: Translate] Excluded model files inside: {count}",
                 "permanentTitle": "[TODO: Translate] This permanently deletes the folder and all files inside",
-                "notEmptyTitle": "[TODO: Translate] Folder contains {count} model file(s)",
+                "notEmptyTitle": "[TODO: Translate] Model files inside: {count}",
                 "notEmptyBody": "[TODO: Translate] Move or delete the model files first. Only folders without model weights can be deleted.",
                 "missingNotice": "[TODO: Translate] Folder no longer exists on disk — remove from library list",
                 "protectedTitle": "[TODO: Translate] Protected folder",
@@ -4301,12 +4343,12 @@
                 "deleteFailed": "[TODO: Translate] Folder could not be deleted. It may have changed on disk.",
                 "permanentBody": "[TODO: Translate] Everything on disk in this folder — including non-model files, previews and metadata sidecars — is deleted immediately with no Undo.",
                 "restorableBody": "[TODO: Translate] This folder is completely empty. You can recreate it from the toast Undo action within 20 seconds.",
-                "subtitleRestorable": "[TODO: Translate] Empty folder · Undo available in toast for 20 seconds",
-                "excludedHint": "[TODO: Translate] Some ({count}) are hidden excluded models — use “Manage excluded” in the sidebar to reveal them before moving or deleting."
+                "subtitleRestorable": "[TODO: Translate] Empty folder",
+                "excludedHint": "[TODO: Translate] Hidden excluded models: {count}"
             }
         },
         "nodeSelector": {
-            "compatibleNodesCount": "[TODO: Translate] {count} compatible nodes",
+            "sendToSingle": "[TODO: Translate] Send to node",
             "sendToAllCount": "[TODO: Translate] Send to all {count} nodes"
         }
     }

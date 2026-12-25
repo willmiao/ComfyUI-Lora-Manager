@@ -622,7 +622,7 @@ async function resolveAbsFolderPaths(rel: string): Promise<string[]> {
 function onFolderMenuApplyTemplate(rel: string): void {
   void resolveAbsFolderPaths(rel)
     .then((paths) => { if (paths.length) emit('apply-template', paths) })
-    .catch((error) => toast.error((error as Error)?.message || 'Could not resolve folder path'))
+    .catch((error) => toast.error((error as Error)?.message || t('webui.folder.resolveFailed', {})))
 }
 
 function onInlineEnter(event: KeyboardEvent): void {
@@ -754,7 +754,7 @@ async function submitFolderInline(): Promise<void> {
       folderInline.error = t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.')
     } else {
       // Keep inline row open and preserve typed input so user can retry.
-      folderInline.error = err?.message || 'Folder operation failed'
+      folderInline.error = err?.message || t('webui.folder.operationFailed', {})
     }
   } finally {
     folderInline.busy = false
@@ -803,7 +803,7 @@ async function runFolderScan(rel: string): Promise<void> {
     ])
     toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
   } catch (error) {
-    const msg = (error as Error)?.message || 'Could not scan folder'
+    const msg = (error as Error)?.message || t('webui.folder.scanFailed', {})
     tasks.patch('ws-scan', { status: 'error', canCancel: false, errorText: msg })
     toast.error(msg)
   } finally {
@@ -850,10 +850,10 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
       })
     } else {
       const n = Array.isArray(res.records) ? res.records.length : 0
-      toast.success(t('webui.folder.updatesChecked', { count: n }, `Checked updates in folder: ${n} update(s)`))
+      toast.success(t('webui.folder.updatesChecked', { count: n }))
     }
   } catch (error) {
-    const msg = (error as Error)?.message || 'Folder update check failed'
+    const msg = (error as Error)?.message || t('webui.folder.updatesCheckFailed', {})
     tasks.patch(taskId, { status: cancelled ? 'cancelled' : 'error', canCancel: false, errorText: msg })
     if (!cancelled) toast.error(msg)
   } finally {
@@ -1479,7 +1479,7 @@ const {
             >
               <select
                 v-model="folderInline.selectedCandidatePath"
-                class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-ground px-1.5 lm-t-micro font-mono text-ink outline-none focus:border-accent disabled:opacity-60"
+                class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-ground px-1.5 lm-t-xs font-mono text-ink outline-none focus:border-accent disabled:opacity-60"
                 data-testid="folder-inline-root-select"
                 :aria-label="t('sidebar.folderRoot.chooseTitle', {}, 'This folder exists in more than one model root')"
                 :title="t('sidebar.folderRoot.chooseTitle', {}, 'This folder exists in more than one model root')"
@@ -1497,7 +1497,7 @@ const {
             </div>
             <p
               v-if="folderInline.error"
-              class="mt-1 break-words pl-[46px] pr-1 lm-t-micro leading-snug text-danger"
+              class="mt-1 break-words pl-[46px] pr-1 lm-t-xs leading-snug text-danger"
               data-testid="folder-inline-error"
             >{{ folderInline.error }}</p>
 
@@ -1574,7 +1574,7 @@ const {
     >
       <FolderInput :size="13" :stroke-width="1.9" class="flex-none" aria-hidden="true" />
       <span class="min-w-0 flex-1 leading-snug">
-        {{ t('webui.folder.dropToMoveHint', { count: cardDragSession.paths.length }, `Move ${cardDragSession.paths.length} model(s) — drop on a folder`) }}
+        {{ t('webui.folder.dropToMoveHint', { count: cardDragSession.paths.length }) }}
       </span>
     </div>
 

@@ -60,7 +60,7 @@ describe('S6 update check helpers', () => {
     expect(hasAcknowledgedCheckUpdatesAll()).toBe(true)
     const events = [{ kind: 'became_free' }, { kind: 'new_gate' }, { kind: 'new_gate' }, { kind: 'other' }]
     expect(summarizeGateEvents(events)).toEqual({ becameFree: 1, newGate: 2, total: 4 })
-    expect(formatGateEventsText(events)).toContain('1 version(s) became free')
+    expect(formatGateEventsText(events)).toContain('Versions became free: 1')
   })
 
   it('filters rich versions by base model case-insensitively and trimmed', () => {

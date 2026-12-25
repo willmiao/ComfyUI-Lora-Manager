@@ -7,6 +7,7 @@ import DeleteFolderDialog from '@/features/library/components/DeleteFolderDialog
 import { createModelFolder, deleteFolderByPath, forgetModelFolder, resolveFolderOnDisk, type DeleteFolderResultDto } from '@/api/lora'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/lora')>()
@@ -76,7 +77,7 @@ function deletableManifest(overrides: Partial<DeleteFolderResultDto> = {}): Dele
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en',  {}, enCatalog as Record<string, unknown>)
   pinia = createPinia()
   queryClient = new QueryClient()
   mockDeleteFolder.mockReset()
@@ -275,7 +276,7 @@ describe('DeleteFolderDialog', () => {
 
     expect(maybeQ('delete-folder-confirm')).toBeNull()
     expect(q('delete-folder-model-count').textContent?.trim()).toBe('3')
-    expect(q('delete-folder-excluded-warning').textContent).toContain('Includes 2 hidden/excluded model file(s)')
+    expect(q('delete-folder-excluded-warning').textContent).toContain('Excluded model files inside: 2')
     q('delete-folder-manage-excluded').click()
     await settle()
     expect(onExcluded).toHaveBeenCalledTimes(1)

@@ -249,6 +249,8 @@
     }
   },
   "header": {
+    "mainNavAria": "Main navigation",
+    "brandHomeAria": "LoRA Manager home",
     "appTitle": "LoRA Manager",
     "navigation": {
       "loras": "LoRAs",
@@ -265,7 +267,7 @@
       "options": "Search Options",
       "searchIn": "Search In:",
       "label": "Search",
-      "optionsHint": "At least one field stays selected. Options apply to the header search.",
+      "optionsHint": "Keep at least one field selected",
       "notAvailable": "Search not available on statistics page",
       "filters": {
         "filename": "Filename",
@@ -2038,7 +2040,7 @@
       "resultStateNote": "Results above reflect this execution run. Use Refresh Preview to re-plan remaining items.",
       "resultTitle": "Auto-organize results",
       "resultCleanBanner": "Completed: {moved} moved · {skipped} skipped",
-      "resultSkippedSummaryOnly": "Skipped {count} item(s) in this run (per-item skip details are recorded in the preview only).",
+      "resultSkippedSummaryOnly": "Skipped in this run: {count}",
       "copyReport": "Copy Report",
       "refresh": "Refresh Preview",
       "apply": "Organize ({count})",
@@ -3649,6 +3651,7 @@
       "autoDismissHint": "Dismisses automatically"
     },
     "settings": {
+      "loadFailed": "Could not load settings",
       "bridgeNewTabHint": "Opens in a new tab · keeps current interface",
       "uiModeLabel": "Web UI version",
       "uiModeHint": "Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
@@ -3656,7 +3659,7 @@
       "uiModeLegacy": "Classic interface",
       "fullSettingsLabel": "Full settings & maintenance",
       "fullSettingsLink": "Open full settings (paths, accounts, organization)",
-      "saveFailed": "Could not save setting",
+      "saveFailed": "Could not save settings",
       "saving": "Saving…"
     },
     "agentEnrich": {
@@ -3665,7 +3668,7 @@
       "openSettings": "Open AI settings",
       "checkAgain": "Check again & run",
       "setupHint": "Setup…",
-      "skippedSources": "{count} model(s) without a supported model source will be skipped",
+      "skippedSources": "Will skip models without a supported source: {count}",
       "cancelledToast": "AI metadata enrichment cancelled"
     },
     "metadata": {
@@ -3677,10 +3680,11 @@
       "linkFailed": "Could not link model source"
     },
     "search": {
+      "optionsTitle": "Search options",
       "placeholder": "Search LoRAs, tags, trigger words…"
     },
     "rating": {
-      "currentLabel": "Current: {value}",
+      "title": "Content rating",
       "unrated": "Unrated"
     },
     "filename": {
@@ -3703,12 +3707,21 @@
       "vlmDisabledHint": "Sorting is fixed to version order while viewing local versions"
     },
     "library": {
+      "gridAria": "LoRA models",
+      "breadcrumbAria": "Breadcrumb",
+      "saveNodeExclusionFailed": "Could not save node exclusion",
+      "confirmExcludeTitle": "Exclude model",
+      "confirmBulkDeleteTitle": "Delete models",
+      "confirmDeleteTitle": "Delete model",
+      "bulkDeleteConfirmCta": "Delete {count} models",
+      "bulkTagsHint": "Press Enter or comma to add",
+      "removeTagAria": "Remove tag {tag}",
       "title": "LoRA Library",
       "models": "models",
       "results": "results",
       "allFolders": "All folders",
       "folders": "Folders",
-      "sortBy": "SORT BY",
+      "sortBy": "Sort by",
       "moreActions": "More actions",
       "copyViewLink": "Copy view link",
       "scanRoots": "Scan individual root",
@@ -3724,22 +3737,22 @@
       "loadErrorTitle": "Could not load the library",
       "loadErrorBody": "The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.",
       "emptyTitle": "No LoRAs here yet",
-      "emptyBody": "Scan your LoRA folders from the classic UI, or download a model to get started.",
+      "emptyBody": "Download a model to get started.",
       "folderEmptyBody": "This folder has no LoRAs in it. Pick another folder or return to the library root.",
       "noResultsTitle": "No LoRAs match this search",
-      "noResultsBody": "Try a different name, clear the search, or turn off the favorites and updates filters.",
+      "noResultsBody": "Clear filters or try another search.",
       "clearFilters": "Clear all",
       "backToRoot": "Back to LoRA root",
       "baseModelChip": "Base",
       "directFilesOnly": "Direct files only",
       "rootFilesOnly": "Root files only",
       "sortShuffleGroup": "Shuffle",
-      "baseModelNoMatch": "No matching base models — press Save to use the typed value",
+      "baseModelNoMatch": "No matching base models",
       "baseModelSearchPlaceholder": "Search or enter base model…",
       "baseModelTitle": "Set base model",
       "bulkTagsApply": "Apply tags",
       "bulkTagsApplying": "Applying…",
-      "bulkTagsLabel": "Tags (press Enter or comma to add)",
+      "bulkTagsLabel": "Tags",
       "bulkTagsNoMatch": "No matching suggestions",
       "bulkTagsPlaceholder": "Add tag…",
       "bulkTagsSuggestions": "Suggestions",
@@ -3755,9 +3768,8 @@
       "moveTreeRoot": "Root (no subfolder)",
       "moveUseDefaultPathHint": "Move into the folder template under the selected root",
       "allVersionsChip": "All versions: {name}",
-      "baseModelSubtitle": "Apply to {count} selected model(s)",
+      "baseModelSubtitle": "{count} selected",
       "bulkTagsReplaceWarning": "Replaces all existing tags on {count} selected models",
-      "confirmBulkCount": "{count} models will be deleted",
       "groupToggleFailed": "Could not update grouping setting",
       "moveSubmitMany": "Move {count} items",
       "moveTitleMany": "Move {count} LoRAs to folder",
@@ -3776,20 +3788,22 @@
       "removeFilterChip": "Remove filter: {label}"
     },
     "bulk": {
+      "exampleDownloadStartFailed": "Could not start example images download",
+      "operationFailed": "Operation failed",
       "addTags": "Add tags…",
       "deleteOne": "Delete {count} model…",
       "hintInline": "Click or drag to select · Shift-click for range",
-      "tagDialogSummary": "{count} model(s) · {tags} tag(s)",
+      "tagDialogSummary": "{count} models · {tags} tags",
       "applyFilenameTemplateSelected": "Apply filename template…",
       "movePartialDetail": "{ok} moved, {fail} failed: {details}",
       "outsideFilter": "({count} outside filter)",
       "deletedPartial": "Deleted {deleted} of {total} items",
       "selectAllLoaded": "Select all {count} loaded",
       "allSelected": "All loaded selected",
-      "favoriteDone": "{count} selected model(s) added to favorites.",
+      "favoriteDone": "Added to favorites: {count}",
       "copiedAll": "LoRA syntax copied",
-      "deletedToastCount": "{count} models deleted",
-      "exampleDownloadStarted": "Example images download started — track progress in Tasks",
+      "deletedToastCount": "Deleted models: {count}",
+      "exampleDownloadStarted": "Example images download started",
       "noExampleHashes": "Selected models have no hashes available for example download",
       "examplePartialHashes": "Only {count} selected models have known hashes; downloading examples for those",
       "excludedOk": "Model excluded from library",
@@ -3802,8 +3816,8 @@
       "partialResultFail": "{ok} updated, {fail} failed{name}",
       "cancelledSummary": "Cancelled after {ok} updated",
       "doneSummary": "{count} models updated",
-      "unfavoriteDone": "{count} selected model(s) removed from favorites.",
-      "updatesChecked": "Update check finished: {count} update(s) found",
+      "unfavoriteDone": "Removed from favorites: {count}",
+      "updatesChecked": "Updates found: {count}",
       "deleteCount": "Delete {count} models…",
       "autoOrganize": "Auto-organize…",
       "copyAllSyntax": "Copy all syntax",
@@ -3831,6 +3845,11 @@
       "standaloneShort": "Standalone"
     },
     "detail": {
+      "classTokenLabel": "Class token",
+      "importSummaryOne": "{count} file · {size}",
+      "importedCountOne": "{count} example imported",
+      "importErrorSummaryOne": "{count} file could not be imported.",
+      "importUnsupportedOne": "{count} file skipped: unsupported format.",
       "suggestionsCount": "Suggestions ({count})",
       "baseModelLabel": "Base model",
       "fileNameLabel": "File name",
@@ -3861,7 +3880,7 @@
       "fitToFrame": "Fit image to stage",
       "filterExamples": "Filter examples",
       "hashCopied": "SHA256 hash copied to clipboard.",
-      "importBlockedBody": "Set example_images_path in Settings to choose where custom examples are stored on this machine, then try again.",
+      "importBlockedBody": "Select an examples folder in Settings to store custom examples.",
       "importBlockedCancel": "Not now",
       "importBlockedTitle": "Example images folder not set",
       "importBrowse": "Browse files",
@@ -3870,27 +3889,23 @@
       "importClose": "Close import dialog",
       "importDestination": "Destination",
       "importDropTitle": "Drop images or videos here",
-      "importErrorSummary": "{count} file(s) could not be imported.",
+      "importErrorSummary": "{count} files could not be imported.",
       "importExamples": "Import examples",
       "importFormats": "JPG · PNG · WEBP · GIF · WEBM · MP4",
       "importImported": "Imported",
       "importImporting": "Importing…",
       "importNotReady": "Model is not ready to import yet",
       "importNotReadyBody": "This model needs a file hash or file path before custom examples can be imported.",
-      "importQueueReady": "{count} files ready",
-      "importQueueSelected": "{count} files selected",
-      "importReady": "Ready",
       "importRemove": "Remove {name}",
       "importRetryFailed": "Retry {count} failed",
       "importRowFailed": "Could not import this file.",
       "importSubmit": "Import {count} file",
       "importSubmitMany": "Import {count} files",
-      "importSubtitle": "Add your own stills or clips to this model's gallery. Files stay on this machine in your examples folder.",
       "importSummary": "{count} files · {size}",
       "importTitle": "Import custom examples",
-      "importUnsupported": "{count} file(s) skipped: unsupported format.",
+      "importUnsupported": "{count} files skipped: unsupported format.",
       "importUploading": "Uploading…",
-      "importedCount": "{count} example(s) imported",
+      "importedCount": "{count} examples imported",
       "loadErrorBody": "The model details could not be loaded right now. Try again or open the classic UI.",
       "loadErrorTitle": "Could not load model details",
       "loadWarning": "Could not refresh details. Showing the saved information.",
@@ -4018,16 +4033,29 @@
     },
     "quantization": {
       "label": "Precision / Quantization",
-      "manualBadge": "MANUAL OVERRIDE",
+      "manualBadge": "Manual override",
       "manualHint": "Manual overrides are protected from automatic quantization detection until you Reset to Auto.",
       "setting": "Setting…"
     },
     "workflow": {
       "noTargetNodes": "No matching nodes on canvas",
-      "unavailableStandalone": "Unavailable in standalone mode — use Copy syntax",
+      "unavailableStandalone": "Unavailable in standalone mode",
       "sendingImage": "Sending…"
     },
     "tasks": {
+      "pausedExamples": "Paused example downloads",
+      "resumingExamples": "Resuming example downloads…",
+      "titleSettingContentRating": "Setting content rating",
+      "titleSettingBaseModel": "Setting base model",
+      "titleAddingTags": "Adding tags",
+      "titleReplacingTags": "Replacing tags",
+      "titleResumeRefreshMetadata": "Resuming metadata refresh",
+      "titleSkipRefreshMetadata": "Skipping metadata refresh",
+      "titleRefreshMetadata": "Refreshing metadata",
+      "titleUnfavoriting": "Unfavoriting models",
+      "titleFavoriting": "Favoriting models",
+      "detailCheckingUpdates": "Checking CivitAI for updates…",
+      "titleCheckUpdates": "Check model updates",
       "titleExampleImagesSync": "Example images sync",
       "titleMetadataFetch": "Metadata fetch",
       "titleLibraryScan": "Library scan",
@@ -4078,8 +4106,9 @@
       "allSucceeded": "All {count} items updated successfully"
     },
     "examples": {
-      "forceStarted": "Forced example images sync started — progress in Tasks",
-      "missingStarted": "Missing example images sync started — progress in Tasks",
+      "syncStartFailed": "Could not start example images sync",
+      "forceStarted": "Forced example images sync started",
+      "missingStarted": "Missing example images sync started",
       "downloadMissingAll": "Download missing examples (all)",
       "forceRedownload": "Force re-download examples"
     },
@@ -4145,6 +4174,8 @@
       "batchFinishedSkippedSummary": "Downloads finished: {succeeded} downloaded, {skipped} skipped"
     },
     "excluded": {
+      "restoreFailed": "Could not restore model",
+      "undoRestoreFailed": "Could not undo restore",
       "restoredToast": "Model restored to library",
       "menuItem": "Excluded models",
       "bannerTitle": "Excluded models",
@@ -4155,6 +4186,10 @@
       "reExcludedToast": "Excluded again"
     },
     "updates": {
+      "checkFailed": "Update check failed",
+      "countShort": "Updates: {count}",
+      "gateNewGate": "Versions entered early access / paid gating: {count}",
+      "gateBecameFree": "Versions became free: {count}",
       "showUpdates": "Show updates",
       "checkAll": "Check updates for all",
       "moreActions": "More update actions",
@@ -4162,18 +4197,22 @@
       "checkAllShort": "Check for updates…",
       "confirmTitle": "Check updates for all models?",
       "confirmBody": "Checks every tracked CivitAI model for new versions and Early Access / paid gate changes. This can make many API requests the first time.",
-      "checkDone": "{count} update(s) available"
+      "checkDone": "Updates available: {count}"
     },
     "autoOrganize": {
       "title": "Auto-organize…",
       "resultsExpired": "Detailed results for this run are no longer in memory — run Auto-organize preview again for a fresh summary"
     },
     "folder": {
+      "updatesCheckFailed": "Folder update check failed",
+      "scanFailed": "Could not scan folder",
+      "operationFailed": "Folder operation failed",
+      "resolveFailed": "Could not resolve folder path",
       "created": "Folder created",
       "renamed": "Folder renamed",
-      "dropToMoveHint": "Move {count} model(s) — drop on a folder",
+      "dropToMoveHint": "Move models to folder: {count}",
       "scanned": "Scanned folder: {name}",
-      "updatesChecked": "Checked updates in folder: {count} update(s)",
+      "updatesChecked": "Updates found in folder: {count}",
       "nameTooLong": "Folder name is too long (max 120 characters)",
       "runningShort": "Running…",
       "expandAria": "Expand {name}",
@@ -4236,8 +4275,8 @@
       "error": "Could not clean example image folders",
       "busy": "Cleaning example folders…",
       "menuItem": "Clean up example folders",
-      "done": "Cleaned {count} orphaned example image folder(s)",
-      "partial": "Partial cleanup — {count} folder(s) could not be moved"
+      "done": "Orphaned folders cleaned: {count}",
+      "partial": "Partial cleanup — folders not moved: {count}"
     },
     "filter": {
       "morePresets": "More",
@@ -4278,20 +4317,23 @@
         "renameCount": "Rename {count} files"
       },
       "deleteFolder": {
+        "deletedWithFiles": "Folder \"{name}\" deleted · other items removed: {count}",
+        "rootNotEmptyExcluded": "Model files inside: {count} · excluded: {excluded}",
+        "rootNotEmpty": "Model files inside: {count} — move or delete them first",
         "removingShort": "Removing…",
         "loadError": "Could not inspect folder contents",
         "removedToast": "Folder removed from library list",
         "deletedToast": "Folder deleted permanently",
         "deleteFailedNetwork": "Network error while deleting folder",
-        "subtitleWithRoot": "Model root: {root} · this action cannot be undone",
-        "subtitle": "Review folder contents · this action cannot be undone",
+        "subtitleWithRoot": "Model root: {root}",
+        "subtitle": "Review folder contents",
         "modelsRow": "Model files",
         "nonModelRow": "Other (non-model) files",
         "subfoldersRow": "Subfolders",
         "symlinksRow": "Symlinks (links removed, targets kept)",
-        "excludedLine": "Includes {count} hidden/excluded model file(s)",
+        "excludedLine": "Excluded model files inside: {count}",
         "permanentTitle": "This permanently deletes the folder and all files inside",
-        "notEmptyTitle": "Folder contains {count} model file(s)",
+        "notEmptyTitle": "Model files inside: {count}",
         "notEmptyBody": "Move or delete the model files first. Only folders without model weights can be deleted.",
         "missingNotice": "Folder no longer exists on disk — remove from library list",
         "protectedTitle": "Protected folder",
@@ -4301,12 +4343,12 @@
         "deleteFailed": "Folder could not be deleted. It may have changed on disk.",
         "permanentBody": "Everything on disk in this folder — including non-model files, previews and metadata sidecars — is deleted immediately with no Undo.",
         "restorableBody": "This folder is completely empty. You can recreate it from the toast Undo action within 20 seconds.",
-        "subtitleRestorable": "Empty folder · Undo available in toast for 20 seconds",
-        "excludedHint": "Some ({count}) are hidden excluded models — use “Manage excluded” in the sidebar to reveal them before moving or deleting."
+        "subtitleRestorable": "Empty folder",
+        "excludedHint": "Hidden excluded models: {count}"
       }
     },
     "nodeSelector": {
-      "compatibleNodesCount": "{count} compatible nodes",
+      "sendToSingle": "Send to node",
       "sendToAllCount": "Send to all {count} nodes"
     }
   }

@@ -148,10 +148,11 @@ onBeforeUnmount(() => {
           </span>
           <span
             v-if="isManual"
-            class="rounded-md bg-amber/15 px-1.5 py-0.5 font-mono lm-t-micro font-semibold text-amber"
+            class="rounded-md bg-amber/15 px-1.5 py-0.5 lm-t-xs font-semibold text-amber"
+            :title="t('webui.quantization.manualHint', {})"
             data-testid="quant-manual-badge"
           >
-            {{ t('webui.quantization.manualBadge', {}, 'MANUAL OVERRIDE') }}
+            {{ t('webui.quantization.manualBadge', {}) }}
           </span>
         </div>
 
@@ -189,16 +190,6 @@ onBeforeUnmount(() => {
             {{ preset }}
           </button>
         </div>
-
-        <p v-if="isManual" class="mt-2.5 lm-t-xs leading-relaxed text-amber" data-testid="quant-manual-hint">
-          {{
-            t(
-              'webui.quantization.manualHint',
-              {},
-              'Manual overrides are protected from automatic quantization detection until you Reset to Auto.',
-            )
-          }}
-        </p>
 
         <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
           <button

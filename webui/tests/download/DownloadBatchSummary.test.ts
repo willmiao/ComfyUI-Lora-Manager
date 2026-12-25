@@ -108,7 +108,7 @@ describe('DownloadBatchSummaryDialog', () => {
     expect(qAll('dl-summary-item')).toHaveLength(3)
     const errors = qAll('dl-summary-error')
     expect(errors).toHaveLength(2)
-    expect(errors[0]?.textContent?.trim()).toContain('Failed: HTTP 500')
+    expect(errors[0]?.textContent?.trim()).toContain('HTTP 500')
     expect(errors[1]?.textContent).toContain('Early access required')
     expect(q('dl-summary-ea-link').textContent).toContain('↗')
 
@@ -232,13 +232,8 @@ describe('DownloadBatchSummaryDialog', () => {
     expect(maybeTestId('dl-summary-cancelled')).toBeNull()
   })
 
-  it('closes via close buttons and Escape key', async () => {
+  it('closes via close button and Escape key', async () => {
     await mountDialog(sampleSummary())
-
-    q('dl-summary-close-bottom').click()
-    await nextTick()
-    expect(batchSummaryState.open).toBe(false)
-    expect(document.body.querySelector('[data-testid="download-batch-summary"]')).toBeNull()
 
     batchSummaryState.open = true
     await nextTick()

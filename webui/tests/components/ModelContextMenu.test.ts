@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import ModelContextMenu from '@/features/library/components/ModelContextMenu.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import type { LoraModel } from '@/api/types'
+import enCatalog from '../../../locales/en.json'
 
 const model: LoraModel = {
   model_name: 'Friendly Model',
@@ -38,7 +39,7 @@ async function settle(): Promise<void> {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
@@ -68,7 +69,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
   it('puts View on source inside Link Model flyout and swaps Exclude for Restore when excluded', async () => {
     const w = mountMenu({ excluded: true })
     expect(byTestId('card-menu-exclude')).toBeNull()
-    expect(byTestId('card-menu-restore')?.textContent).toContain('Restore model')
+    expect(byTestId('card-menu-restore')?.textContent).toContain('Restore Model')
     expect(byTestId('card-menu-refresh-metadata')).not.toBeNull()
 
     byTestId('card-menu-link-model')!.click()

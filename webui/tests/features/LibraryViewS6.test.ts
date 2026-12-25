@@ -71,6 +71,15 @@ async function settle(ms = 20): Promise<void> {
   await flushPromises()
 }
 
+async function waitForBodyEl(testId: string): Promise<HTMLElement> {
+  const deadline = Date.now() + 3000
+  while (!document.body.querySelector(`[data-testid="${testId}"]`)) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${testId}`)
+    await settle(25)
+  }
+  return document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!
+}
+
 async function mountHeaderAlongside() {
   headerWrapper = mount(AppHeader, {
     attachTo: document.body,
@@ -210,9 +219,8 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
   it('More menu has native Find duplicates entry without classic bridge links or classic header icons', async () => {
     await mountLib()
     await openMoreAndClick('more-duplicates')
-    await settle(40)
+    await waitForBodyEl('duplicates-workspace')
     expect(router.currentRoute.value.query.view).toBe('duplicates')
-    expect(document.body.querySelector('[data-testid="duplicates-workspace"]')).not.toBeNull()
     expect(document.body.querySelector('[data-testid="excluded-view"]')).toBeNull()
 
     // Exit via workspace Back removes view=duplicates and restores main grid
@@ -256,8 +264,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
   it('More menu Auto-organize opens native preview modal with auto dry-run and Refresh preview', async () => {
     await mountLib()
     await openMoreAndClick('more-auto-organize')
-    await settle(40)
-    expect(document.body.querySelector('[data-testid="auto-organize-dialog"]')).not.toBeNull()
+    await waitForBodyEl('auto-organize-dialog')
     expect(api.autoOrganizeLoras).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }))
 
     bodyQ('auto-organize-preview').click()

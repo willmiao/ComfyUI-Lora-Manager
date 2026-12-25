@@ -20,6 +20,7 @@ import {
   X,
 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
+import { t as translateMenu } from '@/i18n'
 
 export interface BulkMenuState {
   count: number
@@ -82,7 +83,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
     item('bulk-send-append', 'loras.contextMenu.sendToWorkflowAppend', 'Send to Workflow (Append)', 0, Send, {
       testid: 'bulk-menu-send-append',
       disabled: disabled || state.standalone,
-      disabledReason: state.standalone ? t('webui.workflow.unavailableStandalone', undefined, 'Unavailable in standalone mode') : undefined,
+      disabledReason: state.standalone ? translateMenu('webui.workflow.unavailableStandalone', {}) : undefined,
     }),
     item('bulk-send-replace', 'loras.contextMenu.sendToWorkflowReplace', 'Send to Workflow (Replace)', 0, Send, {
       testid: 'bulk-menu-send-replace',
@@ -98,7 +99,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       testid: 'bulk-menu-bulk-send',
       disabled: disabled || state.standalone,
       disabledReason: state.standalone
-        ? t('webui.workflow.unavailableStandalone', undefined, 'Unavailable in standalone mode — use Copy all syntax')
+        ? translateMenu('webui.workflow.unavailableStandalone', {})
         : undefined,
       children: sendChildren,
     },

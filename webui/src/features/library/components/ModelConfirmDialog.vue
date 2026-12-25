@@ -42,16 +42,14 @@ let lastOverlayPointerDownAt = 0
 const isExclude = computed(() => props.kind === 'exclude')
 const isBulk = computed(() => props.kind === 'bulk-delete')
 
-// Reuse the classic UI's already-translated modal strings so every locale keeps
-// its translations instead of falling back to new [TODO: Translate] English keys.
 const titleText = computed(() => {
   if (props.kind === 'bulk-delete') {
-    return t('modals.bulkDelete.title', {}, 'Delete Multiple Models')
+    return t('webui.library.confirmBulkDeleteTitle', {})
   }
   if (props.kind === 'exclude') {
-    return t('modals.excludeModel.title', {}, 'Exclude Model')
+    return t('webui.library.confirmExcludeTitle', {})
   }
-  return t('modals.deleteModel.title', {}, 'Delete Model')
+  return t('webui.library.confirmDeleteTitle', {})
 })
 
 const bodyText = computed(() => {
@@ -85,7 +83,7 @@ const warningText = computed(() => {
 
 const acceptLabel = computed(() => {
   if (props.kind === 'bulk-delete') {
-    return t('modals.bulkDelete.action', {}, 'Delete All')
+    return props.count === 1 ? t('common.actions.delete', {}) : t('webui.library.bulkDeleteConfirmCta', { count: props.count })
   }
   if (props.kind === 'exclude') return t('modals.exclude.confirm', {}, 'Exclude')
   return t('common.actions.delete', {}, 'Delete')
@@ -246,14 +244,6 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </div>
-
-        <p
-          v-if="isBulk"
-          class="mt-4 rounded-xl border border-line bg-surface-2 px-3 py-2.5 lm-t-sm font-semibold text-ink-strong"
-          data-testid="model-confirm-count"
-        >
-          {{ t('webui.library.confirmBulkCount', { count }, `${count} models will be deleted`) }}
-        </p>
 
         <p id="model-confirm-body" class="mt-4 lm-t-base leading-[1.6] text-ink-soft">{{ bodyText }}</p>
         <p v-if="warningText" class="mt-2 lm-t-xs leading-[1.55] text-muted">{{ warningText }}</p>

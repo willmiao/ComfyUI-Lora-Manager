@@ -160,7 +160,8 @@ describe('ExampleImportDialog — blocked states', () => {
     expect(qExists('example-import-dialog')).toBe(true)
     const blocked = q('example-import-blocked')
     expect(textOf(blocked)).toContain('Example images folder not set')
-    expect(textOf(blocked)).toContain('example_images_path')
+    expect(textOf(blocked)).not.toContain('example_images_path')
+    expect(textOf(blocked)).toContain('Select an examples folder in Settings to store custom examples.')
     expect(textOf(blocked)).toContain('Settings')
 
     // No file input or import affordances in the blocked state.
@@ -239,11 +240,11 @@ describe('ExampleImportDialog — configured state and queue', () => {
     expect(dialog.getAttribute('role')).toBe('dialog')
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(dialog.getAttribute('aria-labelledby')).toBe('example-import-title')
-    expect(dialog.getAttribute('aria-describedby')).toBe('example-import-desc')
+    expect(dialog.getAttribute('aria-describedby')).toBeNull()
     expect(textOf(document.getElementById('example-import-title')!)).toContain(
       'Import custom examples',
     )
-    expect(textOf(document.getElementById('example-import-desc')!)).toContain('stills or clips')
+    expect(document.getElementById('example-import-desc')).toBeNull()
 
     const destination = q('example-import-destination')
     expect(textOf(destination)).toContain(DESTINATION)
@@ -295,13 +296,14 @@ describe('ExampleImportDialog — configured state and queue', () => {
     expect(rows.map((row) => row.getAttribute('data-status'))).toEqual(['ready', 'ready'])
     expect(textOf(rows[0])).toContain('elden_custom_01.png')
     expect(textOf(rows[0])).toContain('PNG · 2.0 KB')
-    expect(textOf(rows[0])).toContain('Ready')
+    expect(rows[0].querySelectorAll('svg').length).toBeGreaterThan(0)
+    expect(textOf(rows[0])).not.toContain('Ready')
     expect(textOf(rows[1])).toContain('crimson_oracle_v2.webp')
     expect(textOf(rows[1])).toContain('WEBP · 1.0 KB')
 
     expect(qExists('example-import-queue')).toBe(true)
-    expect(textOf(q('example-import-queue').parentElement!)).toContain('2 files ready')
-    expect(textOf(q('example-import-skipped'))).toBe('1 file(s) skipped: unsupported format.')
+    expect(textOf(q('example-import-dialog'))).toContain('2 files ·')
+    expect(textOf(q('example-import-skipped'))).toBe('1 file skipped: unsupported format.')
 
     expect(textOf(q('example-import-dialog'))).toContain('2 files · 3.0 KB')
     const submit = q<HTMLButtonElement>('example-import-submit')
@@ -320,7 +322,7 @@ describe('ExampleImportDialog — configured state and queue', () => {
     await selectFiles([makeFile('elden_custom_01.png', 2048, 1_700_000_000_999)])
     rows = qa('example-import-row')
     expect(rows).toHaveLength(3)
-    expect(textOf(q('example-import-queue').parentElement!)).toContain('3 files ready')
+    expect(textOf(q('example-import-dialog'))).toContain('3 files ·')
     expect(textOf(q<HTMLButtonElement>('example-import-submit'))).toContain('Import 3 files')
 
     // Different extension / case normalization and video formats.
@@ -346,7 +348,7 @@ describe('ExampleImportDialog — configured state and queue', () => {
     await selectFiles([makeFile('archive.zip', 1024), makeFile('readme', 128)])
     expect(qa('example-import-row')).toHaveLength(0)
     expect(qExists('example-import-queue')).toBe(false)
-    expect(textOf(q('example-import-skipped'))).toBe('2 file(s) skipped: unsupported format.')
+    expect(textOf(q('example-import-skipped'))).toBe('2 files skipped: unsupported format.')
     expect(q<HTMLButtonElement>('example-import-submit').disabled).toBe(true)
   })
 
@@ -378,7 +380,7 @@ describe('ExampleImportDialog — configured state and queue', () => {
     expect(q('example-import-dropzone').getAttribute('data-dragging')).toBeNull()
     expect(qa('example-import-row')).toHaveLength(1)
     expect(textOf(qa('example-import-row')[0])).toContain('dropped.png')
-    expect(textOf(q('example-import-skipped'))).toBe('1 file(s) skipped: unsupported format.')
+    expect(textOf(q('example-import-skipped'))).toBe('1 file skipped: unsupported format.')
 
     // A later valid-only drop clears the skipped notice and accepts video.
     dropzone.dispatchEvent(dragEvent('drop', [makeFile('clip.webm', 1024)]))
@@ -400,7 +402,7 @@ describe('ExampleImportDialog — configured state and queue', () => {
     rows = qa('example-import-row')
     expect(rows).toHaveLength(1)
     expect(textOf(rows[0])).toContain('two.png')
-    expect(textOf(q('example-import-dialog'))).toContain('1 files · 1.0 KB')
+    expect(textOf(q('example-import-dialog'))).toContain('1 file · 1.0 KB')
     const submit = q<HTMLButtonElement>('example-import-submit')
     expect(submit.disabled).toBe(false)
     expect(textOf(submit)).toContain('Import 1 file')
@@ -511,13 +513,13 @@ describe('ExampleImportDialog — import flows', () => {
     expect(textOf(rows[0])).toContain('Disk full')
 
     const summary = q('example-import-error')
-    expect(textOf(summary)).toContain('1 file(s) could not be imported.')
-    expect(textOf(summary)).toContain('Disk full')
+    expect(textOf(summary)).toContain('1 file could not be imported.')
+    expect(textOf(rows[0])).toContain('Disk full')
     const submit = q<HTMLButtonElement>('example-import-submit')
     expect(submit.disabled).toBe(false)
     expect(textOf(submit)).toContain('Retry 1 failed')
-    expect(textOf(q('example-import-queue').parentElement!)).toContain('1 files selected')
-    expect(textOf(q('example-import-dialog'))).toContain('1 files · 1.0 KB')
+    expect(textOf(q('example-import-dialog'))).toContain('1 file ·')
+    expect(textOf(q('example-import-dialog'))).toContain('1 file · 1.0 KB')
     expect(q<HTMLButtonElement>('example-import-clear').disabled).toBe(false)
 
     // Retry only the failed file; success then closes and clears it.
@@ -564,14 +566,14 @@ describe('ExampleImportDialog — import flows', () => {
     expect(textOf(rows[1])).toContain('Network down')
 
     const summary = q('example-import-error')
-    expect(textOf(summary)).toContain('2 file(s) could not be imported.')
-    expect(textOf(summary)).toContain('Quota exceeded')
-    expect(textOf(summary)).toContain('Network down')
+    expect(textOf(summary)).toContain('2 files could not be imported.')
+    expect(textOf(rows[0])).toContain('Quota exceeded')
+    expect(textOf(rows[1])).toContain('Network down')
 
     const submit = q<HTMLButtonElement>('example-import-submit')
     expect(submit.disabled).toBe(false)
     expect(textOf(submit)).toContain('Retry 2 failed')
-    expect(textOf(q('example-import-queue').parentElement!)).toContain('2 files selected')
+    expect(textOf(q('example-import-dialog'))).toContain('2 files ·')
 
     // Retrying hits both failed rows again and closes once everything succeeds.
     api.importExampleImages.mockReset()
@@ -598,7 +600,7 @@ describe('ExampleImportDialog — import flows', () => {
     expect(wrapper.emitted('imported')).toBeUndefined()
     expect(q('example-import-row').getAttribute('data-status')).toBe('error')
     const summary = q('example-import-error')
-    expect(textOf(summary)).toContain('Could not import this file.')
+    expect(textOf(q('example-import-row'))).toContain('Could not import this file.')
     expect(textOf(q<HTMLButtonElement>('example-import-submit'))).toContain('Retry 1 failed')
   })
 })
