@@ -144,7 +144,55 @@ def _restore_preserved_items(plugin_root: str, backup_root: str, staged: list[st
 
 class UpdateRoutes:
     """Routes for handling plugin update checks"""
-    
+
+    @staticmethod
+    def _self_update_block_reason(plugin_root: str) -> str | None:
+        """Return an error message when in-app self-update must not touch this directory.
+
+        Normal end-user installs (clean main/master branch, detached release tag
+        checkouts or non-git ZIP installs) return None and behave as before.
+        Development checkouts (feature branches, dirty tracked source trees or
+        an explicit environment opt-out) are refused before any git or file I/O.
+        """
+        env_flag = os.environ.get('LORA_MANAGER_DISABLE_SELF_UPDATE', '').strip().lower()
+        if env_flag in ('1', 'true', 'yes', 'on'):
+            return (
+                "Self-update is disabled in this environment (LORA_MANAGER_DISABLE_SELF_UPDATE). "
+                "Please update through an installed release's in-app updater."
+            )
+
+        git_folder = os.path.join(plugin_root, '.git')
+        if not os.path.exists(git_folder):
+            # Non-git ZIP install: no local git branch/dirty tree to overwrite.
+            return None
+
+        try:
+            import git
+            repo = git.Repo(plugin_root, search_parent_directories=False)
+        except Exception as exc:
+            # Minimal/placeholder .git markers cannot be inspected safely; do not block.
+            logger.debug("Self-update git guard skipped (unreadable repository metadata): %s", exc)
+            return None
+
+        try:
+            if not repo.head.is_detached:
+                branch_name = repo.active_branch.name
+                if branch_name not in ('main', 'master'):
+                    return (
+                        f"Self-update is disabled on development git branch '{branch_name}'. "
+                        "Please update through an installed release's in-app updater."
+                    )
+            if repo.is_dirty(untracked_files=False):
+                return (
+                    "Self-update is disabled because the plugin directory has uncommitted source changes. "
+                    "Please update through an installed release's in-app updater."
+                )
+        except Exception as exc:
+            logger.warning("Self-update git guard failed to read repository state: %s", exc, exc_info=True)
+            return None
+
+        return None
+
     @staticmethod
     def setup_routes(app):
         """Register update check routes"""
@@ -272,6 +320,11 @@ class UpdateRoutes:
             current_dir = os.path.dirname(os.path.abspath(__file__))
             plugin_root = os.path.dirname(os.path.dirname(current_dir))
 
+            block_reason = UpdateRoutes._self_update_block_reason(plugin_root)
+            if block_reason:
+                logger.warning("Blocked in-app self-update for %s: %s", plugin_root, block_reason)
+                return web.json_response({'success': False, 'error': block_reason}, status=403)
+
             settings_path = ensure_settings_file(logger)
             settings_backup = None
             if os.path.exists(settings_path):
@@ -335,6 +388,11 @@ class UpdateRoutes:
 
             current_dir = os.path.dirname(os.path.abspath(__file__))
             plugin_root = os.path.dirname(os.path.dirname(current_dir))
+
+            block_reason = UpdateRoutes._self_update_block_reason(plugin_root)
+            if block_reason:
+                logger.warning("Blocked in-app channel switch for %s: %s", plugin_root, block_reason)
+                return web.json_response({'success': False, 'error': block_reason}, status=403)
 
             settings_path = ensure_settings_file(logger)
             settings_backup = None

@@ -3715,6 +3715,8 @@
     "reloadPageBtn": "Reload page",
     "channelSwitchWarning": "Changing channel replaces installed plugin files on disk. Apply to switch now?",
     "switchChannelBtn": "Switch channel now",
+    "installModeLabel": "Install type",
+    "zipInstallLabel": "ZIP package",
     "downloadingUpdate": "Updating…",
     "doctorTitle": "Diagnostics (Doctor)",
     "runRefresh": "Refresh checks",

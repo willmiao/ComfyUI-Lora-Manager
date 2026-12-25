@@ -18,22 +18,38 @@ const checking = ref(false)
 const errorText = ref('')
 const statusText = ref('')
 const updateDone = ref(false)
+const selfUpdateBlocked = ref(false)
 const confirmMode = ref<'update' | 'channel' | null>(null)
 const cancelConfirmEl = ref<HTMLButtonElement | null>(null)
 
 const channelChanged = computed(() => channel.value !== savedChannel.value)
 
+const installTypeText = computed(() => {
+  const r = result.value
+  if (!r || r.success === false) return ''
+  if (r.has_git) {
+    const branch = r.git_info?.branch || 'detached'
+    const hash = r.git_info?.short_hash || ''
+    return `Git · ${branch}${hash ? ' · ' + hash : ''}`
+  }
+  return t('webui.settings.zipInstallLabel', {})
+})
+
 const changelogText = computed(() => {
   const raw = result.value?.changelog
   if (!raw) return ''
-  const trimmed = raw.trim()
+  if (Array.isArray(raw)) {
+    return raw.map((item) => `- ${String(item)}`).join('\n\n')
+  }
+  const s = String(raw)
+  const trimmed = s.trim()
   if (trimmed.startsWith('[')) {
     try {
       const arr = JSON.parse(trimmed)
       if (Array.isArray(arr)) return arr.map((item) => `- ${String(item)}`).join('\n\n')
     } catch { /* plain text fallback */ }
   }
-  return raw
+  return s
 })
 
 function close(): void {
@@ -117,7 +133,9 @@ async function confirmUpdate(): Promise<void> {
     statusText.value = res.message || t('webui.settings.updateSuccessReload', {})
     updateDone.value = true
   } catch (e) {
-    errorText.value = (e as Error)?.message || 'Update failed'
+    const msg = (e as Error)?.message || 'Update failed'
+    errorText.value = msg
+    if (msg.includes('Self-update is disabled')) selfUpdateBlocked.value = true
   } finally {
     busy.value = false
   }
@@ -136,7 +154,9 @@ async function confirmChannelSwitch(): Promise<void> {
     updateDone.value = true
     await runCheck()
   } catch (e) {
-    errorText.value = (e as Error)?.message || 'Channel switch failed'
+    const msg = (e as Error)?.message || 'Channel switch failed'
+    errorText.value = msg
+    if (msg.includes('Self-update is disabled')) selfUpdateBlocked.value = true
   } finally {
     busy.value = false
   }
@@ -156,6 +176,7 @@ watch(() => props.open, (open) => {
     statusText.value = ''
     confirmMode.value = null
     updateDone.value = false
+    selfUpdateBlocked.value = false
     window.addEventListener('keydown', onKeydown, true)
     void runCheck()
   } else {
@@ -207,6 +228,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 <div class="mt-0.5 font-mono text-[14px] font-semibold text-ink" data-testid="app-update-latest-version">{{ result?.latest_version || '—' }}</div>
               </div>
             </div>
+            <div v-if="installTypeText" class="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-[12px] text-muted" data-testid="app-update-install-type">
+              <span>{{ t('webui.settings.installModeLabel', {}) }}</span>
+              <span class="truncate font-mono text-[11.5px] text-ink-soft" :title="installTypeText">{{ installTypeText }}</span>
+            </div>
             <div class="mt-3 flex flex-wrap items-center gap-2">
               <span v-if="checking" class="text-[12.5px] text-muted" data-testid="app-update-checking">{{ t('webui.settings.checkingUpdates', {}) }}</span>
               <span v-else-if="result && result.update_available" class="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-semibold text-accent" data-testid="app-update-available-badge">{{ t('webui.settings.updateAvailableLabel', {}) }}</span>
@@ -228,7 +253,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
             <div class="flex-1">
               <p>{{ t('webui.settings.channelSwitchWarning', {}) }}</p>
-              <button type="button" class="mt-2 h-8 rounded-lg border border-amber/40 bg-surface px-3 text-[12px] font-semibold text-amber hover:bg-hover disabled:opacity-50" :disabled="busy" data-testid="app-update-switch-channel" @click="askChannelSwitch">{{ t('webui.settings.switchChannelBtn', {}) }}</button>
+              <button type="button" class="mt-2 h-8 rounded-lg border border-amber/40 bg-surface px-3 text-[12px] font-semibold text-amber hover:bg-hover disabled:opacity-50" :disabled="busy || selfUpdateBlocked" data-testid="app-update-switch-channel" @click="askChannelSwitch">{{ t('webui.settings.switchChannelBtn', {}) }}</button>
             </div>
           </div>
 
@@ -252,7 +277,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           <div class="flex items-center gap-2.5">
             <button v-if="!updateDone" type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink hover:bg-hover" data-testid="app-update-cancel" @click="close">{{ t('common.actions.cancel', {}) }}</button>
             <button v-if="updateDone" type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-reload" @click="reloadPage">{{ t('webui.settings.reloadPageBtn', {}) }}</button>
-            <button v-else type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50" :disabled="busy || checking" data-testid="app-update-now" @click="askUpdate">{{ busy ? t('webui.settings.downloadingUpdate', {}) : t('webui.settings.updateNowBtn', {}) }}</button>
+            <button v-else type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50" :disabled="busy || checking || selfUpdateBlocked" data-testid="app-update-now" @click="askUpdate">{{ busy ? t('webui.settings.downloadingUpdate', {}) : t('webui.settings.updateNowBtn', {}) }}</button>
           </div>
         </div>
       </div>

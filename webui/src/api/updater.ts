@@ -13,11 +13,12 @@ export interface AppUpdateCheckResult {
   current_version?: string
   latest_version?: string
   update_available?: boolean
-  changelog?: string
+  changelog?: string | string[]
   has_git?: boolean
   nightly?: boolean
   behind_by?: number
   commit_date?: string
+  git_info?: { commit_hash?: string; short_hash?: string; branch?: string }
   error?: string
 }
 

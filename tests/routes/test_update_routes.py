@@ -690,3 +690,113 @@ async def test_check_updates_nightly_response_includes_behind_and_date(monkeypat
 def _raw_body(response):
     import json
     return json.loads(response._body.decode())
+
+
+# ---------------------------------------------------------------------------
+# Self-update development checkout guard tests
+# ---------------------------------------------------------------------------
+
+
+def _init_real_repo(tmp_path, branch="main"):
+    import git
+
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True, exist_ok=True)
+    routes_file.write_text("# updater route stub")
+    repo = git.Repo.init(tmp_path, initial_branch=branch)
+    with repo.config_writer() as cw:
+        cw.set_value("user", "name", "Test")
+        cw.set_value("user", "email", "test@example.com")
+    tracked = tmp_path / "tracked.txt"
+    tracked.write_text("clean")
+    repo.index.add(["tracked.txt"])
+    repo.index.commit("initial")
+    return repo
+
+
+def _wire_fake_plugin_root(monkeypatch, tmp_path):
+    routes_file = tmp_path / "py" / "routes" / "update_routes.py"
+    routes_file.parent.mkdir(parents=True, exist_ok=True)
+    routes_file.write_text("# stub")
+    monkeypatch.setattr(update_routes, "__file__", str(routes_file))
+    monkeypatch.setattr(update_routes, "ensure_settings_file", lambda logger: str(tmp_path / "settings.json"))
+    monkeypatch.delenv("LORA_MANAGER_DISABLE_SELF_UPDATE", raising=False)
+
+
+@pytest.mark.asyncio
+async def test_self_update_guard_blocks_env_opt_out(monkeypatch, tmp_path):
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+    monkeypatch.setenv("LORA_MANAGER_DISABLE_SELF_UPDATE", "1")
+
+    def _forbidden(*args, **kwargs):
+        raise AssertionError("git update must never be called when self-update is blocked")
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_perform_git_update", staticmethod(_forbidden))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_init_git_repo", staticmethod(_forbidden))
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_download_and_replace_zip", staticmethod(_forbidden))
+
+    r1 = await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": True}))
+    r2 = await update_routes.UpdateRoutes.switch_channel(_fake_request({"channel": "nightly"}))
+    assert r1.status == 403 and r2.status == 403
+    assert "Self-update is disabled" in _raw_body(r1)["error"]
+    assert "Self-update is disabled" in _raw_body(r2)["error"]
+
+
+@pytest.mark.asyncio
+async def test_self_update_guard_blocks_feature_branch(monkeypatch, tmp_path):
+    repo = _init_real_repo(tmp_path, branch="main")
+    repo.create_head("feature/webui-rewrite")
+    repo.head.reference = repo.heads["feature/webui-rewrite"]
+    repo.head.reset(index=True, working_tree=True)
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+
+    calls = []
+
+    async def _spy(*args, **kwargs):
+        calls.append(args)
+        return True, "x"
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_perform_git_update", staticmethod(_spy))
+    r1 = await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": False}))
+    r2 = await update_routes.UpdateRoutes.switch_channel(_fake_request({"channel": "nightly"}))
+    assert r1.status == 403 and r2.status == 403
+    assert "feature/webui-rewrite" in _raw_body(r1)["error"]
+    assert calls == []
+    assert repo.head.commit.tree is not None
+
+
+@pytest.mark.asyncio
+async def test_self_update_guard_blocks_dirty_tracked_and_allows_clean_main_and_detached(monkeypatch, tmp_path):
+    repo = _init_real_repo(tmp_path, branch="main")
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+
+    async def _fake_git_update(*args, **kwargs):
+        return True, "1.4.0"
+
+    monkeypatch.setattr(update_routes.UpdateRoutes, "_perform_git_update", staticmethod(_fake_git_update))
+
+    # Dirty tracked file -> blocked
+    (tmp_path / "tracked.txt").write_text("modified by developer")
+    r_dirty = await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": False}))
+    assert r_dirty.status == 403
+    assert "uncommitted" in _raw_body(r_dirty)["error"]
+
+    # Restore clean main -> allowed and executes normal update flow
+    (tmp_path / "tracked.txt").write_text("clean")
+    r_clean = await update_routes.UpdateRoutes.perform_update(_fake_request({"nightly": False}))
+    assert r_clean.status == 200 and _raw_body(r_clean)["success"] is True
+
+    # Detached HEAD (release tag install) clean -> allowed
+    repo.head.reset(commit="HEAD", index=False, working_tree=False)
+    repo.git.checkout("--detach", "HEAD")
+    assert repo.head.is_detached
+    r_det = await update_routes.UpdateRoutes.switch_channel(_fake_request({"channel": "release"}))
+    assert r_det.status == 200 and _raw_body(r_det)["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_self_update_guard_ignores_zip_and_placeholder_git_dirs(monkeypatch, tmp_path):
+    _wire_fake_plugin_root(monkeypatch, tmp_path)
+    assert update_routes.UpdateRoutes._self_update_block_reason(str(tmp_path)) is None
+    (tmp_path / ".git").mkdir()
+    assert update_routes.UpdateRoutes._self_update_block_reason(str(tmp_path)) is None

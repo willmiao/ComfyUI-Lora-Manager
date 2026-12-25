@@ -446,3 +446,77 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })
+
+describe('Batch 4 follow-up updater self-update guard UI', () => {
+  it('shows git branch install type and disables update actions when server blocks dev checkout update', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: '1.3.4',
+      latest_version: '1.4.0',
+      update_available: true,
+      nightly: false,
+      has_git: true,
+      git_info: { branch: 'feature/webui-rewrite', short_hash: 'd86ac11' },
+    })
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+
+    expect(exists('app-update-install-type')).toBe(true)
+    expect(q('app-update-install-type').textContent).toContain('feature/webui-rewrite')
+    expect(q('app-update-install-type').textContent).toContain('d86ac11')
+
+    vi.mocked(performAppUpdate).mockRejectedValueOnce(
+      new Error("Self-update is disabled on development git branch 'feature/webui-rewrite'. Please update through an installed release's in-app updater."),
+    )
+    q('app-update-now').click()
+    await flushPromises()
+    q('app-update-confirm-accept').click()
+    await flushPromises()
+
+    expect(q('app-update-error').textContent).toContain('Self-update is disabled')
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+  })
+
+  it('shows ZIP package install type for non-git installations', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: '1.3.4',
+      latest_version: '1.3.4',
+      update_available: false,
+      has_git: false,
+    })
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+    expect(q('app-update-install-type').textContent).toContain('ZIP package')
+  })
+})
+
+
+describe('Updater changelog array rendering regression', () => {
+  it('renders changelog safely when backend returns changelog as a string array', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: '1.3.4',
+      latest_version: '1.4.0',
+      update_available: true,
+      has_git: true,
+      git_info: { branch: 'main', short_hash: 'abc1234' },
+      changelog: ['Feature one', 'Bugfix two'],
+    })
+    await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+    expect(exists('app-update-dialog')).toBe(true)
+    expect(q('app-update-changelog').textContent).toContain('- Feature one')
+    expect(q('app-update-changelog').textContent).toContain('- Bugfix two')
+    expect(q('app-update-install-type').textContent).toContain('main')
+  })
+})
