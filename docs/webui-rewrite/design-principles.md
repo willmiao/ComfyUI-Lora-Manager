@@ -27,18 +27,23 @@
 
 ---
 
-## 1. 用户锁定红线（不因本铁律回退）
+## 1. 用户锁定红线（仅以下两条，2026-12-25 用户明确收窄）
 
-以下为用户已拍板或明确冻结的项，审计中**不**当作缺陷上报、实现不得擅自回退：
+用户于 2026-12-25 明确澄清：**真正红线只有以下两条**。审计与实现中不再把历史上的局部形态偏好、旧画板参数或单测断言当作红线豁免 P1 铁律：
 
-- 顶部批量命令条形态（`● N selected` + `Bulk Operations ▾` + `Select all N loaded` + `Clear Selection`；提示只在 `count === 0` 时出现）；卡片左上 `LORA/UPDATE`、右上批量 checkbox / hover 胶囊、卡片底部无 icon、hover 时左上徽标让位。
-- 卡片 meta 与徽标后验规则（2B 契约：`skip` Ban 图标、quant chip、Group by model `N versions` 链接、HIGH/LOW chip、usage 排序 `· N×`）与单圈 2px 选中描边、底部短渐变（≤38%）。若未来觉得卡片信息过载，需**单独向用户提请改红线**，不在普通批次私改。
-- 卡片右键菜单视觉（`--lm-menu-bg`、13px 字号、34px 行高 / 触屏 40px）与贴近经典 6 组的顺序；右键与卡片铅笔**不加** `Edit metadata…`、不加 `Open details`；编辑统一走 Overview 字段级内联编辑器。
-- 新/旧 WebUI 切换**只在 Settings 内**（同步 `lm_ui_next`）；Help / Doctor / App Updates 收在 Settings 内（`settings_target=llmProvider` 等桥接参数契约不变）。
-- Download 去掉 Summary 确认步（`URLs → Review & Version → [Files] → Destination`，Destination 直接下载）；`FolderTree.vue` 与 Move 共用（29px 行高、240px 上限、sticky 根行、inline New folder）。
-- Auto-organize 的 F08 三列对照（文件名+标题副行 | 从 | 到）、去公共根前缀、去 `DRY RUN` 术语、计数页签；执行单步 `Move N files` 不套红色二次确认横幅。
-- Delete Folder **非空目录**物理删除无 Undo、必须如实提示不可逆及非模型文件一并删除；**仅完全空目录**提供后端 `restorable` 的“20s 内重建空目录” Undo（2026-12-25 全库审计核实：后端 `model_file_service.py` 的 `restorable` 标志与 `DeleteFolderDialog` 测试锁定此既定行为，旧描述“一律无 20s Undo”据此校正而非改代码）；Duplicate staged cleanup 主按钮用钴蓝 accent（`doc §2.3` 已批准，因可 20s Undo）。
-- Settings 现阶段 480px 过渡弹窗允许存在，完整 F09 六分区 Tier A 作为后续独立工程；F09 原生落点落地前 AI 引导走经典 `settings_target=llmProvider` 桥接。
+1. **新/旧 WebUI 切换只在 Settings 内**（同步 `lm_ui_next` cookie；不在顶栏或其他入口放置切换开关；经典桥接链接走 `?ui=legacy` 单次桥接且不写 cookie）。
+2. **卡片右键菜单不加 `Edit metadata`**（菜单项集合不新增该项；同时 `Open details` 也维持不加，理由不是红线而是铁律 2——单击卡片本身即打开详情，避免重复入口）。
+
+### 1.1 非锁定设计约定（仅作背景约定，可按 P1 铁律迭代，不属于红线）
+
+以下条目此前被误列进红线清单，现降级为普通设计约定或已按铁律更新，后续如需调整直接按 P1 铁律评估即可：
+
+- 顶部批量命令条核心结构保留 `● N selected` + 下拉动作菜单 + `Select all N loaded`；按钮文案已于第二轮精简为 `Actions ▾` 与 `Clear`，并去掉 `Click or drag to select…` 常驻教学句。
+- 卡片 2px 选中描边、底部短渐变（≤38%）、批量 checkbox / hover 胶囊、meta 2B 契约（quant chip、`N versions` 链接、HIGH/LOW、usage `· N×`）作为既有交互约定保留；常规重复的 `LORA` 徽标已于第二轮隐藏（保留 DoRA/LyCORIS/Diffusion 等非默认子类型与 UPDATE 信号角标），`card-meta` 文字去 `font-mono`（仅尺寸数字保留 mono）。
+- 右键菜单 13px 字号、34px 行高与 6 组分组顺序保留；菜单右上 `Esc to close` 已删除，菜单标题/标签在 Vue 与共享英文中统一句首小写；`Send to workflow` 收为 flyout（子项 `Append`/`Replace`）；编辑仍走 Overview 字段级内联编辑。
+- Help / Doctor / App Updates 当前收在 Settings 内（`settings_target=llmProvider` 等桥接参数契约不变）——属于当前阶段工程约定，非锁定红线。
+- Download 三步流（`URLs → Review & Version → Destination`）与 `FolderTree.vue` 共用逻辑保留；Prompt / Negative 一键 Send 与 Copy 直达功能不合并（这是铁律 1 的“不砍直达功能”原则，不是视觉豁免——Prompt/参数标签和按钮外框已于第二轮降噪）。
+- Auto-organize F08 三列对照/段差色高亮/计数页签、Duplicates 钴蓝主 CTA 与 20s Undo、Delete Folder 非空目录不可逆警告与仅空目录 `restorable` 20s 重建 Undo（行为既定）保留。Settings 480px 过渡弹窗为当前阶段工程状态，F09 完整六分区仍属后续独立工程。
 
 ---
 
@@ -46,7 +51,7 @@
 
 | # | 铁律 | 硬规则（怎么算违规） | 典型反例 → 正例 |
 |---|---|---|---|
-| 1 | **默认沉默，动作自明（但不砍直达功能）** | 可见说明文字只允许三处：① 一行 placeholder；② 悬停 tooltip / `?` 图标；③ 当前真实错误或被阻塞时的短原因。禁常驻教学、实现话术、UI 布局指路。**红线补充：减法只减重复文字与完全重复的入口，不拿作用不同的高频直达按钮换“少按钮”**（如 Prompt Send 只发 prompt、Negative Send 只发 negative，必须各自一键直达，不可收进 `…` 菜单合并）。 | `Click a version card to select…`（166 字）→ 卡片可点 + 勾选框自明，规则进 tooltip |
+| 1 | **默认沉默，动作自明（但不砍直达功能）** | 可见说明文字只允许三处：① 一行 placeholder；② 悬停 tooltip / `?` 图标；③ 当前真实错误或被阻塞时的短原因。禁常驻教学、实现话术、UI 布局指路。**直达保留原则：减法只减重复文字与完全重复的入口，不拿作用不同的高频直达按钮换“少按钮”**（如 Prompt Send 只发 prompt、Negative Send 只发 negative，必须各自一键直达，不可收进 `…` 菜单合并）。 | `Click a version card to select…`（166 字）→ 卡片可点 + 勾选框自明，规则进 tooltip |
 | 2 | **同一事实同屏只出现一次** | 标题/副标题、摘要/列表、徽章/按钮、页签/空态不复述同一信息。状态用勾选、描边、开关、进度条表达，不再文字复读。 | 副标题列 5 平台 + `urlHint` 再列 5 平台；`Krea2 v1.0 · Krea 2` 与高亮卡重复 → 各说一次 |
 | 3 | **状态用控件表达，不用横幅旁白** | 锁定用 `disabled` + tooltip 原因，选择用高亮/描边，覆盖用 chip + Reset。禁为解释状态加彩色横幅或常驻脚注；空值用 `—` + 编辑钮，不套灰盒写 `Not set`。 | 蓝横幅 `Model group selected — … variants are locked` → 冲突项置灰 + tooltip |
 | 4 | **内部机制与配置键不上屏** | 不出现执行策略、路由参数、后端设置键名、开发话术；清理 `file(s)` / `model(s)` / `item(s)`（27 处）与位掩码数字（`Unrated (0)`）。 | `sequential download`、`Routing root kind:`、`(default rules)`、`example_images_path` → 自然用户语言或仅留 `N files · X MB` |
@@ -296,20 +301,18 @@
   - `AppHeader.vue` 顶栏导航 tooltip 去掉硬编码英文 `— classic UI` 后缀；Logo `aria-label` 和主导航 `aria-label` 本地化（新增 2 个新 `header.*` 键）；`LibraryView` 的面包屑/网格/Excluded 网格 3 处硬编码英文 `aria-label` 本地化（Excluded 网格复用已有 `webui.excluded.menuItem`），`bulk-select-all` 硬编码 tooltip 复用已有 `webui.bulk.*` 键。
   - 字阶小修：`TaskCenterPanel` 历史时间 `text-[10px]` 升 `lm-t-xs`；`FolderRail` 内联根选择 `<select>` 与 `folder-inline-error` 错误提示从 10px 升 `lm-t-xs`。另用正则扫描全库 `(s)` 字面，把最后两处真实上屏的 `agentEnrich.skippedSources` 和 `resultSkippedSummaryOnly`（核实经典 0 引用）一并改成无 `(s)` 短句。
 
-### 6.3 B 栏：红线豁免与冲突裁决（本批坚决未动）
-- **`AppContextMenu.vue` 菜单头右侧 `Esc to close`**：一位审计代理按铁律 8 建议删，核查后发现它被你锁定的右键菜单视觉红线（34px/13px/菜单头布局）和 `AppContextMenu.test.ts:94–101` 明确锁定（断言存在与字号类），**裁决保留不动**（红线优先级高于普通铁律；后续若要改需你单独点头解锁右键菜单红线）。
-- **Delete Folder 空目录 20s Undo**：代码与后端 `restorable` 为刻意实现并有测试锁定，不删行为，仅去掉文案复读并校正本文 §1 旧红线文字。
-- **Showcase 全区与 `ShowcaseLightbox.vue`**、**`ModelCard.vue` 卡面徽标**（5 处 mono+uppercase 属徽标契约）、Examples 网格缩略图上的 `PREVIEW`/`CUSTOM`/`CIVITAI` 缩略图角标（属缩略图徽标体系，未按普通标签去大写）。
-- **顶部批量命令条**可见按钮文案（`Bulk Operations`、`Select all N loaded`、`Clear Selection`、`count===0` 提示语）与右键菜单 6 组顺序、不加 `Edit metadata`/`Open details`。
-- **危险/主按钮颜色契约**：`ModelConfirmDialog` 删除深红/排除琥珀样式、`Duplicates` 主 CTA 钴蓝 accent 均未改；Delete Folder 条件不可逆警告正文与 `restorableBody` 保留。
-- 新旧 UI 切换只在 Settings；Doctor 只在 Settings；Overview 原位内联编辑机制未改。
+### 6.3 B 栏：红线豁免与冲突裁决（初版口径 → 第二轮按“仅两条真红线”重审）
 
-### 6.4 C 栏：待用户拍板清单（本批刻意未改代码）
-1. **右键/批量菜单共享 Title Case 标签**（如 `Link Model`、`Delete Model`、`Append Tags`、`Replace Tags`、`Manage Excluded Models`、`Set Content Rating`、`Send to Workflow (Append)/(Replace)`）：这些 `loras.contextMenu.*`/`modals.*` 键与经典 UI 共享且已有非英译文。两个选择：**(a) 保持现状**（保留肌肉记忆与全部现有译文，建议）；**(b) 直接把共享 `en.json` 英文值改句首小写**（新旧 UI 同步变 sentence case，不损失现有译文，只需同步少量断言英文标题的单测）。不建议为它们另建几十条 `webui.*` 键导致译文全部变 `[TODO: Translate]`。
-2. **`FolderRail` 新建/重命名文件夹内联行目前没有任何可见按钮**：只靠 Enter 提交、Esc 或失焦 100ms 自动丢弃草稿，新手不易发现且有误丢草稿风险。建议按 P1-9 紧凑豁免加一行内 **`[Create]`（或 `[Save]`）+ `×` 图标关闭钮**（参考 `FolderTree` 新建行，侧栏宽度足够，按钮在容器内不会触发误 blur 丢弃）。也可选 `[Cancel]` + `[Save]` 双文字钮。
-3. **Quantization 弹层页脚 3 按钮**（`[Reset to Auto] [Cancel] [Save]`，`Reset to Auto` 在无手动覆盖时常驻 disabled）：选项 A 保持常驻可发现性（现状）；选项 B 无 `quantization` 时隐藏 `Reset to Auto` 并在右按钮组加 `ml-auto` 保持 Cancel/Save 右对齐（符合 P1-6“页脚最多两按钮”，需改对应单测）。
-4. **`example-access` 弹窗（本地示例不存在时的两选一弹窗）**：底部 `footerNote`（`Remote examples are still viewable...` 安抚脚注）是否删除、卡片标题 `Import Your Own`（共享 `modals.*`）是否改用新 SPA 键 `Import examples`（句首小写、无赘词）与标题 `Local example images`（注：新键非英会暂时 `[TODO: Translate]`）。建议执行删除脚注 + 标题精简。
-5. **Examples 空态双钴蓝主按钮**：顶部常驻 `Send to workflow`（实心 `bg-accent`）与空态中央 `Import examples`（实心 `bg-accent`）同时出现。按 P1-7 可把空态 `Import examples` 改为描边 `bg-accent-soft text-accent` 次级强调（保留一键直达功能不减），或认定“空态主行动优先”保留现状。建议把空态 `Import examples` 降为次级软底按钮。
+- **当前真正生效的红线只有两条**（见 §1）：① 新旧切换只在 Settings；② 右键不加 `Edit metadata`。初版把 Show­case、卡面徽标、`AppContextMenu` 的 `Esc to close`、批量命令条形态等列作“锁定红线”，属于对历史局部反馈的过度叠加——**该口径已被用户于 2026-12-25 明确纠正并推翻**。
+- 初版据此豁免的项里，除符合铁律本身设计原则的部分外，其余均已在**第二轮（见 §6.6）按铁律落地优化**：删掉了 `Esc to close`（菜单右上快捷键小字与测试锁已同步移除），Showcase 左栏做视觉降噪（去 `SHOWCASE` 眉题、`← / →` 脚注、参数小灰盒与大写 mono 标签，Prompt/Negative 直达按钮去方框但保留一键直达），隐藏常规重复 `LORA` 角标并去掉 `card-meta` 的 `font-mono`，批量条改为 `Actions ▾`/`Clear` 并删常驻框选教学句，`ModelConfirmDialog` 删除按钮经核实原本就用 `danger-solid` token 无需改动。
+- 仍保留不动的非违规约定：右键菜单不加 `Open details`（因单击卡片即开详情，属铁律 2 而非红线）、34px/13px 菜单行高字号、可逆操作钴蓝与不可逆物理删除危险红的色彩语义、Settings 的 Doctor/Help/Updates 桥接工程参数。
+
+### 6.4 C 栏：待用户拍板清单（第 1–5 项已在第二轮拍板落地；第 6–8 项仍未改代码）
+1. **[第二轮已落地]** 右键/批量菜单共享 Title Case 标签（如 `Link Model`、`Delete Model`、`Append Tags`、`Replace Tags`、`Manage Excluded Models`、`Set Content Rating`、`Send to Workflow (Append)/(Replace)`）：这些 `loras.contextMenu.*`/`modals.*` 键与经典 UI 共享且已有非英译文。两个选择：**(a) 保持现状**（保留肌肉记忆与全部现有译文，建议）；**(b) 直接把共享 `en.json` 英文值改句首小写**（新旧 UI 同步变 sentence case，不损失现有译文，只需同步少量断言英文标题的单测）。不建议为它们另建几十条 `webui.*` 键导致译文全部变 `[TODO: Translate]`。
+2. **[第二轮已落地]** `FolderRail` 新建/重命名文件夹内联行按钮：只靠 Enter 提交、Esc 或失焦 100ms 自动丢弃草稿，新手不易发现且有误丢草稿风险。建议按 P1-9 紧凑豁免加一行内 **`[Create]`（或 `[Save]`）+ `×` 图标关闭钮**（参考 `FolderTree` 新建行，侧栏宽度足够，按钮在容器内不会触发误 blur 丢弃）。也可选 `[Cancel]` + `[Save]` 双文字钮。
+3. **[第二轮已落地]** Quantization 弹层页脚按钮（`[Reset to Auto] [Cancel] [Save]`，`Reset to Auto` 在无手动覆盖时常驻 disabled）：选项 A 保持常驻可发现性（现状）；选项 B 无 `quantization` 时隐藏 `Reset to Auto` 并在右按钮组加 `ml-auto` 保持 Cancel/Save 右对齐（符合 P1-6“页脚最多两按钮”，需改对应单测）。
+4. **[第二轮已落地]** `example-access` 弹窗脚注与标题：底部 `footerNote`（`Remote examples are still viewable...` 安抚脚注）是否删除、卡片标题 `Import Your Own`（共享 `modals.*`）是否改用新 SPA 键 `Import examples`（句首小写、无赘词）与标题 `Local example images`（注：新键非英会暂时 `[TODO: Translate]`）。建议执行删除脚注 + 标题精简。
+5. **[第二轮已落地]** Examples 空态主按钮样式：顶部常驻 `Send to workflow`（实心 `bg-accent`）与空态中央 `Import examples`（实心 `bg-accent`）同时出现。按 P1-7 可把空态 `Import examples` 改为描边 `bg-accent-soft text-accent` 次级强调（保留一键直达功能不减），或认定“空态主行动优先”保留现状。建议把空态 `Import examples` 降为次级软底按钮。
 6. **`check-updates` 首次确认弹窗正文**（`webui.updates.confirmBody` 目前 2 句长句，第二句是真 API 请求量风险）：建议保留风险事实但压成一句 `First check queries all tracked models on CivitAI (may make many API requests).`。
 7. **后端 `py/services/model_file_service.py` 返回给前端的英文 `error` 字符串仍含 `model file(s)`**（约 950/956 行）：前端预检 `not_empty` 分支已用自己的干净 SPA 文案，但若真实执行删除被后端拒绝且前端直接显示 `res.error` 兜底时会露出后端原串。后端字符串与经典 UI 及路由测试共用，是否一并改成冒号计数式（如 `Model files still inside folder: {count}...`）需你点头后再动后端与相关测试。
 8. **其它共享筛选/标签文案的字号与大小写**：`loras.controls.*`（`Model Types`、`File Size` 等 Title Case 共享键）若要改句首小写需新 SPA 键（非英暂为 `[TODO: Translate]`）；部分组件仍有 `lm-t-meta`(10.5px) 小标签（可统一再提一档到 `lm-t-xs`，属低优先级视觉微调）。建议与第 1 项一起在翻译批次前一次性拍板。
@@ -319,3 +322,17 @@
 - **i18n 键数如实变化（上涨而非下降）**：本批为原硬编码英文与正确单复数新增了 33+11+2+5 ≈ **51 个**必要键，删掉 **14 个**零引用废弃键（`importSubtitle`、`importQueueReady`、`importQueueSelected`、`importReady`、`confirmBulkCount`、`currentLabel`、`compatibleNodesCount` 等），`en.json` 总叶子 `3359 → 3401`（+42），`webui.*` 从 `591 → 631`。上涨原因是把原来绕过 `t()` 的英文串纳入翻译目录、以及英文单复数拆对，**不再为了凑低键数复用不准确文案**。
 - **非英语言影响（请知悉）**：所有新键非英 locale 按官方 `sync_translation_keys.py` 规则标为 `[TODO: Translate]`（未擅自翻译），因此在非英文界面下这批新键（含几个新弹窗标题 `Delete model`/`Content rating`、新任务标题与错误兜底、原已有英文硬编码的串）目前显示英文占位直到你决定启动翻译；已有翻译的旧键全部复用未动。
 - **验证结果**：`npm run typecheck` **0 错误**；前端 `vitest` 全量 **122 个文件 / 1060 个测试全部通过**（新增第 9 条按钮顺序护栏 3 项，修复 2 处测试时序 flake 后连续多轮全绿）；后端 `tests/i18n/test_i18n.py` **23/23 通过**；`npm run build` 已更新 `static/webui/`（构建时间晚于全部源码）。隔离沙盒 8210（已关闭清理）Playwright **7/7 检查通过**（Search options 单标题与干净提示、Bulk Tags 干净标签与 `2 models · 0 tags` 无 `(s)`、Notes 与 File name 原地编辑 Cancel 在 Save 左侧实测坐标验证与点击 Cancel 关闭、空文件名错误显示 `File name cannot be empty`、评分弹窗 `Content rating`/`Unrated` 无 `(0)` 无 `Current:` 副标题）并逐张目检深色截图。
+### 6.6 第二轮：按“真红线仅两条”放开豁免后的优化（2026-12-25 完成并本地 commit，未 push）
+- **红线清单写回事实**：§1 重写为**只有两条真红线**（新旧切换只在 Settings；右键不加 `Edit metadata`），其余 8 条原“红线”降级到 §1.1 非锁定约定；铁律 1 行内的“红线补充”改叫“直达保留原则”，避免术语混用。
+- **右键菜单与共享英文大小写**：
+  - 删除 `AppContextMenu` 右上 `Esc to close` mono 小字（同步更新单测断言），删掉死键 `webui.menu.escToClose`；`LibraryView` 批量右键菜单不再传重复的 `:title`（去掉与批量条重复的 `N selected` 菜单头行）。
+  - `modelActions.ts` 把平铺的 `Send to Workflow (Append)/(Replace)` 收进 `Send to workflow` flyout（复用已翻译键 `uiHelpers.nodeSelector.append` / `replace` = `Append`/`Replace` 作为子项，子项 `id`、testid `card-menu-send-append`/`send-replace` 与 select 派发完全不变）。
+  - 核实 `scripts/sync_translation_keys.py` 的 `_resolve_leaf()` **只刷新 `[TODO: Translate]` 占位、真实译文永不重写**，故直接把 **69 个共享 `en.json` 英文值**原地改为句首小写（覆盖 `loras.contextMenu.*`、`loras.bulkOperations.*`、`modals.bulkAddTags` 的 Append/Replace、`globalContextMenu` 的 Manage excluded / Group by model、`header.filter.modelTypes`、`loras.controls.sort` 的 Date added/File size 等排序标签、`Rebuild cache`、`All types`、`modals.exampleAccess` 的标题/导语/`Import examples` 等；保留 `CivitAI`、`LoRA`、`LoRAs`、`AI` 专有词大小写），`modelActions.ts` 内 `fallback` 字段同步更新。sync 后实测 `zh-CN` 的 `删除模型`、`追加标签` 等真译文原样未变，**新旧 UI 英文同步变干净而中文等译文零损失**。
+- **卡片与库顶批量条**：常规重复 `LORA` 徽章隐藏（`v-if="showSubtype && subtype.badge !== 'LORA'"`，保留 `DoRA`/`LYCORIS`/`Diffusion` 等特殊子类型与琥珀 UPDATE 芯片）；`card-meta` 与版本链接去 `font-mono` 改 `font-sans`（`card-meta-size` 尺寸数字单独加回 `font-mono tabular-nums`）；批量条触发钮改新键 `webui.bulk.actionsMenu`（`Actions`）、`Clear Selection` 共享值改 `Clear`、删 `bulk-inline-hint` 常驻框选教学元素与死键 `webui.bulk.hintInline`（`webui.bulk.actionsMenu` 是本轮唯一新增的键，非英暂为 `[TODO: Translate]`）。
+- **Showcase 左栏视觉降噪（不砍任何功能与直达语义）**：
+  - 去掉左上角 `SHOWCASE` 眉题（位置计数 `01 / 10` 右对齐保留，死键 `webui.detail.showcase` 删除）与右下角纯装饰快捷键提示 `← / →`（`detail-stage-nav-hint` 移除）。
+  - 全大写英文标签值改自然句首小写（`webui.*` 独占键）：`PROMPT→Prompt`、`NEGATIVE→Negative`、`{count} EXAMPLES→{count} examples`、`{count} CUSTOM→{count} custom`、`STEPS/SAMPLER/SEED/SIZE→Steps/Sampler/Seed/Size`、`EXAMPLE→Example`；Caption 与 `Example` 标、来源胶囊去掉 `font-mono uppercase` 和模板里的 `.toUpperCase()`（Custom 来源复用已有 `modals.model.samplingPresets.custom` = `Custom`）。
+  - 参数小灰盒去掉边框与背景底色，改成干净的内联 `Label: value` 参数对（label 用 Inter `lm-t-xs` 灰字，数值保留 `font-mono`），右侧保留发送参数图标钮。
+  - `Prompt` / `Negative` 的 Send 与 Copy 四个按钮去掉方框边框改为无边框轻图标钮（保留全部 testid、点击处理与一键直达行为）；`Fill/Fit` 切换胶囊去 `font-mono uppercase`。
+- **原拍板项一并落地**：`FolderRail` 内联新建/重命名行加紧凑 `[Create]`（`settings.directoryPicker.create`，重命名用 `Save`）+ `×` 取消钮（按钮 `@mousedown.prevent` 防输入框失焦，`×` 调 `closeFolderInline(true)`，符合 P1-9 紧凑豁免）；`QuantizationPopover` 在无手动/无量化信息时隐藏 `Reset to Auto` 并给右组 `ml-auto` 保持 2 按钮右对齐；`example-access` 弹窗删底部 `footerNote` `<p>`（共享键保留给经典弹窗）并把标题、导语、`Import examples` 标签改为句首小写干净值（改共享值同步去 fallback）；Examples 空态 `detail-empty-import` 由实心钴蓝改为软底描边次级样式（单屏主色收敛）。（附：`ModelConfirmDialog` 删除按钮检查后本来就用 `bg-danger-solid` token，无需改。）
+- **验证**：Vue 侧 `typecheck` **0 错**，`vitest` 全量 **122 文件 / 1060 测试通过**；经典 JS 套件用 worktree 官方 `vitest.config.js` 实测 **284 文件 / 2768 测试通过**（确认 69 个共享英文值改动对经典 UI 零回归）；后端 `tests/i18n/test_i18n.py` **23/23 通过**。`static/webui` 已重新构建且比所有源码新。沙盒 8210 Playwright **10/10** 检查通过并逐张目检截图：常规 `LORA` 徽章消失、`card-meta` Inter 字体、右键菜单句首小写无 `Esc to close`、点开 `Send to workflow` flyout 显示 `Append`/`Replace`、批量条显示 `Actions` 与 `Clear` 且无教学提示、Showcase 无眉题无箭头提示 `10 examples`/`Fill`/`Prompt` 标签与 0 边框参数/图标、侧栏 `Create` + `×` 可见且点 `×` 关闭不建目录。棘轮预算进一步从 **677 收紧到精确 664**。`en.json` 总叶子现为 **3,399**，`webui.*` 叶子 **629**。
