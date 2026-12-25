@@ -3509,13 +3509,13 @@ function clearFilters(): void {
             <button
               type="button"
               class="flex h-[28px] items-center gap-1.5 rounded-[7px] border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
-              :aria-label="t('loras.controls.bulk.title', {}, 'Bulk Operations')"
+              :aria-label="t('webui.bulk.actionsMenu', {})"
               aria-haspopup="menu"
               :aria-expanded="bulkMenu ? 'true' : 'false'"
               data-testid="bulk-actions-trigger"
               @click="openBulkActionsMenu"
             >
-              <span>{{ t('loras.controls.bulk.title', {}, 'Bulk Operations') }}</span>
+              <span>{{ t('webui.bulk.actionsMenu', {}) }}</span>
               <ChevronDown :size="12" :stroke-width="2" class="text-subtle" aria-hidden="true" />
             </button>
             <button
@@ -3536,13 +3536,8 @@ function clearFilters(): void {
               data-testid="bulk-clear-selection-top"
               @click="selection.clear()"
             >
-              {{ t('loras.bulkOperations.clear', {}, 'Clear Selection') }}
+              {{ t('loras.bulkOperations.clear', {}) }}
             </button>
-            <span
-              v-if="selection.count === 0"
-              class="lm-t-xs text-muted"
-              data-testid="bulk-inline-hint"
-            >{{ t('webui.bulk.hintInline', {}, 'Click or drag to select · Shift-click for range') }}</span>
           </div>
         </div>
 
@@ -3850,7 +3845,6 @@ function clearFilters(): void {
       :x="bulkMenu?.x ?? 0"
       :y="bulkMenu?.y ?? 0"
       :items="bulkMenuItems"
-      :title="t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`)"
       :menu-test-id="'bulk-context-menu'"
       :test-id-prefix="'bulk-menu'"
       :width="248"
@@ -3974,8 +3968,8 @@ function clearFilters(): void {
           aria-modal="true"
           data-testid="example-access-dialog"
         >
-          <h2 class="lm-t-h2 font-semibold">{{ t('modals.exampleAccess.title', {}, 'Local Example Images') }}</h2>
-          <p class="mt-1.5 lm-t-base leading-relaxed text-muted">{{ t('modals.exampleAccess.message', {}, 'No local example images found for this model. View options:') }}</p>
+          <h2 class="lm-t-h2 font-semibold">{{ t('modals.exampleAccess.title', {}) }}</h2>
+          <p class="mt-1.5 lm-t-base leading-relaxed text-muted">{{ t('modals.exampleAccess.message', {}) }}</p>
           <div class="mt-4 flex flex-col gap-2.5">
             <button
               type="button"
@@ -3988,7 +3982,7 @@ function clearFilters(): void {
                 <Download :size="18" :stroke-width="1.9" />
               </span>
               <span class="min-w-0">
-                <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.downloadOption.title', {}, 'Download from CivitAI') }}</span>
+                <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.downloadOption.title', {}) }}</span>
                 <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.downloadOption.description', {}, 'Save remote examples locally for offline use and faster loading') }}</span>
               </span>
             </button>
@@ -4003,12 +3997,11 @@ function clearFilters(): void {
                 <Upload :size="18" :stroke-width="1.9" />
               </span>
               <span class="min-w-0">
-                <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.importOption.title', {}, 'Import Your Own') }}</span>
+                <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.importOption.title', {}) }}</span>
                 <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.importOption.description', {}, 'Add your own custom examples for this model') }}</span>
               </span>
             </button>
           </div>
-          <p class="mt-3 lm-t-xs leading-relaxed text-subtle">{{ t('modals.exampleAccess.footerNote', {}, 'Remote examples are still viewable in the model details even without local copies') }}</p>
           <div class="mt-4 flex justify-end">
             <button
               type="button"

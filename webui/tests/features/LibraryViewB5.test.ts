@@ -10,6 +10,7 @@ import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
 import { useSelectionStore } from '@/stores/selection'
 import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 const api = vi.hoisted(() => ({
   fetchLoras: vi.fn(),
@@ -94,7 +95,7 @@ async function settle(ms = 20): Promise<void> {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   for (const fn of Object.values(api)) fn.mockReset()
@@ -175,7 +176,8 @@ describe('Batch 5 LibraryView move feedback and example access dialog', () => {
     expect(dl.parentElement!.className).toContain('flex-col')
     expect(dl.textContent).toContain('Save remote examples locally')
     expect(im.textContent).toContain('Add your own custom examples')
-    expect(dialog.textContent).toContain('Remote examples are still viewable')
+    expect(dialog.textContent).not.toContain('Remote examples are still viewable')
+    expect(dialog.textContent).toContain('Local example images')
   })
 
   it('bulk Apply filename template menu item opens template dialog scoped to selected paths', async () => {

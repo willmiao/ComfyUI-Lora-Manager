@@ -893,10 +893,10 @@ function ratingLabel(level: number | null | undefined): string {
 const examplesCountLabel = computed(() => {
   const count = examples.value.length
   if (!count) return ''
-  const parts = [t('webui.detail.examplesCount', { count }, `${count} EXAMPLES`)]
+  const parts = [t('webui.detail.examplesCount', { count })]
   if (customExampleCount.value > 0) {
     parts.push(
-      t('webui.detail.customCount', { count: customExampleCount.value }, `${customExampleCount.value} CUSTOM`),
+      t('webui.detail.customCount', { count: customExampleCount.value }),
     )
   }
   return parts.join(' · ')
@@ -3624,10 +3624,7 @@ onBeforeUnmount(() => {
             data-testid="detail-showcase"
             class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[clamp(440px,44vw,580px)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
           >
-            <div class="flex items-center justify-between gap-2 max-lg:pr-12">
-              <span class="font-sans text-xs font-semibold text-muted">
-                {{ t('webui.detail.showcase', {}) }}
-              </span>
+            <div class="flex items-center justify-end gap-2 max-lg:pr-12">
               <div v-if="detail" class="flex min-w-0 items-center gap-2.5">
                 <span
                   class="shrink-0 font-mono lm-t-micro tabular-nums tracking-[0.06em] text-subtle"
@@ -3735,7 +3732,7 @@ onBeforeUnmount(() => {
                 <div class="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5">
                   <button
                     type="button"
-                    class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
+                    class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 lm-t-xs font-semibold text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
                     :title="
                       stageFit === 'contain'
                         ? t('webui.detail.fillFrame', {})
@@ -3942,7 +3939,7 @@ onBeforeUnmount(() => {
                 data-testid="detail-showcase-caption"
               >
                 <span
-                  class="truncate font-mono lm-t-micro uppercase tracking-[0.06em] text-subtle"
+                  class="truncate lm-t-xs text-subtle"
                   data-testid="detail-examples-count"
                 >{{ examplesCountLabel }}</span>
               </div>
@@ -3959,17 +3956,17 @@ onBeforeUnmount(() => {
               >
                 <div v-if="activeExample" class="flex flex-wrap items-center justify-between gap-2">
                   <div v-if="activeExample" class="flex min-w-0 items-center gap-2">
-                    <span class="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">
+                    <span class="lm-t-xs font-semibold text-accent">
                       {{ t('webui.detail.exampleLabel', {}) }} {{ exampleOrdinal(activeExample) }}
                     </span>
                     <span
-                      class="inline-flex h-5 items-center rounded border px-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em]"
+                      class="inline-flex h-5 items-center rounded-md px-1.5 lm-t-xs font-medium"
                       :class="
                         activeExample.source === 'custom'
-                          ? 'border-accent-border bg-accent-soft text-accent'
-                          : 'border-line-strong bg-ground text-subtle'
+                          ? 'bg-accent-soft text-accent'
+                          : 'bg-surface-2 text-subtle'
                       "
-                    >{{ examplePlatformLabel(activeExample).toUpperCase() }}</span>
+                    >{{ activeExample.source === 'custom' ? t('modals.model.samplingPresets.custom', {}) : examplePlatformLabel(activeExample) }}</span>
                   </div>
 
                   <div v-if="activeExample" class="flex shrink-0 items-center gap-1.5">
@@ -4019,20 +4016,20 @@ onBeforeUnmount(() => {
 
                 <div v-if="contextParams.length" class="mt-1.5 flex items-center gap-2">
                   <div
-                    class="lm-chip-row flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto pb-0.5"
+                    class="lm-chip-row flex min-w-0 flex-1 flex-nowrap items-baseline gap-x-3.5 gap-y-1 overflow-x-auto pb-0.5"
                     data-testid="detail-example-params"
                   >
                   <div
                     v-for="param in contextParams"
                     :key="param.key"
-                    class="inline-flex max-w-[200px] shrink-0 items-baseline gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1"
+                    class="inline-flex max-w-[240px] shrink-0 items-baseline gap-1"
                     data-testid="detail-example-param"
                     :data-param="param.key"
                   >
-                    <span class="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.06em] text-subtle">{{ param.label }}</span>
+                    <span class="shrink-0 lm-t-xs text-subtle">{{ param.label }}:</span>
                     {{ ' ' }}
                     <span
-                      class="shrink-0 font-mono text-[11.5px] font-medium text-ink"
+                      class="shrink-0 font-mono lm-t-xs font-medium text-ink"
                       :title="param.value"
                     >{{ param.value }}</span>
                   </div>
@@ -4059,7 +4056,7 @@ onBeforeUnmount(() => {
                     <div class="flex items-center gap-0.5">
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.sendPromptToWorkflow', {})"
                         :title="t('webui.detail.sendPromptToWorkflow', {})"
                         :disabled="promptSendBusy"
@@ -4070,7 +4067,7 @@ onBeforeUnmount(() => {
                       </button>
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.copyPrompt', {})"
                         :title="t('webui.detail.copyPrompt', {})"
                         data-testid="detail-copy-prompt"
@@ -4093,7 +4090,7 @@ onBeforeUnmount(() => {
                     <div class="flex items-center gap-0.5">
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {})"
                         :title="t('webui.detail.sendNegativePromptToWorkflow', {})"
                         :disabled="promptSendBusy"
@@ -4104,7 +4101,7 @@ onBeforeUnmount(() => {
                       </button>
                       <button
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-md border border-line text-subtle transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
+                        class="grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-7 lg:w-7"
                         :aria-label="t('webui.detail.copyNegativePrompt', {})"
                         :title="t('webui.detail.copyNegativePrompt', {})"
                         data-testid="detail-copy-negative"
@@ -4193,7 +4190,6 @@ onBeforeUnmount(() => {
                       : t('webui.detail.allExamples', {})
                   }}
                 </button>
-                <span class="font-mono text-xs text-subtle" aria-hidden="true" data-testid="detail-stage-nav-hint">← / →</span>
               </div>
             </template>
           </div>
@@ -5297,7 +5293,7 @@ onBeforeUnmount(() => {
                   <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-meta font-semibold text-accent-ink transition-colors hover:bg-accent-strong lg:h-8"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-8"
                       data-testid="detail-empty-import"
                       @click="openImportDialog"
                     >

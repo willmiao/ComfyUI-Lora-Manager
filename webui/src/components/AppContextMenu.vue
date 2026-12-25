@@ -445,9 +445,6 @@ onBeforeUnmount(() => {
           :data-testid="`${testIdPrefix}-title`"
         >
           <span class="min-w-0 truncate">{{ title }}</span>
-          <span class="flex-none font-mono text-[10.5px] font-normal text-muted" aria-hidden="true">
-            {{ t('webui.menu.escToClose', {}, 'Esc to close') }}
-          </span>
         </div>
 
         <template v-for="(item, index) in items" :key="item.id">

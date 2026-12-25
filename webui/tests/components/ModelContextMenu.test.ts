@@ -56,11 +56,11 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(byTestId('card-menu-open-details')).toBeNull()
     expect(byTestId('card-menu-toggle-favorite')?.textContent).toContain('Add to favorites')
     expect(byTestId('card-menu-open-source')).toBeNull()
-    expect(byTestId('card-menu-delete')?.textContent).toContain('Delete Model')
-    expect(byTestId('card-menu-open-example-images')?.textContent).toContain('Open Examples Folder')
-    expect(byTestId('card-menu-send-append')?.textContent).toContain('Send to Workflow (Append)')
-    expect(byTestId('card-menu-send-replace')?.textContent).toContain('Send to Workflow (Replace)')
-    expect(byTestId('card-menu-send-to-workflow')).toBeNull()
+    expect(byTestId('card-menu-delete')?.textContent).toContain('Delete model')
+    expect(byTestId('card-menu-open-example-images')?.textContent).toContain('Open examples folder')
+    expect(byTestId('card-menu-send-workflow')?.textContent).toContain('Send to workflow')
+    expect(byTestId('card-menu-send-append')).toBeNull()
+    expect(byTestId('card-menu-send-replace')).toBeNull()
     expect(byTestId('card-menu-copy-info')).toBeNull()
     expect(byTestId('card-menu-copy-path')).toBeNull()
     expect(menu.querySelectorAll('[role="separator"]').length).toBe(5)
@@ -69,7 +69,7 @@ describe('ModelContextMenu (grouped with submenus)', () => {
   it('puts View on source inside Link Model flyout and swaps Exclude for Restore when excluded', async () => {
     const w = mountMenu({ excluded: true })
     expect(byTestId('card-menu-exclude')).toBeNull()
-    expect(byTestId('card-menu-restore')?.textContent).toContain('Restore Model')
+    expect(byTestId('card-menu-restore')?.textContent).toContain('Restore model')
     expect(byTestId('card-menu-refresh-metadata')).not.toBeNull()
 
     byTestId('card-menu-link-model')!.click()
@@ -100,8 +100,11 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     expect(w.emitted('close')).toEqual([[]])
   })
 
-  it('disables flat Send Append and Replace with reason in standalone mode', () => {
-    mountMenu({ standalone: true })
+  it('disables Send flyout Append and Replace with reason in standalone mode', async () => {
+    const w = mountMenu({ standalone: true })
+    byTestId('card-menu-send-workflow')!.click()
+    await w.vm.$nextTick()
+    await w.vm.$nextTick()
     for (const testid of ['card-menu-send-append', 'card-menu-send-replace']) {
       const send = byTestId<HTMLButtonElement>(testid)!
       expect(send.getAttribute('aria-disabled')).toBe('true')

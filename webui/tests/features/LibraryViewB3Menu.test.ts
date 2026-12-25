@@ -153,7 +153,8 @@ describe('Batch 3 context menu behaviors', () => {
     expect(evSelected.defaultPrevented).toBe(true)
     await settle(10)
     expect(document.querySelector('[data-testid="bulk-context-menu"]')).not.toBeNull()
-    expect(q('bulk-context-menu').textContent).toContain('1 selected')
+    expect(q('bulk-context-menu').textContent).not.toContain('1 selected')
+    expect(document.querySelector('[data-testid="bulk-menu-bulk-tags"]')).not.toBeNull()
   })
 
   it('global menu marks Group by model as menuitemcheckbox, offers licenses and per-root scan entries', async () => {

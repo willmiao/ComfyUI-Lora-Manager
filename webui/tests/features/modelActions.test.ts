@@ -37,8 +37,10 @@ describe('card context menu model', () => {
 
     const link = items.find((item) => item.id === 'link-model')!
     expect(link.children?.map((child) => child.id)).toEqual(['link-civitai', 'link-source', 'open-source'])
-    expect(items.findIndex((i) => i.id === 'send-append') + 1).toBe(items.findIndex((i) => i.id === 'send-replace'))
-    expect(items.find((i) => i.id === 'send-append')?.disabled).toBe(false)
+    const sendFlyout = items.find((i) => i.id === 'send-workflow')!
+    expect(sendFlyout.children?.map((c) => c.id)).toEqual(['send-append', 'send-replace'])
+    expect(items.findIndex((i) => i.id === 'send-workflow')).toBe(items.findIndex((i) => i.id === 'copy-syntax') + 1)
+    expect(sendFlyout.children?.find((c) => c.id === 'send-append')?.disabled).toBe(false)
 
     expect(items.find((item) => item.id === 'move-model')).toBeDefined()
   })
@@ -52,10 +54,11 @@ describe('card context menu model', () => {
     expect(items.some((item) => item.id === 'copy-info')).toBe(false)
   })
 
-  it('disables flat Send Append/Replace in standalone mode with reason', () => {
+  it('disables Send flyout Append/Replace in standalone mode with reason', () => {
     const items = buildCardMenuItems(cardMenuContext(model, false, true))
+    const sendFlyout = items.find((i) => i.id === 'send-workflow')!
     for (const id of ['send-append', 'send-replace']) {
-      const send = items.find((item) => item.id === id)!
+      const send = sendFlyout.children!.find((item) => item.id === id)!
       expect(send.disabled).toBe(true)
       expect(send.disabledReason).toContain('standalone')
     }
@@ -103,54 +106,54 @@ describe('card context menu model', () => {
 
     expect(flat.get('open-example-images')).toEqual({
       labelKey: 'loras.contextMenu.openExamples',
-      fallback: 'Open Examples Folder',
+      fallback: 'Open examples folder',
     })
     expect(flat.get('refresh-metadata')).toEqual({
       labelKey: 'loras.contextMenu.refreshMetadata',
-      fallback: 'Refresh CivitAI Data',
+      fallback: 'Refresh CivitAI data',
     })
     expect(flat.get('replace-preview')).toEqual({
       labelKey: 'loras.contextMenu.replacePreview',
-      fallback: 'Replace Preview',
+      fallback: 'Replace preview',
     })
     expect(flat.get('send-append')).toEqual({
-      labelKey: 'loras.contextMenu.sendToWorkflowAppend',
-      fallback: 'Send to Workflow (Append)',
+      labelKey: 'uiHelpers.nodeSelector.append',
+      fallback: 'Append',
     })
     expect(flat.get('send-replace')).toEqual({
-      labelKey: 'loras.contextMenu.sendToWorkflowReplace',
-      fallback: 'Send to Workflow (Replace)',
+      labelKey: 'uiHelpers.nodeSelector.replace',
+      fallback: 'Replace',
     })
     expect(flat.get('set-rating')).toEqual({
       labelKey: 'loras.contextMenu.setContentRating',
-      fallback: 'Set Content Rating',
+      fallback: 'Set content rating',
     })
-    expect(flat.get('link-model')).toEqual({ labelKey: 'loras.contextMenu.linkModel', fallback: 'Link Model' })
+    expect(flat.get('link-model')).toEqual({ labelKey: 'loras.contextMenu.linkModel', fallback: 'Link model' })
     expect(flat.get('link-civitai')).toEqual({
       labelKey: 'loras.contextMenu.linkCivitai',
       fallback: 'Link to CivitAI',
     })
     expect(flat.get('link-source')).toEqual({
       labelKey: 'loras.contextMenu.linkModelSource',
-      fallback: 'Link to Model Source',
+      fallback: 'Link to model source',
     })
     expect(flat.get('move-model')).toEqual({
       labelKey: 'loras.contextMenu.moveToFolder',
-      fallback: 'Move to Folder',
+      fallback: 'Move to folder',
     })
-    expect(flat.get('exclude')).toEqual({ labelKey: 'loras.contextMenu.excludeModel', fallback: 'Exclude Model' })
-    expect(flat.get('delete')).toEqual({ labelKey: 'loras.contextMenu.deleteModel', fallback: 'Delete Model' })
+    expect(flat.get('exclude')).toEqual({ labelKey: 'loras.contextMenu.excludeModel', fallback: 'Exclude model' })
+    expect(flat.get('delete')).toEqual({ labelKey: 'loras.contextMenu.deleteModel', fallback: 'Delete model' })
     expect(flat.get('copy-syntax')).toEqual({
       labelKey: 'loras.contextMenu.copySyntax',
-      fallback: 'Copy LoRA Syntax',
+      fallback: 'Copy LoRA syntax',
     })
     expect(flat.get('edit-precision')).toEqual({
       labelKey: 'loras.contextMenu.editPrecision',
-      fallback: 'Edit Precision',
+      fallback: 'Edit precision',
     })
     expect(flat.get('check-updates')).toEqual({
       labelKey: 'loras.contextMenu.checkUpdates',
-      fallback: 'Check Updates',
+      fallback: 'Check updates',
     })
 
     expect(flat.has('copy-info')).toBe(false)

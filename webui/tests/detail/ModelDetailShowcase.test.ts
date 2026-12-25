@@ -323,7 +323,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     await click(qa('detail-showcase-thumb')[1])
 
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:0')
-    expect(textOf(q('detail-example-meta'))).toContain('EXAMPLE 01')
+    expect(textOf(q('detail-example-meta'))).toContain('Example 01')
     expect(qExists('detail-the-look')).toBe(false)
     expect(qExists('detail-example-meta')).toBe(true)
 
@@ -338,13 +338,13 @@ describe('ModelDetailSheet — example metadata and local files', () => {
       'model',
     ])
     expect(params.map((param) => textOf(param))).toEqual([
-      'STEPS 28',
-      'SAMPLER DPM++ 2M Karras',
-      'CFG 4.5',
-      'SEED 1849203',
-      'SIZE 896×1152',
-      'CLIP SKIP 2',
-      'MODEL Flux.1 D',
+      'Steps: 28',
+      'Sampler: DPM++ 2M Karras',
+      'CFG: 4.5',
+      'Seed: 1849203',
+      'Size: 896×1152',
+      'CLIP SKIP: 2',
+      'MODEL: Flux.1 D',
     ])
     expect(textOf(q('detail-example-prompt'))).toContain('A golden king on a ruined throne')
     expect(textOf(q('detail-example-negative'))).toContain('blurry, low detail')
@@ -425,7 +425,7 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     await mountReady(buildMetadata({ customImages: [CUSTOM_IMAGE] }), { settings: LOCAL_SETTINGS })
 
     expect(api.fetchExampleImageFiles).toHaveBeenCalledWith(HASH, undefined, expect.any(Object))
-    expect(textOf(q('detail-examples-count'))).toBe('4 EXAMPLES · 1 CUSTOM')
+    expect(textOf(q('detail-examples-count'))).toBe('4 examples · 1 custom')
     expect(await previewSourceTileKey()).toBe('civitai:0')
     // Preview role + 3 non-source examples (source civitai:0 deduplicated).
     expect(qa('detail-showcase-thumb')).toHaveLength(4)
@@ -475,14 +475,14 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     await click(customTile as HTMLElement)
 
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('custom:abc')
-    expect(textOf(q('detail-example-meta'))).toContain('EXAMPLE 04')
-    expect(textOf(q('detail-example-meta'))).toContain('CUSTOM')
+    expect(textOf(q('detail-example-meta'))).toContain('Example 04')
+    expect(textOf(q('detail-example-meta'))).toContain('Custom')
     expect(qa('detail-example-param').map((param) => textOf(param))).toEqual([
-      'STEPS 20',
-      'SAMPLER Euler',
-      'CFG 7',
-      'SEED 7',
-      'SIZE 768×1024',
+      'Steps: 20',
+      'Sampler: Euler',
+      'CFG: 7',
+      'Seed: 7',
+      'Size: 768×1024',
     ])
     expect(textOf(q('detail-example-prompt'))).toContain('My custom still life')
     const source = q<HTMLAnchorElement>('detail-example-source')
@@ -844,7 +844,7 @@ describe('ModelDetailSheet — content rating, menus and deletion', () => {
     expect(qExists('example-delete-dialog')).toBe(false)
     expect(qa('detail-example-tile')).toHaveLength(3)
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('preview')
-    expect(textOf(q('detail-examples-count'))).toBe('3 EXAMPLES')
+    expect(textOf(q('detail-examples-count'))).toBe('3 examples')
     expect(toastMessages(toast)).toContain('Example deleted')
   })
 

@@ -123,13 +123,14 @@ describe('ModelCard — overlay title and fixed meta', () => {
 })
 
 describe('ModelCard — subtype badge and update chip', () => {
-  it('shows the subtype badge fixed at top-left with the full name as tooltip', () => {
+  it('hides redundant LORA badge on plain LoRA and shows distinct non-default subtype badges with tooltip', () => {
     const { wrapper } = mountCard()
-    const badge = wrapper.get('[data-testid="card-type-badge"]')
-    expect(badge.text()).toBe('LORA')
-    expect(badge.attributes('title')).toBe('LoRA')
+    expect(wrapper.find('[data-testid="card-type-badge"]').exists()).toBe(false)
+    const locon = mountCard({ sub_type: 'locon' }).wrapper
+    const badge = locon.get('[data-testid="card-type-badge"]')
+    expect(badge.text()).toBe('LYCORIS')
+    expect(badge.attributes('title')).toBe('LyCORIS')
     expect(badge.element.closest('[data-slot="top-left"]')).not.toBeNull()
-    expect(badge.classes()).toContain('bg-[var(--lm-glass)]')
   })
 
   it('renders DoRA and Diffusion badges with their full tooltip names', () => {
@@ -153,19 +154,19 @@ describe('ModelCard — subtype badge and update chip', () => {
   })
 
   it('renders UPDATE and subtype badge together at top-left in normal mode with top-right free', () => {
-    const { wrapper } = mountCard({ update_available: true })
+    const { wrapper } = mountCard({ sub_type: 'dora', update_available: true })
     const chip = wrapper.get('[data-testid="card-update-chip"]')
     const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(chip.text().toUpperCase()).toBe('UPDATE')
     expect(chip.element.closest('[data-slot="top-left"]')).toBe(badge.element.closest('[data-slot="top-left"]'))
-    // Subtype badge first (LORA), UPDATE chip to its right.
+    // Subtype badge first, UPDATE chip to its right.
     const kids = Array.from(badge.element.parentElement!.children)
     expect(kids.indexOf(badge.element)).toBeLessThan(kids.indexOf(chip.element))
     expect(wrapper.find('[data-slot="top-right"]').exists()).toBe(false)
   })
 
   it('keeps badges at top-left and checkbox at top-right in bulk mode', () => {
-    const { wrapper } = mountCard({ update_available: true }, makeSettings(), { bulkMode: true })
+    const { wrapper } = mountCard({ sub_type: 'dora', update_available: true }, makeSettings(), { bulkMode: true })
     const chip = wrapper.get('[data-testid="card-update-chip"]')
     const badge = wrapper.get('[data-testid="card-type-badge"]')
     expect(chip.element.closest('[data-slot="top-left"]')).not.toBeNull()
@@ -255,7 +256,7 @@ describe('ModelCard — activation and keyboard', () => {
 
 describe('ModelCard — bulk mode', () => {
   it('keeps badge fixed at top-left, shows a checkbox top-right and no hover pill in bulk mode', () => {
-    const { wrapper } = mountCard({}, makeSettings(), { bulkMode: true })
+    const { wrapper } = mountCard({ sub_type: 'dora' }, makeSettings(), { bulkMode: true })
     expect(wrapper.find('[data-testid="card-type-badge"]').element.closest('[data-slot="top-left"]')).not.toBeNull()
     const checkbox = wrapper.get('[data-testid="card-checkbox"]')
     expect(checkbox.attributes('role')).toBe('checkbox')

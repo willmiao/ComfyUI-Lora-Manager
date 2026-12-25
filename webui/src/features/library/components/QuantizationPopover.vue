@@ -193,6 +193,7 @@ onBeforeUnmount(() => {
 
         <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
           <button
+              v-if="isManual || Boolean(model?.quantization)"
             type="button"
             class="h-8 rounded-lg px-3 lm-t-sm text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="quant-reset-auto"
@@ -202,7 +203,7 @@ onBeforeUnmount(() => {
             {{ t('modelCard.footer.quantResetAuto', {}, 'Reset to Auto') }}
           </button>
 
-          <div class="flex items-center gap-1.5">
+          <div class="ml-auto flex items-center gap-1.5">
             <button
               type="button"
               class="h-8 rounded-lg px-3 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"

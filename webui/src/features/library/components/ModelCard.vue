@@ -782,7 +782,7 @@ onBeforeUnmount(stopCycle)
           data-testid="card-excluded-badge"
         >EXCLUDED</span>
         <span
-          v-if="showSubtype"
+          v-if="showSubtype && subtype.badge !== 'LORA'"
           class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
           :class="
             isDiffusion
@@ -892,7 +892,7 @@ onBeforeUnmount(stopCycle)
           @click="onQuantClick"
         >{{ model.quantization }}</button>
         <div
-          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-mono lm-t-card-meta leading-none tracking-[0.02em] text-muted"
+          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-sans lm-t-card-meta leading-none tracking-[0.02em] text-muted"
           :title="metaRowTitle"
           data-testid="card-meta"
         >
@@ -902,7 +902,7 @@ onBeforeUnmount(stopCycle)
             <button
               v-if="showVersionsLink"
               type="button"
-              class="min-w-0 flex-1 truncate text-left font-mono lm-t-card-meta font-semibold leading-none text-accent underline-offset-2 hover:underline"
+              class="min-w-0 flex-1 truncate text-left font-sans lm-t-card-meta font-semibold leading-none text-accent underline-offset-2 hover:underline"
               :title="versionsLinkTitle"
               data-testid="card-versions-link"
               @click="onVersionsClick"
@@ -926,7 +926,7 @@ onBeforeUnmount(stopCycle)
           </template>
           <template v-if="metaParts.size">
             <span v-if="hasMiddleSlot" class="shrink-0 opacity-50" aria-hidden="true">·</span>
-            <span class="shrink-0 tabular-nums" :class="{ 'ml-auto': !metaParts.version && !showVersionsLink }" data-testid="card-meta-size">{{ metaParts.size }}</span>
+            <span class="shrink-0 font-mono tabular-nums" :class="{ 'ml-auto': !metaParts.version && !showVersionsLink }" data-testid="card-meta-size">{{ metaParts.size }}</span>
           </template>
           <template v-if="showUsageCount">
             <span class="shrink-0 opacity-50" aria-hidden="true">·</span>

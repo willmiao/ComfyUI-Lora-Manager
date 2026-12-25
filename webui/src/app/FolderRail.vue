@@ -1473,6 +1473,28 @@ const {
                 @keydown.escape.stop.prevent="cancelInlineFromKeyboard"
               />
             </div>
+            <div class="mt-1 flex items-center justify-end gap-1.5 pr-1">
+              <button
+                type="button"
+                class="inline-flex h-7 shrink-0 items-center rounded-md bg-accent px-2.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                data-testid="folder-inline-submit"
+                :disabled="folderInline.busy"
+                @mousedown.prevent
+                @click.stop="submitFolderInline()"
+              >{{ folderInline.mode === 'rename' ? t('common.actions.save', {}) : t('settings.directoryPicker.create', {}) }}</button>
+              <button
+                type="button"
+                class="grid size-7 shrink-0 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
+                data-testid="folder-inline-cancel"
+                :aria-label="t('common.actions.cancel', {})"
+                :title="t('common.actions.cancel', {})"
+                :disabled="folderInline.busy"
+                @mousedown.prevent
+                @click.stop="closeFolderInline(true)"
+              >
+                <X :size="13" :stroke-width="2" aria-hidden="true" />
+              </button>
+            </div>
             <div
               v-if="folderInline.mode === 'rename' && folderInline.candidates.length > 1"
               class="mt-1 flex items-center pl-[46px] pr-1"

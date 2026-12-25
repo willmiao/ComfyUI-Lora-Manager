@@ -93,12 +93,12 @@ describe('AppContextMenu', () => {
     expect(exists('context-menu')).toBe(false)
     expect(exists('ctx-menu-title')).toBe(true)
     expect(q('ctx-menu-title').textContent).toContain('4 selected')
-    expect(q('ctx-menu-title').textContent).toContain('Esc to close')
+    expect(q('ctx-menu-title').textContent).not.toContain('Esc to close')
     expect(q('ctx-menu-title').className).toContain('lm-t-menu')
     expect(q('ctx-menu-title').className).toContain('font-semibold')
     expect(q('ctx-menu-title').className).not.toContain('text-xs')
     expect(q('ctx-menu-title').className).not.toContain('uppercase')
-    expect(q('ctx-menu-title').querySelector('.text-\\[10\\.5px\\]')).not.toBeNull()
+    expect(q('ctx-menu-title').querySelector('.text-\\[10\\.5px\\]')).toBeNull()
 
     // Menu item sizing contract: shared ctx-menu-item row styling (34px rows,
     // --lm-fs-menu text, 8px radius, 9px gap, 10px horizontal padding).

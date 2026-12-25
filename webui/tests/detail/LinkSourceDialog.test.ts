@@ -122,7 +122,7 @@ describe('LinkSourceDialog', () => {
     expect(q<HTMLInputElement>('link-source-url-input').value).toBe('')
     expect(exists('link-source-error')).toBe(false)
     expect(exists('link-relink-warning')).toBe(false)
-    expect(q('link-source-dialog').textContent).toContain('Link to Model Source')
+    expect(q('link-source-dialog').textContent).toContain('Link to model source')
     expect(fetchModelSourcesMock).toHaveBeenCalled()
 
     // No non-clickable provider chip farm or Supported providers label.

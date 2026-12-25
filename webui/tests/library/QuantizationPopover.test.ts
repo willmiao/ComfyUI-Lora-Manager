@@ -162,20 +162,20 @@ describe('QuantizationPopover', () => {
     expect(wrapper3.emitted('close')).toHaveLength(1)
   })
 
-  it('disables Reset to Auto when nothing can be reset and keeps manual hint conditional on source', async () => {
+  it('hides Reset to Auto when nothing can be reset and shows it for manual source', async () => {
     const wrapper = mountPopover({
       model: makeModel({ quantization: '', quantization_source: 'auto' }),
     })
     await settle()
-    expect(q<HTMLButtonElement>('quant-reset-auto').disabled).toBe(true)
+    expect(exists('quant-reset-auto')).toBe(false)
     expect(exists('quant-manual-hint')).toBe(false)
-    q('quant-reset-auto').click()
     expect(wrapper.emitted('save')).toBeUndefined()
 
     await wrapper.setProps({
       model: makeModel({ quantization: 'FP8', quantization_source: 'manual' }),
     })
     await settle()
+    expect(exists('quant-reset-auto')).toBe(true)
     expect(q<HTMLButtonElement>('quant-reset-auto').disabled).toBe(false)
     expect(q('quant-manual-badge').getAttribute('title')).toContain('Manual overrides are protected from automatic quantization detection')
   })

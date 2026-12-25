@@ -857,7 +857,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     // Selecting the video example shows it in the stage with its metadata panel.
     await click(thumbs[1])
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
-    expect(textOf(q('detail-example-meta'))).toContain('EXAMPLE 02')
+    expect(textOf(q('detail-example-meta'))).toContain('Example 02')
     expect(qExists('detail-example-meta')).toBe(true)
     expect(qExists('detail-the-look')).toBe(false)
     expect(qExists('detail-example-no-meta')).toBe(true)
@@ -868,7 +868,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     // Arrow controls move between filmstrip entries.
     await click(q('detail-stage-next'))
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:2')
-    expect(textOf(q('detail-example-meta'))).toContain('EXAMPLE 03')
+    expect(textOf(q('detail-example-meta'))).toContain('Example 03')
     expect((q<HTMLButtonElement>('detail-stage-next')).disabled).toBe(true)
     await click(q('detail-stage-prev'))
     expect(q('detail-hero').getAttribute('data-active-key')).toBe('civitai:1')
@@ -1010,7 +1010,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     expect(q('detail-stage-count').textContent?.trim()).toBe('01 / 03')
     expect(thumbs.every((thumb) => thumb.querySelector('img, video'))).toBe(true)
     expect(thumbs[0].querySelector('img')?.getAttribute('src')).toBe('/loras_static/images/elden.jpg')
-    expect(textOf(q('detail-examples-count'))).toContain('3 EXAMPLES')
+    expect(textOf(q('detail-examples-count'))).toContain('3 examples')
     expect(qExists('detail-preview-source')).toBe(false)
 
     await click(q('detail-gallery-open'))
@@ -1848,8 +1848,8 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     })
     const thumb = qa('detail-showcase-thumb').find((el) => el.getAttribute('data-example-key') === 'civitai:1')!
     await click(thumb)
-    expect(textOf(q('detail-example-meta'))).toContain('HUGGING FACE')
-    expect(textOf(q('detail-example-meta'))).not.toContain('CIVITAI')
+    expect(textOf(q('detail-example-meta'))).toContain('Hugging Face')
+    expect(textOf(q('detail-example-meta'))).not.toContain('CivitAI')
     expect(q<HTMLAnchorElement>('detail-example-source').getAttribute('href')).toBe('https://huggingface.co/org/lora')
     expect(textOf(q('detail-example-source'))).toContain('Hugging Face')
     await click(q('detail-tab-examples'))
