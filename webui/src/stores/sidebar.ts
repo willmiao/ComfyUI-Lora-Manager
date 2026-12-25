@@ -2,10 +2,6 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { readStorage, writeStorage } from '@/runtime/theme'
 
-const PAGE_TYPE = 'loras'
-const DISABLED_KEY = `${PAGE_TYPE}_sidebarDisabled`
-const PINNED_KEY = `${PAGE_TYPE}_sidebarPinned`
-const VIEW_MODE_KEY = 'loras_displayMode'
 const MIGRATION_KEY = '_sidebar_migration_done'
 const PAGES = ['loras', 'recipes', 'checkpoints', 'embeddings', 'other', 'workflows', 'wildcards']
 
@@ -47,8 +43,11 @@ export function migrateLegacySidebarPrefs(showFolderSidebar?: boolean): void {
 export const SIDEBAR_NARROW_BREAKPOINT = 1120
 
 export const useSidebarStore = defineStore('sidebar', () => {
-  const hidden = ref(readBoolKey(DISABLED_KEY, false))
-  const viewMode = ref<'tree' | 'list'>(readStorage(VIEW_MODE_KEY) === 'list' ? 'list' : 'tree')
+  const pageType = ref('loras')
+  const disabledKey = () => `${pageType.value}_sidebarDisabled`
+  const viewModeKey = () => `${pageType.value}_displayMode`
+  const hidden = ref(readBoolKey(disabledKey(), false))
+  const viewMode = ref<'tree' | 'list'>(readStorage(viewModeKey()) === 'list' ? 'list' : 'tree')
   const isNarrow = ref(false)
   const mobileDrawerOpen = ref(false)
   let mediaQuery: MediaQueryList | null = null
@@ -81,18 +80,28 @@ export const useSidebarStore = defineStore('sidebar', () => {
   }
 
   function syncFromStorage(): void {
-    hidden.value = readBoolKey(DISABLED_KEY, false)
-    viewMode.value = readStorage(VIEW_MODE_KEY) === 'list' ? 'list' : 'tree'
+    hidden.value = readBoolKey(disabledKey(), false)
+    viewMode.value = readStorage(viewModeKey()) === 'list' ? 'list' : 'tree'
+  }
+
+  function setPageType(nextPageType: string): void {
+    const next = nextPageType || 'loras'
+    if (pageType.value === next) {
+      syncFromStorage()
+      return
+    }
+    pageType.value = next
+    syncFromStorage()
   }
 
   function setViewMode(mode: 'tree' | 'list'): void {
     viewMode.value = mode
-    writeStorage(VIEW_MODE_KEY, mode)
+    writeStorage(viewModeKey(), mode)
   }
 
   function setHidden(value: boolean): void {
     hidden.value = value
-    writeStorage(DISABLED_KEY, String(value))
+    writeStorage(disabledKey(), String(value))
     if (!value) mobileDrawerOpen.value = false
   }
 
@@ -116,6 +125,7 @@ export const useSidebarStore = defineStore('sidebar', () => {
     bindViewport,
     unbindViewport,
     syncFromStorage,
+    setPageType,
     setViewMode,
     setHidden,
     toggleHidden,

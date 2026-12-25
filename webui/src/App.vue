@@ -45,6 +45,8 @@ const wizardModalOpen = computed(() => downloadWizardState.open)
 const summaryModalOpen = computed(() => batchSummaryState.open)
 import { useUiStore } from '@/stores/ui'
 import { migrateLegacySidebarPrefs, useSidebarStore } from '@/stores/sidebar'
+import { useSelectionStore } from '@/stores/selection'
+import { apiPrefixForModelType } from '@/features/library/modelLibraryProfile'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { cancelCurrentLoraTask, pauseExampleImagesSync, resumeExampleImagesSync, stopExampleImagesSync } from '@/api/lora'
 import { FetchProgressHub, classifyFetchProgress, isModelsChangedMessage } from '@/lib/wsProgress'
@@ -90,15 +92,32 @@ async function onAgentSetupRecheck(): Promise<void> {
   }
 }
 const sidebar = useSidebarStore()
-const showLibraryChrome = computed(() => route.name === 'library')
+const selection = useSelectionStore()
+const libraryApiPrefix = computed(() =>
+  typeof route.meta?.apiPrefix === 'string' ? route.meta.apiPrefix : '',
+)
+const showLibraryChrome = computed(() => Boolean(libraryApiPrefix.value))
 
 migrateLegacySidebarPrefs(ui.settings.show_folder_sidebar as boolean | undefined)
+sidebar.setPageType(libraryApiPrefix.value || 'loras')
 sidebar.syncFromStorage()
 sidebar.bindViewport()
 
 watch(
   () => route.query.folder,
   () => sidebar.closeDrawer(),
+)
+
+// Switching model modules resets page-scoped selection and transient modes so
+// bulk actions from another module can never act on stale file paths.
+watch(
+  () => route.path,
+  () => {
+    sidebar.setPageType(libraryApiPrefix.value || 'loras')
+    selection.clear()
+    ui.excludedModeActive = false
+    ui.duplicatesModeActive = false
+  },
 )
 
 function onDrawerKeydown(event: KeyboardEvent): void {
@@ -113,6 +132,7 @@ let unsubscribeHub: (() => void) | null = null
 let modelsChangedTimer: ReturnType<typeof setTimeout> | null = null
 let disposeSelectionGuard: (() => void) | null = null
 const registeredCancelIds = new Set<string>()
+const taskCancelPrefixes = new Map<string, string>()
 const registeredPauseIds = new Set<string>()
 
 onMounted(() => {
@@ -129,6 +149,9 @@ onMounted(() => {
       modelsChangedTimer = setTimeout(() => {
         modelsChangedTimer = null
         void queryClient.invalidateQueries({ queryKey: ['loras'] })
+        if (libraryApiPrefix.value && libraryApiPrefix.value !== 'loras') {
+          void queryClient.invalidateQueries({ queryKey: [libraryApiPrefix.value] })
+        }
       }, 1200)
       return
     }
@@ -142,6 +165,13 @@ onMounted(() => {
         : classified.kind === 'examples'
           ? t('webui.tasks.titleExampleImagesSync', {})
           : t('webui.tasks.titleMetadataFetch', {})
+    const msgModelType = typeof (msg as Record<string, unknown>).model_type === 'string'
+      ? String((msg as Record<string, unknown>).model_type)
+      : ''
+    taskCancelPrefixes.set(
+      classified.taskId,
+      apiPrefixForModelType(msgModelType) || libraryApiPrefix.value || 'loras',
+    )
     const merged: TaskEntry = {
       id: classified.taskId,
       kind: defaultKind,
@@ -179,7 +209,7 @@ onMounted(() => {
       tasks.registerCancelHandler(merged.id, async () => {
         try {
           if (merged.kind === 'examples') await stopExampleImagesSync()
-          else await cancelCurrentLoraTask()
+          else await cancelCurrentLoraTask(undefined, taskCancelPrefixes.get(merged.id) || libraryApiPrefix.value || 'loras')
         } catch {
           // Ignore cancel transport errors; status frame will settle the card.
         }
@@ -230,9 +260,16 @@ onBeforeUnmount(() => {
     </a>
     <AppHeader />
     <div class="flex min-h-0 flex-1">
-      <FolderRail v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden" @apply-template="onRailApplyTemplate" />
+      <FolderRail
+        v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden"
+        :key="route.path"
+        :api-prefix="libraryApiPrefix"
+        @apply-template="onRailApplyTemplate"
+      />
       <main id="library-main" class="library-main flex min-h-0 min-w-0 flex-1 flex-col">
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" :key="route.path" />
+        </RouterView>
       </main>
     </div>
     <div
@@ -248,7 +285,7 @@ onBeforeUnmount(() => {
         class="relative flex h-full w-[min(320px,calc(100vw-32px))] flex-col shadow-2xl"
         style="--folder-rail-w: 100%"
       >
-        <FolderRail @apply-template="onRailApplyTemplate" />
+        <FolderRail :key="route.path" :api-prefix="libraryApiPrefix" @apply-template="onRailApplyTemplate" />
       </div>
     </div>
     <ToastHost />
@@ -273,8 +310,9 @@ onBeforeUnmount(() => {
       v-if="railTemplateOpen"
       :open="railTemplateOpen"
       :folder-paths="railTemplatePaths"
+      :api-prefix="libraryApiPrefix || 'loras'"
       @close="railTemplateOpen = false"
-      @open-settings="ui.openSettings('general')"
+      @open-settings="ui.openSettings('organization')"
     />
     <FilenameTemplateDialog
       v-if="ui.filenameOrganizerOpen"

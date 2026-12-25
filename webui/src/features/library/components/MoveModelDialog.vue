@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FolderPlus, LoaderCircle, X } from '@lucide/vue'
 import type { FolderNode } from '@/api/types'
-import { resolveFolderOnDisk, type ResolveFolderCandidate } from '@/api/lora'
+import { type ResolveFolderCandidate } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
 import { t } from '@/i18n'
 import FolderTree from '@/components/FolderTree.vue'
 
@@ -28,8 +29,12 @@ const props = withDefaults(
     useDefaultPathInitial?: boolean
     createBusy?: boolean
     createError?: string
+    apiPrefix?: string
+    itemLabel?: string
   }>(),
   {
+    apiPrefix: 'loras',
+    itemLabel: 'LoRAs',
     count: 1,
     busy: false,
     roots: () => [],
@@ -48,6 +53,7 @@ const emit = defineEmits<{
 
 }>()
 
+const modelApi = createModelApi(props.apiPrefix)
 const dialogEl = ref<HTMLElement | null>(null)
 const rootSelectEl = ref<HTMLSelectElement | null>(null)
 const pendingNewRel = ref('')
@@ -182,20 +188,21 @@ async function resolveSelectedFolder(): Promise<void> {
   resolvedRel.value = ''
   resolvingTarget.value = true
   try {
-    const response = await resolveFolderOnDisk(rel)
+    const response = await modelApi.resolveFolder(rel)
     if (seq !== resolveSeq || !props.open || cleanRel.value !== rel || useDefaultPath.value) return
     const candidates = (Array.isArray(response?.candidates) ? response.candidates : []).filter(
       (candidate): candidate is ResolveFolderCandidate =>
         Boolean(candidate && candidate.is_symlink !== true && candidate.folder_path),
     )
     const underCurrentRoot = candidates.find((candidate) => candidateUnderRoot(candidate, selectedRoot.value))
+    if (!underCurrentRoot && props.roots.length === 1) return
     const chosen = underCurrentRoot || candidates[0]
     if (!chosen) return
     resolvedAbsTarget.value = stripTrailingSlashes(normalizeSlashes(chosen.folder_path))
     resolvedRel.value = rel
     if (!underCurrentRoot) {
       const nextRoot = rootForCandidate(chosen, rel)
-      if (nextRoot && nextRoot !== selectedRoot.value) {
+      if (nextRoot && nextRoot !== selectedRoot.value && props.roots.includes(nextRoot)) {
         internalRootChange = nextRoot
         selectedRoot.value = nextRoot
       }

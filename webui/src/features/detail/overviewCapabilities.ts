@@ -10,6 +10,8 @@ export interface OverviewCapabilityFlags {
   usageTips: boolean
   /** `full` = LoRA-style trigger module; `compact` = single-row embedding strip; `hidden` = omit. */
   triggerMode: 'full' | 'compact' | 'hidden'
+  /** Checkpoint-only Recommended / Custom sampling preset panel. */
+  samplingPresets: boolean
 }
 
 /**
@@ -20,11 +22,14 @@ export interface OverviewCapabilityFlags {
  */
 export function overviewCapabilityFlags(
   kind: DetailResourceKind,
-  triggerWordCount: number,
+  _triggerWordCount = 0,
 ): OverviewCapabilityFlags {
-  if (kind === 'loras') return { usageTips: true, triggerMode: 'full' }
+  if (kind === 'loras') return { usageTips: true, triggerMode: 'full', samplingPresets: false }
   if (kind === 'embeddings') {
-    return { usageTips: false, triggerMode: triggerWordCount > 0 ? 'compact' : 'hidden' }
+    return { usageTips: false, triggerMode: 'hidden', samplingPresets: false }
   }
-  return { usageTips: false, triggerMode: 'hidden' }
+  if (kind === 'checkpoints') {
+    return { usageTips: false, triggerMode: 'hidden', samplingPresets: true }
+  }
+  return { usageTips: false, triggerMode: 'hidden', samplingPresets: false }
 }

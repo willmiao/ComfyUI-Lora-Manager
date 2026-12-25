@@ -23,6 +23,8 @@ import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t as translateMenu } from '@/i18n'
 
 export interface BulkMenuState {
+  /** Send strategy kind (`lora` default keeps Append/Replace flyout). */
+  sendKind?: 'lora' | 'model-widget' | 'prompt-append'
   count: number
   standalone: boolean
   /** Number of selected items whose `skip_metadata_refresh` flag is known true. */
@@ -79,35 +81,56 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   items.push(item('bulk-enrich-ai', 'loras.bulkOperations.enrichHfAgent', 'Enrich Metadata with AI', 0, WandSparkles))
 
   // 1. Workflow
-  const sendChildren: ContextMenuActionItem[] = [
-    item('bulk-send-append', 'loras.contextMenu.sendToWorkflowAppend', 'Send to Workflow (Append)', 0, Send, {
-      testid: 'bulk-menu-send-append',
-      disabled: disabled || state.standalone,
-      disabledReason: state.standalone ? translateMenu('webui.workflow.unavailableStandalone', {}) : undefined,
-    }),
-    item('bulk-send-replace', 'loras.contextMenu.sendToWorkflowReplace', 'Send to Workflow (Replace)', 0, Send, {
-      testid: 'bulk-menu-send-replace',
-      disabled: disabled || state.standalone,
-    }),
-  ]
-  items.push(
-    {
-      id: 'bulk-send',
-      label: t('loras.bulkOperations.sendToWorkflow', undefined, 'Send to Workflow'),
-      group: 1,
-      icon: Send,
-      testid: 'bulk-menu-bulk-send',
-      disabled: disabled || state.standalone,
-      disabledReason: state.standalone
-        ? translateMenu('webui.workflow.unavailableStandalone', {})
-        : undefined,
-      children: sendChildren,
-    },
-    item('bulk-copy-all', 'webui.bulk.copyAllSyntax', 'Copy all syntax', 1, Copy, {
-      testid: 'bulk-menu-copy-all',
-      disabled,
-    }),
-  )
+  if (state.sendKind && state.sendKind !== 'lora') {
+    items.push(
+      item('bulk-send-append', 'checkpoints.contextMenu.sendToWorkflow', 'Send to Workflow', 1, Send, {
+        label:
+          state.sendKind === 'prompt-append'
+            ? t('modelCard.actions.sendEmbeddingToWorkflow', undefined, 'Send to ComfyUI')
+            : t('checkpoints.contextMenu.sendToWorkflow', undefined, 'Send to Workflow'),
+        testid: 'bulk-menu-send-workflow-direct',
+        disabled: disabled || state.standalone,
+        disabledReason: state.standalone
+          ? translateMenu('webui.workflow.unavailableStandalone', {})
+          : undefined,
+      }),
+      item('bulk-copy-all', 'loras.contextMenu.copyFilename', 'Copy model filename', 1, Copy, {
+        label: t('loras.contextMenu.copyFilename', undefined, 'Copy model filename'),
+        testid: 'bulk-menu-copy-all',
+        disabled,
+      }),
+    )
+  } else {
+    const sendChildren: ContextMenuActionItem[] = [
+      item('bulk-send-append', 'loras.contextMenu.sendToWorkflowAppend', 'Send to Workflow (Append)', 0, Send, {
+        testid: 'bulk-menu-send-append',
+        disabled: disabled || state.standalone,
+        disabledReason: state.standalone ? translateMenu('webui.workflow.unavailableStandalone', {}) : undefined,
+      }),
+      item('bulk-send-replace', 'loras.contextMenu.sendToWorkflowReplace', 'Send to Workflow (Replace)', 0, Send, {
+        testid: 'bulk-menu-send-replace',
+        disabled: disabled || state.standalone,
+      }),
+    ]
+    items.push(
+      {
+        id: 'bulk-send',
+        label: t('loras.bulkOperations.sendToWorkflow', undefined, 'Send to Workflow'),
+        group: 1,
+        icon: Send,
+        testid: 'bulk-menu-bulk-send',
+        disabled: disabled || state.standalone,
+        disabledReason: state.standalone
+          ? translateMenu('webui.workflow.unavailableStandalone', {})
+          : undefined,
+        children: sendChildren,
+      },
+      item('bulk-copy-all', 'webui.bulk.copyAllSyntax', 'Copy all syntax', 1, Copy, {
+        testid: 'bulk-menu-copy-all',
+        disabled,
+      }),
+    )
+  }
 
   // 2. Attributes
   const favoriteLabel = state.favoriteLabel || t('loras.bulkOperations.setFavorite', undefined, 'Set as Favorite')

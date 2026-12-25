@@ -92,6 +92,7 @@ function readCounts(res: AutoOrganizeResultDto): { moved: number; skipped: numbe
 export function runAutoOrganizeApply(
   payload: AutoOrganizeApplyPayload,
   queryClient: QueryClient,
+  apiPrefix = 'loras',
 ): Promise<AutoOrganizeResultDto | null> {
   if (activeRun) {
     useToastStore().warning(
@@ -121,7 +122,7 @@ export function runAutoOrganizeApply(
 
   taskStore.registerCancelHandler(taskId, async () => {
     try {
-      await cancelAutoOrganizeTask()
+      await cancelAutoOrganizeTask(undefined, apiPrefix)
     } catch {
       // Best-effort cancel signal; server loop reports cancelled state on next tick.
     }
@@ -156,7 +157,7 @@ export function runAutoOrganizeApply(
 
   activeRun = (async () => {
     try {
-      const res = await autoOrganizeLoras(payload)
+      const res = await autoOrganizeLoras(payload, undefined, apiPrefix)
       resultsByTaskId.set(taskId, res)
       pathsByTaskId.set(taskId, scopePaths)
       pruneStoredResults()
@@ -185,7 +186,7 @@ export function runAutoOrganizeApply(
         actionLabel,
       })
       // Prefix 'loras' also invalidates 'loras/unified-folder-tree' and list queries.
-      await queryClient.invalidateQueries({ queryKey: ['loras'] })
+      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
       return res
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)

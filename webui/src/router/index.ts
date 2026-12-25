@@ -14,7 +14,19 @@ export const router = createRouter({
       path: '/loras',
       name: 'library',
       component: LibraryView,
-      meta: { title: 'LoRA Library' },
+      meta: { title: 'LoRA Library', apiPrefix: 'loras', pageType: 'loras' },
+    },
+    {
+      path: '/checkpoints',
+      name: 'library-checkpoints',
+      component: LibraryView,
+      meta: { title: 'Checkpoints', apiPrefix: 'checkpoints', pageType: 'checkpoints' },
+    },
+    {
+      path: '/embeddings',
+      name: 'library-embeddings',
+      component: LibraryView,
+      meta: { title: 'Embeddings', apiPrefix: 'embeddings', pageType: 'embeddings' },
     },
     {
       // The SPA shell is only served for migrated pages; keep an in-app
@@ -31,8 +43,9 @@ export const router = createRouter({
  * back/forward entries already carry state and are left untouched.
  */
 router.beforeEach((to) => {
-  if (to.name !== 'library') return true
-  const seeded = createInitialLibraryQuery(to.query)
+  const pageType = typeof to.meta?.pageType === 'string' ? to.meta.pageType : ''
+  if (!pageType) return true
+  const seeded = createInitialLibraryQuery(to.query, pageType)
   if (!seeded) return true
   return { path: to.path, query: seeded, hash: to.hash, replace: true }
 })

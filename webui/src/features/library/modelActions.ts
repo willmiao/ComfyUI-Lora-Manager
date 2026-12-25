@@ -1,6 +1,7 @@
 import type { LoraModel } from '@/api/types'
 import { t } from '@/i18n'
 import { getCivitaiTarget } from '@/lib/model'
+import type { CardSendKind } from './modelLibraryProfile'
 
 export type CardMenuActionId =
   | 'open-example-images'
@@ -17,6 +18,7 @@ export type CardMenuActionId =
   | 'check-updates'
   | 'edit-precision'
   | 'move-model'
+  | 'move-other'
   | 'link-model'
   | 'link-civitai'
   | 'link-source'
@@ -76,6 +78,10 @@ export interface CardMenuContext {
   enrichDisabled?: boolean
   enrichDisabledReason?: string
   enrichHint?: string
+  /** Controls Send submenu vs single item and Copy label. Defaults to `'lora'`. */
+  sendKind?: CardSendKind
+  /** Checkpoint `move-other` target sub-type label (e.g. `Diffusion Model`). */
+  moveOtherLabel?: string
 }
 
 export function cardMenuContext(
@@ -169,40 +175,71 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       hint: ctx.enrichHint,
       testid: 'card-menu-enrich-hf-llm',
     }),
-    // 1. Workflow — Copy syntax stays top-level; Send Append/Replace grouped in a flyout.
-    leaf({ id: 'copy-syntax', group: 1, labelKey: 'loras.contextMenu.copySyntax', fallback: 'Copy LoRA syntax', icon: 'copy' }),
-    {
-      id: 'send-workflow',
+    // 1. Workflow — LoRA keeps Append/Replace flyout; model-widget and prompt-append use single item.
+    leaf({
+      id: 'copy-syntax',
       group: 1,
-      labelKey: 'loras.bulkOperations.sendToWorkflow',
-      fallback: 'Send to workflow',
-      icon: 'send',
-      testid: 'card-menu-send-workflow',
-      children: [
-        leaf({
-          id: 'send-append',
-          group: 1,
-          labelKey: 'uiHelpers.nodeSelector.append',
-          fallback: 'Append',
-          icon: 'send',
-          disabled: sendDisabled,
-          disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
-          hint: '',
-          testid: 'card-menu-send-append',
-        }),
-        leaf({
-          id: 'send-replace',
-          group: 1,
-          labelKey: 'uiHelpers.nodeSelector.replace',
-          fallback: 'Replace',
-          icon: 'send',
-          disabled: sendDisabled,
-          disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
-          hint: '',
-          testid: 'card-menu-send-replace',
-        }),
-      ],
-    },
+      labelKey:
+        ctx.sendKind === 'model-widget'
+          ? 'modelCard.actions.copyCheckpointName'
+          : ctx.sendKind === 'prompt-append'
+            ? 'modelCard.actions.copyEmbeddingName'
+            : 'loras.contextMenu.copySyntax',
+      fallback:
+        ctx.sendKind === 'model-widget'
+          ? 'Copy checkpoint name'
+          : ctx.sendKind === 'prompt-append'
+            ? 'Copy embedding syntax'
+            : 'Copy LoRA syntax',
+      icon: 'copy',
+    }),
+    ...(ctx.sendKind && ctx.sendKind !== 'lora'
+      ? [
+          leaf({
+            id: 'send-append',
+            group: 1,
+            labelKey: 'checkpoints.contextMenu.sendToWorkflow',
+            fallback: 'Send to workflow',
+            icon: 'send',
+            disabled: sendDisabled,
+            disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
+            testid: 'card-menu-send-workflow-direct',
+          }),
+        ]
+      : [
+          {
+            id: 'send-workflow',
+            group: 1,
+            labelKey: 'loras.bulkOperations.sendToWorkflow',
+            fallback: 'Send to workflow',
+            icon: 'send' as CardMenuIcon,
+            testid: 'card-menu-send-workflow',
+            children: [
+              leaf({
+                id: 'send-append',
+                group: 1,
+                labelKey: 'uiHelpers.nodeSelector.append',
+                fallback: 'Append',
+                icon: 'send',
+                disabled: sendDisabled,
+                disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
+                hint: '',
+                testid: 'card-menu-send-append',
+              }),
+              leaf({
+                id: 'send-replace',
+                group: 1,
+                labelKey: 'uiHelpers.nodeSelector.replace',
+                fallback: 'Replace',
+                icon: 'send',
+                disabled: sendDisabled,
+                disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
+                hint: '',
+                testid: 'card-menu-send-replace',
+              }),
+            ],
+          },
+        ]),
     // 2. Examples & preview
     leaf({
       id: 'replace-preview',
@@ -235,6 +272,18 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       icon: 'folder',
     }),
   ]
+
+  if (ctx.moveOtherLabel) {
+    items.push({
+      id: 'move-other',
+      group: 4,
+      labelKey: 'checkpoints.contextMenu.moveToOtherTypeFolder',
+      fallback: `Move to ${ctx.moveOtherLabel} Folder`,
+      params: { otherType: ctx.moveOtherLabel },
+      icon: 'folder',
+      testid: 'card-menu-move-other',
+    })
+  }
 
   // Insert Open Examples Folder + Download Example Images ahead of Replace Preview in group 2 when hash exists.
   if (ctx.hasHash) {

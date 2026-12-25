@@ -31,9 +31,10 @@ from ..utils.url_utils import relative_root_prefix
 
 logger = logging.getLogger(__name__)
 
-# Page paths eligible for the preview. Kept to the LoRAs page for now so the
-# other manager pages and every API route keep using the legacy UI.
-PREVIEW_PAGE_PATHS: frozenset[str] = frozenset({"/loras"})
+# Page paths eligible for the preview (Studio Console SPA model libraries).
+PREVIEW_PAGE_PATHS: frozenset[str] = frozenset(
+    {"/loras", "/checkpoints", "/embeddings"}
+)
 
 # Preview opt-in cookie: 30 days, shared across all LoRA Manager pages so the
 # choice sticks while the user navigates.

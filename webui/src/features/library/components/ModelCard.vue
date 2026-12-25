@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Star } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
-import { getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge } from '@/lib/model'
+import { getCardSubtypeBadge, getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge, type SubtypeBadgeMode } from '@/lib/model'
 import { fetchExampleImageFiles, fetchLoraMetadata } from '@/api/lora'
 import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
@@ -46,6 +46,8 @@ const props = withDefaults(
     /** When the active library sort is usage-based, surface usage_count as `N×`. */
     usageSort?: boolean
     showSubtype?: boolean
+    subtypeBadgeMode?: SubtypeBadgeMode
+    sendKind?: 'lora' | 'model-widget' | 'prompt-append'
     showFavorite?: boolean
     draggableCard?: boolean
     bulkSelectedPaths?: string[]
@@ -59,6 +61,8 @@ const props = withDefaults(
     groupByModel: undefined,
     usageSort: false,
     showSubtype: true,
+    subtypeBadgeMode: 'non-dominant',
+    sendKind: 'lora',
     showFavorite: true,
     draggableCard: true,
     bulkSelectedPaths: () => [],
@@ -87,6 +91,8 @@ const title = computed(() => getDisplayName(props.model, props.settings))
 const metaParts = computed(() => getModelMetaParts(props.model, props.settings))
 const metaText = computed(() => metaParts.value.fullText)
 const subtype = computed(() => getSubtypeBadge(props.model.sub_type))
+const hasVisibleSubtype = computed(() => props.showSubtype && props.subtypeBadgeMode !== 'none')
+const cardTypeBadge = computed(() => getCardSubtypeBadge(props.model.sub_type, props.subtypeBadgeMode))
 const isDiffusion = computed(() => {
   const raw = (props.model.sub_type || '').toLowerCase()
   return raw === 'diffusion_model' || subtype.value.badge === 'DIFFUSION'
@@ -116,11 +122,18 @@ const copyLabel = computed(() => {
   return t('modelCard.actions.copyLoRASyntax', {}, 'Copy LoRA Syntax')
 })
 
-const sendLabel = computed(() =>
-  props.settings?.standalone_mode
-    ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
-    : t('modelCard.actions.sendToWorkflow', {}, 'Send to ComfyUI (Click: Append, Shift+Click: Replace)'),
-)
+const sendLabel = computed(() => {
+  if (props.settings?.standalone_mode) {
+    return t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
+  }
+  if (props.sendKind === 'model-widget') {
+    return t('modelCard.actions.sendCheckpointToWorkflow', {})
+  }
+  if (props.sendKind === 'prompt-append') {
+    return t('modelCard.actions.sendEmbeddingToWorkflow', {})
+  }
+  return t('modelCard.actions.sendToWorkflow', {}, 'Send to ComfyUI (Click: Append, Shift+Click: Replace)')
+})
 const sendDisabled = computed(() => Boolean(props.settings?.standalone_mode))
 const reblurLabel = computed(() => t('webui.card.reblur', {}, 'Hide sensitive content again'))
 const quantLabel = computed(() => t('webui.card.editQuantization', {}, 'Edit precision / quantization'))
@@ -772,7 +785,7 @@ onBeforeUnmount(stopCycle)
       </button>
 
       <div
-        v-if="showSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh"
+        v-if="hasVisibleSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh"
         class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
         data-slot="top-left"
       >
@@ -782,7 +795,7 @@ onBeforeUnmount(stopCycle)
           data-testid="card-excluded-badge"
         >EXCLUDED</span>
         <span
-          v-if="showSubtype && subtype.badge !== 'LORA'"
+          v-if="hasVisibleSubtype && cardTypeBadge"
           class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
           :class="
             isDiffusion
@@ -791,7 +804,7 @@ onBeforeUnmount(stopCycle)
           "
           :title="subtype.full"
           data-testid="card-type-badge"
-        >{{ subtype.badge }}</span>
+        >{{ cardTypeBadge }}</span>
         <span
           v-if="model.update_available"
           class="lm-card-update inline-flex items-center rounded-[5px] bg-[#E0A354] px-[7px] font-mono lm-t-update font-semibold uppercase leading-none tracking-[0.06em] text-[#271A08]"

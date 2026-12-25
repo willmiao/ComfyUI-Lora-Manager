@@ -68,7 +68,8 @@ describe('createRuntimeAdapter', () => {
 
   it('builds safe legacy bridge URLs and router base', () => {
     expect(adapter.legacyUrl('/loras')).toBe('/comfyui/loras?ui=legacy')
-    expect(adapter.legacyUrl('/checkpoints')).toBe('/comfyui/checkpoints')
+    expect(adapter.legacyUrl('/checkpoints')).toBe('/comfyui/checkpoints?ui=legacy')
+    expect(adapter.legacyUrl('/embeddings')).toBe('/comfyui/embeddings?ui=legacy')
     expect(adapter.routerBase()).toBe('/comfyui')
   })
 

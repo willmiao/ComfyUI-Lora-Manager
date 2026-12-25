@@ -20,6 +20,7 @@ export interface AgentRunDeps {
   tasks: TaskStore
   toasts: ToastStore
   queryClient: QueryClient
+  apiPrefix?: string
 }
 
 const SKILL_NAME = 'enrich_hf_metadata'
@@ -199,7 +200,7 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
       if (failCount > 0) deps.toasts.warning(msgText)
       else deps.toasts.success(msgText)
     }
-    void deps.queryClient.invalidateQueries({ queryKey: ['loras'] })
+    void deps.queryClient.invalidateQueries({ queryKey: [deps.apiPrefix || 'loras'] })
     return true
   }
 

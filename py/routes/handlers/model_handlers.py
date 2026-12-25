@@ -1965,6 +1965,28 @@ class ModelQueryHandler:
             )
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
+    async def get_model_details(self, request: web.Request) -> web.Response:
+        """Local cached details for deep links and the detail focus sheet."""
+        from .model_query_support import build_model_details_response
+
+        return await build_model_details_response(
+            self._service,
+            request,
+            logger=self._logger,
+            settings_manager_factory=get_settings_manager,
+        )
+
+    async def get_folder_index(self, request: web.Request) -> web.Response:
+        """Complete library-relative folder tree with subtree counts from cache."""
+        from .model_query_support import build_folder_index_response
+
+        return await build_folder_index_response(
+            self._service,
+            request,
+            cache_owner=self,
+            logger=self._logger,
+        )
+
     async def get_model_description(self, request: web.Request) -> web.Response:
         try:
             file_path = request.query.get("file_path")
@@ -4330,6 +4352,8 @@ class ModelHandlerSet:
             "get_model_preview_url": self.query.get_model_preview_url,
             "get_model_civitai_url": self.query.get_model_civitai_url,
             "get_model_metadata": self.query.get_model_metadata,
+            "get_model_details": self.query.get_model_details,
+            "get_folder_index": self.query.get_folder_index,
             "get_model_description": self.query.get_model_description,
             "get_relative_paths": self.query.get_relative_paths,
             "update_active_filters": self.query.update_active_filters,

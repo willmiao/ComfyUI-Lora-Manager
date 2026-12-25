@@ -1,0 +1,146 @@
+import type { SortValue } from '@/api/types'
+
+/**
+ * Describes how one model library page differs from the shared Studio Console
+ * library frame. Components stay shared; behavior is driven by this profile.
+ *
+ * The registry is keyed by API prefix (`/api/lm/<apiPrefix>/...`) and falls back
+ * to a generic multi-subtype model profile so future pages (e.g. `other`) can
+ * opt in by registering only their overrides.
+ */
+export type SubtypeBadgeMode = 'non-dominant' | 'all' | 'none'
+export type CardSendKind = 'lora' | 'model-widget' | 'prompt-append'
+
+export interface ModelLibraryProfile {
+  /** URL route path, e.g. `/loras` or `/checkpoints`. */
+  routePath: string
+  /** API prefix under `/api/lm/<apiPrefix>`. */
+  apiPrefix: string
+  /** Legacy pageType prefix used for localStorage keys (`<pageType>_sort`, ...). */
+  pageType: string
+  /** Top-bar navigation key (`header.navigation.<navKey>`). */
+  navKey: string
+  /** Singular model type for priority tags / example sync jobs (`lora` | `checkpoint` | `embedding`). */
+  modelType: string
+  /** Backend `model_types` array for example-image sync. */
+  exampleModelTypes: string[]
+  subtypeBadgeMode: SubtypeBadgeMode
+  sendKind: CardSendKind
+  supportsUsageTips: boolean
+  supportsTriggerWords: boolean
+  supportsSamplingPresets: boolean
+  /** Checkpoint-style switch between `checkpoint` and `diffusion_model` roots in Move. */
+  supportsMoveOtherSubtype: boolean
+  /** Sub-types offered for the `move-other` root switch when supported. */
+  subTypePair?: readonly [string, string]
+  defaultSort: SortValue
+  /** i18n label for the singular/plural noun in confirms and toasts. */
+  nounKey: string
+  nounFallback: string
+  pluralNounKey: string
+  pluralNounFallback: string
+}
+
+const REGISTRY: Record<string, ModelLibraryProfile> = {
+  loras: {
+    routePath: '/loras',
+    apiPrefix: 'loras',
+    pageType: 'loras',
+    navKey: 'loras',
+    modelType: 'lora',
+    exampleModelTypes: ['lora'],
+    subtypeBadgeMode: 'non-dominant',
+    sendKind: 'lora',
+    supportsUsageTips: true,
+    supportsTriggerWords: true,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'name:asc',
+    nounKey: 'modelType.lora',
+    nounFallback: 'LoRA',
+    pluralNounKey: 'header.navigation.loras',
+    pluralNounFallback: 'LoRAs',
+  },
+  checkpoints: {
+    routePath: '/checkpoints',
+    apiPrefix: 'checkpoints',
+    pageType: 'checkpoints',
+    navKey: 'checkpoints',
+    modelType: 'checkpoint',
+    exampleModelTypes: ['checkpoint'],
+    subtypeBadgeMode: 'all',
+    sendKind: 'model-widget',
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: true,
+    supportsMoveOtherSubtype: true,
+    subTypePair: ['checkpoint', 'diffusion_model'],
+    defaultSort: 'name:asc',
+    nounKey: 'checkpoints.modelTypes.checkpoint',
+    nounFallback: 'Checkpoint',
+    pluralNounKey: 'header.navigation.checkpoints',
+    pluralNounFallback: 'Checkpoints',
+  },
+  embeddings: {
+    routePath: '/embeddings',
+    apiPrefix: 'embeddings',
+    pageType: 'embeddings',
+    navKey: 'embeddings',
+    modelType: 'embedding',
+    exampleModelTypes: ['embedding'],
+    subtypeBadgeMode: 'none',
+    sendKind: 'prompt-append',
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'name:asc',
+    nounKey: 'modelType.embedding',
+    nounFallback: 'Embedding',
+    pluralNounKey: 'header.navigation.embeddings',
+    pluralNounFallback: 'Embeddings',
+  },
+}
+
+export function getModelLibraryProfile(apiPrefix: string | null | undefined): ModelLibraryProfile {
+  const key = (apiPrefix || 'loras').trim()
+  const known = REGISTRY[key]
+  if (known) return known
+  const singular = key.endsWith('s') ? key.slice(0, -1) : key
+  return {
+    routePath: `/${key}`,
+    apiPrefix: key,
+    pageType: key,
+    navKey: key,
+    modelType: singular,
+    exampleModelTypes: [singular],
+    subtypeBadgeMode: 'all',
+    sendKind: 'model-widget',
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'name:asc',
+    nounKey: '',
+    nounFallback: singular.charAt(0).toUpperCase() + singular.slice(1),
+    pluralNounKey: '',
+    pluralNounFallback: key.charAt(0).toUpperCase() + key.slice(1),
+  }
+}
+
+export function profileForRoutePath(path: string): ModelLibraryProfile | null {
+  const clean = path.replace(/\/+$/, '') || '/'
+  for (const profile of Object.values(REGISTRY)) {
+    if (profile.routePath === clean) return profile
+  }
+  return null
+}
+
+/** Map backend WS `model_type` values back to their library API prefix. */
+export function apiPrefixForModelType(modelType: unknown): string {
+  const value = String(modelType || '').trim().toLowerCase()
+  if (value === 'lora' || value === 'loras') return 'loras'
+  if (value === 'checkpoint' || value === 'checkpoints' || value === 'diffusion_model') return 'checkpoints'
+  if (value === 'embedding' || value === 'embeddings') return 'embeddings'
+  return ''
+}

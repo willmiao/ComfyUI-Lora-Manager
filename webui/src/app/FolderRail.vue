@@ -30,24 +30,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import {
-  buildFolderTree,
-  cancelCurrentLoraTask,
-  createModelFolder,
-  fetchFolderIndex,
-  fetchLoraRoots,
-  fetchUnifiedFolderNodes,
-  findFolder,
-  folderAncestors,
-  moveModelToFolder,
-  moveModelsToFolderBulk,
-  refreshLoraUpdates,
-  renameModelFolder,
-  resolveFolderOnDisk,
-  scanLoras,
-  type ResolveFolderCandidate,
-} from '@/api/lora'
-import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
+import { buildFolderTree, findFolder, folderAncestors, type ResolveFolderCandidate } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
+import { modelFolderTreeKey } from '@/api/queryKeys'
+import { pageStorageKeys } from '@/lib/storageKeys'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import DeleteFolderDialog from '@/features/library/components/DeleteFolderDialog.vue'
 import {
@@ -95,7 +81,17 @@ const emit = defineEmits<{
 
 const route = useRoute()
 const router = useRouter()
-const { filters, update, setFolder, setRecursive } = useLibraryRouteState()
+const props = withDefaults(
+  defineProps<{
+    apiPrefix?: string
+  }>(),
+  { apiPrefix: 'loras' },
+)
+const apiPrefix = props.apiPrefix || 'loras'
+const modelApi = createModelApi(apiPrefix)
+const storageKeys = pageStorageKeys(apiPrefix)
+const folderTreeKey = modelFolderTreeKey(apiPrefix)
+const { filters, update, setFolder, setRecursive } = useLibraryRouteState(apiPrefix)
 const toast = useToastStore()
 const ui = useUiStore()
 const sidebar = useSidebarStore()
@@ -106,24 +102,24 @@ const queryClient = useQueryClient()
 // parity): facet changes never collapse the tree to a skeleton or mark folders
 // whose models fall outside the filter as count-0 "empty".
 const folderQuery = useQuery({
-  queryKey: [...FOLDER_TREE_QUERY_KEY, 'index'],
-  queryFn: () => fetchFolderIndex(),
+  queryKey: [...folderTreeKey, 'index'],
+  queryFn: () => modelApi.folderIndex(),
   staleTime: 60_000,
   placeholderData: keepPreviousData,
 })
 
 const sessionValidFolders = new Set<string>()
 const localExtraFolders = ref<string[]>([])
-const EXPANDED_STORAGE_KEY = 'loras_expandedNodes'
-const SHOW_EMPTY_STORAGE_KEY = 'loras_showEmptyFolders'
+const EXPANDED_STORAGE_KEY = storageKeys.expandedNodes
+const SHOW_EMPTY_STORAGE_KEY = storageKeys.showEmptyFolders
 const storedShowEmpty = readStorage(SHOW_EMPTY_STORAGE_KEY)
 const showEmptyFolders = ref(
   storedShowEmpty === null || storedShowEmpty === '' ? true : storedShowEmpty === 'true' || storedShowEmpty === '1',
 )
 
 const unifiedTreeQuery = useQuery({
-  queryKey: [...FOLDER_TREE_QUERY_KEY, 'unified'],
-  queryFn: () => fetchUnifiedFolderNodes(),
+  queryKey: [...folderTreeKey, 'unified'],
+  queryFn: () => modelApi.unifiedTree(),
   // Always loaded so Show empty folders is an instant client-side filter.
   enabled: true,
   staleTime: 60_000,
@@ -446,7 +442,7 @@ async function loadCreateContext(parentRel: string): Promise<void> {
   const seq = ++inlineCandidatesSeq
   folderInline.loadingCandidates = true
   try {
-    const parentRes = parentRel ? await resolveFolderOnDisk(parentRel).catch(() => null) : null
+    const parentRes = parentRel ? await modelApi.resolveFolder(parentRel).catch(() => null) : null
     if (seq !== inlineCandidatesSeq || !folderInline.open || folderInline.mode !== 'new-sub' || folderInline.parentRel !== parentRel) return
     folderInline.candidates = Array.isArray(parentRes?.candidates)
       ? parentRes.candidates.filter((c) => Boolean(c?.folder_path))
@@ -473,7 +469,7 @@ async function loadRenameCandidates(oldRel: string): Promise<void> {
   const seq = ++inlineCandidatesSeq
   folderInline.loadingCandidates = true
   try {
-    const res = await resolveFolderOnDisk(oldRel)
+    const res = await modelApi.resolveFolder(oldRel)
     if (seq !== inlineCandidatesSeq || !folderInline.open || folderInline.mode !== 'rename' || folderInline.oldRel !== oldRel) return
     const cands = (Array.isArray(res?.candidates) ? res.candidates : []).filter((c) => Boolean(c?.folder_path))
     if (!cands.length) {
@@ -546,14 +542,14 @@ function isAbsoluteFsPath(p: string): boolean {
 async function resolveAbsFolderPath(rel: string): Promise<string> {
   if (!rel || isAbsoluteFsPath(rel)) return rel
   try {
-    const resolved = await resolveFolderOnDisk(rel)
+    const resolved = await modelApi.resolveFolder(rel)
     const cand = preferredCandidate(Array.isArray(resolved?.candidates) ? resolved.candidates : [])
     if (cand?.folder_path) return cand.folder_path
   } catch {
     // Fall back to configured model roots below.
   }
   try {
-    const rootsRes = await fetchLoraRoots()
+    const rootsRes = await modelApi.roots()
     const root = (rootsRes.roots || [])[0] || String(ui.settings.default_lora_root || '')
     const cleanRoot = root.replace(/[\\/]+$/, '')
     if (cleanRoot) return `${cleanRoot}/${rel}`
@@ -585,7 +581,7 @@ async function resolveAbsFolderPaths(rel: string): Promise<string[]> {
   const paths = new Set<string>()
   let candidates: ResolveFolderCandidate[] = []
   try {
-    const resolved = await resolveFolderOnDisk(rel)
+    const resolved = await modelApi.resolveFolder(rel)
     candidates = Array.isArray(resolved?.candidates) ? resolved.candidates : []
     for (const c of candidates) {
       if (c?.folder_path && !c.is_symlink) paths.add(c.folder_path)
@@ -649,7 +645,7 @@ async function submitFolderInline(): Promise<void> {
       if (parentRel) {
         let candidates = folderInline.candidates
         if (!candidates.length) {
-          const res = await resolveFolderOnDisk(parentRel).catch(() => null)
+          const res = await modelApi.resolveFolder(parentRel).catch(() => null)
           candidates = Array.isArray(res?.candidates) ? res.candidates.filter((c) => Boolean(c?.folder_path)) : []
         }
         const prefParent = preferredCandidate(candidates)
@@ -661,13 +657,13 @@ async function submitFolderInline(): Promise<void> {
         }
       }
       if (!absParent) {
-        const rootsRes = await fetchLoraRoots().catch(() => ({ roots: [] as string[] }))
+        const rootsRes = await modelApi.roots().catch(() => ({ roots: [] as string[] }))
         const root = resolveDefaultRootFromRoots(Array.isArray(rootsRes?.roots) ? rootsRes.roots : [])
         if (!root) throw new Error(t('sidebar.createFolderResult.noRoot', {}, 'No model root is configured'))
         absParent = parentRel ? combineRootAndRelativePath(root, parentRel) : root
       }
       const absTarget = combineRootAndRelativePath(absParent, leaf)
-      const created = await createModelFolder(absTarget)
+      const created = await modelApi.createFolder(absTarget)
       if (created && created.created === false) {
         folderInline.error = t('settings.directoryPicker.alreadyExists', {}, 'A folder with this name already exists here')
         return
@@ -678,7 +674,7 @@ async function submitFolderInline(): Promise<void> {
       showEmptyFolders.value = true
       writeStorage(SHOW_EMPTY_STORAGE_KEY, 'true')
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: folderTreeKey }),
       ])
       expandAncestors(newRel)
       closeFolderInline(false)
@@ -691,12 +687,12 @@ async function submitFolderInline(): Promise<void> {
       )
       let absOld = chosen?.folder_path || ''
       if (!absOld) {
-        const resolved = await resolveFolderOnDisk(oldRel).catch(() => null)
+        const resolved = await modelApi.resolveFolder(oldRel).catch(() => null)
         const cand = preferredCandidate(resolved?.candidates || [])
         if (!cand?.folder_path) throw new Error(t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.'))
         absOld = cand.folder_path
       }
-      const res = await renameModelFolder(absOld, leaf)
+      const res = await modelApi.renameFolder(absOld, leaf)
       if (!res.success) {
         throw Object.assign(new Error(res.error || 'Could not rename folder'), { code: res.code || '' })
       }
@@ -708,13 +704,13 @@ async function submitFolderInline(): Promise<void> {
       // Refresh folder tree BEFORE updating the route so FolderRail's existence
       // validation sees the new path and never resets it to root.
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: ['loras'] }),
+        queryClient.invalidateQueries({ queryKey: folderTreeKey }),
+        queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
         queryClient.invalidateQueries({ queryKey: ['stats'] }),
       ])
       const nextExpanded = new Set(rekeyExpandedFolders(expanded.value, oldRel, newRel))
       expanded.value = nextExpanded
-      writeStorage('loras_expandedNodes', JSON.stringify([...nextExpanded]))
+      writeStorage(EXPANDED_STORAGE_KEY, JSON.stringify([...nextExpanded]))
       expandAncestors(newRel)
       if (nextFolder !== (filters.value.folder || '')) {
         update({ folder: nextFolder }, { push: true })
@@ -748,7 +744,7 @@ async function runFolderScan(rel: string): Promise<void> {
   if (folderActionBusyKey.value) return
   if (rel) {
     try {
-      const resolved = await resolveFolderOnDisk(rel)
+      const resolved = await modelApi.resolveFolder(rel)
       const cands = Array.isArray(resolved?.candidates) ? resolved.candidates.filter((c) => c?.folder_path) : []
       if (!resolved.success || cands.length === 0) {
         toast.warning(t('sidebar.scanFolderResult.missing', {}, 'This folder no longer exists on disk. Refresh the sidebar and try again.'))
@@ -772,15 +768,15 @@ async function runFolderScan(rel: string): Promise<void> {
     createdAt: Date.now(),
   })
   tasks.registerCancelHandler('ws-scan', async () => {
-    await cancelCurrentLoraTask()
+    await modelApi.cancelTask()
     tasks.patch('ws-scan', { canCancel: false })
   })
   try {
-    await scanLoras({ fullRebuild: false, folder: rel || null })
+    await modelApi.scan({ fullRebuild: false, folder: rel || null })
     tasks.patch('ws-scan', { status: 'completed', progress: 100, canCancel: false })
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['loras'] }),
-      queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
+      queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
     toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
   } catch (error) {
@@ -812,15 +808,15 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
     cancelled = true
     tasks.patch(taskId, { canCancel: false })
     try {
-      await cancelCurrentLoraTask()
+      await modelApi.cancelTask()
     } catch {
       // Transport error cancelling; running request settles on its own.
     }
   })
   try {
-    const res = await refreshLoraUpdates({ folder_path: rel, force: false })
+    const res = await modelApi.refreshUpdates({ folder_path: rel, force: false })
     tasks.patch(taskId, { status: cancelled ? 'cancelled' : 'completed', canCancel: false })
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
     if (cancelled) return
     const gateText = formatGateEventsText(res.events)
     const gateSummary = summarizeGateEvents(res.events)
@@ -1074,7 +1070,7 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
   try {
     let roots: string[] = []
     try {
-      const rootsRes = await fetchLoraRoots()
+      const rootsRes = await modelApi.roots()
       roots = Array.isArray(rootsRes.roots) ? rootsRes.roots : []
     } catch {
       roots = []
@@ -1086,7 +1082,7 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
     let candidates: Array<{ folder_path?: string; root?: string }> | undefined
     if (targetRel) {
       try {
-        const resolved = await resolveFolderOnDisk(targetRel)
+        const resolved = await modelApi.resolveFolder(targetRel)
         if (resolved?.success !== false && Array.isArray(resolved?.candidates)) {
           candidates = resolved.candidates
         }
@@ -1104,7 +1100,7 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
     const { toMove } = partitionPathsForTargetDir(paths, destination)
     if (!toMove.length) {
       toast.info(
-        t('toast.api.allAlreadyInFolder', { type: 'LoRA' }, 'All selected models are already in the target folder'),
+        t('toast.api.allAlreadyInFolder', { type: apiPrefix === 'loras' ? 'LoRA' : 'Model' }, 'All selected models are already in the target folder'),
       )
       return
     }
@@ -1113,10 +1109,10 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
     const failedItems: Array<{ path: string; message: string }> = []
 
     if (toMove.length === 1) {
-      const res = await moveModelToFolder(toMove[0]!, destination, false)
+      const res = await modelApi.moveModel(toMove[0]!, destination, false)
       movedPairs.push({ oldPath: toMove[0]!, newPath: res.new_file_path || toMove[0]! })
     } else {
-      const summary = await moveModelsToFolderBulk(toMove, destination, false)
+      const summary = await modelApi.moveModelsBulk(toMove, destination, false)
       for (const item of summary.results) {
         const original = item.original_file_path || ''
         if (item.success && original) movedPairs.push({ oldPath: original, newPath: item.new_file_path || original })
@@ -1138,9 +1134,9 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
       }
 
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['loras'] }),
+        queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
         queryClient.invalidateQueries({ queryKey: ['stats'] }),
-        queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: folderTreeKey }),
       ])
     }
 
@@ -1320,7 +1316,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       @click="selectFolder('')"
     >
       <House :size="15" :stroke-width="1.7" :class="filters.folder === '' ? 'text-accent' : 'text-subtle'" aria-hidden="true" />
-      <span class="min-w-0 flex-1 truncate">{{ t('sidebar.loraRoot', {}, 'LoRA root') }}</span>
+      <span class="min-w-0 flex-1 truncate">{{ apiPrefix === 'loras' ? t('sidebar.loraRoot', {}, 'LoRA root') : t('sidebar.modelRoot', {}, 'Root') }}</span>
       <span
         v-if="!folderQuery.isPending.value"
         class="flex-none font-mono lm-t-micro tabular-nums"
@@ -1541,6 +1537,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       :open="deleteFolderOpen"
       :folder-rel="deleteFolderRel"
       @close="deleteFolderOpen = false"
+      :api-prefix="apiPrefix"
       @deleted="onFolderDeleted"
     />
   </aside>

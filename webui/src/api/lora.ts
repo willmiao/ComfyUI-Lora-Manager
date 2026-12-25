@@ -27,6 +27,12 @@ import { http as defaultHttp } from './http'
 import { runtime } from '../runtime/adapter'
 import { buildMetadataFailureCsvText, normalizeFetchSummary } from '../features/library/metadataFetchReport'
 
+/** Build a model-scoped API URL for any resource prefix (loras, checkpoints, other, ...). */
+export function modelApiUrl(prefix: string, suffix: string): string {
+  const cleanPrefix = encodeURIComponent((prefix || 'loras').trim().replace(/^\/+|\/+$/g, ''))
+  return `/api/lm/${cleanPrefix}/${suffix.replace(/^\/+/, '')}`
+}
+
 export const LORA_ENDPOINTS = {
   list: '/api/lm/loras/list',
   excluded: '/api/lm/loras/excluded',
@@ -117,30 +123,33 @@ export async function fetchLoras(
   params: LoraListParams,
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<ModelListResponse> {
   const query = buildLoraListQuery(params)
-  return client.get<ModelListResponse>(LORA_ENDPOINTS.list, { query, signal })
+  return client.get<ModelListResponse>(modelApiUrl(prefix, 'list'), { query, signal })
 }
 
 export async function fetchFolderIndex(
   client: HttpClient = defaultHttp,
   options?: { useActiveFilters?: boolean; includeItems?: boolean },
+  prefix: string = 'loras',
 ): Promise<FolderIndexResponse> {
   const query = new URLSearchParams()
   if (options?.useActiveFilters) query.set('use_active_filters', 'true')
   // Sidebar/breadcrumb only consume folder counts and names; skip heavy per-model items.
   if (!options?.includeItems) query.set('include_items', 'false')
-  if (query.size === 0) return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex)
-  return client.get<FolderIndexResponse>(LORA_ENDPOINTS.folderIndex, { query })
+  if (query.size === 0) return client.get<FolderIndexResponse>(modelApiUrl(prefix, 'folder-index'))
+  return client.get<FolderIndexResponse>(modelApiUrl(prefix, 'folder-index'), { query })
 }
 
 export async function fetchLoraDetails(
   nameOrPath: string,
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<LoraDetailsResponse> {
   const query = new URLSearchParams({ name: nameOrPath })
-  return client.get<LoraDetailsResponse>(LORA_ENDPOINTS.details, { query, signal })
+  return client.get<LoraDetailsResponse>(modelApiUrl(prefix, 'details'), { query, signal })
 }
 
 /** Full CivitAI metadata for one file; used when the cache entry needs a refresh. */
@@ -148,9 +157,10 @@ export async function fetchLoraMetadata(
   filePath: string,
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<LoraMetadataResponse> {
   const query = new URLSearchParams({ file_path: filePath })
-  return client.get<LoraMetadataResponse>(LORA_ENDPOINTS.metadata, { query, signal })
+  return client.get<LoraMetadataResponse>(modelApiUrl(prefix, 'metadata'), { query, signal })
 }
 
 /** CivitAI versions for a model. The legacy endpoint returns a bare array. */
@@ -158,9 +168,10 @@ export async function fetchCivitaiVersions(
   modelId: number | string,
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<CivitaiVersion[]> {
   const data = await client.get<CivitaiVersion[] | { success?: boolean; error?: string }>(
-    `${LORA_ENDPOINTS.civitaiVersions}/${encodeURIComponent(String(modelId))}`,
+    `${modelApiUrl(prefix, 'civitai/versions')}/${encodeURIComponent(String(modelId))}`,
     { signal },
   )
   if (!Array.isArray(data)) {
@@ -212,10 +223,11 @@ export async function setPreviewFromUrl(
   nsfwLevel: number,
   client: HttpClient = defaultHttp,
   previewSource?: PreviewSource,
+  prefix: string = 'loras',
 ): Promise<ExamplePreviewUpdateResponse> {
   const body: Record<string, unknown> = { model_path: modelPath, image_url: imageUrl, nsfw_level: nsfwLevel }
   if (previewSource) body.preview_source = previewSource
-  const data = await client.post<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.setPreviewFromUrl, { body })
+  const data = await client.post<ExamplePreviewUpdateResponse>(modelApiUrl(prefix, 'set-preview-from-url'), { body })
   return assertSuccess(data, 'Could not set the preview image')
 }
 
@@ -227,13 +239,14 @@ export async function replacePreview(
   filename = 'preview.jpg',
   client: HttpClient = defaultHttp,
   previewSource?: PreviewSource,
+  prefix: string = 'loras',
 ): Promise<ExamplePreviewUpdateResponse> {
   const form = new FormData()
   form.append('preview_file', file, filename)
   form.append('model_path', modelPath)
   form.append('nsfw_level', String(nsfwLevel))
   if (previewSource) form.append('preview_source', JSON.stringify(previewSource))
-  const data = await client.postForm<ExamplePreviewUpdateResponse>(LORA_ENDPOINTS.replacePreview, form)
+  const data = await client.postForm<ExamplePreviewUpdateResponse>(modelApiUrl(prefix, 'replace-preview'), form)
   return assertSuccess(data, 'Could not upload the preview image')
 }
 
@@ -329,20 +342,22 @@ export async function scanLoras(
   options: { fullRebuild?: boolean; roots?: string[]; folder?: string | null } = {},
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<ScanResponse> {
   const query = new URLSearchParams()
   query.set('full_rebuild', options.fullRebuild ? 'true' : 'false')
   for (const root of options.roots || []) query.append('roots', root)
   if (options.folder) query.set('folder', options.folder)
-  return client.get<ScanResponse>(LORA_ENDPOINTS.scan, { query, signal })
+  return client.get<ScanResponse>(modelApiUrl(prefix, 'scan'), { query, signal })
 }
 
 /** Refresh license metadata for models missing license info (legacy global context action). */
 export async function fetchMissingLoraLicenses(
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ success?: boolean; updated?: unknown[]; error?: string }> {
   const data = await client.post<{ success?: boolean; updated?: unknown[]; error?: string }>(
-    '/api/lm/loras/updates/fetch-missing-license',
+    modelApiUrl(prefix, 'updates/fetch-missing-license'),
     { body: {} },
   )
   if (!data || data.success === false) {
@@ -371,7 +386,7 @@ export async function saveModelMetadata(
   prefix = 'loras',
   client: HttpClient = defaultHttp,
 ): Promise<SaveMetadataResponse> {
-  return client.post<SaveMetadataResponse>(`/api/lm/${encodeURIComponent(prefix)}/save-metadata`, {
+  return client.post<SaveMetadataResponse>(modelApiUrl(prefix, 'save-metadata'), {
     body: { file_path: filePath, ...patch },
   })
 }
@@ -380,8 +395,9 @@ export async function saveModelMetadata(
 export async function fetchModelMetadataRefresh(
   filePath: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ success?: boolean; error?: string; [key: string]: unknown }> {
-  const data = await client.post<{ success?: boolean; error?: string }>(LORA_ENDPOINTS.fetchCivitai, {
+  const data = await client.post<{ success?: boolean; error?: string }>(modelApiUrl(prefix, 'fetch-civitai'), {
     body: { file_path: filePath },
   })
   if (!data || data.success === false) throw new Error(data?.error || 'Could not refresh model metadata')
@@ -458,7 +474,7 @@ export async function calculateModelHash(
   client: HttpClient = defaultHttp,
 ): Promise<CalculateModelHashResponse> {
   const data = await client.post<CalculateModelHashResponse>(
-    `/api/lm/${encodeURIComponent(prefix)}/calculate-hash`,
+    modelApiUrl(prefix, 'calculate-hash'),
     { body: { file_path: filePath } },
   )
   if (!data || data.success === false || !data.sha256) {
@@ -477,8 +493,9 @@ export interface ActiveFiltersMirror {
 export async function pushLoraActiveFilters(
   payload: ActiveFiltersMirror,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<void> {
-  await client.put(LORA_ENDPOINTS.activeFilters, { body: payload })
+  await client.put(modelApiUrl(prefix, 'active-filters'), { body: payload })
 }
 
 /** Partial settings update (`POST /api/lm/settings`). */
@@ -611,9 +628,10 @@ export async function addModelTags(
   filePath: string,
   tags: string[],
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<Record<string, unknown>> {
   return assertOk(
-    await client.post<Record<string, unknown>>(LIFECYCLE_ENDPOINTS.addTags, { body: { file_path: filePath, tags } }),
+    await client.post<Record<string, unknown>>(modelApiUrl(prefix, 'add-tags'), { body: { file_path: filePath, tags } }),
     'Could not add tags',
   )
 }
@@ -632,9 +650,9 @@ export interface BaseModelOption {
   count?: number
 }
 
-export async function fetchBaseModels(client: HttpClient = defaultHttp): Promise<BaseModelOption[]> {
+export async function fetchBaseModels(client: HttpClient = defaultHttp, prefix: string = 'loras'): Promise<BaseModelOption[]> {
   const data = await client.get<{ base_models?: Array<{ name?: unknown; count?: unknown }> }>(
-    LIFECYCLE_ENDPOINTS.baseModels,
+    modelApiUrl(prefix, 'base-models'),
     { query: new URLSearchParams({ limit: '0' }) },
   )
   return Array.isArray(data?.base_models)
@@ -649,14 +667,14 @@ export interface LoraRootsResponse {
   root_details?: Array<{ path: string; label?: string; reachable?: boolean; models?: number }>
 }
 
-export async function fetchLoraRoots(client: HttpClient = defaultHttp): Promise<LoraRootsResponse> {
-  const data = await client.get<LoraRootsResponse>(LIFECYCLE_ENDPOINTS.roots)
+export async function fetchLoraRoots(client: HttpClient = defaultHttp, prefix: string = 'loras'): Promise<LoraRootsResponse> {
+  const data = await client.get<LoraRootsResponse>(modelApiUrl(prefix, 'roots'))
   return { roots: Array.isArray(data?.roots) ? data.roots : [], root_details: data?.root_details }
 }
 
 /** Nested dict `tree` from `/unified-folder-tree` converted to FolderNode[] (relative paths). */
-export async function fetchUnifiedFolderNodes(client: HttpClient = defaultHttp): Promise<FolderNode[]> {
-  const data = await client.get<{ tree?: Record<string, unknown> }>(LIFECYCLE_ENDPOINTS.unifiedTree, {
+export async function fetchUnifiedFolderNodes(client: HttpClient = defaultHttp, prefix: string = 'loras'): Promise<FolderNode[]> {
+  const data = await client.get<{ tree?: Record<string, unknown> }>(modelApiUrl(prefix, 'unified-folder-tree'), {
     query: new URLSearchParams({ include_empty: '1' }),
   })
   const convert = (raw: Record<string, unknown>, parent: string): FolderNode[] =>
@@ -671,9 +689,10 @@ export async function fetchUnifiedFolderNodes(client: HttpClient = defaultHttp):
 export async function createModelFolder(
   absFolderPath: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<Record<string, unknown>> {
   return assertOk(
-    await client.post<Record<string, unknown>>(LIFECYCLE_ENDPOINTS.createFolder, {
+    await client.post<Record<string, unknown>>(modelApiUrl(prefix, 'create-folder'), {
       body: { folder_path: absFolderPath },
     }),
     'Could not create folder',
@@ -699,8 +718,9 @@ export async function moveModelToFolder(
   targetPath: string,
   useDefaultPaths = false,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<MoveResult> {
-  const data = await client.post<MoveResult>(LIFECYCLE_ENDPOINTS.moveModel, {
+  const data = await client.post<MoveResult>(modelApiUrl(prefix, 'move_model'), {
     body: { file_path: filePath, target_path: targetPath, use_default_paths: useDefaultPaths },
   })
   if (!data || data.success === false || !data.new_file_path) {
@@ -715,8 +735,9 @@ export async function moveModelsToFolderBulk(
   targetPath: string,
   useDefaultPaths = false,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<BulkMoveSummary> {
-  const data = await client.post<unknown>(LIFECYCLE_ENDPOINTS.moveModelsBulk, {
+  const data = await client.post<unknown>(modelApiUrl(prefix, 'move_models_bulk'), {
     body: { file_paths: filePaths, target_path: targetPath, use_default_paths: useDefaultPaths },
   })
   if (Array.isArray(data)) {
@@ -763,16 +784,18 @@ export function collectBatchIds(data: DeleteResponse | null | undefined): string
 export async function deleteModelByPath(
   filePath: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<DeleteResponse> {
-  const data = await client.post<DeleteResponse>(LIFECYCLE_ENDPOINTS.deleteModel, { body: { file_path: filePath } })
+  const data = await client.post<DeleteResponse>(modelApiUrl(prefix, 'delete'), { body: { file_path: filePath } })
   return assertOk(data, 'Could not delete model')
 }
 
 export async function bulkDeleteModelsByPath(
   filePaths: string[],
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<DeleteResponse> {
-  const data = await client.post<DeleteResponse>(LIFECYCLE_ENDPOINTS.bulkDelete, {
+  const data = await client.post<DeleteResponse>(modelApiUrl(prefix, 'bulk-delete'), {
     body: { file_paths: filePaths },
   })
   return assertOk(data, 'Could not delete selected models')
@@ -792,25 +815,27 @@ export async function setModelExcluded(
   filePath: string,
   excluded: boolean,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<Record<string, unknown>> {
   return assertOk(
     await client.post<Record<string, unknown>>(
-      excluded ? LIFECYCLE_ENDPOINTS.exclude : LIFECYCLE_ENDPOINTS.unexclude,
+      excluded ? modelApiUrl(prefix, 'exclude') : modelApiUrl(prefix, 'unexclude'),
       { body: { file_path: filePath } },
     ),
     excluded ? 'Could not exclude model' : 'Could not restore model',
   )
 }
 
-export async function cancelCurrentLoraTask(client: HttpClient = defaultHttp): Promise<void> {
-  await client.post(LIFECYCLE_ENDPOINTS.cancelTask, { body: {} })
+export async function cancelCurrentLoraTask(client: HttpClient = defaultHttp, prefix: string = 'loras'): Promise<void> {
+  await client.post(modelApiUrl(prefix, 'cancel-task'), { body: {} })
 }
 
 export async function refreshLoraUpdates(
   body: { model_ids?: Array<string | number>; folder_path?: string; force?: boolean } = {},
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ success?: boolean; records?: unknown[]; events?: unknown[]; status?: string; error?: string }> {
-  return client.post(LIFECYCLE_ENDPOINTS.updatesRefresh, { body: { force: false, ...body } })
+  return client.post(modelApiUrl(prefix, 'updates/refresh'), { body: { force: false, ...body } })
 }
 
 /** Stop active global example-images download/sync (`stop-example-images`). */
@@ -823,10 +848,11 @@ export async function startExampleImagesDownload(
   modelHashes: string[],
   force = false,
   client: HttpClient = defaultHttp,
+  modelType: string | string[] = 'lora',
 ): Promise<Record<string, unknown>> {
   const body: Record<string, unknown> = {
     force,
-    model_types: ['lora'],
+    model_types: Array.isArray(modelType) ? modelType : [modelType],
   }
   if (modelHashes.length) body.model_hashes = modelHashes
   return assertOk(
@@ -844,8 +870,9 @@ export async function fetchLoraTopTags(
   limit = 20,
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<TagFacetOption[]> {
-  const data = await client.get<{ tags?: TagFacetOption[] }>(`${LIFECYCLE_ENDPOINTS.roots.replace('/roots', '/top-tags')}`, {
+  const data = await client.get<{ tags?: TagFacetOption[] }>(modelApiUrl(prefix, 'top-tags'), {
     query: new URLSearchParams({ limit: String(limit) }),
     signal,
   })
@@ -857,8 +884,9 @@ export async function searchLoraTags(
   limit = 20,
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<TagFacetOption[]> {
-  const data = await client.get<{ tags?: TagFacetOption[] }>('/api/lm/loras/search-tags', {
+  const data = await client.get<{ tags?: TagFacetOption[] }>(modelApiUrl(prefix, 'search-tags'), {
     query: new URLSearchParams({ q: queryText, limit: String(limit) }),
     signal,
   })
@@ -873,8 +901,9 @@ export interface ModelTypeFacetOption {
 export async function fetchLoraModelTypes(
   limit = 20,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<ModelTypeFacetOption[]> {
-  const data = await client.get<{ model_types?: ModelTypeFacetOption[] }>('/api/lm/loras/model-types', {
+  const data = await client.get<{ model_types?: ModelTypeFacetOption[] }>(modelApiUrl(prefix, 'model-types'), {
     query: new URLSearchParams({ limit: String(limit) }),
   })
   return Array.isArray(data?.model_types) ? data.model_types.filter((t) => t && typeof t.type === 'string') : []
@@ -884,9 +913,10 @@ export async function renameModelFile(
   filePath: string,
   newFileNameStem: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ success?: boolean; new_file_path?: string; new_preview_path?: string; error?: string }> {
   const data = await client.post<{ success?: boolean; new_file_path?: string; new_preview_path?: string; error?: string }>(
-    '/api/lm/loras/rename',
+    modelApiUrl(prefix, 'rename'),
     { body: { file_path: filePath, new_file_name: newFileNameStem } },
   )
   assertOk(data, 'Could not rename model file')
@@ -898,6 +928,7 @@ export async function relinkModelCivitai(
   filePath: string,
   input: { modelId: number; modelVersionId?: number | null; source?: 'civarchive' },
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<Record<string, unknown>> {
   const body: Record<string, unknown> = {
     file_path: filePath,
@@ -906,7 +937,7 @@ export async function relinkModelCivitai(
   }
   if (input.source === 'civarchive') body.source = 'civarchive'
   return assertOk(
-    await client.post<Record<string, unknown>>('/api/lm/loras/relink-civitai', { body }),
+    await client.post<Record<string, unknown>>(modelApiUrl(prefix, 'relink-civitai'), { body }),
     'Could not relink model to CivitAI',
   )
 }
@@ -929,10 +960,11 @@ export async function fetchCivitaiVersionsWithSource(
   modelId: number | string,
   source?: 'civarchive',
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<CivitaiVersion[]> {
   const query = source ? new URLSearchParams({ source }) : undefined
   const data = await client.get<CivitaiVersion[] | { error?: string }>(
-    `${LORA_ENDPOINTS.civitaiVersions}/${encodeURIComponent(String(modelId))}`,
+    `${modelApiUrl(prefix, 'civitai/versions')}/${encodeURIComponent(String(modelId))}`,
     { query },
   )
   if (!Array.isArray(data)) throw new Error((data && data.error) || 'Could not load model versions')
@@ -942,9 +974,10 @@ export async function fetchCivitaiVersionsWithSource(
 export async function fetchCivitaiVersionById(
   versionId: number | string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<Record<string, unknown>> {
   return client.get<Record<string, unknown>>(
-    `${LORA_ENDPOINTS.civitaiVersions.replace('/civitai/versions', '/civitai/model/version')}/${encodeURIComponent(String(versionId))}`,
+    `${modelApiUrl(prefix, 'civitai/model/version')}/${encodeURIComponent(String(versionId))}`,
   )
 }
 
@@ -1053,8 +1086,9 @@ export interface FetchAllMetadataResult {
 
 export async function fetchAllCivitaiMetadata(
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<FetchAllMetadataResult> {
-  return client.post<FetchAllMetadataResult>('/api/lm/loras/fetch-all-civitai', { body: {} })
+  return client.post<FetchAllMetadataResult>(modelApiUrl(prefix, 'fetch-all-civitai'), { body: {} })
 }
 
 export function buildMetadataFailureCsv(failures: Array<{ name?: string; error?: string }>): string {
@@ -1105,12 +1139,13 @@ export async function fetchLoraUpdateVersionsRecord(
   modelId: number,
   refresh = false,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<UpdateVersionRecord> {
   const data = await client.get<{
     success?: boolean
     record?: UpdateVersionRecord
     error?: string
-  }>(`/api/lm/loras/updates/versions/${encodeURIComponent(String(modelId))}`, {
+  }>(`${modelApiUrl(prefix, 'updates/versions')}/${encodeURIComponent(String(modelId))}`, {
     query: new URLSearchParams({ refresh: refresh ? 'true' : 'false' }),
   })
   if (!data || data.success === false || !data.record) {
@@ -1123,10 +1158,11 @@ export async function setModelUpdateIgnored(
   modelId: number,
   shouldIgnore: boolean,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<UpdateVersionRecord | null> {
   const res = await assertOk(
     await client.post<{ success?: boolean; record?: UpdateVersionRecord; error?: string }>(
-      '/api/lm/loras/updates/ignore',
+      modelApiUrl(prefix, 'updates/ignore'),
       { body: { modelId, shouldIgnore } },
     ),
     'Could not update model ignore setting',
@@ -1139,10 +1175,11 @@ export async function setVersionUpdateIgnored(
   versionId: number,
   shouldIgnore: boolean,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<UpdateVersionRecord | null> {
   const res = await assertOk(
     await client.post<{ success?: boolean; record?: UpdateVersionRecord; error?: string }>(
-      '/api/lm/loras/updates/ignore-version',
+      modelApiUrl(prefix, 'updates/ignore-version'),
       { body: { modelId, versionId, shouldIgnore } },
     ),
     'Could not update version ignore setting',
@@ -1156,6 +1193,7 @@ export async function fetchExcludedLoras(
   search = '',
   sortBy: SortValue = 'name:asc',
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ items: LoraModel[]; total: number; total_pages: number; page: number }> {
   const query = new URLSearchParams({
     page: String(Math.max(1, page)),
@@ -1164,7 +1202,7 @@ export async function fetchExcludedLoras(
   })
   if (search.trim()) query.set('search', search.trim())
   const data = await client.get<{ items?: LoraModel[]; models?: LoraModel[]; total?: number; total_pages?: number; page?: number } | LoraModel[]>(
-    '/api/lm/loras/excluded',
+    modelApiUrl(prefix, 'excluded'),
     { query },
   )
   if (Array.isArray(data)) return { items: data, total: data.length, total_pages: 1, page: 1 }
@@ -1186,8 +1224,9 @@ export interface ResolveFolderCandidate {
 export async function resolveFolderOnDisk(
   relFolder: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ success?: boolean; candidates?: ResolveFolderCandidate[]; folder?: string; error?: string }> {
-  return client.get('/api/lm/loras/resolve-folder', {
+  return client.get(modelApiUrl(prefix, 'resolve-folder'), {
     query: new URLSearchParams({ folder: relFolder }),
   })
 }
@@ -1206,8 +1245,9 @@ export async function renameModelFolder(
   absFolderPath: string,
   newName: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<RenameFolderResponse> {
-  return client.post<RenameFolderResponse>('/api/lm/loras/rename-folder', {
+  return client.post<RenameFolderResponse>(modelApiUrl(prefix, 'rename-folder'), {
     body: { folder_path: absFolderPath, new_name: newName },
   })
 }
@@ -1246,18 +1286,19 @@ export interface AutoOrganizeResultDto {
 export async function autoOrganizeLoras(
   opts: { dryRun: boolean; filePaths?: string[]; exclusionPatterns?: string[] },
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<AutoOrganizeResultDto> {
   const body: Record<string, unknown> = { dry_run: opts.dryRun }
   if (opts.filePaths?.length) body.file_paths = opts.filePaths
   if (opts.exclusionPatterns) body.exclusion_patterns = opts.exclusionPatterns
-  const res = await client.post<AutoOrganizeResultDto>('/api/lm/loras/auto-organize', { body })
+  const res = await client.post<AutoOrganizeResultDto>(modelApiUrl(prefix, 'auto-organize'), { body })
   if (!res) throw new Error('Auto-organize failed')
   if (res.success === false && !res.summary && !res.planned_moves) throw new Error(res.error || res.message || 'Auto-organize failed')
   return res
 }
 
-export async function cancelAutoOrganizeTask(client: HttpClient = defaultHttp): Promise<void> {
-  await client.post('/api/lm/loras/cancel-task', { body: {} })
+export async function cancelAutoOrganizeTask(client: HttpClient = defaultHttp, prefix: string = 'loras'): Promise<void> {
+  await client.post(modelApiUrl(prefix, 'cancel-task'), { body: {} })
 }
 
 /** Poll fallback snapshot for an in-flight download (`/download-progress/{download_id}`); null when unknown. */
@@ -1291,6 +1332,7 @@ export async function fetchDuplicateGroups(
   } = {},
   client: HttpClient = defaultHttp,
   signal?: AbortSignal,
+  prefix: string = 'loras',
 ): Promise<{ groups: DuplicateGroup[]; count: number }> {
   const query = new URLSearchParams()
   if (opts.folder) query.set('folder', opts.folder)
@@ -1300,7 +1342,7 @@ export async function fetchDuplicateGroups(
   for (const t of opts.tagExclude || []) query.append('tag_exclude', t)
   if (opts.favoritesOnly) query.set('favorites_only', 'true')
   const data = await client.get<{ success?: boolean; duplicates?: DuplicateGroup[]; count?: number; error?: string }>(
-    '/api/lm/loras/find-duplicates',
+    modelApiUrl(prefix, 'find-duplicates'),
     { query, signal },
   )
   if (!data || data.success === false) throw new Error(data?.error || 'Could not find duplicates')
@@ -1319,8 +1361,9 @@ export interface VerifyDuplicatesResult {
 export async function verifyDuplicateHashes(
   filePaths: string[],
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<VerifyDuplicatesResult> {
-  const data = await client.post<VerifyDuplicatesResult>('/api/lm/loras/verify-duplicates', {
+  const data = await client.post<VerifyDuplicatesResult>(modelApiUrl(prefix, 'verify-duplicates'), {
     body: { file_paths: filePaths },
   })
   if (!data || data.success === false) throw new Error(data?.error || 'Hash verification failed')
@@ -1420,9 +1463,10 @@ export async function deleteFolderByPath(
   folderPath: string,
   dryRun: boolean,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<DeleteFolderResultDto> {
   try {
-    return await client.post<DeleteFolderResultDto>('/api/lm/loras/delete-folder', {
+    return await client.post<DeleteFolderResultDto>(modelApiUrl(prefix, 'delete-folder'), {
       body: { folder_path: folderPath, dry_run: dryRun },
     })
   } catch (err) {
@@ -1437,10 +1481,11 @@ export async function deleteFolderByPath(
 export async function forgetModelFolder(
   relFolder: string,
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<{ success?: boolean; code?: string; error?: string; folder?: string }> {
   try {
     return await client.post<{ success?: boolean; code?: string; error?: string; folder?: string }>(
-      '/api/lm/loras/forget-folder',
+      modelApiUrl(prefix, 'forget-folder'),
       { body: { folder: relFolder } },
     )
   } catch (err) {
@@ -1465,12 +1510,13 @@ export interface FilenameTemplateRunDto {
 export async function runFilenameTemplate(
   opts: { filePaths?: string[]; folderPaths?: string[]; dryRun: boolean },
   client: HttpClient = defaultHttp,
+  prefix: string = 'loras',
 ): Promise<FilenameTemplateRunDto> {
   const body: Record<string, unknown> = { dry_run: opts.dryRun }
   if (opts.filePaths?.length) body.file_paths = opts.filePaths
   if (opts.folderPaths?.length) body.folder_paths = opts.folderPaths
   try {
-    return await client.post<FilenameTemplateRunDto>('/api/lm/loras/apply-filename-template', { body })
+    return await client.post<FilenameTemplateRunDto>(modelApiUrl(prefix, 'apply-filename-template'), { body })
   } catch (err) {
     if (err instanceof ApiError && err.body && typeof err.body === 'object') {
       return err.body as FilenameTemplateRunDto

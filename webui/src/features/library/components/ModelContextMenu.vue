@@ -29,6 +29,8 @@ import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t } from '@/i18n'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import { buildCardMenuItems, cardMenuContext, type CardMenuActionId, type CardMenuIcon, type CardMenuItem } from '../modelActions'
+import type { CardSendKind } from '../modelLibraryProfile'
+import { getSubtypeBadge } from '@/lib/model'
 
 const props = withDefaults(
   defineProps<{
@@ -41,8 +43,10 @@ const props = withDefaults(
     excluded?: boolean
     enrichState?: { disabled?: boolean; disabledReason?: string; hint?: string }
     menuTestId?: string
+    sendKind?: CardSendKind
+    supportsMoveOther?: boolean
   }>(),
-  { standalone: false, excluded: false, enrichState: undefined, menuTestId: 'card-context-menu' },
+  { standalone: false, excluded: false, enrichState: undefined, menuTestId: 'card-context-menu', sendKind: 'lora', supportsMoveOther: false },
 )
 
 const emit = defineEmits<{
@@ -92,13 +96,20 @@ function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
 }
 
 const items = computed(() => {
-  return props.model
-    ? mapItems(
-        buildCardMenuItems(
-          cardMenuContext(props.model, props.favorite, props.standalone, props.excluded, props.enrichState),
-        ),
-      )
-    : []
+  if (!props.model) return []
+  let moveOtherLabel = ''
+  if (props.supportsMoveOther) {
+    const current = String(props.model.sub_type || 'checkpoint').toLowerCase()
+    const other = current === 'diffusion_model' ? 'checkpoint' : 'diffusion_model'
+    moveOtherLabel = t(`checkpoints.modelTypes.${other}`, {}, getSubtypeBadge(other).full)
+  }
+  return mapItems(
+    buildCardMenuItems({
+      ...cardMenuContext(props.model, props.favorite, props.standalone, props.excluded, props.enrichState),
+      sendKind: props.sendKind,
+      moveOtherLabel,
+    }),
+  )
 })
 </script>
 

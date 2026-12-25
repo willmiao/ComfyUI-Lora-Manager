@@ -3,14 +3,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch }
 import { Check, Download, Ellipsis, ExternalLink, Image as ImageIcon, RefreshCw, SquareCheck, Trash2 } from '@lucide/vue'
 import {
   collectBatchIds,
-  deleteModelByPath,
-  fetchLoraUpdateVersionsRecord,
-  setModelUpdateIgnored,
-  setVersionUpdateIgnored,
   undoDeleteBatch,
   type UpdateVersionItem,
   type UpdateVersionRecord,
 } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
+import { modelListPrefixKey } from '@/api/queryKeys'
 import { filterRichVersions, richVersionBadges } from '@/features/library/updateChecks'
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
 import { useToastStore } from '@/stores/toasts'
@@ -37,9 +35,11 @@ const props = withDefaults(defineProps<{
   baseModel: string
   currentModelFilePath?: string | null
   currentModelBaseModel?: string | null
+  apiPrefix?: string
 }>(), {
   currentModelFilePath: '',
   currentModelBaseModel: '',
+  apiPrefix: 'loras',
 })
 
 const emit = defineEmits<{
@@ -54,6 +54,7 @@ const toast = useToastStore()
 const uiStore = useUiStore()
 const taskStore = useTaskStore()
 const queryClient = useQueryClient()
+const modelApi = createModelApi(props.apiPrefix)
 
 // Shared row-level action button spec: equal geometry, semantic color only.
 const ROW_BTN =
@@ -202,7 +203,7 @@ async function load(refresh = false): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const next = await fetchLoraUpdateVersionsRecord(requestedId, refresh)
+    const next = await modelApi.updateVersionsRecord(requestedId, refresh)
     if (props.modelId === requestedId) {
       record.value = next
       const validIds = new Set(next.versions.map((v) => v.versionId))
@@ -267,7 +268,7 @@ function onDirectDownload(v: UpdateVersionItem): void {
     onSettled: async () => {
       await Promise.all([
         load(false),
-        queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
+        queryClient.invalidateQueries({ queryKey: modelListPrefixKey(props.apiPrefix) }),
       ])
       // Never let a settled 'completed' state mask row action buttons after reload.
       if (inlineFor(v)?.status === 'completed') dismissInlineVersionDownload(v.versionId)
@@ -478,7 +479,7 @@ async function toggleIgnoreModel(): Promise<void> {
   if (id === null || !record.value || busyAction.value) return
   busyAction.value = true
   try {
-    const next = await setModelUpdateIgnored(id, !record.value.shouldIgnore)
+    const next = await modelApi.setModelUpdateIgnored(id, !record.value.shouldIgnore)
     if (next) record.value = next
     else await load(false)
   } catch (err) {
@@ -497,7 +498,7 @@ async function toggleIgnoreVersion(v: UpdateVersionItem): Promise<void> {
   if (id === null || busyAction.value) return
   busyAction.value = true
   try {
-    const next = await setVersionUpdateIgnored(id, v.versionId, !v.shouldIgnore)
+    const next = await modelApi.setVersionUpdateIgnored(id, v.versionId, !v.shouldIgnore)
     if (next) record.value = next
     else await load(false)
   } catch (err) {
@@ -590,7 +591,7 @@ async function confirmDelete(): Promise<void> {
   deleteBusy.value = true
   deleteError.value = ''
   try {
-    const res = await deleteModelByPath(path)
+    const res = await modelApi.deleteModel(path)
     const batchIds = collectBatchIds(res)
     deleteTarget.value = null
     toast.info(t('webui.detail.versions.deletedStagedAll', {}), {

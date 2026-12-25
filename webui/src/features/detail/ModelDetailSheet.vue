@@ -42,23 +42,28 @@ import {
 import {
   calculateModelHash,
   deleteExampleImage,
-  fetchBaseModels,
   fetchExampleImageFiles,
-  fetchLoraDetails,
   fetchPriorityTags,
   fetchTrainedWords,
-  deleteModelByPath,
   openModelFileLocation,
   openModelSidecarLocation,
-  renameModelFile,
-  saveModelMetadata,
   fetchMediaBlob,
-  replacePreview,
   setExampleNsfwLevel,
-  setPreviewFromUrl,
   undoDeleteBatch,
 } from '@/api/lora'
-import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
+import { createModelApi } from '@/api/modelApi'
+import {
+  modelDetailPrefixKey,
+  modelDetailQueryKey,
+  modelFolderTreeKey,
+} from '@/api/queryKeys'
+import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
+import {
+  executePreparedModelSend,
+  prepareModelSend,
+  type PreparedModelSend,
+} from '@/features/library/modelCopySend'
+import SamplingPresetSection from './components/SamplingPresetSection.vue'
 import type {
   AppSettings,
   ExampleImageFile,
@@ -206,6 +211,9 @@ const emit = defineEmits<{
 const toast = useToastStore()
 const ui = useUiStore()
 const queryClient = useQueryClient()
+const apiPrefix = computed(() => props.resourceKind || 'loras')
+const modelApi = computed(() => createModelApi(apiPrefix.value))
+const libraryProfile = computed(() => getModelLibraryProfile(apiPrefix.value))
 
 /* ---------------------------------------------------------------------------
  * Data layer
@@ -214,9 +222,9 @@ const queryClient = useQueryClient()
 const detailsEnabled = computed(() => props.open && Boolean(props.filePath))
 
 const detailsQuery = useQuery({
-  queryKey: computed(() => ['lora', 'detail', props.filePath] as const),
+  queryKey: computed(() => modelDetailQueryKey(apiPrefix.value, props.filePath)),
   queryFn: async ({ signal }) => {
-    const response = await fetchLoraDetails(props.filePath as string, undefined, signal)
+    const response = await modelApi.value.details(props.filePath as string, signal)
     if (!response || response.success === false || !response.metadata) {
       const message = (response as { error?: string } | null)?.error || 'Could not load model details'
       throw new Error(message)
@@ -396,6 +404,7 @@ watch(() => [props.open, props.filePath] as const, resetTransientState)
  * ------------------------------------------------------------------------- */
 
 const subtypeBadge = computed(() => getSubtypeBadge(detail.value?.subtype))
+const subtypeHeaderLabel = computed(() => (props.resourceKind === 'loras' ? subtypeBadge.value.badge : subtypeBadge.value.full))
 const baseLabel = computed(() => detail.value?.baseModel || t('modals.model.metadata.unknown', {}))
 const baseLabelUpper = computed(() => baseLabel.value.toUpperCase())
 
@@ -472,7 +481,7 @@ function toggleCreatorPicker(): void {
 function onCreatorSaved(next: CreatorSelection | null): void {
   const fp = targetFilePath.value
   if (fp) {
-    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', fp], (old) => {
+    queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, fp), (old) => {
       if (!old?.metadata) return old
       const civitai = { ...(old.metadata.civitai || {}) }
       if (next) {
@@ -488,8 +497,8 @@ function onCreatorSaved(next: CreatorSelection | null): void {
     })
   }
   void Promise.allSettled([
-    queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
-    queryClient.invalidateQueries({ queryKey: ['loras'] }),
+    queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix.value) }),
+    queryClient.invalidateQueries({ queryKey: [apiPrefix.value] }),
   ])
 }
 
@@ -501,7 +510,7 @@ const hasEffectiveUpdate = computed(
 function onVersionsUpdateAvailability(hasUpdate: boolean): void {
   if (versionHasUpdateOverride.value === hasUpdate) return
   versionHasUpdateOverride.value = hasUpdate
-  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  void queryClient.invalidateQueries({ queryKey: [apiPrefix.value, 'list'] })
 }
 
 function formatTipValue(value: unknown): string {
@@ -1254,13 +1263,13 @@ const deleteExampleName = computed(
 )
 
 function invalidateShowcaseCaches(): void {
-  void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', props.filePath] })
+  void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix.value, props.filePath) })
   void queryClient.invalidateQueries({ queryKey: ['lora', 'example-files'] })
-  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  void queryClient.invalidateQueries({ queryKey: [apiPrefix.value, 'list'] })
 }
 
 function patchExampleLevel(example: ModelDetailExample, level: number): void {
-  queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', props.filePath], (old) => {
+  queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, props.filePath), (old) => {
     if (!old?.metadata?.civitai) return old
     const civitai = old.metadata.civitai
     const images =
@@ -1302,7 +1311,7 @@ async function updateExampleRating(example: ModelDetailExample, level: number): 
         : { index: example.civitaiIndex ?? undefined }),
     })
     // Apply the server's updated arrays when present, otherwise patch locally.
-    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', capturedFilePath], (old) => {
+    queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, capturedFilePath), (old) => {
       if (!old?.metadata?.civitai) return old
       const civitai = old.metadata.civitai
       return {
@@ -1352,11 +1361,11 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
       const blob = await fetchMediaBlob(example.localUrl)
       const filename =
         example.localFileName || (example.isVideo ? `preview-${example.customId || 'video'}.mp4` : `preview-${example.customId || 'image'}.jpg`)
-      result = await replacePreview(modelPath, blob, example.nsfwLevel, filename, undefined, sourcePayload)
+      result = await modelApi.value.replacePreview(modelPath, blob, example.nsfwLevel, filename, sourcePayload)
     } else if (example.remoteUrl) {
-      result = await setPreviewFromUrl(modelPath, example.remoteUrl, example.nsfwLevel, undefined, sourcePayload)
+      result = await modelApi.value.setPreviewFromUrl(modelPath, example.remoteUrl, example.nsfwLevel, sourcePayload)
     } else if (example.url) {
-      result = await setPreviewFromUrl(modelPath, example.url, example.nsfwLevel, undefined, sourcePayload)
+      result = await modelApi.value.setPreviewFromUrl(modelPath, example.url, example.nsfwLevel, sourcePayload)
     } else {
       throw new Error('No preview source available')
     }
@@ -1365,7 +1374,7 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
     if (result.preview_url) {
       const previewUrl = result.preview_url
       const previewNsfwLevel = result.preview_nsfw_level ?? example.nsfwLevel
-      queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', modelPath], (old) => {
+      queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, modelPath), (old) => {
         if (!old?.metadata) return old
         return {
           ...old,
@@ -1389,7 +1398,7 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
     toast.success(t('toast.api.previewUpdated', {}))
     // The detail cache already holds the new preview URL/level; refresh only
     // the list thumbnails so the sheet never flashes the old preview.
-    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix.value, 'list'] })
   } catch (error) {
     const message = (error as Error)?.message || String(error)
     toast.error(
@@ -1562,7 +1571,7 @@ async function confirmDeleteExample(): Promise<void> {
   const capturedHash = modelHash.value
   try {
     const result = await deleteExampleImage(capturedHash, target.customId)
-    queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', capturedFilePath], (old) => {
+    queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, capturedFilePath), (old) => {
       if (!old?.metadata?.civitai) return old
       const civitai = old.metadata.civitai
       const sourceCustom = result.custom_images ?? (Array.isArray(civitai.customImages) ? civitai.customImages : [])
@@ -1703,14 +1712,14 @@ async function updatePreviewRating(level: number): Promise<void> {
   if (!fp) return
   previewRatingBusy.value = true
   try {
-    await saveModelMetadata(fp, { preview_nsfw_level: level })
+    await modelApi.value.saveMetadata(fp, { preview_nsfw_level: level })
     if (props.filePath === fp) {
-      queryClient.setQueryData<LoraDetailsResponse>(['lora', 'detail', fp], (old) =>
+      queryClient.setQueryData<LoraDetailsResponse>(modelDetailQueryKey(apiPrefix.value, fp), (old) =>
         old
           ? { ...old, metadata: { ...old.metadata, preview_nsfw_level: level } }
           : old,
       )
-      void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+      void queryClient.invalidateQueries({ queryKey: [apiPrefix.value, 'list'] })
     }
     toast.success(t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`))
   } catch (error) {
@@ -1757,8 +1766,8 @@ function onRichVersionsBatchDownload(versionIds: number[]): void {
 
 async function onRichVersionDeleted(filePath: string, replacementFilePath?: string): Promise<void> {
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['loras'] }),
-    queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: [apiPrefix.value] }),
+    queryClient.invalidateQueries({ queryKey: modelFolderTreeKey(apiPrefix.value) }),
   ])
   if (filePath && (filePath === targetFilePath.value || filePath === props.filePath)) {
     if (replacementFilePath && replacementFilePath !== filePath) {
@@ -2192,7 +2201,7 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focus
       baseHighlightIndex.value = 0
       const currentOption = inlineDraft.value
       baseModelOptions.value = currentOption ? [currentOption] : []
-      void fetchBaseModels()
+      void modelApi.value.baseModels()
         .then((items) => {
           const names = items.map((item) => String(item.name || '')).filter(Boolean)
           baseModelOptions.value = Array.from(new Set([...names, ...(currentOption ? [currentOption] : [])]))
@@ -2540,18 +2549,18 @@ async function saveInlineEdit(): Promise<void> {
   try {
     let renamedPath = ''
     if (field === 'file') {
-      const res = await renameModelFile(fp, stemForRename)
+      const res = await modelApi.value.renameFile(fp, stemForRename)
       renamedPath = res.new_file_path || ''
       if (!renamedPath) throw new Error(t('webui.metadata.renameFailed', {}))
     } else {
-      const res = await saveModelMetadata(fp, patch)
+      const res = await modelApi.value.saveMetadata(fp, patch)
       if (res && (res as { success?: boolean }).success === false) {
         throw new Error(String((res as { error?: string }).error || t('webui.metadata.saveFailed', {})))
       }
     }
     await Promise.allSettled([
-      queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
-      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+      queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix.value) }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix.value] }),
     ])
     const returnEl = inlineReturnFocus
     clearInlineEditorState()
@@ -2625,8 +2634,8 @@ async function onCalculateHash(): Promise<void> {
     const res = await calculateModelHash(targetFilePath.value, props.resourceKind)
     hashOverrideSha.value = String(res.sha256 || '')
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
-      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+      queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix.value) }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix.value] }),
     ])
     toast.success(t('webui.detail.hashCalculated', {}))
   } catch (error) {
@@ -2686,13 +2695,13 @@ async function confirmModelDelete(): Promise<void> {
   modelDelete.busy = true
   modelDelete.error = ''
   try {
-    const res = await deleteModelByPath(path)
+    const res = await modelApi.value.deleteModel(path)
     const batchIds = modelDeleteBatchIds(res)
     const deletedName =
       detail.value?.title || detail.value?.fileName || path.split(/[\\/]/).pop() || ''
     modelDelete.open = false
-    void queryClient.invalidateQueries({ queryKey: ['loras'] })
-    void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix.value] })
+    void queryClient.invalidateQueries({ queryKey: modelFolderTreeKey(apiPrefix.value) })
     emit('close')
     if (batchIds.length) {
       toast.info(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`), {
@@ -2701,8 +2710,8 @@ async function confirmModelDelete(): Promise<void> {
         onAction: async () => {
           try {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
-            await queryClient.invalidateQueries({ queryKey: ['loras'] })
-            await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+            await queryClient.invalidateQueries({ queryKey: [apiPrefix.value] })
+            await queryClient.invalidateQueries({ queryKey: modelFolderTreeKey(apiPrefix.value) })
             toast.success(t('toast.undo.restored', {}))
           } catch (error) {
             const message = (error as Error)?.message || ''
@@ -2729,6 +2738,117 @@ const modelSendSelector = reactive({
   mode: 'append' as 'append' | 'replace',
   nodes: [] as LoraTargetNode[],
 })
+const nonLoraDetailSend = ref<PreparedModelSend | null>(null)
+
+async function performNonLoraDetailSend(prepared: PreparedModelSend, keys?: string[]): Promise<boolean> {
+  modelSendBusy.value = true
+  try {
+    const result = await executePreparedModelSend(prepared, keys)
+    const isEmbedding = libraryProfile.value.sendKind === 'prompt-append'
+    if (result.ok) {
+      toast.success(
+        isEmbedding
+          ? t('uiHelpers.workflow.embeddingAdded', {})
+          : t('uiHelpers.workflow.modelUpdated', {}),
+      )
+      return true
+    }
+    toast.error(
+      isEmbedding
+        ? t('uiHelpers.workflow.embeddingFailed', {})
+        : t('uiHelpers.workflow.modelFailed', {}),
+    )
+    return false
+  } finally {
+    modelSendBusy.value = false
+  }
+}
+
+async function onSendNonLoraDetail(): Promise<void> {
+  const current = detail.value
+  if (!current) return
+  modelSendBusy.value = true
+  try {
+    const modelLike = {
+      file_path: current.filePath,
+      file_name: current.fileName,
+      folder: current.folder,
+      sub_type: current.subtype,
+      model_name: current.title || current.modelName,
+    } as unknown as LoraModel
+    const prepared = await prepareModelSend(
+      [modelLike],
+      libraryProfile.value,
+      modelSendSettings.value,
+      modelApi.value,
+    )
+    modelSendBusy.value = false
+    if (!prepared) {
+      toast.warning(
+        libraryProfile.value.sendKind === 'prompt-append'
+          ? t('uiHelpers.workflow.noPromptTargets', {})
+          : t('uiHelpers.workflow.noMatchingNodes', {}),
+      )
+      return
+    }
+    if (prepared.targets.length === 1) {
+      await performNonLoraDetailSend(prepared)
+      return
+    }
+    nonLoraDetailSend.value = prepared
+    modelSendSelector.mode = prepared.mode
+    modelSendSelector.nodes = prepared.targets
+    modelSendSelector.x = typeof window !== 'undefined' ? Math.max(12, Math.floor(window.innerWidth / 2 - 160)) : 120
+    modelSendSelector.y = 88
+    modelSendSelector.open = true
+  } catch (error) {
+    modelSendBusy.value = false
+    if (isStandaloneWorkflowError(error)) {
+      toast.warning(t('webui.workflow.unavailableStandalone', {}))
+    } else {
+      toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}))
+    }
+  }
+}
+
+async function onSendSamplingPreset(values: Record<string, unknown>): Promise<void> {
+  if (isWorkflowStandalone.value) {
+    toast.warning(t('webui.workflow.unavailableStandalone', {}))
+    return
+  }
+  const params: Record<string, unknown> = {}
+  for (const key of ['steps', 'cfg', 'sampler', 'scheduler']) {
+    const value = values[key]
+    if (value !== undefined && value !== null && value !== '') params[key] = value
+  }
+  if (!Object.keys(params).length) {
+    toast.warning(t('modals.model.samplingPresets.sendEmpty', {}))
+    return
+  }
+  try {
+    const nodesMap = await fetchWorkflowRegistry()
+    workflowTextNodesMap.value = nodesMap || {}
+    const resolved = resolveGenParamsSendTargetKeys(nodesMap)
+    if (resolved.error || !resolved.keys.length) {
+      toast.warning(resolved.error || t('uiHelpers.workflow.noGenParamsTargets', {}))
+      return
+    }
+    if (resolved.keys.length === 1) {
+      await performGenParamsSend(params, resolved.keys)
+      return
+    }
+    workflowTextParamSelector.x = Math.max(8, Math.floor(window.innerWidth / 2 - 160))
+    workflowTextParamSelector.y = 88
+    workflowTextParamSelector.mode = 'replace'
+    workflowTextParamSelector.kind = 'params'
+    workflowTextParamSelector.params = params
+    workflowTextParamSelector.actionLabel = t('modals.model.samplingPresets.send', {})
+    workflowTextParamSelector.keys = [...resolved.keys]
+    workflowTextParamSelector.open = true
+  } catch (error) {
+    handleWorkflowFetchError(error)
+  }
+}
 const modelSendSettings = computed<AppSettings>(() => ({ ...ui.settings, ...props.settings }))
 const isWorkflowStandalone = computed(() =>
   Boolean(props.settings.standalone_mode || ui.settings.standalone_mode),
@@ -2797,6 +2917,11 @@ async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
     return
   }
   if (modelSendBusy.value || !detail.value) return
+  if (libraryProfile.value.sendKind !== 'lora') {
+    await onSendNonLoraDetail()
+    return
+  }
+  nonLoraDetailSend.value = null
   const mode: 'append' | 'replace' = event?.shiftKey ? 'replace' : 'append'
   modelSendBusy.value = true
   try {
@@ -2839,6 +2964,13 @@ async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
 }
 
 async function onModelNodeSelect(keys: string[]): Promise<void> {
+  if (nonLoraDetailSend.value) {
+    const prepared = nonLoraDetailSend.value
+    nonLoraDetailSend.value = null
+    modelSendSelector.open = false
+    await performNonLoraDetailSend(prepared, keys)
+    return
+  }
   const mode = modelSendSelector.mode
   const nodes = [...modelSendSelector.nodes]
   modelSendSelector.open = false
@@ -4214,7 +4346,7 @@ onBeforeUnmount(() => {
                 class="flex min-w-0 items-center gap-1.5 font-sans lm-t-micro font-semibold tracking-[0.06em] text-subtle"
                 data-testid="detail-breadcrumb"
               >
-                <span class="text-accent">{{ subtypeBadge.badge }}</span>
+                <span class="text-accent">{{ subtypeHeaderLabel }}</span>
               </div>
               <div v-else class="flex items-center gap-1.5" aria-hidden="true">
                 <span class="lm-skeleton h-2.5 w-24 rounded" />
@@ -4442,7 +4574,7 @@ onBeforeUnmount(() => {
                           class="ml-1 inline-flex h-4 items-center rounded border border-line px-1 lm-t-micro text-subtle"
                           :title="creatorManualHint"
                           data-testid="detail-creator-manual"
-                        >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {})) }}</span>
+                        >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}))) }}</span>
                         <button
                           v-if="supportsCreatorEditing"
                           type="button"
@@ -5059,6 +5191,16 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
 
+                <!-- Checkpoint Sampling Presets slot (Recommended / Custom + send). -->
+                <SamplingPresetSection
+                  v-if="capabilities.samplingPresets"
+                  :key="targetFilePath"
+                  :file-path="targetFilePath"
+                  :sub-type="detail?.subtype || 'checkpoint'"
+                  :standalone="isWorkflowStandalone"
+                  @send="onSendSamplingPreset"
+                />
+
                 <!-- Notes: direct reading + explicit inline edit, measured ~4-line collapse. -->
                 <section class="lm-ov-text-block" data-testid="detail-notes">
                   <div class="flex min-h-7 items-center justify-between gap-2">
@@ -5521,6 +5663,7 @@ onBeforeUnmount(() => {
                 data-testid="detail-versions"
               >
                 <RichVersionsPanel
+                  :api-prefix="apiPrefix"
                   :model-id="detail?.modelId ?? null"
                   :current-version-id="detail?.versionId ?? null"
                   :base-model="detail?.baseModel || ''"

@@ -150,7 +150,9 @@ export function createRuntimeAdapter(options: RuntimeAdapterOptions = {}): Runti
     },
     legacyUrl(pathOverride) {
       const target = pathOverride || path
-      if (target === '/loras') return `${basePath}/loras?ui=legacy`
+      if (target === '/loras' || target === '/checkpoints' || target === '/embeddings') {
+        return `${basePath}${target}?ui=legacy`
+      }
       return prefix(target)
     },
     routerBase() {

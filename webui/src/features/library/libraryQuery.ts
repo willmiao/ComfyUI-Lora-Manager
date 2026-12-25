@@ -5,7 +5,7 @@ import { DEFAULT_SORT, normalizeSort } from '@/api/lora'
 import { readBooleanPreference, readPreference, writePreference } from '@/runtime/storage'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { classicShapeToFilterPatch, filtersToClassicShape, parseLicenseParam, serializeLicenseMap, type TriState } from './filterState'
-import { STORAGE_KEYS } from '@/lib/storageKeys'
+import { pageStorageKeys } from '@/lib/storageKeys'
 
 export interface LibraryFilters {
   folder: string
@@ -124,13 +124,17 @@ export function buildLibraryQuery(
  * user's last folder and sort survive the migration. Returns null when the
  * URL already carries library state (including deep links and back/forward).
  */
-export function createInitialLibraryQuery(query: LocationQuery | Record<string, unknown>): LocationQueryRaw | null {
+export function createInitialLibraryQuery(
+  query: LocationQuery | Record<string, unknown>,
+  pageType = 'loras',
+): LocationQueryRaw | null {
   if (hasLibraryState(query)) return null
-  const savedFolder = readPreference(STORAGE_KEYS.loraFolder, '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
-  const savedSort = normalizeSort(readPreference(STORAGE_KEYS.loraSort, DEFAULT_SORT))
-  const recursive = readBooleanPreference(STORAGE_KEYS.loraRecursive, true)
+  const keys = pageStorageKeys(pageType)
+  const savedFolder = readPreference(keys.folder, '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+  const savedSort = normalizeSort(readPreference(keys.sort, DEFAULT_SORT))
+  const recursive = readBooleanPreference(keys.recursive, true)
   let savedFilterPatch: Partial<LibraryFilters> = {}
-  const rawFilters = readStorage('loras_filters')
+  const rawFilters = readStorage(keys.filters)
   if (rawFilters) {
     try {
       savedFilterPatch = classicShapeToFilterPatch(JSON.parse(rawFilters))
@@ -141,9 +145,9 @@ export function createInitialLibraryQuery(query: LocationQuery | Record<string, 
   return buildLibraryQuery(query, { folder: savedFolder, sort: savedSort, recursive, ...savedFilterPatch })
 }
 
-export function persistClassicFilters(filters: LibraryFilters): void {
+export function persistClassicFilters(filters: LibraryFilters, pageType = 'loras'): void {
   const snapshot = filtersToClassicShape(filters) as unknown as Record<string, unknown>
-  writeStorage('loras_filters', JSON.stringify(snapshot))
+  writeStorage(pageStorageKeys(pageType).filters, JSON.stringify(snapshot))
 }
 
 export function filterKey(filters: LibraryFilters): string {
@@ -167,22 +171,23 @@ export function filterKey(filters: LibraryFilters): string {
   ])
 }
 
-export function useLibraryRouteState() {
+export function useLibraryRouteState(pageType = 'loras') {
   const route = useRoute()
   const router = useRouter()
+  const keys = pageStorageKeys(pageType)
   const filters = computed(() => readLibraryFilters(route.query))
 
   async function update(patch: Partial<LibraryFilters>, options: { push?: boolean; sortKey?: string } = {}) {
     if (patch.folder !== undefined) {
-      writePreference(STORAGE_KEYS.loraFolder, patch.folder)
+      writePreference(keys.folder, patch.folder)
     }
     if (patch.sort !== undefined) {
-      writePreference(options.sortKey || STORAGE_KEYS.loraSort, patch.sort)
+      writePreference(options.sortKey || keys.sort, patch.sort)
     }
     if (patch.recursive !== undefined) {
-      writePreference(STORAGE_KEYS.loraRecursive, String(patch.recursive))
+      writePreference(keys.recursive, String(patch.recursive))
     }
-    persistClassicFilters({ ...readLibraryFilters(route.query), ...patch })
+    persistClassicFilters({ ...readLibraryFilters(route.query), ...patch }, pageType)
     const query = buildLibraryQuery(route.query, patch)
     const location = { path: route.path, query, hash: route.hash }
     // Folder/sort/filter selections are meaningful navigable states, so they
@@ -227,7 +232,7 @@ export function useLibraryRouteState() {
   }
 
   function resetFilters() {
-    writeStorage('loras_active_preset', '')
+    writeStorage(keys.activePreset, '')
     return update(
       {
         search: '', favoritesOnly: false, updatesOnly: false, folder: '', sort: DEFAULT_SORT,

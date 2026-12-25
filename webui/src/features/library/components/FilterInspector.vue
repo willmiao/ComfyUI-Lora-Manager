@@ -6,13 +6,10 @@ import { formatCompactCount, formatCountTitle } from '@/lib/format'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
-import {
-  fetchBaseModels,
-  fetchLoraModelTypes,
-  fetchLoraTopTags,
-  saveAppSettings,
-  searchLoraTags,
-} from '@/api/lora'
+import { saveAppSettings } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
+import { pageStorageKeys } from '@/lib/storageKeys'
+import { getSubtypeBadge } from '@/lib/model'
 import { useLibraryRouteState, type LibraryFilters } from '../libraryQuery'
 import {
   ADVANCED_LICENSE_KEYS,
@@ -35,15 +32,21 @@ import {
 
 type FacetState = TriState | 'off'
 
-const props = defineProps<{
-  total?: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    total?: number
+    apiPrefix?: string
+  }>(),
+  { apiPrefix: 'loras' },
+)
+const modelApi = createModelApi(props.apiPrefix)
+const activePresetStorageKey = pageStorageKeys(props.apiPrefix).activePreset
 
 const emit = defineEmits<{
   close: []
 }>()
 
-const { filters, update } = useLibraryRouteState()
+const { filters, update } = useLibraryRouteState(props.apiPrefix)
 const ui = useUiStore()
 const toast = useToastStore()
 
@@ -130,7 +133,7 @@ let tagAbort: AbortController | null = null
 let tagRequestSeq = 0
 
 // Presets
-const activePreset = ref<string>(readStorage('loras_active_preset') || '')
+const activePreset = ref<string>(readStorage(activePresetStorageKey) || '')
 const presets = computed(() => readLoraPresets(ui.settings))
 const presetInputOpen = ref(false)
 const presetNameDraft = ref('')
@@ -269,7 +272,7 @@ function presetDeleteLabel(name: string): string {
 
 function clearActivePreset(): void {
   activePreset.value = ''
-  writeStorage('loras_active_preset', '')
+  writeStorage(activePresetStorageKey, '')
 }
 
 function applyManual(patch: Partial<LibraryFilters>): void {
@@ -278,14 +281,14 @@ function applyManual(patch: Partial<LibraryFilters>): void {
 }
 
 function refreshActivePreset(): void {
-  activePreset.value = readStorage('loras_active_preset') || ''
+  activePreset.value = readStorage(activePresetStorageKey) || ''
 }
 
 function clearAllFilters(): void {
   // Reset scope is facets plus in-panel filter search boxes only; top search (`q`),
   // favorites (`fav`) and other unrelated library route state are intentionally preserved.
   clearActivePreset()
-  localStorage.removeItem('loras_active_preset')
+  localStorage.removeItem(activePresetStorageKey)
   tagQuery.value = ''
   baseQuery.value = ''
   void update(
@@ -346,7 +349,7 @@ watch(tagQuery, (value) => {
     const controller = new AbortController()
     tagAbort = controller
     const seq = ++tagRequestSeq
-    searchLoraTags(query, 20, undefined, controller.signal)
+    modelApi.searchTags(query, 20, controller.signal)
       .then((results) => {
         if (seq !== tagRequestSeq || controller.signal.aborted) return
         searchedTags.value = Array.isArray(results) ? results : []
@@ -361,7 +364,7 @@ watch(tagQuery, (value) => {
 
 // Model types & auto tags
 function modelTypeLabel(type: string): string {
-  return MODEL_TYPE_LABELS[type] || type
+  return MODEL_TYPE_LABELS[type] || getSubtypeBadge(type).full
 }
 
 function toggleModelType(type: string): void {
@@ -410,7 +413,7 @@ async function applyPreset(p: FilterPresetEntry): Promise<void> {
   let knownNames = baseModels.value.map((b) => b.name)
   if (!knownNames.length) {
     try {
-      const fetched = await fetchBaseModels()
+      const fetched = await modelApi.baseModels()
       if (Array.isArray(fetched) && fetched.length) {
         baseModels.value = fetched
         knownNames = fetched.map((b) => b.name)
@@ -422,7 +425,7 @@ async function applyPreset(p: FilterPresetEntry): Promise<void> {
   const patch = presetEntryToPatch(p, knownNames)
   await update(patch, { push: true })
   activePreset.value = p.name
-  writeStorage('loras_active_preset', p.name)
+  writeStorage(activePresetStorageKey, p.name)
 }
 
 function openPresetInput(): void {
@@ -479,7 +482,7 @@ async function submitPresetSave(): Promise<void> {
     presetNameWarning.value = false
     overwriteConfirmed.value = false
     activePreset.value = name
-    writeStorage('loras_active_preset', name)
+    writeStorage(activePresetStorageKey, name)
     toast.success(t('toast.presets.created', { name }, `Preset "${name}" created`))
   } catch (error) {
     toast.error(t('toast.presets.saveFailed', {}))
@@ -581,21 +584,21 @@ onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown, true)
   window.addEventListener('focus', refreshActivePreset)
   window.addEventListener('click', onDocumentClick)
-  fetchBaseModels()
+  modelApi.baseModels()
     .then((list) => {
       baseModels.value = Array.isArray(list) ? list : []
     })
     .catch(() => {
       baseModels.value = []
     })
-  fetchLoraTopTags(20)
+  modelApi.topTags(20)
     .then((list) => {
       topTags.value = Array.isArray(list) ? list : []
     })
     .catch(() => {
       topTags.value = []
     })
-  fetchLoraModelTypes(20)
+  modelApi.modelTypes(20)
     .then((list) => {
       modelTypes.value = Array.isArray(list) ? list : []
     })

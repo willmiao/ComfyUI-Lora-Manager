@@ -77,41 +77,25 @@ const ExampleImportDialog = defineAsyncComponent(
 import { useSidebarStore } from '@/stores/sidebar'
 import { mergeExtraFoldersIntoTree, siblingLevelFolders } from './folderActions'
 import {
-  addModelTags,
   buildFolderTree,
-  bulkDeleteModelsByPath,
-  collectBatchIds,
-  createModelFolder,
-  deleteModelByPath,
-  fetchBaseModels,
-  fetchFolderIndex,
-  fetchLoraRoots,
-  fetchMissingLoraLicenses,
-  fetchLoraModelTypes,
-  fetchModelMetadataRefresh,
-  fetchPriorityTags,
-  saveAppSettings,
-  fetchUnifiedFolderNodes,
-  moveModelToFolder,
-  moveModelsToFolderBulk,
-  openExampleImagesFolder,
-  pushLoraActiveFilters,
-  refreshLoraUpdates,
-  replacePreview,
-  saveModelMetadata,
-  scanLoras,
-  setModelExcluded,
-  startExampleImagesDownload,
-  relinkModelCivitai,
-  setModelSourceUrl,
-  fetchExcludedLoras,
-  type UpdateVersionItem,
-  fetchAllCivitaiMetadata,
   cleanupExampleImageFolders,
+  collectBatchIds,
+  fetchPriorityTags,
+  openExampleImagesFolder,
+  saveAppSettings,
+  setModelSourceUrl,
   undoDeleteBatch,
   type BaseModelOption,
+  type UpdateVersionItem,
 } from '@/api/lora'
-import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
+import { createModelApi } from '@/api/modelApi'
+import {
+  modelDetailPrefixKey,
+  modelDetailQueryKey,
+  modelFolderTreeKey,
+  modelListPrefixKey,
+} from '@/api/queryKeys'
+import { pageStorageKeys } from '@/lib/storageKeys'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
 import { fetchModelSources } from '@/api/lora'
@@ -139,7 +123,12 @@ import {
 } from '@/api/workflow'
 import { getCivitaiTarget } from '@/lib/model'
 import { copyText } from '@/lib/clipboard'
-import { buildLoraCopyText, buildLoraSyntax } from '@/lib/syntax'
+import { buildLoraSyntax } from '@/lib/syntax'
+import { getSubtypeBadge } from '@/lib/model'
+import { getModelLibraryProfile, profileForRoutePath } from './modelLibraryProfile'
+import { buildModelCopyPayload, executePreparedModelSend, prepareModelSend, type PreparedModelSend } from './modelCopySend'
+import { fetchRootList } from '@/api/settingsExtras'
+import type { DetailResourceKind } from '@/features/detail/overviewCapabilities'
 import { i18nState, t } from '@/i18n'
 import { formatCompactCount, formatCount } from '@/lib/format'
 import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
@@ -154,7 +143,6 @@ import {
   summarizeGateEvents,
 } from './updateChecks'
 import { batchSummaryState, downloadWizardState } from '@/features/download/downloadUiState'
-import { cancelCurrentLoraTask as cancelTaskApi } from '@/api/lora'
 import {
   adjacentModelPath,
   decodeLegacyModelHash,
@@ -178,11 +166,27 @@ const selection = useSelectionStore()
 const toast = useToastStore()
 const taskStore = useTaskStore()
 
+const props = withDefaults(defineProps<{ apiPrefix?: string }>(), { apiPrefix: '' })
+const apiPrefix =
+  props.apiPrefix ||
+  (typeof route.meta?.apiPrefix === 'string' ? route.meta.apiPrefix : '') ||
+  profileForRoutePath(route.path)?.apiPrefix ||
+  'loras'
+const profile = getModelLibraryProfile(apiPrefix)
+const modelApi = createModelApi(apiPrefix)
+const storageKeys = pageStorageKeys(profile.pageType)
+const folderTreeKey = modelFolderTreeKey(apiPrefix)
+const detailResourceKind = apiPrefix as DetailResourceKind
+const pageTitle = computed(() =>
+  apiPrefix === 'loras' ? t('webui.library.title', {}, 'LoRA Library') : (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback),
+)
+
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
-  useLibraryRouteState()
+  useLibraryRouteState(profile.pageType)
 const gridWindowRange = ref({ start: 0, end: 120 })
 const { listQuery, models, total, loadedCount, hasNextPage, getItemAt, updatesCount } = useLibraryData(filters, {
   windowRange: gridWindowRange,
+  apiPrefix,
 })
 
 const scrollEl = ref<HTMLElement | null>(null)
@@ -344,16 +348,16 @@ async function onFetchMissingLicenses(): Promise<void> {
   if (fetchLicensesBusy.value) return
   fetchLicensesBusy.value = true
   try {
-    const res = await fetchMissingLoraLicenses()
+    const res = await modelApi.fetchMissingLicenses()
     const count = Array.isArray(res.updated) ? res.updated.length : 0
     if (count > 0) {
-      toast.success(t('globalContextMenu.fetchMissingLicenses.success', { count, typePlural: 'LoRAs' }, `Updated license metadata for ${count} LoRAs`))
-      void queryClient.invalidateQueries({ queryKey: ['loras'] })
+      toast.success(t('globalContextMenu.fetchMissingLicenses.success', { count, typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }, `Updated license metadata for ${count} LoRAs`))
+      void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
     } else {
-      toast.info(t('globalContextMenu.fetchMissingLicenses.none', { typePlural: 'LoRAs' }, 'All LoRAs already have license metadata'))
+      toast.info(t('globalContextMenu.fetchMissingLicenses.none', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }, 'All LoRAs already have license metadata'))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('globalContextMenu.fetchMissingLicenses.error', { typePlural: 'LoRAs', message: '' }, 'Failed to refresh license metadata'))
+    toast.error((error as Error)?.message || t('globalContextMenu.fetchMissingLicenses.error', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback), message: '' }, 'Failed to refresh license metadata'))
   } finally {
     fetchLicensesBusy.value = false
   }
@@ -407,7 +411,7 @@ function onRequestEnrichModels(models: LoraModel[]): void {
     modelSourcesQuery.data.value,
     ui.settings,
     (next) => ui.setSettings(next),
-    { tasks: taskStore, toasts: toast, queryClient },
+    { tasks: taskStore, toasts: toast, queryClient, apiPrefix },
   )
 }
 
@@ -526,6 +530,9 @@ function onCardMenuSelect(id: CardMenuActionId): void {
     case 'move-model':
       openMoveDialog([model.file_path])
       break
+    case 'move-other':
+      void openMoveOtherDialog(model)
+      break
     case 'link-civitai':
       openCardLinkDialog('civitai', model)
       break
@@ -551,7 +558,7 @@ function onCardMenuSelect(id: CardMenuActionId): void {
  * ------------------------------------------------------------------------- */
 
 function patchModelInListCache(filePath: string, patch: Partial<LoraModel>): void {
-  queryClient.setQueriesData({ queryKey: ['loras', 'list'] }, (old: unknown) => {
+  queryClient.setQueriesData({ queryKey: modelListPrefixKey(apiPrefix) }, (old: unknown) => {
     if (!old || typeof old !== 'object') return old
     const asInfinite = old as InfiniteData<ModelListResponse>
     if (Array.isArray(asInfinite.pages)) {
@@ -609,20 +616,19 @@ async function uploadCardPreview(model: LoraModel, file: File): Promise<void> {
   }
   previewUploadBusy.value = true
   try {
-    const result = await replacePreview(
+    const result = await modelApi.replacePreview(
       model.file_path,
       file,
       model.preview_nsfw_level ?? 0,
       file.name,
-      undefined,
       { type: 'upload' },
     )
     const cacheBusted = result.preview_url
       ? `${result.preview_url}${result.preview_url.includes('?') ? '&' : '?'}t=${Date.now()}`
       : undefined
     if (cacheBusted) patchModelInListCache(model.file_path, { preview_url: cacheBusted })
-    void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
-    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
     toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
   } catch (error) {
     toast.error(
@@ -687,7 +693,7 @@ async function onQuantSave(value: string | null): Promise<void> {
   if (!model) return
   quantPop.busy = true
   try {
-    const result = await saveModelMetadata(model.file_path, { quantization: value })
+    const result = await modelApi.saveMetadata(model.file_path, { quantization: value })
     const nextQuant =
       (typeof result.quantization === 'string' && result.quantization) || (value === null ? '' : value)
     const nextSource =
@@ -697,7 +703,7 @@ async function onQuantSave(value: string | null): Promise<void> {
           ? 'manual'
           : null
     patchModelInListCache(model.file_path, { quantization: nextQuant, quantization_source: nextSource })
-    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
     quantPop.open = false
     toast.success(t('webui.card.quantSaved', {}, 'Precision updated'))
   } catch (error) {
@@ -729,9 +735,9 @@ async function onModelRatingSelect(level: number): Promise<void> {
   ratingPop.open = false
   ratingPop.busy = true
   try {
-    await saveModelMetadata(model.file_path, { preview_nsfw_level: level })
+    await modelApi.saveMetadata(model.file_path, { preview_nsfw_level: level })
     patchModelInListCache(model.file_path, { preview_nsfw_level: level })
-    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
     toast.success(t('toast.contextMenu.contentRatingSet', { level: String(level) }, 'Content rating updated'))
   } catch (error) {
     toast.error((error as Error)?.message || t('toast.contextMenu.contentRatingFailed', { message: '' }, 'Failed to set content rating'))
@@ -742,9 +748,9 @@ async function onModelRatingSelect(level: number): Promise<void> {
 
 async function onRefreshModelMetadata(model: LoraModel): Promise<void> {
   try {
-    await fetchModelMetadataRefresh(model.file_path)
-    await queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
-    void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', model.file_path] })
+    await modelApi.fetchMetadataRefresh(model.file_path)
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
     toast.success(t('webui.menu.metadataRefreshed', {}, 'Metadata refreshed from CivitAI'))
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}, 'Could not refresh metadata'))
@@ -781,6 +787,10 @@ async function sendModelsToWorkflow(
     toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
     return
   }
+  if (profile.sendKind !== 'lora') {
+    return sendNonLoraModelsToWorkflow(models, pos, onSuccess)
+  }
+  nonLoraPreparedSend.value = null
   try {
     const nodesMap = await fetchWorkflowRegistry()
     const targets = filterLoraTargetNodes(nodesMap, ui.settings)
@@ -812,6 +822,70 @@ async function sendModelsToWorkflow(
 }
 
 const sendSuccessCallback = ref<(() => void) | null>(null)
+const nonLoraPreparedSend = ref<PreparedModelSend | null>(null)
+
+function nonLoraMissingTargetsText(): string {
+  if (profile.sendKind === 'prompt-append') {
+    return t('uiHelpers.workflow.noPromptTargets', {})
+  }
+  return t('uiHelpers.workflow.noMatchingNodes', {})
+}
+
+async function performNonLoraSend(prepared: PreparedModelSend, keys?: string[]): Promise<boolean> {
+  try {
+    const result = await executePreparedModelSend(prepared, keys)
+    if (result.ok) {
+      toast.success(
+        profile.sendKind === 'prompt-append'
+          ? t('uiHelpers.workflow.embeddingAdded', {})
+          : t('uiHelpers.workflow.modelUpdated', {}),
+      )
+      return true
+    }
+    toast.error(
+      profile.sendKind === 'prompt-append'
+        ? t('uiHelpers.workflow.embeddingFailed', {})
+        : t('uiHelpers.workflow.modelFailed', {}),
+    )
+    return false
+  } catch (error) {
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}))
+    return false
+  }
+}
+
+async function sendNonLoraModelsToWorkflow(
+  models: LoraModel[],
+  pos?: { x: number; y: number },
+  onSuccess?: () => void,
+): Promise<void> {
+  try {
+    const prepared = await prepareModelSend(models, profile, ui.settings, modelApi)
+    if (!prepared) {
+      toast.warning(nonLoraMissingTargetsText())
+      return
+    }
+    if (prepared.targets.length === 1) {
+      const ok = await performNonLoraSend(prepared)
+      if (ok) onSuccess?.()
+      return
+    }
+    nonLoraPreparedSend.value = prepared
+    sendSelector.open = true
+    sendSelector.x = pos?.x ?? Math.max(12, window.innerWidth / 2 - 160)
+    sendSelector.y = pos?.y ?? 120
+    sendSelector.mode = prepared.mode
+    sendSelector.models = [...models]
+    sendSelector.nodes = prepared.targets
+    sendSuccessCallback.value = onSuccess || null
+  } catch (error) {
+    if (isStandaloneRegistryError(error)) {
+      toast.warning(t('toast.general.cannotInteractStandalone', {}))
+    } else {
+      toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}))
+    }
+  }
+}
 
 async function performLoraSend(
   models: LoraModel[],
@@ -839,6 +913,16 @@ async function performLoraSend(
 }
 
 async function onNodeSelectorSelect(keys: string[]): Promise<void> {
+  if (nonLoraPreparedSend.value) {
+    const prepared = nonLoraPreparedSend.value
+    const onSuccess = sendSuccessCallback.value
+    nonLoraPreparedSend.value = null
+    sendSelector.open = false
+    sendSuccessCallback.value = null
+    const ok = await performNonLoraSend(prepared, keys)
+    if (ok) onSuccess?.()
+    return
+  }
   const models = sendSelector.models
   const mode = sendSelector.mode
   const nodes = sendSelector.nodes
@@ -872,7 +956,7 @@ watch(
     if (activeFiltersTimer) clearTimeout(activeFiltersTimer)
     activeFiltersTimer = setTimeout(() => {
       activeFiltersTimer = null
-      void pushLoraActiveFilters({
+      void modelApi.pushActiveFilters({
         activeFolder: filters.value.folder || null,
         recursiveSearch: filters.value.recursive !== false,
         filters: filtersToClassicShape(filters.value) as unknown as Record<string, unknown>,
@@ -886,22 +970,15 @@ watch(
 
 /* S3 model subtype quick switcher & group_by_model toggle */
 const modelTypesFacetQuery = useQuery({
-  queryKey: ['loras', 'model-types'],
-  queryFn: () => fetchLoraModelTypes(20),
+  queryKey: [apiPrefix, 'model-types'],
+  queryFn: () => modelApi.modelTypes(20),
   staleTime: 120_000,
 })
 const subtypeQuickOptions = computed(() => {
   const list = modelTypesFacetQuery.data.value || []
   return list.map((item) => ({
     value: item.type,
-    label:
-      item.type === 'lora'
-        ? 'LoRA'
-        : item.type === 'locon'
-          ? 'LyCORIS'
-          : item.type === 'dora'
-            ? 'DoRA'
-            : item.type,
+    label: getSubtypeBadge(item.type).full,
   }))
 })
 const modelTypeQuickLabel = computed(() => {
@@ -916,12 +993,12 @@ const modelTypeQuickLabel = computed(() => {
 function toggleQuickModelType(type: string): void {
   const cur = filters.value.modelTypes
   const next = cur.includes(type) ? cur.filter((item) => item !== type) : [...cur, type]
-  writeStorage('loras_active_preset', '')
+  writeStorage(storageKeys.activePreset, '')
   void update({ modelTypes: next }, { push: true })
 }
 
 function clearQuickModelTypes(): void {
-  writeStorage('loras_active_preset', '')
+  writeStorage(storageKeys.activePreset, '')
   void update({ modelTypes: [] }, { push: true })
 }
 
@@ -932,22 +1009,22 @@ async function toggleGroupByModel(): Promise<void> {
     // Swap grouped/non-grouped sort memories without overwriting the other mode's key.
     const currentSort = String(filters.value.sort)
     if (next) {
-      writeStorage('loras_sort', currentSort)
+      writeStorage(storageKeys.sort, currentSort)
       ui.settings.group_by_model = next
-      const groupedSaved = readStorage('loras_sort_grouped')
+      const groupedSaved = readStorage(storageKeys.sortGrouped)
       if (groupedSaved && groupedSaved !== currentSort) {
-        await update({ sort: groupedSaved as SortValue }, { sortKey: 'loras_sort_grouped' })
+        await update({ sort: groupedSaved as SortValue }, { sortKey: storageKeys.sortGrouped })
       }
     } else {
-      writeStorage('loras_sort_grouped', currentSort)
+      writeStorage(storageKeys.sortGrouped, currentSort)
       ui.settings.group_by_model = next
-      const normalSaved = readStorage('loras_sort')
+      const normalSaved = readStorage(storageKeys.sort)
       if (normalSaved && normalSaved !== currentSort) {
-        await update({ sort: normalSaved as SortValue }, { sortKey: 'loras_sort' })
+        await update({ sort: normalSaved as SortValue }, { sortKey: storageKeys.sort })
       }
     }
     ui.settings.group_by_model = next
-    await queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.library.groupToggleFailed', {}, 'Could not update grouping setting'))
   }
@@ -1000,7 +1077,7 @@ async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise
     return
   }
   try {
-    await startExampleImagesDownload([model.sha256], force)
+    await modelApi.startExampleImagesDownload([model.sha256], force)
     toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
@@ -1020,7 +1097,7 @@ async function onFooterDownloadExamples(): Promise<void> {
   }
   footerChoice.busy = true
   try {
-    await startExampleImagesDownload(model.sha256 ? [model.sha256] : [], false)
+    await modelApi.startExampleImagesDownload(model.sha256 ? [model.sha256] : [], false)
     footerChoice.open = false
     toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
@@ -1066,7 +1143,7 @@ async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
   cardLinkDialog.error = ''
   try {
     if (result.kind === 'civitai') {
-      await relinkModelCivitai(cardLinkDialog.filePath, {
+      await modelApi.relinkCivitai(cardLinkDialog.filePath, {
         modelId: result.modelId,
         modelVersionId: result.modelVersionId,
         source: result.source,
@@ -1077,7 +1154,7 @@ async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
       toast.success(t('webui.metadata.sourceLinked', {}, 'Model source URL linked'))
     }
     cardLinkDialog.open = false
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
   } catch (error) {
     cardLinkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {}, 'Could not link model source')
   } finally {
@@ -1097,8 +1174,8 @@ const excludedPage = ref(1)
 let excludedSearchTimer: ReturnType<typeof setTimeout> | null = null
 const excludedSessionBulkSnapshot = ref(false)
 const excludedQuery = useQuery({
-  queryKey: computed(() => ['loras', 'excluded-list', excludedSearch.value, excludedSort.value, excludedPage.value]),
-  queryFn: () => fetchExcludedLoras(excludedPage.value, 100, excludedSearch.value, excludedSort.value),
+  queryKey: computed(() => [apiPrefix, 'excluded-list', excludedSearch.value, excludedSort.value, excludedPage.value]),
+  queryFn: () => modelApi.excludedList({ page: excludedPage.value, pageSize: 100, search: excludedSearch.value, sortBy: excludedSort.value }),
   enabled: excludedMode,
   staleTime: 10_000,
   placeholderData: (prev) => prev,
@@ -1153,8 +1230,8 @@ watch(
 onBeforeUnmount(() => { ui.duplicatesModeActive = false })
 
 function onDuplicatesModelsChanged(): void {
-  void queryClient.invalidateQueries({ queryKey: ['loras'] })
-  void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+  void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  void queryClient.invalidateQueries({ queryKey: folderTreeKey })
 }
 
 function enterExcludedView(): void {
@@ -1194,10 +1271,10 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
   restoringExcludedPath.value = filePath
   closeCardMenu()
   try {
-    await setModelExcluded(filePath, false)
+    await modelApi.setExcluded(filePath, false)
     // Optimistically drop from Excluded cache so row disappears while staying in Excluded view.
     queryClient.setQueriesData(
-      { queryKey: ['loras', 'excluded-list'] },
+      { queryKey: [apiPrefix, 'excluded-list'] },
       (old: unknown) => {
         if (!old || typeof old !== 'object') return old
         const rec = old as { items?: LoraModel[]; total?: number }
@@ -1206,18 +1283,18 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
         return { ...rec, items: nextItems, total: Math.max(0, (rec.total ?? nextItems.length) - 1) }
       },
     )
-    void queryClient.invalidateQueries({ queryKey: ['loras', 'excluded-list'] })
-    void queryClient.invalidateQueries({ queryKey: ['loras'] })
-    void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'excluded-list'] })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: folderTreeKey })
     toast.info(t('webui.excluded.restoredToast', {}, 'Restored to library'), {
       duration: 20000,
       actionLabel: t('toast.undo.action', {}, 'Undo'),
       onAction: async () => {
         try {
-          await setModelExcluded(filePath, true)
-          await queryClient.invalidateQueries({ queryKey: ['loras', 'excluded-list'] })
-          void queryClient.invalidateQueries({ queryKey: ['loras'] })
-          void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+          await modelApi.setExcluded(filePath, true)
+          await queryClient.invalidateQueries({ queryKey: [apiPrefix, 'excluded-list'] })
+          void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+          void queryClient.invalidateQueries({ queryKey: folderTreeKey })
           toast.success(t('webui.excluded.reExcludedToast', {}, 'Excluded again'))
         } catch (err) {
           toast.error((err as Error)?.message || t('webui.excluded.undoRestoreFailed', {}))
@@ -1246,12 +1323,12 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
   const taskId = 'updates-check-all'
   taskStore.upsert({ id: taskId, kind: 'updates', title: t('webui.tasks.titleCheckUpdates', {}), status: 'running', detail: t('webui.tasks.detailCheckingUpdates', {}), canCancel: true, createdAt: Date.now() })
   taskStore.registerCancelHandler(taskId, async () => {
-    await cancelTaskApi().catch(() => {})
+    await modelApi.cancelTask().catch(() => {})
     taskStore.patch(taskId, { status: 'cancelled', canCancel: false })
   })
   try {
-    const res = await refreshLoraUpdates({ force: false })
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    const res = await modelApi.refreshUpdates({ force: false })
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
     const gateText = formatGateEventsText(res.events)
     const gateSummary = summarizeGateEvents(res.events)
     const recordsCount = Array.isArray(res.records) ? res.records.length : 0
@@ -1302,7 +1379,7 @@ function openAutoOrganizeModal(filePaths: string[] = []): void {
 
 function onAutoOrganizeApplyRequested(payload: { dryRun: false; filePaths?: string[]; exclusionPatterns?: string[] }): void {
   autoOrganizeState.open = false
-  void runAutoOrganizeApply(payload, queryClient)
+  void runAutoOrganizeApply(payload, queryClient, apiPrefix)
 }
 
 async function onDetailViewLocalVersions(payload: { modelId: number; label: string; baseModel: string; filterMode?: string }): Promise<void> {
@@ -1373,7 +1450,7 @@ function openDownloadWizard(): void {
 watch(
   () => batchSummaryState.open,
   (open) => {
-    if (open) void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    if (open) void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
   },
 )
 
@@ -1385,8 +1462,8 @@ async function onFetchAllMetadata(): Promise<void> {
   fetchAllBusy.value = true
   toast.info(t('webui.fetchAll.started', {}))
   try {
-    const res = await fetchAllCivitaiMetadata()
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    const res = await modelApi.fetchAllCivitaiMetadata()
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
     const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
     const reportKey = fetchReportStore.saveReport(summary)
     bindFetchReportTaskAction(taskStore, fetchReportStore, reportKey)
@@ -1427,10 +1504,10 @@ async function onCleanupExampleFolders(): Promise<void> {
         toast.warning(t('webui.cleanupExamples.partial', { count: failures }))
       }
     } else {
-      toast.error(String(r.error || t('webui.cleanupExamples.error', {})))
+      toast.error(String(r.error || t('webui.cleanupExamples.error', {}, 'Could not clean example image folders')))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.cleanupExamples.error', {}, 'Could not clean example image folders'))
+    toast.error((error as Error)?.message || t('webui.cleanupExamples.error', {}))
   } finally {
     cleanupFoldersBusy.value = false
   }
@@ -1442,7 +1519,7 @@ async function onGlobalExampleSync(force: boolean): Promise<void> {
     return
   }
   try {
-    await startExampleImagesDownload([], force)
+    await modelApi.startExampleImagesDownload([], force)
     toast.success(
       force
         ? t('webui.examples.forceStarted', {})
@@ -1456,9 +1533,9 @@ async function onGlobalExampleSync(force: boolean): Promise<void> {
 function onDetailPathChanged(newFilePath: string): void {
   if (!newFilePath) return
   pushDetail(newFilePath, 'replace')
-  void queryClient.invalidateQueries({ queryKey: ['lora', 'detail', newFilePath] })
-  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
-  void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+  void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, newFilePath) })
+  void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+  void queryClient.invalidateQueries({ queryKey: folderTreeKey })
 }
 
 function onOpenVersions(model: LoraModel): void {
@@ -1486,8 +1563,7 @@ interface FilterChipItem {
 }
 
 function modelTypeChipLabel(type: string): string {
-  const map: Record<string, string> = { lora: 'LoRA', locon: 'LyCORIS', dora: 'DoRA' }
-  return map[type.toLowerCase()] || type
+  return getSubtypeBadge(type).full
 }
 
 function licenseChipLabel(key: string): string {
@@ -1512,7 +1588,7 @@ function tagChipDisplay(tag: string): string {
 }
 
 function clearFacetChip(patch: Partial<LibraryFilters>): void {
-  writeStorage('loras_active_preset', '')
+  writeStorage(storageKeys.activePreset, '')
   void update(patch, { push: false })
 }
 
@@ -1608,7 +1684,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
       clear: () => {
         const nextLicense = { ...filters.value.license }
         delete nextLicense[key]
-        writeStorage('loras_active_preset', '')
+        writeStorage(storageKeys.activePreset, '')
         void update({ license: nextLicense }, { push: false })
       },
       tone: state === 'exclude' ? 'exclude' : 'include',
@@ -1643,10 +1719,10 @@ const breadcrumbs = computed(() => {
 })
 
 // Breadcrumb sibling switcher shares FolderRail's lightweight folder tree query cache
-// (outside the ['loras'] list prefix so list invalidations never trigger tree refetches).
+// (outside the [apiPrefix] list prefix so list invalidations never trigger tree refetches).
 const crumbFolderIndexQuery = useQuery({
-  queryKey: [...FOLDER_TREE_QUERY_KEY, 'index'],
-  queryFn: () => fetchFolderIndex(),
+  queryKey: [...folderTreeKey, 'index'],
+  queryFn: () => modelApi.folderIndex(),
   staleTime: 60_000,
 })
 const crumbRootNodes = computed<FolderNode[]>(() =>
@@ -1813,8 +1889,7 @@ watch(narrowKey, () => {
 watch(
   () => [total.value, hasNarrowingFilter.value, filters.value.folder] as const,
   () => {
-    const title = t('webui.library.title', {}, 'LoRA Library')
-    document.title = `${title} · LoRA Manager`
+    document.title = `${pageTitle.value} · LoRA Manager`
   },
   { immediate: true },
 )
@@ -1823,12 +1898,12 @@ watch(
 // Refresh / scan
 // ---------------------------------------------------------------------------
 const refreshMutation = useMutation({
-  mutationFn: (fullRebuild: boolean) => scanLoras({ fullRebuild }),
+  mutationFn: (fullRebuild: boolean) => modelApi.scan({ fullRebuild }),
   onSuccess: async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
-      queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
     toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
   },
@@ -1845,16 +1920,16 @@ function refresh(fullRebuild = false): void {
 }
 
 const loraRootsQuery = useQuery({
-  queryKey: ['lora-roots'],
-  queryFn: () => fetchLoraRoots(),
+  queryKey: apiPrefix === 'loras' ? ['lora-roots'] : [apiPrefix, 'roots'],
+  queryFn: () => modelApi.roots(),
   staleTime: 60_000,
 })
 const loraRootOptions = computed(() => loraRootsQuery.data.value?.roots || [])
 const scanRootMutation = useMutation({
-  mutationFn: (root: string) => scanLoras({ fullRebuild: false, roots: [root] }),
+  mutationFn: (root: string) => modelApi.scan({ fullRebuild: false, roots: [root] }),
   onSuccess: async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['loras'] }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
     ])
     toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
@@ -1877,7 +1952,7 @@ function rootMenuLabel(root: string): string {
 // ---------------------------------------------------------------------------
 async function onCopySyntax(model: LoraModel): Promise<void> {
   try {
-    const copy = buildLoraCopyText(model, ui.settings)
+    const copy = buildModelCopyPayload(model, profile, ui.settings)
     await copyText(copy.text)
     toast.success(t(copy.messageKey, {}, copy.fallbackMessage))
   } catch {
@@ -1911,7 +1986,7 @@ function onActivate(model: LoraModel, modifiers?: { shiftKey?: boolean }): void 
 // ---------------------------------------------------------------------------
 const favoriteMutation = useMutation({
   mutationFn: ({ model, next }: { model: LoraModel; next: boolean }) =>
-    saveModelMetadata(model.file_path, { favorite: next }),
+    modelApi.saveMetadata(model.file_path, { favorite: next }),
   onMutate: ({ model, next }) => {
     favoriteOverrides[model.file_path] = next
     pendingFavorites.add(model.file_path)
@@ -1924,7 +1999,7 @@ const favoriteMutation = useMutation({
     )
     // In the Favorites-only view an unstarred card should leave the list.
     if (next === false && filters.value.favoritesOnly) {
-      await queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     }
   },
   onError: (_error, { model }) => {
@@ -1979,7 +2054,7 @@ async function onBulkFavorite(): Promise<void> {
     items: paths,
     concurrency: 6,
     worker: async (p) => {
-      await saveModelMetadata(p, { favorite: next })
+      await modelApi.saveMetadata(p, { favorite: next })
     },
   })
   for (const p of paths) {
@@ -1990,7 +2065,7 @@ async function onBulkFavorite(): Promise<void> {
     }
   }
   bulkFavoriteBusy.value = false
-  void queryClient.invalidateQueries({ queryKey: ['loras', 'list'] })
+  void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   if (!summary.cancelled) {
     toast[summary.failed > 0 ? 'warning' : 'success'](
       summary.failed > 0
@@ -2064,6 +2139,7 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() =>
       knownSkipCount: selectedSkipCounts.value.known,
       favoriteLabel: bulkFavoriteLabel.value,
       favoriteBusy: bulkFavoriteBusy.value,
+      sendKind: profile.sendKind,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
   ),
@@ -2127,24 +2203,28 @@ function onBulkMenuSelect(id: string): void {
       void sendModelsToWorkflow(selectedModelsWithFallback(), 'replace', undefined, () => selection.exitBulk())
       break
     case 'bulk-copy-all': {
-      const joined = selectedModelsWithFallback().map((m) => buildLoraSyntax(m, ui.settings)).join(', ')
+      const selected = selectedModelsWithFallback()
+      const joined =
+        profile.sendKind === 'lora'
+          ? selected.map((m) => buildLoraSyntax(m, ui.settings)).join(', ')
+          : selected.map((m) => buildModelCopyPayload(m, profile, ui.settings).text).filter(Boolean).join('\n')
       if (joined) void copyWithToast(joined, t('webui.bulk.copiedAll', {}, 'LoRA syntax copied'))
       break
     }
     case 'bulk-refresh':
-      void runBulkLoop(t('webui.tasks.titleRefreshMetadata', {}), selection.selected.map((p) => p), (p) => fetchModelMetadataRefresh(p))
+      void runBulkLoop(t('webui.tasks.titleRefreshMetadata', {}), selection.selected.map((p) => p), (p) => modelApi.fetchMetadataRefresh(p))
       break
     case 'bulk-check-updates':
       void onBulkCheckUpdates()
       break
     case 'bulk-skip-refresh':
       void runBulkLoop(t('webui.tasks.titleSkipRefreshMetadata', {}), [...selection.selected], (p) =>
-        saveModelMetadata(p, { skip_metadata_refresh: true }).then(() => undefined),
+        modelApi.saveMetadata(p, { skip_metadata_refresh: true }).then(() => undefined),
       )
       break
     case 'bulk-resume-refresh':
       void runBulkLoop(t('webui.tasks.titleResumeRefreshMetadata', {}), [...selection.selected], (p) =>
-        saveModelMetadata(p, { skip_metadata_refresh: false }).then(() => undefined),
+        modelApi.saveMetadata(p, { skip_metadata_refresh: false }).then(() => undefined),
       )
       break
     case 'bulk-auto-organize':
@@ -2183,8 +2263,8 @@ async function runBulkLoop(
     },
   })
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['loras', 'list'] }),
-    queryClient.invalidateQueries({ queryKey: ['lora', 'detail'] }),
+    queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) }),
+    queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) }),
   ])
   const firstFail = summary.failedItems[0] as string | undefined
   const failHint = firstFail ? ` (${firstFail.split('/').pop()})` : ''
@@ -2208,7 +2288,7 @@ function openBulkTagsDialog(): void {
   if (!selection.count) return
   bulkTagsOpen.value = true
   if (!prioritySuggestions.value.length) {
-    void fetchPriorityTags()
+    void fetchPriorityTags(undefined, profile.modelType)
       .then((tags) => {
         prioritySuggestions.value = tags
       })
@@ -2225,8 +2305,8 @@ async function onBulkTagsApply(payload: { mode: 'append' | 'replace'; tags: stri
       [...selection.selected],
       (p) =>
         payload.mode === 'replace'
-          ? saveModelMetadata(p, { tags: payload.tags }).then(() => undefined)
-          : addModelTags(p, payload.tags).then(() => undefined),
+          ? modelApi.saveMetadata(p, { tags: payload.tags }).then(() => undefined)
+          : modelApi.addTags(p, payload.tags).then(() => undefined),
     )
     bulkTagsOpen.value = false
   } finally {
@@ -2245,11 +2325,13 @@ const moveState = reactive({
 const moveRoots = ref<string[]>([])
 const moveTree = ref<FolderNode[]>([])
 const moveDataLoaded = ref(false)
+const moveDefaultRootOverride = ref('')
+const moveUseDefaultInitial = ref(false)
 
 async function loadMoveData(force = false): Promise<void> {
   if (moveDataLoaded.value && !force) return
   try {
-    const [roots, tree] = await Promise.all([fetchLoraRoots(), fetchUnifiedFolderNodes()])
+    const [roots, tree] = await Promise.all([modelApi.roots(), modelApi.unifiedTree()])
     moveRoots.value = roots.roots
     moveTree.value = tree
     moveDataLoaded.value = true
@@ -2260,21 +2342,61 @@ async function loadMoveData(force = false): Promise<void> {
 
 function openMoveDialog(filePaths: string[]): void {
   if (!filePaths.length) return
+  moveDefaultRootOverride.value = ''
+  moveUseDefaultInitial.value = false
   moveState.filePaths = [...filePaths]
   moveState.createError = ''
   moveState.open = true
-  void loadMoveData()
+  void loadMoveData(true)
 }
 
-const defaultMoveRoot = computed(() => String(ui.settings.default_lora_root || moveRoots.value[0] || ''))
+async function openMoveOtherDialog(model: LoraModel): Promise<void> {
+  if (!profile.supportsMoveOtherSubtype || !model.file_path) return
+  const current = String(model.sub_type || 'checkpoint').toLowerCase()
+  const otherType = current === 'diffusion_model' ? 'checkpoint' : 'diffusion_model'
+  const rootKind = otherType === 'diffusion_model' ? 'unet' : 'checkpoints'
+  try {
+    const [otherRoots, tree] = await Promise.all([fetchRootList(rootKind), modelApi.unifiedTree()])
+    if (!otherRoots.length) {
+      toast.warning(t('webui.library.noDestinationRoots', {}))
+      return
+    }
+    moveRoots.value = otherRoots
+    moveTree.value = tree
+    moveDataLoaded.value = true
+    const settingRoot = otherType === 'diffusion_model' ? ui.settings.default_unet_root : ui.settings.default_checkpoint_root
+    moveDefaultRootOverride.value = String(settingRoot && otherRoots.includes(String(settingRoot)) ? settingRoot : otherRoots[0] || '')
+    moveUseDefaultInitial.value = true
+    moveState.filePaths = [model.file_path]
+    moveState.createError = ''
+    moveState.open = true
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.bulk.moveLoadFailed', {}))
+  }
+}
+
+const defaultMoveRoot = computed(() =>
+  String(
+    moveDefaultRootOverride.value ||
+      (apiPrefix === 'loras'
+        ? ui.settings.default_lora_root
+        : apiPrefix === 'checkpoints'
+          ? ui.settings.default_checkpoint_root
+          : apiPrefix === 'embeddings'
+            ? ui.settings.default_embedding_root
+            : '') ||
+      moveRoots.value[0] ||
+      '',
+  ),
+)
 
 async function onMoveCreateFolder(absPath: string): Promise<void> {
   moveState.createBusy = true
   moveState.createError = ''
   try {
-    await createModelFolder(absPath)
+    await modelApi.createFolder(absPath)
     await loadMoveData(true)
-    void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: folderTreeKey })
     toast.success(t('webui.folder.created', {}, 'Folder created'))
   } catch (error) {
     moveState.createError = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {}, 'Could not create folder')
@@ -2289,16 +2411,16 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
   const paths = [...moveState.filePaths]
   try {
     if (paths.length === 1) {
-      const res = await moveModelToFolder(paths[0]!, payload.targetPath, payload.useDefaultPaths)
+      const res = await modelApi.moveModel(paths[0]!, payload.targetPath, payload.useDefaultPaths)
       if (detailPath.value === paths[0] && res.new_file_path) pushDetail(res.new_file_path, 'replace')
       toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
       moveState.open = false
-      await queryClient.invalidateQueries({ queryKey: ['loras'] })
-      await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      await queryClient.invalidateQueries({ queryKey: folderTreeKey })
     } else {
-      const summary = await moveModelsToFolderBulk(paths, payload.targetPath, payload.useDefaultPaths)
-      await queryClient.invalidateQueries({ queryKey: ['loras'] })
-      await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+      const summary = await modelApi.moveModelsBulk(paths, payload.targetPath, payload.useDefaultPaths)
+      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      await queryClient.invalidateQueries({ queryKey: folderTreeKey })
       if (summary.failure_count > 0) {
         const failedItems = summary.results.filter((r) => !r.success)
         const failedPaths = failedItems.map((r) => String(r.original_file_path || '')).filter(Boolean)
@@ -2334,7 +2456,7 @@ function openBaseModelDialog(): void {
   if (!selection.count) return
   baseModelDialog.open = true
   if (!baseModelOptions.value.length) {
-    void fetchBaseModels()
+    void modelApi.baseModels()
       .then((list) => {
         baseModelOptions.value = list
       })
@@ -2347,7 +2469,7 @@ async function onBaseModelApply(name: string): Promise<void> {
   baseModelDialog.busy = true
   try {
     await runBulkLoop(t('webui.tasks.titleSettingBaseModel', {}), [...selection.selected], (p) =>
-      saveModelMetadata(p, { base_model: name }).then(() => undefined),
+      modelApi.saveMetadata(p, { base_model: name }).then(() => undefined),
     )
     baseModelDialog.open = false
   } finally {
@@ -2361,7 +2483,7 @@ const bulkRatingPop = reactive({ open: false, x: 0, y: 0 })
 async function onBulkRatingSelect(level: number): Promise<void> {
   bulkRatingPop.open = false
   await runBulkLoop(t('webui.tasks.titleSettingContentRating', {}), [...selection.selected], (p) =>
-    saveModelMetadata(p, { preview_nsfw_level: level }).then(() => undefined),
+    modelApi.saveMetadata(p, { preview_nsfw_level: level }).then(() => undefined),
   )
 }
 
@@ -2378,11 +2500,11 @@ async function onBulkCheckUpdates(): Promise<void> {
     return
   }
   try {
-    const res = await refreshLoraUpdates({ model_ids: ids })
+    const res = await modelApi.refreshUpdates({ model_ids: ids })
     const count = Array.isArray(res.records) ? res.records.length : 0
     toast.success(t('webui.bulk.updatesChecked', { count }))
     selection.exitBulk()
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   }
@@ -2396,10 +2518,10 @@ async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
     return
   }
   try {
-    const res = await refreshLoraUpdates({ model_ids: [id] })
+    const res = await modelApi.refreshUpdates({ model_ids: [id] })
     const count = Array.isArray(res.records) ? res.records.length : 0
     toast.success(t('webui.bulk.updatesChecked', { count }))
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   }
@@ -2427,7 +2549,7 @@ async function onBulkDownloadExamples(force = false): Promise<void> {
     )
   }
   try {
-    await startExampleImagesDownload(hashes, force)
+    await modelApi.startExampleImagesDownload(hashes, force)
     toast.success(t('webui.bulk.exampleDownloadStarted', {}))
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.bulk.exampleDownloadStartFailed', {}))
@@ -2471,14 +2593,14 @@ async function onConfirmAction(): Promise<void> {
   const kind = confirmState.kind
   try {
     if (kind === 'exclude') {
-      await setModelExcluded(paths[0]!, true)
+      await modelApi.setExcluded(paths[0]!, true)
       confirmState.open = false
-      void queryClient.invalidateQueries({ queryKey: ['loras'] })
-      void queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      void queryClient.invalidateQueries({ queryKey: folderTreeKey })
       toast.success(t('webui.bulk.excludedOk', {}, 'Model excluded from library'))
       return
     }
-    const res = kind === 'bulk-delete' ? await bulkDeleteModelsByPath(paths) : await deleteModelByPath(paths[0]!)
+    const res = kind === 'bulk-delete' ? await modelApi.bulkDelete(paths) : await modelApi.deleteModel(paths[0]!)
     const batchIds = collectBatchIds(res)
     const entries = Array.isArray(res.results) ? res.results : []
     const okPaths = entries
@@ -2498,8 +2620,8 @@ async function onConfirmAction(): Promise<void> {
     for (const p of removedPaths) selection.removeSelected(p)
     if (detailPath.value && removedSet.has(detailPath.value)) closeDetail()
     confirmState.open = false
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
-    await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: folderTreeKey })
     const failedCount = Math.max(0, paths.length - totalDeleted)
     if (kind === 'bulk-delete' && failedCount === 0) selection.exitBulk()
 
@@ -2530,8 +2652,8 @@ async function onConfirmAction(): Promise<void> {
           undoUsed = true
           try {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
-            await queryClient.invalidateQueries({ queryKey: ['loras'] })
-            await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+            await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+            await queryClient.invalidateQueries({ queryKey: folderTreeKey })
             toast.success(t('toast.undo.restored', {}, 'Item restored'))
           } catch (error) {
             undoUsed = false
@@ -2769,13 +2891,13 @@ function onSortSelect(value: unknown): void {
   if (value === 'random') {
     void update(
       { sort: `random:${Date.now()}` },
-      { push: true, sortKey: ui.settings.group_by_model ? 'loras_sort_grouped' : 'loras_sort' },
+      { push: true, sortKey: ui.settings.group_by_model ? storageKeys.sortGrouped : storageKeys.sort },
     )
     return
   }
   void update(
     { sort: value as SortValue },
-    { push: true, sortKey: ui.settings.group_by_model ? 'loras_sort_grouped' : 'loras_sort' },
+    { push: true, sortKey: ui.settings.group_by_model ? storageKeys.sortGrouped : storageKeys.sort },
   )
 }
 
@@ -2908,7 +3030,7 @@ function onRetry(): void {
 }
 
 function clearFacetFilters(): void {
-  writeStorage('loras_active_preset', '')
+  writeStorage(storageKeys.activePreset, '')
   void update(
     {
       baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
@@ -2921,7 +3043,7 @@ function clearFacetFilters(): void {
 }
 
 function clearFilters(): void {
-  writeStorage('loras_active_preset', '')
+  writeStorage(storageKeys.activePreset, '')
   void update(
     {
       search: '', favoritesOnly: false, updatesOnly: false,
@@ -2951,7 +3073,7 @@ function clearFilters(): void {
           :class="{ 'location-bar--sticky': !selection.bulkMode }"
           data-testid="library-location-bar"
         >
-          <h1 v-if="!excludedMode" class="sr-only">{{ t('webui.library.title', {}, 'LoRA Library') }}</h1>
+          <h1 v-if="!excludedMode" class="sr-only">{{ pageTitle }}</h1>
 
           <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
             <button
@@ -2984,7 +3106,7 @@ function clearFilters(): void {
                   :class="filters.folder === '' ? 'text-[15.5px] font-semibold text-ink-strong' : 'text-sm font-medium text-muted hover:text-ink'"
                   @click="selectFolder('')"
                 >
-                  {{ t('sidebar.loraRoot', {}, 'LoRA root') }}
+                  {{ apiPrefix === 'loras' ? t('sidebar.loraRoot', {}, 'LoRA root') : t('sidebar.modelRoot', {}) }}
                 </button>
                 <DropdownMenuRoot v-if="crumbSiblings('').length > 0">
                   <DropdownMenuTrigger as-child>
@@ -3266,12 +3388,12 @@ function clearFilters(): void {
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                 :disabled="displayModels.length === 0 || allLoadedSelected"
-                :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
+                :title="allLoadedSelected ? t('webui.bulk.allSelected', {}, 'All loaded selected') : t('webui.bulk.selectAllLoaded', { count: loadedCount }, `Select all ${loadedCount} loaded`)"
                 data-testid="bulk-select-all"
                 @click="selectAllLoaded"
               >
                 <Check :size="12" :stroke-width="1.8" aria-hidden="true" />
-                {{ allLoadedSelected ? t('webui.bulk.allSelected', {}, 'All loaded selected') : t('webui.bulk.selectAllLoaded', { count: loadedCount }, `Select all ${loadedCount} loaded`) }}
+                {{ allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount }) }}
               </button>
               <button
                 v-if="selection.count > 0"
@@ -3617,7 +3739,8 @@ function clearFilters(): void {
           :active-folder="filters.folder || ''"
           @close="exitDuplicatesMode"
           @models-changed="onDuplicatesModelsChanged"
-        />
+      :api-prefix="apiPrefix"
+    />
 
         <!-- Excluded models view: full classic parity on normal ModelCard + search/sort/context menu (board 27) -->
         <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
@@ -3645,6 +3768,8 @@ function clearFilters(): void {
                   :eager="index < 10"
                   :group-by-model="false"
                   :excluded="true"
+                  :subtype-badge-mode="profile.subtypeBadgeMode"
+                  :send-kind="profile.sendKind"
                   @activate="onActivate"
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
@@ -3787,6 +3912,8 @@ function clearFilters(): void {
                   :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
                   :usage-sort="filters.sort.startsWith('usage')"
                   :excluded="Boolean(cell.model.exclude)"
+                  :subtype-badge-mode="profile.subtypeBadgeMode"
+                  :send-kind="profile.sendKind"
                   @open-versions="onOpenVersions"
                   @activate="onActivate"
                   @toggle-favorite="onToggleFavorite"
@@ -3842,7 +3969,7 @@ function clearFilters(): void {
       :class="inspectorAsDrawer ? 'fixed bottom-0 right-0 top-[58px] z-[86] flex max-w-[calc(100vw-16px)] shadow-2xl' : 'flex flex-none'"
       :data-drawer="inspectorAsDrawer ? 'true' : 'false'"
     >
-      <FilterInspector :total="total" @close="ui.filterPanelOpen = false" />
+      <FilterInspector :total="total" :api-prefix="apiPrefix" @close="ui.filterPanelOpen = false" />
     </div>
 
     <!-- Marquee selection rectangle -->
@@ -3888,6 +4015,9 @@ function clearFilters(): void {
       :roots="moveRoots"
       :tree="moveTree"
       :default-root="defaultMoveRoot"
+      :use-default-path-initial="moveUseDefaultInitial"
+      :item-label="profile.pluralNounFallback"
+      :api-prefix="apiPrefix"
       @move="onMoveSubmit"
       @create-folder="onMoveCreateFolder"
       @close="moveState.open = false"
@@ -3933,6 +4063,8 @@ function clearFilters(): void {
       :menu-test-id="cardMenuIsExcluded ? 'excluded-card-context-menu' : 'card-context-menu'"
       :standalone="Boolean(ui.settings.standalone_mode)"
       :enrich-state="cardMenuEnrichState"
+      :send-kind="profile.sendKind"
+      :supports-move-other="profile.supportsMoveOtherSubtype"
       @select="onCardMenuSelect"
       @close="closeCardMenu"
     />
@@ -4098,13 +4230,15 @@ function clearFilters(): void {
     />
     <FilenameTemplateDialog
       v-if="filenameDialogScope"
+      :api-prefix="apiPrefix"
       :open="true"
       :file-paths="filenameDialogScope"
       @close="filenameDialogScope = null"
       @open-settings="ui.settingsDialogOpen = true"
     />
     <ModelDetailSheet
-      v-if="Boolean(detailPath)" 
+      v-if="Boolean(detailPath)"
+      :resource-kind="detailResourceKind" 
       :open="Boolean(detailPath)"
       :file-path="detailPath"
       :initial-model="detailModel"

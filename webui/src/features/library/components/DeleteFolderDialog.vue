@@ -2,15 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Folder, LoaderCircle, Trash2, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import {
-  createModelFolder,
-  deleteFolderByPath,
-  forgetModelFolder,
-  resolveFolderOnDisk,
-  type DeleteFolderResultDto,
-  type ResolveFolderCandidate,
-} from '@/api/lora'
-import { FOLDER_TREE_QUERY_KEY } from '@/api/queryKeys'
+import { type DeleteFolderResultDto, type ResolveFolderCandidate } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
+import { modelFolderTreeKey } from '@/api/queryKeys'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 
@@ -25,11 +19,16 @@ interface RootCandidateRow {
   result: DeleteFolderResultDto | null
 }
 
-const props = defineProps<{
-  open: boolean
-  folderRel: string
-  rootLabel?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    folderRel: string
+    rootLabel?: string
+    apiPrefix?: string
+  }>(),
+  { apiPrefix: 'loras' },
+)
+const modelApi = createModelApi(props.apiPrefix)
 
 const emit = defineEmits<{
   close: []
@@ -252,7 +251,7 @@ onBeforeUnmount(() => {
 async function probeRootRow(seq: number, row: RootCandidateRow): Promise<void> {
   let res: DeleteFolderResultDto
   try {
-    res = await deleteFolderByPath(row.folder_path, true)
+    res = await modelApi.deleteFolder(row.folder_path, true)
   } catch (error) {
     res = { success: false, error: (error as Error)?.message || '' }
   }
@@ -273,7 +272,7 @@ async function fetchManifest(): Promise<void> {
   actionError.value = ''
   try {
     const rel = props.folderRel
-    const resolved = await resolveFolderOnDisk(rel)
+    const resolved = await modelApi.resolveFolder(rel)
     if (seq !== requestSeq || !props.open) return
     if (!resolved || resolved.success === false) {
       loadError.value = resolved?.error || t('webui.folderOps.deleteFolder.loadError', {}, 'Could not inspect folder contents')
@@ -293,7 +292,7 @@ async function fetchManifest(): Promise<void> {
       return
     }
     if (cands.length === 1) {
-      manifest.value = await deleteFolderByPath(cands[0]!.folder_path, true)
+      manifest.value = await modelApi.deleteFolder(cands[0]!.folder_path, true)
       return
     }
 
@@ -349,8 +348,8 @@ function rootRowStatusText(row: RootCandidateRow): string {
 }
 
 async function invalidateAfterDelete(): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: ['loras'] })
-  await queryClient.invalidateQueries({ queryKey: FOLDER_TREE_QUERY_KEY })
+  await queryClient.invalidateQueries({ queryKey: [props.apiPrefix] })
+  await queryClient.invalidateQueries({ queryKey: modelFolderTreeKey(props.apiPrefix) })
 }
 
 function makeUndoAction(absPaths: string[]) {
@@ -359,7 +358,7 @@ function makeUndoAction(absPaths: string[]) {
     if (undone) return
     undone = true
     try {
-      for (const p of absPaths) await createModelFolder(p)
+      for (const p of absPaths) await modelApi.createFolder(p)
       await invalidateAfterDelete()
       toast.success(t('sidebar.deleteFolderResult.restored', {}, 'Folder restored'))
     } catch (error) {
@@ -414,7 +413,7 @@ async function runConfirm(): Promise<void> {
 
   try {
     if (viewState.value === 'missing') {
-      const res = await forgetModelFolder(rel)
+      const res = await modelApi.forgetFolder(rel)
       if (res?.success === true) {
         await invalidateAfterDelete()
         emit('deleted', rel, true)
@@ -435,7 +434,7 @@ async function runConfirm(): Promise<void> {
       const failed: Array<{ path: string; error: string }> = []
       for (const abs of targets) {
         try {
-          const res = await deleteFolderByPath(abs, false)
+          const res = await modelApi.deleteFolder(abs, false)
           if (res?.success === true) succeeded.push({ path: abs, result: res })
           else failed.push({ path: abs, error: String(res?.error || '') })
         } catch (error) {
@@ -463,7 +462,7 @@ async function runConfirm(): Promise<void> {
     }
 
     const targetAbs = candidates.value[0]?.folder_path || ''
-    const res = await deleteFolderByPath(targetAbs, false)
+    const res = await modelApi.deleteFolder(targetAbs, false)
     if (res.success === true) {
       await invalidateAfterDelete()
       emit('deleted', rel, true)

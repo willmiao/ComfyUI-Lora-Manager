@@ -7,3 +7,17 @@ export const STORAGE_KEYS = {
   loraRecursive: 'loras_recursiveSearch',
   loraSearchPrefs: 'loras_search_prefs',
 } as const
+
+/** Page-scoped legacy localStorage keys (`loras_*`, `checkpoints_*`, `embeddings_*`, ...). */
+export function pageStorageKeys(pageType = 'loras') {
+  return {
+    folder: `${pageType}_activeFolder`,
+    sort: `${pageType}_sort`,
+    sortGrouped: `${pageType}_sort_grouped`,
+    recursive: `${pageType}_recursiveSearch`,
+    filters: `${pageType}_filters`,
+    activePreset: `${pageType}_active_preset`,
+    expandedNodes: `${pageType}_expandedNodes`,
+    showEmptyFolders: `${pageType}_showEmptyFolders`,
+  }
+}

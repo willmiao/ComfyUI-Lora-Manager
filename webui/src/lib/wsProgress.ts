@@ -36,7 +36,7 @@ export interface DownloadProgressInfo {
 
 type ProgressMessage = Record<string, unknown>
 
-const LORA_MODEL_TYPES = new Set(['lora', 'loras'])
+const LORA_MODEL_TYPES = new Set(['lora', 'loras', 'checkpoint', 'checkpoints', 'embedding', 'embeddings'])
 const METADATA_STATUSES = new Set([
   'started',
   'processing',

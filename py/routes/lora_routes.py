@@ -1,14 +1,17 @@
-import asyncio
-import json
 import logging
 from aiohttp import web
 from safetensors import safe_open
 from typing import Any, Dict
 from server import PromptServer  # pyright: ignore[reportMissingImports]
 
+from .handlers.model_query_support import (
+    build_folder_index,
+    build_folder_index_json,
+    build_folder_index_response,
+    build_model_details_response,
+)
 from .base_model_routes import BaseModelRoutes
 from .model_route_registrar import ModelRouteRegistrar
-from ..config import config
 from ..services.lora_service import LoraService
 from ..services.service_registry import ServiceRegistry
 from ..services.settings_manager import get_settings_manager
@@ -17,59 +20,10 @@ from ..utils.utils import get_lora_info
 
 logger = logging.getLogger(__name__)
 
-_TRUTHY_VALUES = {"1", "true", "yes", "on"}
 
-
-def _is_truthy(value: Any) -> bool:
-    """Parse an optional boolean query-string flag."""
-    return str(value or "").strip().lower() in _TRUTHY_VALUES
-
-
-def _build_lora_folder_index(models, include_items: bool = True):
-    root = {"count": 0, "folders": {}}
-    if include_items:
-        root["items"] = []
-    for model in models:
-        file_name = model.get("file_name", "")
-        if not file_name or model.get("exclude"):
-            continue
-        folder = str(model.get("folder", "")).replace("\\", "/").strip("/")
-        node = root
-        node["count"] += 1
-        for part in filter(None, folder.split("/")):
-            child = node["folders"].get(part)
-            if child is None:
-                child = {"count": 0, "folders": {}}
-                if include_items:
-                    child["items"] = []
-                node["folders"][part] = child
-            node = child
-            node["count"] += 1
-        if include_items:
-            relative_path = f"{folder}/{file_name}" if folder else file_name
-            node["items"].append(
-                {
-                    "relative_path": relative_path,
-                    "model_name": model.get("model_name") or file_name,
-                }
-            )
-
-    def sort_node(node):
-        if include_items:
-            node["items"].sort(
-                key=lambda item: (item["model_name"].lower(), item["relative_path"].lower())
-            )
-        node["folders"] = dict(sorted(node["folders"].items(), key=lambda pair: pair[0].lower()))
-        for child in node["folders"].values():
-            sort_node(child)
-
-    sort_node(root)
-    return root
-
-
-def _build_lora_folder_index_json(models, include_items: bool = False) -> str:
-    root = _build_lora_folder_index(models, include_items=include_items)
-    return json.dumps({"success": True, "root": root}, ensure_ascii=False)
+# Kept importable from lora_routes for existing callers/tests.
+_build_lora_folder_index = build_folder_index
+_build_lora_folder_index_json = build_folder_index_json
 
 
 class LoraRoutes(BaseModelRoutes):
@@ -112,21 +66,9 @@ class LoraRoutes(BaseModelRoutes):
         )
         registrar.add_prefixed_route(
             "GET",
-            "/api/lm/{prefix}/details",
-            prefix,
-            self.get_lora_details,
-        )
-        registrar.add_prefixed_route(
-            "GET",
             "/api/lm/{prefix}/block-weight-schema",
             prefix,
             self.get_lora_block_weight_schema,
-        )
-        registrar.add_prefixed_route(
-            "GET",
-            "/api/lm/{prefix}/folder-index",
-            prefix,
-            self.get_lora_folder_index,
         )
         registrar.add_prefixed_route(
             "GET",
@@ -212,69 +154,12 @@ class LoraRoutes(BaseModelRoutes):
 
     async def get_lora_details(self, request: web.Request) -> web.Response:
         """Get library details from the cache and local sidecar, without remote requests."""
-        try:
-            lora_name = request.query.get("name")
-            if not lora_name:
-                return web.Response(text="Lora file name is required", status=400)
-
-            metadata = await self.service.get_model_info_by_name(lora_name)
-            if metadata is None:
-                return web.json_response(
-                    {"success": False, "error": "LoRA not found in the local library"},
-                    status=404,
-                )
-            details = dict(metadata)
-            try:
-                annotated = await self.service.annotate_update_flags([details])
-                if annotated:
-                    details = annotated[0]
-            except Exception:
-                details["update_available"] = False
-            file_path = details.get("file_path")
-            if file_path:
-                full_metadata = await self.service.get_model_metadata(file_path)
-                if full_metadata:
-                    details["civitai"] = full_metadata
-                    details["description"] = full_metadata.get(
-                        "description", details.get("description", "")
-                    )
-                model_description = await self.service.get_model_description(file_path)
-                if model_description:
-                    details["modelDescription"] = model_description
-            details["preview_url"] = config.get_preview_static_url(
-                details.get("preview_url", "")
-            )
-            details["preview_source"] = None
-            if file_path:
-                try:
-                    from ..utils.metadata_manager import MetadataManager
-
-                    payload = await MetadataManager.load_metadata_payload(file_path)
-                    if isinstance(payload, dict):
-                        details["preview_source"] = payload.get("preview_source")
-                except Exception:
-                    logger.debug(
-                        "Failed to load preview_source from sidecar for %s",
-                        file_path,
-                        exc_info=True,
-                    )
-            response_payload: Dict[str, Any] = {
-                "success": True,
-                "metadata": details,
-            }
-            # Let the info card render the same license icon set the user
-            # picked in the standalone settings without an extra request.
-            try:
-                settings = get_settings_manager()
-                response_payload["use_new_license_icons"] = settings.get(
-                    "use_new_license_icons", True
-                )
-            except Exception:
-                pass
-            return web.json_response(response_payload)
-        except Exception as e:
-            logger.error(f"Error getting cached lora details: {e}", exc_info=True)
-            return web.json_response({"success": False, "error": str(e)}, status=500)
+        return await build_model_details_response(
+            self.service,
+            request,
+            logger=logger,
+            settings_manager_factory=get_settings_manager,
+        )
 
     async def get_lora_block_weight_schema(self, request: web.Request) -> web.Response:
         """Inspect a LoRA header to expose only the blocks present in the file."""
@@ -306,41 +191,12 @@ class LoraRoutes(BaseModelRoutes):
         ``folders`` (no per-model ``items`` arrays) and is cached by scanner
         ``cache_version`` for large libraries.
         """
-        try:
-            include_items = str(request.query.get("include_items", "")).strip().lower() not in (
-                "false",
-                "0",
-                "no",
-                "off",
-            )
-            if _is_truthy(request.query.get("use_active_filters")):
-                models = await self.service.get_active_filtered_models()
-                root = await asyncio.to_thread(_build_lora_folder_index, models, include_items)
-                return web.json_response({"success": True, "root": root})
-
-            scanner = self.service.scanner
-            cache = await scanner.get_cached_data()
-            models = cache.raw_data
-
-            if include_items:
-                root = await asyncio.to_thread(_build_lora_folder_index, models, include_items)
-                return web.json_response({"success": True, "root": root})
-
-            cache_version = getattr(scanner, "cache_version", None)
-            if isinstance(cache_version, int):
-                key = (id(scanner), cache_version)
-                cached = getattr(self, "_light_folder_index_cache", None)
-                if cached and cached[0] == key:
-                    return web.Response(text=cached[1], content_type="application/json")
-                text = await asyncio.to_thread(_build_lora_folder_index_json, models, False)
-                self._light_folder_index_cache = (key, text)
-                return web.Response(text=text, content_type="application/json")
-
-            text = await asyncio.to_thread(_build_lora_folder_index_json, models, False)
-            return web.Response(text=text, content_type="application/json")
-        except Exception as e:
-            logger.error(f"Error building lora folder index: {e}", exc_info=True)
-            return web.json_response({"success": False, "error": str(e)}, status=500)
+        return await build_folder_index_response(
+            self.service,
+            request,
+            cache_owner=self,
+            logger=logger,
+        )
 
     async def get_lora_usage_tips_by_path(self, request: web.Request) -> web.Response:
         """Get usage tips for a LoRA by its relative path"""

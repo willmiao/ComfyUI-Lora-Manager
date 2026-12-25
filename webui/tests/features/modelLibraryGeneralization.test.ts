@@ -1,0 +1,202 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const wfMocks = vi.hoisted(() => ({
+  fetchWorkflowRegistry: vi.fn(),
+  sendWidgetValueToNodes: vi.fn(),
+  injectPromptTextToNodes: vi.fn(),
+  updateLoraCode: vi.fn(),
+}))
+
+vi.mock('@/api/workflow', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/workflow')>()
+  return {
+    ...actual,
+    fetchWorkflowRegistry: wfMocks.fetchWorkflowRegistry,
+    sendWidgetValueToNodes: wfMocks.sendWidgetValueToNodes,
+    injectPromptTextToNodes: wfMocks.injectPromptTextToNodes,
+    updateLoraCode: wfMocks.updateLoraCode,
+  }
+})
+
+import { getCardSubtypeBadge } from '@/lib/model'
+import { createInitialLibraryQuery, readLibraryFilters } from '@/features/library/libraryQuery'
+import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
+import {
+  buildEmbeddingCode,
+  buildModelCopyPayload,
+  checkpointWidgetName,
+  executePreparedModelSend,
+  filterWidgetTargetNodes,
+  prepareModelSend,
+} from '@/features/library/modelCopySend'
+import { buildCardMenuItems } from '@/features/library/modelActions'
+import { overviewCapabilityFlags } from '@/features/detail/overviewCapabilities'
+import type { LoraModel } from '@/api/types'
+import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
+
+function model(partial: Partial<LoraModel>): LoraModel {
+  return {
+    file_path: '/roots/ckpt/alpha.safetensors',
+    file_name: 'alpha',
+    folder: '',
+    sub_type: 'checkpoint',
+    model_name: 'Alpha',
+    ...partial,
+  } as unknown as LoraModel
+}
+
+describe('model library profiles, badges and card actions', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    for (const fn of Object.values(wfMocks)) fn.mockReset()
+  })
+
+  it('maps profiles for Loras, Checkpoints, Embeddings and generic future pages', () => {
+    const lora = getModelLibraryProfile('loras')
+    const ckpt = getModelLibraryProfile('checkpoints')
+    const emb = getModelLibraryProfile('embeddings')
+    expect(lora).toMatchObject({ subtypeBadgeMode: 'non-dominant', sendKind: 'lora', supportsUsageTips: true })
+    expect(ckpt).toMatchObject({
+      subtypeBadgeMode: 'all',
+      sendKind: 'model-widget',
+      supportsSamplingPresets: true,
+      supportsMoveOtherSubtype: true,
+    })
+    expect(emb).toMatchObject({
+      subtypeBadgeMode: 'none',
+      sendKind: 'prompt-append',
+      supportsTriggerWords: false,
+      supportsUsageTips: false,
+    })
+    const future = getModelLibraryProfile('other')
+    expect(future.apiPrefix).toBe('other')
+    expect(future.pageType).toBe('other')
+  })
+
+  it('renders compact card subtype badges per mode', () => {
+    expect(getCardSubtypeBadge('checkpoint', 'all')).toBe('CKPT')
+    expect(getCardSubtypeBadge('diffusion_model', 'all')).toBe('DM')
+    expect(getCardSubtypeBadge('lora', 'non-dominant')).toBeNull()
+    expect(getCardSubtypeBadge('embedding', 'none')).toBeNull()
+    expect(getCardSubtypeBadge('checkpoint', 'none')).toBeNull()
+  })
+
+  it('scopes Overview slots per resource kind (Embedding has no trigger words; Checkpoint has Sampling Presets)', () => {
+    expect(overviewCapabilityFlags('embeddings', 5)).toEqual({ usageTips: false, triggerMode: 'hidden', samplingPresets: false })
+    expect(overviewCapabilityFlags('checkpoints', 0)).toEqual({ usageTips: false, triggerMode: 'hidden', samplingPresets: true })
+    expect(overviewCapabilityFlags('loras', 0)).toEqual({ usageTips: true, triggerMode: 'full', samplingPresets: false })
+  })
+
+  it('scopes stored sort/folder state per pageType without cross-page bleed', () => {
+    localStorage.setItem('loras_activeFolder', 'lora-folder')
+    localStorage.setItem('checkpoints_activeFolder', 'ckpt-folder')
+    localStorage.setItem('embeddings_sort', 'date:desc')
+    const qLora = createInitialLibraryQuery({}, 'loras')!
+    const qCkpt = createInitialLibraryQuery({}, 'checkpoints')!
+    expect(qLora.folder).toBe('lora-folder')
+    expect(qCkpt.folder).toBe('ckpt-folder')
+    expect(readLibraryFilters(qCkpt).sort).not.toBe('date:desc')
+    const qEmb = createInitialLibraryQuery({}, 'embeddings')!
+    expect(readLibraryFilters(qEmb).sort).toBe('date:desc')
+  })
+
+  it('builds type-specific Copy payloads and embedding prompt syntax', () => {
+    const profileCkpt = getModelLibraryProfile('checkpoints')
+    const profileEmb = getModelLibraryProfile('embeddings')
+    expect(buildModelCopyPayload(model({ file_name: 'my-sdxl' }), profileCkpt)).toEqual({
+      text: 'my-sdxl',
+      messageKey: 'modelCard.actions.checkpointNameCopied',
+      fallbackMessage: 'Checkpoint name copied',
+    })
+    const embModel = model({ file_name: 'line.art.v2', folder: '/styles/line', sub_type: 'embedding' })
+    expect(buildEmbeddingCode(embModel)).toBe('embedding:styles/line/line.art.v2')
+    expect(buildModelCopyPayload(embModel, profileEmb).messageKey).toBe('modelCard.actions.embeddingNameCopied')
+    expect(checkpointWidgetName({ sub_type: 'diffusion_model' })).toBe('unet_name')
+    expect(checkpointWidgetName({ sub_type: 'checkpoint' })).toBe('ckpt_name')
+  })
+
+  it('offers a single Send item and Move-to-other-type action for checkpoints in card menu', () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    const items = buildCardMenuItems({
+      favorite: false,
+      sourceLabel: null,
+      hasHash: true,
+      standalone: false,
+      excluded: false,
+      sendKind: 'model-widget',
+      moveOtherLabel: 'Diffusion Model',
+    })
+    const ids = items.map((i) => i.id)
+    expect(ids).toContain('send-append')
+    expect(ids).not.toContain('send-workflow')
+    expect(ids).not.toContain('send-replace')
+    expect(ids).toContain('move-other')
+    expect(items.find((i) => i.id === 'move-other')?.params).toEqual({ otherType: 'Diffusion Model' })
+    expect(items.find((i) => i.id === 'copy-syntax')?.labelKey).toBe('modelCard.actions.copyCheckpointName')
+
+    const loraIds = buildCardMenuItems({ favorite: false, sourceLabel: null, hasHash: true, standalone: false, excluded: false }).map((i) => i.id)
+    expect(loraIds).toContain('send-workflow')
+    expect(loraIds).not.toContain('move-other')
+  })
+
+  it('filters widget target nodes to enabled nodes with ckpt_name/unet_name and sends relative path via replace', async () => {
+    const nodesMap = {
+      '10': { id: 10, mode: 0, widget_names: ['ckpt_name'], title: 'Load Checkpoint', comfy_class: 'CheckpointLoaderSimple' },
+      '11': { id: 11, mode: 0, widget_names: ['unet_name'], title: 'Load Diffusion', comfy_class: 'UNETLoader' },
+      '12': { id: 12, mode: 4, widget_names: ['ckpt_name'], title: 'Bypassed' },
+    }
+    const filtered = filterWidgetTargetNodes(nodesMap, 'ckpt_name')
+    expect(filtered.map((n) => n.key)).toEqual(['10'])
+
+    const profile = getModelLibraryProfile('checkpoints')
+    const modelApi = { relativePaths: vi.fn().mockResolvedValue(['sdxl/alpha.safetensors']) }
+    wfMocks.fetchWorkflowRegistry.mockResolvedValue(nodesMap)
+    wfMocks.sendWidgetValueToNodes.mockResolvedValue({ success: true, updatedCount: 1, succeededCount: 1 })
+
+    const prepared = await prepareModelSend(
+      [model({ sub_type: 'diffusion_model', file_path: '/models/unet/alpha.safetensors' })],
+      profile,
+      {},
+      modelApi as never,
+    )
+    // Primary model is diffusion_model -> unet_name node '11'
+    expect(prepared).not.toBeNull()
+    expect(modelApi.relativePaths).toHaveBeenCalledWith('alpha', 10)
+
+    // Re-run with checkpoint model -> matches node '10' directly (1 target)
+    const preparedCkpt = await prepareModelSend([model({})], profile, {}, modelApi as never)
+    expect(preparedCkpt!.targets.map((t) => t.key)).toEqual(['10'])
+    await executePreparedModelSend(preparedCkpt!)
+    expect(wfMocks.sendWidgetValueToNodes).toHaveBeenCalledWith(
+      'ckpt_name',
+      'sdxl/alpha.safetensors',
+      [{ node_id: 10, graph_id: null }],
+    )
+  })
+
+  it('appends embedding:... codes to eligible prompt target widgets', async () => {
+    const promptNodes = {
+      p1: { id: 'p1', mode: 0, marker_role: 'send_prompt_target', capabilities: { has_text_widget: true, text_widget_connected: false } },
+      p2: { id: 'p2', mode: 0, capabilities: { has_text_widget: true, text_widget_connected: true } },
+      p3: { id: 'p3', mode: 0, capabilities: { has_text_widget: false } },
+    }
+    wfMocks.fetchWorkflowRegistry.mockResolvedValue(promptNodes)
+    wfMocks.injectPromptTextToNodes.mockResolvedValue({ success: true, updatedCount: 1 })
+
+    const prepared = await prepareModelSend(
+      [model({ sub_type: 'embedding', file_name: 'detail', folder: 'char' })],
+      getModelLibraryProfile('embeddings'),
+      {},
+      { relativePaths: vi.fn() } as never,
+    )
+    expect(prepared).not.toBeNull()
+    expect(prepared!.targets.map((t) => t.key)).toEqual(['p1'])
+    expect(prepared!.mode).toBe('append')
+
+    const result = await executePreparedModelSend(prepared!)
+    expect(result.ok).toBe(true)
+    expect(wfMocks.injectPromptTextToNodes).toHaveBeenCalledWith('embedding:char/detail', [{ node_id: 'p1', graph_id: null }], 'append')
+  })
+})

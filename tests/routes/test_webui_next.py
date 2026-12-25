@@ -307,6 +307,14 @@ def _build_app(static_root: Optional[Path]) -> web.Application:
     )
     app = web.Application(middlewares=[create_webui_next_middleware(renderer)])
     app.router.add_get("/loras", _legacy_loras)
+    app.router.add_get(
+        "/checkpoints",
+        lambda request: web.Response(text="legacy-checkpoints", content_type="text/html"),
+    )
+    app.router.add_get(
+        "/embeddings",
+        lambda request: web.Response(text="legacy-embeddings", content_type="text/html"),
+    )
     app.router.add_post("/loras", _legacy_post)
     app.router.add_get("/loras/recipes", _legacy_recipes)
     app.router.add_get("/api/lm/loras/list", _legacy_api)
@@ -652,8 +660,33 @@ async def test_default_module_middleware_uses_static_root(
 # ---------------------------------------------------------------------------
 
 
-def test_preview_allowlist_is_exactly_loras_page() -> None:
-    assert PREVIEW_PAGE_PATHS == frozenset({"/loras"})
+def test_preview_allowlist_covers_native_model_pages() -> None:
+    assert PREVIEW_PAGE_PATHS == frozenset({"/loras", "/checkpoints", "/embeddings"})
+
+
+@pytest.mark.parametrize(
+    ("path", "legacy_marker"),
+    [("/checkpoints", "legacy-checkpoints"), ("/embeddings", "legacy-embeddings")],
+)
+async def test_checkpoints_and_embeddings_preview_shell_and_legacy_bridge(
+    tmp_path: Path, path: str, legacy_marker: str
+) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        response = await client.get(path, params={"ui": "next"})
+        body = await response.text()
+        assert response.status == 200
+        assert '<div id="app"></div>' in body
+        assert legacy_marker not in body
+        _assert_preview_cookie_set(response)
+
+        cookie_only = await client.get(path)
+        assert '<div id="app"></div>' in await cookie_only.text()
+
+        bridged = await client.get(path, params={"ui": "legacy"})
+        assert legacy_marker in await bridged.text()
 
 
 def test_register_middleware_is_idempotent() -> None:

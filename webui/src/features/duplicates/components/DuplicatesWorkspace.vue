@@ -3,14 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, Check, Image as ImageIcon, Trash2, X } from '@lucide/vue'
-import {
-  bulkDeleteModelsByPath,
-  collectBatchIds,
-  fetchDuplicateGroups,
-  undoDeleteBatch,
-  verifyDuplicateHashes,
-  type DuplicateGroup,
-} from '@/api/lora'
+import { collectBatchIds, undoDeleteBatch, type DuplicateGroup } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
 import type { LoraModel } from '@/api/types'
 import {
   KEEP_ALL,
@@ -38,9 +32,11 @@ import { t } from '@/i18n'
 const props = withDefaults(
   defineProps<{
     activeFolder?: string
+    apiPrefix?: string
   }>(),
   {
     activeFolder: '',
+    apiPrefix: 'loras',
   },
 )
 
@@ -50,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const toast = useToastStore()
+const modelApi = createModelApi(props.apiPrefix)
 const queryClient = useQueryClient()
 const route = useRoute()
 
@@ -95,7 +92,7 @@ async function loadGroups(options: { preserveKeep?: boolean } = {}): Promise<voi
   loading.value = true
   errorMsg.value = ''
   try {
-    let opts: Parameters<typeof fetchDuplicateGroups>[0]
+    let opts: Parameters<typeof modelApi.findDuplicates>[0]
     if (scopeMode.value === 'filtered') {
       const filters = readLibraryFilters(route?.query ?? {})
       opts = {
@@ -110,7 +107,7 @@ async function loadGroups(options: { preserveKeep?: boolean } = {}): Promise<voi
       const folder = scopeMode.value === 'folder' && props.activeFolder ? props.activeFolder : undefined
       opts = { folder }
     }
-    const res = await fetchDuplicateGroups(opts)
+    const res = await modelApi.findDuplicates(opts)
     if (seq !== loadGroupsSeq) return
     const nextGroups = Array.isArray(res.groups) ? res.groups : []
     groups.value = nextGroups
@@ -327,7 +324,7 @@ async function onVerify(): Promise<void> {
 
     for (const groupPaths of groupPathsList) {
       try {
-        const res = await verifyDuplicateHashes(groupPaths)
+        const res = await modelApi.verifyDuplicates(groupPaths)
         if (res.verified_as_duplicates === false) allVerified = false
         for (const p of res.mismatched_files || []) mismatched.add(p)
         if (res.new_hash_map) Object.assign(newHashMap, res.new_hash_map)
@@ -387,7 +384,7 @@ async function onConfirmDelete(): Promise<void> {
   cleanupBusy.value = true
   confirmError.value = ''
   try {
-    const res = await bulkDeleteModelsByPath(paths)
+    const res = await modelApi.bulkDelete(paths)
     const batchIds = collectBatchIds(res)
     const results = Array.isArray(res.results) ? res.results : null
     const failedResults = results ? results.filter((r) => r && r.success === false) : []
@@ -424,7 +421,7 @@ async function onConfirmDelete(): Promise<void> {
     }
 
     emit('models-changed')
-    void queryClient.invalidateQueries({ queryKey: ['loras'] })
+    void queryClient.invalidateQueries({ queryKey: [props.apiPrefix] })
     await loadGroups({ preserveKeep: true })
 
     if (partial) {
@@ -470,7 +467,7 @@ async function onConfirmDelete(): Promise<void> {
           try {
             for (const id of batchIds) await undoDeleteBatch(id)
             await loadGroups({ preserveKeep: true })
-            await queryClient.invalidateQueries({ queryKey: ['loras'] })
+            await queryClient.invalidateQueries({ queryKey: [props.apiPrefix] })
             emit('models-changed')
             toast.success(
               t('webui.duplicates.undoSuccess', {}),

@@ -88,13 +88,14 @@ interface NavItem {
   icon: typeof Layers
   current?: boolean
   settingKey?: keyof typeof ui.settings
+  native?: boolean
 }
 
 const allNavItems: NavItem[] = [
-  { key: 'loras', path: '/loras', labelKey: 'header.navigation.loras', fallback: 'LoRAs', icon: Layers, current: true },
+  { key: 'loras', path: '/loras', labelKey: 'header.navigation.loras', fallback: 'LoRAs', icon: Layers, native: true },
   { key: 'recipes', path: '/loras/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen },
-  { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck },
-  { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code },
+  { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck, native: true },
+  { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code, native: true },
   { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models' },
   { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows' },
   { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards' },
@@ -102,20 +103,33 @@ const allNavItems: NavItem[] = [
 ]
 
 const navItems = computed(() =>
-  allNavItems.filter((item) => {
-    // A1 merge scope: only LoRA module is native; hide classic module links in top bar.
-    if (!item.current && !SHOW_CLASSIC_MODULE_NAV) return false
-    if (!item.settingKey) return true
-    // Legacy hides a module only when the setting is explicitly disabled.
-    return ui.settings[item.settingKey] !== false
-  }),
+  allNavItems
+    .filter((item) => {
+      // Native pages are always shown; classic module links follow SHOW_CLASSIC_MODULE_NAV.
+      if (!item.native && !SHOW_CLASSIC_MODULE_NAV) return false
+      if (!item.settingKey) return true
+      // Legacy hides a module only when the setting is explicitly disabled.
+      return ui.settings[item.settingKey] !== false
+    })
+    .map((item) => ({ ...item, current: route.path === item.path })),
 )
 
-const isLibrary = computed(() => route.name === 'library')
+const isLibrary = computed(
+  () =>
+    Boolean(route.meta?.apiPrefix) ||
+    route.path === '/loras' ||
+    route.path === '/checkpoints' ||
+    route.path === '/embeddings',
+)
 const libraryLink = computed(() => {
   const uiParam = firstQueryString(route.query.ui)
   return { path: '/loras', query: uiParam === 'next' ? { ui: 'next' } : {} }
 })
+
+function navItemLink(item: NavItem) {
+  const uiParam = firstQueryString(route.query.ui)
+  return { path: item.path, query: uiParam === 'next' ? { ui: 'next' } : {} }
+}
 
 // ---------------------------------------------------------------------------
 // Search
@@ -282,8 +296,8 @@ const {
 } = useTriggerFocusRestore()
 
 function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
-  if (item.current) {
-    void router.push(libraryLink.value)
+  if (item.native) {
+    void router.push(navItemLink(item))
   } else {
     window.location.href = runtime.legacyUrl(item.path)
   }
@@ -308,11 +322,15 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
       <nav class="header-nav flex min-w-0 items-center gap-0.5" :aria-label="t('header.mainNavAria', {})">
         <template v-for="item in navItems" :key="item.key">
           <RouterLink
-            v-if="item.current"
-            :to="libraryLink"
+            v-if="item.native"
+            :to="navItemLink(item)"
             :title="t(item.labelKey, {}, item.fallback)"
-            aria-current="page"
-            class="nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active transition-colors duration-150"
+            :aria-current="item.current ? 'page' : undefined"
+            :class="
+              item.current
+                ? 'nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active transition-colors duration-150'
+                : 'nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-sm font-medium text-muted transition-colors hover:bg-hover hover:text-ink'
+            "
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>

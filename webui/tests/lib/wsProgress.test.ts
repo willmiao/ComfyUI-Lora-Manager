@@ -116,14 +116,20 @@ describe('classifyFetchProgress', () => {
 
   it('ignores scan frames for other model types or page types', () => {
     for (const extra of [
-      { model_type: 'checkpoint' },
-      { model_type: 'embeddings' },
+      { model_type: 'vae' },
+      { model_type: 'upscaler' },
       { pageType: 'recipes' },
-      { pageType: 'checkpoints' },
       { model_type: 'lora', pageType: 'recipes' },
     ]) {
       const res = classifyFetchProgress({ type: 'scan_progress', status: 'started', ...extra })
       expect(res).toEqual({ kind: 'ignore', taskId: '', patch: {} })
+    }
+  })
+
+  it('classifies checkpoint and embedding scan frames for native library pages', () => {
+    for (const modelType of ['checkpoint', 'checkpoints', 'embedding', 'embeddings']) {
+      const res = classifyFetchProgress({ type: 'scan_progress', status: 'started', model_type: modelType })
+      expect(res.kind).toBe('scan')
     }
   })
 

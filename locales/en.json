@@ -3812,6 +3812,7 @@
       "linkCopied": "View link copied to clipboard.",
       "refreshOptions": "Refresh options",
       "refreshed": "Library refreshed.",
+      "noDestinationRoots": "No destination model roots are configured for this model type.",
       "refreshFailed": "Could not refresh the library: {message}",
       "clipboardFailed": "Could not copy to clipboard.",
       "refreshError": "Could not refresh the list; showing the last loaded results.",

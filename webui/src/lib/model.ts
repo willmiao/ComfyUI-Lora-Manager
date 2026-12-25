@@ -24,6 +24,36 @@ export function getSubtypeBadge(subType: string | null | undefined): { badge: st
   return { badge: key.toUpperCase().slice(0, 12), full: subType || 'LoRA' }
 }
 
+export type SubtypeBadgeMode = 'non-dominant' | 'all' | 'none'
+
+const COMPACT_SUBTYPE_BADGES: Record<string, string> = {
+  lora: 'LORA',
+  locon: 'LYCO',
+  dora: 'DORA',
+  checkpoint: 'CKPT',
+  diffusion_model: 'DM',
+  embedding: 'EMB',
+}
+
+/**
+ * Compact top-left card badge label, or null when the subtype badge is hidden.
+ * - `non-dominant` (LoRAs page): hides `LORA`, keeps existing badge labels for others.
+ * - `all` (Checkpoints page): shows `CKPT` / `DM` so neither subtype dominates.
+ * - `none` (Embeddings page): hides subtype badges entirely.
+ */
+export function getCardSubtypeBadge(
+  subType: string | null | undefined,
+  mode: SubtypeBadgeMode = 'non-dominant',
+): string | null {
+  if (mode === 'none') return null
+  if (mode === 'non-dominant') {
+    const badge = getSubtypeBadge(subType).badge
+    return badge === 'LORA' ? null : badge
+  }
+  const key = (subType || 'lora').toLowerCase()
+  return COMPACT_SUBTYPE_BADGES[key] || getSubtypeBadge(key).badge.slice(0, 6)
+}
+
 /** Display name respects the existing `model_name_display` setting. */
 export function getDisplayName(model: Pick<LoraModel, 'model_name' | 'file_name'>, settings?: AppSettings): string {
   const useFileName = settings?.model_name_display === 'file_name'

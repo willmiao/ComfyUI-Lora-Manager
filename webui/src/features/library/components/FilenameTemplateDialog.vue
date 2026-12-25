@@ -2,7 +2,10 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { LoaderCircle, RefreshCw, TriangleAlert, X } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { cancelCurrentLoraTask, runFilenameTemplate, type FilenameTemplateRunDto } from '@/api/lora'
+import { type FilenameTemplateRunDto } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
+import { modelListRootKey } from '@/api/queryKeys'
+import { getModelLibraryProfile } from '../modelLibraryProfile'
 import { t } from '@/i18n'
 import { openDownloadProgressSocket } from '@/lib/wsProgress'
 import { runtime } from '@/runtime/adapter'
@@ -26,8 +29,9 @@ const props = withDefaults(
     open: boolean
     filePaths?: string[]
     folderPaths?: string[]
+    apiPrefix?: string
   }>(),
-  { filePaths: () => [], folderPaths: () => [] },
+  { filePaths: () => [], folderPaths: () => [], apiPrefix: 'loras' },
 )
 
 const emit = defineEmits<{
@@ -37,6 +41,8 @@ const emit = defineEmits<{
 }>()
 
 const queryClient = useQueryClient()
+const modelApi = createModelApi(props.apiPrefix)
+const listRoot = modelListRootKey(props.apiPrefix)
 const uiStore = useUiStore()
 const toast = useToastStore()
 const instance = getCurrentInstance()
@@ -74,7 +80,8 @@ const currentTemplate = computed(() => {
   } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     map = raw as Record<string, unknown>
   }
-  const value = map.lora ?? map.loras
+  const modelType = getModelLibraryProfile(props.apiPrefix).modelType
+  const value = map[modelType] ?? map[props.apiPrefix] ?? map.lora
   return typeof value === 'string' ? value : ''
 })
 
@@ -324,7 +331,7 @@ function requestCancelOrClose(): void {
   if (cancelSentForRun || cancelRequested.value) return
   cancelSentForRun = true
   cancelRequested.value = true
-  void cancelCurrentLoraTask().catch(() => {
+  void modelApi.cancelTask().catch(() => {
     // Best-effort cancel request; the in-flight task response will settle the dialog state.
   })
 }
@@ -372,7 +379,7 @@ async function runPreview(): Promise<void> {
   cancelledNotice.value = false
   cancelSentForRun = false
   try {
-    const res = await runFilenameTemplate(requestPayload(true))
+    const res = await modelApi.runFilenameTemplate(requestPayload(true))
     if (seq !== requestSeq || !props.open) return
     if (res.status === 'cancelled') {
       preview.value = res
@@ -440,7 +447,7 @@ async function runApply(): Promise<void> {
       socket = { close: () => {} }
     }
 
-    const res = await runFilenameTemplate(requestPayload(false))
+    const res = await modelApi.runFilenameTemplate(requestPayload(false))
 
     if (res.status === 'cancelled') {
       applyResult.value = res
@@ -448,7 +455,7 @@ async function runApply(): Promise<void> {
       applySummaryMessage.value = res.message || ''
       activeTab.value = issues.value.length > 0 ? 'issues' : 'moves'
       toast.warning(t('webui.filename.cancelledNotice', {}))
-      await queryClient.invalidateQueries({ queryKey: ['loras'] })
+      await queryClient.invalidateQueries({ queryKey: [listRoot] })
       return
     }
 
@@ -463,7 +470,7 @@ async function runApply(): Promise<void> {
       return
     }
 
-    await queryClient.invalidateQueries({ queryKey: ['loras'] })
+    await queryClient.invalidateQueries({ queryKey: [listRoot] })
 
     if (partialFailure) {
       applyResult.value = res

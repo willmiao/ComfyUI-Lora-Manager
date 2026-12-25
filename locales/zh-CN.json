@@ -3812,6 +3812,7 @@
             "linkCopied": "[TODO: Translate] View link copied to clipboard.",
             "refreshOptions": "[TODO: Translate] Refresh options",
             "refreshed": "[TODO: Translate] Library refreshed.",
+            "noDestinationRoots": "[TODO: Translate] No destination model roots are configured for this model type.",
             "refreshFailed": "[TODO: Translate] Could not refresh the library: {message}",
             "clipboardFailed": "[TODO: Translate] Could not copy to clipboard.",
             "refreshError": "[TODO: Translate] Could not refresh the list; showing the last loaded results.",

@@ -1,7 +1,7 @@
-import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { AppSettings, LoraListParams, LoraModel, ModelListResponse } from '@/api/types'
-import { fetchLoras } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
 import { filterKey, type LibraryFilters } from './libraryQuery'
 import { EMPTY_WILDCARD_MARKER, licenseListQueryParams } from './filterState'
 import { pagesForItemRange } from './virtualWindow'
@@ -86,16 +86,18 @@ interface WindowedPageData {
 
 export function useLibraryData(
   filters: Ref<LibraryFilters>,
-  options?: { windowRange?: Ref<{ start: number; end: number }> },
+  options?: { windowRange?: Ref<{ start: number; end: number }>; apiPrefix?: MaybeRefOrGetter<string> },
 ) {
   const ui = useUiStore()
   const queryClient = useQueryClient()
   const windowRange = options?.windowRange ?? ref({ start: 0, end: 120 })
+  const apiPrefix = computed(() => toValue(options?.apiPrefix) || 'loras')
+  const modelApi = computed(() => createModelApi(apiPrefix.value))
 
   // Same base key prefix `['loras', 'list']` so every existing list invalidation
   // (favorite, metadata save, delete, refresh, etc.) also invalidates window pages.
   const baseQueryKey = computed(() => [
-    'loras',
+    apiPrefix.value,
     'list',
     'window',
     filterKey(filters.value),
@@ -132,7 +134,7 @@ export function useLibraryData(
           if (filters.value.baseModels?.includes(EMPTY_WILDCARD_MARKER)) {
             return Promise.resolve({ items: [], total: 0, page, page_size: LORA_PAGE_SIZE, total_pages: 0 })
           }
-          return fetchLoras(listParamsFor(filters.value, page, ui.settings, ui.searchOptions), undefined, signal)
+          return modelApi.value.list(listParamsFor(filters.value, page, ui.settings, ui.searchOptions), signal)
         },
         select: (data: ModelListResponse): WindowedPageData => ({ pageNumber: page, data }),
         staleTime: 15_000,
@@ -274,9 +276,9 @@ export function useLibraryData(
   }
 
   const updatesCountQuery = useQuery({
-    queryKey: ['loras', 'updates-count'],
+    queryKey: computed(() => [apiPrefix.value, 'updates-count']),
     queryFn: () =>
-      fetchLoras({
+      modelApi.value.list({
         page: 1,
         page_size: 1,
         sort_by: 'date:desc',
