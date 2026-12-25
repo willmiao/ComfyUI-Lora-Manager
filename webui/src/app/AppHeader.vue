@@ -296,13 +296,11 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
       <RouterLink
         :to="libraryLink"
         :aria-label="t('header.brandHomeAria', {})"
-        class="flex flex-none items-center gap-[9px]"
+        class="brand-link flex flex-none items-center gap-[9px] rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <rect width="26" height="26" rx="7" fill="var(--lm-accent)" />
-          <path d="M6.8 9.6 13 6.4l6.2 3.2L13 12.8 6.8 9.6Z" fill="var(--lm-accent-ink)" />
-          <path d="m6.8 13.1 6.2 3.2 6.2-3.2" stroke="var(--lm-accent-ink)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="m6.8 16.5 6.2 3.2 6.2-3.2" stroke="var(--lm-accent-ink)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        <svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <rect class="brand-mark-bg" width="26" height="26" rx="7" />
+          <path class="brand-mark-glyph" d="M7.2 6.3h4.6v8.74h2.3l4.56 4.56H7.2Z" />
         </svg>
         <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
       </RouterLink>
@@ -314,7 +312,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             :to="libraryLink"
             :title="t(item.labelKey, {}, item.fallback)"
             aria-current="page"
-            class="nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active"
+            class="nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active transition-colors duration-150"
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
@@ -559,6 +557,39 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 </template>
 
 <style scoped>
+.brand-mark {
+  flex: none;
+  transform-origin: center;
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.brand-mark-bg {
+  fill: var(--lm-accent-soft);
+  transition: fill 180ms ease;
+}
+
+.brand-mark-glyph {
+  fill: var(--lm-accent);
+  transition: fill 180ms ease;
+}
+
+.brand-link:hover .brand-mark-bg {
+  fill: color-mix(in srgb, var(--lm-accent) 20%, transparent);
+}
+
+.brand-link:active .brand-mark {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark {
+    transition: none;
+  }
+  .brand-link:active .brand-mark {
+    transform: none;
+  }
+}
+
 .header-search {
   width: clamp(280px, 25vw, 360px);
   height: 36px;
@@ -577,7 +608,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
   }
 }
 
-@media (max-width: 1240px) {
+/* With all 8 module links shown, full labels need ~1420px so they never overlap the search box. */
+@media (max-width: 1420px) {
   .nav-label {
     display: none;
   }

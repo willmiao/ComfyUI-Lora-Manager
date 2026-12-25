@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
     <AppHeader />
     <div class="flex min-h-0 flex-1">
       <FolderRail v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden" @apply-template="onRailApplyTemplate" />
-      <main id="library-main" class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <main id="library-main" class="library-main flex min-h-0 min-w-0 flex-1 flex-col">
         <RouterView />
       </main>
     </div>
@@ -284,3 +284,21 @@ onBeforeUnmount(() => {
     />
   </div>
 </template>
+
+<style scoped>
+/* One quiet fade on shell mount; never re-triggered by search or filter query updates. */
+@media (prefers-reduced-motion: no-preference) {
+  .library-main {
+    animation: lm-main-enter 180ms ease-out;
+  }
+}
+
+@keyframes lm-main-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+</style>

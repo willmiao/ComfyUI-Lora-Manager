@@ -41,24 +41,42 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('A1 top-bar scope (only native LoRA module shown)', () => {
-  it('SHOW_CLASSIC_MODULE_NAV is false per merge A1 decision', () => {
-    expect(SHOW_CLASSIC_MODULE_NAV).toBe(false)
+describe('top-bar module links (transitional classic entries temporarily restored)', () => {
+  it('SHOW_CLASSIC_MODULE_NAV is true while transitional links are restored', () => {
+    expect(SHOW_CLASSIC_MODULE_NAV).toBe(true)
   })
 
-  it('hides all 7 classic module links in desktop header nav even when their settings are enabled', async () => {
+  it('shows LoRAs plus the 7 classic module links in desktop header nav when module settings are enabled', async () => {
     const w = await mountHeader(true)
     const nav = w.find('nav.header-nav')
     expect(nav.exists()).toBe(true)
     const anchors = nav.findAll('a[href]')
-    // Only the native LoRA RouterLink remains (renders a single <a href="/loras...">); all 7 classic module <a> links gone.
-    expect(anchors.length).toBe(1)
+    expect(anchors.length).toBe(8)
     expect(anchors[0].attributes('href')).toContain('/loras')
     expect(anchors[0].attributes('href')).not.toContain('ui=legacy')
-    expect(nav.text()).toContain('LoRAs')
-    for (const label of ['Recipes', 'Checkpoints', 'Embeddings', 'Workflows', 'Wildcards']) {
-      expect(nav.text()).not.toContain(label)
+    const hrefs = anchors.map((a) => a.attributes('href') ?? '')
+    for (const path of ['/loras/recipes', '/checkpoints', '/embeddings', '/other', '/workflows', '/wildcards', '/statistics']) {
+      expect(hrefs.some((href) => href.includes(path))).toBe(true)
     }
+  })
+
+  it('still hides links for modules explicitly disabled in settings', async () => {
+    const w = await mountHeader(false)
+    const hrefs = w.findAll('nav.header-nav a[href]').map((a) => a.attributes('href') ?? '')
+    expect(hrefs.length).toBe(5)
+    expect(hrefs.some((href) => href.includes('/other'))).toBe(false)
+    expect(hrefs.some((href) => href.includes('/workflows'))).toBe(false)
+    expect(hrefs.some((href) => href.includes('/wildcards'))).toBe(false)
+    expect(hrefs.some((href) => href.includes('/loras/recipes'))).toBe(true)
+  })
+
+  it('renders the vector L brand mark driven by theme accent tokens', async () => {
+    const w = await mountHeader(true)
+    const mark = w.find('svg.brand-mark')
+    expect(mark.exists()).toBe(true)
+    expect(mark.find('rect.brand-mark-bg').exists()).toBe(true)
+    expect(mark.find('path.brand-mark-glyph').exists()).toBe(true)
+    expect(mark.html()).not.toMatch(/#[0-9a-fA-F]{3,8}/)
   })
 
   it('both desktop and mobile navigation loops consume the single filtered navItems source', () => {

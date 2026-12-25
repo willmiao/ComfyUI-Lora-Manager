@@ -8,6 +8,8 @@
  * so new UI users are not sent to classic module pages. Direct URLs remain
  * reachable for intentional side-by-side comparison.
  *
- * Flip to `true` only if we explicitly want to restore the transitional links.
+ * Temporarily set to `true` on 2026-12-25 per user request to restore the
+ * transitional classic module links for side-by-side browsing. Set back to
+ * `false` for the strict A1 merge scope.
  */
-export const SHOW_CLASSIC_MODULE_NAV = false
+export const SHOW_CLASSIC_MODULE_NAV = true
