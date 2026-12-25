@@ -41,7 +41,15 @@ from ...services.use_cases.bulk_metadata_refresh_use_case import (
     count_fetch_candidates,
 )
 from ...services.model_lifecycle_service import delete_model_artifacts
-from ...services.settings_manager import get_settings_manager
+from ...services.settings_manager import _get_supported_base_models, get_settings_manager
+from ...services.settings_validation import (
+    validate_base_model_path_mappings,
+    validate_download_root_rules,
+    validate_filename_templates,
+    validate_path_templates,
+    validate_priority_tags,
+)
+from ...utils.root_paths import normalize_root_identity
 from ...services.first_run_manager import get_first_run_manager
 from ...services.websocket_manager import ws_manager
 from ...services.downloader import get_downloader
@@ -2016,6 +2024,25 @@ class SettingsHandler:
                     return web.json_response(
                         {"success": False, "error": "update_channel must be 'release' or 'nightly'"}
                     )
+                structured_error: str | None = None
+                if key == "download_filename_templates":
+                    structured_error = validate_filename_templates(value)
+                elif key == "download_path_templates":
+                    structured_error = validate_path_templates(value)
+                elif key == "base_model_path_mappings":
+                    structured_error = validate_base_model_path_mappings(value)
+                elif key == "priority_tags":
+                    structured_error = validate_priority_tags(value)
+                elif key == "download_root_rules":
+                    structured_error = validate_download_root_rules(
+                        value,
+                        self._allowed_roots_getter_for_rules(),
+                        supported_base_models=_get_supported_base_models(),
+                    )
+                if structured_error:
+                    return web.json_response(
+                        {"success": False, "error": structured_error}
+                    )
 
             for key, value in data.items():
                 if value == self._settings.get(key):
@@ -2089,6 +2116,24 @@ class SettingsHandler:
                 {"success": False, "error": str(exc), "models": []},
                 status=500,
             )
+
+    def _allowed_roots_getter_for_rules(self) -> Callable[[str], set[str]]:
+        getter = getattr(self._settings, "_get_allowed_roots", None)
+        if callable(getter):
+            return lambda model_key: set(getter(model_key))
+
+        def fallback(model_key: str) -> set[str]:
+            base_map = self._settings.get("folder_paths", {}) or {}
+            extra_map = self._settings.get("extra_folder_paths", {}) or {}
+            paths: list[str] = []
+            for mp in (base_map, extra_map):
+                if hasattr(mp, "get"):
+                    raw = mp.get(model_key) or []
+                    if isinstance(raw, list):
+                        paths.extend(str(p) for p in raw if isinstance(p, str))
+            return {normalize_root_identity(p) for p in paths if p.strip()}
+
+        return fallback
 
     def _validate_example_images_path(self, folder_path: str) -> str | None:
         if not os.path.exists(folder_path):

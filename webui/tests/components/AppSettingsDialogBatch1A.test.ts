@@ -21,7 +21,7 @@ import {
   fetchBaseModels,
 } from '@/api/lora'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
-import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload } from '@/api/settingsExtras'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, fetchPriorityTagSuggestions } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
@@ -46,6 +46,7 @@ vi.mock('@/api/maintenance', () => ({
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
+  fetchPriorityTagSuggestions: vi.fn(),
   fetchMetadataArchiveStatus: vi.fn(),
   removeMetadataArchive: vi.fn(),
   startMetadataArchiveDownload: vi.fn(),
@@ -91,6 +92,7 @@ beforeEach(() => {
   vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: [] })
   vi.mocked(fetchBaseModels).mockReset().mockResolvedValue([{ name: 'Flux.1 D' }, { name: 'SDXL 1.0' }])
   vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/models/${kind}-a`, `/models/${kind}-b`])
+  vi.mocked(fetchPriorityTagSuggestions).mockReset().mockResolvedValue([])
   vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
   vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
   vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
@@ -112,15 +114,14 @@ afterEach(() => {
 })
 
 describe('Batch 0 + Batch 1A native Settings fields', () => {
-  it('path template summary fallback matches backend Python default for all three types', async () => {
+  it('path template native inputs prefill backend Python default for all three types', async () => {
     await mountDialog({ download_path_templates: {} })
     q('settings-nav-organization').click()
     await flushPromises()
     for (const id of ['lora', 'checkpoint', 'embedding']) {
-      const link = q(`settings-edit-pathtemplate-${id}`)
-      const box = link.previousElementSibling as HTMLElement
-      expect(box.textContent?.trim()).toBe('{base_model}/{first_tag}')
+      expect(q<HTMLInputElement>(`settings-field-path_tpl_${id}`).value).toBe('{base_model}/{first_tag}')
     }
+    expect(q<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
   })
 
   it('edits CivitAI host and aria2 download backend fields and saves only real keys', async () => {

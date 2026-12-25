@@ -4,6 +4,24 @@ import { openDownloadProgressSocket } from '@/lib/wsProgress'
 
 export type RootKind = 'loras' | 'checkpoints' | 'unet' | 'embeddings'
 
+export async function fetchPriorityTagSuggestions(client: HttpClient = defaultHttp): Promise<string[]> {
+  const data = await client.get<{ tags?: unknown }>('/api/lm/priority-tags')
+  const raw = data?.tags
+  const out: string[] = []
+  const pushStr = (v: unknown) => {
+    if (typeof v === 'string' && v.trim() && !out.includes(v.trim())) out.push(v.trim())
+  }
+  if (Array.isArray(raw)) {
+    for (const item of raw) pushStr(item)
+  } else if (raw && typeof raw === 'object') {
+    for (const val of Object.values(raw as Record<string, unknown>)) {
+      if (Array.isArray(val)) for (const item of val) pushStr(item)
+      else pushStr(val)
+    }
+  }
+  return out
+}
+
 export async function fetchRootList(kind: RootKind, client: HttpClient = defaultHttp): Promise<string[]> {
   const path = kind === 'loras' || kind === 'embeddings'
     ? `/api/lm/${kind}/roots`

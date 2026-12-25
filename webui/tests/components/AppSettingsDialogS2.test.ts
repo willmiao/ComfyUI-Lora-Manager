@@ -21,7 +21,7 @@ import {
   fetchBaseModels,
 } from '@/api/lora'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
-import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload } from '@/api/settingsExtras'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, fetchPriorityTagSuggestions } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
@@ -46,6 +46,7 @@ vi.mock('@/api/maintenance', () => ({
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
+  fetchPriorityTagSuggestions: vi.fn(),
   fetchMetadataArchiveStatus: vi.fn(),
   removeMetadataArchive: vi.fn(),
   startMetadataArchiveDownload: vi.fn(),
@@ -102,6 +103,7 @@ beforeEach(() => {
   vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: ['/m/loras-a', '/m/loras-b'] })
   vi.mocked(fetchBaseModels).mockReset().mockResolvedValue([{ name: 'Flux.1 D' }, { name: 'SDXL 1.0' }])
   vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/models/${kind}-a`, `/models/${kind}-b`])
+  vi.mocked(fetchPriorityTagSuggestions).mockReset().mockResolvedValue([])
   vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
   vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
   vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
@@ -202,19 +204,13 @@ describe('AppSettingsDialog — F09 Stage S2', () => {
     q('settings-nav-organization').click()
     await flushPromises()
 
-    const panel = q('settings-panel-organization')
-    expect(panel.textContent).toContain('{model_name}-{hash_short}')
-    expect(panel.textContent).toContain('Keep original')
-    expect(panel.textContent).toContain('{base_model}/{author}')
-    expect(panel.textContent).toContain('{first_tag}')
+    expect(q<HTMLInputElement>('settings-field-filename_tpl_lora').value).toBe('{model_name}-{hash_short}')
+    expect(q<HTMLInputElement>('settings-field-filename_tpl_checkpoint').value).toBe('')
+    expect(q<HTMLInputElement>('settings-field-path_tpl_lora').value).toBe('{base_model}/{author}')
     expect(q('settings-run-filename-organizer').textContent?.trim()).toBe('Filename template · Preview')
-
-    const fLink = q<HTMLAnchorElement>('settings-edit-filename-lora')
-    expect(fLink.getAttribute('href')).toContain('settings_target=loraFilenameTemplate')
-    expect(fLink.getAttribute('target')).toBe('_blank')
-    const pLink = q<HTMLAnchorElement>('settings-edit-pathtemplate-checkpoint')
-    expect(pLink.getAttribute('href')).toContain('settings_target=checkpointTemplatePreset')
-    expect(pLink.getAttribute('title')).toContain('Opens in a new tab')
+    // Batch 2: all classic template edit deep links replaced by native inputs
+    expect(exists('settings-edit-filename-lora')).toBe(false)
+    expect(exists('settings-edit-pathtemplate-checkpoint')).toBe(false)
   })
 
   it('gates unsorted fallback folder input behind native switch and saves both', async () => {
@@ -241,13 +237,15 @@ describe('AppSettingsDialog — F09 Stage S2', () => {
     })
   })
 
-  it('keeps remaining Organization priority-tags Bridge active while exclusions and skip-base bridges are native', async () => {
+  it('Organization section now has zero classic bridge links and native priority tags editor', async () => {
     await mountDialog()
     q('settings-nav-organization').click()
     await flushPromises()
     expect(exists('settings-bridge-auto-organize-exclusions')).toBe(false)
     expect(exists('settings-bridge-download-rules')).toBe(false)
-    expect(q<HTMLAnchorElement>('settings-bridge-priority-tags').getAttribute('href')).toContain('settings_target=loraPriorityTagsInput')
+    expect(exists('settings-bridge-priority-tags')).toBe(false)
+    expect(q('settings-field-priority_tags').tagName).toBe('TEXTAREA')
+    expect(document.querySelectorAll('[data-testid="settings-panel-organization"] a[href*="ui=legacy"]').length).toBe(0)
   })
 
   it('opens native FilenameTemplateDialog cleanly when clean, and asks before discarding dirty draft', async () => {

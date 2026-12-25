@@ -3,6 +3,7 @@ import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactiv
 import {
   Check,
   ChevronDown,
+  ChevronUp,
   ExternalLink,
   Eye,
   EyeOff,
@@ -36,7 +37,7 @@ import {
 import { runtime } from '@/runtime/adapter'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
-import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, type RootKind } from '@/api/settingsExtras'
+import { fetchMetadataArchiveStatus, fetchPriorityTagSuggestions, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, type RootKind } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
@@ -293,6 +294,15 @@ const unsavedCount = computed(() => {
   if (parseLines(metadataSkipText.value).join('\n') !== baselineMetadataSkip.value) n += 1
   if (parseLines(autoOrgExclText.value).join('\n') !== baselineAutoOrgExcl.value) n += 1
   if ([...skipBaseModels.value].sort().join('\u0001') !== [...baselineSkipBaseModels.value].sort().join('\u0001')) n += 1
+  for (const t0 of ['lora', 'checkpoint', 'embedding'] as TplType[]) {
+    if (filenameTplDraft[t0] !== baselineOrg.value.filename[t0]) n += 1
+    if (pathTplDraft[t0] !== baselineOrg.value.path[t0]) n += 1
+    if (ptDraft[t0] !== baselineOrg.value.priority[t0]) n += 1
+  }
+  if (serializeMappings(mappingRows.value) !== baselineOrg.value.mappingsJson) n += 1
+  for (const rt of ['loras', 'checkpoints', 'unet', 'embeddings'] as RuleType[]) {
+    if (serializeRules(rrDraft[rt]) !== baselineOrg.value.rulesJsonByType[rt]) n += 1
+  }
   return n
 })
 const examplePathInvalid = computed(() => Boolean(saveError.value) && failedKeys.value.includes('example_images_path'))
@@ -373,6 +383,15 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'skip_previously_downloaded_model_versions', section: 'organization', label: t('settings.skipPreviouslyDownloadedModelVersions.label', {}) },
   { fieldId: 'auto_organize_exclusions', section: 'organization', label: t('settings.autoOrganizeExclusions.label', {}) },
   { fieldId: 'download_skip_base_models', section: 'organization', label: t('settings.downloadSkipBaseModels.label', {}) },
+  { fieldId: 'filename_tpl_lora', section: 'organization', label: t('settings.filenameTemplates.title', {}) + ' · LoRA' },
+  { fieldId: 'filename_tpl_checkpoint', section: 'organization', label: t('settings.filenameTemplates.title', {}) + ' · Checkpoint' },
+  { fieldId: 'filename_tpl_embedding', section: 'organization', label: t('settings.filenameTemplates.title', {}) + ' · Embedding' },
+  { fieldId: 'path_tpl_lora', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · LoRA' },
+  { fieldId: 'path_tpl_checkpoint', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · Checkpoint' },
+  { fieldId: 'path_tpl_embedding', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · Embedding' },
+  { fieldId: 'base_model_path_mappings', section: 'organization', label: t('settings.downloadPathTemplates.baseModelPathMappings', {}) },
+  { fieldId: 'priority_tags', section: 'organization', label: t('settings.priorityTags.title', {}) },
+  { fieldId: 'download_root_rules', section: 'organization', label: t('settings.downloadRootRules.title', {}) },
   ]
   return items.filter((entry) => {
     if (entry.fieldId === 'example_images_local_root') return draft.example_images_open_mode !== 'system'
@@ -476,6 +495,41 @@ function syncDraft(): void {
   archiveStatusMsg.value = ''
   archiveStatusOk.value = true
   archiveProgressText.value = ''
+  {
+    const fm = readStrMap(s.download_filename_templates)
+    filenameTplDraft.lora = fm.lora ?? ''
+    filenameTplDraft.checkpoint = fm.checkpoint ?? ''
+    filenameTplDraft.embedding = fm.embedding ?? ''
+    const pm = readStrMap(s.download_path_templates)
+    pathTplDraft.lora = pm.lora ?? DEFAULT_PATH_TEMPLATES.lora
+    pathTplDraft.checkpoint = pm.checkpoint ?? DEFAULT_PATH_TEMPLATES.checkpoint
+    pathTplDraft.embedding = pm.embedding ?? DEFAULT_PATH_TEMPLATES.embedding
+    const mm = readStrMap(s.base_model_path_mappings)
+    mappingRows.value = Object.keys(mm).sort().map((k) => ({ from: k, to: mm[k] }))
+    const pt = readStrMap(s.priority_tags)
+    ptDraft.lora = pt.lora ?? ''
+    ptDraft.checkpoint = pt.checkpoint ?? ''
+    ptDraft.embedding = pt.embedding ?? ''
+    ptActiveTab.value = 'lora'
+    let rrRaw: Record<string, unknown> = {}
+    if (s.download_root_rules && typeof s.download_root_rules === 'object' && !Array.isArray(s.download_root_rules)) {
+      rrRaw = s.download_root_rules as Record<string, unknown>
+    } else if (typeof s.download_root_rules === 'string') {
+      try { const p = JSON.parse(s.download_root_rules); if (p && typeof p === 'object') rrRaw = p } catch { rrRaw = {} }
+    }
+    for (const rt of ['loras', 'checkpoints', 'unet', 'embeddings'] as RuleType[]) {
+      const list = Array.isArray(rrRaw[rt]) ? (rrRaw[rt] as Record<string, unknown>[]) : []
+      rrDraft[rt] = list.map((r) => ({
+        match_type: r?.match_type === 'tag' ? 'tag' : 'base_model',
+        matchText: Array.isArray(r?.match) ? (r!.match as unknown[]).map((x) => String(x)).join(', ') : String(r?.match ?? ''),
+        root: String(r?.root ?? ''),
+      }))
+    }
+    baselineOrg.value = captureOrgBaseline()
+    ptSuggestions.value = []
+    filenameActiveType.value = 'lora'
+    pathActiveType.value = 'lora'
+  }
   baseline.value = { ...draft }
   saveError.value = ''
   failedKeys.value = []
@@ -545,12 +599,6 @@ function openFilenameOrganizerFlow(): void {
   }
   emit('close')
   void nextTick(() => ui.openFilenameOrganizer())
-}
-
-function classicBridgeHref(open: string, targetId?: string): string {
-  const base = classicModalHref(open)
-  if (!targetId) return base
-  return `${base}&settings_target=${encodeURIComponent(targetId)}`
 }
 
 function readStringMap(raw: unknown): Record<string, string> {
@@ -856,8 +904,326 @@ async function onRemoveArchive(): Promise<void> {
   }
 }
 
+type TplType = 'lora' | 'checkpoint' | 'embedding'
+type RuleType = 'loras' | 'checkpoints' | 'unet' | 'embeddings'
+interface MappingRow { from: string; to: string }
+interface RootRuleRow { match_type: 'base_model' | 'tag'; matchText: string; root: string }
+interface OrgBaseline {
+  filename: Record<TplType, string>
+  path: Record<TplType, string>
+  mappingsJson: string
+  priority: Record<TplType, string>
+  rulesJsonByType: Record<RuleType, string>
+}
+
+const ORG_DICT_KEYS = [
+  'download_filename_templates',
+  'download_path_templates',
+  'base_model_path_mappings',
+  'priority_tags',
+  'download_root_rules',
+]
+
+const FILENAME_PLACEHOLDERS = ['{model_name}', '{version_name}', '{base_model}', '{author}', '{first_tag}', '{hash_short}', '{original_name}']
+const PATH_PLACEHOLDERS = ['{base_model}', '{author}', '{first_tag}', '{model_name}', '{version_name}']
+const FILENAME_INVALID_RE = /[/\\<>:"|?*\x00-\x1f]/
+const PATH_INVALID_RE = /[\\<>:"|?*\x00-\x1f]/
+
+const PATH_PRESETS: { value: string; labelKey: string }[] = [
+  { value: '', labelKey: 'settings.downloadPathTemplates.templateOptions.flatStructure' },
+  { value: '{base_model}', labelKey: 'settings.downloadPathTemplates.templateOptions.byBaseModel' },
+  { value: '{author}', labelKey: 'settings.downloadPathTemplates.templateOptions.byAuthor' },
+  { value: '{first_tag}', labelKey: 'settings.downloadPathTemplates.templateOptions.byFirstTag' },
+  { value: '{base_model}/{first_tag}', labelKey: 'settings.downloadPathTemplates.templateOptions.baseModelFirstTag' },
+  { value: '{base_model}/{author}', labelKey: 'settings.downloadPathTemplates.templateOptions.baseModelAuthor' },
+  { value: '{base_model}/{author}/{first_tag}', labelKey: 'settings.downloadPathTemplates.templateOptions.baseModelAuthorFirstTag' },
+  { value: '{author}/{first_tag}', labelKey: 'settings.downloadPathTemplates.templateOptions.authorFirstTag' },
+  { value: 'custom', labelKey: 'settings.downloadPathTemplates.templateOptions.customTemplate' },
+]
+
+const pathPresetOptions = computed(() => PATH_PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey, {}) })))
+
+const filenameTplDraft = reactive<Record<TplType, string>>({ lora: '', checkpoint: '', embedding: '' })
+const pathTplDraft = reactive<Record<TplType, string>>({ lora: '', checkpoint: '', embedding: '' })
+const filenameActiveType = ref<TplType>('lora')
+const pathActiveType = ref<TplType>('lora')
+const mappingRows = ref<MappingRow[]>([])
+const ptDraft = reactive<Record<TplType, string>>({ lora: '', checkpoint: '', embedding: '' })
+const ptActiveTab = ref<TplType>('lora')
+const ptSuggestions = ref<string[]>([])
+const rrDraft = reactive<Record<RuleType, RootRuleRow[]>>({ loras: [], checkpoints: [], unet: [], embeddings: [] })
+const rrActiveType = ref<RuleType>('loras')
+const baselineOrg = ref<OrgBaseline>(captureOrgBaseline())
+
+const tplTypeTabs = computed(() => [
+  { key: 'lora' as TplType, label: t('settings.downloadPathTemplates.modelTypes.lora', {}) },
+  { key: 'checkpoint' as TplType, label: t('settings.downloadPathTemplates.modelTypes.checkpoint', {}) },
+  { key: 'embedding' as TplType, label: t('settings.downloadPathTemplates.modelTypes.embedding', {}) },
+])
+
+const ruleTypeTabs = computed(() => [
+  { key: 'loras' as RuleType, label: t('settings.downloadPathTemplates.modelTypes.lora', {}) },
+  { key: 'checkpoints' as RuleType, label: t('settings.downloadPathTemplates.modelTypes.checkpoint', {}) },
+  { key: 'unet' as RuleType, label: 'Diffusion' },
+  { key: 'embeddings' as RuleType, label: t('settings.downloadPathTemplates.modelTypes.embedding', {}) },
+])
+
+const ptSuggestionChips = computed(() => ptSuggestions.value.slice(0, 20))
+const activeRootOptionsForRules = computed(() => rootOptions[rrActiveType.value] || [])
+
+function readStrMap(raw: unknown): Record<string, string> {
+  let obj: unknown = raw
+  if (typeof raw === 'string') {
+    try { obj = JSON.parse(raw) } catch { obj = {} }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+    if (typeof v === 'string') out[k] = v
+  }
+  return out
+}
+
+function splitCommaList(raw: string): string[] {
+  return Array.from(new Set(raw.split(',').map((s) => s.trim()).filter(Boolean)))
+}
+
+function serializeMappings(rows: MappingRow[]): string {
+  const out: Record<string, string> = {}
+  const keys: string[] = []
+  for (const r of rows) {
+    const k = r.from.trim()
+    if (!k) continue
+    out[k] = r.to.trim()
+    if (!keys.includes(k)) keys.push(k)
+  }
+  keys.sort()
+  const sorted: Record<string, string> = {}
+  for (const k of keys) sorted[k] = out[k]
+  return JSON.stringify(sorted)
+}
+
+function serializeRules(rows: RootRuleRow[]): string {
+  return JSON.stringify(rows.map((r) => ({ match_type: r.match_type, match: splitCommaList(r.matchText), root: r.root.trim() })))
+}
+
+function captureOrgBaseline(): OrgBaseline {
+  return {
+    filename: { ...filenameTplDraft },
+    path: { ...pathTplDraft },
+    mappingsJson: serializeMappings(mappingRows.value),
+    priority: { ...ptDraft },
+    rulesJsonByType: {
+      loras: serializeRules(rrDraft.loras),
+      checkpoints: serializeRules(rrDraft.checkpoints),
+      unet: serializeRules(rrDraft.unet),
+      embeddings: serializeRules(rrDraft.embeddings),
+    },
+  }
+}
+
+function placeholderErrorFor(tpl: string, allowed: string[]): string {
+  if (tpl.split('{').length !== tpl.split('}').length) return 'unbalanced { } braces'
+  const found = tpl.match(/\{[^}]+\}/g) || []
+  const bad = found.find((m) => !allowed.includes(m))
+  if (bad) return `unknown placeholder ${bad}`
+  return ''
+}
+
+function filenameTplErr(tpl: string): string {
+  const t0 = tpl.trim()
+  if (!t0) return ''
+  if (FILENAME_INVALID_RE.test(t0)) return 'cannot contain / \\ < > : " | ? * characters'
+  return placeholderErrorFor(t0, FILENAME_PLACEHOLDERS)
+}
+
+function pathTplErr(tpl: string): string {
+  const t0 = tpl.trim()
+  if (!t0) return ''
+  if (PATH_INVALID_RE.test(t0)) return 'cannot contain < > : " | ? * or backslash characters'
+  if (t0.startsWith('/') || t0.endsWith('/')) return 'cannot start or end with /'
+  if (t0.includes('//')) return 'double slashes // are not allowed'
+  if (t0.split('/').some((seg) => seg.trim() === '..' || seg.trim() === '' || seg.trim() === '.')) return 'cannot contain .. or empty path segments'
+  return placeholderErrorFor(t0, PATH_PLACEHOLDERS)
+}
+
+function priorityTagErr(raw: string): string {
+  const entries: string[] = []
+  for (const line of raw.split('\n')) {
+    for (const part of line.split(',')) {
+      const s = part.trim()
+      if (s) entries.push(s)
+    }
+  }
+  const seen = new Set<string>()
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i]
+    if ((entry.match(/\(/g) || []).length !== (entry.match(/\)/g) || []).length) return `entry #${i + 1} has unbalanced parentheses`
+    if (entry.includes('(') && !entry.endsWith(')')) return `entry #${i + 1} is missing a closing ')'`
+    let canonical = entry
+    const oi = entry.indexOf('(')
+    if (oi !== -1) canonical = entry.endsWith(')') ? entry.slice(0, oi) : entry.replace(/[()]/g, '')
+    canonical = canonical.trim()
+    if (!canonical) return `entry #${i + 1} is missing a canonical tag name`
+    const low = canonical.toLowerCase()
+    if (seen.has(low)) return `duplicate tag "${canonical}"`
+    seen.add(low)
+  }
+  return ''
+}
+
+function validFolderSegment(val: string): boolean {
+  const v = val.trim()
+  if (!v || v === '.' || v === '..') return false
+  if (/[/\\<>:"|?*\x00-\x1f]/.test(v) || v.endsWith('.') || v.endsWith(' ')) return false
+  return true
+}
+
+const filenameClientError = computed(() => {
+  for (const tab of tplTypeTabs.value) {
+    const err = filenameTplErr(filenameTplDraft[tab.key])
+    if (err) return `${tab.label}: ${err}`
+  }
+  return ''
+})
+
+const pathClientError = computed(() => {
+  for (const tab of tplTypeTabs.value) {
+    const err = pathTplErr(pathTplDraft[tab.key])
+    if (err) return `${tab.label}: ${err}`
+  }
+  return ''
+})
+
+const priorityClientError = computed(() => {
+  for (const tab of tplTypeTabs.value) {
+    const err = priorityTagErr(ptDraft[tab.key])
+    if (err) return `${tab.label}: ${err}`
+  }
+  return ''
+})
+
+const mappingClientError = computed(() => {
+  const seen = new Set<string>()
+  for (const row of mappingRows.value) {
+    const k = row.from.trim()
+    const v = row.to.trim()
+    if (!k && !v) continue
+    if (!k) return 'Every mapping needs a base model name (or remove the empty row)'
+    if (seen.has(k.toLowerCase())) return `Duplicate base model mapping for "${k}"`
+    seen.add(k.toLowerCase())
+    if (!validFolderSegment(v)) return `"${v}" is not a valid single folder name (no / \\ or .. allowed)`
+  }
+  return ''
+})
+
+const rulesClientError = computed(() => {
+  for (const rt of ruleTypeTabs.value) {
+    const rows = rrDraft[rt.key]
+    for (const r of rows) {
+      if (!splitCommaList(r.matchText).length) return `${rt.label}: each rule needs at least one base model or tag to match (or remove the rule)`
+      if (!r.root.trim()) return `${rt.label}: choose a target root folder for each rule`
+      const opts = rootOptions[rt.key]
+      if (opts.length > 0 && !opts.includes(r.root.trim())) return `${rt.label}: root "${r.root}" is not a configured root`
+    }
+  }
+  return ''
+})
+
+const orgClientError = computed(() => filenameClientError.value || pathClientError.value || mappingClientError.value || priorityClientError.value || rulesClientError.value || '')
+
+function pathPresetKeyFor(type: TplType): string {
+  const cur = pathTplDraft[type].trim()
+  const hit = PATH_PRESETS.find((p) => p.value !== 'custom' && p.value === cur)
+  return hit ? hit.value : 'custom'
+}
+
+function onPathPresetChange(type: TplType, ev: Event): void {
+  const v = (ev.target as HTMLSelectElement).value
+  if (v !== 'custom') {
+    pathTplDraft[type] = v
+    pathActiveType.value = type
+  } else {
+    pathActiveType.value = type
+  }
+}
+
+function insertTokenIntoInput(kind: 'filename' | 'path', token: string): void {
+  const type = kind === 'filename' ? filenameActiveType.value : pathActiveType.value
+  const targetId = kind === 'filename' ? `settings-field-filename_tpl_${type}` : `settings-field-path_tpl_${type}`
+  const current = kind === 'filename' ? filenameTplDraft[type] : pathTplDraft[type]
+  const inputEl = document.getElementById(targetId) as HTMLInputElement | null
+  let nextVal = current + token
+  let caret = nextVal.length
+  if (inputEl && typeof inputEl.selectionStart === 'number') {
+    const start = inputEl.selectionStart
+    const end = inputEl.selectionEnd ?? start
+    nextVal = current.slice(0, start) + token + current.slice(end)
+    caret = start + token.length
+  }
+  if (kind === 'filename') filenameTplDraft[type] = nextVal
+  else pathTplDraft[type] = nextVal
+  void nextTick(() => {
+    const el = document.getElementById(targetId) as HTMLInputElement | null
+    if (el) {
+      el.focus()
+      try { el.setSelectionRange(caret, caret) } catch { /* ignore */ }
+    }
+  })
+}
+
+function addMappingRow(): void {
+  mappingRows.value = [...mappingRows.value, { from: '', to: '' }]
+}
+
+function removeMappingRow(idx: number): void {
+  mappingRows.value = mappingRows.value.filter((_, i) => i !== idx)
+}
+
+async function loadPtSuggestions(): Promise<void> {
+  try {
+    ptSuggestions.value = await fetchPriorityTagSuggestions()
+  } catch {
+    ptSuggestions.value = []
+  }
+}
+
+function appendPrioritySuggestion(tag: string): void {
+  const cur = ptDraft[ptActiveTab.value].trim()
+  ptDraft[ptActiveTab.value] = cur ? `${cur}, ${tag}` : tag
+}
+
+function defaultRootForRule(type: RuleType): string {
+  const opts = rootOptions[type] || []
+  const settingKey = type === 'loras' ? 'default_lora_root' : type === 'checkpoints' ? 'default_checkpoint_root' : type === 'unet' ? 'default_unet_root' : 'default_embedding_root'
+  const defVal = String(ui.settings[settingKey] || '').trim()
+  if (defVal && opts.includes(defVal)) return defVal
+  return opts[0] || ''
+}
+
+function addRootRule(matchType: 'base_model' | 'tag'): void {
+  const t0 = rrActiveType.value
+  rrDraft[t0] = [...rrDraft[t0], { match_type: matchType, matchText: '', root: defaultRootForRule(t0) }]
+}
+
+function removeRootRule(idx: number): void {
+  const t0 = rrActiveType.value
+  rrDraft[t0] = rrDraft[t0].filter((_, i) => i !== idx)
+}
+
+function moveRootRule(idx: number, dir: -1 | 1): void {
+  const t0 = rrActiveType.value
+  const arr = [...rrDraft[t0]]
+  const j = idx + dir
+  if (j < 0 || j >= arr.length) return
+  const tmp = arr[idx]
+  arr[idx] = arr[j]
+  arr[j] = tmp
+  rrDraft[t0] = arr
+}
+
 function parseLines(text: string): string[] {
-  const parts = text.split(/[\n,]+/).map((p) => p.trim()).filter(Boolean)
+  const parts = text.split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean)
   return Array.from(new Set(parts))
 }
 
@@ -914,6 +1280,53 @@ function buildPayload(): Record<string, unknown> {
   }
   if ([...skipBaseModels.value].sort().join('\u0001') !== [...baselineSkipBaseModels.value].sort().join('\u0001')) {
     patch.download_skip_base_models = [...skipBaseModels.value]
+  }
+  const fmBase = readStrMap(ui.settings.download_filename_templates)
+  const pmBase = readStrMap(ui.settings.download_path_templates)
+  if (filenameTplDraft.lora !== baselineOrg.value.filename.lora || filenameTplDraft.checkpoint !== baselineOrg.value.filename.checkpoint || filenameTplDraft.embedding !== baselineOrg.value.filename.embedding) {
+    patch.download_filename_templates = {
+      ...fmBase,
+      lora: filenameTplDraft.lora.trim(),
+      checkpoint: filenameTplDraft.checkpoint.trim(),
+      embedding: filenameTplDraft.embedding.trim(),
+    }
+  }
+  if (pathTplDraft.lora !== baselineOrg.value.path.lora || pathTplDraft.checkpoint !== baselineOrg.value.path.checkpoint || pathTplDraft.embedding !== baselineOrg.value.path.embedding) {
+    patch.download_path_templates = {
+      ...pmBase,
+      lora: pathTplDraft.lora.trim(),
+      checkpoint: pathTplDraft.checkpoint.trim(),
+      embedding: pathTplDraft.embedding.trim(),
+    }
+  }
+  if (serializeMappings(mappingRows.value) !== baselineOrg.value.mappingsJson) {
+    const mOut: Record<string, string> = {}
+    for (const r of mappingRows.value) {
+      if (r.from.trim()) mOut[r.from.trim()] = r.to.trim()
+    }
+    patch.base_model_path_mappings = mOut
+  }
+  if (ptDraft.lora !== baselineOrg.value.priority.lora || ptDraft.checkpoint !== baselineOrg.value.priority.checkpoint || ptDraft.embedding !== baselineOrg.value.priority.embedding) {
+    patch.priority_tags = {
+      ...readStrMap(ui.settings.priority_tags),
+      lora: ptDraft.lora.trim(),
+      checkpoint: ptDraft.checkpoint.trim(),
+      embedding: ptDraft.embedding.trim(),
+    }
+  }
+  const buildRules = (rows: RootRuleRow[]) => rows.map((r) => ({
+    match_type: r.match_type,
+    match: splitCommaList(r.matchText),
+    root: r.root.trim(),
+  }))
+  const rrChanged = (['loras', 'checkpoints', 'unet', 'embeddings'] as RuleType[]).some((rt) => serializeRules(rrDraft[rt]) !== baselineOrg.value.rulesJsonByType[rt])
+  if (rrChanged) {
+    patch.download_root_rules = {
+      loras: buildRules(rrDraft.loras),
+      checkpoints: buildRules(rrDraft.checkpoints),
+      unet: buildRules(rrDraft.unet),
+      embeddings: buildRules(rrDraft.embeddings),
+    }
   }
   return patch
 }
@@ -993,6 +1406,7 @@ async function onOpenBackupLocation(): Promise<void> {
 }
 
 async function onSave(): Promise<void> {
+  if (orgClientError.value) { saveError.value = orgClientError.value; return }
   if (!isDirty.value || saving.value) return
   const payload = buildPayload()
   const modeChanged = typeof payload.webui_ui_mode === 'string' && payload.webui_ui_mode !== 'next'
@@ -1011,6 +1425,9 @@ async function onSave(): Promise<void> {
     if ('proxy_password' in payload) storePatch.proxy_password_set = payload.proxy_password !== '__DELETE__'
     if ('send_to_workflow_exclusions' in payload) storePatch.send_to_workflow_exclusions = payload.send_to_workflow_exclusions
     for (const k of ['metadata_refresh_skip_paths', 'auto_organize_exclusions', 'download_skip_base_models']) {
+      if (k in payload) storePatch[k] = payload[k]
+    }
+    for (const k of ORG_DICT_KEYS) {
       if (k in payload) storePatch[k] = payload[k]
     }
     ui.setSettings({ ...ui.settings, ...storePatch })
@@ -1113,7 +1530,7 @@ watch(
     if (sec === 'about') ensureVersionLoaded()
     if (sec === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
     if (sec === 'general') void loadBackupStatus()
-    if (sec === 'organization') void loadBaseModelOptions()
+    if (sec === 'organization') { void loadBaseModelOptions(); void loadDefaultRootOptions(); void loadPtSuggestions() }
     comfyFeedback.value = null
   },
 )
@@ -1126,7 +1543,7 @@ watch(
       applyNavRequest()
       if (activeSection.value === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
       if (activeSection.value === 'general') void loadBackupStatus()
-      if (activeSection.value === 'organization') void loadBaseModelOptions()
+      if (activeSection.value === 'organization') { void loadBaseModelOptions(); void loadDefaultRootOptions(); void loadPtSuggestions() }
       void loadModelsForProvider()
       ensureVersionLoaded()
     } else if (wasOpen) {
@@ -2064,12 +2481,13 @@ onBeforeUnmount(() => {
 
             <!-- Organization -->
             <section v-else-if="activeSection === 'organization'" data-testid="settings-panel-organization">
-              <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.organization', {}) }}</h3>
+<h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.organization', {}) }}</h3>
 
-              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
-                <div class="flex items-center justify-between gap-3 border-b border-line px-[18px] py-2">
+              <!-- Filename templates: native editor -->
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-filename-templates">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-2.5">
                   <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.filenameTemplates.title', {}) }}</span>
-                  <button
+                    <button
                     type="button"
                     class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 text-[12px] font-semibold text-accent transition-colors hover:bg-accent hover:text-accent-ink"
                     data-testid="settings-run-filename-organizer"
@@ -2078,60 +2496,88 @@ onBeforeUnmount(() => {
                     {{ t('webui.folderOps.filenameTemplate.title', {}) }}
                   </button>
                 </div>
-                <div
-                  v-for="mt in templateTypes"
-                  :key="mt.id"
-                  class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2 last:border-b-0"
-                >
-                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ mt.label }}</div>
-                  <div class="flex min-w-[240px] flex-1 items-center gap-2">
-                    <div class="flex h-10 min-w-0 flex-1 items-center rounded-[9px] border border-line bg-[var(--lm-input)] px-3 font-mono text-[12.5px]" :title="filenameTemplateFor(mt.id)">
-                      <span v-if="filenameTemplateFor(mt.id)" class="truncate text-ink">{{ filenameTemplateFor(mt.id) }}</span>
-                      <span v-else class="truncate font-sans text-[13px] text-subtle">{{ t('webui.settings.keepOriginal', {}) }}</span>
-                    </div>
-                    <a
-                      :href="classicBridgeHref('settings', mt.fileTarget)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      :title="bridgeNewTabHint"
-                      :aria-label="mt.label"
-                      :data-testid="`settings-edit-filename-${mt.id}`"
-                      class="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line text-muted transition-colors hover:bg-hover hover:text-accent"
-                    >
-                      <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
-                    </a>
+                <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label :for="`settings-field-filename_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium max-[1199px]:w-[170px]" :class="filenameActiveType === tab.key ? 'text-accent' : 'text-ink'">{{ tab.label }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <input
+                      :id="`settings-field-filename_tpl_${tab.key}`"
+                      :value="filenameTplDraft[tab.key]"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.filenameTemplates.templatePlaceholder', {})"
+                      :data-testid="`settings-field-filename_tpl_${tab.key}`"
+                      class="w-full font-mono text-[12.5px]"
+                      :class="[inputMonoCls, fieldRingClass(`filename_tpl_${tab.key}`)]"
+                      @focus="filenameActiveType = tab.key"
+                      @input="filenameTplDraft[tab.key] = ($event.target as HTMLInputElement).value"
+                    />
                   </div>
+                </div>
+                <div class="px-[18px] py-2.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="font-medium text-ink">{{ filenameActiveType === 'lora' ? 'LoRA' : filenameActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
+                    <button
+                      v-for="(ph, idx) in FILENAME_PLACEHOLDERS"
+                      :key="ph"
+                      type="button"
+                      class="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-[11.5px] text-ink-soft transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
+                      :data-testid="`settings-filename-ph-${idx}`"
+                      :title="ph"
+                      @click="insertTokenIntoInput('filename', ph)"
+                    >{{ ph }}</button>
+                  </div>
+                  <p v-if="filenameClientError" role="alert" data-testid="settings-filename-tpl-error" class="mt-2 text-[12px] text-danger">{{ filenameClientError }}</p>
                 </div>
               </div>
 
-              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+              <!-- Download path templates: native preset + custom editor -->
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-path-templates">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.downloadPathTemplates.title', {}) }}</div>
-                <div
-                  v-for="mt in templateTypes"
-                  :key="mt.id"
-                  class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2 last:border-b-0"
-                >
-                  <div class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ mt.label }}</div>
-                  <div class="flex min-w-[240px] flex-1 items-center gap-2">
-                    <div class="flex h-10 min-w-0 flex-1 items-center rounded-[9px] border border-line bg-[var(--lm-input)] px-3 font-mono text-[12.5px] text-ink" :title="pathTemplateFor(mt.id)">
-                      <span class="truncate">{{ pathTemplateFor(mt.id) }}</span>
-                    </div>
-                    <a
-                      :href="classicBridgeHref('settings', mt.pathTarget)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      :title="bridgeNewTabHint"
-                      :aria-label="mt.label"
-                      :data-testid="`settings-edit-pathtemplate-${mt.id}`"
-                      class="grid size-9 shrink-0 place-items-center rounded-[9px] border border-line text-muted transition-colors hover:bg-hover hover:text-accent"
+                <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-3 border-b border-line px-[18px] py-2">
+                  <label :for="`settings-field-path_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium max-[1199px]:w-[170px]" :class="pathActiveType === tab.key ? 'text-accent' : 'text-ink'">{{ tab.label }}</label>
+                  <div class="relative w-[190px] shrink-0 max-w-full">
+                    <select
+                      :id="`settings-path-preset-${tab.key}`"
+                      :value="pathPresetKeyFor(tab.key)"
+                      :data-testid="`settings-path-preset-${tab.key}`"
+                      class="h-10 w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-2.5 pr-8 text-[12px] text-ink outline-none focus:border-accent"
+                      @change="onPathPresetChange(tab.key, $event)"
                     >
-                      <ExternalLink :size="14" :stroke-width="1.8" aria-hidden="true" />
-                    </a>
+                      <option v-for="o in pathPresetOptions" :key="o.value || 'flat'" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
+                  <input
+                    :id="`settings-field-path_tpl_${tab.key}`"
+                    :value="pathTplDraft[tab.key]"
+                    type="text"
+                    autocomplete="off"
+                    :placeholder="t('settings.downloadPathTemplates.customTemplatePlaceholder', {})"
+                    :data-testid="`settings-field-path_tpl_${tab.key}`"
+                    class="min-w-[200px] flex-1 font-mono text-[12.5px]"
+                    :class="[inputMonoCls, fieldRingClass(`path_tpl_${tab.key}`)]"
+                    @focus="pathActiveType = tab.key"
+                    @input="pathTplDraft[tab.key] = ($event.target as HTMLInputElement).value"
+                  />
+                </div>
+                <div class="px-[18px] py-2.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="font-medium text-ink">{{ pathActiveType === 'lora' ? 'LoRA' : pathActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
+                    <button
+                      v-for="(ph, idx) in PATH_PLACEHOLDERS"
+                      :key="ph"
+                      type="button"
+                      class="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-[11.5px] text-ink-soft transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
+                      :data-testid="`settings-path-ph-${idx}`"
+                      :title="ph"
+                      @click="insertTokenIntoInput('path', ph)"
+                    >{{ ph }}</button>
+                  </div>
+                  <p v-if="pathClientError" role="alert" data-testid="settings-path-tpl-error" class="mt-2 text-[12px] text-danger">{{ pathClientError }}</p>
                 </div>
               </div>
 
-                            <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-org-simple-card">
+<div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-org-simple-card">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.autoOrganize', {}) }}</div>
                 <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
                   <label for="settings-field-skip_previously_downloaded_model_versions" class="text-[13.5px] font-medium text-ink">{{ t('settings.skipPreviouslyDownloadedModelVersions.label', {}) }}</label>
@@ -2165,6 +2611,120 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
+              <!-- Base model folder mappings: native table -->
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-mappings">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.downloadPathTemplates.baseModelPathMappings', {}) }}</div>
+                <div id="settings-field-base_model_path_mappings" data-testid="settings-field-base_model_path_mappings" tabindex="-1" :class="fieldRingClass('base_model_path_mappings')" class="outline-none">
+                  <div v-if="!mappingRows.length" class="px-[18px] py-3 text-[12.5px] text-subtle">{{ t('settings.downloadSkipBaseModels.summary.none', {}) }}</div>
+                  <div v-for="(row, idx) in mappingRows" :key="idx" class="flex flex-wrap items-center gap-2.5 border-b border-line px-[18px] py-2">
+                    <input v-model="row.from" type="text" list="settings-base-model-datalist" :placeholder="t('webui.settings.baseModelName', {})" class="w-[210px] flex-1 min-w-[140px]" :class="inputCls" :data-testid="`settings-mapping-from-${idx}`" />
+                    <span class="text-muted">→</span>
+                    <input v-model="row.to" type="text" placeholder="Folder name" class="w-[180px] flex-1 min-w-[120px]" :class="inputMonoCls" :data-testid="`settings-mapping-to-${idx}`" />
+                    <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-subtle hover:border-danger/40 hover:text-danger" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`settings-mapping-remove-${idx}`" @click="removeMappingRow(idx)">
+                      <X :size="13" :stroke-width="1.8" />
+                    </button>
+                  </div>
+                  <datalist id="settings-base-model-datalist">
+                    <option v-for="name in baseModelOptions" :key="name" :value="name" />
+                  </datalist>
+                  <div class="px-[18px] py-2.5">
+                    <button type="button" class="h-8 rounded-lg border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink hover:bg-hover" data-testid="settings-mapping-add" @click="addMappingRow">+ {{ t('settings.downloadPathTemplates.addMapping', {}) }}</button>
+                  </div>
+                </div>
+                <p v-if="mappingClientError" role="alert" data-testid="settings-mapping-error" class="px-[18px] pb-3 text-[12px] text-danger">{{ mappingClientError }}</p>
+              </div>
+
+              <!-- Priority tags: native per-type editor with suggestions -->
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-priority-tags">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-2">
+                  <span class="text-[13px] font-semibold text-ink-soft" :title="t('settings.priorityTags.description', {})">{{ t('settings.priorityTags.title', {}) }}</span>
+                  <div class="flex items-center gap-1.5" role="group" :aria-label="t('settings.priorityTags.title', {})">
+                    <button
+                      v-for="tab in tplTypeTabs"
+                      :key="tab.key"
+                      type="button"
+                      class="h-7 rounded-lg border px-2.5 text-[12px] font-medium transition-colors"
+                      :class="ptActiveTab === tab.key ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'"
+                      :aria-pressed="ptActiveTab === tab.key ? 'true' : 'false'"
+                      :data-testid="`settings-pt-tab-${tab.key}`"
+                      @click="ptActiveTab = tab.key"
+                    >{{ tab.label }}</button>
+                  </div>
+                </div>
+                <div class="px-[18px] py-2.5">
+                  <textarea
+                    id="settings-field-priority_tags"
+                    v-model="ptDraft[ptActiveTab]"
+                    rows="3"
+                    data-testid="settings-field-priority_tags"
+                    :placeholder="t('settings.priorityTags.placeholder', {})"
+                    class="w-full resize-y rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 py-2 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-subtle focus:border-accent"
+                    :class="fieldRingClass('priority_tags')"
+                  />
+                  <div v-if="ptSuggestionChips.length" class="mt-2 flex flex-wrap items-center gap-1.5">
+                    <button
+                      v-for="sug in ptSuggestionChips"
+                      :key="sug"
+                      type="button"
+                      class="rounded-md border border-line bg-surface-2 px-2 py-0.5 text-[11.5px] text-ink-soft hover:border-accent-border hover:text-accent"
+                      :data-testid="`settings-pt-sug-${sug}`"
+                      @click="appendPrioritySuggestion(sug)"
+                    >{{ sug }}</button>
+                  </div>
+                  <p v-if="priorityClientError" role="alert" data-testid="settings-pt-error" class="mt-2 text-[12px] text-danger">{{ priorityClientError }}</p>
+                </div>
+              </div>
+
+              <!-- Download root rules: native ordered rule editor -->
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-root-rules">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-2">
+                  <span class="text-[13px] font-semibold text-ink-soft" :title="t('settings.downloadRootRules.description', {})">{{ t('settings.downloadRootRules.title', {}) }}</span>
+                  <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('settings.downloadRootRules.title', {})">
+                    <button
+                      v-for="rt in ruleTypeTabs"
+                      :key="rt.key"
+                      type="button"
+                      class="h-7 rounded-lg border px-2.5 text-[12px] font-medium transition-colors"
+                      :class="rrActiveType === rt.key ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'"
+                      :aria-pressed="rrActiveType === rt.key ? 'true' : 'false'"
+                      :data-testid="`settings-rr-tab-${rt.key}`"
+                      @click="rrActiveType = rt.key"
+                    >{{ rt.label }}</button>
+                  </div>
+                </div>
+                <div id="settings-field-download_root_rules" data-testid="settings-field-download_root_rules" tabindex="-1" class="outline-none" :class="fieldRingClass('download_root_rules')">
+                  <div v-if="!activeRootOptionsForRules.length" class="border-b border-line px-[18px] py-2.5 text-[12px] text-amber">{{ t('settings.downloadRootRules.noRoots', {}) }}</div>
+                  <div v-if="!rrDraft[rrActiveType].length && activeRootOptionsForRules.length" class="px-[18px] py-3 text-[12.5px] text-subtle">{{ t('settings.downloadSkipBaseModels.summary.none', {}) }}</div>
+                  <div v-for="(rule, rIdx) in rrDraft[rrActiveType]" :key="rIdx" class="flex flex-wrap items-center gap-2 border-b border-line px-[18px] py-2">
+                    <select v-model="rule.match_type" class="h-9 w-[118px] shrink-0 rounded-lg border border-line-strong bg-[var(--lm-input)] px-2 text-[12px] text-ink outline-none" :data-testid="`settings-rr-matchtype-${rIdx}`">
+                      <option value="base_model">{{ t('settings.downloadRootRules.addBaseModelRule', {}) }}</option>
+                      <option value="tag">{{ t('settings.downloadRootRules.addTagRule', {}) }}</option>
+                    </select>
+                    <input v-model="rule.matchText" type="text" :placeholder="rule.match_type === 'base_model' ? 'Flux.1 D, SDXL 1.0' : t('settings.downloadRootRules.tagPlaceholder', {})" class="min-w-[150px] flex-1 font-mono text-[12px]" :class="inputMonoCls" :data-testid="`settings-rr-match-${rIdx}`" />
+                    <select v-model="rule.root" class="h-9 w-[210px] max-w-full shrink-0 rounded-lg border border-line-strong bg-[var(--lm-input)] px-2 font-mono text-[12px] text-ink outline-none" :data-testid="`settings-rr-root-${rIdx}`">
+                      <option value="" disabled>{{ t('settings.folderSettings.noDefault', {}) }}</option>
+                      <option v-for="rOpt in activeRootOptionsForRules" :key="rOpt" :value="rOpt">{{ rOpt }}</option>
+                    </select>
+                    <div class="flex items-center gap-1">
+                      <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-muted hover:bg-hover disabled:opacity-40" :disabled="rIdx === 0" :title="t('settings.downloadRootRules.moveUp', {})" :aria-label="t('settings.downloadRootRules.moveUp', {})" :data-testid="`settings-rr-up-${rIdx}`" @click="moveRootRule(rIdx, -1)">
+                        <ChevronUp :size="14" />
+                      </button>
+                      <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-muted hover:bg-hover disabled:opacity-40" :disabled="rIdx === rrDraft[rrActiveType].length - 1" :title="t('settings.downloadRootRules.moveDown', {})" :aria-label="t('settings.downloadRootRules.moveDown', {})" :data-testid="`settings-rr-down-${rIdx}`" @click="moveRootRule(rIdx, 1)">
+                        <ChevronDown :size="14" />
+                      </button>
+                      <button type="button" class="grid size-8 place-items-center rounded-lg border border-line text-muted hover:text-danger" :title="t('settings.downloadRootRules.removeRule', {})" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`settings-rr-remove-${rIdx}`" @click="removeRootRule(rIdx)">
+                        <X :size="14" />
+                      </button>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 px-[18px] py-2.5">
+                    <button type="button" class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-[12px] font-medium text-ink hover:bg-hover disabled:opacity-50" :disabled="!activeRootOptionsForRules.length" data-testid="settings-rr-add-base_model" @click="addRootRule('base_model')">+ {{ t('settings.downloadRootRules.addBaseModelRule', {}) }}</button>
+                    <button type="button" class="h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-[12px] font-medium text-ink hover:bg-hover disabled:opacity-50" :disabled="!activeRootOptionsForRules.length" data-testid="settings-rr-add-tag" @click="addRootRule('tag')">+ {{ t('settings.downloadRootRules.addTagRule', {}) }}</button>
+                  </div>
+                </div>
+                <p v-if="rulesClientError" role="alert" data-testid="settings-rr-error" class="px-[18px] pb-3 text-[12px] text-danger">{{ rulesClientError }}</p>
+              </div>
+
 <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="flex min-h-[54px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
                   <label for="settings-field-unsorted_fallback_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.priorityTags.unsortedFallback.label', {}) }}</label>
@@ -2181,7 +2741,7 @@ onBeforeUnmount(() => {
                     <span class="absolute top-[2px] size-4 rounded-full transition-all" :class="draft.unsorted_fallback_enabled ? 'left-[18px] bg-accent-ink' : 'left-[2px] bg-muted'" />
                   </button>
                 </div>
-                <div class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                <div class="flex min-h-[54px] flex-wrap items-center gap-[18px] px-[18px] py-2">
                   <label for="settings-field-unsorted_fallback_folder" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.priorityTags.unsortedFallback.folderLabel', {}) }}</label>
                   <div class="flex min-w-[200px] flex-1 items-center">
                     <input
@@ -2196,10 +2756,6 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <a :href="classicBridgeHref('settings', 'loraPriorityTagsInput')" target="_blank" rel="noopener noreferrer" :title="bridgeNewTabHint" class="flex min-h-[54px] items-center justify-between gap-3 px-[18px] py-2.5 text-ink transition-colors hover:bg-hover" data-testid="settings-bridge-priority-tags">
-                  <span class="text-[13.5px] font-medium text-ink">{{ t('settings.sections.priorityTags', {}) }}</span>
-                  <ExternalLink :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </a>
               </div>
             </section>
 
@@ -2346,7 +2902,7 @@ onBeforeUnmount(() => {
               type="button"
               class="h-[38px] rounded-[9px] border px-4 text-[13px] transition-colors disabled:pointer-events-none"
               :class="isDirty && !saving ? 'border-accent bg-accent font-semibold text-accent-ink hover:opacity-90' : 'border-line bg-surface-2 font-medium text-muted'"
-              :disabled="!isDirty || saving"
+              :disabled="!isDirty || saving || Boolean(orgClientError)"
               data-testid="app-settings-apply"
               @click="onSave"
             >{{ saving ? t('webui.settings.saving', {}) : t('webui.settings.saveChanges', {}) }}</button>

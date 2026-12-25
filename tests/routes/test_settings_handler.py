@@ -279,3 +279,81 @@ async def test_update_settings_rejects_invalid_batch_atomically():
         assert payload["success"] is False
         assert stub.set_calls == []
         assert stub.data == {"language": "en"}
+
+
+@pytest.mark.asyncio
+async def test_update_settings_rejects_structured_invalid_batches_atomically():
+    class StubSettings:
+        def __init__(self):
+            self.data = {
+                "language": "en",
+                "folder_paths": {"loras": ["/configured/loras"], "checkpoints": []},
+                "extra_folder_paths": {"loras": ["/extra/loras"]},
+            }
+            self.set_calls = []
+
+        def get(self, key, default=None):
+            return self.data.get(key, default)
+
+        def set(self, key, value):
+            self.set_calls.append((key, value))
+            self.data[key] = value
+
+    bad_payloads = [
+        {"download_path_templates": {"lora": "../escape"}},
+        {"download_filename_templates": {"lora": "bad/name"}},
+        {"base_model_path_mappings": {"Flux": "../bad"}},
+        {"priority_tags": {"lora": "dup, DUP"}},
+        {"download_root_rules": {"loras": [{"match_type": "tag", "match": ["ok"], "root": "/unconfigured"}]}},
+    ]
+    for bad in bad_payloads:
+        stub = StubSettings()
+        h = SettingsHandler(
+            settings_service=stub,
+            metadata_provider_updater=noop_async,
+            downloader_factory=dummy_downloader_factory,
+        )
+        mixed = {"language": "de", **bad}
+        resp = await h.update_settings(FakeRequest(json_data=mixed))
+        body = json_payload(resp)
+        assert body["success"] is False and body.get("error"), (bad, body)
+        assert stub.set_calls == []
+        assert stub.data["language"] == "en"
+
+
+@pytest.mark.asyncio
+async def test_update_settings_accepts_valid_structured_batches():
+    class StubSettings:
+        def __init__(self):
+            self.data = {
+                "folder_paths": {"loras": ["/configured/loras"]},
+                "extra_folder_paths": {},
+            }
+            self.set_calls = []
+
+        def get(self, key, default=None):
+            return self.data.get(key, default)
+
+        def set(self, key, value):
+            self.set_calls.append((key, value))
+            self.data[key] = value
+
+    stub = StubSettings()
+    h = SettingsHandler(
+        settings_service=stub,
+        metadata_provider_updater=noop_async,
+        downloader_factory=dummy_downloader_factory,
+    )
+    payload_data = {
+        "download_filename_templates": {"lora": "{model_name}-{hash_short}", "checkpoint": ""},
+        "download_path_templates": {"lora": "{base_model}/{first_tag}"},
+        "priority_tags": {"lora": "character(char), style"},
+        "download_root_rules": {
+            "loras": [{"match_type": "tag", "match": ["anime"], "root": "/configured/loras"}],
+        },
+    }
+    resp = await h.update_settings(FakeRequest(json_data=payload_data))
+    body = json_payload(resp)
+    assert body["success"] is True
+    assert len(stub.set_calls) == len(payload_data)
+

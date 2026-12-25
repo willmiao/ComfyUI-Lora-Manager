@@ -21,7 +21,7 @@ import {
   fetchBaseModels,
 } from '@/api/lora'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
-import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload } from '@/api/settingsExtras'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, fetchPriorityTagSuggestions } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
@@ -45,6 +45,7 @@ vi.mock('@/api/maintenance', () => ({
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
+  fetchPriorityTagSuggestions: vi.fn(),
   fetchMetadataArchiveStatus: vi.fn(),
   removeMetadataArchive: vi.fn(),
   startMetadataArchiveDownload: vi.fn(),
@@ -95,6 +96,7 @@ beforeEach(() => {
   vi.mocked(fetchLoraRoots).mockReset().mockResolvedValue({ roots: [] })
   vi.mocked(fetchBaseModels).mockReset().mockResolvedValue([{ name: 'Flux.1 D' }, { name: 'SDXL 1.0' }])
   vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/models/${kind}-a`, `/models/${kind}-b`])
+  vi.mocked(fetchPriorityTagSuggestions).mockReset().mockResolvedValue([])
   vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
   vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
   vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)

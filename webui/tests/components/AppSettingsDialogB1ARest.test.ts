@@ -11,7 +11,7 @@ import {
   openSettingsLocation,
   saveAppSettings,
 } from '@/api/lora'
-import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload } from '@/api/settingsExtras'
+import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, fetchPriorityTagSuggestions } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
@@ -36,6 +36,7 @@ vi.mock('@/api/maintenance', () => ({
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
+  fetchPriorityTagSuggestions: vi.fn(),
   fetchMetadataArchiveStatus: vi.fn(),
   removeMetadataArchive: vi.fn(),
   startMetadataArchiveDownload: vi.fn(),
@@ -102,6 +103,7 @@ beforeEach(() => {
   vi.mocked(loadI18n).mockReset().mockResolvedValue(undefined)
   vi.mocked(assignLocation).mockReset()
   vi.mocked(fetchRootList).mockReset().mockImplementation(async (kind: string) => [`/roots/${kind}-1`, `/roots/${kind}-2`])
+  vi.mocked(fetchPriorityTagSuggestions).mockReset().mockResolvedValue([])
   vi.mocked(fetchMetadataArchiveStatus).mockReset().mockResolvedValue({ isAvailable: false, isEnabled: false })
   vi.mocked(removeMetadataArchive).mockReset().mockResolvedValue(undefined)
   vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
@@ -246,7 +248,7 @@ describe('Batch 1A remaining native settings', () => {
     await flushPromises()
     expect(exists('settings-bridge-auto-organize-exclusions')).toBe(false)
     expect(exists('settings-bridge-download-rules')).toBe(false)
-    expect(exists('settings-bridge-priority-tags')).toBe(true) // Batch 2 target
+    expect(exists('settings-bridge-priority-tags')).toBe(false) // replaced by native priority tags editor
 
     q('settings-field-skip_previously_downloaded_model_versions').click()
     await setInput('settings-field-auto_organize_exclusions', 'temp/*, scratch/*\nbackup/*.safetensors')
