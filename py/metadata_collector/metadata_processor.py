@@ -715,6 +715,13 @@ class MetadataProcessor:
                     # For SamplerCustom, handle any additional parameters
                     MetadataProcessor.handle_custom_advanced_sampler(metadata, prompt, primary_sampler_id, params)
 
+            # ConditioningZeroOut on the positive means "no negative"; the text
+            # traced through it is the positive prompt, not a negative one.
+            if params["negative_prompt"] == params["prompt"]:
+                source_id = MetadataProcessor.trace_node_input(prompt, primary_sampler_id, "guider")
+                if MetadataProcessor.trace_node_input(prompt, source_id, "negative", "ConditioningZeroOut"):
+                    params["negative_prompt"] = ""
+
             # ---- User marks: override prompts with explicitly tagged nodes ----
             prompts_data = metadata.get(PROMPTS, {})
             if _MARK_POSITIVE_PROMPT in user_marks:
@@ -923,8 +930,9 @@ class MetadataProcessor:
                     if positive_node_id and positive_node_id in metadata.get(PROMPTS, {}):
                         params["prompt"] = metadata[PROMPTS][positive_node_id].get("text", "")
 
-                    negative_node_id = MetadataProcessor.trace_node_input(prompt, guider_node_id, "negative", max_depth=10)
-                    if not negative_node_id:
-                        negative_node_id = MetadataProcessor.trace_node_input(prompt, guider_node_id, "conditioning", max_depth=10)
+                    # Single-conditioning guiders (BasicGuider) have no negative.
+                    negative_node_id = None
+                    if "negative" in prompt.original_prompt[guider_node_id].get("inputs", {}):
+                        negative_node_id = MetadataProcessor.trace_node_input(prompt, guider_node_id, "negative", max_depth=10)
                     if negative_node_id and negative_node_id in metadata.get(PROMPTS, {}):
                         params["negative_prompt"] = metadata[PROMPTS][negative_node_id].get("text", "")
