@@ -350,6 +350,7 @@ function onCheckboxClick(event: MouseEvent): void {
 const cardDragging = ref(false)
 
 function onCardDragStart(event: DragEvent): void {
+  onCoverCycleLeave()
   if (!props.draggableCard) {
     event.preventDefault()
     return
@@ -619,14 +620,33 @@ function loadCycleFrames(model: LoraModel, settings: AppSettings): Promise<strin
   return promise
 }
 
+// Dwell measured from the last unsettled pointer move, not chained after an
+// extra settle window, so startup never feels slower than a fixed hover delay.
+const CYCLE_MODE_DELAY_MS = 700
+const PREFETCH_DELAY_MS = 200
+// Hover intent tracks pointer stillness, not just time since mouseenter. Span
+// is measured inside a trailing time window rather than per-event deltas so
+// high-polling-rate mice and event coalescing behave consistently. Activation
+// needs near-stillness; an active cycle exits only on clearly larger travel
+// so hand tremor never flickers the crossfade back and forth.
+const MOTION_WINDOW_MS = 150
+const SETTLE_MOVE_PX = 6
+const EXIT_MOVE_PX = 24
+const CYCLE_CONTROL_SELECTOR = 'button, a, [data-card-control], .lm-card-hover-pill'
+
 const cycleActive = ref(false)
 const cycleSrc = ref('')
 let cycleFrames: string[] = []
 let cycleIdx = 0
+let coverHovered = false
+let pointerInControl = false
 let intentTimer: ReturnType<typeof setTimeout> | null = null
 let startTimer: ReturnType<typeof setTimeout> | null = null
 let nextTimer: ReturnType<typeof setTimeout> | null = null
 let cycleToken = 0
+let framesPromise: Promise<string[]> | null = null
+let framesPromisePath = ''
+const motionSamples: Array<{ x: number; y: number; t: number }> = []
 
 function clearCycleTimers(): void {
   if (intentTimer) clearTimeout(intentTimer)
@@ -668,10 +688,8 @@ function prefersReducedMotion(): boolean {
   )
 }
 
-function onCoverCycleMouseEnter(event: MouseEvent): void {
-  const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, [data-card-control]')) return
-  if (
+function canStartCycle(): boolean {
+  return !(
     isRecipeCard.value ||
     props.bulkMode ||
     props.settings?.card_preview_cycle === false ||
@@ -679,36 +697,161 @@ function onCoverCycleMouseEnter(event: MouseEvent): void {
     showVideo.value ||
     usingFallback.value ||
     prefersReducedMotion()
+  )
+}
+
+function isCycleControlTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest(CYCLE_CONTROL_SELECTOR))
+}
+
+function ensureFramesLoaded(): Promise<string[]> {
+  if (framesPromise && framesPromisePath === props.model.file_path) return framesPromise
+  framesPromisePath = props.model.file_path
+  framesPromise = loadCycleFrames(props.model, props.settings)
+  return framesPromise
+}
+
+function armPrefetch(): void {
+  if (intentTimer || framesPromise) return
+  intentTimer = setTimeout(() => {
+    intentTimer = null
+    if (!coverHovered || pointerInControl || cycleActive.value || !canStartCycle()) return
+    void ensureFramesLoaded()
+  }, PREFETCH_DELAY_MS)
+}
+
+function pruneMotionSamples(now: number): void {
+  const cutoff = now - MOTION_WINDOW_MS
+  while (motionSamples.length && motionSamples[0].t < cutoff) motionSamples.shift()
+}
+
+function motionSpanPx(): number {
+  if (motionSamples.length < 2) return 0
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const sample of motionSamples) {
+    if (sample.x < minX) minX = sample.x
+    if (sample.y < minY) minY = sample.y
+    if (sample.x > maxX) maxX = sample.x
+    if (sample.y > maxY) maxY = sample.y
+  }
+  return Math.hypot(maxX - minX, maxY - minY)
+}
+
+async function activateCycle(token: number): Promise<void> {
+  const frames = await ensureFramesLoaded().catch(() => [])
+  // The token guard rejects activations cancelled by pointer motion while the
+  // frame list was still loading.
+  if (
+    token !== cycleToken ||
+    !coverHovered ||
+    pointerInControl ||
+    cycleActive.value ||
+    !canStartCycle()
   ) {
     return
   }
-  clearCycleTimers()
-  const token = ++cycleToken
-  intentTimer = setTimeout(() => {
-    void loadCycleFrames(props.model, props.settings).then((frames) => {
-      if (token !== cycleToken) return
-      cycleFrames = frames.filter((u) => u && u !== imageSrc.value)
-      if (cycleFrames.length < 2) return
-      cycleIdx = 0
-      startTimer = setTimeout(() => {
-        if (token !== cycleToken) return
-        const first = cycleFrames[0]
-        if (first) {
-          cycleSrc.value = first
-          cycleActive.value = true
-        }
-        nextTimer = setTimeout(() => stepCycleImage(token), cycleIntervalMs())
-      }, 600)
-    })
-  }, 200)
+  cycleFrames = frames.filter((u) => u && u !== imageSrc.value)
+  if (cycleFrames.length < 2) return
+  cycleIdx = 0
+  const first = cycleFrames[0]
+  if (first) {
+    cycleSrc.value = first
+    cycleActive.value = true
+  }
+  nextTimer = setTimeout(() => stepCycleImage(token), cycleIntervalMs())
+}
+
+function armCycleTimers(): void {
+  if (!coverHovered || pointerInControl || cycleActive.value || startTimer) return
+  if (!canStartCycle()) return
+  const token = cycleToken
+  armPrefetch()
+  startTimer = setTimeout(() => {
+    startTimer = null
+    void activateCycle(token)
+  }, CYCLE_MODE_DELAY_MS)
+}
+
+function seedMotionSample(event: MouseEvent): void {
+  motionSamples.length = 0
+  if (typeof event.clientX === 'number' && typeof event.clientY === 'number') {
+    motionSamples.push({ x: event.clientX, y: event.clientY, t: Date.now() })
+  }
+}
+
+function onCoverCycleMouseEnter(event: MouseEvent): void {
+  coverHovered = true
+  pointerInControl = false
+  seedMotionSample(event)
+  armCycleTimers()
 }
 
 function onCoverCycleMouseOver(event: MouseEvent): void {
-  const target = event.target as HTMLElement | null
-  if (target?.closest('button, a, [data-card-control]')) stopCycle()
+  if (isCycleControlTarget(event.target)) {
+    pointerInControl = true
+    motionSamples.length = 0
+    stopCycle()
+    return
+  }
+  pointerInControl = false
+  if (!coverHovered) {
+    coverHovered = true
+    seedMotionSample(event)
+  }
+  armCycleTimers()
 }
 
-onBeforeUnmount(stopCycle)
+function onCoverCyclePointerMove(event: PointerEvent): void {
+  if (!coverHovered) return
+  if (isCycleControlTarget(event.target)) {
+    pointerInControl = true
+    motionSamples.length = 0
+    stopCycle()
+    return
+  }
+  pointerInControl = false
+  if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return
+
+  motionSamples.push({ x: event.clientX, y: event.clientY, t: Date.now() })
+  pruneMotionSamples(Date.now())
+  const span = motionSpanPx()
+
+  if (cycleActive.value) {
+    if (span > EXIT_MOVE_PX) {
+      stopCycle()
+      armCycleTimers()
+    }
+    return
+  }
+
+  // Push the activation deadline to CYCLE_MODE_DELAY_MS after this move so
+  // startup begins promptly once motion stops, without an extra settle wait.
+  if (span > SETTLE_MOVE_PX) stopCycle()
+  armCycleTimers()
+}
+
+function onCoverCycleLeave(): void {
+  coverHovered = false
+  motionSamples.length = 0
+  stopCycle()
+}
+
+watch(
+  () => props.model.file_path,
+  () => {
+    coverHovered = false
+    motionSamples.length = 0
+    stopCycle()
+  },
+)
+
+onBeforeUnmount(() => {
+  coverHovered = false
+  stopCycle()
+})
 </script>
 
 <template>
@@ -747,7 +890,8 @@ onBeforeUnmount(stopCycle)
       @drop="onCoverDrop"
       @mouseenter="onCoverCycleMouseEnter"
       @mouseover="onCoverCycleMouseOver"
-      @mouseleave="stopCycle"
+      @pointermove.passive="onCoverCyclePointerMove"
+      @mouseleave="onCoverCycleLeave"
     >
       <video
         v-if="showVideo"

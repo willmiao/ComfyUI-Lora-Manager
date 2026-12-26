@@ -162,4 +162,98 @@ describe('ModelCard hover cycling & group versions link', () => {
     expect(w.find('[data-testid="card-quant-badge"]').exists()).toBe(false)
     w.unmount()
   })
+
+  it('neither prefetches nor cycles while the pointer moves across the cover, then starts after settling', async () => {
+    const w = mount(ModelCard, {
+      props: { model: makeCardModel(), settings: makeSettings({ card_preview_cycle: true, card_preview_cycle_interval: 1 }) },
+    })
+    const cover = w.get('[data-testid="card-cover"]')
+    await cover.trigger('mouseenter', { clientX: 10, clientY: 10 })
+
+    for (let i = 1; i <= 15; i += 1) {
+      vi.advanceTimersByTime(100)
+      await cover.trigger('pointermove', { clientX: 10 + i * 30, clientY: 10 })
+      expect(cover.classes()).not.toContain('is-cycling')
+    }
+    expect(apiMock.fetchExampleImageFiles).not.toHaveBeenCalled()
+
+    // Prefetch runs 200ms after the last unsettled move, before activation.
+    vi.advanceTimersByTime(210)
+    await flushPromises()
+    expect(apiMock.fetchExampleImageFiles).toHaveBeenCalledTimes(1)
+    expect(cover.classes()).not.toContain('is-cycling')
+
+    // Activation dwell is 700ms measured directly from the last move.
+    vi.advanceTimersByTime(480)
+    await flushPromises()
+    expect(cover.classes()).not.toContain('is-cycling')
+    vi.advanceTimersByTime(30)
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+    w.unmount()
+  })
+
+  it('ignores micro-jitter before and during cycling, exits on obvious movement and re-arms only after fresh dwell', async () => {
+    const w = mount(ModelCard, {
+      props: { model: makeCardModel(), settings: makeSettings({ card_preview_cycle: true, card_preview_cycle_interval: 1 }) },
+    })
+    const cover = w.get('[data-testid="card-cover"]')
+    await cover.trigger('mouseenter', { clientX: 20, clientY: 20 })
+
+    for (let i = 1; i <= 7; i += 1) {
+      vi.advanceTimersByTime(100)
+      await cover.trigger('pointermove', { clientX: 20 + (i % 2), clientY: 21 })
+    }
+    // Jitter under 6px never reset the initial 700ms dwell timer.
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+
+    // 1-2px drift while watching examples does not stop the carousel.
+    await cover.trigger('pointermove', { clientX: 21, clientY: 20 })
+    vi.advanceTimersByTime(50)
+    await cover.trigger('pointermove', { clientX: 22, clientY: 20 })
+    vi.advanceTimersByTime(50)
+    expect(cover.classes()).toContain('is-cycling')
+
+    // Obvious movement exits back to the anchor cover.
+    await cover.trigger('pointermove', { clientX: 80, clientY: 20 })
+    expect(cover.classes()).not.toContain('is-cycling')
+    expect(w.get('[data-testid="card-cycle-image"]').classes()).toContain('opacity-0')
+
+    // Fresh 700ms dwell measured directly from the exit move (no extra settle lag).
+    vi.advanceTimersByTime(500)
+    await flushPromises()
+    expect(cover.classes()).not.toContain('is-cycling')
+    vi.advanceTimersByTime(180)
+    await flushPromises()
+    expect(cover.classes()).not.toContain('is-cycling')
+    vi.advanceTimersByTime(40)
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+    w.unmount()
+  })
+
+  it('stops on the hover pill container and resumes on bare cover after a full dwell', async () => {
+    const w = mount(ModelCard, {
+      props: { model: makeCardModel(), settings: makeSettings({ card_preview_cycle: true }) },
+    })
+    const cover = w.get('[data-testid="card-cover"]')
+    await cover.trigger('mouseenter')
+    vi.advanceTimersByTime(800)
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+
+    await w.get('[data-testid="card-hover-pill"]').trigger('mouseover')
+    expect(cover.classes()).not.toContain('is-cycling')
+    vi.advanceTimersByTime(2000)
+    await flushPromises()
+    expect(cover.classes()).not.toContain('is-cycling')
+
+    // Moving back onto bare cover inside the card re-arms the dwell timer.
+    await cover.trigger('mouseover')
+    vi.advanceTimersByTime(800)
+    await flushPromises()
+    expect(cover.classes()).toContain('is-cycling')
+    w.unmount()
+  })
 })

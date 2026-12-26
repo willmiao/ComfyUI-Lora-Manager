@@ -271,7 +271,7 @@ describe('CardPreviewCycler', () => {
 
     // Back on the bare preview the full delay applies again.
     preview.querySelector('img').dispatchEvent(new Event('mouseover', { bubbles: true }));
-    await advance(799);
+    await advance(699);
     expect(card.classList.contains('cycling')).toBe(false);
     await advance(2);
     expect(card.classList.contains('cycling')).toBe(true);
@@ -373,7 +373,7 @@ describe('CardPreviewCycler', () => {
     attachCardPreviewCycler(card, MODEL);
     const preview = hover(card);
 
-    await advance(800);
+    await advance(700);
     await advance(1);
     expect(preview.querySelector('.card-preview-cycle-img.visible').src).toBe('https://img/2.jpg');
 
@@ -677,5 +677,109 @@ describe('CardPreviewCycler', () => {
 
     const buffers = preview.querySelectorAll('.card-preview-cycle-img');
     buffers.forEach(img => expect(img.style.transitionDuration).toBe('400ms'));
+  });
+
+  function movePointer(target, clientX, clientY = 20) {
+    target.dispatchEvent(new MouseEvent('pointermove', {
+      bubbles: true,
+      clientX,
+      clientY,
+    }));
+  }
+
+  it('neither prefetches nor starts while the pointer keeps moving on the preview, then starts after settling', async () => {
+    const card = createCard();
+    attachCardPreviewCycler(card, MODEL);
+    const preview = card.querySelector('.card-preview');
+    preview.dispatchEvent(new MouseEvent('mouseover', {
+      bubbles: true,
+      clientX: 0,
+      clientY: 20,
+    }));
+
+    // Sweep 25px every 100ms for 1.5s: never quiet for the 200ms prefetch window.
+    for (let i = 1; i <= 15; i += 1) {
+      await advance(100);
+      movePointer(preview, i * 25);
+      expect(card.classList.contains('cycling')).toBe(false);
+    }
+    expect(fetchModelMetadataMock).not.toHaveBeenCalled();
+    expect(fetchLocalFilesMock).not.toHaveBeenCalled();
+
+    // Once motion stops: 700ms dwell measured directly from the last move.
+    await advance(690);
+    expect(card.classList.contains('cycling')).toBe(false);
+    await advance(20);
+    expect(card.classList.contains('cycling')).toBe(true);
+  });
+
+  it('treats tiny hand jitter under 6px as stillness for the initial dwell', async () => {
+    const card = createCard();
+    attachCardPreviewCycler(card, MODEL);
+    const preview = card.querySelector('.card-preview');
+    preview.dispatchEvent(new MouseEvent('mouseover', {
+      bubbles: true,
+      clientX: 40,
+      clientY: 40,
+    }));
+
+    for (let i = 1; i <= 6; i += 1) {
+      await advance(100);
+      movePointer(preview, 40 + (i % 2 === 0 ? 0 : 2), 41);
+    }
+    // 700ms from the initial hover (t=600 after 6 moves + 99ms): jitter did not reset it.
+    await advance(99);
+    expect(card.classList.contains('cycling')).toBe(false);
+    await advance(2);
+    expect(card.classList.contains('cycling')).toBe(true);
+  });
+
+  it('exits an active cycle on obvious movement, ignores jitter, and re-enters after a fresh dwell', async () => {
+    const card = createCard();
+    attachCardPreviewCycler(card, MODEL);
+    const preview = card.querySelector('.card-preview');
+    preview.dispatchEvent(new MouseEvent('mouseover', {
+      bubbles: true,
+      clientX: 50,
+      clientY: 50,
+    }));
+    await advance(800);
+    await advance(1);
+    expect(card.classList.contains('cycling')).toBe(true);
+
+    // 1-2px jitter must not interrupt an active rotation.
+    movePointer(preview, 51, 50);
+    await advance(50);
+    movePointer(preview, 52, 50);
+    await advance(50);
+    expect(card.classList.contains('cycling')).toBe(true);
+
+    // Obvious movement exits immediately back to the anchor preview.
+    movePointer(preview, 120, 50);
+    expect(card.classList.contains('cycling')).toBe(false);
+    await advance(500);
+    expect(preview.querySelectorAll('.card-preview-cycle-img')).toHaveLength(0);
+    expect(card.classList.contains('cycling')).toBe(false);
+
+    // Fresh full dwell (700ms) measured directly from the exit move.
+    await advance(180);
+    expect(card.classList.contains('cycling')).toBe(false);
+    await advance(40);
+    expect(card.classList.contains('cycling')).toBe(true);
+  });
+
+  it('stops an active cycle over card chrome and does not restart while over chrome', async () => {
+    const card = createCardWithChrome();
+    attachCardPreviewCycler(card, MODEL);
+    card.querySelector('img').dispatchEvent(new Event('mouseover', { bubbles: true }));
+    await advance(800);
+    await advance(1);
+    expect(card.classList.contains('cycling')).toBe(true);
+
+    movePointer(card.querySelector('.card-header'), 30, 10);
+    expect(card.classList.contains('cycling')).toBe(false);
+    await advance(5000);
+    expect(card.classList.contains('cycling')).toBe(false);
+    expect(card.querySelectorAll('.card-preview-cycle-img.visible')).toHaveLength(0);
   });
 });

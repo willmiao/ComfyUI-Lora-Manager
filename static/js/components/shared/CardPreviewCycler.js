@@ -32,12 +32,23 @@ import { resolveExampleMedia } from './showcase/exampleMediaResolver.js';
 // interactions (action icons, tooltips) are protected structurally and the
 // delay can stay short. The first example frame is preloaded while the
 // timer runs, so it swaps in the moment the mode activates.
-const CYCLE_MODE_DELAY_MS = 800;
+// Dwell measured from the last unsettled pointer move, not chained after an
+// extra settle window, so startup never feels slower than a fixed hover delay.
+const CYCLE_MODE_DELAY_MS = 700;
 // Short intent window before the network requests start. A pointer sweeping
 // across the grid usually leaves a card well inside this window, so drive-by
 // hovers cost no requests; a deliberate hover still warms the first frame
 // long before the 800ms activation timer fires.
 const PREFETCH_DELAY_MS = 200;
+// Hover intent follows pointer stillness, not just time since mouseover.
+// Movement is measured as the bounding-box diagonal of pointer samples inside
+// a trailing time window rather than per-event deltas, so high-polling-rate
+// mice and OS event coalescing behave alike. Activation needs near-stillness;
+// an active cycle only exits on clearly larger travel so hand tremor or
+// trackpad micro-jitter never flickers the crossfade.
+const MOTION_WINDOW_MS = 150;
+const SETTLE_MOVE_PX = 6;
+const EXIT_MOVE_PX = 24;
 const DEFAULT_CYCLE_INTERVAL_SECONDS = 2;
 // The crossfade must stay short relative to the interval: at a rapid 0.5s
 // interval a full-length fade would keep the card permanently mid-transition.
@@ -179,6 +190,26 @@ function prefersReducedMotion() {
     return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
+function pruneMotionSamples(samples, now) {
+    const cutoff = now - MOTION_WINDOW_MS;
+    while (samples.length && samples[0].t < cutoff) samples.shift();
+}
+
+function motionSpanPx(samples) {
+    if (samples.length < 2) return 0;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const sample of samples) {
+        if (sample.x < minX) minX = sample.x;
+        if (sample.y < minY) minY = sample.y;
+        if (sample.x > maxX) maxX = sample.x;
+        if (sample.y > maxY) maxY = sample.y;
+    }
+    return Math.hypot(maxX - minX, maxY - minY);
+}
+
 function preloadImage(url) {
     return new Promise(resolve => {
         const probe = new Image();
@@ -203,6 +234,8 @@ export function attachCardPreviewCycler(card, model) {
     let pointerInChrome = false;
     let hoverDelayTimer = null;
     let prefetchTimer = null;
+    let armToken = 0;
+    const motionSamples = [];
     let cycleTimer = null;
     let buffers = null;
     let frames = [];
@@ -256,21 +289,32 @@ export function attachCardPreviewCycler(card, model) {
         prefetchTimer = null;
     };
 
-    const cleanup = () => {
+    const disarmActivation = () => {
+        armToken += 1;
         if (hoverDelayTimer) {
             clearTimeout(hoverDelayTimer);
             hoverDelayTimer = null;
         }
         cancelPrefetch();
+    };
+
+    const stopCycleFrames = () => {
         if (cycleTimer) {
             clearInterval(cycleTimer);
             cycleTimer = null;
         }
         currentIndex = -1;
         swapping = false;
-        pointerInChrome = false;
         card.classList.remove('cycling');
         removeBuffers();
+    };
+
+    const cleanup = () => {
+        hovered = false;
+        pointerInChrome = false;
+        motionSamples.length = 0;
+        disarmActivation();
+        stopCycleFrames();
     };
 
     const swapToNext = async () => {
@@ -329,8 +373,7 @@ export function attachCardPreviewCycler(card, model) {
         }, PREFETCH_DELAY_MS);
     };
 
-    const activate = async () => {
-        hoverDelayTimer = null;
+    const activate = async (token) => {
         // The intent window normally started the fetch long ago; this covers
         // a pending timer that was re-armed right before activation.
         cancelPrefetch();
@@ -338,9 +381,9 @@ export function attachCardPreviewCycler(card, model) {
         const cycleData = await pendingImages;
         const frameList = cycleData?.frames || [];
         // A single example is the cover image itself — nothing new to show.
-        // The cycleTimer guard catches a second activation that was re-armed
-        // while this one was still awaiting its frame list.
-        if (!hovered || pointerInChrome || !card.isConnected || frameList.length < 2 || cycleTimer) {
+        // The token and cycleTimer guards reject an activation whose timer was
+        // cancelled by pointer motion while the frame list was still loading.
+        if (token !== armToken || !hovered || pointerInChrome || !card.isConnected || frameList.length < 2 || cycleTimer) {
             return;
         }
         frames = frameList;
@@ -354,41 +397,90 @@ export function attachCardPreviewCycler(card, model) {
         cycleTimer = setInterval(swapToNext, getCycleIntervalMs());
     };
 
-    const onMouseOver = (event) => {
+    const armQuietTimers = () => {
+        if (!hovered || pointerInChrome || cycleTimer || hoverDelayTimer) return;
         if (!state.global?.settings?.card_preview_cycle) return;
-        if (prefersReducedMotion()) return;
-        // NSFW-blurred cards stay static until the user explicitly unblurs.
-        if (cardPreview.classList.contains('blurred')) return;
+        if (prefersReducedMotion() || cardPreview.classList.contains('blurred')) return;
+        const token = armToken;
+        armPrefetch();
+        hoverDelayTimer = setTimeout(() => {
+            hoverDelayTimer = null;
+            void activate(token);
+        }, CYCLE_MODE_DELAY_MS);
+    };
 
+    const onMouseOver = (event) => {
         hovered = true;
-        if (cycleTimer) return;
-
         // The card chrome (header/footer with action icons and tooltips) is
         // a child of .card-preview; only the bare preview area counts as
-        // hover intent. Entering the chrome also disarms the activation timer
-        // and cancels a pending prefetch, so drive-by interactions with the
-        // action buttons never reach the network.
-        pointerInChrome = Boolean(event.target.closest?.('.card-header, .card-footer'));
-        if (pointerInChrome) {
-            cancelPrefetch();
-            if (hoverDelayTimer) {
-                clearTimeout(hoverDelayTimer);
-                hoverDelayTimer = null;
-            }
-        } else {
-            armPrefetch();
-            if (!hoverDelayTimer) {
-                hoverDelayTimer = setTimeout(activate, CYCLE_MODE_DELAY_MS);
-            }
+        // hover intent. Entering the chrome disarms activation and also stops
+        // an active cycle so buttons and tooltips stay undisturbed.
+        const inChrome = Boolean(event.target.closest?.('.card-header, .card-footer'));
+        if (inChrome) {
+            pointerInChrome = true;
+            motionSamples.length = 0;
+            disarmActivation();
+            stopCycleFrames();
+            return;
         }
+
+        pointerInChrome = false;
+        if (typeof event.clientX === 'number' && typeof event.clientY === 'number') {
+            motionSamples.push({ x: event.clientX, y: event.clientY, t: Date.now() });
+            pruneMotionSamples(motionSamples, Date.now());
+        }
+        if (cycleTimer || hoverDelayTimer) return;
+        armQuietTimers();
+    };
+
+    const onPointerMove = (event) => {
+        if (!hovered) return;
+        if (event.target?.closest?.('.card-header, .card-footer')) {
+            if (!pointerInChrome || cycleTimer) {
+                pointerInChrome = true;
+                motionSamples.length = 0;
+                disarmActivation();
+                stopCycleFrames();
+            }
+            return;
+        }
+        if (pointerInChrome) {
+            pointerInChrome = false;
+        }
+        if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
+
+        motionSamples.push({ x: event.clientX, y: event.clientY, t: Date.now() });
+        pruneMotionSamples(motionSamples, Date.now());
+        const span = motionSpanPx(motionSamples);
+
+        if (cycleTimer) {
+            if (span > EXIT_MOVE_PX) {
+                // Obvious movement exits back to the anchor cover. Re-entry
+                // waits for a fresh full dwell once motion drops below the
+                // much tighter SETTLE_MOVE_PX threshold (hysteresis), timed
+                // directly from the latest unsettled move.
+                disarmActivation();
+                stopCycleFrames();
+                armQuietTimers();
+            }
+            return;
+        }
+
+        if (span > SETTLE_MOVE_PX) {
+            // Push the activation deadline to CYCLE_MODE_DELAY_MS after this
+            // move so the timer starts the moment motion settles, without an
+            // additional settle-check wait on top.
+            disarmActivation();
+        }
+        armQuietTimers();
     };
 
     const onMouseLeave = () => {
-        hovered = false;
         cleanup();
     };
 
     cardPreview.addEventListener('mouseover', onMouseOver);
+    cardPreview.addEventListener('pointermove', onPointerMove, { passive: true });
     cardPreview.addEventListener('mouseleave', onMouseLeave);
 }
 
