@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
+import RecipesView from '@/features/recipes/RecipesView.vue'
 import { runtime } from '@/runtime/adapter'
 import { createInitialLibraryQuery } from '@/features/library/libraryQuery'
 
@@ -47,6 +48,18 @@ export const router = createRouter({
       meta: { title: 'Wildcards', apiPrefix: 'wildcards', pageType: 'wildcards' },
     },
     {
+      path: '/recipes',
+      name: 'recipes',
+      component: RecipesView,
+      meta: { title: 'Recipes', recipePage: true },
+    },
+    {
+      // Legacy recipe URL renders the SPA when preview is enabled; ui=legacy
+      // is handled by the preview middleware before reaching vue-router.
+      path: '/loras/recipes',
+      redirect: (to) => ({ path: '/recipes', query: to.query }),
+    },
+    {
       // The SPA shell is only served for migrated pages; keep an in-app
       // fallback so a stale link never renders a blank screen.
       path: '/:pathMatch(.*)*',
@@ -62,7 +75,7 @@ export const router = createRouter({
  */
 router.beforeEach((to) => {
   const pageType = typeof to.meta?.pageType === 'string' ? to.meta.pageType : ''
-  if (!pageType) return true
+  if (!pageType || to.meta?.recipePage) return true
   const seeded = createInitialLibraryQuery(to.query, pageType)
   if (!seeded) return true
   return { path: to.path, query: seeded, hash: to.hash, replace: true }

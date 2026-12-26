@@ -33,7 +33,16 @@ logger = logging.getLogger(__name__)
 
 # Page paths eligible for the preview (Studio Console SPA model libraries).
 PREVIEW_PAGE_PATHS: frozenset[str] = frozenset(
-    {"/loras", "/checkpoints", "/embeddings", "/other", "/workflows", "/wildcards"}
+    {
+        "/loras",
+        "/checkpoints",
+        "/embeddings",
+        "/other",
+        "/workflows",
+        "/wildcards",
+        "/recipes",
+        "/loras/recipes",
+    }
 )
 
 # Preview opt-in cookie: 30 days, shared across all LoRA Manager pages so the

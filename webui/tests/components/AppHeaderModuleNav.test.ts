@@ -55,7 +55,7 @@ describe('top-bar module links (transitional classic entries temporarily restore
     expect(anchors[0].attributes('href')).toContain('/loras')
     expect(anchors[0].attributes('href')).not.toContain('ui=legacy')
     const hrefs = anchors.map((a) => a.attributes('href') ?? '')
-    for (const path of ['/loras/recipes', '/checkpoints', '/embeddings', '/other', '/workflows', '/wildcards', '/statistics']) {
+    for (const path of ['/recipes', '/checkpoints', '/embeddings', '/other', '/workflows', '/wildcards', '/statistics']) {
       expect(hrefs.some((href) => href.includes(path))).toBe(true)
     }
   })
@@ -67,7 +67,7 @@ describe('top-bar module links (transitional classic entries temporarily restore
     expect(hrefs.some((href) => href.includes('/other'))).toBe(false)
     expect(hrefs.some((href) => href.includes('/workflows'))).toBe(false)
     expect(hrefs.some((href) => href.includes('/wildcards'))).toBe(false)
-    expect(hrefs.some((href) => href.includes('/loras/recipes'))).toBe(true)
+    expect(hrefs.some((href) => href.includes('/recipes'))).toBe(true)
   })
 
   it('renders the vector L brand mark driven by theme accent tokens', async () => {

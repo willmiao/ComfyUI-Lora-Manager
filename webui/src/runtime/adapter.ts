@@ -9,6 +9,7 @@
 
 export const LEGACY_PAGE_PATHS = [
   '/loras/recipes',
+  '/recipes',
   '/loras',
   '/checkpoints',
   '/embeddings',
@@ -150,6 +151,9 @@ export function createRuntimeAdapter(options: RuntimeAdapterOptions = {}): Runti
     },
     legacyUrl(pathOverride) {
       const target = pathOverride || path
+      if (target === '/recipes') {
+        return `${basePath}/loras/recipes?ui=legacy`
+      }
       if (['loras', 'checkpoints', 'embeddings', 'other', 'workflows', 'wildcards'].some((seg) => target === `/${seg}`)) {
         return `${basePath}${target}?ui=legacy`
       }

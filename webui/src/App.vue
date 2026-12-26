@@ -22,12 +22,19 @@ import {
   startAgentEnrichRun,
 } from '@/features/library/agentEnrichRunner'
 import { downloadWizardState, batchSummaryState } from '@/features/download/downloadUiState'
+import { importWizardState, importSummaryState } from '@/features/recipes/recipeImportState'
 
 const DownloadWizard = defineAsyncComponent(
   () => import('@/features/download/components/DownloadWizard.vue'),
 )
 const DownloadBatchSummaryDialog = defineAsyncComponent(
   () => import('@/features/download/components/DownloadBatchSummaryDialog.vue'),
+)
+const RecipeImportWizard = defineAsyncComponent(
+  () => import('@/features/recipes/components/RecipeImportWizard.vue'),
+)
+const RecipeImportSummaryDialog = defineAsyncComponent(
+  () => import('@/features/recipes/components/RecipeImportSummaryDialog.vue'),
 )
 const FilenameTemplateDialog = defineAsyncComponent(
   () => import('@/features/library/components/FilenameTemplateDialog.vue'),
@@ -306,6 +313,8 @@ onBeforeUnmount(() => {
     />
     <DownloadWizard v-if="wizardModalOpen" />
     <DownloadBatchSummaryDialog v-if="summaryModalOpen" />
+    <RecipeImportWizard v-if="importWizardState.open" />
+    <RecipeImportSummaryDialog v-if="importSummaryState.open && importSummaryState.summary" />
     <FilenameTemplateDialog
       v-if="railTemplateOpen"
       :open="railTemplateOpen"

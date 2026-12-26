@@ -78,7 +78,19 @@ watch(taskCenterOpen, (open) => {
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
 })
-const headerFilterCount = computed(() => (isLibrary.value ? activeFilterCount(readLibraryFilters(route.query)) : 0))
+function recipeHeaderFilterCount(q: typeof route.query): number {
+  let count = 0
+  for (const key of ['base_model', 'tag_include', 'avail', 'wf']) {
+    const value = q[key]
+    if (Array.isArray(value) ? value.length > 0 : Boolean(value)) count++
+  }
+  return count
+}
+const headerFilterCount = computed(() => {
+  if (!isLibrary.value) return 0
+  if (isRecipePage.value) return recipeHeaderFilterCount(route.query)
+  return activeFilterCount(readLibraryFilters(route.query))
+})
 
 interface NavItem {
   key: string
@@ -93,7 +105,7 @@ interface NavItem {
 
 const allNavItems: NavItem[] = [
   { key: 'loras', path: '/loras', labelKey: 'header.navigation.loras', fallback: 'LoRAs', icon: Layers, native: true },
-  { key: 'recipes', path: '/loras/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen },
+  { key: 'recipes', path: '/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen, native: true },
   { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck, native: true },
   { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code, native: true },
   { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models', native: true },
@@ -117,10 +129,12 @@ const navItems = computed(() =>
 const isLibrary = computed(
   () =>
     Boolean(route.meta?.apiPrefix) ||
+    Boolean(route.meta?.recipePage) ||
     route.path === '/loras' ||
     route.path === '/checkpoints' ||
     route.path === '/embeddings',
 )
+const isRecipePage = computed(() => Boolean(route.meta?.recipePage))
 const libraryLink = computed(() => {
   const uiParam = firstQueryString(route.query.ui)
   return { path: '/loras', query: uiParam === 'next' ? { ui: 'next' } : {} }
@@ -146,6 +160,18 @@ watch(routeSearch, (value) => {
 
 function commitSearch(value: string): void {
   if (!isLibrary.value) return
+  if (isRecipePage.value) {
+    const next: Record<string, string | string[]> = {}
+    for (const [key, raw] of Object.entries(route.query)) {
+      if (typeof raw === 'string') next[key] = raw
+      else if (Array.isArray(raw)) next[key] = raw.filter((item): item is string => typeof item === 'string')
+    }
+    const trimmed = value.trim()
+    if (trimmed) next.q = trimmed
+    else delete next.q
+    void router.replace({ path: route.path, query: next, hash: route.hash })
+    return
+  }
   const next = buildLibraryQuery(route.query, { search: value })
   void router.replace({ path: route.path, query: next, hash: route.hash })
 }
@@ -390,8 +416,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           type="search"
           :value="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           :data-testid="ui.excludedModeActive ? 'excluded-search-input' : 'header-search-input'"
-          :aria-label="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder')"
-          :placeholder="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : t('webui.search.placeholder', {}, 'Search models, tags, triggers')"
+          :aria-label="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : isRecipePage ? t('webui.recipes.searchPlaceholder', {}) : t('webui.search.placeholder')"
+          :placeholder="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : isRecipePage ? t('webui.recipes.searchPlaceholder', {}) : t('webui.search.placeholder', {}, 'Search models, tags, triggers')"
           class="h-full min-w-0 flex-1 bg-transparent lm-t-base text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
           autocomplete="off"
           spellcheck="false"
@@ -475,8 +501,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           type="button"
           class="relative grid size-[28px] flex-none place-items-center rounded-md border transition-colors hover:bg-hover hover:text-ink"
           :class="ui.filterPanelOpen || headerFilterCount > 0 ? 'border-accent-border bg-accent-soft text-accent' : 'border-transparent text-subtle'"
-          :aria-label="t('header.filter.title', {}, 'Filter Models')"
-          :title="t('header.filter.title', {}, 'Filter Models')"
+          :aria-label="isRecipePage ? t('recipes.filter.title', {}) : t('header.filter.title', {}, 'Filter Models')"
+          :title="isRecipePage ? t('recipes.filter.title', {}) : t('header.filter.title', {}, 'Filter Models')"
           aria-haspopup="true"
           :aria-expanded="ui.filterPanelOpen ? 'true' : 'false'"
           data-testid="header-filter-toggle"

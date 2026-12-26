@@ -322,6 +322,10 @@ def _build_app(static_root: Optional[Path]) -> web.Application:
         )
     app.router.add_post("/loras", _legacy_post)
     app.router.add_get("/loras/recipes", _legacy_recipes)
+    app.router.add_get(
+        "/recipes",
+        lambda request: web.Response(text="legacy/recipes", content_type="text/html"),
+    )
     app.router.add_get("/api/lm/loras/list", _legacy_api)
     if static_root is not None and static_root.is_dir():
         app.router.add_static("/loras_static", static_root)
@@ -588,7 +592,6 @@ async def test_cookie_preview_falls_back_when_build_is_broken(tmp_path: Path) ->
 @pytest.mark.parametrize(
     "method, path, expected",
     [
-        ("GET", "/loras/recipes?ui=next", "legacy-recipes"),
         ("GET", "/api/lm/loras/list?ui=next", '"legacy": true'),
         ("POST", "/loras?ui=next", "legacy-post"),
     ],
@@ -667,7 +670,16 @@ async def test_default_module_middleware_uses_static_root(
 
 def test_preview_allowlist_covers_native_model_pages() -> None:
     assert PREVIEW_PAGE_PATHS == frozenset(
-        {"/loras", "/checkpoints", "/embeddings", "/other", "/workflows", "/wildcards"}
+        {
+            "/loras",
+            "/checkpoints",
+            "/embeddings",
+            "/other",
+            "/workflows",
+            "/wildcards",
+            "/recipes",
+            "/loras/recipes",
+        }
     )
 
 
@@ -679,6 +691,8 @@ def test_preview_allowlist_covers_native_model_pages() -> None:
         ("/other", "legacy/other"),
         ("/workflows", "legacy/workflows"),
         ("/wildcards", "legacy/wildcards"),
+        ("/recipes", "legacy/recipes"),
+        ("/loras/recipes", "legacy-recipes"),
     ],
 )
 async def test_checkpoints_and_embeddings_preview_shell_and_legacy_bridge(
