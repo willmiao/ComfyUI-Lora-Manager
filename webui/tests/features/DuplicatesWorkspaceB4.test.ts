@@ -264,6 +264,11 @@ describe('DuplicatesWorkspace Batch 4', () => {
   })
 
   it('applies visual polish classes: centered cover crop, 11px meta/path labels and single keep signal', async () => {
+    const withPreviews = fixtureGroups().map((group) => ({
+      ...group,
+      models: group.models.map((m) => ({ ...m, preview_url: '/loras_static/images/preview.jpg' })),
+    }))
+    api.fetchDuplicateGroups.mockResolvedValueOnce({ groups: withPreviews, count: 2 })
     await mountWorkspace()
     const card = candidate(G1_PATHS[1]!)
     const img = card.querySelector('img')!
@@ -299,5 +304,15 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(badge.className).toContain('bg-coral')
     expect(badge.className).toContain('text-coral-ink')
     expect(badge.className).not.toContain('bg-coral/20')
+  })
+
+  it('renders the inline fallback component instead of an img when a candidate has no preview', async () => {
+    await mountWorkspace()
+    const card = candidate(G1_PATHS[1]!)
+    expect(card.querySelector('img')).toBeNull()
+    const fallback = card.querySelector('[data-testid="dup-candidate-fallback"]')!
+    expect(fallback).not.toBeNull()
+    expect(fallback.getAttribute('data-fallback')).toBe('true')
+    expect(fallback.textContent).toContain('No preview')
   })
 })

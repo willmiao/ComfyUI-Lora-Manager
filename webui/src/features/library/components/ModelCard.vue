@@ -9,6 +9,7 @@ import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { FALLBACK_PREVIEW_PATH, isVideoPreviewUrl } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
+import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 import {
   MODEL_CARD_DRAG_MIME_TYPE,
   applyCardDragImage,
@@ -766,20 +767,28 @@ onBeforeUnmount(stopCycle)
         @error="onPreviewError"
       />
       <img
-        v-else
+        v-else-if="!usingFallback"
         class="lm-card-media"
         :class="{ 'is-blurred': blurActive }"
-        :src="imageSrc"
+        :src="previewSrc"
         :alt="previewAlt"
         :style="blurVars"
         :data-blurred="blurActive ? 'true' : undefined"
         :loading="eager ? 'eager' : 'lazy'"
         :decoding="eager ? 'sync' : 'async'"
         :fetchpriority="eager ? 'high' : undefined"
-        :data-fallback="usingFallback ? 'true' : undefined"
         draggable="false"
         data-testid="card-image"
         @error="onPreviewError"
+      />
+      <ModelPreviewFallback
+        v-else
+        class="lm-card-media"
+        :class="{ 'is-blurred': blurActive }"
+        :style="blurVars"
+        :data-blurred="blurActive ? 'true' : undefined"
+        data-fallback="true"
+        data-testid="card-image"
       />
 
       <!-- Hover preview cycle crossfade layer (below scrim & title) -->

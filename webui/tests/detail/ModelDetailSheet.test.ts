@@ -6,7 +6,6 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
 import {
   DETAIL_PATH,
-  FALLBACK_PREVIEW,
   makeDetailMetadata,
   makeListModel,
   makeSettings,
@@ -449,7 +448,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(q('detail-tab-overview').getAttribute('aria-selected')).toBe('true')
 
     // Missing preview falls back to the placeholder and missing ids show a dash.
-    expect(q('detail-hero-image').getAttribute('src')).toBe(FALLBACK_PREVIEW)
+    expect(q('detail-hero-image').tagName).not.toBe('IMG')
     expect(q('detail-hero-image').getAttribute('data-fallback')).toBe('true')
     expect(textOf(q('detail-meta-sha'))).toBe('—')
     expect(qExists('detail-copy-hash')).toBe(false)
@@ -1106,7 +1105,7 @@ describe('ModelDetailSheet — tabs, examples and NSFW', () => {
     await settle()
     expect(qExists('detail-hero-video')).toBe(false)
     const fallback = q('detail-hero-image')
-    expect(fallback.getAttribute('src')).toBe(FALLBACK_PREVIEW)
+    expect(fallback.tagName).not.toBe('IMG')
     expect(fallback.getAttribute('data-fallback')).toBe('true')
 
     await wrapper.setProps({ settings: makeSettings({ autoplay_video_previews: true }) })

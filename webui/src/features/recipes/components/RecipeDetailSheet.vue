@@ -58,6 +58,7 @@ import { useRecipeActions } from '../useRecipeActions'
 import type { RecipeDetail, ReconnectSuggestion } from '../recipeTypes'
 import RecipeMoveDialog from './RecipeMoveDialog.vue'
 import RecipeConfirmDialog from './RecipeConfirmDialog.vue'
+import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 
 type EditorField = 'title' | 'tags' | 'base' | 'prompt' | 'negative'
 
@@ -131,6 +132,10 @@ watch(
 const effectiveBlur = computed(() => blurActive.value && !blurRevealed.value)
 const blurStyle = computed(() => (effectiveBlur.value ? { '--lm-blur-px': `${blurAmount(ui.settings)}px` } : undefined))
 const imageUrl = computed(() => (recipe.value?.file_url ? runtime.mediaUrl(recipe.value.file_url) : runtime.assetUrl('images/no-preview.png')))
+const hasPreviewImage = computed(() => {
+  const raw = String(recipe.value?.file_url || '').trim()
+  return Boolean(raw) && !raw.toLowerCase().includes('no-preview.png')
+})
 
 const ratingOptions = computed(() => [
   { value: NSFW_LEVELS.PG, label: t('webui.recipes.ratingGeneral', {}) },
@@ -635,7 +640,7 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                 data-testid="recipe-detail-video"
               />
               <img
-                v-else
+                v-else-if="hasPreviewImage"
                 :src="imageUrl"
                 :alt="recipe.title"
                 class="h-full w-full cursor-zoom-in object-contain"
@@ -643,6 +648,13 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                 :style="blurStyle"
                 data-testid="recipe-detail-image"
                 @click="effectiveBlur ? (blurRevealed = true) : (lightboxOpen = true)"
+              />
+              <ModelPreviewFallback
+                v-else
+                data-testid="recipe-detail-fallback"
+                :class="{ 'is-blurred': effectiveBlur }"
+                :style="blurStyle"
+                @click="effectiveBlur && (blurRevealed = true)"
               />
             </div>
 
@@ -1253,7 +1265,7 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
   <!-- Lightbox -->
   <Teleport to="body">
     <div
-      v-if="lightboxOpen && recipe"
+      v-if="lightboxOpen && recipe && hasPreviewImage"
       class="fixed inset-0 z-[145] grid place-items-center bg-black/92 p-6"
       data-testid="recipe-lightbox"
       @click="lightboxOpen = false"

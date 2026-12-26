@@ -42,6 +42,7 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import BackToTopButton from '@/components/BackToTopButton.vue'
+import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 import {
   calculateModelHash,
   deleteExampleImage,
@@ -992,6 +993,11 @@ const stageImageSrc = computed(() => {
   if (stageMediaFailed.value) return fallbackSrc
   return runtime.mediaUrl(example.url) || fallbackSrc
 })
+const stageUsingFallback = computed(() => {
+  const example = activeExample.value
+  if (!example) return usingFallback.value
+  return stageMediaFailed.value || !example.url
+})
 const stageLoading = ref(false)
 let stageLoadTimeout: ReturnType<typeof setTimeout> | null = null
 
@@ -1027,10 +1033,12 @@ function prefetchNeighborStages(): void {
 }
 
 watch(
-  [activeShowcaseKey, stageImageSrc, stageShowVideo, stageVideoSrc],
+  [activeShowcaseKey, stageImageSrc, stageShowVideo, stageVideoSrc, stageUsingFallback],
   () => {
     clearStageLoadingTimer()
-    const hasTarget = stageShowVideo.value ? Boolean(stageVideoSrc.value) : Boolean(stageImageSrc.value)
+    const hasTarget =
+      !stageUsingFallback.value &&
+      (stageShowVideo.value ? Boolean(stageVideoSrc.value) : Boolean(stageImageSrc.value))
     stageLoading.value = hasTarget
     if (hasTarget) {
       stageLoadTimeout = setTimeout(() => {
@@ -3909,14 +3917,13 @@ onBeforeUnmount(() => {
                   @error="onStageImageError"
                 />
                 <img
-                  v-else
+                  v-else-if="!stageUsingFallback"
                   class="lm-detail-media cursor-zoom-in transition-opacity duration-200"
                   :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': stageBlurActive, 'opacity-60': stageLoading }]"
                   :src="stageImageSrc"
                   :alt="stageAlt"
                   :style="stageBlurStyle"
                   :data-blurred="stageBlurActive ? 'true' : undefined"
-                  :data-fallback="!activeExample && usingFallback ? 'true' : undefined"
                   loading="eager"
                   decoding="async"
                   draggable="false"
@@ -3924,6 +3931,15 @@ onBeforeUnmount(() => {
                   @load="onStageMediaLoaded"
                   @error="onStageImageError"
                   @click="openLightbox"
+                />
+                <ModelPreviewFallback
+                  v-else
+                  class="lm-detail-media"
+                  :class="{ 'is-blurred': stageBlurActive }"
+                  :style="stageBlurStyle"
+                  :data-blurred="stageBlurActive ? 'true' : undefined"
+                  data-fallback="true"
+                  data-testid="detail-hero-image"
                 />
 
                 <div

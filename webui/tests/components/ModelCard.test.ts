@@ -29,8 +29,6 @@ function spyOnMountParent(wrapper: VueWrapper) {
   return spy
 }
 
-const NO_PREVIEW = '/loras_static/images/no-preview.png'
-
 beforeEach(() => {
   resetI18n()
 })
@@ -539,22 +537,24 @@ describe('ModelCard — preview media, fallback and video', () => {
     expect(img.attributes('fetchpriority')).toBe('high')
   })
 
-  it('shows the fallback image when the preview is missing or fails to load', async () => {
+  it('shows the inline fallback component when the preview is missing or fails to load', async () => {
     const missing = mountCard({ preview_url: null }).wrapper
-    expect(missing.get('[data-testid="card-image"]').attributes('src')).toBe(NO_PREVIEW)
-    expect(missing.get('[data-testid="card-image"]').attributes('data-fallback')).toBe('true')
+    const missingFallback = missing.get('[data-testid="card-image"]')
+    expect(missingFallback.element.tagName).not.toBe('IMG')
+    expect(missingFallback.attributes('data-fallback')).toBe('true')
+    expect(missingFallback.text()).toContain('No preview')
 
     const broken = mountCard().wrapper
     await broken.get('[data-testid="card-image"]').trigger('error')
-    const img = broken.get('[data-testid="card-image"]')
-    expect(img.attributes('src')).toBe(NO_PREVIEW)
-    expect(img.attributes('data-fallback')).toBe('true')
+    const fallback = broken.get('[data-testid="card-image"]')
+    expect(fallback.element.tagName).not.toBe('IMG')
+    expect(fallback.attributes('data-fallback')).toBe('true')
   })
 
   it('resets the fallback state when the preview URL changes', async () => {
     const { wrapper } = mountCard()
     await wrapper.get('[data-testid="card-image"]').trigger('error')
-    expect(wrapper.get('[data-testid="card-image"]').attributes('src')).toBe(NO_PREVIEW)
+    expect(wrapper.get('[data-testid="card-image"]').attributes('data-fallback')).toBe('true')
 
     await wrapper.setProps({
       model: makeModel({ preview_url: '/loras_static/images/next.jpg' }),
@@ -591,8 +591,9 @@ describe('ModelCard — preview media, fallback and video', () => {
     const { wrapper } = mountCard({ preview_url: '/loras_static/videos/demo.webm' })
     await wrapper.get('[data-testid="card-video"]').trigger('error')
     expect(wrapper.find('[data-testid="card-video"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="card-image"]').attributes('src')).toBe(NO_PREVIEW)
-    expect(wrapper.get('[data-testid="card-image"]').attributes('data-fallback')).toBe('true')
+    const fallback = wrapper.get('[data-testid="card-image"]')
+    expect(fallback.element.tagName).not.toBe('IMG')
+    expect(fallback.attributes('data-fallback')).toBe('true')
   })
 })
 

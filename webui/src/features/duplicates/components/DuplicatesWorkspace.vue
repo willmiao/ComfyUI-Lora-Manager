@@ -28,6 +28,7 @@ import { FALLBACK_PREVIEW_PATH } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
 import { useToastStore } from '@/stores/toasts'
 import { t } from '@/i18n'
+import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -278,6 +279,10 @@ function toggleIgnore(hash: string): void {
 function previewSrcOf(m: LoraModel): string {
   if (failedPreviews.value.has(m.file_path)) return FALLBACK_PREVIEW_PATH
   return m.preview_url ? runtime.mediaUrl(m.preview_url) : FALLBACK_PREVIEW_PATH
+}
+
+function isPreviewFallback(m: LoraModel): boolean {
+  return !m.preview_url || failedPreviews.value.has(m.file_path)
 }
 
 const modelByPath = computed(() => {
@@ -729,6 +734,7 @@ onBeforeUnmount(() => {
           >
             <div class="relative h-44 overflow-hidden rounded-md bg-surface-2">
               <img
+                v-if="!isPreviewFallback(model)"
                 :src="previewSrcOf(model)"
                 :alt="model.model_name || model.file_name"
                 class="h-full w-full object-cover object-center"
@@ -736,6 +742,7 @@ onBeforeUnmount(() => {
                 loading="lazy"
                 @error="onImgError(model)"
               >
+              <ModelPreviewFallback v-else data-testid="dup-candidate-fallback" />
               <span
                 v-if="Number(model.preview_nsfw_level || 0) >= 4"
                 class="absolute right-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white"

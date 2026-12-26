@@ -148,7 +148,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     expect(cardEl).not.toBeNull()
     const img = cardEl.querySelector<HTMLImageElement>('[data-testid="card-image"]')!
     expect(img).not.toBeNull()
-    expect(img.getAttribute('src')).toBeTruthy()
+    expect(img.getAttribute('data-fallback')).toBe('true')
     expect(document.body.querySelector('[data-testid="toolbar-download"]')).toBeNull()
 
     // Right-click opens focused Excluded card context menu (F07 M6).
