@@ -102,7 +102,7 @@ const allNavItems: NavItem[] = [
   { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models', native: true },
   { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows', native: true },
   { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards', native: true },
-  { key: 'statistics', path: '/statistics', labelKey: 'header.navigation.statistics', fallback: 'Stats', icon: ChartColumn },
+  { key: 'statistics', path: '/statistics', labelKey: 'header.navigation.statistics', fallback: 'Stats', icon: ChartColumn, native: true },
 ]
 
 const navItems = computed(() =>

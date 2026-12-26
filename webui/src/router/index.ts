@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
+import StatsView from '@/features/statistics/StatsView.vue'
 import { runtime } from '@/runtime/adapter'
 import { createInitialLibraryQuery } from '@/features/library/libraryQuery'
 
@@ -57,6 +58,14 @@ export const router = createRouter({
       // is handled by the preview middleware before reaching vue-router.
       path: '/loras/recipes',
       redirect: (to) => ({ path: '/recipes', query: to.query }),
+    },
+    {
+      // Statistics has no model apiPrefix: App.vue omits FolderRail and the
+      // header omits library search/filter chrome automatically.
+      path: '/statistics',
+      name: 'statistics',
+      component: StatsView,
+      meta: { title: 'Statistics' },
     },
     {
       // The SPA shell is only served for migrated pages; keep an in-app

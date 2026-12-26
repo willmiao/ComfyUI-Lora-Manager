@@ -345,6 +345,42 @@ class DownloadedVersionHistoryService:
             ).fetchall()
         return [int(row["file_id"]) for row in rows]
 
+    async def get_downloaded_file_records(
+        self, since_timestamp: float | None = None, limit: int = 10000
+    ) -> list[dict]:
+        """Return per-file download records newest-first with model metadata.
+
+        ``downloaded_version_files`` is only written by ``mark_downloaded`` (not by
+        scanner bulk syncs or boolean manual marks without a file id), so its
+        ``downloaded_at`` values reflect real download completions rather than
+        first-seen scan dates. Rows store the latest download per file.
+        """
+        capped_limit = max(1, min(int(limit), 50000))
+        params: list = []
+        where = ""
+        if since_timestamp is not None:
+            where = "WHERE f.downloaded_at >= ?"
+            params.append(float(since_timestamp))
+        params.append(capped_limit)
+
+        async with self._lock:
+            conn = self._get_conn()
+            rows = conn.execute(
+                f"""
+                SELECT f.model_type, f.version_id, f.file_id, f.file_name,
+                       f.downloaded_at, v.model_id, v.last_file_path
+                FROM downloaded_version_files AS f
+                LEFT JOIN downloaded_model_versions AS v
+                  ON v.model_type = f.model_type
+                 AND v.version_id = f.version_id
+                {where}
+                ORDER BY f.downloaded_at DESC, f.file_id ASC
+                LIMIT ?
+                """,
+                tuple(params),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     async def has_been_downloaded(self, model_type: str, version_id: int) -> bool:
         normalized_type = _normalize_model_type(model_type)
         normalized_version_id = _normalize_int(version_id)

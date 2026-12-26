@@ -526,6 +526,31 @@ class DownloadQueueService:
     # History methods
     # ------------------------------------------------------------------
 
+    async def get_history_window_rows(
+        self, since_timestamp: float, limit: int = 20000
+    ) -> list[dict[str, Any]]:
+        """Read retained ``download_history`` rows with ``completed_at >= since``.
+
+        Read-only window query for statistics: date bucketing is done in Python
+        with local time so buckets never mix UTC ``DATE()`` strings with local
+        calendar days. Retries, clears and deduplication can remove rows, so
+        callers must treat this as the retained task log rather than an exact
+        lifetime ledger.
+        """
+        capped_limit = max(1, min(int(limit), 100000))
+        async with self._lock:
+            conn = self._get_conn()
+            rows = conn.execute(
+                """
+                SELECT * FROM download_history
+                WHERE completed_at >= ?
+                ORDER BY completed_at DESC, id DESC
+                LIMIT ?
+                """,
+                (float(since_timestamp), capped_limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     async def add_to_history(
         self,
         download_id: Optional[str] = None,

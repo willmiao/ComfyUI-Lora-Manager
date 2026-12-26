@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import jinja2
 from aiohttp import web
 import logging
@@ -16,6 +17,15 @@ from ..services.model_query import normalize_sub_type, resolve_sub_type
 from ..utils.constants import VALID_LORA_SUB_TYPES, VALID_CHECKPOINT_SUB_TYPES
 from ..utils.url_utils import relative_root_prefix
 from ..utils.usage_stats import UsageStats
+from ..services.stats_dashboard_service import (
+    build_dashboard,
+    build_download_analytics,
+    build_models_page,
+    clamp_days,
+    collect_models,
+    normalize_model_scope,
+    window_start_timestamp,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -627,6 +637,131 @@ class StatsRoutes:
             size_bytes /= 1024.0
         return f"{size_bytes:.1f} PB"
 
+    # ------------------------------------------------------------------
+    # Studio Console Statistics dashboard endpoints
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _int_query(request: web.Request, key: str, default: int) -> int:
+        try:
+            return int(request.query.get(key, str(default)))
+        except (TypeError, ValueError):
+            return default
+
+    def _configured_roots(self) -> list[str]:
+        roots: list[str] = []
+        for key in ('loras', 'checkpoints', 'unet', 'embeddings'):
+            try:
+                value = settings.get(key, [])
+            except Exception:
+                value = []
+            if isinstance(value, str) and value.strip():
+                roots.append(value)
+            elif isinstance(value, (list, tuple)):
+                roots.extend(str(p) for p in value if isinstance(p, str) and p.strip())
+        deduped: list[str] = []
+        for r in roots:
+            if r not in deduped:
+                deduped.append(r)
+        return deduped
+
+    async def _collect_dashboard_models(self, usage_data: dict[str, Any]) -> list[dict[str, Any]]:
+        lora_cache = await self.lora_scanner.get_cached_data()
+        checkpoint_cache = await self.checkpoint_scanner.get_cached_data()
+        embedding_cache = await self.embedding_scanner.get_cached_data()
+        items_by_type = {
+            'lora': list(getattr(lora_cache, 'raw_data', None) or []),
+            'checkpoint': list(getattr(checkpoint_cache, 'raw_data', None) or []),
+            'embedding': list(getattr(embedding_cache, 'raw_data', None) or []),
+        }
+        return collect_models(
+            items_by_type,
+            usage_data or {},
+            preview_resolver=config.get_preview_static_url,
+        )
+
+    async def get_stats_dashboard(self, request: web.Request) -> web.Response:
+        """Aggregated usage/storage/library overview for Studio Console Stats."""
+        try:
+            await self.init_services()
+            usage_data = await self.usage_stats.get_stats() if self.usage_stats else {}
+            records = await self._collect_dashboard_models(usage_data or {})
+            data = build_dashboard(
+                records,
+                usage_data or {},
+                days=clamp_days(request.query.get('days', 30)),
+                model_type=normalize_model_scope(request.query.get('type', 'all')),
+                roots=self._configured_roots(),
+            )
+            return web.json_response({'success': True, 'data': data})
+        except Exception as exc:
+            logger.error("Error building stats dashboard: %s", exc, exc_info=True)
+            return web.json_response({'success': False, 'error': str(exc)}, status=500)
+
+    async def get_stats_dashboard_models(self, request: web.Request) -> web.Response:
+        """Paginated model rows for Usage and Storage tables on the new Stats page."""
+        try:
+            await self.init_services()
+            usage_data = await self.usage_stats.get_stats() if self.usage_stats else {}
+            records = await self._collect_dashboard_models(usage_data or {})
+            data = build_models_page(
+                records,
+                model_type=normalize_model_scope(request.query.get('type', 'all')),
+                filter_mode=str(request.query.get('filter') or 'all'),
+                query=str(request.query.get('q') or ''),
+                sort=str(request.query.get('sort') or ''),
+                root=str(request.query.get('root') or ''),
+                limit=self._int_query(request, 'limit', 20),
+                offset=self._int_query(request, 'offset', 0),
+            )
+            return web.json_response({'success': True, 'data': data})
+        except Exception as exc:
+            logger.error("Error listing dashboard models: %s", exc, exc_info=True)
+            return web.json_response({'success': False, 'error': str(exc)}, status=500)
+
+    async def get_stats_download_analytics(self, request: web.Request) -> web.Response:
+        """Per-file download timeline/outcomes plus retained task-queue failures.
+
+        Acquisition trends use ``downloaded_version_files`` (which covers direct
+        WebUI downloads and is not overwritten by scans); task status/failure
+        recovery uses the retained ``download_history`` queue log.
+        """
+        try:
+            await self.init_services()
+            days = clamp_days(request.query.get('days', 30))
+            now_ts = time.time()
+            since_ts = window_start_timestamp(now_ts, days)
+
+            file_records: list[dict[str, Any]] = []
+            task_rows: list[dict[str, Any]] = []
+            try:
+                history_service = await ServiceRegistry.get_downloaded_version_history_service()
+                file_records = await history_service.get_downloaded_file_records(since_ts)
+            except Exception as exc:
+                logger.warning("Downloaded file registry unavailable: %s", exc)
+            try:
+                queue_service = await ServiceRegistry.get_download_queue_service()
+                task_rows = await queue_service.get_history_window_rows(since_ts)
+            except Exception as exc:
+                logger.warning("Download task queue log unavailable: %s", exc)
+
+            usage_data = await self.usage_stats.get_stats() if self.usage_stats else {}
+            records = await self._collect_dashboard_models(usage_data or {})
+            data = build_download_analytics(
+                file_records,
+                task_rows,
+                records,
+                days=days,
+                table_filter=str(request.query.get('filter') or 'all'),
+                limit=self._int_query(request, 'limit', 8),
+                offset=self._int_query(request, 'offset', 0),
+                now_ts=now_ts,
+            )
+            return web.json_response({'success': True, 'data': data})
+        except Exception as exc:
+            logger.error("Error building download analytics: %s", exc, exc_info=True)
+            return web.json_response({'success': False, 'error': str(exc)}, status=500)
+
     def setup_routes(self, app: web.Application):
         """Register routes with the application"""
         # Add an app startup handler to initialize services
@@ -643,6 +778,9 @@ class StatsRoutes:
         app.router.add_get('/api/lm/stats/tag-analytics', self.get_tag_analytics)
         app.router.add_get('/api/lm/stats/storage-analytics', self.get_storage_analytics)
         app.router.add_get('/api/lm/stats/insights', self.get_insights)
+        app.router.add_get('/api/lm/stats/dashboard', self.get_stats_dashboard)
+        app.router.add_get('/api/lm/stats/dashboard-models', self.get_stats_dashboard_models)
+        app.router.add_get('/api/lm/stats/download-analytics', self.get_stats_download_analytics)
         
     async def _on_startup(self, app):
         """Initialize services when the app starts"""

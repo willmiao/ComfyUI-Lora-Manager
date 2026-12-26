@@ -42,6 +42,7 @@ PREVIEW_PAGE_PATHS: frozenset[str] = frozenset(
         "/wildcards",
         "/recipes",
         "/loras/recipes",
+        "/statistics",
     }
 )
 
