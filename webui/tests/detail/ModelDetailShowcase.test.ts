@@ -360,6 +360,20 @@ describe('ModelDetailSheet — example metadata and local files', () => {
     )
     // Child titles would override the row-level full params tooltip.
     expect(q('detail-example-params').querySelectorAll('[title]')).toHaveLength(0)
+
+    // Params strip converts vertical wheel into horizontal scroll when overflowing.
+    const paramsStrip = q('detail-example-params')
+    Object.defineProperty(paramsStrip, 'clientWidth', { value: 200, configurable: true })
+    Object.defineProperty(paramsStrip, 'scrollWidth', { value: 600, configurable: true })
+    paramsStrip.scrollLeft = 0
+    paramsStrip.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(paramsStrip.getAttribute('data-overflow-right')).toBe('true')
+    expect(paramsStrip.getAttribute('data-overflow-left')).toBeNull()
+    const wheelEvent = new WheelEvent('wheel', { deltaY: 80, bubbles: true, cancelable: true })
+    paramsStrip.dispatchEvent(wheelEvent)
+    expect(wheelEvent.defaultPrevented).toBe(true)
+    expect(paramsStrip.scrollLeft).toBe(80)
     expect(textOf(q('detail-example-prompt'))).toContain('A golden king on a ruined throne')
     expect(textOf(q('detail-example-negative'))).toContain('blurry, low detail')
     expect(textOf(q('detail-rating'))).toContain('Content rating PG')

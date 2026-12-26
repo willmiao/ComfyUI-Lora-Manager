@@ -34,6 +34,7 @@ import {
   Zap,
 } from '@lucide/vue'
 import { useChipPointerSort } from './useChipPointerSort'
+import { useHorizontalStripScroll } from './useHorizontalStripScroll'
 import {
   DialogContent,
   DialogDescription,
@@ -758,6 +759,11 @@ function onPreviewError(): void {
 const sheetEl = ref<HTMLElement | null>(null)
 const stageEl = ref<HTMLElement | null>(null)
 const filmstripEl = ref<HTMLElement | null>(null)
+const paramsStripEl = ref<HTMLElement | null>(null)
+const { canScrollLeft: filmstripCanScrollLeft, canScrollRight: filmstripCanScrollRight } =
+  useHorizontalStripScroll(filmstripEl)
+const { canScrollLeft: paramsCanScrollLeft, canScrollRight: paramsCanScrollRight } =
+  useHorizontalStripScroll(paramsStripEl)
 
 type ExampleFilter = 'all' | 'civitai' | 'custom'
 type ExampleMenuView = 'actions' | 'rating'
@@ -3955,6 +3961,8 @@ onBeforeUnmount(() => {
                 ref="filmstripEl"
                 class="lm-detail-filmstrip mt-3 flex shrink-0 items-center gap-2 overflow-x-auto pb-1"
                 data-testid="detail-showcase-thumbs"
+                :data-overflow-left="filmstripCanScrollLeft ? 'true' : undefined"
+                :data-overflow-right="filmstripCanScrollRight ? 'true' : undefined"
               >
                 <div
                   v-for="item in showcaseItems"
@@ -4140,9 +4148,12 @@ onBeforeUnmount(() => {
 
                 <div v-if="contextParams.length" class="mt-1.5 flex items-center gap-2">
                   <div
+                    ref="paramsStripEl"
                     class="lm-chip-row flex min-w-0 flex-1 flex-nowrap items-baseline gap-x-3.5 gap-y-1 overflow-x-auto pb-0.5"
                     data-testid="detail-example-params"
                     :title="contextParamsTooltip"
+                    :data-overflow-left="paramsCanScrollLeft ? 'true' : undefined"
+                    :data-overflow-right="paramsCanScrollRight ? 'true' : undefined"
                   >
                   <div
                     v-for="param in contextParams"
@@ -5917,6 +5928,24 @@ onBeforeUnmount(() => {
 
 .lm-detail-filmstrip::-webkit-scrollbar {
   display: none;
+}
+
+.lm-detail-filmstrip[data-overflow-left='true']:not([data-overflow-right='true']),
+.lm-chip-row[data-overflow-left='true']:not([data-overflow-right='true']) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px);
+  mask-image: linear-gradient(to right, transparent 0, #000 20px);
+}
+
+.lm-detail-filmstrip[data-overflow-right='true']:not([data-overflow-left='true']),
+.lm-chip-row[data-overflow-right='true']:not([data-overflow-left='true']) {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
+}
+
+.lm-detail-filmstrip[data-overflow-left='true'][data-overflow-right='true'],
+.lm-chip-row[data-overflow-left='true'][data-overflow-right='true'] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
 }
 
 /* Sanitized CivitAI descriptions rendered with v-html. */
