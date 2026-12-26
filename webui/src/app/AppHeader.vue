@@ -328,7 +328,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
 </script>
 
 <template>
-  <header class="app-header relative z-40 flex h-[58px] flex-none items-center justify-between gap-3.5 border-b border-line bg-header px-5">
+  <!-- Stacking context must sit above card badges (z-40) and touch menu (z-45) so inline header panels like TaskCenter are not overlapped. -->
+  <header class="app-header relative z-[60] flex h-[58px] flex-none items-center justify-between gap-3.5 border-b border-line bg-header px-5">
     <div class="flex min-w-0 items-center gap-4">
       <RouterLink
         :to="libraryLink"

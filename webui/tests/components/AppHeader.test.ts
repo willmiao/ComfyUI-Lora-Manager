@@ -184,4 +184,13 @@ describe('AppHeader Bell TaskCenter state and TaskDock mutual exclusion', () => 
       dockWrapper.unmount()
     }
   })
+
+  it('keeps header stacking context above card badges so inline TaskCenter covers them', async () => {
+    const w = await mountHeader()
+    const header = w.find('header.app-header')
+    // Card workflow badges use z-40 and touch menu uses z-45 in the root stacking context;
+    // header must outrank them while staying below portaled header menus (z-[70]).
+    expect(header.classes()).toContain('z-[60]')
+    expect(header.classes()).not.toContain('z-40')
+  })
 })
