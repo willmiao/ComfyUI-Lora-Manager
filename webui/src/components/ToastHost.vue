@@ -20,8 +20,9 @@ const toneFor = {
   info: 'text-accent border-accent-border',
 } as const
 
-// Ticks the progress bar locally; dismissal itself is owned by the store timer
-// (and paused/resumed by hover or keyboard focus on a toast).
+// Ticks the progress bar locally for fixed-deadline toasts; dismissal itself is
+// owned by the store timer. Toasts without an explicit fixed countdown (e.g.
+// hover-pausable Undo action toasts) do not show a countdown progress bar.
 const now = ref(Date.now())
 let tickTimer: ReturnType<typeof setInterval> | null = null
 
@@ -93,7 +94,7 @@ onBeforeUnmount(() => {
             <X :size="13" :stroke-width="1.9" aria-hidden="true" />
           </button>
           <div
-            v-if="toast.duration > 0"
+            v-if="toast.fixedDeadline && toast.duration > 0"
             class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-current opacity-45"
             aria-hidden="true"
             :data-testid="`toast-progress-${toast.id}`"

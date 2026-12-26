@@ -7,7 +7,10 @@ export interface ToastPushOptions {
   actionLabel?: string
   onAction?: () => void | Promise<void>
   duration?: number
-  /** When true, hover/focus never pauses or extends the deadline (e.g. backend Undo TTL). */
+  /**
+   * When true, the toast has an explicit fixed countdown: hover/focus never pauses
+   * or extends it (e.g. backend Undo TTL) and the countdown progress bar is shown.
+   */
   fixedDeadline?: boolean
 }
 

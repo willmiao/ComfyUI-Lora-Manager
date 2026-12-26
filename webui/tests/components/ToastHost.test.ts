@@ -31,46 +31,73 @@ describe('ToastHost action button', () => {
     wrapper.unmount()
   })
 
-  it('keeps only the bottom progress bar visually (no mono countdown), pauses on hover and expires with the toast', async () => {
+  it('hides the countdown progress bar on non-fixed Undo toasts while keeping hover pause and auto-dismiss', async () => {
     vi.useFakeTimers()
     setActivePinia(createPinia())
     const store = useToastStore()
     const wrapper = mount(ToastHost, { attachTo: document.body })
     const id = store.info('Deleted model.safetensors', { actionLabel: 'Undo', onAction: vi.fn(), duration: 20000 })
+    const defaultId = store.success('Saved')
     await nextTick()
 
     const card = document.body.querySelector<HTMLElement>('[role="status"]')!
     const progress = () => document.body.querySelector<HTMLElement>(`[data-testid="toast-progress-${id}"]`)
-    // Visual countdown text is removed; only the progress bar shows remaining time.
+    // No explicit fixed countdown: no mono countdown text and no bottom progress bar.
     expect(document.body.querySelector(`[data-testid="toast-countdown-${id}"]`)).toBeNull()
     expect(card.textContent).not.toContain('(20s)')
     expect(card.textContent).not.toMatch(/\(\d+s\)/)
+    expect(progress()).toBeNull()
+    // Ordinary default-duration toasts do not show a progress bar either.
+    expect(document.body.querySelector(`[data-testid="toast-progress-${defaultId}"]`)).toBeNull()
     // Screen readers still get a static (non-ticking) sr-only auto-dismiss hint.
     const hint = document.body.querySelector<HTMLElement>(`[data-testid="toast-duration-hint-${id}"]`)
     expect(hint?.classList.contains('sr-only')).toBe(true)
     expect(hint?.getAttribute('aria-hidden')).toBeNull()
     expect(hint?.textContent?.trim()).toBe('Dismisses automatically')
-    expect(progress()?.style.width).toBe('100%')
-
-    vi.advanceTimersByTime(5000)
-    await nextTick()
-    expect(card.textContent).not.toMatch(/\(\d+s\)/)
-    expect(hint?.textContent?.trim()).toBe('Dismisses automatically')
-    expect(progress()?.style.width).toBe('75%')
 
     card.dispatchEvent(new MouseEvent('mouseenter'))
     await nextTick()
     vi.advanceTimersByTime(4000)
     await nextTick()
-    expect(progress()?.style.width).toBe('75%')
+    expect(store.items.find((item) => item.id === id)).toBeTruthy()
 
     card.dispatchEvent(new MouseEvent('mouseleave'))
-    vi.advanceTimersByTime(11000)
+    vi.advanceTimersByTime(16000)
     await nextTick()
     expect(store.items.find((item) => item.id === id)).toBeTruthy()
-    vi.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(4000)
     await nextTick()
     expect(store.items.find((item) => item.id === id)).toBeUndefined()
+
+    wrapper.unmount()
+  })
+
+  it('shows the countdown progress bar only on fixedDeadline toasts and does not pause it on hover', async () => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+    const store = useToastStore()
+    const wrapper = mount(ToastHost, { attachTo: document.body })
+    const id = store.info('Staged for deletion', {
+      duration: 20000,
+      fixedDeadline: true,
+      actionLabel: 'Undo',
+      onAction: vi.fn(),
+    })
+    await nextTick()
+
+    const card = document.body.querySelector<HTMLElement>('[role="status"]')!
+    const progress = () => document.body.querySelector<HTMLElement>(`[data-testid="toast-progress-${id}"]`)
+    expect(progress()?.style.width).toBe('100%')
+
+    vi.advanceTimersByTime(5000)
+    await nextTick()
+    expect(progress()?.style.width).toBe('75%')
+
+    card.dispatchEvent(new MouseEvent('mouseenter'))
+    await nextTick()
+    vi.advanceTimersByTime(5000)
+    await nextTick()
+    expect(progress()?.style.width).toBe('50%')
 
     wrapper.unmount()
   })
