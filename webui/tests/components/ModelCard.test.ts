@@ -81,6 +81,38 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(row.classes()).toContain('lm-card-meta')
   })
 
+  it('renders compact Wan base/version while keeping full names in tooltips', () => {
+    const { wrapper } = mountCard({
+      base_model: 'Wan Video 2.2 I2V-A14B',
+      auto_tags: ['HIGH'],
+      civitai: { name: 'WAN 2.2 I2V V3.0HighNoise' },
+    })
+    const base = wrapper.get('[data-testid="card-meta-base"]')
+    expect(base.text()).toBe('Wan2.2 I2V')
+    expect(base.attributes('title')).toBe('Wan Video 2.2 I2V-A14B')
+    expect(wrapper.get('[data-testid="card-meta-version"]').text()).toBe('V3.0')
+    expect(wrapper.get('[data-testid="card-meta"]').attributes('title')).toBe(
+      'Wan Video 2.2 I2V-A14B · WAN 2.2 I2V V3.0HighNoise · HIGH · 156 MB',
+    )
+  })
+
+  it('places HIGH/LOW chips in the right tail slot outside the version dot separator', () => {
+    const withVer = mountCard({ base_model: 'Wan Video 2.2 I2V-A14B', auto_tags: ['HIGH'], civitai: { name: 'v1.0' } }).wrapper
+    const order = Array.from(withVer.get('[data-testid="card-meta"]').element.querySelectorAll('[data-testid]'))
+      .map((el) => el.getAttribute('data-testid'))
+    expect(order.indexOf('card-meta-version')).toBeLessThan(order.indexOf('card-hl-high'))
+    expect(order.indexOf('card-hl-high')).toBeLessThan(order.indexOf('card-meta-size'))
+
+    const emptyVer = mountCard({
+      base_model: 'Wan Video 2.2 I2V-A14B',
+      auto_tags: ['HIGH'],
+      civitai: { name: 'Wan2.2-HighNoise' },
+    }).wrapper
+    expect(emptyVer.find('[data-testid="card-meta-version"]').exists()).toBe(false)
+    expect(emptyVer.get('[data-testid="card-meta-tail"] [data-testid="card-hl-high"]').text()).toBe('HIGH')
+    expect(emptyVer.get('[data-testid="card-meta"]').text()).not.toContain('·')
+  })
+
   it('drops version and size tracks when absent or hidden', () => {
     const hiddenVersion = mountCard({}, makeSettings({ show_version_on_card: false }))
     expect(hiddenVersion.wrapper.find('[data-testid="card-meta-version"]').exists()).toBe(false)

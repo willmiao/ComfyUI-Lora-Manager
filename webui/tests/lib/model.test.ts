@@ -5,6 +5,7 @@ import {
   getDisplayName,
   getModelMeta,
   getModelMetaParts,
+  getWanVideoBaseLabel,
   stripRedundantVersionPrefix,
   stripRedundantBaseBracketSuffix,
   getSubtypeBadge,
@@ -169,5 +170,125 @@ describe('stripRedundantVersionPrefix & getModelMetaParts', () => {
     const off = getModelMetaParts(makeModel(), { show_version_on_card: false })
     expect(off.version).toBe('')
     expect(off.size).not.toBe('')
+  })
+})
+
+describe('Wan Video compact base and version labels', () => {
+  it('formats Wan Video base variants with recognizable brand + distinguishing tokens only', () => {
+    expect(getWanVideoBaseLabel('Wan Video 2.2 I2V-A14B')).toBe('Wan2.2 I2V')
+    expect(getWanVideoBaseLabel('Wan Video 2.2 T2V-A14B')).toBe('Wan2.2 T2V')
+    expect(getWanVideoBaseLabel('Wan Video 2.2 TI2V-5B')).toBe('Wan2.2 TI2V')
+    expect(getWanVideoBaseLabel('Wan Video 14B T2V')).toBe('Wan14B T2V')
+    expect(getWanVideoBaseLabel('Wan Video 14B i2v 480p')).toBe('Wan14B I2V 480p')
+    expect(getWanVideoBaseLabel('Wan Video 14B i2v 720p')).toBe('Wan14B I2V 720p')
+    expect(getWanVideoBaseLabel('Wan Video 1.3B t2v')).toBe('Wan1.3B T2V')
+    expect(getWanVideoBaseLabel('Wan Video 2.5 T2V')).toBe('Wan2.5 T2V')
+    expect(getWanVideoBaseLabel('Wan Video 2.7')).toBe('Wan2.7')
+    expect(getWanVideoBaseLabel('Wan Video')).toBe('Wan Video')
+  })
+
+  it('only applies Wan Video labels to the Wan Video family', () => {
+    expect(getWanVideoBaseLabel('Wan Image 2.7')).toBeNull()
+    expect(getWanVideoBaseLabel('WanVideo 2.2 I2V')).toBeNull()
+    expect(getWanVideoBaseLabel('Flux.1 D')).toBeNull()
+
+    const nonWan = getModelMetaParts(makeModel({ base_model: 'Flux.1 D', civitai: { name: 'Flux.1 D v5.0' } }), {})
+    expect(nonWan.base).toBe('FLUX.1 D')
+    expect(nonWan.baseFull).toBe('Flux.1 D')
+    expect(nonWan.version).toBe('v5.0')
+  })
+
+  it('strips repeated Wan header tokens including compact Wan2.2 and version-first forms', () => {
+    const base = 'Wan Video 2.2 I2V-A14B'
+    const cases: Array<[string, string]> = [
+      ['Wan2.2 v1.0', 'v1.0'],
+      ['WAN 2.2 I2V V3.0HighNoise', 'V3.0HighNoise'],
+      ['Wan Video 2.2 I2V-A14B v1.0', 'v1.0'],
+      ['2.2 I2V v1.2', 'v1.2'],
+      ['wan22-video8-drone-16-sel-2', 'wan22-video8-drone-16-sel-2'],
+      ['Wan2.2 I2V', ''],
+    ]
+    for (const [versionName, expected] of cases) {
+      const parts = getModelMetaParts(makeModel({ base_model: base, civitai: { name: versionName } }), {})
+      expect(parts.version, versionName).toBe(expected)
+      expect(parts.base).toBe('Wan2.2 I2V')
+      expect(parts.baseFull).toBe(base)
+      expect(parts.versionFull).toBe(versionName)
+    }
+  })
+
+  it('dedupes HighNoise/LowNoise against HIGH/LOW auto_tags and drops redundant trailing task tags', () => {
+    const parts = getModelMetaParts(
+      makeModel({
+        base_model: 'Wan Video 2.2 I2V-A14B',
+        auto_tags: ['HIGH'],
+        civitai: { name: 'WAN 2.2 I2V V3.0HighNoise' },
+      }),
+      {},
+    )
+    expect(parts.base).toBe('Wan2.2 I2V')
+    expect(parts.version).toBe('V3.0')
+    expect(parts.versionFull).toBe('WAN 2.2 I2V V3.0HighNoise')
+
+    const low = getModelMetaParts(
+      makeModel({
+        base_model: 'Wan Video 2.2 T2V-A14B',
+        auto_tags: ['LOW'],
+        civitai: { name: 'Wan2.2 T2V V2.1 Low Noise' },
+      }),
+      {},
+    )
+    expect(low.base).toBe('Wan2.2 T2V')
+    expect(low.version).toBe('V2.1')
+
+    const trailingTask = getModelMetaParts(
+      makeModel({
+        base_model: 'Wan Video 14B I2V 720p',
+        civitai: { name: 'bounceV_01I2V' },
+      }),
+      {},
+    )
+    expect(trailingTask.base).toBe('Wan14B I2V 720p')
+    expect(trailingTask.version).toBe('bounceV_01')
+    expect(trailingTask.fullText).toBe('Wan Video 14B I2V 720p · bounceV_01I2V · 18.4 MB')
+
+    const trailingMode = getModelMetaParts(
+      makeModel({
+        base_model: 'Wan Video 2.2 I2V-A14B',
+        auto_tags: ['HIGH'],
+        civitai: { name: 'Wan2.2 V3.0 High' },
+      }),
+      {},
+    )
+    expect(trailingMode.version).toBe('V3.0')
+
+    // A trailing task tag that disagrees with Base (e.g. I2V on a T2V base) is kept.
+    const mismatchedTask = getModelMetaParts(
+      makeModel({ base_model: 'Wan Video 14B T2V', civitai: { name: 'v2.0-alpha-I2V' } }),
+      {},
+    )
+    expect(mismatchedTask.version).toBe('v2.0-alpha-I2V')
+  })
+
+  it('strips leading standalone HIGH/LOW when the badge carries it and trailing resolution in Base', () => {
+    const lead = getModelMetaParts(
+      makeModel({ base_model: 'Wan Video 2.2 I2V-A14B', auto_tags: ['HIGH'], civitai: { name: 'HIGH v1.0' } }),
+      {},
+    )
+    expect(lead.version).toBe('v1.0')
+
+    const tailRes = getModelMetaParts(
+      makeModel({ base_model: 'Wan Video 14B I2V 720p', civitai: { name: 'bounceV_01I2V_720p' } }),
+      {},
+    )
+    expect(tailRes.version).toBe('bounceV_01')
+
+    // Accepted edge case: a version that only repeats base + HighNoise stays empty (badge still shows).
+    const empty = getModelMetaParts(
+      makeModel({ base_model: 'Wan Video 2.2 I2V-A14B', auto_tags: ['HIGH'], civitai: { name: 'Wan2.2-HighNoise' } }),
+      {},
+    )
+    expect(empty.version).toBe('')
+    expect(empty.versionFull).toBe('Wan2.2-HighNoise')
   })
 })

@@ -537,7 +537,7 @@ function hlLabel(tag: string): string {
   return tag
 }
 const hasMiddleSlot = computed(
-  () => showVersionsLink.value || Boolean(metaParts.value.version) || hlTags.value.length > 0,
+  () => showVersionsLink.value || Boolean(metaParts.value.version),
 )
 const showUsageCount = computed(
   () => props.usageSort && typeof props.model.usage_count === 'number' && Number.isFinite(props.model.usage_count),
@@ -545,11 +545,11 @@ const showUsageCount = computed(
 const usageTitle = computed(() => t('modelCard.usage.timesUsed', {}, 'Times used'))
 const skipRefreshTitle = computed(() => t('modelCard.badges.skipRefresh', {}, 'Metadata refresh skipped'))
 const metaRowTitle = computed(() => {
-  const parts = [metaParts.value.base]
+  const parts = [metaParts.value.baseFull]
   if (showVersionsLink.value) parts.push(versionsLinkLabel.value)
   else {
-    if (hlTags.value.length) parts.push(hlTags.value.join('/'))
     if (metaParts.value.versionFull) parts.push(metaParts.value.versionFull)
+    if (hlTags.value.length) parts.push(hlTags.value.join('/'))
   }
   if (metaParts.value.size) parts.push(metaParts.value.size)
   if (showUsageCount.value) parts.push(`${props.model.usage_count}×`)
@@ -1096,7 +1096,7 @@ onBeforeUnmount(stopCycle)
           :title="metaRowTitle"
           data-testid="card-meta"
         >
-          <span class="max-w-[45%] shrink truncate" :title="metaParts.base" data-testid="card-meta-base">{{ metaParts.base }}</span>
+          <span class="max-w-[45%] shrink truncate" :title="metaParts.baseFull" data-testid="card-meta-base">{{ metaParts.base }}</span>
           <template v-if="hasMiddleSlot">
             <span class="shrink-0 opacity-50" aria-hidden="true">·</span>
             <button
@@ -1107,24 +1107,26 @@ onBeforeUnmount(stopCycle)
               data-testid="card-versions-link"
               @click="onVersionsClick"
             >{{ versionsLinkLabel }}</button>
-            <template v-else>
-              <span
-                v-for="tag in hlTags"
-                :key="tag"
-                class="lm-hl-badge shrink-0 rounded-[3px] px-1 py-[2px] font-sans font-semibold leading-none tracking-normal"
-                :class="tag === 'HIGH' ? 'lm-hl-high' : 'lm-hl-low'"
-                :title="tag"
-                :data-testid="`card-hl-${tag.toLowerCase()}`"
-              >{{ hlLabel(tag) }}</span>
-              <span
-                v-if="metaParts.version"
-                class="min-w-0 flex-1 truncate"
-                :title="metaParts.versionFull"
-                data-testid="card-meta-version"
-              >{{ metaParts.version }}</span>
-            </template>
+            <span
+              v-else
+              class="min-w-0 flex-1 truncate"
+              :title="metaParts.versionFull"
+              data-testid="card-meta-version"
+            >{{ metaParts.version }}</span>
           </template>
-          <span v-if="metaParts.size || showUsageCount" class="ml-auto inline-flex shrink-0 items-center gap-1.5">
+          <span
+            v-if="metaParts.size || showUsageCount || hlTags.length"
+            class="ml-auto inline-flex shrink-0 items-center gap-1.5"
+            data-testid="card-meta-tail"
+          >
+            <span
+              v-for="tag in hlTags"
+              :key="tag"
+              class="lm-hl-badge inline-flex h-4 shrink-0 items-center rounded-[3px] px-1 font-sans font-semibold leading-none tracking-normal"
+              :class="tag === 'HIGH' ? 'lm-hl-high' : 'lm-hl-low'"
+              :title="tag"
+              :data-testid="`card-hl-${tag.toLowerCase()}`"
+            >{{ hlLabel(tag) }}</span>
             <template v-if="metaParts.size">
               <span class="shrink-0 font-mono tabular-nums" data-testid="card-meta-size">{{ metaParts.size }}</span>
             </template>
