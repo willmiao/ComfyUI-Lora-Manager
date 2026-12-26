@@ -5275,6 +5275,16 @@ class ModelScanner:
 
         # Not in cache at all — delegate to the full update path ------------
         if existing_entry is None:
+            # Never admit a brand-new entry from outside this scanner's live
+            # roots: a cross-library metadata request must not insert foreign
+            # models into this scanner's memory and SQLite caches.
+            if self._find_root_for_file(file_path) is None:
+                logger.warning(
+                    "%s Scanner: ignoring metadata sync for new path outside model roots: %s",
+                    self.model_type.capitalize(),
+                    file_path,
+                )
+                return False
             result = await self.update_single_model_cache(
                 file_path, file_path, metadata_dict
             )

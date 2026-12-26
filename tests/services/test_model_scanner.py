@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from types import MethodType
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -1344,8 +1345,9 @@ async def test_sync_cache_not_in_cache_delegates(tmp_path: Path):
     scanner._cache = ModelCache(raw_data=[], folders=[], name_display_mode="model_name")
     await scanner._cache.resort()
 
+    new_path = str(tmp_path / "b.safetensors").replace(os.sep, "/")
     metadata_dict = {
-        "file_path": "/m/b.safetensors",
+        "file_path": new_path,
         "model_name": "BrandNew",
         "file_name": "b",
         "folder": "",
@@ -1366,13 +1368,36 @@ async def test_sync_cache_not_in_cache_delegates(tmp_path: Path):
         "source_version_id": "",
     }
 
-    changed = await scanner.sync_cache_from_metadata(
-        "/m/b.safetensors", metadata_dict
-    )
+    changed = await scanner.sync_cache_from_metadata(new_path, metadata_dict)
     assert changed is True
     cached = await scanner.get_cached_data()
     assert len(cached.raw_data) == 1
     assert cached.raw_data[0]["model_name"] == "BrandNew"
+
+
+@pytest.mark.asyncio
+async def test_sync_cache_not_in_cache_rejects_outside_roots(tmp_path: Path, monkeypatch):
+    """A new path outside this scanner's roots must never be added to its cache."""
+    scanner = DummyScanner(tmp_path)
+    scanner._cache = ModelCache(raw_data=[], folders=[], name_display_mode="model_name")
+    await scanner._cache.resort()
+
+    delegate = AsyncMock()
+    monkeypatch.setattr(scanner, "update_single_model_cache", delegate)
+
+    outside = str(tmp_path.parent / "foreign_checkpoint.safetensors").replace(os.sep, "/")
+    metadata_dict = {
+        "file_path": outside,
+        "model_name": "ForeignCheckpoint",
+        "file_name": "foreign_checkpoint",
+        "sub_type": "diffusion_model",
+        "sha256": "f" * 64,
+    }
+
+    changed = await scanner.sync_cache_from_metadata(outside, metadata_dict)
+    assert changed is False
+    assert scanner._cache.raw_data == []
+    delegate.assert_not_called()
 
 
 @pytest.mark.asyncio

@@ -1312,6 +1312,18 @@ class ModelManagementHandler:
                     status=400,
                 )
 
+            scanner = getattr(self._service, "scanner", None)
+            if scanner is not None and callable(getattr(scanner, "get_model_roots", None)):
+                try:
+                    for path in file_paths:
+                        _require_path_in_library_roots(
+                            path, scanner, label="file_path"
+                        )
+                except ValueError as exc:
+                    return web.json_response(
+                        {"success": False, "error": str(exc)}, status=400
+                    )
+
             results = await self._metadata_sync.verify_duplicate_hashes(
                 file_paths=file_paths,
                 metadata_loader=self._metadata_sync.load_local_metadata,

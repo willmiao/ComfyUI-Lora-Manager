@@ -30,7 +30,7 @@ from ..utils.civitai_utils import (
     build_civitai_model_page_url,
     decode_license_flags,
 )
-from ..utils.root_paths import normalize_root_identity
+from ..utils.root_paths import find_containing_root, normalize_root_identity
 from ..utils.sidecar_paths import is_centralized
 
 logger = logging.getLogger(__name__)
@@ -1490,6 +1490,32 @@ class BaseModelService(ABC):
 
         return {"civitai_url": None, "model_id": None, "version_id": None}
 
+    def _path_in_scanner_roots(self, file_path: str) -> Optional[bool]:
+        """Return whether *file_path* sits under a known scanner root.
+
+        Both live and configured roots count so cached models on temporarily
+        offline drives remain readable. Returns ``None`` when the scanner is a
+        lightweight stand-in that cannot supply concrete root lists.
+        """
+        if not file_path or not isinstance(file_path, str):
+            return False
+        roots: List[str] = []
+        saw_root_list = False
+        for attr in ("get_model_roots", "get_configured_model_roots"):
+            getter = getattr(self.scanner, attr, None)
+            if not callable(getter):
+                continue
+            try:
+                value = getter()
+            except Exception:
+                continue
+            if isinstance(value, (list, tuple, set)):
+                saw_root_list = True
+                roots.extend(r for r in value if isinstance(r, str) and r)
+        if not saw_root_list:
+            return None
+        return find_containing_root(file_path, roots) is not None
+
     async def get_model_metadata(self, file_path: str) -> Optional[Dict[str, Any]]:
         """Load full metadata for a single model.
 
@@ -1501,6 +1527,14 @@ class BaseModelService(ABC):
         caches fresh even when a ``.metadata.json`` file was edited outside of the
         normal save path (e.g. manually or by an external script).
         """
+        if self._path_in_scanner_roots(file_path) is False:
+            logger.debug(
+                "Refusing metadata load through %s service for path outside its roots: %s",
+                self.model_type,
+                file_path,
+            )
+            return None
+
         metadata, should_skip = await MetadataManager.load_metadata(
             file_path, self.metadata_class
         )
