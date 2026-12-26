@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from aiohttp import web
+from aiohttp.test_utils import make_mocked_request
 
 from py.routes.checkpoint_routes import CheckpointRoutes
 from py.routes.embedding_routes import EmbeddingRoutes
@@ -170,3 +172,122 @@ async def test_details_merges_service_format_response_fields(monkeypatch) -> Non
     body = json.loads(resp.text)
     assert body["metadata"]["sub_type"] == "workflow"
     assert body["metadata"]["workflow_format"] == "ui"
+
+
+@pytest.mark.asyncio
+async def test_details_preview_url_is_served_once_and_not_double_wrapped(
+    tmp_path, monkeypatch
+) -> None:
+    from py.config import Config
+    from py.routes.handlers.model_query_support import build_model_details_response
+    from py.routes.handlers.preview_handlers import PreviewHandler
+
+    library_root = tmp_path / "loras"
+    library_root.mkdir()
+    model_path = library_root / "model.safetensors"
+    model_path.write_bytes(b"model")
+    preview_file = library_root / "model.webp"
+    preview_file.write_bytes(b"preview-bytes")
+
+    test_config = Config()
+    test_config.apply_library_settings(
+        {
+            "folder_paths": {
+                "loras": [str(library_root)],
+                "checkpoints": [],
+                "unet": [],
+                "embeddings": [],
+            }
+        }
+    )
+
+    raw_item = {
+        "file_name": "model",
+        "model_name": "Model",
+        "file_path": str(model_path),
+        "preview_url": str(preview_file),
+        "preview_nsfw_level": 1,
+    }
+
+    class Service:
+        model_type = "lora"
+        scanner = SimpleNamespace(
+            get_cached_data=lambda: _async(SimpleNamespace(raw_data=[raw_item]))
+        )
+
+        async def format_response(self, data: dict[str, Any]) -> dict[str, Any]:
+            # Mirrors LoraService.format_response, which already converts
+            # preview_url into a static preview URL.
+            return {
+                "file_path": data["file_path"],
+                "preview_url": test_config.get_preview_static_url(
+                    data.get("preview_url", "")
+                ),
+            }
+
+        async def get_model_info_by_name(self, name: str):
+            return None
+
+        async def annotate_update_flags(self, records: list[dict[str, Any]]):
+            return records
+
+        async def get_model_metadata(self, file_path: str):
+            return None
+
+        async def get_model_description(self, file_path: str):
+            return ""
+
+    monkeypatch.setattr(
+        "py.routes.handlers.model_query_support.config", test_config
+    )
+    monkeypatch.setattr(
+        "py.routes.handlers.model_query_support.MetadataManager.load_metadata_payload",
+        staticmethod(lambda path: _async({})),
+    )
+
+    resp = await build_model_details_response(
+        Service(),
+        _DummyRequest({"name": str(model_path)}),
+        logger=logging.getLogger("test"),
+        settings_manager_factory=lambda: None,
+    )
+    metadata = json.loads(resp.text)["metadata"]
+    expected_url = test_config.get_preview_static_url(str(preview_file))
+    assert metadata["preview_url"] == expected_url
+
+    # The exact URL returned by /details must be directly servable by /api/lm/previews.
+    preview_request = make_mocked_request("GET", metadata["preview_url"])
+    handler = PreviewHandler(config=test_config)
+    preview_response = await handler.serve_preview(preview_request)
+    assert preview_response.status == 200
+    assert Path(preview_response._path) == preview_file
+
+    # Also keep working when format_response is absent (raw cache path).
+    class RawService:
+        model_type = "lora"
+        scanner = SimpleNamespace(
+            get_cached_data=lambda: _async(SimpleNamespace(raw_data=[raw_item]))
+        )
+
+        async def get_model_info_by_name(self, name: str):
+            return None
+
+        async def annotate_update_flags(self, records: list[dict[str, Any]]):
+            return records
+
+        async def get_model_metadata(self, file_path: str):
+            return None
+
+        async def get_model_description(self, file_path: str):
+            return ""
+
+    raw_service = RawService()
+
+    resp_raw = await build_model_details_response(
+        raw_service,
+        _DummyRequest({"name": str(model_path)}),
+        logger=logging.getLogger("test"),
+        settings_manager_factory=lambda: None,
+    )
+    raw_metadata = json.loads(resp_raw.text)["metadata"]
+    assert raw_metadata["preview_url"] == expected_url

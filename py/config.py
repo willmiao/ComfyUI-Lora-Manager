@@ -1925,6 +1925,15 @@ class Config:
         if not preview_path:
             return ""
 
+        # Pass already-converted preview URLs and remote/data URLs through unchanged
+        # so callers that merge format_response payloads never wrap them twice.
+        parsed = urllib.parse.urlsplit(preview_path)
+        if (
+            parsed.path.rstrip("/").endswith("/api/lm/previews")
+            or parsed.scheme.lower() in {"http", "https", "data", "blob"}
+        ):
+            return preview_path
+
         normalized = os.path.normpath(preview_path).replace(os.sep, "/")
         encoded_path = urllib.parse.quote(normalized, safe="")
         url = f"/api/lm/previews?path={encoded_path}"
