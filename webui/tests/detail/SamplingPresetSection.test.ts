@@ -67,29 +67,43 @@ afterEach(() => {
 })
 
 describe('SamplingPresetSection', () => {
-  it('loads recommended values and shows inferred example count source', async () => {
+  it('loads recommended values with low-hierarchy source subtitle and clean action labels', async () => {
     const w = await mountSection()
     expect(apiMocks.fetchSamplingPresets).toHaveBeenCalledWith(FILE)
     expect((w.get('[data-testid="sampling-field-steps"]').element as HTMLInputElement).value).toBe('28')
     expect((w.get('[data-testid="sampling-field-cfg"]').element as HTMLInputElement).value).toBe('5.5')
-    expect(w.get('[data-testid="sampling-source-text"]').text()).toContain('12 example images')
+
+    const source = w.get('[data-testid="sampling-source-text"]')
+    expect(source.text()).toBe('Inferred from sampling metadata in 12 example images')
+    expect(source.classes()).toContain('lm-t-xs')
+    // Subtitle sits between header and fields grid.
+    const header = w.get('h2').element
+    expect(header.compareDocumentPosition(source.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(source.element.compareDocumentPosition(w.get('[data-testid="sampling-field-steps"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    expect(w.find('[data-testid="sampling-restore-all"]').exists()).toBe(false)
+    expect(w.get('[data-testid="sampling-save"]').text()).toBe('Save')
+    expect(w.get('[data-testid="sampling-send"]').text()).toBe('Send to workflow')
     expect((w.get('[data-testid="sampling-save"]').element as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('saves recommended overrides on edited field and supports restore-all reset', async () => {
+  it('saves recommended overrides and reverts unsaved field edits with per-field reset', async () => {
     apiMocks.saveSamplingPresetOverrides.mockResolvedValue(serverResponse({ steps: 26 }))
     const w = await mountSection({ steps: 30 })
-    // Edit steps field away from inferred 28
+    // Saved override 30 has restore icon; editing draft away from saved 30 also shows reset icon.
+    expect(w.find('[data-testid="sampling-restore-steps"]').exists()).toBe(true)
     await w.get('[data-testid="sampling-field-steps"]').setValue('26')
     expect((w.get('[data-testid="sampling-save"]').element as HTMLButtonElement).disabled).toBe(false)
+
+    // Unsaved edit resets back to saved value 30 without an API call.
+    await w.get('[data-testid="sampling-restore-steps"]').trigger('click')
+    expect((w.get('[data-testid="sampling-field-steps"]').element as HTMLInputElement).value).toBe('30')
+    expect(apiMocks.saveSamplingPresetOverrides).not.toHaveBeenCalled()
+
+    await w.get('[data-testid="sampling-field-steps"]').setValue('26')
     await w.get('[data-testid="sampling-save"]').trigger('click')
     await flushPromises()
     expect(apiMocks.saveSamplingPresetOverrides).toHaveBeenCalledWith(FILE, { overrides: { steps: 26 } })
-
-    // Restore all when overrides exist
-    await w.get('[data-testid="sampling-restore-all"]').trigger('click')
-    await flushPromises()
-    expect(apiMocks.saveSamplingPresetOverrides).toHaveBeenLastCalledWith(FILE, { reset: true })
   })
 
   it('restores a single overridden field via restore button and save', async () => {
@@ -103,10 +117,11 @@ describe('SamplingPresetSection', () => {
     expect(apiMocks.saveSamplingPresetOverrides).toHaveBeenCalledWith(FILE, { overrides: { steps: null } })
   })
 
-  it('saves custom preset in Custom mode and emits Send payload', async () => {
+  it('saves custom preset in Custom mode without source subtitle and emits Send payload', async () => {
     apiMocks.saveCustomSamplingPreset.mockResolvedValue(serverResponse({}, { steps: 40, cfg: 6, sampler: 'dpmpp_2m', scheduler: 'normal' }))
     const w = await mountSection({}, { steps: 35, cfg: 6, sampler: 'dpmpp_2m', scheduler: 'normal' })
     await w.get('[data-testid="sampling-mode-custom"]').trigger('click')
+    expect(w.find('[data-testid="sampling-source-text"]').exists()).toBe(false)
     expect((w.get('[data-testid="sampling-field-steps"]').element as HTMLInputElement).value).toBe('35')
     await w.get('[data-testid="sampling-field-steps"]').setValue('40')
     await w.get('[data-testid="sampling-save"]').trigger('click')
@@ -122,5 +137,31 @@ describe('SamplingPresetSection', () => {
     const sent = w.emitted('send')
     expect(sent).toHaveLength(1)
     expect(sent![0]![0]).toEqual({ steps: 40, cfg: 6, sampler: 'dpmpp_2m', scheduler: 'normal' })
+  })
+
+  it('keeps unsaved drafts per mode when switching Recommended and Custom', async () => {
+    const w = await mountSection()
+    await w.get('[data-testid="sampling-field-steps"]').setValue('26')
+    await w.get('[data-testid="sampling-mode-custom"]').trigger('click')
+    await w.get('[data-testid="sampling-field-steps"]').setValue('45')
+    await w.get('[data-testid="sampling-mode-recommended"]').trigger('click')
+
+    expect((w.get('[data-testid="sampling-field-steps"]').element as HTMLInputElement).value).toBe('26')
+    expect((w.get('[data-testid="sampling-save"]').element as HTMLButtonElement).disabled).toBe(false)
+
+    await w.get('[data-testid="sampling-mode-custom"]').trigger('click')
+    expect((w.get('[data-testid="sampling-field-steps"]').element as HTMLInputElement).value).toBe('45')
+  })
+
+  it('disables Send with a reason tooltip when all values are empty', async () => {
+    apiMocks.fetchSamplingPresets.mockResolvedValueOnce({
+      ...serverResponse(),
+      recommended: { values: {}, inferred: {}, overrides: {}, status: 'no_sampling_metadata', example_count: 9 },
+    })
+    const w = await mountSection()
+    expect(w.get('[data-testid="sampling-source-text"]').text()).toBe('Example images do not contain sampling parameters')
+    const send = w.get('[data-testid="sampling-send"]').element as HTMLButtonElement
+    expect(send.disabled).toBe(true)
+    expect(send.getAttribute('title')).toBe('No sampling parameters to send')
   })
 })

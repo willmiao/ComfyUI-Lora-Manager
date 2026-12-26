@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { LoaderCircle, RotateCcw, Save, Send } from '@lucide/vue'
+import { RotateCcw } from '@lucide/vue'
 import {
   FALLBACK_SAMPLERS,
   FALLBACK_SCHEDULERS,
@@ -47,6 +47,7 @@ const recommended = reactive<{
 }>({ values: {}, inferred: {}, overrides: {}, status: '', example_count: 0 })
 
 const draft = reactive<Record<FieldKey, string>>({ steps: '', cfg: '', sampler: '', scheduler: '' })
+const draftCache: Partial<Record<PresetMode, Record<FieldKey, string>>> = {}
 const samplerOptions = ref<string[]>(FALLBACK_SAMPLERS)
 const schedulerOptions = ref<string[]>(FALLBACK_SCHEDULERS)
 
@@ -127,14 +128,9 @@ const isDirty = computed(() => {
   return FIELDS.some((field) => !sameValue(field, draft[field], toStr(base[field])))
 })
 
-const overrideCount = computed(() => Object.keys(recommended.overrides || {}).length)
+const hasValues = computed(() => FIELDS.some((field) => String(draft[field] ?? '').trim() !== ''))
 
 const sourceText = computed(() => {
-  if (mode.value === 'custom') {
-    return custom.value
-      ? t('modals.model.samplingPresets.customSaved', {})
-      : t('modals.model.samplingPresets.customNew', {})
-  }
   const count = recommended.example_count
   if (recommended.status === 'available') {
     return t('modals.model.samplingPresets.inferred', { count })
@@ -165,14 +161,43 @@ function fieldLabel(field: FieldKey): string {
   return t('modals.model.samplingPresets.scheduler', {})
 }
 
+const sendTitle = computed(() => {
+  if (props.standalone) return t('modals.model.samplingPresets.sendStandalone', {})
+  if (!hasValues.value) return t('modals.model.samplingPresets.sendEmpty', {})
+  return t('loras.bulkOperations.sendToWorkflow', {})
+})
+
 function switchMode(next: PresetMode) {
   if (mode.value === next) return
+  draftCache[mode.value] = { ...draft }
   mode.value = next
-  resetDraft()
+  const cached = draftCache[next]
+  if (cached) {
+    for (const field of FIELDS) draft[field] = cached[field]
+  } else {
+    resetDraft()
+  }
+}
+
+function isDraftFieldDirty(field: FieldKey): boolean {
+  return !sameValue(field, draft[field], recommended.values[field])
+}
+
+function canRestoreField(field: FieldKey): boolean {
+  return mode.value === 'recommended' && (isDraftFieldDirty(field) || hasOverride(recommended.overrides, field))
+}
+
+function fieldRestoreTitle(field: FieldKey): string {
+  return isDraftFieldDirty(field)
+    ? t('common.actions.reset', {})
+    : t('modals.model.samplingPresets.restoreField', {})
 }
 
 function restoreField(field: FieldKey) {
-  draft[field] = toStr(recommended.inferred[field])
+  // Unsaved edits revert to the saved value; an unchanged saved override reverts
+  // to the inferred value so Save removes that override.
+  const base = isDraftFieldDirty(field) ? recommended.values[field] : recommended.inferred[field]
+  draft[field] = toStr(base)
 }
 
 async function load(): Promise<void> {
@@ -182,6 +207,8 @@ async function load(): Promise<void> {
     const data = await fetchSamplingPresets(props.filePath)
     applyRecommended(data)
     custom.value = data.custom || null
+    delete draftCache.recommended
+    delete draftCache.custom
     resetDraft()
   } catch (error) {
     loadFailed.value = true
@@ -200,6 +227,7 @@ async function onSave(): Promise<void> {
       if (!Object.keys(changes).length) return
       const data = await saveSamplingPresetOverrides(props.filePath, { overrides: changes })
       applyRecommended(data)
+      delete draftCache.recommended
       resetDraft()
       toast.success(t('modals.model.samplingPresets.savedRecommended', {}))
     } else {
@@ -212,6 +240,7 @@ async function onSave(): Promise<void> {
       const data = await saveCustomSamplingPreset(props.filePath, preset)
       applyRecommended(data)
       custom.value = data.custom || preset
+      delete draftCache.custom
       resetDraft()
       toast.success(t('modals.model.samplingPresets.saved', {}))
     }
@@ -222,21 +251,6 @@ async function onSave(): Promise<void> {
           ? t('modals.model.samplingPresets.saveRecommendedFailed', {})
           : t('modals.model.samplingPresets.saveFailed', {})),
     )
-  } finally {
-    saving.value = false
-  }
-}
-
-async function onRestoreAll(): Promise<void> {
-  if (saving.value || loading.value || !overrideCount.value) return
-  saving.value = true
-  try {
-    const data = await saveSamplingPresetOverrides(props.filePath, { reset: true })
-    applyRecommended(data)
-    resetDraft()
-    toast.success(t('modals.model.samplingPresets.savedRecommended', {}))
-  } catch (error) {
-    toast.error((error as Error)?.message || t('modals.model.samplingPresets.saveRecommendedFailed', {}))
   } finally {
     saving.value = false
   }
@@ -291,18 +305,6 @@ onBeforeUnmount(() => {
             @click="switchMode('custom')"
           >{{ t('modals.model.samplingPresets.custom', {}) }}</button>
         </div>
-        <button
-          v-if="mode === 'recommended' && overrideCount > 0"
-          type="button"
-          class="lm-field-edit-btn lm-edit-btn-quiet"
-          :disabled="saving || loading"
-          :title="t('modals.model.samplingPresets.restoreAll', {})"
-          :aria-label="t('modals.model.samplingPresets.restoreAll', {})"
-          data-testid="sampling-restore-all"
-          @click="onRestoreAll"
-        >
-          <RotateCcw :size="12" :stroke-width="1.8" aria-hidden="true" />
-        </button>
       </div>
     </div>
 
@@ -311,125 +313,122 @@ onBeforeUnmount(() => {
       <button type="button" class="text-accent underline" data-testid="sampling-retry" @click="load">{{ t('common.actions.retry', {}) }}</button>
     </div>
 
-    <div v-else class="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-2 @lg:grid-cols-4">
-      <label class="flex min-w-0 flex-col gap-1">
-        <span class="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>{{ fieldLabel('steps') }}</span>
-          <button
-            v-if="mode === 'recommended' && hasOverride(recommended.overrides, 'steps')"
-            type="button"
-            class="text-accent hover:underline"
-            :title="t('modals.model.samplingPresets.restoreField', {})"
-            data-testid="sampling-restore-steps"
-            @click.prevent="restoreField('steps')"
-          ><RotateCcw :size="10" aria-hidden="true" /></button>
-        </span>
-        <input
-          v-model="draft.steps"
-          type="number"
-          min="1"
-          step="1"
-          :disabled="loading || saving"
-          class="h-7 w-full rounded-md border border-line-strong bg-surface px-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-          data-testid="sampling-field-steps"
-        />
-      </label>
-      <label class="flex min-w-0 flex-col gap-1">
-        <span class="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>{{ fieldLabel('cfg') }}</span>
-          <button
-            v-if="mode === 'recommended' && hasOverride(recommended.overrides, 'cfg')"
-            type="button"
-            class="text-accent hover:underline"
-            :title="t('modals.model.samplingPresets.restoreField', {})"
-            data-testid="sampling-restore-cfg"
-            @click.prevent="restoreField('cfg')"
-          ><RotateCcw :size="10" aria-hidden="true" /></button>
-        </span>
-        <input
-          v-model="draft.cfg"
-          type="number"
-          min="0"
-          step="0.1"
-          :disabled="loading || saving"
-          class="h-7 w-full rounded-md border border-line-strong bg-surface px-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-          data-testid="sampling-field-cfg"
-        />
-      </label>
-      <label class="flex min-w-0 flex-col gap-1">
-        <span class="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>{{ fieldLabel('sampler') }}</span>
-          <button
-            v-if="mode === 'recommended' && hasOverride(recommended.overrides, 'sampler')"
-            type="button"
-            class="text-accent hover:underline"
-            :title="t('modals.model.samplingPresets.restoreField', {})"
-            data-testid="sampling-restore-sampler"
-            @click.prevent="restoreField('sampler')"
-          ><RotateCcw :size="10" aria-hidden="true" /></button>
-        </span>
-        <select
-          v-model="draft.sampler"
-          :disabled="loading || saving"
-          :aria-label="fieldLabel('sampler')"
-          class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-[11px] text-ink focus:border-accent focus:outline-none"
-          data-testid="sampling-field-sampler"
-        >
-          <option v-for="opt in optionsFor('sampler')" :key="opt" :value="opt">{{ opt }}</option>
-        </select>
-      </label>
-      <label class="flex min-w-0 flex-col gap-1">
-        <span class="flex items-center justify-between text-[11px] font-medium text-muted">
-          <span>{{ fieldLabel('scheduler') }}</span>
-          <button
-            v-if="mode === 'recommended' && hasOverride(recommended.overrides, 'scheduler')"
-            type="button"
-            class="text-accent hover:underline"
-            :title="t('modals.model.samplingPresets.restoreField', {})"
-            data-testid="sampling-restore-scheduler"
-            @click.prevent="restoreField('scheduler')"
-          ><RotateCcw :size="10" aria-hidden="true" /></button>
-        </span>
-        <select
-          v-model="draft.scheduler"
-          :disabled="loading || saving"
-          :aria-label="fieldLabel('scheduler')"
-          class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-[11px] text-ink focus:border-accent focus:outline-none"
-          data-testid="sampling-field-scheduler"
-        >
-          <option v-for="opt in optionsFor('scheduler')" :key="opt" :value="opt">{{ opt }}</option>
-        </select>
-      </label>
-    </div>
+    <template v-else>
+      <p
+        v-if="mode === 'recommended'"
+        class="lm-t-xs mt-1 leading-snug text-subtle"
+        role="status"
+        data-testid="sampling-source-text"
+      >{{ sourceText }}</p>
 
-    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-      <p class="min-w-0 flex-1 text-[11px] leading-snug text-subtle" data-testid="sampling-source-text" :title="sourceText">
-        {{ sourceText }}
-      </p>
-      <div class="flex flex-none items-center gap-1.5">
+      <div class="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-2 @lg:grid-cols-4">
+        <label class="flex min-w-0 flex-col gap-1">
+          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+            <span>{{ fieldLabel('steps') }}</span>
+            <button
+              v-if="canRestoreField('steps')"
+              type="button"
+              class="text-accent hover:underline"
+              :title="fieldRestoreTitle('steps')"
+              data-testid="sampling-restore-steps"
+              @click.prevent="restoreField('steps')"
+            ><RotateCcw :size="10" aria-hidden="true" /></button>
+          </span>
+          <input
+            v-model="draft.steps"
+            type="number"
+            min="1"
+            step="1"
+            :disabled="loading || saving"
+            class="h-7 w-full rounded-md border border-line-strong bg-surface px-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+            data-testid="sampling-field-steps"
+          />
+        </label>
+        <label class="flex min-w-0 flex-col gap-1">
+          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+            <span>{{ fieldLabel('cfg') }}</span>
+            <button
+              v-if="canRestoreField('cfg')"
+              type="button"
+              class="text-accent hover:underline"
+              :title="fieldRestoreTitle('cfg')"
+              data-testid="sampling-restore-cfg"
+              @click.prevent="restoreField('cfg')"
+            ><RotateCcw :size="10" aria-hidden="true" /></button>
+          </span>
+          <input
+            v-model="draft.cfg"
+            type="number"
+            min="0"
+            step="0.1"
+            :disabled="loading || saving"
+            class="h-7 w-full rounded-md border border-line-strong bg-surface px-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+            data-testid="sampling-field-cfg"
+          />
+        </label>
+        <label class="flex min-w-0 flex-col gap-1">
+          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+            <span>{{ fieldLabel('sampler') }}</span>
+            <button
+              v-if="canRestoreField('sampler')"
+              type="button"
+              class="text-accent hover:underline"
+              :title="fieldRestoreTitle('sampler')"
+              data-testid="sampling-restore-sampler"
+              @click.prevent="restoreField('sampler')"
+            ><RotateCcw :size="10" aria-hidden="true" /></button>
+          </span>
+          <select
+            v-model="draft.sampler"
+            :disabled="loading || saving"
+            :aria-label="fieldLabel('sampler')"
+            class="lm-t-xs h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-ink focus:border-accent focus:outline-none"
+            data-testid="sampling-field-sampler"
+          >
+            <option v-for="opt in optionsFor('sampler')" :key="opt" :value="opt">{{ opt }}</option>
+          </select>
+        </label>
+        <label class="flex min-w-0 flex-col gap-1">
+          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+            <span>{{ fieldLabel('scheduler') }}</span>
+            <button
+              v-if="canRestoreField('scheduler')"
+              type="button"
+              class="text-accent hover:underline"
+              :title="fieldRestoreTitle('scheduler')"
+              data-testid="sampling-restore-scheduler"
+              @click.prevent="restoreField('scheduler')"
+            ><RotateCcw :size="10" aria-hidden="true" /></button>
+          </span>
+          <select
+            v-model="draft.scheduler"
+            :disabled="loading || saving"
+            :aria-label="fieldLabel('scheduler')"
+            class="lm-t-xs h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-ink focus:border-accent focus:outline-none"
+            data-testid="sampling-field-scheduler"
+          >
+            <option v-for="opt in optionsFor('scheduler')" :key="opt" :value="opt">{{ opt }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="mt-2.5 flex items-center justify-end gap-1.5">
         <button
           type="button"
-          class="inline-flex h-7 items-center gap-1 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+          class="inline-flex h-7 items-center rounded-md border border-line-strong bg-surface px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-50 disabled:hover:bg-surface disabled:hover:text-ink-soft"
           :disabled="loading || saving || !isDirty"
           data-testid="sampling-save"
           @click="onSave"
-        >
-          <LoaderCircle v-if="saving" :size="12" class="animate-spin" aria-hidden="true" />
-          <Save v-else :size="12" :stroke-width="1.8" aria-hidden="true" />
-          {{ saving ? t('modals.model.samplingPresets.saving', {}) : mode === 'recommended' ? t('modals.model.samplingPresets.saveRecommended', {}) : custom ? t('modals.model.samplingPresets.update', {}) : t('modals.model.samplingPresets.saveCustom', {}) }}
-        </button>
+        >{{ saving ? t('modals.model.samplingPresets.saving', {}) : t('common.actions.save', {}) }}</button>
         <button
           type="button"
-          class="inline-flex h-7 items-center gap-1 rounded-lg border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:opacity-50"
-          :disabled="loading || saving || standalone"
-          :title="standalone ? t('modals.model.samplingPresets.sendStandalone', {}) : t('modals.model.samplingPresets.send', {})"
+          class="inline-flex h-7 items-center rounded-md border border-accent-border bg-accent-soft px-2.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-accent-border disabled:hover:bg-accent-soft disabled:hover:text-accent"
+          :disabled="loading || saving || standalone || !hasValues"
+          :title="sendTitle"
           data-testid="sampling-send"
           @click="onSend"
-        >
-          <Send :size="11" :stroke-width="1.8" aria-hidden="true" />
-          {{ t('modals.model.samplingPresets.send', {}) }}
-        </button>
+        >{{ t('loras.bulkOperations.sendToWorkflow', {}) }}</button>
       </div>
-    </div>
+    </template>
   </section>
 </template>
