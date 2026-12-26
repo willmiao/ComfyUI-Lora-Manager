@@ -392,7 +392,14 @@ class WildcardService:
 
         if isinstance(payload, list):
             normalized_prefix = _normalize_wildcard_key(prefix)
-            values = [value.strip() for value in payload if isinstance(value, str) and value.strip()]
+            # YAML and JSON read items like ``- 25`` as numbers.
+            values = [
+                str(value).strip()
+                for value in payload
+                if isinstance(value, (str, int, float))
+                and not isinstance(value, bool)
+                and str(value).strip()
+            ]
             if normalized_prefix and values:
                 entries.append((normalized_prefix, values))
             return entries

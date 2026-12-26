@@ -24,6 +24,20 @@ def test_search_keys_returns_empty_when_directory_missing(monkeypatch, tmp_path)
     assert service.search_keys("cat") == []
 
 
+def test_manual_files_keep_numbers_in_lists(monkeypatch, tmp_path):
+    service, wildcards_dir = _make_service(monkeypatch, tmp_path)
+    wildcards_dir.mkdir()
+    (wildcards_dir / "ages.yaml").write_text(
+        "ages:\n  - 18\n  - 2.5\n  - old\n  - null\n  - true\n",
+        encoding="utf-8",
+    )
+    (wildcards_dir / "steps.json").write_text('{"steps": [20, 30, false]}', encoding="utf-8")
+
+    service.search_keys("ages")
+
+    assert service._wildcard_dict == {"ages": ["18", "2.5", "old"], "steps": ["20", "30"]}
+
+
 def test_search_keys_loads_txt_yaml_and_json(monkeypatch, tmp_path):
     service, wildcards_dir = _make_service(monkeypatch, tmp_path)
     wildcards_dir.mkdir()
