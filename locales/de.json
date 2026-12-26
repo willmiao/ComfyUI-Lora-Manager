@@ -371,8 +371,8 @@
     "settings": {
         "webuiUiMode": {
             "label": "[TODO: Translate] Interface version",
-            "help": "[TODO: Translate] Choose between the new Studio Console WebUI and the classic interface. Switching reloads the LoRA page.",
-            "next": "[TODO: Translate] New WebUI (Studio Console)",
+            "help": "[TODO: Translate] Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page.",
+            "next": "[TODO: Translate] New UI (Beta)",
             "legacy": "[TODO: Translate] Classic UI"
         },
         "civitaiApiKey": "CivitAI API Key",
@@ -3885,10 +3885,11 @@
             "unsavedCount": "[TODO: Translate] {count} unsaved",
             "discardTitle": "[TODO: Translate] Discard unsaved changes?",
             "discardConfirm": "[TODO: Translate] Discard changes",
-            "uiModeLabel": "[TODO: Translate] Web UI version",
+            "uiModeLabel": "[TODO: Translate] Interface version",
             "uiModeHint": "[TODO: Translate] Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
-            "uiModeNext": "[TODO: Translate] Studio Console (new UI)",
-            "uiModeLegacy": "[TODO: Translate] Classic interface",
+            "uiModeNext": "[TODO: Translate] New UI",
+            "uiModeBeta": "[TODO: Translate] Beta",
+            "uiModeLegacy": "[TODO: Translate] Classic UI",
             "fullSettingsLabel": "[TODO: Translate] Full settings & maintenance",
             "fullSettingsLink": "[TODO: Translate] Open full settings (paths, accounts, organization)",
             "saveFailed": "[TODO: Translate] Could not save settings",

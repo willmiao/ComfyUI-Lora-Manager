@@ -101,8 +101,8 @@ describe('AppSettingsDialog', () => {
     const dialog = el('app-settings-dialog')
     expect(dialog.textContent).not.toContain('Modern single-page library interface')
     expect(dialog.textContent).not.toContain('Original page-based LoRA Manager UI')
-    expect(el('ui-mode-next').textContent).toContain('Studio Console (new UI)')
-    expect(el('ui-mode-legacy').textContent).toContain('Classic interface')
+    expect(el('ui-mode-next').textContent).toBe('New UI Beta')
+    expect(el('ui-mode-legacy').textContent).toBe('Classic UI')
 
     el('settings-nav-about').click()
     await flushPromises()

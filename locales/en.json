@@ -371,8 +371,8 @@
   "settings": {
     "webuiUiMode": {
       "label": "Interface version",
-      "help": "Choose between the new Studio Console WebUI and the classic interface. Switching reloads the LoRA page.",
-      "next": "New WebUI (Studio Console)",
+      "help": "Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page.",
+      "next": "New UI (Beta)",
       "legacy": "Classic UI"
     },
     "civitaiApiKey": "CivitAI API key",
@@ -3885,10 +3885,11 @@
       "unsavedCount": "{count} unsaved",
       "discardTitle": "Discard unsaved changes?",
       "discardConfirm": "Discard changes",
-      "uiModeLabel": "Web UI version",
+      "uiModeLabel": "Interface version",
       "uiModeHint": "Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
-      "uiModeNext": "Studio Console (new UI)",
-      "uiModeLegacy": "Classic interface",
+      "uiModeNext": "New UI",
+      "uiModeBeta": "Beta",
+      "uiModeLegacy": "Classic UI",
       "fullSettingsLabel": "Full settings & maintenance",
       "fullSettingsLink": "Open full settings (paths, accounts, organization)",
       "saveFailed": "Could not save settings",

@@ -1820,11 +1820,11 @@ onBeforeUnmount(() => {
                         type="button"
                         role="radio"
                         :aria-checked="draft.webui_ui_mode === 'next'"
-                        class="flex items-center rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                        class="flex items-center gap-1.5 rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors"
                         :class="draft.webui_ui_mode === 'next' ? 'border-accent-border bg-accent-soft font-semibold text-accent' : 'border-transparent text-muted hover:text-ink'"
                         data-testid="ui-mode-next"
                         @click="draft.webui_ui_mode = 'next'"
-                      >{{ t('webui.settings.uiModeNext', {}) }}</button>
+                      ><span>{{ t('webui.settings.uiModeNext', {}) }}</span>{{ ' ' }}<span class="inline-flex h-[18px] shrink-0 items-center rounded-[4px] border border-line bg-surface-2 px-1.5 text-[11px] font-normal leading-none text-muted">{{ t('webui.settings.uiModeBeta', {}) }}</span></button>
                       <button
                         type="button"
                         role="radio"
