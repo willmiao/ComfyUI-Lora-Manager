@@ -8,6 +8,7 @@ import {
   BookOpen,
   ChartColumn,
   Check,
+  ChevronDown,
   Code,
   Heart,
   Layers,
@@ -30,6 +31,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuRoot,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   PopoverContent,
   PopoverPortal,
@@ -40,6 +42,8 @@ import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
 import { useTaskStore } from '@/stores/tasks'
+import { useToastStore } from '@/stores/toasts'
+import { switchWebuiUiMode } from '@/lib/uiModeSwitch'
 import TaskCenterPanel from '@/components/TaskCenterPanel.vue'
 import type { ThemeMode } from '@/runtime/theme'
 import { THEME_PRESETS } from '@/runtime/themePresets'
@@ -51,7 +55,25 @@ import { SHOW_CLASSIC_MODULE_NAV } from './moduleNavVisibility'
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
+const toastStore = useToastStore()
 const taskStore = useTaskStore()
+
+const uiModeSwitching = ref(false)
+const isNewUiMode = computed(() => ui.settings.webui_ui_mode === 'next')
+
+async function onBrandNewUiSwitchSelect(): Promise<void> {
+  if (uiModeSwitching.value) return
+  const targetMode: 'next' | 'legacy' = isNewUiMode.value ? 'legacy' : 'next'
+  uiModeSwitching.value = true
+  try {
+    await switchWebuiUiMode(targetMode)
+  } catch (error) {
+    const message = (error as Error)?.message || String(error)
+    toastStore.error(t('toast.settings.settingSaveFailed', { message }))
+  } finally {
+    uiModeSwitching.value = false
+  }
+}
 const taskCenterOpen = computed({
   get: () => ui.taskCenterOpen,
   set: (value: boolean) => {
@@ -331,17 +353,78 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
   <!-- Stacking context must sit above card badges (z-40) and touch menu (z-45) so inline header panels like TaskCenter are not overlapped. -->
   <header class="app-header relative z-[60] flex h-[58px] flex-none items-center justify-between gap-3.5 border-b border-line bg-header px-5">
     <div class="flex min-w-0 items-center gap-4">
-      <RouterLink
-        :to="libraryLink"
-        :aria-label="t('header.brandHomeAria', {})"
-        class="brand-link flex flex-none items-center gap-[9px] rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <rect class="brand-mark-bg" width="26" height="26" rx="7" />
-          <path class="brand-mark-glyph" d="M7.2 6.3h4.6v8.74h2.3l4.56 4.56H7.2Z" />
-        </svg>
-        <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
-      </RouterLink>
+      <div class="flex flex-none items-center gap-0.5">
+        <RouterLink
+          :to="libraryLink"
+          :aria-label="t('header.brandHomeAria', {})"
+          class="brand-link flex flex-none items-center gap-[9px] rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <rect class="brand-mark-bg" width="26" height="26" rx="7" />
+            <path class="brand-mark-glyph" d="M7.2 6.3h4.6v8.74h2.3l4.56 4.56H7.2Z" />
+          </svg>
+          <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
+        </RouterLink>
+
+        <DropdownMenuRoot>
+          <DropdownMenuTrigger as-child>
+            <button
+              type="button"
+              class="grid h-[30px] w-[22px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
+              :aria-label="t('common.actions.menu', {})"
+              :title="t('common.actions.menu', {})"
+              data-testid="brand-menu-trigger"
+            >
+              <ChevronDown :size="14" :stroke-width="2" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent
+              align="start"
+              :side-offset="8"
+              :collision-padding="10"
+              class="z-[70] w-[204px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+              data-testid="brand-menu-panel"
+            >
+              <DropdownMenuItem
+                role="menuitemcheckbox"
+                :aria-checked="isNewUiMode ? 'true' : 'false'"
+                :disabled="uiModeSwitching"
+                class="flex h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-2.5 text-[13px] text-ink outline-none data-[disabled]:cursor-default data-[disabled]:opacity-60 data-[highlighted]:bg-hover"
+                :title="t('settings.webuiUiMode.help', {})"
+                data-testid="brand-menu-new-ui-switch"
+                @select.prevent="onBrandNewUiSwitchSelect"
+              >
+                <span class="flex items-center gap-2">
+                  <span class="font-medium">{{ t('webui.settings.uiModeNext', {}) }}</span>
+                  <span class="inline-flex items-center rounded-[4px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent">
+                    {{ t('webui.settings.uiModeBeta', {}) }}
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  class="relative inline-block h-[18px] w-[32px] shrink-0 rounded-full transition-colors"
+                  :class="isNewUiMode ? 'bg-accent' : 'bg-line-strong'"
+                >
+                  <span
+                    class="absolute left-[2px] top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform"
+                    :class="isNewUiMode ? 'translate-x-[14px]' : 'translate-x-0'"
+                  />
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator class="my-1 h-px bg-line" />
+              <DropdownMenuItem
+                class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-hover"
+                data-testid="brand-menu-settings"
+                @select="ui.openSettings('general')"
+              >
+                <Settings :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
+                <span>{{ t('common.actions.settings', {}) }}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
+      </div>
 
       <nav class="header-nav flex min-w-0 items-center gap-0.5" :aria-label="t('header.mainNavAria', {})">
         <template v-for="item in navItems" :key="item.key">

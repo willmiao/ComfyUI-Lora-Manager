@@ -208,3 +208,18 @@ async def test_get_settings_includes_default_webui_ui_mode(client) -> None:
     payload = await response.json()
     assert payload["success"] is True
     assert payload["settings"]["webui_ui_mode"] == "legacy"
+
+
+@pytest.mark.asyncio
+async def test_switching_ui_mode_preserves_dismissed_banners(client) -> None:
+    """The brand-menu switch is a pure UI mode toggle; it never touches banner state."""
+    test_client, settings = client
+    settings._values["dismissed_banners"] = ["user-dismissed-banner"]
+
+    await test_client.post("/api/lm/settings", json={"webui_ui_mode": "next"})
+    response = await test_client.post(
+        "/api/lm/settings", json={"webui_ui_mode": "legacy"}
+    )
+    assert response.status == 200
+    assert settings.get("webui_ui_mode") == "legacy"
+    assert settings.get("dismissed_banners") == ["user-dismissed-banner"]

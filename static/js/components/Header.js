@@ -6,6 +6,7 @@ import { initPageState } from '../state/index.js';
 import { getStorageItem, setStorageItem } from '../utils/storageHelpers.js';
 import { updateElementAttribute } from '../utils/i18nHelpers.js';
 import { renderSupporters } from '../services/supportersService.js';
+import { initBrandMenu } from './BrandMenu.js';
 
 /**
  * Header.js - Manages the application header behavior across different pages
@@ -51,6 +52,7 @@ export class HeaderManager {
     
     initializeCommonElements() {
       this.initializeThemePopover();
+      this.brandMenu = initBrandMenu();
 
       // Header icon buttons are divs with role="button"; make Enter/Space activate them
       const headerControls = document.getElementById('headerControls');

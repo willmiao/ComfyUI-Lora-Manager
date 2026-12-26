@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import AppHeader from '@/app/AppHeader.vue'
+import AppBannerHost from '@/components/AppBannerHost.vue'
 import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
@@ -18,6 +19,7 @@ import { bindFetchReportTaskAction } from '@/features/library/fetchReportTasks'
 import { normalizeFetchSummary } from '@/features/library/metadataFetchReport'
 import { useAgentEnrichStore } from '@/stores/agentEnrich'
 import { useToastStore } from '@/stores/toasts'
+import { useBannersStore } from '@/stores/banners'
 import { fetchSettings } from '@/api/lora'
 import {
   handleAgentProgressMessage,
@@ -65,6 +67,7 @@ import { runtime } from '@/runtime/adapter'
 
 const route = useRoute()
 const ui = useUiStore()
+const banners = useBannersStore()
 const tasks = useTaskStore()
 const queryClient = useQueryClient()
 const agentStore = useAgentEnrichStore()
@@ -152,9 +155,11 @@ const registeredPauseIds = new Set<string>()
 
 onMounted(() => {
   ui.init()
+  void banners.checkVersionMismatch()
   disposeSelectionGuard = installNativeSelectionGuard()
   hub = new FetchProgressHub({ url: runtime.wsUrl('/ws/fetch-progress') })
   unsubscribeHub = hub.onMessage((msg) => {
+    if (banners.handleWsMessage(msg)) return
     if (msg && typeof msg === 'object' && (msg as Record<string, unknown>).type === 'agent_progress') {
       handleAgentProgressMessage(msg, { tasks, toasts: toast, queryClient })
       return
@@ -274,6 +279,7 @@ onBeforeUnmount(() => {
       {{ t('common.skipToLibrary', {}, 'Skip to library') }}
     </a>
     <AppHeader />
+    <AppBannerHost />
     <div class="flex min-h-0 flex-1">
       <FolderRail
         v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden"
