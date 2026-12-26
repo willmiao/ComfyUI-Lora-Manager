@@ -40,6 +40,7 @@ const props = withDefaults(
   { apiPrefix: 'loras' },
 )
 const modelApi = createModelApi(props.apiPrefix)
+const isRecipe = props.apiPrefix === 'recipes'
 const activePresetStorageKey = pageStorageKeys(props.apiPrefix).activePreset
 
 const emit = defineEmits<{
@@ -301,9 +302,23 @@ function clearAllFilters(): void {
       autoTagInclude: [],
       autoTagExclude: [],
       license: {},
+      loraAvail: [],
+      hasWorkflow: false,
     },
     { push: true },
   )
+}
+
+const LORA_AVAIL_OPTIONS = [
+  { value: 'ready', labelKey: 'webui.recipes.availReady' },
+  { value: 'missing', labelKey: 'webui.recipes.missingChip' },
+  { value: 'deleted', labelKey: 'recipes.resources.deleted' },
+] as const
+
+function toggleLoraAvail(value: string): void {
+  const cur = filters.value.loraAvail || []
+  const next = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]
+  applyManual({ loraAvail: next })
 }
 
 // Base models
@@ -651,6 +666,7 @@ onBeforeUnmount(() => {
     <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
       <!-- 1. Saved presets -->
       <section
+        v-if="!isRecipe"
         data-testid="filter-presets-section"
         class="space-y-2 pt-1"
         @pointerenter="refreshActivePreset"
@@ -845,7 +861,7 @@ onBeforeUnmount(() => {
             @click="toggleBaseModel(item.name)"
           >
             <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
-            {{ item.name }}
+            {{ item.name === '__unknown__' ? 'Unknown' : item.name }}
             <span
               v-if="item.count !== undefined"
               :class="CHIP_COUNT_CLASS"
@@ -863,7 +879,7 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h3 class="font-sans lm-t-sm font-semibold text-ink">
-              {{ t('header.filter.modelTags', {}) }}
+              {{ isRecipe ? t('webui.recipes.tagsLabel', {}) : t('header.filter.modelTags', {}) }}
             </h3>
             <span
               v-if="tagSummaryText"
@@ -961,7 +977,7 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- 4. Model types & Auto tags -->
-      <section class="mt-3 space-y-3 border-t border-line pt-3">
+      <section v-if="!isRecipe" class="mt-3 space-y-3 border-t border-line pt-3">
         <div class="space-y-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.modelTypes', {}) }}
@@ -1012,8 +1028,42 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
+      <!-- Recipe-specific facets: LoRA availability + embedded workflow -->
+      <section v-if="isRecipe" class="mt-3 space-y-2 border-t border-line pt-3" data-testid="filter-recipe-avail-section">
+        <h3 class="font-sans lm-t-sm font-semibold text-ink">
+          {{ t('webui.recipes.availLabel', {}) }}
+        </h3>
+        <div class="flex min-w-0 flex-wrap gap-1.5">
+          <button
+            v-for="opt in LORA_AVAIL_OPTIONS"
+            :key="opt.value"
+            type="button"
+            :data-testid="`filter-lora-avail-${opt.value}`"
+            :data-avail="opt.value"
+            :aria-pressed="filters.loraAvail?.includes(opt.value) ? 'true' : 'false'"
+            :class="triChipClass(filters.loraAvail?.includes(opt.value) ? 'include' : 'off')"
+            @click="toggleLoraAvail(opt.value)"
+          >
+            <span v-if="filters.loraAvail?.includes(opt.value)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+            {{ t(opt.labelKey, {}) }}
+          </button>
+        </div>
+        <div class="pt-1">
+          <button
+            type="button"
+            data-testid="filter-has-workflow-chip"
+            :aria-pressed="filters.hasWorkflow ? 'true' : 'false'"
+            :class="triChipClass(filters.hasWorkflow ? 'include' : 'off')"
+            @click="applyManual({ hasWorkflow: !filters.hasWorkflow })"
+          >
+            <span v-if="filters.hasWorkflow" aria-hidden="true" class="text-[11px] leading-none">✓</span>
+            {{ t('webui.recipes.embeddedWorkflowLabel', {}) }}
+          </button>
+        </div>
+      </section>
+
       <!-- 5. License -->
-      <section class="mt-3 space-y-2 border-t border-line pt-3">
+      <section v-if="!isRecipe" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.license', {}) }}

@@ -7,6 +7,9 @@ export interface LoraModel {
   file_name: string
   preview_url?: string | null
   preview_nsfw_level?: number | null
+  width?: number | null
+  height?: number | null
+  recipe_data?: Record<string, unknown> | null
   base_model?: string | null
   folder?: string
   sha256?: string
@@ -206,6 +209,9 @@ export type SortValue =
   | 'tag_order:desc'
   | 'versions_count:desc'
   | 'versions_count:asc'
+  | 'loras_count:desc'
+  | 'loras_count:asc'
+  | 'opened:desc'
   | 'random'
   | `random:${string}`
 
@@ -236,6 +242,8 @@ export interface LoraListParams {
   allow_selling_generated_content?: boolean
   license_permission?: string[]
   civitai_model_id?: string | number
+  lora_availability?: string[]
+  has_workflow?: boolean
 }
 
 export interface CivitaiImage {

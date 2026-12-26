@@ -281,13 +281,17 @@ function toggleExpanded(path: string): void {
 
 /* S6 folder context operations (canvas board 17): open, new subfolder, rename, scan, folder updates. */
 const folderMenu = ref<{ rel: string; x: number; y: number } | null>(null)
-const folderMenuItems = computed<ContextMenuActionItem[]>(() =>
-  buildFolderMenuItems({
+const RECIPE_FOLDER_MENU_IDS = new Set(['folder-new-sub', 'folder-rename', 'folder-scan'])
+
+const folderMenuItems = computed<ContextMenuActionItem[]>(() => {
+  const items = buildFolderMenuItems({
     folderRel: folderMenu.value?.rel || '',
     isRoot: !folderMenu.value?.rel,
     busyKey: folderActionBusyKey.value,
-  }),
-)
+  })
+  if (apiPrefix === 'recipes') return items.filter((item) => RECIPE_FOLDER_MENU_IDS.has(item.id))
+  return items
+})
 
 function onFolderRowContextMenu(event: MouseEvent, rel: string): void {
   event.preventDefault()

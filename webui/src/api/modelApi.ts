@@ -1,5 +1,6 @@
 import * as loraApi from './lora'
 import { http as defaultHttp, type HttpClient } from './http'
+import { bindRecipeModelApi } from './recipeModelApi'
 import type {
   CivitaiVersion,
   ExamplePreviewUpdateResponse,
@@ -184,7 +185,7 @@ function buildModelApi(prefix: string): ModelApi {
   const route = (fn: AnyFn, legacyArgs: unknown[], suffixArgs: unknown[]): unknown =>
     callBound(prefix, fn, legacyArgs, suffixArgs)
 
-  return {
+  const baseApi: ModelApi = {
     prefix,
     modelType: defaultModelTypeForPrefix(prefix),
 
@@ -360,6 +361,7 @@ function buildModelApi(prefix: string): ModelApi {
         : []
     },
   }
+  return prefix === 'recipes' ? bindRecipeModelApi(baseApi) : baseApi
 }
 
 /** Convenience alias for optional chaining on an optional client. */

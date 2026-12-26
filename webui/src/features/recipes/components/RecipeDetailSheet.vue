@@ -134,6 +134,7 @@ const imageUrl = computed(() => (recipe.value?.file_url ? runtime.mediaUrl(recip
 
 const ratingOptions = computed(() => [
   { value: NSFW_LEVELS.PG, label: t('webui.recipes.ratingGeneral', {}) },
+  { value: NSFW_LEVELS.PG13, label: t('webui.recipes.ratingTeen', {}) },
   { value: NSFW_LEVELS.R, label: t('modelCard.nsfw.matureContent', {}) },
   { value: NSFW_LEVELS.X, label: t('modelCard.nsfw.xRated', {}) },
   { value: NSFW_LEVELS.XXX, label: t('modelCard.nsfw.xxxRated', {}) },
@@ -622,7 +623,7 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
 
         <div v-else class="flex min-h-0 flex-1 flex-row overflow-hidden">
           <!-- Left Showcase column -->
-          <div class="hidden w-[clamp(360px,44vw,580px)] flex-none flex-col border-r border-line md:flex">
+          <div class="hidden w-[clamp(440px,44vw,580px)] flex-none flex-col border-r border-line md:flex">
             <div class="relative min-h-0 flex-1 overflow-hidden bg-black">
               <video
                 v-if="isVideo"
@@ -1238,19 +1239,10 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
               </section>
             </div>
 
-            <!-- 40px footer without Close -->
+            <!-- 40px footer without Close (ID + Updated date only) -->
             <div class="flex h-10 flex-none items-center justify-between gap-4 border-t border-line px-5" data-testid="recipe-detail-footer">
-              <button
-                type="button"
-                class="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left font-mono text-[11px] text-muted transition hover:bg-hover hover:text-ink"
-                :title="recipe.recipe_json_path || recipe.file_path || ''"
-                :aria-label="t('webui.recipes.copyPathAction', {})"
-                data-testid="recipe-copy-path"
-                @click="copyPath"
-              >
-                <span class="truncate">{{ recipe.recipe_json_path || recipe.file_path }}</span>
-              </button>
-              <span class="flex-none font-mono text-[11px] text-subtle" :title="recipe.id">{{ recipe.id.slice(0, 8) }}</span>
+              <span class="font-mono text-[11px] text-muted" :title="recipe.id">{{ recipe.id.slice(0, 8) }}</span>
+              <span class="text-[11px] text-muted">{{ recipe.modified_formatted || '' }}</span>
             </div>
           </div>
         </div>

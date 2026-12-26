@@ -130,6 +130,7 @@ class RecipeHandlerSet:
             "get_roots": self.query.get_roots,
             "get_folders": self.query.get_folders,
             "get_folder_tree": self.query.get_folder_tree,
+            "rename_folder": self.query.rename_folder,
             "get_unified_folder_tree": self.query.get_unified_folder_tree,
             "share_recipe": self.sharing.share_recipe,
             "download_shared_recipe": self.sharing.download_shared_recipe,
@@ -656,11 +657,140 @@ class RecipeQueryHandler:
                 raise RuntimeError("Recipe scanner unavailable")
 
             folder_tree = await recipe_scanner.get_folder_tree()
-            return web.json_response({"success": True, "tree": folder_tree})
+            payload = await self._folder_tree_payload(recipe_scanner, folder_tree)
+            return web.json_response(payload)
         except Exception as exc:
             self._logger.error(
                 "Error retrieving recipe folder tree: %s", exc, exc_info=True
             )
+            return web.json_response({"success": False, "error": str(exc)}, status=500)
+
+    async def _folder_tree_payload(
+        self, recipe_scanner: Any, cached_tree: Mapping[str, Any]
+    ) -> Dict[str, Any]:
+        """Merge empty on-disk folders and recursive counts into folder-tree data."""
+        from ...utils.recipes_paths import get_effective_recipes_dir
+
+        recipes_root = get_effective_recipes_dir()
+        folders: set[str] = set()
+
+        def collect(node: Mapping[str, Any], prefix: str = "") -> None:
+            for name, child in (node or {}).items():
+                rel = f"{prefix}/{name}" if prefix else str(name)
+                folders.add(rel)
+                if isinstance(child, Mapping):
+                    collect(child, rel)
+
+        collect(cached_tree)
+        if recipes_root and os.path.isdir(recipes_root):
+            for root, dirs, _files in os.walk(recipes_root):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                for d in dirs:
+                    abs_dir = os.path.join(root, d)
+                    rel_dir = os.path.relpath(abs_dir, recipes_root).replace(os.sep, "/")
+                    folders.add(rel_dir)
+
+        rebuilt: Dict[str, Any] = {}
+        for folder in sorted(folders):
+            current = rebuilt
+            for part in folder.split("/"):
+                if part not in current:
+                    current[part] = {}
+                current = current[part]
+
+        cache = await recipe_scanner.get_cached_data()
+        item_folders: list[str] = []
+        for item in getattr(cache, "raw_data", []):
+            value = str(item.get("folder") or "").replace("\\", "/").strip("/")
+            item_folders.append("" if value == "." else value)
+
+        counts: Dict[str, int] = {
+            "": len(item_folders),
+        }
+        for rel in folders:
+            counts[rel] = sum(
+                1 for item_folder in item_folders if item_folder == rel or item_folder.startswith(f"{rel}/")
+            )
+        return {"success": True, "tree": rebuilt, "folder_counts": counts}
+
+    async def rename_folder(self, request: web.Request) -> web.Response:
+        """Rename a recipe subfolder on disk and rewrite sidecar asset paths."""
+        from ...utils.recipes_paths import get_effective_recipes_dir
+
+        try:
+            await self._ensure_dependencies_ready()
+            data = await request.json()
+            folder_path = str(data.get("folder_path") or "").strip()
+            new_name = str(data.get("name") or data.get("new_name") or "").strip()
+            if not folder_path or not new_name or new_name in (".", "..") or "/" in new_name or "\\" in new_name:
+                return web.json_response(
+                    {"success": False, "code": "invalid", "error": "Invalid folder name"}, status=400
+                )
+
+            recipes_root = get_effective_recipes_dir()
+            if not recipes_root:
+                return web.json_response(
+                    {"success": False, "code": "unresolved", "error": "Recipe root not configured"}, status=400
+                )
+            root_abs = os.path.abspath(recipes_root)
+            old_abs = os.path.abspath(folder_path)
+            if os.path.commonpath([root_abs, old_abs]) != root_abs or old_abs == root_abs:
+                return web.json_response(
+                    {"success": False, "code": "unresolved", "error": "Folder is outside the recipe root"}, status=400
+                )
+            if not os.path.isdir(old_abs):
+                return web.json_response(
+                    {"success": False, "code": "missing", "error": "Folder does not exist"}, status=404
+                )
+            new_abs = os.path.join(os.path.dirname(old_abs), new_name)
+            if os.path.exists(new_abs):
+                return web.json_response(
+                    {"success": False, "code": "target_exists", "error": "A folder with that name already exists here"},
+                    status=409,
+                )
+
+            os.rename(old_abs, new_abs)
+
+            for dirpath, _dirs, files in os.walk(new_abs):
+                rel_dir = os.path.relpath(dirpath, root_abs).replace(os.sep, "/")
+                if rel_dir == ".":
+                    rel_dir = ""
+                for filename in files:
+                    if not filename.lower().endswith(".recipe.json"):
+                        continue
+                    json_path = os.path.join(dirpath, filename)
+                    try:
+                        with open(json_path, "r", encoding="utf-8") as fh:
+                            sidecar = json.load(fh)
+                    except (OSError, ValueError):
+                        continue
+                    fp = sidecar.get("file_path")
+                    if isinstance(fp, str) and fp.startswith(old_abs + os.sep):
+                        sidecar["file_path"] = new_abs + fp[len(old_abs):]
+                    sidecar["folder"] = rel_dir
+                    try:
+                        with open(json_path, "w", encoding="utf-8") as fh:
+                            json.dump(sidecar, fh, indent=4, ensure_ascii=False)
+                    except OSError:
+                        pass
+
+            recipe_scanner = self._recipe_scanner_getter()
+            if recipe_scanner is not None:
+                await recipe_scanner.get_cached_data(force_refresh=True)
+
+            new_rel = os.path.relpath(new_abs, root_abs).replace(os.sep, "/")
+            old_rel = os.path.relpath(old_abs, root_abs).replace(os.sep, "/")
+            return web.json_response(
+                {
+                    "success": True,
+                    "renamed": True,
+                    "folder": new_rel,
+                    "previous_folder": old_rel,
+                    "folder_path": new_abs,
+                }
+            )
+        except Exception as exc:
+            self._logger.error("Error renaming recipe folder: %s", exc, exc_info=True)
             return web.json_response({"success": False, "error": str(exc)}, status=500)
 
     async def get_unified_folder_tree(self, request: web.Request) -> web.Response:
@@ -671,7 +801,8 @@ class RecipeQueryHandler:
                 raise RuntimeError("Recipe scanner unavailable")
 
             folder_tree = await recipe_scanner.get_folder_tree()
-            return web.json_response({"success": True, "tree": folder_tree})
+            payload = await self._folder_tree_payload(recipe_scanner, folder_tree)
+            return web.json_response(payload)
         except Exception as exc:
             self._logger.error(
                 "Error retrieving unified recipe folder tree: %s", exc, exc_info=True

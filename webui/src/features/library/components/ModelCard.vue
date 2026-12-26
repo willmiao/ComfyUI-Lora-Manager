@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Star, Zap } from '@lucide/vue'
+import { Ban, Check, Copy, Eye, EyeOff, Globe, Send, Share2, Star, TriangleAlert, Workflow, Zap } from '@lucide/vue'
 import type { AppSettings, LoraModel } from '@/api/types'
 import { getCardSubtypeBadge, getCivitaiTarget, getDisplayName, getModelMetaParts, getSubtypeBadge, type SubtypeBadgeMode } from '@/lib/model'
 import type { CardCopyKind, CardSendKind } from '../modelLibraryProfile'
@@ -46,6 +46,7 @@ const props = withDefaults(
     groupByModel?: boolean
     /** When the active library sort is usage-based, surface usage_count as `N×`. */
     usageSort?: boolean
+    recipeLayout?: 'grid' | 'masonry'
     showSubtype?: boolean
     subtypeBadgeMode?: SubtypeBadgeMode
     sendKind?: CardSendKind
@@ -63,6 +64,7 @@ const props = withDefaults(
     eager: false,
     groupByModel: undefined,
     usageSort: false,
+    recipeLayout: 'grid',
     showSubtype: true,
     subtypeBadgeMode: 'non-dominant',
     sendKind: 'lora',
@@ -81,6 +83,7 @@ const emit = defineEmits<{
   'toggle-favorite': [model: LoraModel]
   'open-source': [model: LoraModel]
   'copy-syntax': [model: LoraModel]
+  'share-recipe': [model: LoraModel]
   'toggle-wildcard': [model: LoraModel]
   'send-to-workflow': [model: LoraModel, modifiers: ModelCardModifiers]
   'edit-quant': [model: LoraModel, pos: { x: number; y: number }]
@@ -95,6 +98,43 @@ const emit = defineEmits<{
 const title = computed(() => getDisplayName(props.model, props.settings))
 const metaParts = computed(() => getModelMetaParts(props.model, props.settings))
 const metaText = computed(() => metaParts.value.fullText)
+
+const recipeData = computed(() => (props.model.recipe_data || null) as Record<string, unknown> | null)
+const isRecipeCard = computed(() => Boolean(recipeData.value))
+const coverStyle = computed(() => {
+  if (!isRecipeCard.value || props.recipeLayout !== 'masonry') return undefined
+  const w = Number(props.model.width || 4) || 4
+  const h = Number(props.model.height || 5) || 5
+  return { aspectRatio: `${w} / ${h}` }
+})
+const recipeBaseModelLabel = computed(() => {
+  const bm = String(recipeData.value?.base_model || '').trim()
+  return bm && bm !== 'Unknown' ? bm : '—'
+})
+const recipeLoraAvail = computed(() => {
+  const raw = Array.isArray(recipeData.value?.loras) ? (recipeData.value!.loras as Array<Record<string, unknown>>) : []
+  const nonExcluded = raw.filter((l) => l && l.exclude !== true)
+  const total = nonExcluded.length
+  const ready = nonExcluded.filter((l) => Boolean(l.inLibrary)).length
+  return { total, ready, allReady: total > 0 && ready === total }
+})
+const recipeLoraTitle = computed(() => {
+  const params = { missing: String(recipeLoraAvail.value.total - recipeLoraAvail.value.ready), total: String(recipeLoraAvail.value.total) }
+  return t('recipes.loraStatus.missing', params)
+})
+const workflowTip = computed(() => t('webui.recipes.hasWorkflowTip', {}))
+
+function onRecipeSendClick(event: MouseEvent): void {
+  event.stopPropagation()
+  blurOnMouseClick(event)
+  emit('send-to-workflow', props.model, { shiftKey: event.shiftKey })
+}
+
+function onRecipeShareClick(event: MouseEvent): void {
+  event.stopPropagation()
+  blurOnMouseClick(event)
+  emit('share-recipe', props.model)
+}
 const subtype = computed(() => getSubtypeBadge(props.model.sub_type))
 const hasVisibleSubtype = computed(() => props.showSubtype && props.subtypeBadgeMode !== 'none')
 const cardTypeBadge = computed(() => getCardSubtypeBadge(props.model.sub_type, props.subtypeBadgeMode))
@@ -433,6 +473,7 @@ function isFileDrag(event: DragEvent): boolean {
 }
 
 function onCoverDragEnter(event: DragEvent): void {
+  if (isRecipeCard.value) return
   if (!isFileDrag(event)) return
   event.preventDefault()
   previewDragDepth += 1
@@ -453,6 +494,7 @@ function onCoverDragLeave(event: DragEvent): void {
 }
 
 function onCoverDrop(event: DragEvent): void {
+  if (isRecipeCard.value) return
   if (!isFileDrag(event)) return
   event.preventDefault()
   event.stopPropagation()
@@ -524,6 +566,7 @@ function onVersionsClick(event: MouseEvent): void {
 const framesCache = new Map<string, Promise<string[]>>()
 
 function loadCycleFrames(model: LoraModel, settings: AppSettings): Promise<string[]> {
+  if (model.recipe_data) return Promise.resolve([])
   const key = model.file_path
   const cached = framesCache.get(key)
   if (cached) return cached
@@ -688,6 +731,7 @@ onBeforeUnmount(stopCycle)
     <div
       class="lm-card-cover relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)]"
       data-testid="card-cover"
+      :style="coverStyle"
       @dragenter="onCoverDragEnter"
       @dragover="onCoverDragOver"
       @dragleave="onCoverDragLeave"
@@ -812,7 +856,21 @@ onBeforeUnmount(stopCycle)
       </button>
 
       <div
-        v-if="hasVisibleSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh"
+        v-if="isRecipeCard && recipeData?.has_workflow"
+        class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
+        data-slot="top-left"
+      >
+        <span
+          class="grid size-[24px] place-items-center rounded-md border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md"
+          :title="workflowTip"
+          :aria-label="workflowTip"
+          data-testid="card-workflow-chip"
+        >
+          <Workflow :size="13" :stroke-width="1.9" aria-hidden="true" />
+        </span>
+      </div>
+      <div
+        v-if="!isRecipeCard && (hasVisibleSubtype || model.update_available || isExcludedCard || model.skip_metadata_refresh)"
         class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
         data-slot="top-left"
       >
@@ -857,6 +915,7 @@ onBeforeUnmount(stopCycle)
         data-testid="card-hover-pill"
         @click.stop
       >
+        <template v-if="!isRecipeCard">
         <button
           v-if="showFavorite"
           type="button"
@@ -920,6 +979,53 @@ onBeforeUnmount(stopCycle)
         >
           <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
         </button>
+        </template>
+        <template v-else>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
+            :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
+            :title="favoriteLabel"
+            :aria-label="favoriteLabel"
+            :aria-pressed="isFavorite ? 'true' : 'false'"
+            :aria-busy="favoritePending ? 'true' : undefined"
+            :disabled="favoritePending"
+            data-testid="card-favorite"
+            @click="onFavoriteClick"
+          >
+            <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
+            :title="t('webui.recipes.shareLabel', {})"
+            :aria-label="t('webui.recipes.shareLabel', {})"
+            data-testid="card-share"
+            @click="onRecipeShareClick"
+          >
+            <Share2 :size="14" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
+            :title="t('webui.recipes.sendRecipe', {})"
+            :aria-label="t('webui.recipes.sendRecipe', {})"
+            data-testid="card-send"
+            @click="onRecipeSendClick"
+          >
+            <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
+            :title="t('webui.recipes.copySyntax', {})"
+            :aria-label="t('webui.recipes.copySyntax', {})"
+            data-testid="card-copy-syntax"
+            @click="onCopySyntax"
+          >
+            <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+        </template>
         <button
           v-if="nsfwBlurred && !blurActive"
           type="button"
@@ -936,6 +1042,33 @@ onBeforeUnmount(stopCycle)
 
     <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
     <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
+      <template v-if="isRecipeCard">
+        <span class="min-w-0 flex-1 truncate font-sans lm-t-card-meta leading-none tracking-normal text-muted" :title="recipeBaseModelLabel" data-testid="card-meta-base">{{ recipeBaseModelLabel }}</span>
+        <span
+          v-if="!(bulkMode && !selected)"
+          class="flex flex-none items-center gap-1 leading-none"
+          data-testid="recipe-lora-avail"
+        >
+          <span v-if="recipeLoraAvail.total === 0" class="text-muted">—</span>
+          <span
+            v-else-if="recipeLoraAvail.allReady"
+            class="flex items-center gap-1 text-success"
+            :title="t('recipes.resources.inLibrary', {})"
+          >
+            <Check :size="11" :stroke-width="2.6" aria-hidden="true" />
+            <span class="font-mono tabular-nums">{{ recipeLoraAvail.total }}</span>
+          </span>
+          <span
+            v-else
+            class="flex items-center gap-1 text-amber"
+            :title="recipeLoraTitle"
+          >
+            <TriangleAlert :size="11" :stroke-width="2.1" aria-hidden="true" />
+            <span class="font-mono tabular-nums">{{ recipeLoraAvail.ready }}/{{ recipeLoraAvail.total }}</span>
+          </span>
+        </span>
+      </template>
+      <template v-else>
       <div class="flex min-w-0 flex-1 items-center gap-1.5">
         <button
           v-if="showQuantChip"
@@ -990,6 +1123,7 @@ onBeforeUnmount(stopCycle)
           </span>
         </div>
       </div>
+      </template>
           </div>
         <!-- Touch-only single menu button per F05/F07 -->
         <button

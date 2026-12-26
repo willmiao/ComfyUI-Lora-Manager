@@ -54,6 +54,8 @@ export function listParamsFor(
     credit_required: licenseParams.credit_required,
     allow_selling_generated_content: licenseParams.allow_selling_generated_content,
     license_permission: licenseParams.license_permission.length ? licenseParams.license_permission : undefined,
+    lora_availability: filters.loraAvail?.length ? [...filters.loraAvail] : undefined,
+    has_workflow: filters.hasWorkflow ? true : undefined,
     civitai_model_id: vlmActive ? filters.vlmModelId : undefined,
     search_filename: searchOptions.filename,
     search_modelname: searchOptions.modelname,

@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
-import RecipesView from '@/features/recipes/RecipesView.vue'
 import { runtime } from '@/runtime/adapter'
 import { createInitialLibraryQuery } from '@/features/library/libraryQuery'
 
@@ -50,8 +49,8 @@ export const router = createRouter({
     {
       path: '/recipes',
       name: 'recipes',
-      component: RecipesView,
-      meta: { title: 'Recipes', recipePage: true },
+      component: LibraryView,
+      meta: { title: 'Recipes', apiPrefix: 'recipes', pageType: 'recipes' },
     },
     {
       // Legacy recipe URL renders the SPA when preview is enabled; ui=legacy
@@ -74,8 +73,14 @@ export const router = createRouter({
  * back/forward entries already carry state and are left untouched.
  */
 router.beforeEach((to) => {
+  // Map recipe deep links (`?recipe=<id>`) onto the shared library detail param (`?model=<id>`).
+  if (typeof to.query.recipe === 'string' && to.query.recipe) {
+    const query: Record<string, unknown> = { ...to.query, model: to.query.recipe }
+    delete query.recipe
+    return { path: to.path, query: query as never, hash: to.hash, replace: true }
+  }
   const pageType = typeof to.meta?.pageType === 'string' ? to.meta.pageType : ''
-  if (!pageType || to.meta?.recipePage) return true
+  if (!pageType) return true
   const seeded = createInitialLibraryQuery(to.query, pageType)
   if (!seeded) return true
   return { path: to.path, query: seeded, hash: to.hash, replace: true }

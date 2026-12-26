@@ -214,6 +214,34 @@ const messages = {
   saveFailedText: 'Save failed',
 }
 
+describe('shared model-library profile integration for recipes', () => {
+  it('maps recipes onto LoraModel for shared LibraryView/ModelCard plumbing', async () => {
+    const { recipeToLoraModel } = await import('@/api/recipeModelApi')
+    const mapped = recipeToLoraModel({
+      id: 'rec-42', title: 'Neon Alley', base_model: 'SDXL 1.0', tags: ['neon'],
+      loras: [], favorite: true, preview_nsfw_level: 1, file_url: '/media/rec42.webp', width: 768, height: 1024, folder: 'Cyberpunk',
+    })
+    expect(mapped.file_path).toBe('rec-42')
+    expect(mapped.model_name).toBe('Neon Alley')
+    expect(mapped.preview_url).toBe('/media/rec42.webp')
+    expect(mapped.width).toBe(768)
+    expect(mapped.height).toBe(1024)
+    expect(mapped.recipe_data).toMatchObject({ id: 'rec-42', title: 'Neon Alley' })
+  })
+
+  it('round-trips recipe availability and workflow filters through shared LibraryFilters state', async () => {
+    const { readLibraryFilters, buildLibraryQuery } = await import('@/features/library/libraryQuery')
+    const { activeFilterCount } = await import('@/features/library/filterState')
+    const filters = readLibraryFilters({ avail: ['missing'], wf: '1' })
+    expect(filters.loraAvail).toEqual(['missing'])
+    expect(filters.hasWorkflow).toBe(true)
+    const built = buildLibraryQuery({}, { loraAvail: ['missing'], hasWorkflow: true }) as Record<string, unknown>
+    expect(built.avail).toBe('missing')
+    expect(built.wf).toBe('1')
+    expect(activeFilterCount({ ...readLibraryFilters(built) })).toBe(2)
+  })
+})
+
 describe('recipeImportRunner', () => {
   it('parses URLs and local paths while rejecting malformed lines with exact line numbers', () => {
     const out = parseImportSourceLines('https://civitai.com/images/123\nnot a url\n/data/images/a.png\nC:\\pics\\b.png\n')

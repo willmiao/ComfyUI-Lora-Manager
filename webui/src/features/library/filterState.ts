@@ -97,7 +97,9 @@ export function activeFilterCount(f: LibraryFilters): number {
     (f.autoTagInclude?.length || 0) +
     (f.autoTagExclude?.length || 0) +
     (f.modelTypes?.length || 0) +
-    licenseCount
+    licenseCount +
+    (f.loraAvail?.length || 0) +
+    (f.hasWorkflow ? 1 : 0)
   )
 }
 

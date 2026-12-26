@@ -22,6 +22,9 @@ export interface LibraryFilters {
   autoTagInclude: string[]
   autoTagExclude: string[]
   license: Record<string, TriState>
+  /** Recipe library: LoRA availability facets and embedded-workflow flag. */
+  loraAvail?: string[]
+  hasWorkflow?: boolean
   /** View Local Versions (VLM) mode: CivitAI modelId to list all local versions of. */
   vlmModelId: string
   vlmBaseModel: string
@@ -32,6 +35,7 @@ export const LIBRARY_STATE_KEYS = [
   'folder', 'q', 'sort', 'fav', 'updates', 'rec', 'base_model',
   'model_type', 'tag_include', 'tag_exclude', 'tag_logic',
   'auto_tag_include', 'auto_tag_exclude', 'lic', 'vlm', 'vlm_base', 'vlm_name',
+  'avail', 'wf',
 ] as const
 
 export function firstQueryString(value: unknown): string {
@@ -53,6 +57,8 @@ export function queryStringArray(value: unknown): string[] {
 export function readLibraryFilters(query: LocationQuery | Record<string, unknown>): LibraryFilters {
   const q = query as Record<string, unknown>
   const recRaw = firstQueryString(q.rec).toLowerCase()
+  const loraAvail = queryStringArray(q.avail)
+  const hasWorkflow = firstQueryString(q.wf) === '1' || firstQueryString(q.wf) === 'true'
   return {
     folder: firstQueryString(q.folder).replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''),
     search: firstQueryString(q.q),
@@ -71,6 +77,8 @@ export function readLibraryFilters(query: LocationQuery | Record<string, unknown
     vlmModelId: firstQueryString(q.vlm).trim(),
     vlmBaseModel: firstQueryString(q.vlm_base).trim(),
     vlmLabel: firstQueryString(q.vlm_name).trim(),
+    ...(loraAvail.length ? { loraAvail } : {}),
+    ...(hasWorkflow ? { hasWorkflow: true } : {}),
   }
 }
 
@@ -111,6 +119,8 @@ export function buildLibraryQuery(
   setArr('auto_tag_include', merged.autoTagInclude)
   setArr('auto_tag_exclude', merged.autoTagExclude)
   setArr('lic', serializeLicenseMap(merged.license))
+  setArr('avail', merged.loraAvail || [])
+  if (merged.hasWorkflow) next.wf = '1'
   if (merged.vlmModelId) {
     next.vlm = merged.vlmModelId
     if (merged.vlmBaseModel) next.vlm_base = merged.vlmBaseModel
@@ -131,7 +141,8 @@ export function createInitialLibraryQuery(
   if (hasLibraryState(query)) return null
   const keys = pageStorageKeys(pageType)
   const savedFolder = readPreference(keys.folder, '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
-  const savedSort = normalizeSort(readPreference(keys.sort, DEFAULT_SORT))
+  const defaultSort: SortValue = pageType === 'recipes' ? 'date:desc' : DEFAULT_SORT
+  const savedSort = normalizeSort(readPreference(keys.sort, defaultSort))
   const recursive = readBooleanPreference(keys.recursive, true)
   let savedFilterPatch: Partial<LibraryFilters> = {}
   const rawFilters = readStorage(keys.filters)
@@ -166,6 +177,8 @@ export function filterKey(filters: LibraryFilters): string {
     filters.autoTagInclude || [],
     filters.autoTagExclude || [],
     serializeLicenseMap(filters.license || {}),
+    filters.loraAvail || [],
+    Boolean(filters.hasWorkflow),
     filters.vlmModelId || '',
     filters.vlmBaseModel || '',
   ])

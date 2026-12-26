@@ -157,6 +157,27 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     pluralNounKey: 'header.navigation.workflows',
     pluralNounFallback: 'Workflows',
   },
+  recipes: {
+    routePath: '/recipes',
+    apiPrefix: 'recipes',
+    pageType: 'recipes',
+    navKey: 'recipes',
+    modelType: 'recipe',
+    exampleModelTypes: [],
+    subtypeBadgeMode: 'none',
+    sendKind: 'lora',
+    copyKind: 'lora',
+    wildcardActivation: false,
+    supportsUsageTips: false,
+    supportsTriggerWords: false,
+    supportsSamplingPresets: false,
+    supportsMoveOtherSubtype: false,
+    defaultSort: 'date:desc',
+    nounKey: '',
+    nounFallback: 'Recipe',
+    pluralNounKey: 'header.navigation.recipes',
+    pluralNounFallback: 'Recipes',
+  },
   wildcards: {
     routePath: '/wildcards',
     apiPrefix: 'wildcards',
@@ -244,6 +265,8 @@ export function rootLabelText(apiPrefix: string | null | undefined): string {
       return t('sidebar.workflowRoot', {}, 'Workflow root')
     case 'wildcards':
       return t('sidebar.wildcardRoot', {}, 'Wildcard root')
+    case 'recipes':
+      return t('webui.recipes.recipeRoot', {})
     default:
       return t('sidebar.modelRoot', {}, 'Root')
   }

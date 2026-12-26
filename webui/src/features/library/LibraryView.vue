@@ -64,9 +64,19 @@ const AutoOrganizeDialog = defineAsyncComponent(
 import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
+import RecipeContextMenu from '@/features/recipes/components/RecipeContextMenu.vue'
+import { importWizardState } from '@/features/recipes/recipeImportState'
+import { useRecipeActions } from '@/features/recipes/useRecipeActions'
+import { recipeFromModel } from '@/api/recipeModelApi'
+import { updateRecipe as updateRecipeMeta, startRematchAllRecipes, fetchRematchProgress } from '@/features/recipes/recipeApi'
+import { http as recipeHttp } from '@/api/http'
+import type { RecipeSummary } from '@/features/recipes/recipeTypes'
 import { autoOrganizeSummaryModal, closeAutoOrganizeSummaryModal, runAutoOrganizeApply } from './autoOrganizeRunner'
 const ModelDetailSheet = defineAsyncComponent(
   () => import('@/features/detail/ModelDetailSheet.vue'),
+)
+const RecipeDetailSheet = defineAsyncComponent(
+  () => import('@/features/recipes/components/RecipeDetailSheet.vue'),
 )
 const FilenameTemplateDialog = defineAsyncComponent(
   () => import('@/features/library/components/FilenameTemplateDialog.vue'),
@@ -188,6 +198,128 @@ const modelApi = createModelApi(apiPrefix)
 const storageKeys = pageStorageKeys(profile.pageType)
 const folderTreeKey = modelFolderTreeKey(apiPrefix)
 const rootLabel = rootLabelText(apiPrefix)
+const isRecipeLibrary = computed(() => apiPrefix === 'recipes')
+const recipeActions = useRecipeActions()
+const recipeCardMenu = ref<{ recipe: RecipeSummary; model: LoraModel; x: number; y: number } | null>(null)
+const recipeLayout = ref<'grid' | 'masonry'>(readStorage('lm-recipes-layout') === 'masonry' ? 'masonry' : 'grid')
+watch(recipeLayout, (val) => writeStorage('lm-recipes-layout', val))
+const isRecipeMasonry = computed(() => isRecipeLibrary.value && recipeLayout.value === 'masonry')
+
+function setRecipeLayout(value: unknown): void {
+  if (value === 'grid' || value === 'masonry') recipeLayout.value = value
+}
+
+const recipeBaseQuickQuery = useQuery({
+  queryKey: ['recipes', 'base-models-quick'],
+  queryFn: () => modelApi.baseModels(),
+  enabled: isRecipeLibrary,
+  staleTime: 60_000,
+})
+const recipeBaseOptions = computed(() => recipeBaseQuickQuery.data.value || [])
+const recipeBaseQuickLabel = computed(() => {
+  const list = filters.value.baseModels || []
+  if (!list.length) return t('webui.recipes.allBaseModels', {})
+  return list.map((b) => (b === '__unknown__' ? 'Unknown' : b)).join(', ')
+})
+
+const rematchAllBusy = ref(false)
+async function onRematchAllRecipes(): Promise<void> {
+  if (rematchAllBusy.value) return
+  rematchAllBusy.value = true
+  try {
+    await startRematchAllRecipes()
+    for (let i = 0; i < 80; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      const progress = await fetchRematchProgress()
+      const running = Boolean(progress && (progress.is_running ?? progress.running))
+      if (!running && i >= 1) break
+    }
+    toast.success(t('webui.recipes.rematchDone', {}))
+    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  } catch (error) {
+    toast.error(t('webui.recipes.rematchFailed', {}))
+  } finally {
+    rematchAllBusy.value = false
+  }
+}
+
+async function onRecipeMenuSelect(id: string): Promise<void> {
+  const entry = recipeCardMenu.value
+  recipeCardMenu.value = null
+  if (!entry) return
+  const { recipe, model } = entry
+  if (id.startsWith('rating:')) {
+    const level = Number(id.slice(7))
+    if (!Number.isFinite(level)) return
+    try {
+      await updateRecipeMeta(recipe.id, { preview_nsfw_level: level })
+      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    } catch (error) {
+      toast.error((error as Error)?.message || '')
+    }
+    return
+  }
+  switch (id) {
+    case 'rematch-metadata':
+      void recipeActions.rematchOne(recipe)
+      break
+    case 'reimport-metadata':
+      try {
+        await recipeHttp.post(`/api/lm/recipe/${encodeURIComponent(recipe.id)}/reimport`, { body: {} })
+        toast.success(t('webui.menu.metadataRefreshed', {}))
+        await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+        await queryClient.invalidateQueries({ queryKey: folderTreeKey })
+      } catch (error) {
+        toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}))
+      }
+      break
+    case 'share-recipe':
+      void recipeActions.shareRecipe(recipe.id)
+      break
+    case 'copy-syntax':
+      void recipeActions.copySyntax(recipe.id)
+      break
+    case 'send-append':
+    case 'send-replace':
+      void recipeActions.sendRecipeSyntax(recipe.id, id === 'send-replace' ? 'replace' : 'append')
+      break
+    case 'send-image':
+      void recipeActions.sendImage(recipe)
+      break
+    case 'view-loras':
+      openDetail(model)
+      break
+    case 'download-missing':
+      void recipeActions.openDownloadMissingForRecipe(recipe)
+      break
+    case 'move':
+      openMoveDialog([model.file_path])
+      break
+    case 'delete':
+      openConfirmDialog('delete', [model])
+      break
+  }
+}
+
+function onRecipeShareCard(model: LoraModel): void {
+  const r = recipeFromModel(model)
+  if (r) void recipeActions.shareRecipe(r.id)
+}
+
+function onRecipeDetailClose(): Promise<unknown> {
+  const p = closeDetail()
+  if (String(filters.value.sort).startsWith('opened')) {
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  }
+  return p
+}
+
+function onRecipeDetailDeleted(): void {
+  recipeCardMenu.value = null
+  void closeDetail()
+  void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  void queryClient.invalidateQueries({ queryKey: folderTreeKey })
+}
 const detailResourceKind = apiPrefix as DetailResourceKind
 const pageTitle = computed(() =>
   apiPrefix === 'loras' ? t('webui.library.title', {}, 'LoRA Library') : (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback),
@@ -557,6 +689,19 @@ function onGridContextMenu(event: MouseEvent): void {
   const card = target?.closest<HTMLElement>('[data-file-path]')
   const filePath = card?.dataset.filePath
   event.preventDefault()
+  if (isRecipeLibrary.value) {
+    closeCardMenu()
+    closeBulkMenu()
+    closeGlobalMenu()
+    const recipeModel = filePath ? modelByPath.value.get(filePath) : undefined
+    const recipe = recipeFromModel(recipeModel)
+    if (!recipe || !recipeModel) {
+      recipeCardMenu.value = null
+      return
+    }
+    recipeCardMenu.value = { recipe, model: recipeModel, x: event.clientX, y: event.clientY }
+    return
+  }
   if (selection.bulkMode && !excludedMode.value) {
     closeCardMenu()
     closeGlobalMenu()
@@ -915,6 +1060,11 @@ const sendSelector = reactive<{
 }>({ open: false, x: 0, y: 0, mode: 'append', models: [], nodes: [] })
 
 function onSendToWorkflowFromCard(model: LoraModel, modifiers?: { shiftKey?: boolean }): void {
+  if (isRecipeLibrary.value) {
+    const r = recipeFromModel(model)
+    if (r) void recipeActions.sendRecipeSyntax(r.id, modifiers?.shiftKey ? 'replace' : 'append')
+    return
+  }
   if (profile.sendKind === 'none') return
   if (profile.sendKind === 'workflow-open') {
     void onOpenWorkflowInComfy(model)
@@ -1991,6 +2141,22 @@ const virtualGridSectionStyle = computed<CSSProperties>(() => ({
 }))
 const virtualRowGridTemplate = computed(() => `repeat(${resolvedGridColumns.value}, minmax(0, 1fr))`)
 
+const recipeMasonryColumns = computed<LoraModel[][]>(() => {
+  const count = Math.max(1, resolvedGridColumns.value)
+  const columns: LoraModel[][] = Array.from({ length: count }, () => [])
+  const heights = new Array<number>(count).fill(0)
+  for (const m of displayModels.value) {
+    const w = Number(m.width || 0)
+    const h = Number(m.height || 0)
+    const ratio = w > 0 && h > 0 ? h / w : 1.25
+    let best = 0
+    for (let i = 1; i < count; i++) if (heights[i]! < heights[best]!) best = i
+    columns[best]!.push(m)
+    heights[best] = heights[best]! + ratio + 0.14
+  }
+  return columns
+})
+
 function virtualRowStyle(row: VirtualGridRow): Record<string, string> {
   return {
     transform: `translate3d(0, ${row.translateYPx}px, 0)`,
@@ -2186,6 +2352,11 @@ async function onBulkSetWildcardActive(active: boolean): Promise<void> {
 }
 
 async function onCopySyntax(model: LoraModel): Promise<void> {
+  if (isRecipeLibrary.value) {
+    const r = recipeFromModel(model)
+    if (r) await recipeActions.copySyntax(r.id)
+    return
+  }
   if (profile.copyKind === 'workflow-json') {
     await onCopyWorkflowJson(model)
     return
@@ -2378,8 +2549,9 @@ function isBulkOverlayOpen(): boolean {
   )
 }
 
-const bulkMenuItems = computed<ContextMenuActionItem[]>(() =>
-  buildBulkMenuItems(
+const RECIPE_BULK_MENU_IDS = new Set(['bulk-move', 'bulk-favorite', 'bulk-delete'])
+const bulkMenuItems = computed<ContextMenuActionItem[]>(() => {
+  const items = buildBulkMenuItems(
     {
       count: selection.count,
       standalone: Boolean(ui.settings.standalone_mode),
@@ -2391,8 +2563,9 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() =>
       wildcardBulk: profile.wildcardActivation,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
-  ),
-)
+  )
+  return isRecipeLibrary.value ? items.filter((item) => RECIPE_BULK_MENU_IDS.has(String(item.id))) : items
+})
 
 const selectedSkipCounts = computed(() => {
   let skip = 0
@@ -3139,13 +3312,30 @@ const sortGroups: SortGroup[] = [
   },
 ]
 
-const flatSortOptions = sortGroups.flatMap((group) => group.options)
+const recipeSortGroups: SortGroup[] = [
+  {
+    titleKey: 'recipes.controls.sort.title',
+    fallback: 'Sort',
+    options: [
+      { value: 'date:desc', labelKey: 'recipes.controls.sort.dateDesc', fallback: 'Newest' },
+      { value: 'opened:desc', labelKey: 'recipes.controls.sort.openedDesc', fallback: 'Recently opened' },
+      { value: 'date:asc', labelKey: 'recipes.controls.sort.dateAsc', fallback: 'Oldest' },
+      { value: 'name:asc', labelKey: 'recipes.controls.sort.nameAsc', fallback: 'Name A-Z' },
+      { value: 'name:desc', labelKey: 'recipes.controls.sort.nameDesc', fallback: 'Name Z-A' },
+      { value: 'loras_count:desc', labelKey: 'recipes.controls.sort.lorasCountDesc', fallback: 'Most LoRAs' },
+      { value: 'loras_count:asc', labelKey: 'recipes.controls.sort.lorasCountAsc', fallback: 'Fewest LoRAs' },
+    ],
+  },
+]
+
+const activeSortGroups = computed<SortGroup[]>(() => (isRecipeLibrary.value ? recipeSortGroups : sortGroups))
 
 const currentSortLabel = computed(() => {
-  if (String(filters.value.sort).startsWith('random')) {
+  if (String(filters.value.sort).startsWith('random') && !isRecipeLibrary.value) {
     return t('loras.controls.sort.random', {}, 'Random')
   }
-  const found = flatSortOptions.find((option) => option.value === filters.value.sort)
+  const allOptions = activeSortGroups.value.flatMap((group) => group.options)
+  const found = allOptions.find((option) => option.value === filters.value.sort)
   return found ? t(found.labelKey, {}, found.fallback) : filters.value.sort
 })
 
@@ -3160,7 +3350,7 @@ function onSortSelect(value: unknown): void {
   }
   void update(
     { sort: value as SortValue },
-    { push: true, sortKey: ui.settings.group_by_model ? storageKeys.sortGrouped : storageKeys.sort },
+    { push: true, sortKey: !isRecipeLibrary.value && ui.settings.group_by_model ? storageKeys.sortGrouped : storageKeys.sort },
   )
 }
 
@@ -3220,7 +3410,7 @@ function exitBulk(): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
-  if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
+  if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || recipeCardMenu.value || isBulkOverlayOpen()) return
   // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
   if (ui.filterPanelOpen) return
   if (excludedMode.value) {
@@ -3274,7 +3464,8 @@ function onGlobalKeydown(event: KeyboardEvent): void {
     refresh(false)
   } else if (key === 'd') {
     event.preventDefault()
-    openDownloadWizard()
+    if (isRecipeLibrary.value) importWizardState.openWithSource('')
+    else openDownloadWizard()
   }
 }
 
@@ -3298,6 +3489,7 @@ function clearFacetFilters(): void {
     {
       baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
       autoTagInclude: [], autoTagExclude: [], license: {},
+      loraAvail: [], hasWorkflow: false,
       vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
       ...(sidebar.viewMode !== 'list' ? { recursive: true } : {}),
     },
@@ -3312,6 +3504,7 @@ function clearFilters(): void {
       search: '', favoritesOnly: false, updatesOnly: false,
       baseModels: [], modelTypes: [], tagInclude: [], tagExclude: [], tagLogic: 'any',
       autoTagInclude: [], autoTagExclude: [], license: {},
+      loraAvail: [], hasWorkflow: false,
       ...(sidebar.viewMode !== 'list' ? { recursive: true } : {}),
       vlmModelId: '', vlmBaseModel: '', vlmLabel: '',
     },
@@ -3457,7 +3650,7 @@ function clearFilters(): void {
           <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
             <div v-show="!excludedMode" class="flex min-w-0 flex-wrap items-center gap-1.5">
             <div v-if="!selection.bulkMode" class="flex flex-wrap items-center gap-1.5">
-              <DropdownMenuRoot v-if="subtypeQuickOptions.length > 1">
+              <DropdownMenuRoot v-if="!isRecipeLibrary && subtypeQuickOptions.length > 1">
                 <DropdownMenuTrigger as-child>
                   <button
                     ref="modelTypeMenuTriggerEl"
@@ -3496,6 +3689,40 @@ function clearFilters(): void {
                   </DropdownMenuContent>
                 </DropdownMenuPortal>
               </DropdownMenuRoot>
+              <DropdownMenuRoot v-if="isRecipeLibrary">
+                <DropdownMenuTrigger as-child>
+                  <button
+                    type="button"
+                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                    :class="filters.baseModels.length ? 'bg-accent-soft text-ink-strong' : 'text-ink-soft hover:bg-hover hover:text-ink'"
+                    data-testid="toolbar-recipe-base-model"
+                  >
+                    <span class="max-w-[180px] truncate">{{ recipeBaseQuickLabel }}</span>
+                    <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuContent align="end" :side-offset="8" class="z-[70] max-h-[min(72vh,420px)] min-w-[184px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('webui.recipes.baseModelPlaceholder', {}) }}</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                      @select="update({ baseModels: [] }, { push: true })"
+                    >
+                      <span>{{ t('webui.recipes.allBaseModels', {}) }}</span>
+                      <Check v-if="!filters.baseModels.length" :size="13" class="text-accent" aria-hidden="true" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      v-for="opt in recipeBaseOptions"
+                      :key="opt.name"
+                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                      @select="update({ baseModels: [opt.name] }, { push: true })"
+                    >
+                      <span>{{ opt.name === '__unknown__' ? 'Unknown' : opt.name }}</span>
+                      <Check v-if="filters.baseModels.includes(opt.name)" :size="13" class="text-accent" aria-hidden="true" />
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenuPortal>
+              </DropdownMenuRoot>
               <DropdownMenuRoot>
                 <DropdownMenuTrigger as-child>
                   <button
@@ -3525,7 +3752,7 @@ function clearFilters(): void {
                       {{ t('webui.library.sortBy', {}) }}
                     </DropdownMenuLabel>
                     <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
-                      <template v-for="(group, index) in sortGroups" :key="group.titleKey">
+                      <template v-for="(group, index) in activeSortGroups" :key="group.titleKey">
                         <div v-if="index > 0" class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" aria-hidden="true" />
                         <div class="px-2 pb-0.5 pt-1.5 lm-t-xs font-medium text-muted">
                           {{ t(group.titleKey, {}, group.fallback) }}
@@ -3569,7 +3796,7 @@ function clearFilters(): void {
                 <span>{{ t('loras.controls.favorites.action', {}, 'Favorites') }}</span>
               </button>
 
-              <div class="flex items-center">
+              <div v-if="!isRecipeLibrary" class="flex items-center">
                 <button
                   type="button"
                   class="flex h-8 items-center gap-1.5 rounded-l-lg px-2.5 lm-t-sm transition-colors"
@@ -3749,7 +3976,7 @@ function clearFilters(): void {
                         <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                         <span class="flex-1">{{ t('loras.controls.refresh.full', {}, 'Rebuild Cache') }}</span>
                       </DropdownMenuItem>
-                      <template v-if="loraRootOptions.length">
+                      <template v-if="loraRootOptions.length && !isRecipeLibrary">
                         <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                         <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
                           {{ t('webui.library.scanRoots', {}, 'Scan individual root') }}
@@ -3772,7 +3999,7 @@ function clearFilters(): void {
               </div>
 
               <button
-                v-if="!excludedMode && !duplicatesMode"
+                v-if="!isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
                 :disabled="fetchAllBusy"
@@ -3786,7 +4013,33 @@ function clearFilters(): void {
               </button>
 
               <button
-                v-if="!excludedMode && !duplicatesMode"
+                v-if="isRecipeLibrary && !excludedMode && !duplicatesMode"
+                type="button"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                :disabled="rematchAllBusy"
+                :title="t('webui.recipes.rematchAllRecipes', {})"
+                data-testid="toolbar-rematch"
+                @click="onRematchAllRecipes"
+              >
+                <LoaderCircle v-if="rematchAllBusy" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
+                <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
+                <span class="max-[480px]:hidden">{{ t('webui.recipes.rematchShort', {}) }}</span>
+              </button>
+
+              <button
+                v-if="isRecipeLibrary && !excludedMode && !duplicatesMode"
+                type="button"
+                class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
+                :title="t('webui.recipes.importWizard.title', {})"
+                data-testid="toolbar-import"
+                @click="importWizardState.openWithSource('')"
+              >
+                <Upload :size="14" :stroke-width="2" aria-hidden="true" />
+                <span>{{ t('recipes.controls.import.action', {}) }}</span>
+              </button>
+
+              <button
+                v-if="!isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
                 :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
@@ -3840,6 +4093,21 @@ function clearFilters(): void {
                       <Copy :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
                       <span class="flex-1">{{ t('webui.library.copyViewLink', {}, 'Copy view link') }}</span>
                     </DropdownMenuItem>
+                    <template v-if="isRecipeLibrary">
+                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
+                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('webui.recipes.layout', {}) }}</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup :model-value="recipeLayout" @update:model-value="setRecipeLayout">
+                        <DropdownMenuRadioItem value="grid" :class="moreItemClass" data-testid="recipes-layout-grid">
+                          <span class="flex-1">{{ t('webui.recipes.layoutGrid', {}) }}</span>
+                          <Check v-if="recipeLayout === 'grid'" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="masonry" :class="moreItemClass" data-testid="recipes-layout-masonry">
+                          <span class="flex-1">{{ t('webui.recipes.layoutMasonry', {}) }}</span>
+                          <Check v-if="recipeLayout === 'masonry'" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
+                    </template>
                     <DropdownMenuItem
                       v-if="!excludedMode && !duplicatesMode"
                       :class="moreItemClass"
@@ -3850,6 +4118,7 @@ function clearFilters(): void {
                       <span class="flex-1">{{ t('loras.controls.bulk.title', {}) }}</span>
                       <kbd class="font-mono lm-t-kbd text-faint">B</kbd>
                     </DropdownMenuItem>
+                    <template v-if="!isRecipeLibrary">
                     <DropdownMenuItem
                       :class="moreItemClass"
                       :aria-checked="Boolean(ui.settings.group_by_model)"
@@ -3930,6 +4199,7 @@ function clearFilters(): void {
                       <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
                       <span class="flex-1">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
                     </DropdownMenuItem>
+                    </template>
                   </DropdownMenuContent>
                 </DropdownMenuPortal>
               </DropdownMenuRoot>
@@ -4144,7 +4414,7 @@ function clearFilters(): void {
             <SearchX :size="20" :stroke-width="1.7" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-            {{ filters.search.trim() ? t('webui.library.noResultsTitle', {}, 'No LoRAs match this search') : t('webui.library.emptyTitle', {}, 'No LoRAs here yet') }}
+            {{ isRecipeLibrary ? (filters.search.trim() ? t('webui.recipes.emptyFilterTitle', {}) : t('webui.recipes.emptyLibraryTitle', {})) : (filters.search.trim() ? t('webui.library.noResultsTitle', {}, 'No LoRAs match this search') : t('webui.library.emptyTitle', {}, 'No LoRAs here yet')) }}
           </h2>
           <p class="mt-1 max-w-[500px] lm-t-xs leading-relaxed text-muted">
             <template v-if="hasNarrowingFilter">
@@ -4181,7 +4451,7 @@ function clearFilters(): void {
 
         <!-- Grid -->
         <template v-else>
-          <section v-show="!excludedMode && !duplicatesMode" ref="gridEl" class="library-grid mt-[14px]" :style="virtualGridSectionStyle" :aria-label="t('webui.library.gridAria', {})" data-testid="library-grid">
+          <section v-show="!excludedMode && !duplicatesMode && !isRecipeMasonry" ref="gridEl" class="library-grid mt-[14px]" :style="virtualGridSectionStyle" :aria-label="t('webui.library.gridAria', {})" data-testid="library-grid">
             <div
               v-for="row in virtualRows"
               :key="`row-${row.rowIndex}`"
@@ -4199,8 +4469,9 @@ function clearFilters(): void {
                   :bulk-selected-paths="selection.selected"
                   :favorite-pending="pendingFavorites.has(cell.model.file_path)"
                   :eager="cell.index < 10"
-                  :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId)"
-                  :usage-sort="filters.sort.startsWith('usage')"
+                  :recipe-layout="isRecipeLibrary ? recipeLayout : 'grid'"
+                  :group-by-model="Boolean(ui.settings.group_by_model && !filters.vlmModelId && !isRecipeLibrary)"
+                  :usage-sort="!isRecipeLibrary && filters.sort.startsWith('usage')"
                   :excluded="Boolean(cell.model.exclude)"
                   :subtype-badge-mode="profile.subtypeBadgeMode"
                   :send-kind="profile.sendKind"
@@ -4211,6 +4482,7 @@ function clearFilters(): void {
                   @toggle-favorite="onToggleFavorite"
                   @open-source="onOpenSource"
                   @copy-syntax="onCopySyntax"
+                  @share-recipe="onRecipeShareCard"
                   @toggle-wildcard="onToggleWildcardCard"
                   @send-to-workflow="onSendToWorkflowFromCard"
                   @edit-quant="openQuantization"
@@ -4218,6 +4490,37 @@ function clearFilters(): void {
                 />
                 <ModelCardSkeleton v-else :style="{ height: `${virtualCardHeight}px` }" />
               </template>
+            </div>
+          </section>
+
+          <section
+            v-if="isRecipeMasonry"
+            class="mt-[14px] grid items-start"
+            :style="{ gridTemplateColumns: virtualRowGridTemplate, gap: '14px' }"
+            :aria-label="t('webui.recipes.layoutMasonry', {})"
+            data-testid="recipes-masonry-grid"
+          >
+            <div v-for="(col, ci) in recipeMasonryColumns" :key="ci" class="flex min-w-0 flex-col gap-[14px]">
+              <ModelCard
+                v-for="m in col"
+                :key="m.file_path"
+                :model="m"
+                :settings="ui.settings"
+                :bulk-mode="selection.bulkMode"
+                :selected="selection.isSelected(m.file_path)"
+                :bulk-selected-paths="selection.selected"
+                :favorite-pending="pendingFavorites.has(m.file_path)"
+                recipe-layout="masonry"
+                :excluded="false"
+                :subtype-badge-mode="'none'"
+                :send-kind="profile.sendKind"
+                :copy-kind="profile.copyKind"
+                @activate="onActivate"
+                @toggle-favorite="onToggleFavorite"
+                @copy-syntax="onCopySyntax"
+                @share-recipe="onRecipeShareCard"
+                @send-to-workflow="onSendToWorkflowFromCard"
+              />
             </div>
           </section>
 
@@ -4243,7 +4546,7 @@ function clearFilters(): void {
             </template>
             <template v-else>
               <span class="lm-t-xs text-subtle">
-                {{ t('webui.library.allLoaded', { count: formatCountLocalized(total) }, `All ${formatCountLocalized(total)} models loaded`) }}
+                {{ isRecipeLibrary ? t('webui.recipes.allLoaded', { count: formatCountLocalized(total) }) : t('webui.library.allLoaded', { count: formatCountLocalized(total) }, `All ${formatCountLocalized(total)} models loaded`) }}
               </span>
             </template>
           </div>
@@ -4334,7 +4637,7 @@ function clearFilters(): void {
       :kind="confirmState.kind"
       :count="confirmState.filePaths.length"
       :model-name="confirmState.targets[0]?.model_name || confirmState.targets[0]?.file_name || ''"
-      :file-path="confirmState.filePaths[0] || ''"
+      :file-path="isRecipeLibrary ? '' : (confirmState.filePaths[0] || '')"
       :size-bytes="confirmState.targets[0]?.file_size ?? null"
       :preview-url="confirmState.targets[0]?.preview_url || ''"
       :busy="confirmState.busy"
@@ -4537,8 +4840,8 @@ function clearFilters(): void {
       @open-settings="ui.settingsDialogOpen = true"
     />
     <ModelDetailSheet
-      v-if="Boolean(detailPath)"
-      :resource-kind="detailResourceKind" 
+      v-if="!isRecipeLibrary && Boolean(detailPath)"
+      :resource-kind="detailResourceKind"
       :open="Boolean(detailPath)"
       :file-path="detailPath"
       :initial-model="detailModel"
@@ -4553,6 +4856,35 @@ function clearFilters(): void {
       @next="onDetailNext"
       @path-changed="onDetailPathChanged"
       @view-local-versions="onDetailViewLocalVersions"
+    />
+    <RecipeDetailSheet
+      v-if="isRecipeLibrary && Boolean(detailPath)"
+      :recipe-id="detailPath || ''"
+      @close="onRecipeDetailClose"
+      @deleted="onRecipeDetailDeleted"
+    />
+    <RecipeContextMenu
+      v-if="isRecipeLibrary"
+      :open="Boolean(recipeCardMenu)"
+      :x="recipeCardMenu?.x ?? 0"
+      :y="recipeCardMenu?.y ?? 0"
+      :recipe="recipeCardMenu?.recipe ?? null"
+      :standalone="recipeActions.standalone.value"
+      @select="(id) => { void onRecipeMenuSelect(id) }"
+      @close="recipeCardMenu = null"
+    />
+    <NodeSelectorPopover
+      v-if="isRecipeLibrary"
+      :open="recipeActions.nodeSelector.open"
+      :x="recipeActions.nodeSelector.x"
+      :y="recipeActions.nodeSelector.y"
+      :mode="recipeActions.nodeSelector.mode"
+      :elevated="true"
+      :nodes="recipeActions.nodeSelectorItems.value"
+      :can-send-all="recipeActions.nodeSelectorItems.value.length > 1"
+      @select="(keys) => recipeActions.onNodeSelectorSelect(keys)"
+      @exclude-class="recipeActions.onNodeExclude"
+      @close="recipeActions.nodeSelector.open = false"
     />
   </div>
 </template>

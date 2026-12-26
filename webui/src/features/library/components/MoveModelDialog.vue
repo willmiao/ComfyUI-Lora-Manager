@@ -115,7 +115,7 @@ watch(
         : props.roots[0] || ''
     selectedRel.value = ''
     resetResolution()
-    useDefaultPath.value = props.useDefaultPathInitial
+    useDefaultPath.value = props.apiPrefix === 'recipes' ? false : props.useDefaultPathInitial
     expanded.value = new Set(props.tree.map((node) => node.path))
     showNewFolder.value = false
     newFolderDraft.value = ''
@@ -383,7 +383,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5">
+        <div v-if="apiPrefix !== 'recipes'" class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5">
           <div>
             <p class="lm-t-xs font-medium text-ink-strong">
               {{ t('modals.download.useDefaultPath', {}, 'Use default path') }}

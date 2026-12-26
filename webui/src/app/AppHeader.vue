@@ -78,17 +78,8 @@ watch(taskCenterOpen, (open) => {
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onTaskCenterOutsidePointerDown, true)
 })
-function recipeHeaderFilterCount(q: typeof route.query): number {
-  let count = 0
-  for (const key of ['base_model', 'tag_include', 'avail', 'wf']) {
-    const value = q[key]
-    if (Array.isArray(value) ? value.length > 0 : Boolean(value)) count++
-  }
-  return count
-}
 const headerFilterCount = computed(() => {
   if (!isLibrary.value) return 0
-  if (isRecipePage.value) return recipeHeaderFilterCount(route.query)
   return activeFilterCount(readLibraryFilters(route.query))
 })
 
@@ -134,7 +125,7 @@ const isLibrary = computed(
     route.path === '/checkpoints' ||
     route.path === '/embeddings',
 )
-const isRecipePage = computed(() => Boolean(route.meta?.recipePage))
+const isRecipePage = computed(() => route.meta?.apiPrefix === 'recipes' || route.path === '/recipes')
 const libraryLink = computed(() => {
   const uiParam = firstQueryString(route.query.ui)
   return { path: '/loras', query: uiParam === 'next' ? { ui: 'next' } : {} }

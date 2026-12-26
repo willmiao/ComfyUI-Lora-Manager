@@ -578,6 +578,9 @@ const SORT_VALUES: SortValue[] = [
   'tag_order:desc',
   'versions_count:desc',
   'versions_count:asc',
+  'loras_count:desc',
+  'loras_count:asc',
+  'opened:desc',
   'random',
 ]
 

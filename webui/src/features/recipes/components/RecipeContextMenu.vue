@@ -3,19 +3,22 @@ import { computed } from 'vue'
 import {
   Copy,
   Download,
+  Eye,
   FolderInput,
-  Image as ImageIcon,
-  RefreshCw,
+  Link2,
+  RotateCcw,
   Send,
   Share2,
-  Star,
+  Tag,
   Trash2,
+  Upload,
 } from '@lucide/vue'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t } from '@/i18n'
-import { recipeLoraStats } from '../recipeFormat'
+import { NSFW_LEVELS } from '@/lib/nsfw'
 import type { RecipeSummary } from '../recipeTypes'
+import { recipeLoraStats } from '../recipeFormat'
 
 const props = withDefaults(
   defineProps<{
@@ -37,89 +40,115 @@ const items = computed<ContextMenuActionItem[]>(() => {
   const recipe = props.recipe
   if (!recipe) return []
   const stats = recipeLoraStats(recipe)
-  const hasLoras = stats.nonExcluded > 0
-  const out: ContextMenuActionItem[] = [
+  const previewUrl = String(recipe.file_url || recipe.file_path || '').toLowerCase()
+  const isVideo = previewUrl.endsWith('.mp4') || previewUrl.endsWith('.webm')
+
+  const ratingChildren: ContextMenuActionItem[] = [
+    { id: `rating:${NSFW_LEVELS.PG}`, label: t('webui.recipes.ratingGeneral', {}) },
+    { id: `rating:${NSFW_LEVELS.PG13}`, label: t('webui.recipes.ratingTeen', {}) },
+    { id: `rating:${NSFW_LEVELS.R}`, label: t('modelCard.nsfw.matureContent', {}) },
+    { id: `rating:${NSFW_LEVELS.X}`, label: t('modelCard.nsfw.xRated', {}) },
+    { id: `rating:${NSFW_LEVELS.XXX}`, label: t('modelCard.nsfw.xxxRated', {}) },
+  ]
+
+  const menuItems: ContextMenuActionItem[] = [
     {
-      id: 'send-recipe',
-      label: t('webui.recipes.sendRecipe', {}),
-      icon: Send,
+      id: 'rematch-metadata',
+      testid: 'recipe-menu-rematch',
+      label: t('webui.recipes.menu.rematch', {}),
+      icon: Link2,
       group: 1,
-      disabled: !hasLoras,
-      disabledReason: !hasLoras ? t('recipes.loraStatus.none', {}) : undefined,
-      testid: 'recipe-menu-send',
-      children: [
-        { id: 'send-append', label: t('uiHelpers.nodeSelector.append', {}), testid: 'recipe-menu-send-append' },
-        { id: 'send-replace', label: t('uiHelpers.nodeSelector.replace', {}), testid: 'recipe-menu-send-replace' },
-      ],
+    },
+    {
+      id: 'reimport-metadata',
+      testid: 'recipe-menu-reimport',
+      label: t('webui.recipes.menu.reimport', {}),
+      icon: RotateCcw,
+      group: 1,
+    },
+    {
+      id: 'share-recipe',
+      testid: 'recipe-menu-share',
+      label: t('webui.recipes.menu.share', {}),
+      icon: Share2,
+      group: 2,
     },
     {
       id: 'copy-syntax',
-      label: t('webui.recipes.copySyntax', {}),
+      testid: 'recipe-menu-copy-syntax',
+      label: t('webui.recipes.menu.copySyntax', {}),
       icon: Copy,
-      group: 1,
-      disabled: !hasLoras,
-      testid: 'recipe-menu-copy',
+      group: 2,
+    },
+    {
+      id: 'send-workflow',
+      testid: 'recipe-menu-send-workflow',
+      label: t('webui.recipes.menu.sendToWorkflow', {}),
+      icon: Send,
+      group: 2,
+      disabled: stats.nonExcluded === 0,
+      children: [
+        { id: 'send-append', label: t('uiHelpers.nodeSelector.append', {}) },
+        { id: 'send-replace', label: t('uiHelpers.nodeSelector.replace', {}) },
+      ],
     },
   ]
-  if (!props.standalone) {
-    out.push({
+
+  if (!props.standalone && !isVideo) {
+    menuItems.push({
       id: 'send-image',
-      label: t('webui.recipes.sendImage', {}),
-      icon: ImageIcon,
-      group: 1,
-      disabled: !recipe.file_path || /\.(mp4|webm)$/i.test(recipe.file_path || ''),
       testid: 'recipe-menu-send-image',
+      label: t('webui.recipes.menu.sendImage', {}),
+      icon: Upload,
+      group: 2,
     })
   }
-  out.push(
-    {
-      id: 'favorite',
-      label: t(recipe.favorite ? 'webui.recipes.favoriteRemove' : 'webui.recipes.favoriteAdd', {}),
-      icon: Star,
-      group: 2,
-      checked: Boolean(recipe.favorite),
-      testid: 'recipe-menu-favorite',
-    },
-    {
-      id: 'share',
-      label: t('webui.recipes.shareLabel', {}),
-      icon: Share2,
-      group: 2,
-      testid: 'recipe-menu-share',
-    },
-    {
-      id: 'move',
-      label: t('webui.recipes.moveToFolder', {}),
-      icon: FolderInput,
-      group: 2,
-      testid: 'recipe-menu-move',
-    },
-  )
+
+  menuItems.push({
+    id: 'view-loras',
+    testid: 'recipe-menu-view-loras',
+    label: t('webui.recipes.menu.viewAllLoras', {}),
+    icon: Eye,
+    group: 3,
+  })
+
   if (stats.downloadableMissingCount > 0) {
-    out.push({
+    menuItems.push({
       id: 'download-missing',
+      testid: 'recipe-menu-download-missing',
       label: t('webui.recipes.downloadMissingLoRAs', {}),
       icon: Download,
       group: 3,
-      testid: 'recipe-menu-download-missing',
     })
   }
-  out.push({
-    id: 'rematch',
-    label: t('webui.recipes.rematchSingle', {}),
-    icon: RefreshCw,
-    group: 3,
-    testid: 'recipe-menu-rematch',
-  })
-  out.push({
-    id: 'delete',
-    label: t('common.actions.delete', {}),
-    icon: Trash2,
-    group: 4,
-    danger: true,
-    testid: 'recipe-menu-delete',
-  })
-  return out
+
+  menuItems.push(
+    {
+      id: 'set-rating',
+      testid: 'recipe-menu-rating',
+      label: t('webui.recipes.menu.contentRating', {}),
+      icon: Tag,
+      group: 4,
+      children: ratingChildren,
+    },
+    {
+      id: 'move',
+      testid: 'recipe-menu-move',
+      label: t('webui.recipes.menu.move', {}),
+      icon: FolderInput,
+      group: 5,
+    },
+    {
+      id: 'delete',
+      testid: 'recipe-menu-delete',
+      label: t('webui.recipes.menu.delete', {}),
+      icon: Trash2,
+      danger: true,
+      group: 6,
+    },
+  )
+
+  return menuItems
 })
 </script>
 
@@ -131,7 +160,7 @@ const items = computed<ContextMenuActionItem[]>(() => {
     :items="items"
     menu-test-id="recipe-context-menu"
     test-id-prefix="recipe-menu"
-    :width="248"
+    :width="252"
     @select="(id) => emit('select', id)"
     @close="emit('close')"
   />
