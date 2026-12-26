@@ -18,6 +18,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Puzzle,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -694,7 +695,7 @@ const FOCUSABLE_SELECTOR = [
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
   // Root-level Doctor handles its own Escape/Tab keys and focus trap.
-  if (ui.doctorDialogOpen) return
+  if (ui.doctorDialogOpen || ui.supportDialogOpen || ui.extensionDialogOpen) return
   if (helpOpen.value || updateOpen.value || rootsManagerOpen.value) {
     if (event.key === 'Escape') {
       if (helpOpen.value) helpOpen.value = false
@@ -2976,6 +2977,13 @@ onBeforeUnmount(() => {
                   <span class="flex min-w-0 items-center gap-3">
                     <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
                     <span class="text-[13.5px] font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
+                  </span>
+                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                </button>
+<button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-extension" @click="ui.openExtension('settings_about')">
+                  <span class="flex min-w-0 items-center gap-3">
+                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Puzzle :size="16" :stroke-width="1.8" /></span>
+                    <span class="text-[13.5px] font-medium text-ink">{{ t('extension.title', {}) }}</span>
                   </span>
                   <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>

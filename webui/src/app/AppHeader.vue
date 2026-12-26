@@ -9,6 +9,7 @@ import {
   ChartColumn,
   Check,
   Code,
+  Heart,
   Layers,
   Monitor,
   Moon,
@@ -395,6 +396,15 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
               <span>{{ t(item.labelKey, {}, item.fallback) }}</span>
             </DropdownMenuItem>
+            <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
+            <DropdownMenuItem
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
+              data-testid="mobile-nav-support"
+              @select="ui.openSupport()"
+            >
+              <Heart :size="14" :stroke-width="1.7" aria-hidden="true" />
+              <span>{{ t('header.actions.support', {}) }}</span>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
       </DropdownMenuRoot>
@@ -598,6 +608,18 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             <TaskCenterPanel :open="taskCenterOpen" @close="taskCenterOpen = false" />
           </div>
         </div>
+
+        <button
+          type="button"
+          class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
+          :class="ui.supportDialogOpen ? 'bg-accent-soft text-accent' : ''"
+          :aria-label="t('header.actions.support', {})"
+          :title="t('header.actions.support', {})"
+          data-testid="header-support-trigger"
+          @click="taskCenterOpen = false; ui.openSupport()"
+        >
+          <Heart :size="17" :stroke-width="1.6" aria-hidden="true" />
+        </button>
       </div>
     </div>
   </header>

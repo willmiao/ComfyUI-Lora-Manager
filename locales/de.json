@@ -3662,6 +3662,21 @@
         }
     },
     "webui": {
+        "support": {
+            "tabs": {
+                "community": "[TODO: Translate] Community",
+                "supporters": "[TODO: Translate] Supporters"
+            },
+            "channels": {
+                "kofiMeta": "[TODO: Translate] Monthly subscription or one-time tip",
+                "patreonMeta": "[TODO: Translate] Monthly subscription",
+                "qrMeta": "[TODO: Translate] QR code"
+            },
+            "extensionSub": "[TODO: Translate] Core LoRA Manager stays free · 7-day trial",
+            "searchPlaceholder": "[TODO: Translate] Search supporters…",
+            "noMatches": "[TODO: Translate] No matching supporter",
+            "loadError": "[TODO: Translate] Could not load supporters list"
+        },
         "recipes": {
             "recipeRoot": "[TODO: Translate] Recipe root",
             "countOne": "[TODO: Translate] {count} recipe",

@@ -3662,6 +3662,21 @@
     }
   },
   "webui": {
+    "support": {
+      "tabs": {
+        "community": "Community",
+        "supporters": "Supporters"
+      },
+      "channels": {
+        "kofiMeta": "Monthly subscription or one-time tip",
+        "patreonMeta": "Monthly subscription",
+        "qrMeta": "QR code"
+      },
+      "extensionSub": "Core LoRA Manager stays free · 7-day trial",
+      "searchPlaceholder": "Search supporters…",
+      "noMatches": "No matching supporter",
+      "loadError": "Could not load supporters list"
+    },
     "recipes": {
       "recipeRoot": "Recipe root",
       "countOne": "{count} recipe",

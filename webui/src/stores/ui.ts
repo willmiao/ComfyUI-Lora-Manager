@@ -60,6 +60,10 @@ export const useUiStore = defineStore('ui', () => {
   const filterPanelOpen = ref(false)
   const settingsDialogOpen = ref(false)
   const doctorDialogOpen = ref(false)
+  const supportDialogOpen = ref(false)
+  const extensionDialogOpen = ref(false)
+  const extensionDialogSource = ref('support')
+  const extensionReturnToSupport = ref(false)
   const filenameOrganizerOpen = ref(false)
   const settingsNavRequest = ref({ seq: 0, section: 'general', fieldId: '' })
   const detailOverlayOpen = ref(false)
@@ -110,6 +114,31 @@ export const useUiStore = defineStore('ui', () => {
     doctorDialogOpen.value = false
   }
 
+  function openSupport(): void {
+    extensionDialogOpen.value = false
+    supportDialogOpen.value = true
+  }
+
+  function closeSupport(): void {
+    supportDialogOpen.value = false
+  }
+
+  /** Open Extension details; replaces Support modal when coming from it (single modal host). */
+  function openExtension(source = 'support'): void {
+    extensionReturnToSupport.value = supportDialogOpen.value
+    supportDialogOpen.value = false
+    extensionDialogSource.value = source
+    extensionDialogOpen.value = true
+  }
+
+  function closeExtension(): void {
+    extensionDialogOpen.value = false
+    if (extensionReturnToSupport.value) {
+      extensionReturnToSupport.value = false
+      supportDialogOpen.value = true
+    }
+  }
+
   function setThemePreset(preset: string): void {
     themePreset.value = preset || 'default'
     writeStorage('theme_preset', themePreset.value)
@@ -141,6 +170,13 @@ export const useUiStore = defineStore('ui', () => {
     doctorDialogOpen,
     openDoctor,
     closeDoctor,
+    supportDialogOpen,
+    openSupport,
+    closeSupport,
+    extensionDialogOpen,
+    extensionDialogSource,
+    openExtension,
+    closeExtension,
     filenameOrganizerOpen,
     openFilenameOrganizer,
     settingsNavRequest,

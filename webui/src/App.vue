@@ -9,6 +9,8 @@ import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import DoctorPanelDialog from '@/components/settings/DoctorPanelDialog.vue'
+import SupportDialog from '@/components/support/SupportDialog.vue'
+import ExtensionDialog from '@/components/support/ExtensionDialog.vue'
 import AgentEnrichSetupDialog from '@/features/library/components/AgentEnrichSetupDialog.vue'
 import MetadataFetchSummaryModal from '@/features/library/components/MetadataFetchSummaryModal.vue'
 import { useFetchReportStore } from '@/stores/fetchReport'
@@ -309,6 +311,8 @@ onBeforeUnmount(() => {
       @close="ui.closeDoctor()"
       @open-settings="onDoctorOpenSettings"
     />
+    <SupportDialog :open="ui.supportDialogOpen" @close="ui.closeSupport()" />
+    <ExtensionDialog :open="ui.extensionDialogOpen" @close="ui.closeExtension()" />
     <AgentEnrichSetupDialog
       :open="agentStore.setupDialogOpen"
       :busy="agentStore.setupBusy"
