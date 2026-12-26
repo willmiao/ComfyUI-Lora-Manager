@@ -2221,6 +2221,7 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focus
     }
     focusTarget?.focus()
     if (focusTarget instanceof HTMLInputElement) focusTarget.select()
+    if (field === 'base') baseComboRef.value?.openListbox()
     void nextTick(checkInlineOverflows)
   })
 }

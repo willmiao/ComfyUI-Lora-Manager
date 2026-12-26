@@ -71,4 +71,37 @@ describe('BaseModelCombobox shared inline editor', () => {
     expect(vm.handleEscape(secondEv)).toBe(false) // already closed by first Escape
     wrapper.unmount()
   })
+
+  it('exposes openListbox for explicit entry and cancels pending blur close on refocus', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(BaseModelCombobox, {
+        props: { modelValue: 'Wan Video 2.2 I2V-A14B', inputTestid: 'detail-base-input' },
+        attachTo: document.body,
+      })
+      await nextTick()
+      const vm = wrapper.vm as unknown as { openListbox: () => void }
+      const input = wrapper.get<HTMLInputElement>('input')
+      expect(input.attributes('aria-expanded')).toBe('false')
+
+      vm.openListbox()
+      await nextTick()
+      expect(input.attributes('aria-expanded')).toBe('true')
+
+      await input.trigger('blur')
+      vi.advanceTimersByTime(50)
+      await input.trigger('focus')
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(input.attributes('aria-expanded')).toBe('true')
+
+      await input.trigger('blur')
+      vi.advanceTimersByTime(200)
+      await nextTick()
+      expect(input.attributes('aria-expanded')).toBe('false')
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

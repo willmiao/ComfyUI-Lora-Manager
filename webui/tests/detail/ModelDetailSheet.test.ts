@@ -1783,6 +1783,24 @@ describe('ModelDetailSheet — Batch 1 Trigger UX, usage chips and shortcuts', (
     expect(qExists('detail-base-input')).toBe(false)
   })
 
+  it('opens Base combobox listbox on inline edit entry even when Vue ignores the native focus event', async () => {
+    await mountReady({ base_model: 'Wan Video 2.2 I2V-A14B' })
+    // Simulate Vue's createInvoker seeing an e._vts timestamp <= invoker.attached
+    // (e.g. ancestor DismissableLayer onFocusCapture sharing the same Date.now() millisecond).
+    const swallowForVueInvoker = (event: Event) => {
+      ;(event as Event & { _vts?: number })._vts = 1
+    }
+    document.addEventListener('focus', swallowForVueInvoker, true)
+    try {
+      await click(q('detail-edit-base-model'))
+      const baseInput = q<HTMLInputElement>('detail-base-input')
+      expect(document.activeElement).toBe(baseInput)
+      expect(baseInput.getAttribute('aria-expanded')).toBe('true')
+    } finally {
+      document.removeEventListener('focus', swallowForVueInvoker, true)
+    }
+  })
+
   it('renders single-sided Usage range labels and avoids duplicate Range chips', async () => {
     await mountReady({ usage_tips: { strength_min: 0.6, strength_range: '0.5-0.9' } })
     const tips = qa('detail-usage-tip').map((el) => textOf(el))

@@ -34,6 +34,7 @@ const inputRef = ref<HTMLInputElement | null>(null)
 const listboxOpen = ref(false)
 const filterText = ref('')
 const highlightIndex = ref(0)
+let blurTimer: ReturnType<typeof setTimeout> | null = null
 
 const currentOption = props.modelValue.trim()
 const baseModelOptions = ref<string[]>(currentOption ? [currentOption] : [])
@@ -105,10 +106,22 @@ const menuRows = computed<MenuRow[]>(() => {
 const listboxId = computed(() => `${props.inputId}-listbox`)
 const optionId = (index: number) => `${props.inputId}-option-${index}`
 
-function onFocus(): void {
+function clearBlurTimer(): void {
+  if (blurTimer) {
+    clearTimeout(blurTimer)
+    blurTimer = null
+  }
+}
+
+function openListbox(): void {
+  clearBlurTimer()
   listboxOpen.value = true
   filterText.value = ''
   highlightIndex.value = 0
+}
+
+function onFocus(): void {
+  openListbox()
 }
 
 function onInput(event: Event): void {
@@ -153,17 +166,17 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
-let blurTimer: ReturnType<typeof setTimeout> | null = null
 function onBlur(): void {
-  if (blurTimer) clearTimeout(blurTimer)
+  clearBlurTimer()
   blurTimer = setTimeout(() => {
+    blurTimer = null
     listboxOpen.value = false
   }, 120)
 }
 
 function closeListbox(): void {
   listboxOpen.value = false
-  if (blurTimer) clearTimeout(blurTimer)
+  clearBlurTimer()
 }
 
 /** Call from parent capture-phase keydown handler before cancelling inline edit. */
@@ -179,7 +192,7 @@ function handleEscape(event: KeyboardEvent): boolean {
 
 onBeforeUnmount(closeListbox)
 
-defineExpose({ handleEscape, closeListbox })
+defineExpose({ handleEscape, closeListbox, openListbox })
 </script>
 
 <template>

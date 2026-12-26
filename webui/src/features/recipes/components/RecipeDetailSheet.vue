@@ -350,6 +350,7 @@ function focusEditorInput(): void {
     const root = sheetEl.value || document
     const el = root.querySelector<HTMLElement>('[data-testid="recipe-inline-editor-input"]')
     el?.focus()
+    if (editingField.value === 'base') baseComboRef.value?.openListbox()
   })
 }
 
