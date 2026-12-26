@@ -1,0 +1,378 @@
+/* Shared Focus Sheet primitives for ModelDetailSheet, RecipeDetailSheet, and detail subpanels.
+   Keep selectors and token values identical to the approved Model Detail shell so every
+   detail surface shares one source of truth for context cards, inline editors, edit
+   buttons, media stages, text blocks, and hash/ID footnotes. */
+
+.lm-detail-showcase {
+  background:
+    radial-gradient(520px 420px at 38% 28%, var(--lm-glow-strong), transparent 72%),
+    var(--lm-ground);
+}
+
+.lm-detail-hero {
+  background: var(--lm-media-bg);
+}
+.lm-detail-media {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  transition:
+    filter 180ms ease,
+    transform 220ms ease;
+}
+
+.lm-detail-hero .lm-detail-media {
+  object-position: 50% 38%;
+}
+
+.lm-detail-hero .lm-detail-media.is-contain {
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+.lm-detail-hero .lm-detail-media.is-fill {
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+
+video.lm-detail-media {
+  pointer-events: auto;
+}
+
+.lm-stage-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lm-stage-backdrop-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.25);
+  filter: blur(32px) brightness(0.45) saturate(1.15);
+}
+
+.lm-detail-context {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+.lm-chip-row {
+  scrollbar-width: none;
+}
+
+.lm-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.lm-detail-media.is-blurred {
+  filter: blur(var(--lm-blur-px, 8px));
+  transform: scale(1.06);
+}
+.lm-ov-context {
+  min-width: 0;
+  border: 1px solid var(--lm-line);
+  border-radius: 10px;
+  background: var(--lm-surface);
+  padding: 4px 14px;
+}
+.lm-context-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) auto auto;
+  min-height: 34px;
+  align-items: center;
+  gap: 10px;
+}
+.lm-context-row--three {
+  grid-template-columns: 82px minmax(0, 1fr) auto;
+}
+.lm-context-row--two {
+  grid-template-columns: 82px minmax(0, 1fr);
+}
+.lm-context-label {
+  font-size: var(--lm-fs-xs);
+  color: var(--lm-muted);
+}
+.lm-tag-edit-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--lm-line-strong);
+  border-radius: 6px;
+  background: var(--lm-ground);
+  padding: 0 5px 0 4px;
+  font-size: 12.5px;
+  color: var(--lm-ink);
+}
+.lm-ov-text-block {
+  min-width: 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--lm-line);
+  padding-top: 8px;
+}
+.lm-ov-notes-body {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.58;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--lm-ink-soft);
+}
+.lm-ov-notes-body.is-collapsed {
+  max-height: 88px;
+  overflow: hidden;
+}
+.lm-fade-host {
+  position: relative;
+}
+.lm-fade-host.is-clamped::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--lm-sheet));
+}
+.lm-field-edit-btn {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--lm-muted);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.lm-field-edit-btn:hover:not(:disabled),
+.lm-field-edit-btn:focus-visible {
+  background: var(--lm-hover);
+  color: var(--lm-ink);
+  outline: none;
+}
+.lm-field-edit-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.lm-field-edit-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.lm-inline-input {
+  border: 1px solid var(--lm-accent);
+  border-radius: 7px;
+  background: var(--lm-ground);
+  color: var(--lm-ink);
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 5px 9px;
+  outline: none;
+}
+.lm-inline-textarea {
+  width: 100%;
+  min-height: 78px;
+  max-height: 150px;
+  resize: vertical;
+  overflow-y: auto;
+  border: 1px solid var(--lm-accent);
+  border-radius: 7px;
+  background: var(--lm-ground);
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lm-ink);
+  outline: none;
+}
+.lm-inline-save-btn,
+.lm-inline-cancel-btn {
+  display: inline-flex;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.lm-inline-save-btn {
+  background: var(--lm-accent);
+  color: var(--lm-accent-ink);
+}
+.lm-inline-cancel-btn {
+  border: 1px solid var(--lm-line-strong);
+  color: var(--lm-ink-soft);
+}
+.lm-inline-save-btn:disabled,
+.lm-inline-cancel-btn:disabled {
+  opacity: 0.5;
+}
+.lm-text-link-btn {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 0;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--lm-accent);
+}
+.lm-text-link-btn:hover {
+  background: var(--lm-accent-soft);
+}
+.lm-hash-footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  column-gap: 24px;
+  row-gap: 2px;
+  min-width: 0;
+  border-top: 1px solid color-mix(in srgb, var(--lm-line) 65%, transparent);
+  padding-top: 9px;
+}
+.lm-hash-group {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.lm-hash-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.lm-hash-kind {
+  font-size: var(--lm-fs-xs);
+  color: inherit;
+}
+.lm-hash-value {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--lm-ink) 68%, transparent);
+}
+.lm-hash-pending {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: color-mix(in srgb, var(--lm-ink) 46%, transparent);
+}
+.lm-hash-chip {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  gap: 3px;
+  border-radius: 5px;
+  padding: 0 4px;
+  color: color-mix(in srgb, var(--lm-ink) 52%, transparent);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.lm-hash-chip:hover,
+.lm-hash-chip:focus-visible {
+  background: var(--lm-hover);
+  color: var(--lm-ink);
+}
+.lm-hash-chip:hover .lm-hash-value,
+.lm-hash-chip:focus-visible .lm-hash-value,
+.lm-hash-chip.is-copied .lm-hash-value {
+  color: inherit;
+}
+.lm-hash-chip:focus-visible {
+  outline: 1px solid var(--lm-accent);
+  outline-offset: 1px;
+}
+.lm-hash-chip.is-copied {
+  color: var(--lm-success);
+}
+.lm-hash-calc {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  border-radius: 4px;
+  padding: 0 5px;
+  font-size: 11.5px;
+  color: var(--lm-accent);
+}
+.lm-hash-calc:hover:not(:disabled) {
+  background: var(--lm-accent-soft);
+}
+@media (max-width: 1023.98px) {
+  .lm-detail-sheet {
+    scrollbar-gutter: stable;
+  }
+  .lm-field-edit-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .lm-hash-chip {
+    height: 32px;
+  }
+}
+@media (min-width: 1024px) {
+  .lm-detail-inspector {
+    scrollbar-gutter: stable;
+  }
+  .lm-detail-showcase {
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+  }
+}
+/* Quiet, persistent edit affordances: legible without adding constant visual weight. */
+.lm-field-edit-btn {
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.lm-edit-btn-quiet {
+  opacity: 0.62;
+}
+.lm-lowfreq-edit-btn {
+  opacity: 0.5;
+}
+.lm-lowfreq-row:hover .lm-lowfreq-edit-btn,
+.lm-lowfreq-row:focus-within .lm-lowfreq-edit-btn,
+.lm-edit-btn-quiet:hover,
+.lm-edit-btn-quiet:focus-visible {
+  opacity: 1;
+}
+.lm-field-edit-btn:focus-visible {
+  outline: 2px solid var(--lm-accent);
+  outline-offset: 1px;
+}
+@media (hover: none) {
+  .lm-edit-btn-quiet,
+  .lm-lowfreq-edit-btn {
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lm-detail-media {
+    transition: none;
+  }
+  .lm-field-edit-btn {
+    transition: none;
+  }
+}
+
+/* Whole-line 4-row clamp for recipe Prompt / Negative blocks; line-clamp never slices half a glyph line. */
+.lm-text-clamp-4 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}

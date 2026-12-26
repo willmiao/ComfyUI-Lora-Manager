@@ -3,7 +3,16 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import { runtime } from '@/runtime/adapter'
 import { undoDeleteBatch } from '@/api/lora'
-import { addNodeClassExclusion } from '@/api/workflow'
+import {
+  addNodeClassExclusion,
+  fetchWorkflowRegistry,
+  injectPromptTextToNodes,
+  resolveNodeReference,
+  resolvePromptSendTargetKeys,
+  sendWidgetValueToNodes,
+  type WorkflowNode,
+} from '@/api/workflow'
+import { buildNodeGenParamUpdates, extractSendableGenParams, resolveGenParamsSendTargetKeys } from '@/features/detail/genParams'
 import { downloadWizardState } from '@/features/download/downloadUiState'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -18,7 +27,6 @@ import {
 import { isLoraDownloadableMissing, loraDownloadPageUrl } from './recipeFormat'
 import {
   fetchImageSendTargets,
-  prepareRecipePromptTextSend,
   prepareRecipeSyntaxSend,
   runPreparedSend,
   sendRecipePreviewImage,
@@ -54,11 +62,14 @@ export function useRecipeActions() {
     y: 0,
     mode: 'append' as 'append' | 'replace',
     nodes: [] as LoraTargetNode[],
+    actionLabel: '',
   })
 
   let pendingPrepared: PreparedModelSend | null = null
   let pendingIsPromptText = false
   let pendingImage: { path: string; targets: LoraTargetNode[] } | null = null
+  let pendingPromptReplace: { text: string; targets: LoraTargetNode[] } | null = null
+  let pendingGenParams: { params: Record<string, unknown>; nodesMap: Record<string, WorkflowNode> } | null = null
 
   const nodeSelectorItems = computed(() =>
     nodeSelector.nodes.map((node) => ({
@@ -150,10 +161,13 @@ export function useRecipeActions() {
       pendingPrepared = prepared
       pendingIsPromptText = false
       pendingImage = null
+      pendingPromptReplace = null
+      pendingGenParams = null
       const pos = anchorPos(event)
       nodeSelector.x = pos.x
       nodeSelector.y = pos.y
       nodeSelector.mode = mode
+      nodeSelector.actionLabel = ''
       nodeSelector.nodes = prepared.targets
       nodeSelector.open = true
     } catch (error) {
@@ -179,27 +193,165 @@ export function useRecipeActions() {
     }
   }
 
-  async function sendPromptText(text: string, event?: Event): Promise<void> {
+  function toTargetNodesForKeys(keys: string[], registry: Record<string, WorkflowNode>): LoraTargetNode[] {
+    const out: LoraTargetNode[] = []
+    for (const key of keys) {
+      const node = registry[key]
+      if (!node) continue
+      const ref = resolveNodeReference(key, registry) || { node_id: node.id ?? key, graph_id: node.graph_id ?? null }
+      out.push({
+        key,
+        ref,
+        id: node.id ?? key,
+        title: String(node.title || node.comfy_class || key),
+        graphName: node.graph_name || '',
+        comfyClass: node.comfy_class || node.type_name || '',
+        bgcolor: node.bgcolor || '#7EA5FF',
+        graph_id: node.graph_id ?? null,
+      })
+    }
+    return out
+  }
+
+  async function performPromptReplaceSend(text: string, targets: LoraTargetNode[], keys?: string[]): Promise<void> {
+    const chosen = keys ? targets.filter((item) => keys.includes(item.key)) : targets
+    const refs = chosen.map((item) => item.ref).filter(Boolean)
+    if (!refs.length || !text.trim()) {
+      toast.error(t('uiHelpers.workflow.promptFailed', {}))
+      return
+    }
     try {
-      const prepared = await prepareRecipePromptTextSend(text, ui.settings)
-      if (!prepared) {
-        toast.warning(t('uiHelpers.workflow.noPromptTargets', {}))
+      const result = await injectPromptTextToNodes(text, refs, 'replace')
+      if (result.partialFailure) {
+        toast.warning(t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }))
+      } else if (result.success === false) {
+        toast.error(result.error || t('uiHelpers.workflow.promptFailed', {}))
+      } else {
+        toast.success(t('uiHelpers.workflow.promptSent', {}))
+      }
+    } catch (error) {
+      toast.error((error as Error)?.message || t('uiHelpers.workflow.promptFailed', {}))
+    }
+  }
+
+  async function performGenParamsSend(
+    params: Record<string, unknown>,
+    nodesMap: Record<string, WorkflowNode>,
+    keys: string[],
+  ): Promise<void> {
+    let sentCount = 0
+    let failedCount = 0
+    for (const key of keys) {
+      const node = nodesMap[key]
+      if (!node) continue
+      const updates = buildNodeGenParamUpdates(node, params)
+      const ref = resolveNodeReference(key, nodesMap)
+      if (!updates.length || !ref) {
+        failedCount++
+        continue
+      }
+      for (const update of updates) {
+        try {
+          await sendWidgetValueToNodes(update.widgetName, update.value, [ref])
+          sentCount++
+        } catch {
+          failedCount++
+        }
+      }
+    }
+    if (sentCount > 0 && failedCount === 0) {
+      toast.success(t('webui.detail.genParamsSent', {}))
+    } else if (sentCount > 0) {
+      toast.warning(t('webui.detail.genParamsPartial', { sent: sentCount, failed: failedCount }))
+    } else {
+      toast.error(t('webui.detail.genParamsSendFailed', {}))
+    }
+  }
+
+  /** Send recipe generation params (steps/cfg/sampler/seed) to workflow nodes marked Send Gen Params Target. */
+  async function sendGenParams(rawParams: RecipeSummary['gen_params'], event?: Event): Promise<void> {
+    if (standalone.value) {
+      toast.warning(t('webui.workflow.unavailableStandalone', {}))
+      return
+    }
+    const params = extractSendableGenParams({ raw: (rawParams || {}) as Record<string, unknown> })
+    if (!Object.keys(params).length) {
+      toast.warning(t('webui.detail.noSendableGenParams', {}))
+      return
+    }
+    try {
+      const nodesMap = (await fetchWorkflowRegistry()) || {}
+      const resolved = resolveGenParamsSendTargetKeys(nodesMap)
+      if (resolved.error || !resolved.keys.length) {
+        toast.warning(resolved.error || t('uiHelpers.workflow.noGenParamsTargets', {}))
         return
       }
-      if (prepared.targets.length === 1) {
-        const res = await runPreparedSend(prepared)
-        if (res.ok) toast.success(t('webui.detail.genParamsSent', {}))
-        else toast.error(t('webui.detail.genParamsSendFailed', {}))
+      if (resolved.keys.length === 1) {
+        await performGenParamsSend(params, nodesMap, resolved.keys)
         return
       }
-      pendingPrepared = prepared
-      pendingIsPromptText = true
+      const targets = toTargetNodesForKeys(resolved.keys, nodesMap)
+      if (!targets.length) {
+        toast.warning(t('uiHelpers.workflow.noGenParamsTargets', {}))
+        return
+      }
+      pendingGenParams = { params, nodesMap }
+      pendingPromptReplace = null
       pendingImage = null
+      pendingPrepared = null
+      pendingIsPromptText = false
       const pos = anchorPos(event)
       nodeSelector.x = pos.x
       nodeSelector.y = pos.y
-      nodeSelector.mode = 'append'
-      nodeSelector.nodes = prepared.targets
+      nodeSelector.mode = 'replace'
+      nodeSelector.nodes = targets
+      nodeSelector.actionLabel = t('webui.detail.sendParamsToWorkflow', {})
+      nodeSelector.open = true
+    } catch (error) {
+      toast.error((error as Error)?.message || t('webui.detail.genParamsSendFailed', {}))
+    }
+  }
+
+  /** Send positive/negative prompt text directly to ComfyUI workflow text nodes (same pipeline as ModelDetail). */
+  async function sendPromptText(text: string, negative = false, event?: Event): Promise<void> {
+    if (standalone.value) {
+      toast.warning(t('webui.workflow.unavailableStandalone', {}))
+      return
+    }
+    const clean = text.trim()
+    if (!clean) {
+      toast.warning(t('toast.recipes.noPromptToSend', {}))
+      return
+    }
+    try {
+      const registry = (await fetchWorkflowRegistry()) || {}
+      const resolved = resolvePromptSendTargetKeys(registry, { negative, settings: ui.settings })
+      if (resolved.error || !resolved.keys.length) {
+        toast.warning(resolved.error || t('uiHelpers.workflow.noPromptTargets', {}))
+        return
+      }
+      const targets = toTargetNodesForKeys(resolved.keys, registry)
+      if (!targets.length) {
+        toast.warning(t('uiHelpers.workflow.noPromptTargets', {}))
+        return
+      }
+      if (targets.length === 1) {
+        await performPromptReplaceSend(clean, targets)
+        return
+      }
+      pendingPromptReplace = { text: clean, targets }
+      pendingGenParams = null
+      pendingImage = null
+      pendingPrepared = null
+      pendingIsPromptText = false
+      const pos = anchorPos(event)
+      nodeSelector.x = pos.x
+      nodeSelector.y = pos.y
+      nodeSelector.mode = 'replace'
+      nodeSelector.nodes = targets
+      nodeSelector.actionLabel = negative
+        ? t('webui.detail.sendNegativePromptToWorkflow', {})
+        : t('webui.detail.sendPromptToWorkflow', {})
       nodeSelector.open = true
     } catch (error) {
       toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}))
@@ -223,8 +375,11 @@ export function useRecipeActions() {
       }
       pendingImage = { path: src, targets }
       pendingPrepared = null
+      pendingPromptReplace = null
+      pendingGenParams = null
       nodeSelector.nodes = targets
       nodeSelector.mode = 'replace'
+      nodeSelector.actionLabel = ''
       nodeSelector.x = Math.max(12, window.innerWidth / 2 - 160)
       nodeSelector.y = Math.max(12, window.innerHeight / 2 - 120)
       nodeSelector.open = true
@@ -235,6 +390,18 @@ export function useRecipeActions() {
 
   async function onNodeSelectorSelect(keys: string[]): Promise<void> {
     nodeSelector.open = false
+    if (pendingGenParams) {
+      const job = pendingGenParams
+      pendingGenParams = null
+      if (keys.length) await performGenParamsSend(job.params, job.nodesMap, keys)
+      return
+    }
+    if (pendingPromptReplace) {
+      const job = pendingPromptReplace
+      pendingPromptReplace = null
+      await performPromptReplaceSend(job.text, job.targets, keys)
+      return
+    }
     if (pendingImage) {
       const job = pendingImage
       pendingImage = null
@@ -417,6 +584,7 @@ export function useRecipeActions() {
     sendRecipeSyntax,
     sendSingleLoraToken,
     sendPromptText,
+    sendGenParams,
     sendImage,
     onNodeSelectorSelect,
     onNodeExclude,

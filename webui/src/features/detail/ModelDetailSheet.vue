@@ -88,7 +88,6 @@ import {
 } from './modelDetail'
 import { exampleToPreviewSource, resolvePreviewSourceKey } from './previewSource'
 import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
-import { inferBaseModelsFromFilename } from './baseModelInference'
 import { buildLicenseIcons } from './licenseIcons'
 import { overviewCapabilityFlags, type DetailResourceKind } from './overviewCapabilities'
 import {
@@ -103,6 +102,7 @@ import {
   validateTriggerWords,
   type UsageDraftValues,
 } from './inlineEdit'
+import BaseModelCombobox from './components/BaseModelCombobox.vue'
 import CreatorPickerPopover from './components/CreatorPickerPopover.vue'
 import type { CreatorSelection } from './creator'
 import ExampleActionsMenu from './components/ExampleActionsMenu.vue'
@@ -1858,9 +1858,7 @@ const tagDrafts = ref<string[]>([])
 const tagInputDraft = ref('')
 const tagPrioritySuggestions = ref<string[]>([])
 const tagSuggestionsLoading = ref(false)
-const baseComboOpen = ref(false)
-const baseFilterText = ref('')
-const baseHighlightIndex = ref(0)
+const baseComboRef = ref<InstanceType<typeof BaseModelCombobox> | null>(null)
 const triggerDraft = ref<string[]>([])
 const triggerInputDraft = ref('')
 const triggerSuggestionsRaw = ref<Array<{ word: string; frequency: number; isClassToken: boolean }>>([])
@@ -1893,126 +1891,13 @@ const onTriggerHandlePointerDown = triggerSort.onHandlePointerDown
 const finishTriggerSort = triggerSort.finishSort
 const cleanupTriggerSort = triggerSort.cleanup
 const usageDraft = reactive<UsageDraftValues>({ strength: '', clipStrength: '', strengthMin: '', strengthMax: '', clipSkip: '' })
-const baseModelOptions = ref<string[]>([])
-
-const inferredBaseModels = computed(() => {
+const baseInferenceText = computed(() => {
   const current = detail.value
-  const text = `${current?.fileName || ''} ${current?.modelName || ''}`
-  return inferBaseModelsFromFilename(text)
+  return `${current?.fileName || ''} ${current?.modelName || ''}`.trim()
 })
-
-const baseOptionChoices = computed(() => {
-  const query = baseFilterText.value.trim().toLowerCase()
-  const suggested = inferredBaseModels.value.filter(
-    (value) => !query || value.toLowerCase().includes(query),
-  )
-  const seen = new Set(suggested.map((value) => value.toLowerCase()))
-  const others: string[] = []
-  for (const value of baseModelOptions.value) {
-    const key = value.toLowerCase()
-    if (seen.has(key)) continue
-    if (query && !key.includes(query)) continue
-    seen.add(key)
-    others.push(value)
-  }
-  const trimmed = inlineDraft.value.trim()
-  const trimmedLower = trimmed.toLowerCase()
-  const hasExact = [...suggested, ...others].some((value) => value.toLowerCase() === trimmedLower)
-  const custom = trimmed && !hasExact ? trimmed : ''
-  return { suggested, others, custom }
-})
-
-const baseFlatOptions = computed<Array<{ value: string; kind: 'option' | 'custom' }>>(() => [
-  ...baseOptionChoices.value.suggested.map((value) => ({ value, kind: 'option' as const })),
-  ...baseOptionChoices.value.others.map((value) => ({ value, kind: 'option' as const })),
-  ...(baseOptionChoices.value.custom
-    ? [{ value: baseOptionChoices.value.custom, kind: 'custom' as const }]
-    : []),
-])
-
-type BaseMenuRow =
-  | { key: string; header: string }
-  | { key: string; value: string; index: number; custom: boolean }
-
-const baseMenuRows = computed<BaseMenuRow[]>(() => {
-  const choices = baseOptionChoices.value
-  const rows: BaseMenuRow[] = []
-  let index = 0
-  if (choices.suggested.length) {
-    rows.push({ key: 'header-suggested', header: t('modals.model.metadata.baseModelSuggested', {}) })
-    for (const value of choices.suggested) {
-      rows.push({ key: `s-${value}`, value, index: index++, custom: false })
-    }
-  }
-  for (const value of choices.others) {
-    rows.push({ key: `o-${value}`, value, index: index++, custom: false })
-  }
-  if (choices.custom) {
-    rows.push({ key: 'custom-input', value: choices.custom, index: index++, custom: true })
-  }
-  return rows
-})
-
-function onBaseComboFocus(): void {
-  baseComboOpen.value = true
-  baseFilterText.value = ''
-  baseHighlightIndex.value = 0
-}
-
-function onBaseComboInput(): void {
-  baseComboOpen.value = true
-  baseFilterText.value = inlineDraft.value
-  baseHighlightIndex.value = 0
-}
-
-function selectBaseOption(value: string): void {
-  inlineDraft.value = value
-  baseComboOpen.value = false
-  void nextTick(() => inspectorEl.value?.querySelector<HTMLInputElement>('[data-testid="detail-base-input"]')?.focus())
-}
-
-function onBaseComboKeydown(event: KeyboardEvent): void {
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    event.stopPropagation()
-    const count = baseFlatOptions.value.length
-    if (!count) return
-    baseComboOpen.value = true
-    const delta = event.key === 'ArrowDown' ? 1 : -1
-    baseHighlightIndex.value = (baseHighlightIndex.value + delta + count) % count
-    return
-  }
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    event.stopPropagation()
-    if (baseComboOpen.value && baseFlatOptions.value.length) {
-      const index = Math.min(Math.max(0, baseHighlightIndex.value), baseFlatOptions.value.length - 1)
-      const chosen = baseFlatOptions.value[index]
-      if (chosen) selectBaseOption(chosen.value)
-      return
-    }
-    void saveInlineEdit()
-    return
-  }
-  if (event.key === 'Tab') {
-    baseComboOpen.value = false
-  }
-}
-
-function onBaseComboBlur(): void {
-  setTimeout(() => {
-    baseComboOpen.value = false
-  }, 120)
-}
 
 function handleBaseComboEscape(event: KeyboardEvent): boolean {
-  if (event.key !== 'Escape' || !baseComboOpen.value) return false
-  const target = event.target as HTMLElement | null
-  if (target?.getAttribute('data-testid') !== 'detail-base-input') return false
-  baseComboOpen.value = false
-  event.preventDefault()
-  event.stopPropagation()
-  return true
+  return baseComboRef.value?.handleEscape(event) ?? false
 }
 
 function onUsageRangeFieldInput(event: Event): void {
@@ -2135,7 +2020,6 @@ function clearInlineEditorState(): void {
   tagDrafts.value = []
   tagInputDraft.value = ''
   tagSuggestionsLoading.value = false
-  baseComboOpen.value = false
   triggerDraft.value = []
   triggerInputDraft.value = ''
   cleanupTriggerSort()
@@ -2259,21 +2143,9 @@ function beginInlineEdit(field: InlineField, trigger?: EventTarget | null, focus
     case 'file':
       inlineDraft.value = displayFileStem.value
       break
-    case 'base': {
+    case 'base':
       inlineDraft.value = current.baseModel || ''
-      baseComboOpen.value = false
-      baseFilterText.value = ''
-      baseHighlightIndex.value = 0
-      const currentOption = inlineDraft.value
-      baseModelOptions.value = currentOption ? [currentOption] : []
-      void modelApi.value.baseModels()
-        .then((items) => {
-          const names = items.map((item) => String(item.name || '')).filter(Boolean)
-          baseModelOptions.value = Array.from(new Set([...names, ...(currentOption ? [currentOption] : [])]))
-        })
-        .catch(() => {})
       break
-    }
     case 'tags': {
       tagDrafts.value = [...current.tags]
       tagPrioritySuggestions.value = []
@@ -5028,54 +4900,13 @@ onBeforeUnmount(() => {
                   </div>
                   <div v-else class="py-1">
                     <div class="flex flex-wrap items-center gap-1.5">
-                    <label for="detail-base-input" class="sr-only">{{ t('webui.detail.baseModelLabel', {}) }}</label>
-                      <div class="relative min-w-[150px] flex-1">
-                        <input
-                          id="detail-base-input"
-                          v-model="inlineDraft"
-                          type="text"
-                          class="lm-inline-input w-full"
-                          data-inline-input="true"
-                          data-testid="detail-base-input"
-                          role="combobox"
-                          aria-autocomplete="list"
-                          aria-controls="detail-base-listbox"
-                          :aria-expanded="baseComboOpen ? 'true' : 'false'"
-                          :aria-activedescendant="baseComboOpen && baseMenuRows.some((r) => 'index' in r && r.index === baseHighlightIndex) ? `base-option-${baseHighlightIndex}` : undefined"
-                          autocomplete="off"
-                          @focus="onBaseComboFocus"
-                          @input="onBaseComboInput"
-                          @keydown="onBaseComboKeydown"
-                          @blur="onBaseComboBlur"
-                        >
-                        <ul
-                          v-show="baseComboOpen"
-                          id="detail-base-listbox"
-                          role="listbox"
-                          class="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line-strong bg-surface p-1 shadow-[var(--lm-menu-shadow)]"
-                          data-testid="detail-base-options"
-                        >
-                          <template v-for="row in baseMenuRows" :key="row.key">
-                            <li v-if="'header' in row" class="px-2 pb-0.5 pt-1.5 lm-t-xs font-semibold text-subtle" role="presentation">{{ row.header }}</li>
-                            <li
-                              v-else
-                              :id="`base-option-${row.index}`"
-                              role="option"
-                              :aria-selected="row.index === baseHighlightIndex ? 'true' : 'false'"
-                              class="flex cursor-pointer items-center justify-between rounded-md px-2 py-1 text-xs text-ink-soft transition-colors"
-                              :class="row.index === baseHighlightIndex ? 'bg-accent-soft text-accent' : 'hover:bg-hover'"
-                              data-testid="detail-base-option"
-                              :data-value="row.value"
-                              @mousedown.prevent
-                              @mouseenter="baseHighlightIndex = row.index"
-                              @click="selectBaseOption(row.value)"
-                            >
-                              <span class="truncate">{{ row.custom ? t('webui.detail.useCustomBaseModel', { value: row.value }, `Use "${row.value}"`) : row.value }}</span>
-                              <Star v-if="!row.custom && inferredBaseModels.includes(row.value)" :size="11" class="ml-2 shrink-0 text-gold" aria-hidden="true" />
-                            </li>
-                          </template>
-                        </ul>
-                      </div>
+                      <BaseModelCombobox
+                        ref="baseComboRef"
+                        v-model="inlineDraft"
+                        :inference-text="baseInferenceText"
+                        :api-prefix="apiPrefix"
+                        @submit="saveInlineEdit"
+                      />
                       <button type="button" class="lm-inline-cancel-btn" :disabled="inlineBusy" @click="cancelInlineEdit">{{ t('common.actions.cancel', {}) }}</button>
                       <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
@@ -6003,15 +5834,6 @@ onBeforeUnmount(() => {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
 }
-.lm-detail-showcase {
-  background:
-    radial-gradient(520px 420px at 38% 28%, var(--lm-glow-strong), transparent 72%),
-    var(--lm-ground);
-}
-
-.lm-detail-hero {
-  background: var(--lm-media-bg);
-}
 
 .lm-detail-filmstrip {
   scrollbar-width: none;
@@ -6020,74 +5842,6 @@ onBeforeUnmount(() => {
 
 .lm-detail-filmstrip::-webkit-scrollbar {
   display: none;
-}
-
-.lm-detail-media {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  user-select: none;
-  transition:
-    filter 180ms ease,
-    transform 220ms ease;
-}
-
-.lm-detail-hero .lm-detail-media {
-  object-position: 50% 38%;
-}
-
-.lm-detail-hero .lm-detail-media.is-contain {
-  object-fit: contain;
-  object-position: 50% 50%;
-}
-
-.lm-detail-hero .lm-detail-media.is-fill {
-  object-fit: cover;
-  object-position: 50% 38%;
-}
-
-video.lm-detail-media {
-  pointer-events: auto;
-}
-
-.lm-stage-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.lm-stage-backdrop-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.25);
-  filter: blur(32px) brightness(0.45) saturate(1.15);
-}
-
-.lm-detail-context {
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-}
-
-.lm-chip-row {
-  scrollbar-width: none;
-}
-
-.lm-chip-row::-webkit-scrollbar {
-  display: none;
-}
-
-.lm-detail-media.is-blurred {
-  filter: blur(var(--lm-blur-px, 8px));
-  transform: scale(1.06);
 }
 
 /* Sanitized CivitAI descriptions rendered with v-html. */
@@ -6229,27 +5983,6 @@ video.lm-detail-media {
 }
 
 /* Approved task-first Overview: compact context, domain slots, quiet hash footnote. */
-.lm-ov-context {
-  min-width: 0;
-  border: 1px solid var(--lm-line);
-  border-radius: 10px;
-  background: var(--lm-surface);
-  padding: 4px 14px;
-}
-.lm-context-row {
-  display: grid;
-  grid-template-columns: 82px minmax(0, 1fr) auto auto;
-  min-height: 34px;
-  align-items: center;
-  gap: 10px;
-}
-.lm-context-row--three {
-  grid-template-columns: 82px minmax(0, 1fr) auto;
-}
-.lm-context-label {
-  font-size: var(--lm-fs-xs);
-  color: var(--lm-muted);
-}
 .lm-ov-usage {
   min-width: 0;
   margin-top: 9px;
@@ -6323,19 +6056,6 @@ video.lm-detail-media {
   overflow-y: auto;
   scrollbar-width: thin;
 }
-.lm-tag-edit-chip {
-  display: inline-flex;
-  max-width: 100%;
-  height: 28px;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--lm-line-strong);
-  border-radius: 6px;
-  background: var(--lm-ground);
-  padding: 0 5px 0 4px;
-  font-size: 12.5px;
-  color: var(--lm-ink);
-}
 .lm-trig-edit-chip {
   display: inline-flex;
   max-width: 100%;
@@ -6358,40 +6078,9 @@ video.lm-detail-media {
 .lm-ov-desc-details[open] .lm-desc-chevron {
   transform: rotate(0deg);
 }
-.lm-ov-text-block {
-  min-width: 0;
-  margin-top: 8px;
-  border-top: 1px solid var(--lm-line);
-  padding-top: 8px;
-}
-.lm-ov-notes-body {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.58;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--lm-ink-soft);
-}
 .lm-ov-about-body,
 .lm-ov-desc-details .lm-detail-description {
   font-size: 13px;
-}
-.lm-ov-notes-body.is-collapsed {
-  max-height: 88px;
-  overflow: hidden;
-}
-.lm-fade-host {
-  position: relative;
-}
-.lm-fade-host.is-clamped::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 22px;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--lm-sheet));
 }
 .lm-ov-desc-details[open] summary svg {
   transform: rotate(180deg);
@@ -6415,92 +6104,6 @@ video.lm-detail-media {
 .lm-ov-desc-details summary::-webkit-details-marker {
   display: none;
 }
-.lm-field-edit-btn {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  color: var(--lm-muted);
-  transition: background-color 140ms ease, color 140ms ease;
-}
-.lm-field-edit-btn:hover:not(:disabled),
-.lm-field-edit-btn:focus-visible {
-  background: var(--lm-hover);
-  color: var(--lm-ink);
-  outline: none;
-}
-.lm-field-edit-btn svg {
-  width: 14px;
-  height: 14px;
-}
-.lm-field-edit-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-.lm-inline-input {
-  border: 1px solid var(--lm-accent);
-  border-radius: 7px;
-  background: var(--lm-ground);
-  color: var(--lm-ink);
-  font-size: 13px;
-  line-height: 1.4;
-  padding: 5px 9px;
-  outline: none;
-}
-.lm-inline-textarea {
-  width: 100%;
-  min-height: 78px;
-  max-height: 150px;
-  resize: vertical;
-  overflow-y: auto;
-  border: 1px solid var(--lm-accent);
-  border-radius: 7px;
-  background: var(--lm-ground);
-  padding: 8px 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--lm-ink);
-  outline: none;
-}
-.lm-inline-save-btn,
-.lm-inline-cancel-btn {
-  display: inline-flex;
-  height: 34px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.lm-inline-save-btn {
-  background: var(--lm-accent);
-  color: var(--lm-accent-ink);
-}
-.lm-inline-cancel-btn {
-  border: 1px solid var(--lm-line-strong);
-  color: var(--lm-ink-soft);
-}
-.lm-inline-save-btn:disabled,
-.lm-inline-cancel-btn:disabled {
-  opacity: 0.5;
-}
-.lm-text-link-btn {
-  display: inline-block;
-  margin-top: 2px;
-  padding: 2px 0;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--lm-accent);
-}
-.lm-text-link-btn:hover {
-  background: var(--lm-accent-soft);
-}
 .lm-license-icon {
   display: inline-block;
   width: 20px;
@@ -6522,135 +6125,8 @@ video.lm-detail-media {
 .lm-license-icon:focus-visible {
   outline-color: var(--lm-accent);
 }
-.lm-hash-footnote {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  column-gap: 24px;
-  row-gap: 2px;
-  min-width: 0;
-  border-top: 1px solid color-mix(in srgb, var(--lm-line) 65%, transparent);
-  padding-top: 9px;
-}
-.lm-hash-group {
-  display: inline-flex;
-  flex: none;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.lm-hash-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-.lm-hash-kind {
-  font-size: var(--lm-fs-xs);
-  color: inherit;
-}
-.lm-hash-value {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--lm-ink) 68%, transparent);
-}
-.lm-hash-pending {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: color-mix(in srgb, var(--lm-ink) 46%, transparent);
-}
-.lm-hash-chip {
-  display: inline-flex;
-  height: 26px;
-  align-items: center;
-  gap: 3px;
-  border-radius: 5px;
-  padding: 0 4px;
-  color: color-mix(in srgb, var(--lm-ink) 52%, transparent);
-  transition: background-color 140ms ease, color 140ms ease;
-}
-.lm-hash-chip:hover,
-.lm-hash-chip:focus-visible {
-  background: var(--lm-hover);
-  color: var(--lm-ink);
-}
-.lm-hash-chip:hover .lm-hash-value,
-.lm-hash-chip:focus-visible .lm-hash-value,
-.lm-hash-chip.is-copied .lm-hash-value {
-  color: inherit;
-}
-.lm-hash-chip:focus-visible {
-  outline: 1px solid var(--lm-accent);
-  outline-offset: 1px;
-}
-.lm-hash-chip.is-copied {
-  color: var(--lm-success);
-}
-.lm-hash-calc {
-  display: inline-flex;
-  height: 22px;
-  align-items: center;
-  border-radius: 4px;
-  padding: 0 5px;
-  font-size: 11.5px;
-  color: var(--lm-accent);
-}
-.lm-hash-calc:hover:not(:disabled) {
-  background: var(--lm-accent-soft);
-}
 
 /* Keep scrollbars from reflowing headers/captions when switching tabs or examples. */
-@media (max-width: 1023.98px) {
-  .lm-detail-sheet {
-    scrollbar-gutter: stable;
-  }
-  .lm-field-edit-btn {
-    width: 36px;
-    height: 36px;
-  }
-  .lm-hash-chip {
-    height: 32px;
-  }
-}
-@media (min-width: 1024px) {
-  .lm-detail-inspector {
-    scrollbar-gutter: stable;
-  }
-  .lm-detail-showcase {
-    scrollbar-width: thin;
-    scrollbar-gutter: stable;
-  }
-}
-
-/* Quiet, persistent edit affordances: legible without adding constant visual weight. */
-.lm-field-edit-btn {
-  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
-}
-.lm-edit-btn-quiet {
-  opacity: 0.62;
-}
-.lm-lowfreq-edit-btn {
-  opacity: 0.5;
-}
-.lm-lowfreq-row:hover .lm-lowfreq-edit-btn,
-.lm-lowfreq-row:focus-within .lm-lowfreq-edit-btn,
-.lm-edit-btn-quiet:hover,
-.lm-edit-btn-quiet:focus-visible {
-  opacity: 1;
-}
-.lm-field-edit-btn:focus-visible {
-  outline: 2px solid var(--lm-accent);
-  outline-offset: 1px;
-}
-@media (hover: none) {
-  .lm-edit-btn-quiet,
-  .lm-lowfreq-edit-btn {
-    opacity: 0.65;
-  }
-}
 
 .lm-trig-drop-placeholder {
   display: inline-flex;
@@ -6678,12 +6154,4 @@ video.lm-detail-media {
   opacity: 0.96;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lm-detail-media {
-    transition: none;
-  }
-  .lm-field-edit-btn {
-    transition: none;
-  }
-}
 </style>

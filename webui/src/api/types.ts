@@ -118,6 +118,7 @@ export interface AppSettings {
   show_version_on_card?: boolean
   show_quantization_on_card?: boolean
   blur_mature_content?: boolean
+  strip_lora_on_copy?: boolean
   mature_blur_level?: 'PG13' | 'R' | 'X' | 'XXX' | string
   card_blur_amount?: number
   autoplay_video_previews?: boolean

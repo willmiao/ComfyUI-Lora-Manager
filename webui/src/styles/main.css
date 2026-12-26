@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './theme-presets.css';
+@import './detail-sheet.css';
 @source '../';
 @source '../../index.html';
 

@@ -2,18 +2,21 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  Check,
   ChevronDown,
   Copy,
-  Download,
   ExternalLink,
-  FolderInput,
+  FolderOpen,
+  Eye,
+  EyeOff,
   Layers,
   LoaderCircle,
-  MoreHorizontal,
+  Maximize2,
   Pencil,
+  Plus,
   RefreshCw,
   Send,
-  Share2,
+  Shield,
   Star,
   Trash2,
   Undo2,
@@ -21,16 +24,23 @@ import {
   X,
 } from '@lucide/vue'
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuRoot,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuRoot,
 } from 'reka-ui'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
+import ShowcaseLightbox from '@/features/detail/components/ShowcaseLightbox.vue'
+import BackToTopButton from '@/components/BackToTopButton.vue'
+import BaseModelCombobox from '@/features/detail/components/BaseModelCombobox.vue'
+import { openModelFileLocation, saveAppSettings } from '@/api/lora'
 import { stripLoraTags } from '@/api/workflow'
-import { blurAmount, NSFW_LEVELS, shouldBlurPreview } from '@/lib/nsfw'
+import { blurAmount, NSFW_LEVELS, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
@@ -56,7 +66,6 @@ import {
 } from '../recipeFormat'
 import { useRecipeActions } from '../useRecipeActions'
 import type { RecipeDetail, ReconnectSuggestion } from '../recipeTypes'
-import RecipeMoveDialog from './RecipeMoveDialog.vue'
 import RecipeConfirmDialog from './RecipeConfirmDialog.vue'
 import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 
@@ -75,6 +84,13 @@ const toast = useToastStore()
 const ui = useUiStore()
 const queryClient = useQueryClient()
 const actions = useRecipeActions()
+
+const sheetEl = ref<HTMLElement | null>(null)
+const inspectorEl = ref<HTMLElement | null>(null)
+const discardDialogEl = ref<HTMLElement | null>(null)
+const discardKeepBtn = ref<HTMLButtonElement | null>(null)
+const promptBodyEl = ref<HTMLElement | null>(null)
+const negativeBodyEl = ref<HTMLElement | null>(null)
 
 const detailQuery = useQuery({
   queryKey: computed(() => ['recipes', 'detail', props.recipeId]),
@@ -96,25 +112,54 @@ watch(
   (id) => {
     recipe.value = null
     closeEditor()
+    closeReconnect()
+    promptExpanded.value = false
+    negativeExpanded.value = false
     void recordRecipeOpen(id).catch(() => {})
     detailQuery.refetch()
   },
 )
 
+let previousBodyOverflow = ''
+let previousHtmlScrollbarGutter = ''
+
+function lockBodyScroll(): void {
+  previousBodyOverflow = document.body.style.overflow
+  previousHtmlScrollbarGutter = document.documentElement.style.scrollbarGutter
+  document.body.style.overflow = 'hidden'
+  document.documentElement.style.scrollbarGutter = 'stable'
+}
+
+function unlockBodyScroll(): void {
+  if (document.body.style.overflow === 'hidden') {
+    document.body.style.overflow = previousBodyOverflow
+    document.documentElement.style.scrollbarGutter = previousHtmlScrollbarGutter
+  }
+}
+
 ui.detailOverlayOpen = true
 onMounted(() => {
   ui.detailOverlayOpen = true
+  lockBodyScroll()
   void recordRecipeOpen(props.recipeId).catch(() => {})
 })
 onBeforeUnmount(() => {
   ui.detailOverlayOpen = false
+  unlockBodyScroll()
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  if (idCopyTimer) clearTimeout(idCopyTimer)
 })
 
 function refreshAll(): void {
   void queryClient.invalidateQueries({ queryKey: ['recipes'] })
 }
 
-const stats = computed(() => (recipe.value ? recipeLoraStats(recipe.value) : { total: 0, ready: 0, missing: 0, deleted: 0, nonExcluded: 0, downloadableMissingCount: 0 }))
+const stats = computed(() =>
+  recipe.value
+    ? recipeLoraStats(recipe.value)
+    : { total: 0, ready: 0, missing: 0, deleted: 0, nonExcluded: 0, downloadableMissingCount: 0 },
+)
+const resourceCount = computed(() => (recipe.value?.checkpoint ? 1 : 0) + (recipe.value?.loras?.length || 0))
 const paramsItems = computed(() => recipeParameterItems(recipe.value?.gen_params))
 const isVideo = computed(() => /\.(mp4|webm)$/i.test(recipe.value?.file_path || ''))
 const blurActive = ref(false)
@@ -131,18 +176,71 @@ watch(
 
 const effectiveBlur = computed(() => blurActive.value && !blurRevealed.value)
 const blurStyle = computed(() => (effectiveBlur.value ? { '--lm-blur-px': `${blurAmount(ui.settings)}px` } : undefined))
-const imageUrl = computed(() => (recipe.value?.file_url ? runtime.mediaUrl(recipe.value.file_url) : runtime.assetUrl('images/no-preview.png')))
+const imageUrl = computed(() =>
+  recipe.value?.file_url ? runtime.mediaUrl(recipe.value.file_url) : runtime.assetUrl('images/no-preview.png'),
+)
 const hasPreviewImage = computed(() => {
   const raw = String(recipe.value?.file_url || '').trim()
   return Boolean(raw) && !raw.toLowerCase().includes('no-preview.png')
 })
 
-const ratingOptions = computed(() => [
-  { value: NSFW_LEVELS.PG, label: t('webui.recipes.ratingGeneral', {}) },
-  { value: NSFW_LEVELS.PG13, label: t('webui.recipes.ratingTeen', {}) },
-  { value: NSFW_LEVELS.R, label: t('modelCard.nsfw.matureContent', {}) },
-  { value: NSFW_LEVELS.X, label: t('modelCard.nsfw.xRated', {}) },
-  { value: NSFW_LEVELS.XXX, label: t('modelCard.nsfw.xxxRated', {}) },
+const stageFit = ref<'contain' | 'cover'>('contain')
+const stageFitLabel = computed(() => (stageFit.value === 'contain' ? t('webui.detail.fillShort', {}) : t('webui.detail.fitShort', {})))
+const stageFitTitle = computed(() => (stageFit.value === 'contain' ? t('webui.detail.fillFrame', {}) : t('webui.detail.fitToFrame', {})))
+
+function toggleStageFit(): void {
+  stageFit.value = stageFit.value === 'contain' ? 'cover' : 'contain'
+}
+
+const stageBackdropSrc = computed(() =>
+  !effectiveBlur.value && !isVideo.value && hasPreviewImage.value ? imageUrl.value : '',
+)
+const stageNsfwLabel = computed(() => {
+  switch (nsfwLabelKind(recipe.value?.preview_nsfw_level)) {
+    case 'xxx':
+      return t('modelCard.nsfw.xxxRated', {})
+    case 'x':
+      return t('modelCard.nsfw.xRated', {})
+    case 'r':
+      return t('modelCard.nsfw.rRated', {})
+    default:
+      return t('modelCard.nsfw.matureContent', {})
+  }
+})
+
+function onStageClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, video')) return
+  if (effectiveBlur.value) {
+    blurRevealed.value = true
+    return
+  }
+  if (hasPreviewImage.value) lightboxOpen.value = true
+}
+
+const sourceIsUrl = computed(() => Boolean(recipe.value?.source_path && /^https?:\/\//i.test(recipe.value.source_path)))
+const sourceHostLabel = computed(() => {
+  const raw = recipe.value?.source_path || ''
+  try {
+    return new URL(raw).hostname.replace(/^www\./, '')
+  } catch {
+    return raw.replace(/^https?:\/\//i, '')
+  }
+})
+
+const folderLocationLabel = computed(() => {
+  const raw = String(recipe.value?.file_path || '').replace(/\\/g, '/')
+  if (!raw) return ''
+  return raw.includes('/') ? raw.slice(0, raw.lastIndexOf('/') + 1) : ''
+})
+
+/* Content rating menu */
+const ratingMenuOptions = computed(() => [
+  { value: NSFW_LEVELS.PG, label: t('modals.contentRating.levels.pg', {}) },
+  { value: NSFW_LEVELS.PG13, label: t('modals.contentRating.levels.pg13', {}) },
+  { value: NSFW_LEVELS.R, label: t('modals.contentRating.levels.r', {}) },
+  { value: NSFW_LEVELS.X, label: t('modals.contentRating.levels.x', {}) },
+  { value: NSFW_LEVELS.XXX, label: t('modals.contentRating.levels.xxx', {}) },
 ])
 
 const ratingSelectValue = computed(() => {
@@ -150,16 +248,27 @@ const ratingSelectValue = computed(() => {
   if (level >= NSFW_LEVELS.XXX) return String(NSFW_LEVELS.XXX)
   if (level >= NSFW_LEVELS.X) return String(NSFW_LEVELS.X)
   if (level >= NSFW_LEVELS.R) return String(NSFW_LEVELS.R)
+  if (level >= NSFW_LEVELS.PG13) return String(NSFW_LEVELS.PG13)
   return String(NSFW_LEVELS.PG)
 })
 
-async function onRatingChange(event: Event): Promise<void> {
-  const value = Number((event.target as HTMLSelectElement).value)
-  if (!recipe.value || !Number.isFinite(value)) return
+const ratingShortLabel = computed(() => {
+  const opt = ratingMenuOptions.value.find((item) => String(item.value) === ratingSelectValue.value)
+  return opt ? opt.label : t('modals.contentRating.levels.pg', {})
+})
+
+const ratingMenuOpen = ref(false)
+const sendMenuOpen = ref(false)
+const copyMenuOpen = ref(false)
+
+async function onRatingSelect(value: unknown): Promise<void> {
+  if (typeof value !== 'string' && typeof value !== 'number') return
+  const level = Number(value)
+  if (!recipe.value || !Number.isFinite(level) || String(level) === ratingSelectValue.value) return
   const prev = recipe.value.preview_nsfw_level
-  recipe.value = { ...recipe.value, preview_nsfw_level: value }
+  recipe.value = { ...recipe.value, preview_nsfw_level: level }
   try {
-    await updateRecipe(props.recipeId, { preview_nsfw_level: value })
+    await updateRecipe(props.recipeId, { preview_nsfw_level: level })
     refreshAll()
   } catch (error) {
     if (recipe.value) recipe.value = { ...recipe.value, preview_nsfw_level: prev }
@@ -177,6 +286,8 @@ const inlineError = ref('')
 const saveBusy = ref(false)
 const titleDraft = ref('')
 const baseDraft = ref('')
+const baseComboRef = ref<InstanceType<typeof BaseModelCombobox> | null>(null)
+const recipeBaseInferenceText = computed(() => `${recipe.value?.file_path || ''} ${recipe.value?.title || ''}`)
 const tagDrafts = ref<string[]>([])
 const tagInputDraft = ref('')
 const promptDraft = ref('')
@@ -189,7 +300,10 @@ const origNegative = computed(() => String(recipe.value?.gen_params?.negative_pr
 const tagLiveError = computed(() => {
   const raw = tagInputDraft.value.trim()
   if (!raw) return ''
-  const incoming = raw.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
+  const incoming = raw
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
   const seen = new Set(tagDrafts.value.map((tag) => tag.toLowerCase()))
   for (const tag of incoming) {
     if (tag.length > 30) return t('modelTags.validation.maxLength', {})
@@ -233,7 +347,8 @@ function closeEditor(): void {
 
 function focusEditorInput(): void {
   void nextTick(() => {
-    const el = document.querySelector<HTMLElement>('[data-testid="recipe-inline-editor-input"]')
+    const root = sheetEl.value || document
+    const el = root.querySelector<HTMLElement>('[data-testid="recipe-inline-editor-input"]')
     el?.focus()
   })
 }
@@ -241,6 +356,7 @@ function focusEditorInput(): void {
 function startEdit(field: EditorField): void {
   if (editingField.value && editingField.value !== field && inlineDirty.value) {
     discardForSwitch.value = field
+    discardForClose.value = false
     discardAlertOpen.value = true
     return
   }
@@ -260,6 +376,7 @@ const discardForClose = ref(false)
 const discardForSwitch = ref<EditorField | ''>('')
 
 function requestClose(): void {
+  if (discardAlertOpen.value) return
   if (editingField.value && inlineDirty.value) {
     discardForClose.value = true
     discardForSwitch.value = ''
@@ -267,6 +384,12 @@ function requestClose(): void {
     return
   }
   emit('close')
+}
+
+function cancelDiscard(): void {
+  discardAlertOpen.value = false
+  discardForClose.value = false
+  discardForSwitch.value = ''
 }
 
 function onDiscardConfirm(): void {
@@ -284,13 +407,35 @@ function onDiscardConfirm(): void {
   }
 }
 
+watch(discardAlertOpen, (open) => {
+  if (open) void nextTick(() => discardKeepBtn.value?.focus())
+})
+
+function onDiscardKeydown(event: KeyboardEvent): void {
+  if (!discardAlertOpen.value || event.key !== 'Tab' || !discardDialogEl.value) return
+  const buttons = Array.from(discardDialogEl.value.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+  if (!buttons.length) return
+  const first = buttons[0]!
+  const last = buttons[buttons.length - 1]!
+  if (event.shiftKey && (document.activeElement === first || !discardDialogEl.value.contains(document.activeElement))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (document.activeElement === last || !discardDialogEl.value.contains(document.activeElement))) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 function appendTagTokens(): boolean {
   if (!tagInputDraft.value.trim()) return true
   if (tagLiveError.value) {
     inlineError.value = tagLiveError.value
     return false
   }
-  const incoming = tagInputDraft.value.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
+  const incoming = tagInputDraft.value
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
   tagDrafts.value = [...tagDrafts.value, ...incoming]
   tagInputDraft.value = ''
   inlineError.value = ''
@@ -359,15 +504,86 @@ async function runSave(patch: Parameters<typeof updateRecipe>[1]): Promise<boole
   }
 }
 
-/* Prompt strip & copy */
-const stripLora = ref(false)
-const displayPrompt = computed(() => {
-  const text = origPrompt.value
-  return stripLora.value ? stripLoraTags(text) : text
+/* Strip <lora:> on copy/send: global setting shared with classic UI & ModelDetail */
+const STRIP_LORA_STORAGE_KEY = 'lora_manager_strip_lora_on_copy'
+
+function readInitialStripLora(): boolean {
+  try {
+    const raw = localStorage.getItem(STRIP_LORA_STORAGE_KEY)
+    if (raw === 'true' || raw === 'false') return raw === 'true'
+  } catch {
+    // localStorage unavailable
+  }
+  return ui.settings.strip_lora_on_copy === true
+}
+
+const stripLoraOnCopy = ref(readInitialStripLora())
+
+watch(
+  () => ui.settings.strip_lora_on_copy,
+  (val) => {
+    if (typeof val === 'boolean' && val !== stripLoraOnCopy.value) stripLoraOnCopy.value = val
+  },
+)
+
+function setStripLoraOnCopy(value: boolean): void {
+  const next = Boolean(value)
+  stripLoraOnCopy.value = next
+  ui.settings.strip_lora_on_copy = next
+  try {
+    localStorage.setItem(STRIP_LORA_STORAGE_KEY, String(next))
+  } catch {
+    // localStorage unavailable
+  }
+  void saveAppSettings({ strip_lora_on_copy: next }).catch(() => {})
+}
+
+const promptCopyText = computed(() => (stripLoraOnCopy.value ? stripLoraTags(origPrompt.value) : origPrompt.value))
+const negativeCopyText = computed(() => (stripLoraOnCopy.value ? stripLoraTags(origNegative.value) : origNegative.value))
+
+/* Whole-line 4-line collapse with continuous overflow observation (fonts / resize / reflow safe). */
+const promptExpanded = ref(false)
+const negativeExpanded = ref(false)
+const promptOverflow = ref(false)
+const negativeOverflow = ref(false)
+let textResizeObserver: ResizeObserver | null = null
+
+function measureTextOverflow(): void {
+  const pEl = promptBodyEl.value
+  if (pEl && !promptExpanded.value) promptOverflow.value = pEl.scrollHeight > pEl.clientHeight + 1
+  const nEl = negativeBodyEl.value
+  if (nEl && !negativeExpanded.value) negativeOverflow.value = nEl.scrollHeight > nEl.clientHeight + 1
+}
+
+function observeTextBodies(): void {
+  textResizeObserver?.disconnect()
+  textResizeObserver = null
+  if (typeof ResizeObserver === 'undefined') return
+  textResizeObserver = new ResizeObserver(() => measureTextOverflow())
+  for (const el of [promptBodyEl.value, negativeBodyEl.value]) {
+    if (!el) continue
+    textResizeObserver.observe(el)
+    if (el.parentElement) textResizeObserver.observe(el.parentElement)
+  }
+}
+
+watch([origPrompt, origNegative, editingField, promptExpanded, negativeExpanded], () => {
+  void nextTick(() => {
+    measureTextOverflow()
+    observeTextBodies()
+  })
 })
-const displayNegative = computed(() => {
-  const text = origNegative.value
-  return stripLora.value ? stripLoraTags(text) : text
+
+onMounted(() => {
+  void nextTick(() => {
+    measureTextOverflow()
+    observeTextBodies()
+  })
+  void document.fonts?.ready.then(() => measureTextOverflow()).catch(() => {})
+})
+onBeforeUnmount(() => {
+  textResizeObserver?.disconnect()
+  textResizeObserver = null
 })
 
 async function copyText(text: string, kind: 'prompt' | 'negative'): Promise<void> {
@@ -403,6 +619,10 @@ function checkpointChipState(cp: NonNullable<RecipeDetail['checkpoint']>): { kin
   if (cp.isDeleted) return { kind: 'deleted', label: t('recipes.resources.deleted', {}) }
   if (cp.hashInvalid) return { kind: 'hash', label: t('recipes.resources.hashInvalid', {}) }
   return { kind: 'missing', label: t('webui.recipes.missingChip', {}) }
+}
+
+function statusChipClass(kind?: 'deleted' | 'hash' | 'missing'): string {
+  return kind === 'deleted' ? 'bg-surface-2 text-muted' : 'bg-amber/15 text-amber'
 }
 
 function openReconnect(target: 'checkpoint' | number): void {
@@ -539,38 +759,130 @@ function downloadCheckpoint(cp: NonNullable<RecipeDetail['checkpoint']>): void {
   actions.downloadSingleLora(cp as unknown as RecipeDetail['loras'][number])
 }
 
-/* Overflow menu, lightbox, keyboard */
+/* Lightbox, path/ID copy, keyboard */
 const lightboxOpen = ref(false)
-const sourceIsUrl = computed(() => Boolean(recipe.value?.source_path && /^https?:\/\//i.test(recipe.value.source_path)))
+const lightboxKey = 'recipe-preview'
+const idCopied = ref(false)
+let idCopyTimer: ReturnType<typeof setTimeout> | null = null
+
+const lightboxItems = computed(() => {
+  if (!recipe.value) return []
+  return [
+    {
+      key: lightboxKey,
+      src: imageUrl.value,
+      videoSrc: imageUrl.value,
+      alt: recipe.value.title,
+      isVideo: isVideo.value,
+      blurred: effectiveBlur.value,
+      nsfwLabel: stageNsfwLabel.value,
+      badgeLabel: t('header.navigation.recipes', {}),
+      caption: recipe.value.title,
+      originalHref: hasPreviewImage.value ? imageUrl.value : undefined,
+    },
+  ]
+})
+
+function onLightboxSendImage(): void {
+  if (!recipe.value) return
+  lightboxOpen.value = false
+  void actions.sendImage(recipe.value)
+}
 
 function openSource(): void {
   if (recipe.value?.source_path && sourceIsUrl.value) window.open(recipe.value.source_path, '_blank', 'noopener')
 }
 
-async function copyPath(): Promise<void> {
-  const path = recipe.value?.recipe_json_path || recipe.value?.file_path
-  if (!path) return
+const locationBusy = ref(false)
+async function onOpenLocation(): Promise<void> {
+  if (!recipe.value || locationBusy.value) return
+  const openTarget = recipe.value.recipe_json_path || recipe.value.file_path
+  if (!openTarget) return
+  locationBusy.value = true
   try {
-    await navigator.clipboard.writeText(path)
-    toast.success(t('webui.recipes.pathCopiedToast', {}))
+    const res = await openModelFileLocation(openTarget)
+    if (res.mode === 'clipboard' && res.path) {
+      await navigator.clipboard.writeText(res.path)
+      toast.success(t('webui.detail.pathCopied', {}))
+    } else {
+      toast.success(t('recipes.modal.openFileLocation.success', {}))
+    }
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.detail.locationOpenFailed', {}))
+  } finally {
+    locationBusy.value = false
+  }
+}
+
+async function copyRecipeId(): Promise<void> {
+  if (!recipe.value?.id) return
+  try {
+    await navigator.clipboard.writeText(recipe.value.id)
+    idCopied.value = true
+    if (idCopyTimer) clearTimeout(idCopyTimer)
+    idCopyTimer = setTimeout(() => {
+      idCopied.value = false
+    }, 1500)
   } catch {
     // Clipboard blocked — no-op.
   }
 }
 
+function hasExternalModalOpen(): boolean {
+  const sheet = sheetEl.value
+  if (!sheet) return false
+  const nodes = document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
+  for (const el of nodes) {
+    if (!(sheet.contains(el) || el.contains(sheet))) return true
+  }
+  return false
+}
+
 function onWindowKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
-  if (lightboxOpen.value) {
-    lightboxOpen.value = false
+  if (event.key === 'Tab' && discardAlertOpen.value) {
+    onDiscardKeydown(event)
     return
   }
   if (discardAlertOpen.value) {
-    discardAlertOpen.value = false
-    discardForClose.value = false
-    discardForSwitch.value = ''
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelDiscard()
+    }
+    return
+  }
+  if (event.key !== 'Escape' && event.key !== 'Delete') return
+  if (event.defaultPrevented) return
+
+  if (event.key === 'Delete') {
+    if (
+      lightboxOpen.value ||
+      hasExternalModalOpen() ||
+      editingField.value ||
+      sendMenuOpen.value ||
+      copyMenuOpen.value ||
+      ratingMenuOpen.value ||
+      document.querySelector('[role="menu"]')
+    ) {
+      return
+    }
+    const target = event.target as HTMLElement | null
+    const tag = target?.tagName || ''
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || target?.isContentEditable) return
+    event.preventDefault()
+    event.stopPropagation()
+    actions.openDelete([props.recipeId])
+    return
+  }
+
+  if (lightboxOpen.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    lightboxOpen.value = false
     return
   }
   if (actions.nodeSelector.open) {
+    event.preventDefault()
     actions.nodeSelector.open = false
     return
   }
@@ -578,257 +890,439 @@ function onWindowKeydown(event: KeyboardEvent): void {
     if (!actions.deleteState.busy) actions.deleteState.open = false
     return
   }
-  if (actions.moveState.open) {
-    actions.moveState.open = false
+  if (
+    sendMenuOpen.value ||
+    copyMenuOpen.value ||
+    ratingMenuOpen.value ||
+    document.querySelector('[role="menu"]') ||
+    hasExternalModalOpen()
+  ) {
     return
   }
   if (reconnectTarget.value !== null) {
+    event.preventDefault()
+    event.stopPropagation()
     closeReconnect()
     return
   }
+  if (editingField.value === 'base' && baseComboRef.value?.handleEscape(event)) return
   if (editingField.value) {
+    event.preventDefault()
+    event.stopPropagation()
     closeEditor()
     return
   }
+  event.preventDefault()
+  event.stopPropagation()
   requestClose()
 }
 
 onMounted(() => window.addEventListener('keydown', onWindowKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown, true))
 
-const menuItemClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-2.5 text-xs text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]'
-const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-2.5 text-xs text-danger outline-none data-[highlighted]:bg-danger/10'
+const menuItemClass =
+  'flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
+const menuIconClass = 'text-[var(--lm-menu-icon)]'
+const menuContentClass =
+  'z-[145] w-[224px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]'
+const iconActionClass =
+  'grid h-8 w-8 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:opacity-40 lg:h-7 lg:w-7'
+const rowTextBtnClass =
+  'inline-flex h-7 flex-none items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors disabled:opacity-50'
 </script>
 
 <template>
   <Teleport to="body">
     <div
-      class="fixed inset-0 z-[115] grid place-items-center p-3 sm:p-6 backdrop-blur-[2px]"
-      style="background: var(--lm-overlay)"
-      data-testid="recipe-detail-overlay"
+      class="fixed inset-0 z-[80] bg-[rgba(4,6,9,0.76)] backdrop-blur-[5px]"
+      aria-hidden="true"
+      data-testid="recipe-detail-backdrop"
       @pointerdown.self="requestClose"
+      @click.self.stop
+    />
+
+    <div
+      class="pointer-events-none fixed inset-0 z-[89] flex items-center justify-center max-lg:items-stretch"
     >
-      <div
+      <section
+        ref="sheetEl"
         role="dialog"
         aria-modal="true"
         :aria-label="recipe?.title || t('header.navigation.recipes', {})"
-        class="flex w-[min(1264px,calc(100vw-24px))] h-[min(884px,calc(100dvh-48px))] flex-col overflow-hidden rounded-2xl border border-line-strong bg-sheet text-ink shadow-[var(--lm-menu-shadow)]"
+        class="lm-detail-sheet pointer-events-auto relative flex h-[100dvh] w-screen flex-col overflow-y-auto overscroll-contain rounded-none border-0 bg-sheet text-ink shadow-[0_40px_120px_rgba(0,0,0,0.55)] focus:outline-none md:rounded-[20px] md:border md:border-line-strong lg:h-[min(884px,calc(100dvh-48px))] lg:w-[min(1264px,calc(100vw-64px))] lg:flex-row lg:overflow-hidden"
         data-testid="recipe-detail-sheet"
+        tabindex="-1"
       >
-        <div v-if="detailQuery.isPending.value && !recipe" class="flex flex-1 items-center justify-center gap-2 text-xs text-muted">
-          <LoaderCircle :size="16" class="animate-spin" aria-hidden="true" />
+        <!-- Loading state -->
+        <div
+          v-if="detailQuery.isPending.value && !recipe"
+          class="flex flex-1 items-center justify-center gap-2 text-xs text-muted"
+          data-testid="recipe-detail-loading"
+        >
+          <LoaderCircle :size="16" class="animate-spin text-accent" aria-hidden="true" />
           <span>{{ t('common.status.loading', {}) }}</span>
         </div>
-        <div v-else-if="!recipe" class="flex flex-1 flex-col items-center justify-center gap-3">
-          <p class="m-0 text-sm text-danger">{{ t('webui.recipes.loadFailed', {}) }}</p>
-          <button type="button" class="h-8 rounded-lg border border-line px-3 text-xs" @click="detailQuery.refetch()">
-            {{ t('common.actions.retry', {}) }}
-          </button>
+
+        <!-- Error state -->
+        <div v-else-if="!recipe" class="flex flex-1 items-center justify-center p-6" data-testid="recipe-detail-error">
+          <div class="w-full max-w-md rounded-xl border border-line bg-surface-2 p-4">
+            <p class="m-0 text-sm font-semibold text-ink">{{ t('webui.recipes.loadFailed', {}) }}</p>
+            <button
+              type="button"
+              class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              @click="detailQuery.refetch()"
+            >
+              <RefreshCw :size="12" aria-hidden="true" />
+              {{ t('common.actions.retry', {}) }}
+            </button>
+          </div>
         </div>
 
-        <div v-else class="flex min-h-0 flex-1 flex-row overflow-hidden">
+        <!-- Detail content -->
+        <template v-else>
           <!-- Left Showcase column -->
-          <div class="hidden w-[clamp(440px,44vw,580px)] flex-none flex-col border-r border-line md:flex">
-            <div class="relative min-h-0 flex-1 overflow-hidden bg-black">
+          <div
+            data-testid="recipe-detail-showcase"
+            class="lm-detail-showcase relative flex shrink-0 flex-col border-b border-line px-5 pb-5 pt-5 max-lg:overflow-visible lg:min-h-0 lg:w-[clamp(440px,44vw,580px)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-7 lg:pb-5 lg:pt-6"
+          >
+            <div class="flex min-h-[30px] items-center justify-end gap-2 max-lg:pr-12">
+              <span
+                v-if="recipe.width && recipe.height"
+                class="shrink-0 font-mono lm-t-micro tabular-nums text-subtle"
+              >{{ recipe.width }} × {{ recipe.height }}</span>
+            </div>
+
+            <!-- Stage -->
+            <div
+              class="lm-detail-hero relative mt-4 h-[260px] min-h-0 shrink-0 cursor-zoom-in overflow-hidden rounded-[14px] border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)] shadow-[var(--lm-shadow)] sm:h-[42vh] sm:max-h-[380px] lg:h-auto lg:max-h-none lg:min-h-[200px] lg:flex-1"
+              data-testid="recipe-detail-hero"
+              @click="onStageClick"
+            >
+              <div v-if="stageBackdropSrc" class="lm-stage-backdrop" aria-hidden="true">
+                <img :src="stageBackdropSrc" alt="" class="lm-stage-backdrop-img" loading="eager" draggable="false" />
+              </div>
+
               <video
                 v-if="isVideo"
-                class="h-full w-full object-contain"
+                class="lm-detail-media"
                 :src="imageUrl"
                 controls
                 loop
                 playsinline
+                :aria-label="recipe.title"
                 data-testid="recipe-detail-video"
               />
               <img
                 v-else-if="hasPreviewImage"
+                class="lm-detail-media transition-opacity duration-200"
+                :class="[stageFit === 'contain' ? 'is-contain' : 'is-fill', { 'is-blurred': effectiveBlur }]"
                 :src="imageUrl"
                 :alt="recipe.title"
-                class="h-full w-full cursor-zoom-in object-contain"
-                :class="{ 'lm-card-media is-blurred': effectiveBlur }"
                 :style="blurStyle"
+                draggable="false"
+                loading="eager"
                 data-testid="recipe-detail-image"
-                @click="effectiveBlur ? (blurRevealed = true) : (lightboxOpen = true)"
               />
               <ModelPreviewFallback
                 v-else
-                data-testid="recipe-detail-fallback"
+                class="lm-detail-media"
                 :class="{ 'is-blurred': effectiveBlur }"
                 :style="blurStyle"
-                @click="effectiveBlur && (blurRevealed = true)"
+                data-testid="recipe-detail-fallback"
               />
+
+              <div class="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5">
+                <button
+                  v-if="!isVideo && hasPreviewImage"
+                  type="button"
+                  class="inline-flex h-11 min-w-[50px] items-center justify-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-3 lm-t-xs font-semibold text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9"
+                  :title="stageFitTitle"
+                  :aria-label="stageFitTitle"
+                  data-testid="recipe-stage-fit"
+                  :data-fit="stageFit"
+                  @click="toggleStageFit"
+                >
+                  {{ stageFitLabel }}
+                </button>
+                <button
+                  v-if="!isVideo && hasPreviewImage && !actions.standalone.value"
+                  type="button"
+                  class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 disabled:opacity-50 lg:h-9 lg:w-9"
+                  :aria-label="t('modals.model.showcase.sendImage', {})"
+                  :title="t('modals.model.showcase.sendImage', {})"
+                  data-testid="recipe-stage-send-image"
+                  @click.stop="actions.sendImage(recipe)"
+                >
+                  <Send :size="15" :stroke-width="1.8" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="hasPreviewImage || isVideo"
+                  type="button"
+                  class="grid h-11 w-11 place-items-center rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md transition-colors hover:bg-black/60 lg:h-9 lg:w-9"
+                  :aria-label="t('webui.detail.openViewer', {})"
+                  :title="t('webui.detail.openViewer', {})"
+                  data-testid="recipe-stage-expand"
+                  @click.stop="lightboxOpen = true"
+                >
+                  <Maximize2 :size="15" :stroke-width="1.8" aria-hidden="true" />
+                </button>
+              </div>
+
+              <!-- NSFW blur overlay -->
+              <div
+                v-if="effectiveBlur"
+                class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[rgba(7,10,14,0.32)] px-4 text-center"
+                role="group"
+                :aria-label="stageNsfwLabel"
+                data-testid="recipe-nsfw-overlay"
+              >
+                <span
+                  class="inline-flex max-w-[92%] items-center gap-1.5 rounded-full border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-2.5 py-1 font-sans text-xs font-medium leading-none text-[var(--lm-on-art)] backdrop-blur-md"
+                >
+                  <EyeOff :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  <span class="truncate">{{ stageNsfwLabel }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--lm-accent)] px-3.5 lm-t-xs font-semibold text-[var(--lm-accent-ink)] shadow-[0_3px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-[var(--lm-accent-strong)]"
+                  :aria-label="t('modelCard.actions.show', {})"
+                  data-testid="recipe-nsfw-show"
+                  @click="blurRevealed = true"
+                >
+                  <Eye :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <span>{{ t('modelCard.actions.show', {}) }}</span>
+                </button>
+              </div>
             </div>
 
-            <!-- Context block -->
-            <div class="flex-none space-y-2.5 border-t border-line px-4 py-3" data-testid="recipe-detail-context">
-              <div class="flex items-center justify-between gap-3">
-                <span class="flex items-center gap-1.5 text-xs text-muted">
-                  <Workflow :size="13" class="text-accent" aria-hidden="true" />
+            <!-- Left context slot -->
+            <div class="mt-3 shrink-0 border-t border-line pt-2.5" data-testid="recipe-detail-context">
+              <div v-if="recipe.has_workflow" class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span class="font-sans text-xs font-semibold tracking-[0.04em] text-muted">
                   {{ t('webui.recipes.embeddedWorkflowLabel', {}) }}
                 </span>
                 <button
-                  v-if="recipe.has_workflow"
                   type="button"
-                  class="inline-flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs font-medium text-ink transition hover:bg-hover disabled:opacity-50"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-xs font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
                   :disabled="actions.standalone.value"
                   :title="actions.standalone.value ? t('webui.recipes.standaloneDisabledTip', {}) : t('webui.recipes.loadToComfyUI', {})"
                   data-testid="recipe-load-workflow"
                   @click="onLoadWorkflow"
                 >
-                  <Send :size="12" aria-hidden="true" />
+                  <Workflow :size="13" :stroke-width="1.8" aria-hidden="true" />
                   {{ t('webui.recipes.loadToComfyUI', {}) }}
                 </button>
-                <span v-else class="text-xs text-subtle">—</span>
               </div>
 
-              <div class="flex items-center justify-between gap-3">
-                <span class="text-xs text-muted">{{ t('webui.recipes.contentRatingLabel', {}) }}</span>
-                <select
-                  class="h-7 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-accent-border"
-                  :value="ratingSelectValue"
-                  :aria-label="t('webui.recipes.contentRatingLabel', {})"
-                  data-testid="recipe-rating-select"
-                  @change="onRatingChange"
-                >
-                  <option v-for="opt in ratingOptions" :key="opt.value" :value="String(opt.value)">{{ opt.label }}</option>
-                </select>
-              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <DropdownMenuRoot v-model:open="ratingMenuOpen">
+                  <DropdownMenuTrigger as-child>
+                    <button
+                      type="button"
+                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink lg:h-8"
+                      :title="t('webui.recipes.contentRatingLabel', {})"
+                      :aria-label="t('webui.recipes.contentRatingLabel', {})"
+                      aria-haspopup="menu"
+                      data-testid="recipe-rating-select"
+                    >
+                      <Shield :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                      <span class="font-sans text-xs font-medium text-subtle">{{ t('webui.detail.contentRating', {}) }}</span>
+                      <span class="font-mono text-[11.5px] font-semibold text-ink">{{ ratingShortLabel }}</span>
+                      <ChevronDown :size="11" :stroke-width="1.9" class="text-faint" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuContent side="top" align="start" :side-offset="6" :collision-padding="10" :class="menuContentClass">
+                      <DropdownMenuRadioGroup :model-value="ratingSelectValue" @update:model-value="onRatingSelect">
+                        <DropdownMenuRadioItem
+                          v-for="opt in ratingMenuOptions"
+                          :key="opt.value"
+                          :value="String(opt.value)"
+                          :class="menuItemClass"
+                          data-testid="recipe-rating-option"
+                          :data-level="opt.value"
+                        >
+                          <span class="flex-1">{{ opt.label }}</span>
+                          <Check v-if="ratingSelectValue === String(opt.value)" :size="14" class="text-accent" aria-hidden="true" />
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuRoot>
 
-              <div v-if="recipe.source_path" class="flex items-center justify-between gap-3">
-                <span class="text-xs text-muted">{{ t('webui.recipes.sourceLabel', {}) }}</span>
-                <button
+                <a
                   v-if="sourceIsUrl"
-                  type="button"
-                  class="inline-flex max-w-[65%] items-center gap-1 text-xs text-accent hover:underline"
+                  :href="recipe.source_path"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex h-10 max-w-[60%] items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink lg:h-8"
                   :title="recipe.source_path"
+                  data-testid="recipe-source-link"
                   @click="openSource"
                 >
-                  <span class="truncate">{{ recipe.source_path.replace(/^https?:\/\//i, '') }}</span>
-                  <ExternalLink :size="11" class="flex-none" aria-hidden="true" />
-                </button>
-                <span v-else class="max-w-[65%] truncate font-mono text-[11px] text-muted" :title="recipe.source_path">{{ recipe.source_path.split(/[/\\]/).pop() }}</span>
+                  <span class="truncate">{{ sourceHostLabel }}</span>
+                  <ExternalLink :size="11" :stroke-width="1.7" class="shrink-0" aria-hidden="true" />
+                </a>
               </div>
             </div>
           </div>
 
-          <!-- Right Overview column -->
-          <div class="flex min-w-0 flex-1 flex-col">
-            <!-- Header -->
-            <div class="flex-none border-b border-line px-5 py-3.5 sm:px-6">
-              <div class="flex items-center gap-2">
-                <template v-if="editingField !== 'title'">
-                  <h2 class="m-0 min-w-0 flex-1 truncate text-[17px] font-semibold text-ink-strong" :title="recipe.title">{{ recipe.title }}</h2>
-                  <button
-                    type="button"
-                    class="grid size-7 flex-none place-items-center rounded-md text-muted transition hover:bg-hover hover:text-ink"
-                    :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.recipes.titleFieldLabel', {}) })"
-                    :title="t('webui.recipes.editFieldAria', { field: t('webui.recipes.titleFieldLabel', {}) })"
-                    data-testid="recipe-edit-title-btn"
-                    @click="startEdit('title')"
-                  >
-                    <Pencil :size="14" aria-hidden="true" />
-                  </button>
-                </template>
-                <template v-else>
+          <!-- Right Inspector column -->
+          <div
+            ref="inspectorEl"
+            class="lm-detail-inspector flex min-h-0 min-w-0 flex-1 flex-col px-5 pb-6 pt-5 lg:overflow-y-auto lg:overscroll-contain lg:px-7 lg:pb-5 lg:pt-6"
+            data-testid="recipe-detail-inspector"
+          >
+            <!-- Top row: breadcrumb + close -->
+            <div class="flex min-h-[30px] shrink-0 items-center justify-between gap-2 max-lg:pr-12">
+              <div class="flex min-w-0 items-center gap-1.5 font-sans lm-t-micro font-semibold tracking-[0.06em] text-subtle">
+                <span class="text-accent">{{ t('header.navigation.recipes', {}) }}</span>
+              </div>
+              <button
+                type="button"
+                class="fixed right-3 top-3 z-[95] grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] transition-colors hover:bg-hover lg:static lg:right-auto lg:top-auto lg:z-auto lg:h-[30px] lg:w-[30px] lg:rounded-lg lg:border-transparent lg:bg-transparent lg:text-subtle lg:shadow-none lg:hover:bg-hover lg:hover:text-ink"
+                :aria-label="t('common.actions.close', {})"
+                :title="t('common.actions.close', {})"
+                data-testid="recipe-detail-close"
+                @click="requestClose"
+              >
+                <X :size="16" :stroke-width="1.8" aria-hidden="true" />
+              </button>
+            </div>
+
+            <!-- Title -->
+            <div class="mt-2.5 min-w-0">
+              <div v-if="editingField !== 'title'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
+                <h1
+                  class="m-0 min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong"
+                  :title="recipe.title"
+                  data-testid="recipe-detail-title"
+                >{{ recipe.title }}</h1>
+                <button
+                  type="button"
+                  class="lm-field-edit-btn lm-lowfreq-edit-btn"
+                  :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.recipes.titleFieldLabel', {}) })"
+                  :title="t('webui.recipes.editFieldAria', { field: t('webui.recipes.titleFieldLabel', {}) })"
+                  data-testid="recipe-edit-title-btn"
+                  @click="startEdit('title')"
+                >
+                  <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
+                </button>
+              </div>
+              <template v-else>
+                <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                   <input
                     v-model="titleDraft"
                     type="text"
-                    class="h-9 min-w-0 flex-1 rounded-lg border border-accent bg-surface px-3 text-sm font-semibold text-ink outline-none"
+                    class="lm-inline-input h-9 min-w-[170px] flex-1 text-sm font-semibold"
                     :aria-label="t('webui.recipes.titleFieldLabel', {})"
                     data-testid="recipe-inline-editor-input"
                     @keydown.enter.prevent="saveInline"
                     @keydown.esc.stop.prevent="closeEditor"
                   />
-                  <button type="button" class="inline-flex h-9 flex-none items-center rounded-lg border border-line px-3 text-xs font-medium text-ink-soft hover:bg-hover" @click="closeEditor">{{ t('common.actions.cancel', {}) }}</button>
-                  <button type="button" class="inline-flex h-9 flex-none items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink disabled:opacity-50" :disabled="saveDisabled" data-testid="recipe-inline-save" @click="saveInline">{{ t('common.actions.save', {}) }}</button>
-                </template>
-
-                <button
-                  type="button"
-                  class="grid size-8 flex-none place-items-center rounded-md transition hover:bg-hover"
-                  :class="recipe.favorite ? 'text-amber-400' : 'text-muted hover:text-ink'"
-                  :aria-label="t(recipe.favorite ? 'webui.recipes.favoriteRemove' : 'webui.recipes.favoriteAdd', {})"
-                  :title="t(recipe.favorite ? 'webui.recipes.favoriteRemove' : 'webui.recipes.favoriteAdd', {})"
-                  :aria-pressed="recipe.favorite ? 'true' : 'false'"
-                  data-testid="recipe-detail-favorite"
-                  @click="actions.toggleFavorite(recipe)"
-                >
-                  <Star :size="16" :class="recipe.favorite ? 'fill-current' : ''" aria-hidden="true" />
-                </button>
-
-                <DropdownMenuRoot>
-                  <DropdownMenuTrigger as-child>
-                    <button
-                      type="button"
-                      class="grid size-8 flex-none place-items-center rounded-md text-muted transition hover:bg-hover hover:text-ink"
-                      :aria-label="t('common.actions.menu', {})"
-                      :title="t('common.actions.menu', {})"
-                      data-testid="recipe-detail-more"
-                    >
-                      <MoreHorizontal :size="16" aria-hidden="true" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuPortal>
-                    <DropdownMenuContent align="end" :side-offset="6" :collision-padding="10" class="z-[145] w-[228px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
-                      <DropdownMenuItem :class="menuItemClass" @select="actions.openMove([props.recipeId])">
-                        <FolderInput :size="14" class="text-muted" aria-hidden="true" />
-                        {{ t('webui.recipes.moveToFolder', {}) }}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem :class="menuItemClass" data-testid="recipe-detail-rematch" @select="actions.rematchOne(recipe)">
-                        <RefreshCw :size="14" class="text-muted" aria-hidden="true" />
-                        {{ t('webui.recipes.rematchSingle', {}) }}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem v-if="stats.downloadableMissingCount > 0" :class="menuItemClass" @select="actions.openDownloadMissingForRecipe(recipe)">
-                        <Download :size="14" class="text-muted" aria-hidden="true" />
-                        {{ t('webui.recipes.downloadMissingLoRAs', {}) }}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem :class="menuItemClass" @select="actions.shareRecipe(props.recipeId)">
-                        <Share2 :size="14" class="text-muted" aria-hidden="true" />
-                        {{ t('webui.recipes.shareLabel', {}) }}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator class="my-1 h-px bg-line" />
-                      <DropdownMenuItem :class="menuDangerClass" data-testid="recipe-detail-delete" @select="actions.openDelete([props.recipeId])">
-                        <Trash2 :size="14" aria-hidden="true" />
-                        {{ t('common.actions.delete', {}) }}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenuPortal>
-                </DropdownMenuRoot>
-
-                <button
-                  type="button"
-                  class="grid size-8 flex-none place-items-center rounded-md text-muted transition hover:bg-hover hover:text-ink"
-                  :aria-label="t('common.actions.close', {})"
-                  :title="t('common.actions.close', {})"
-                  data-testid="recipe-detail-close"
-                  @click="requestClose"
-                >
-                  <X :size="18" aria-hidden="true" />
-                </button>
-              </div>
-              <p v-if="editingField === 'title' && inlineError" class="mb-0 mt-1.5 text-xs text-danger" role="alert">{{ inlineError }}</p>
+                  <button type="button" class="lm-inline-cancel-btn" @click="closeEditor">
+                    {{ t('common.actions.cancel', {}) }}
+                  </button>
+                  <button
+                    type="button"
+                    class="lm-inline-save-btn"
+                    :disabled="saveDisabled"
+                    data-testid="recipe-inline-save"
+                    @click="saveInline"
+                  >
+                    {{ t('common.actions.save', {}) }}
+                  </button>
+                </div>
+                <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger">{{ inlineError }}</p>
+              </template>
             </div>
 
-            <!-- Scrollable Overview body -->
-            <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-6" data-testid="recipe-detail-body">
-              <!-- Primary split CTA -->
-              <div class="flex flex-wrap items-center gap-2">
+            <!-- Tags -->
+            <div class="mt-2.5 min-w-0" data-testid="recipe-detail-tags-section">
+              <div v-if="editingField !== 'tags'" class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span
+                  v-for="tag in recipe.tags || []"
+                  :key="tag"
+                  class="inline-flex h-7 min-w-0 max-w-[160px] shrink items-center truncate rounded-md bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
+                  :title="tag"
+                  data-testid="recipe-detail-tag"
+                >{{ tag }}</span>
+                <button
+                  type="button"
+                  class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  :aria-label="t('webui.detail.addTag', {})"
+                  data-testid="recipe-edit-tags-btn"
+                  @click="startEdit('tags')"
+                >
+                  <Plus :size="11" :stroke-width="2" aria-hidden="true" />
+                  <span>{{ t('webui.detail.addTag', {}) }}</span>
+                </button>
+              </div>
+
+              <div v-else class="mt-1 rounded-lg border border-line bg-surface p-2.5" data-testid="recipe-inline-tags">
+                <div class="flex max-h-[110px] flex-wrap items-center gap-1.5 overflow-y-auto">
+                  <span v-for="tag in tagDrafts" :key="tag" class="lm-tag-edit-chip">
+                    <span class="max-w-[180px] truncate">{{ tag }}</span>
+                    <button
+                      type="button"
+                      class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger"
+                      :aria-label="t('webui.library.removeTagAria', { tag })"
+                      @click="tagDrafts = tagDrafts.filter((item) => item !== tag)"
+                    >
+                      <X :size="12" aria-hidden="true" />
+                    </button>
+                  </span>
+                  <input
+                    v-model="tagInputDraft"
+                    type="text"
+                    class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+                    :placeholder="t('recipes.controls.import.addTagPlaceholder', {})"
+                    :aria-label="t('webui.recipes.tagsLabel', {})"
+                    data-testid="recipe-inline-editor-input"
+                    @keydown="onTagKeydown"
+                  />
+                </div>
+                <p v-if="tagValidationError" class="m-0 mt-1.5 text-xs text-danger" role="alert" data-testid="recipe-tag-error">
+                  {{ tagValidationError }}
+                </p>
+                <div class="mt-2 flex justify-end gap-1.5">
+                  <button type="button" class="lm-inline-cancel-btn" @click="closeEditor">
+                    {{ t('common.actions.cancel', {}) }}
+                  </button>
+                  <button
+                    type="button"
+                    class="lm-inline-save-btn"
+                    :disabled="saveDisabled"
+                    data-testid="recipe-inline-save"
+                    @click="saveInline"
+                  >
+                    {{ t('common.actions.save', {}) }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary actions -->
+            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 pb-1" data-testid="recipe-detail-actions">
+              <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <!-- Send recipe split CTA -->
                 <div class="inline-flex">
                   <button
                     type="button"
-                    class="inline-flex h-9 items-center gap-2 rounded-l-lg bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+                    class="inline-flex h-[36px] items-center gap-1.5 rounded-l-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                     :disabled="!stats.nonExcluded"
                     :title="stats.nonExcluded ? t('webui.recipes.sendRecipe', {}) : t('recipes.loraStatus.none', {})"
                     data-testid="recipe-detail-send-primary"
                     @click="(e) => actions.sendRecipeSyntax(props.recipeId, 'append', e)"
                   >
-                    <Send :size="14" :stroke-width="2" aria-hidden="true" />
+                    <Send :size="14" :stroke-width="1.9" aria-hidden="true" />
                     <span>{{ t('webui.recipes.sendRecipe', {}) }}</span>
                   </button>
-                  <DropdownMenuRoot>
+                  <DropdownMenuRoot v-model:open="sendMenuOpen">
                     <DropdownMenuTrigger as-child>
                       <button
                         type="button"
-                        class="grid h-9 w-8 place-items-center rounded-r-lg border-l border-accent-ink/20 bg-accent text-accent-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                        class="grid h-[36px] w-8 place-items-center rounded-r-lg border-l border-accent-ink/20 bg-accent text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                         :disabled="!stats.nonExcluded"
                         :aria-label="t('uiHelpers.nodeSelector.append', {})"
                         :title="t('webui.recipes.sendRecipe', {})"
@@ -838,7 +1332,7 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuPortal>
-                      <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" class="z-[145] min-w-[136px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
+                      <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" :class="menuContentClass">
                         <DropdownMenuItem :class="menuItemClass" data-testid="recipe-send-mode-append" @select="actions.sendRecipeSyntax(props.recipeId, 'append')">
                           {{ t('uiHelpers.nodeSelector.append', {}) }}
                         </DropdownMenuItem>
@@ -850,265 +1344,415 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                   </DropdownMenuRoot>
                 </div>
 
+                <div class="inline-flex">
+                  <button
+                    type="button"
+                    class="inline-flex h-[36px] items-center gap-1.5 rounded-l-lg border border-r-0 border-line-strong bg-transparent px-2.5 text-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                    :disabled="!stats.nonExcluded"
+                    :title="t('webui.recipes.copySyntax', {})"
+                    data-testid="recipe-detail-copy-syntax"
+                    @click="actions.copySyntax(props.recipeId)"
+                  >
+                    <Copy :size="14" :stroke-width="1.6" aria-hidden="true" />
+                    <span>{{ t('settings.about.copy', {}) }}</span>
+                  </button>
+                  <DropdownMenuRoot v-model:open="copyMenuOpen">
+                    <DropdownMenuTrigger as-child>
+                      <button
+                        type="button"
+                        class="grid h-[36px] w-7 place-items-center rounded-r-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                        :aria-label="t('settings.about.copy', {})"
+                        :title="t('webui.recipes.copySyntax', {})"
+                        aria-haspopup="menu"
+                        data-testid="recipe-detail-copy-menu"
+                      >
+                        <ChevronDown :size="14" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" :class="menuContentClass">
+                        <DropdownMenuItem :class="menuItemClass" :disabled="!promptCopyText.trim()" data-testid="recipe-copy-menu-prompt" @select="copyText(promptCopyText, 'prompt')">
+                          <Copy :size="14" :class="menuIconClass" aria-hidden="true" />
+                          <span class="flex-1">{{ t('webui.detail.copyPrompt', {}) }}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem :class="menuItemClass" :disabled="!negativeCopyText.trim()" data-testid="recipe-copy-menu-negative" @select="copyText(negativeCopyText, 'negative')">
+                          <Copy :size="14" :class="menuIconClass" aria-hidden="true" />
+                          <span class="flex-1">{{ t('webui.detail.copyNegativePrompt', {}) }}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
+                        <DropdownMenuCheckboxItem
+                          :model-value="stripLoraOnCopy"
+                          :class="menuItemClass"
+                          :title="t('webui.recipes.stripLoraTooltip', {})"
+                          data-testid="recipe-strip-lora-menu-toggle"
+                          @update:model-value="setStripLoraOnCopy"
+                        >
+                          <span class="w-3.5 flex-none" aria-hidden="true">
+                            <Check v-if="stripLoraOnCopy" :size="13" :stroke-width="2.2" class="text-accent" />
+                          </span>
+                          <span class="flex-1">{{ t('webui.recipes.stripLoraLabel', {}) }}</span>
+                        </DropdownMenuCheckboxItem>
+                      </DropdownMenuContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuRoot>
+                </div>
+
                 <button
                   type="button"
-                  class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium text-ink-soft transition hover:bg-hover hover:text-ink disabled:opacity-45"
-                  :disabled="!stats.nonExcluded"
-                  :title="t('webui.recipes.copySyntax', {})"
-                  data-testid="recipe-detail-copy-syntax"
-                  @click="actions.copySyntax(props.recipeId)"
+                  class="grid size-[36px] place-items-center rounded-lg border border-line-strong bg-transparent transition-colors hover:bg-hover"
+                  :class="recipe.favorite ? 'text-gold' : 'text-ink-soft'"
+                  :aria-label="t(recipe.favorite ? 'webui.recipes.favoriteRemove' : 'webui.recipes.favoriteAdd', {})"
+                  :title="t(recipe.favorite ? 'webui.recipes.favoriteRemove' : 'webui.recipes.favoriteAdd', {})"
+                  :aria-pressed="recipe.favorite ? 'true' : 'false'"
+                  data-testid="recipe-detail-favorite"
+                  @click="actions.toggleFavorite(recipe)"
                 >
-                  <Copy :size="13" aria-hidden="true" />
-                  <span>{{ t('settings.about.copy', {}) }}</span>
+                  <Star :size="15" :stroke-width="1.7" :fill="recipe.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
                 </button>
               </div>
 
-              <!-- Tags -->
-              <section data-testid="recipe-detail-tags-section">
-                <div class="mb-1.5 flex items-center justify-between gap-2">
-                  <span class="text-xs font-medium text-ink-soft">{{ t('webui.recipes.tagsLabel', {}) }}</span>
+              <button
+                type="button"
+                class="ml-auto grid size-[36px] place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:border-danger/45 hover:bg-danger/10 hover:text-danger focus-visible:border-danger/45 focus-visible:text-danger focus-visible:outline-none"
+                :aria-label="t('common.actions.delete', {})"
+                :title="t('recipes.actions.deleteRecipeWithShortcut', {})"
+                aria-keyshortcuts="Delete"
+                data-testid="recipe-detail-delete"
+                @click="actions.openDelete([props.recipeId])"
+              >
+                <Trash2 :size="15" :stroke-width="1.6" aria-hidden="true" />
+              </button>
+            </div>
+
+            <!-- Overview body -->
+            <div class="flex flex-1 flex-col" data-testid="recipe-detail-body">
+              <!-- Base model context card -->
+              <section class="lm-ov-context mt-2.5" data-testid="recipe-detail-context-panel">
+                <div
+                  v-if="editingField !== 'base'"
+                  class="lm-context-row lm-context-row--three lm-lowfreq-row"
+                  data-testid="recipe-detail-base-section"
+                >
+                  <span class="lm-context-label">{{ t('webui.detail.baseModelLabel', {}) }}</span>
+                  <div class="min-w-0">
+                    <span
+                      v-if="recipe.base_model"
+                      class="inline-flex h-7 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent"
+                      :title="recipe.base_model"
+                      data-testid="recipe-base-chip"
+                    >
+                      <span class="truncate">{{ recipe.base_model }}</span>
+                    </span>
+                    <span v-else class="text-xs text-muted">—</span>
+                  </div>
                   <button
-                    v-if="editingField !== 'tags'"
                     type="button"
-                    class="grid size-6 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
-                    :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.recipes.tagsLabel', {}) })"
-                    data-testid="recipe-edit-tags-btn"
-                    @click="startEdit('tags')"
+                    class="lm-field-edit-btn lm-lowfreq-edit-btn"
+                    :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.detail.baseModelLabel', {}) })"
+                    :title="t('webui.recipes.editFieldAria', { field: t('webui.detail.baseModelLabel', {}) })"
+                    data-testid="recipe-edit-base-btn"
+                    @click="startEdit('base')"
                   >
-                    <Pencil :size="12" aria-hidden="true" />
+                    <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                   </button>
                 </div>
-                <div v-if="editingField !== 'tags'" class="flex flex-wrap gap-1.5">
-                  <span v-for="tag in recipe.tags || []" :key="tag" class="rounded-md bg-surface-2 px-2 py-0.5 text-xs text-ink-soft">{{ tag }}</span>
-                  <span v-if="!(recipe.tags || []).length" class="text-xs text-subtle">—</span>
-                </div>
-                <div v-else class="space-y-2 rounded-xl border border-accent-border bg-surface p-3" data-testid="recipe-inline-tags">
+                <div v-else class="py-1.5" data-testid="recipe-inline-base">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span v-for="tag in tagDrafts" :key="tag" class="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-0.5 text-xs text-ink">
-                      <span>{{ tag }}</span>
-                      <button type="button" class="text-muted hover:text-ink" :aria-label="t('webui.library.removeTagAria', { tag })" @click="tagDrafts = tagDrafts.filter((item) => item !== tag)">
-                        <X :size="11" aria-hidden="true" />
-                      </button>
-                    </span>
-                    <input
-                      v-model="tagInputDraft"
-                      type="text"
-                      class="h-7 min-w-[120px] flex-1 rounded bg-transparent px-1 text-xs text-ink outline-none"
-                      :placeholder="t('recipes.controls.import.addTagPlaceholder', {})"
-                      :aria-label="t('webui.recipes.tagsLabel', {})"
-                      data-testid="recipe-inline-editor-input"
-                      @keydown="onTagKeydown"
+                    <BaseModelCombobox
+                      ref="baseComboRef"
+                      v-model="baseDraft"
+                      :inference-text="recipeBaseInferenceText"
+                      input-testid="recipe-inline-editor-input"
+                      input-id="recipe-base-input"
+                      list-testid="recipe-base-options"
+                      option-testid="recipe-base-option"
+                      @submit="saveInline"
                     />
+                    <button type="button" class="lm-inline-cancel-btn" @click="closeEditor">
+                      {{ t('common.actions.cancel', {}) }}
+                    </button>
+                    <button
+                      type="button"
+                      class="lm-inline-save-btn"
+                      :disabled="saveDisabled"
+                      data-testid="recipe-inline-save"
+                      @click="saveInline"
+                    >
+                      {{ t('common.actions.save', {}) }}
+                    </button>
                   </div>
-                  <p v-if="tagValidationError" class="m-0 text-xs text-danger" role="alert" data-testid="recipe-tag-error">{{ tagValidationError }}</p>
-                  <div class="flex justify-end gap-2">
-                    <button type="button" class="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-medium text-ink-soft hover:bg-hover" @click="closeEditor">{{ t('common.actions.cancel', {}) }}</button>
-                    <button type="button" class="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink disabled:opacity-50" :disabled="saveDisabled" data-testid="recipe-inline-save" @click="saveInline">{{ t('common.actions.save', {}) }}</button>
-                  </div>
+                  <p v-if="inlineError" class="m-0 mt-1.5 text-xs text-danger" role="alert">{{ inlineError }}</p>
                 </div>
               </section>
 
-              <!-- Base model -->
-              <section class="flex items-center justify-between gap-3 border-y border-line py-2.5" data-testid="recipe-detail-base-section">
-                <div class="flex min-w-0 flex-1 items-center gap-3">
-                  <span class="w-[86px] flex-none text-xs font-medium text-ink-soft">{{ t('webui.detail.baseModelLabel', {}) }}</span>
-                  <template v-if="editingField !== 'base'">
-                    <span class="truncate text-[13px] text-ink">{{ recipe.base_model || '—' }}</span>
+              <!-- Generation parameters: flat peer sections Params -> Prompt -> Negative -->
+              <section class="lm-ov-text-block" data-testid="recipe-detail-params">
+                <div class="flex min-h-7 items-center justify-between gap-2">
+                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">{{ t('webui.recipes.parametersLabel', {}) }}</h2>
+                  <button
+                    type="button"
+                    :class="iconActionClass"
+                    :disabled="!paramsItems.length"
+                    :aria-label="t('webui.detail.sendParamsToWorkflow', {})"
+                    :title="t('webui.detail.sendParamsToWorkflow', {})"
+                    data-testid="recipe-params-send"
+                    @click="(e) => actions.sendGenParams(recipe?.gen_params, e)"
+                  >
+                    <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="mt-1.5 flex flex-wrap items-baseline gap-x-3.5 gap-y-1.5">
+                  <template v-if="paramsItems.length">
+                    <span v-for="item in paramsItems" :key="item.key" class="inline-flex items-baseline gap-1">
+                      <span class="shrink-0 lm-t-xs text-subtle">{{ t(item.labelKey, {}) }}:</span>
+                      <span class="shrink-0 font-mono lm-t-xs font-medium text-ink">{{ item.value }}</span>
+                    </span>
                   </template>
+                  <span v-else class="lm-t-xs text-muted">—</span>
                 </div>
-                <button
-                  v-if="editingField !== 'base'"
-                  type="button"
-                  class="grid size-6 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
-                  :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.detail.baseModelLabel', {}) })"
-                  data-testid="recipe-edit-base-btn"
-                  @click="startEdit('base')"
-                >
-                  <Pencil :size="12" aria-hidden="true" />
-                </button>
               </section>
-              <div v-if="editingField === 'base'" class="space-y-2" data-testid="recipe-inline-base">
-                <input
-                  v-model="baseDraft"
-                  type="text"
-                  class="h-8 w-full rounded-lg border border-accent bg-surface px-2.5 text-xs text-ink outline-none"
-                  :placeholder="t('webui.recipes.baseModelPlaceholder', {})"
-                  :aria-label="t('webui.detail.baseModelLabel', {})"
-                  data-testid="recipe-inline-editor-input"
-                  @keydown.enter.prevent="saveInline"
-                  @keydown.esc.stop.prevent="closeEditor"
-                />
-                <div class="flex justify-end gap-2">
-                  <button type="button" class="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-medium text-ink-soft hover:bg-hover" @click="closeEditor">{{ t('common.actions.cancel', {}) }}</button>
-                  <button type="button" class="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink disabled:opacity-50" :disabled="saveDisabled" data-testid="recipe-inline-save" @click="saveInline">{{ t('common.actions.save', {}) }}</button>
+
+              <!-- Prompt -->
+              <section class="lm-ov-text-block" data-testid="recipe-detail-prompt-section">
+                <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
+                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.promptLabel', {}) }}</h2>
+                  <div class="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      :class="iconActionClass"
+                      :disabled="!promptCopyText.trim()"
+                      :aria-label="t('webui.detail.sendPromptToWorkflow', {})"
+                      :title="t('webui.detail.sendPromptToWorkflow', {})"
+                      data-testid="recipe-prompt-send"
+                      @click="(e) => actions.sendPromptText(promptCopyText, false, e)"
+                    >
+                      <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      :class="iconActionClass"
+                      :disabled="!promptCopyText.trim()"
+                      :aria-label="t('webui.detail.copyPrompt', {})"
+                      :title="t('webui.detail.copyPrompt', {})"
+                      data-testid="recipe-prompt-copy"
+                      @click="copyText(promptCopyText, 'prompt')"
+                    >
+                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                    </button>
+                    <button
+                      v-if="editingField !== 'prompt'"
+                      type="button"
+                      class="lm-field-edit-btn lm-edit-btn-quiet"
+                      :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.detail.promptLabel', {}) })"
+                      :title="t('webui.recipes.editFieldAria', { field: t('webui.detail.promptLabel', {}) })"
+                      data-testid="recipe-edit-prompt-btn"
+                      @click="startEdit('prompt')"
+                    >
+                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <!-- One hairline panel: Prompt / Negative / Parameters -->
-              <div class="divide-y divide-line overflow-hidden rounded-xl border border-line" data-testid="recipe-detail-prompt-panel">
-                <!-- Prompt -->
-                <section class="p-4" data-testid="recipe-detail-prompt-section">
-                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-medium text-ink-soft">{{ t('webui.detail.promptLabel', {}) }}</span>
-                    <div class="flex flex-wrap items-center gap-2.5">
-                      <span class="inline-flex items-center gap-1.5" :title="t('webui.recipes.stripLoraTooltip', {})">
-                        <button
-                          type="button"
-                          role="switch"
-                          :aria-checked="stripLora ? 'true' : 'false'"
-                          class="relative h-[17px] w-[30px] flex-none rounded-full border transition-colors"
-                          :class="stripLora ? 'border-accent bg-accent' : 'border-line-strong bg-surface-3'"
-                          data-testid="recipe-strip-lora-switch"
-                          @click="stripLora = !stripLora"
-                        >
-                          <span class="absolute left-[2px] top-1/2 size-[13px] -translate-y-1/2 rounded-full bg-white transition-transform" :class="stripLora ? 'translate-x-[13px]' : ''" aria-hidden="true" />
-                        </button>
-                        <span class="text-[11px] text-muted">{{ t('webui.recipes.stripLoraLabel', {}) }}</span>
-                      </span>
-                      <button
-                        type="button"
-                        class="text-xs font-medium text-accent hover:underline disabled:opacity-40"
-                        :disabled="!displayPrompt.trim()"
-                        :title="t('webui.detail.sendPromptToWorkflow', {})"
-                        data-testid="recipe-prompt-send"
-                        @click="(e) => actions.sendPromptText(displayPrompt, e)"
-                      >
-                        {{ t('uiHelpers.nodeSelector.send', {}) }}
-                      </button>
-                      <button
-                        type="button"
-                        class="text-xs font-medium text-ink-soft hover:text-ink disabled:opacity-40"
-                        :disabled="!displayPrompt.trim()"
-                        :title="t('webui.detail.copyPrompt', {})"
-                        data-testid="recipe-prompt-copy"
-                        @click="copyText(displayPrompt, 'prompt')"
-                      >
-                        {{ t('settings.about.copy', {}) }}
-                      </button>
-                      <button
-                        v-if="editingField !== 'prompt'"
-                        type="button"
-                        class="grid size-6 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
-                        :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.detail.promptLabel', {}) })"
-                        data-testid="recipe-edit-prompt-btn"
-                        @click="startEdit('prompt')"
-                      >
-                        <Pencil :size="12" aria-hidden="true" />
-                      </button>
-                    </div>
+                <template v-if="editingField !== 'prompt'">
+                  <div class="lm-fade-host" :class="{ 'is-clamped': !promptExpanded && promptOverflow }">
+                    <p
+                      ref="promptBodyEl"
+                      class="lm-ov-notes-body"
+                      :class="{ 'lm-text-clamp-4': !promptExpanded }"
+                      data-testid="recipe-prompt-text"
+                    >{{ origPrompt || '—' }}</p>
                   </div>
-                  <p v-if="editingField !== 'prompt'" class="m-0 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink" data-testid="recipe-prompt-text">{{ displayPrompt || '—' }}</p>
-                  <div v-else class="space-y-2">
-                    <textarea v-model="promptDraft" rows="5" class="w-full rounded-lg border border-accent bg-surface p-2.5 text-xs leading-relaxed text-ink outline-none" data-testid="recipe-prompt-textarea" />
-                    <p v-if="inlineError" class="m-0 text-xs text-danger" role="alert">{{ inlineError }}</p>
-                    <div class="flex justify-end gap-2">
-                      <button type="button" class="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-medium text-ink-soft hover:bg-hover" @click="closeEditor">{{ t('common.actions.cancel', {}) }}</button>
-                      <button type="button" class="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink disabled:opacity-50" :disabled="saveDisabled" data-testid="recipe-inline-save" @click="saveInline">{{ t('common.actions.save', {}) }}</button>
-                    </div>
+                  <button
+                    v-if="promptOverflow || promptExpanded"
+                    type="button"
+                    class="lm-text-link-btn"
+                    :aria-expanded="promptExpanded ? 'true' : 'false'"
+                    data-testid="recipe-prompt-toggle"
+                    @click="promptExpanded = !promptExpanded"
+                  >{{ promptExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
+                </template>
+                <div v-else class="mt-1.5" data-testid="recipe-inline-prompt">
+                  <textarea
+                    v-model="promptDraft"
+                    rows="5"
+                    class="lm-inline-textarea"
+                    :aria-label="t('webui.detail.promptLabel', {})"
+                    @keydown.esc.stop.prevent="closeEditor"
+                    data-testid="recipe-prompt-textarea"
+                  />
+                  <p v-if="inlineError" class="m-0 mt-1.5 text-xs text-danger" role="alert">{{ inlineError }}</p>
+                  <div class="mt-2 flex justify-end gap-1.5">
+                    <button type="button" class="lm-inline-cancel-btn" @click="closeEditor">
+                      {{ t('common.actions.cancel', {}) }}
+                    </button>
+                    <button
+                      type="button"
+                      class="lm-inline-save-btn"
+                      :disabled="saveDisabled"
+                      data-testid="recipe-inline-save"
+                      @click="saveInline"
+                    >
+                      {{ t('common.actions.save', {}) }}
+                    </button>
                   </div>
-                </section>
+                </div>
+              </section>
 
-                <!-- Negative -->
-                <section class="p-4" data-testid="recipe-detail-negative-section">
-                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-medium text-ink-soft">{{ t('webui.detail.negativePrompt', {}) }}</span>
-                    <div class="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        class="text-xs font-medium text-accent hover:underline disabled:opacity-40"
-                        :disabled="!displayNegative.trim()"
-                        :title="t('webui.detail.sendNegativePromptToWorkflow', {})"
-                        data-testid="recipe-negative-send"
-                        @click="(e) => actions.sendPromptText(displayNegative, e)"
-                      >
-                        {{ t('uiHelpers.nodeSelector.send', {}) }}
-                      </button>
-                      <button
-                        type="button"
-                        class="text-xs font-medium text-ink-soft hover:text-ink disabled:opacity-40"
-                        :disabled="!displayNegative.trim()"
-                        :title="t('webui.detail.copyNegativePrompt', {})"
-                        data-testid="recipe-negative-copy"
-                        @click="copyText(displayNegative, 'negative')"
-                      >
-                        {{ t('settings.about.copy', {}) }}
-                      </button>
-                      <button
-                        v-if="editingField !== 'negative'"
-                        type="button"
-                        class="grid size-6 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
-                        :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.detail.negativePrompt', {}) })"
-                        data-testid="recipe-edit-negative-btn"
-                        @click="startEdit('negative')"
-                      >
-                        <Pencil :size="12" aria-hidden="true" />
-                      </button>
-                    </div>
+              <!-- Negative -->
+              <section class="lm-ov-text-block" data-testid="recipe-detail-negative-section">
+                <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
+                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.negativePrompt', {}) }}</h2>
+                  <div class="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      :class="iconActionClass"
+                      :disabled="!negativeCopyText.trim()"
+                      :aria-label="t('webui.detail.sendNegativePromptToWorkflow', {})"
+                      :title="t('webui.detail.sendNegativePromptToWorkflow', {})"
+                      data-testid="recipe-negative-send"
+                      @click="(e) => actions.sendPromptText(negativeCopyText, true, e)"
+                    >
+                      <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      :class="iconActionClass"
+                      :disabled="!negativeCopyText.trim()"
+                      :aria-label="t('webui.detail.copyNegativePrompt', {})"
+                      :title="t('webui.detail.copyNegativePrompt', {})"
+                      data-testid="recipe-negative-copy"
+                      @click="copyText(negativeCopyText, 'negative')"
+                    >
+                      <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                    </button>
+                    <button
+                      v-if="editingField !== 'negative'"
+                      type="button"
+                      class="lm-field-edit-btn lm-edit-btn-quiet"
+                      :aria-label="t('webui.recipes.editFieldAria', { field: t('webui.detail.negativePrompt', {}) })"
+                      :title="t('webui.recipes.editFieldAria', { field: t('webui.detail.negativePrompt', {}) })"
+                      data-testid="recipe-edit-negative-btn"
+                      @click="startEdit('negative')"
+                    >
+                      <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
+                    </button>
                   </div>
-                  <p v-if="editingField !== 'negative'" class="m-0 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted">{{ displayNegative || '—' }}</p>
-                  <div v-else class="space-y-2">
-                    <textarea v-model="negativeDraft" rows="3" class="w-full rounded-lg border border-accent bg-surface p-2.5 text-xs leading-relaxed text-ink outline-none" data-testid="recipe-negative-textarea" />
-                    <p v-if="inlineError" class="m-0 text-xs text-danger" role="alert">{{ inlineError }}</p>
-                    <div class="flex justify-end gap-2">
-                      <button type="button" class="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-medium text-ink-soft hover:bg-hover" @click="closeEditor">{{ t('common.actions.cancel', {}) }}</button>
-                      <button type="button" class="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-ink disabled:opacity-50" :disabled="saveDisabled" data-testid="recipe-inline-save" @click="saveInline">{{ t('common.actions.save', {}) }}</button>
-                    </div>
-                  </div>
-                </section>
+                </div>
 
-                <!-- Parameters -->
-                <section class="px-4 py-3">
-                  <p class="mb-2 text-xs font-medium text-ink-soft">{{ t('webui.recipes.parametersLabel', {}) }}</p>
-                  <div class="flex flex-wrap gap-x-5 gap-y-2" data-testid="recipe-detail-params">
-                    <div v-for="item in paramsItems" :key="item.key" class="flex items-baseline gap-2">
-                      <span class="text-xs text-muted">{{ t(item.labelKey, {}) }}</span>
-                      <span class="font-mono text-xs text-ink-strong">{{ item.value }}</span>
-                    </div>
-                    <span v-if="!paramsItems.length" class="text-xs text-subtle">—</span>
+                <template v-if="editingField !== 'negative'">
+                  <div class="lm-fade-host" :class="{ 'is-clamped': !negativeExpanded && negativeOverflow }">
+                    <p
+                      ref="negativeBodyEl"
+                      class="lm-ov-notes-body"
+                      :class="{ 'lm-text-clamp-4': !negativeExpanded }"
+                      data-testid="recipe-negative-text"
+                    >{{ origNegative || '—' }}</p>
                   </div>
-                </section>
-              </div>
+                  <button
+                    v-if="negativeOverflow || negativeExpanded"
+                    type="button"
+                    class="lm-text-link-btn"
+                    :aria-expanded="negativeExpanded ? 'true' : 'false'"
+                    data-testid="recipe-negative-toggle"
+                    @click="negativeExpanded = !negativeExpanded"
+                  >{{ negativeExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
+                </template>
+                <div v-else class="mt-1.5" data-testid="recipe-inline-negative">
+                  <textarea
+                    v-model="negativeDraft"
+                    rows="3"
+                    class="lm-inline-textarea"
+                    :aria-label="t('webui.detail.negativePrompt', {})"
+                    @keydown.esc.stop.prevent="closeEditor"
+                    data-testid="recipe-negative-textarea"
+                  />
+                  <p v-if="inlineError" class="m-0 mt-1.5 text-xs text-danger" role="alert">{{ inlineError }}</p>
+                  <div class="mt-2 flex justify-end gap-1.5">
+                    <button type="button" class="lm-inline-cancel-btn" @click="closeEditor">
+                      {{ t('common.actions.cancel', {}) }}
+                    </button>
+                    <button
+                      type="button"
+                      class="lm-inline-save-btn"
+                      :disabled="saveDisabled"
+                      data-testid="recipe-inline-save"
+                      @click="saveInline"
+                    >
+                      {{ t('common.actions.save', {}) }}
+                    </button>
+                  </div>
+                </div>
+              </section>
 
               <!-- Resources -->
-              <section data-testid="recipe-detail-resources">
-                <h3 class="mb-2 text-xs font-semibold text-ink-soft">{{ t('webui.recipes.resourcesLabel', {}) }}</h3>
-                <div class="divide-y divide-line overflow-hidden rounded-xl border border-line">
+              <section class="mt-3 min-w-0" data-testid="recipe-detail-resources">
+                <div class="flex min-h-7 items-center justify-between gap-2">
+                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">
+                    {{ t('webui.recipes.resourcesLabel', {}) }}
+                    <span v-if="resourceCount" class="ml-1.5 font-mono text-[11px] font-normal text-subtle">{{ resourceCount }}</span>
+                  </h2>
+                </div>
+
+                <div class="mt-1 divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-surface">
                   <!-- Checkpoint -->
                   <div v-if="recipe.checkpoint">
-                    <div class="flex items-center gap-3 px-3.5 py-2.5" data-testid="recipe-resource-checkpoint">
+                    <div class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2" data-testid="recipe-resource-checkpoint">
                       <span class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
-                        <Workflow :size="15" aria-hidden="true" />
+                        <Workflow :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
-                      <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink" :title="checkpointDisplayName(recipe.checkpoint)">{{ checkpointDisplayName(recipe.checkpoint) }}</span>
-                      <span v-if="checkpointChipState(recipe.checkpoint)" class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium" :class="checkpointChipState(recipe.checkpoint)?.kind === 'deleted' ? 'bg-surface-2 text-muted' : 'bg-amber-500/12 text-amber'">
-                        {{ checkpointChipState(recipe.checkpoint)?.label }}
-                      </span>
-                      <button v-if="checkpointReconnected" type="button" class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-accent hover:bg-accent-soft" @click="undoCheckpointReconnect">
-                        <Undo2 :size="12" aria-hidden="true" />
-                        {{ t('recipes.resources.undoReconnect', {}) }}
-                      </button>
-                      <button
-                        v-if="!recipe.checkpoint.inLibrary && !recipe.checkpoint.isDeleted"
-                        type="button"
-                        class="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-accent transition hover:bg-accent-soft"
-                        data-testid="recipe-checkpoint-download"
-                        @click="downloadCheckpoint(recipe.checkpoint)"
-                      >{{ t('recipes.resources.download', {}) }}</button>
-                      <button
-                        type="button"
-                        class="inline-flex h-7 items-center rounded-md px-2 text-xs text-muted transition hover:bg-hover hover:text-ink"
-                        data-testid="recipe-checkpoint-reconnect-btn"
-                        @click="openReconnect('checkpoint')"
-                      >
-                        {{ t('recipes.resources.reconnect', {}) }}
-                      </button>
+                      <div class="flex min-w-0 flex-1 items-baseline gap-2">
+                        <span class="truncate text-[12.5px] font-medium text-ink" :title="checkpointDisplayName(recipe.checkpoint)">
+                          {{ checkpointDisplayName(recipe.checkpoint) }}
+                        </span>
+                      </div>
+                      <span
+                        v-if="checkpointChipState(recipe.checkpoint)"
+                        class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium"
+                        :class="statusChipClass(checkpointChipState(recipe.checkpoint)?.kind)"
+                      >{{ checkpointChipState(recipe.checkpoint)?.label }}</span>
+
+                      <div class="flex flex-none items-center gap-0.5">
+                        <button
+                          v-if="checkpointReconnected"
+                          type="button"
+                          :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          data-testid="recipe-checkpoint-undo-inline"
+                          @click="undoCheckpointReconnect"
+                        >
+                          <Undo2 :size="12" aria-hidden="true" />
+                          {{ t('recipes.resources.undoReconnect', {}) }}
+                        </button>
+                        <button
+                          v-if="!recipe.checkpoint.inLibrary && !recipe.checkpoint.isDeleted"
+                          type="button"
+                          :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          data-testid="recipe-checkpoint-download"
+                          @click="downloadCheckpoint(recipe.checkpoint)"
+                        >
+                          {{ t('recipes.resources.download', {}) }}
+                        </button>
+                        <button
+                          type="button"
+                          :class="[rowTextBtnClass, reconnectTarget === 'checkpoint' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink']"
+                          :aria-expanded="reconnectTarget === 'checkpoint' ? 'true' : 'false'"
+                          data-testid="recipe-checkpoint-reconnect-btn"
+                          @click="openReconnect('checkpoint')"
+                        >
+                          {{ t('recipes.resources.reconnect', {}) }}
+                        </button>
+                      </div>
                     </div>
+
                     <!-- Checkpoint inline reconnect -->
-                    <div v-if="reconnectTarget === 'checkpoint'" class="space-y-2 border-t border-line bg-surface/40 px-3.5 py-3" data-testid="recipe-checkpoint-reconnect-panel">
+                    <div
+                      v-if="reconnectTarget === 'checkpoint'"
+                      class="space-y-2 border-t border-line bg-ground/50 px-3.5 py-3"
+                      data-testid="recipe-checkpoint-reconnect-panel"
+                    >
                       <input
                         v-model="reconnectQuery"
                         type="text"
-                        class="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-accent-border"
+                        class="h-8 w-full rounded-md border border-line-strong bg-ground px-2.5 text-xs text-ink outline-none focus:border-accent"
                         :placeholder="t('recipes.resources.checkpointReconnectPlaceholder', {})"
                         :aria-label="t('webui.recipes.reconnectQueryAria', {})"
                         data-testid="recipe-reconnect-input"
@@ -1121,14 +1765,14 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                           v-for="s in suggestions"
                           :key="s.target_name || s.file_path"
                           type="button"
-                          class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition hover:bg-hover disabled:opacity-50"
+                          class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-hover disabled:opacity-50"
                           :disabled="reconnectBusy"
                           data-testid="recipe-reconnect-suggestion"
                           @click="s.target_name && applyCheckpointReconnect(s.target_name)"
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-ink">{{ suggestionLabel(s) }}</span>
-                            <span v-if="s.base_model" class="block truncate text-[11px] text-muted">{{ s.base_model }}</span>
+                            <span v-if="s.base_model" class="block truncate lm-t-xs text-muted">{{ s.base_model }}</span>
                           </span>
                         </button>
                       </div>
@@ -1137,85 +1781,103 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
 
                   <!-- LoRAs -->
                   <div v-for="(lora, idx) in recipe.loras || []" :key="`${idx}-${lora.file_name || lora.name}`">
-                    <div class="flex items-center gap-3 px-3.5 py-2.5" :class="lora.exclude ? 'opacity-60' : ''" data-testid="recipe-resource-lora">
+                    <div
+                      class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
+                      :class="lora.exclude ? 'opacity-60' : ''"
+                      data-testid="recipe-resource-lora"
+                    >
                       <img
                         v-if="lora.preview_url"
                         :src="runtime.mediaUrl(lora.preview_url)"
                         :alt="loraDisplayName(lora)"
-                        class="size-8 flex-none rounded-md object-cover"
+                        class="size-8 flex-none rounded-md border border-line object-cover"
                         loading="lazy"
                       />
                       <span v-else class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
-                        <Layers :size="15" aria-hidden="true" />
+                        <Layers :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
                       <div class="flex min-w-0 flex-1 items-baseline gap-2">
-                        <span class="truncate text-[13px] text-ink" :title="loraDisplayName(lora)">{{ loraDisplayName(lora) }}</span>
-                        <span class="flex-none font-mono text-xs text-muted">{{ formatStrength(loraStrength(lora)) }}</span>
+                        <span class="truncate text-[12.5px] text-ink" :title="loraDisplayName(lora)">{{ loraDisplayName(lora) }}</span>
+                        <span class="flex-none font-mono text-xs tabular-nums text-muted">{{ formatStrength(loraStrength(lora)) }}</span>
                       </div>
 
-                      <span v-if="lora.exclude" class="flex-none rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted">{{ t('webui.recipes.excludedChip', {}) }}</span>
+                      <span
+                        v-if="lora.exclude"
+                        class="flex-none rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted"
+                      >{{ t('webui.recipes.excludedChip', {}) }}</span>
                       <span
                         v-else-if="loraChipState(lora)"
                         class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium"
-                        :class="loraChipState(lora)?.kind === 'deleted' ? 'bg-surface-2 text-muted' : 'bg-amber-500/12 text-amber'"
+                        :class="statusChipClass(loraChipState(lora)?.kind)"
                         data-testid="recipe-lora-status-chip"
-                      >
-                        {{ loraChipState(lora)?.label }}
-                      </span>
+                      >{{ loraChipState(lora)?.label }}</span>
 
-                      <button v-if="reconnectedLoraIndices.has(idx)" type="button" class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-accent hover:bg-accent-soft" data-testid="recipe-lora-undo-inline" @click="undoLoraReconnect(idx)">
-                        <Undo2 :size="12" aria-hidden="true" />
-                        {{ t('recipes.resources.undoReconnect', {}) }}
-                      </button>
-
-                      <template v-if="lora.inLibrary && !lora.exclude">
+                      <div class="flex flex-none items-center gap-0.5">
                         <button
+                          v-if="reconnectedLoraIndices.has(idx)"
                           type="button"
-                          class="grid size-7 place-items-center rounded-md text-muted transition hover:bg-hover hover:text-ink"
-                          :aria-label="t('recipes.resources.copyLoraSyntaxTooltip', {})"
-                          :title="t('recipes.resources.copyLoraSyntaxTooltip', {})"
-                          data-testid="recipe-lora-row-copy"
-                          @click="actions.copySyntax(props.recipeId, idx)"
+                          :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          data-testid="recipe-lora-undo-inline"
+                          @click="undoLoraReconnect(idx)"
                         >
-                          <Copy :size="13" aria-hidden="true" />
+                          <Undo2 :size="12" aria-hidden="true" />
+                          {{ t('recipes.resources.undoReconnect', {}) }}
+                        </button>
+
+                        <template v-if="lora.inLibrary && !lora.exclude">
+                          <button
+                            type="button"
+                            class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                            :aria-label="t('recipes.resources.copyLoraSyntaxTooltip', {})"
+                            :title="t('recipes.resources.copyLoraSyntaxTooltip', {})"
+                            data-testid="recipe-lora-row-copy"
+                            @click="actions.copySyntax(props.recipeId, idx)"
+                          >
+                            <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                            :aria-label="t('recipes.resources.sendLoraTooltip', {})"
+                            :title="t('recipes.resources.sendLoraTooltip', {})"
+                            data-testid="recipe-lora-row-send"
+                            @click="actions.sendSingleLoraToken(props.recipeId, idx)"
+                          >
+                            <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                          </button>
+                        </template>
+
+                        <button
+                          v-if="!lora.inLibrary && !lora.isDeleted"
+                          type="button"
+                          :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          data-testid="recipe-lora-download"
+                          @click="actions.downloadSingleLora(lora)"
+                        >
+                          {{ t('recipes.resources.download', {}) }}
                         </button>
                         <button
                           type="button"
-                          class="grid size-7 place-items-center rounded-md text-muted transition hover:bg-hover hover:text-ink"
-                          :aria-label="t('recipes.resources.sendLoraTooltip', {})"
-                          :title="t('recipes.resources.sendLoraTooltip', {})"
-                          data-testid="recipe-lora-row-send"
-                          @click="actions.sendSingleLoraToken(props.recipeId, idx)"
+                          :class="[rowTextBtnClass, reconnectTarget === idx ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink']"
+                          :aria-expanded="reconnectTarget === idx ? 'true' : 'false'"
+                          :data-testid="`recipe-lora-reconnect-${idx}`"
+                          @click="openReconnect(idx)"
                         >
-                          <Send :size="13" aria-hidden="true" />
+                          {{ t('recipes.resources.reconnect', {}) }}
                         </button>
-                      </template>
-
-                      <button
-                        v-if="!lora.inLibrary && !lora.isDeleted"
-                        type="button"
-                        class="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-accent transition hover:bg-accent-soft"
-                        data-testid="recipe-lora-download"
-                        @click="actions.downloadSingleLora(lora)"
-                      >
-                        {{ t('recipes.resources.download', {}) }}
-                      </button>
-                      <button
-                        type="button"
-                        class="inline-flex h-7 items-center rounded-md px-2 text-xs text-muted transition hover:bg-hover hover:text-ink"
-                        :data-testid="`recipe-lora-reconnect-${idx}`"
-                        @click="openReconnect(idx)"
-                      >
-                        {{ t('recipes.resources.reconnect', {}) }}
-                      </button>
+                      </div>
                     </div>
 
                     <!-- LoRA inline reconnect -->
-                    <div v-if="reconnectTarget === idx" class="space-y-2 border-t border-line bg-surface/40 px-3.5 py-3" data-testid="recipe-lora-reconnect-panel">
+                    <div
+                      v-if="reconnectTarget === idx"
+                      class="space-y-2 border-t border-line bg-ground/50 px-3.5 py-3"
+                      data-testid="recipe-lora-reconnect-panel"
+                    >
                       <input
                         v-model="reconnectQuery"
                         type="text"
-                        class="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-accent-border"
+                        class="h-8 w-full rounded-md border border-line-strong bg-ground px-2.5 text-xs text-ink outline-none focus:border-accent"
                         :placeholder="t('recipes.resources.reconnectPlaceholder', {})"
                         :aria-label="t('webui.recipes.reconnectQueryAria', {})"
                         data-testid="recipe-reconnect-input"
@@ -1228,14 +1890,14 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                           v-for="s in suggestions"
                           :key="s.target_name || s.file_path"
                           type="button"
-                          class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition hover:bg-hover disabled:opacity-50"
+                          class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-hover disabled:opacity-50"
                           :disabled="reconnectBusy"
                           data-testid="recipe-reconnect-suggestion"
                           @click="s.target_name && applyLoraReconnect(idx, s.target_name)"
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-ink">{{ suggestionLabel(s) }}</span>
-                            <span class="block truncate text-[11px] text-muted">
+                            <span class="block truncate lm-t-xs text-muted">
                               {{ [s.base_model, s.file_name].filter(Boolean).join(' · ') }}
                             </span>
                           </span>
@@ -1249,55 +1911,101 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
                   </p>
                 </div>
               </section>
-            </div>
 
-            <!-- 40px footer without Close (ID + Updated date only) -->
-            <div class="flex h-10 flex-none items-center justify-between gap-4 border-t border-line px-5" data-testid="recipe-detail-footer">
-              <span class="font-mono text-[11px] text-muted" :title="recipe.id">{{ recipe.id.slice(0, 8) }}</span>
-              <span class="text-[11px] text-muted">{{ recipe.modified_formatted || '' }}</span>
+              <!-- Meta footer: clickable file location on the left, ID + copy on the right -->
+              <div class="mt-auto pt-4">
+                <div class="lm-hash-footnote" data-testid="recipe-detail-footer">
+                  <button
+                    v-if="folderLocationLabel"
+                    type="button"
+                    class="inline-flex min-w-0 max-w-[68%] items-center gap-1.5 rounded px-1 py-0.5 font-mono text-[11px] text-subtle transition-colors hover:bg-hover hover:text-accent"
+                    :title="folderLocationLabel"
+                    :aria-label="t('recipes.modal.actions.openFileLocation', {})"
+                    :disabled="locationBusy"
+                    data-testid="recipe-open-location"
+                    @click="onOpenLocation"
+                  >
+                    <FolderOpen :size="13" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
+                    <span class="truncate">{{ folderLocationLabel }}</span>
+                  </button>
+                  <div class="ml-auto flex shrink-0 items-center gap-2">
+                    <span class="inline-flex items-baseline gap-1.5">
+                      <span class="lm-hash-kind">{{ t('recipes.modal.metadata.id', {}) }}</span>
+                      <span class="lm-hash-value" :title="recipe.id">{{ recipe.id.slice(0, 8) }}</span>
+                    </span>
+                    <button
+                      type="button"
+                      class="grid size-6 place-items-center rounded transition-colors hover:bg-hover hover:text-ink"
+                      :class="idCopied ? 'text-success' : 'text-subtle'"
+                      :title="t('recipes.modal.actions.copyId', {})"
+                      :aria-label="t('recipes.modal.actions.copyId', {})"
+                      data-testid="recipe-copy-id"
+                      @click="copyRecipeId"
+                    >
+                      <Check v-if="idCopied" :size="12" :stroke-width="2" aria-hidden="true" />
+                      <Copy v-else :size="12" :stroke-width="1.7" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </template>
+
+        <BackToTopButton
+          :targets="[sheetEl, inspectorEl]"
+          :threshold="300"
+          position-class="bottom-6 right-6 z-[92]"
+          data-testid="recipe-back-to-top"
+        />
+      </section>
     </div>
   </Teleport>
 
-  <!-- Lightbox -->
-  <Teleport to="body">
-    <div
-      v-if="lightboxOpen && recipe && hasPreviewImage"
-      class="fixed inset-0 z-[145] grid place-items-center bg-black/92 p-6"
-      data-testid="recipe-lightbox"
-      @click="lightboxOpen = false"
-    >
-      <img :src="imageUrl" :alt="recipe.title" class="max-h-full max-w-full object-contain" />
-      <button
-        type="button"
-        class="fixed right-5 top-5 grid size-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"
-        :aria-label="t('common.actions.close', {})"
-        @click.stop="lightboxOpen = false"
-      >
-        <X :size="18" aria-hidden="true" />
-      </button>
-    </div>
-  </Teleport>
+  <!-- Shared Lightbox -->
+  <ShowcaseLightbox
+    :open="lightboxOpen && (hasPreviewImage || isVideo)"
+    :items="lightboxItems"
+    :active-key="lightboxKey"
+    :can-send-to-workflow="!isVideo && hasPreviewImage && !actions.standalone.value"
+    @close="lightboxOpen = false"
+    @reveal="blurRevealed = true"
+    @send-image="onLightboxSendImage"
+  />
 
   <!-- Discard alertdialog -->
   <Teleport to="body">
     <div
       v-if="discardAlertOpen"
-      class="fixed inset-0 z-[150] grid place-items-center p-4"
-      style="background: var(--lm-overlay)"
-      @pointerdown.self="discardAlertOpen = false"
+      class="fixed inset-0 z-[150] grid place-items-center bg-[rgba(4,6,9,0.5)] p-4 backdrop-blur-[2px]"
+      @pointerdown.self="cancelDiscard"
     >
-      <div role="alertdialog" aria-modal="true" :aria-label="t('webui.detail.discardInlineTitle', {})" class="w-[min(400px,calc(100vw-32px))] rounded-2xl border border-line-strong bg-sheet p-5 text-ink shadow-2xl" data-testid="recipe-discard-alert">
-        <h3 class="m-0 text-sm font-semibold text-ink-strong">{{ t('webui.detail.discardInlineTitle', {}) }}</h3>
-        <p class="mb-5 mt-2 text-xs leading-relaxed text-muted">{{ t('webui.detail.metaModal.discardBody', {}) }}</p>
-        <div class="flex justify-end gap-2">
-          <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 text-xs font-medium text-ink-soft hover:bg-hover" data-testid="recipe-discard-keep" @click="discardAlertOpen = false; discardForClose = false; discardForSwitch = ''">
+      <div
+        ref="discardDialogEl"
+        role="alertdialog"
+        aria-modal="true"
+        :aria-label="t('webui.detail.discardInlineTitle', {})"
+        class="w-[min(360px,calc(100vw-32px))] rounded-xl border border-line-strong bg-sheet p-4 text-ink shadow-[var(--lm-shadow)]"
+        data-testid="recipe-discard-alert"
+      >
+        <h2 class="m-0 text-sm font-semibold text-ink">{{ t('webui.detail.discardInlineTitle', {}) }}</h2>
+        <p class="mb-0 mt-1.5 text-xs leading-relaxed text-muted">{{ t('webui.detail.metaModal.discardBody', {}) }}</p>
+        <div class="mt-4 flex justify-end gap-1.5">
+          <button
+            ref="discardKeepBtn"
+            type="button"
+            class="lm-inline-cancel-btn"
+            data-testid="recipe-discard-keep"
+            @click="cancelDiscard"
+          >
             {{ t('webui.detail.metaModal.keepEditing', {}) }}
           </button>
-          <button type="button" class="inline-flex h-9 items-center rounded-lg bg-danger/15 px-3.5 text-xs font-semibold text-danger hover:bg-danger/25" data-testid="recipe-discard-confirm" @click="onDiscardConfirm">
+          <button
+            type="button"
+            class="inline-flex h-8 items-center justify-center rounded-[7px] border border-danger/45 bg-danger/15 px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25"
+            data-testid="recipe-discard-confirm"
+            @click="onDiscardConfirm"
+          >
             {{ t('webui.detail.metaModal.discardChanges', {}) }}
           </button>
         </div>
@@ -1306,7 +2014,6 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
   </Teleport>
 
   <!-- Shared overlays -->
-  <RecipeMoveDialog :open="actions.moveState.open" :recipe-ids="actions.moveState.ids" @close="actions.moveState.open = false" @moved="actions.onMoveDone" />
   <RecipeConfirmDialog
     :open="actions.deleteState.open"
     :title="t('webui.recipes.deleteTitleOne', {})"
@@ -1322,6 +2029,7 @@ const menuDangerClass = 'flex h-8 cursor-pointer items-center gap-2 rounded-[7px
     :x="actions.nodeSelector.x"
     :y="actions.nodeSelector.y"
     :mode="actions.nodeSelector.mode"
+    :action-label="actions.nodeSelector.actionLabel"
     :elevated="true"
     :nodes="actions.nodeSelectorItems.value"
     :can-send-all="actions.nodeSelectorItems.value.length > 1"
