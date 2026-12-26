@@ -4294,6 +4294,7 @@ function clearFilters(): void {
                 <ModelCard
                   :model="model"
                   :settings="ui.settings"
+                  :api-prefix="apiPrefix"
                   :bulk-mode="false"
                   :selected="false"
                   :draggable-card="false"
@@ -4464,6 +4465,7 @@ function clearFilters(): void {
                   v-if="cell.model"
                   :model="cell.model"
                   :settings="ui.settings"
+                  :api-prefix="apiPrefix"
                   :bulk-mode="selection.bulkMode"
                   :selected="selection.isSelected(cell.model.file_path)"
                   :bulk-selected-paths="selection.selected"
@@ -4506,6 +4508,7 @@ function clearFilters(): void {
                 :key="m.file_path"
                 :model="m"
                 :settings="ui.settings"
+                :api-prefix="apiPrefix"
                 :bulk-mode="selection.bulkMode"
                 :selected="selection.isSelected(m.file_path)"
                 :bulk-selected-paths="selection.selected"

@@ -93,11 +93,27 @@ describe('ModelCard hover cycling & group versions link', () => {
     await w.get('[data-testid="card-cover"]').trigger('mouseenter')
     vi.advanceTimersByTime(210)
     await flushPromises()
-    expect(apiMock.fetchLoraMetadata).toHaveBeenCalledWith(model.file_path)
+    expect(apiMock.fetchLoraMetadata).toHaveBeenCalledWith(model.file_path, undefined, undefined, 'loras')
     vi.advanceTimersByTime(610)
     await flushPromises()
     expect(w.get('[data-testid="card-cycle-image"]').classes()).not.toContain('opacity-0')
     w.unmount()
+  })
+
+  it('requests hover metadata through the card library apiPrefix instead of loras', async () => {
+    for (const prefix of ['checkpoints', 'embeddings', 'other', 'workflows', 'wildcards']) {
+      apiMock.fetchExampleImageFiles.mockResolvedValueOnce([])
+      apiMock.fetchLoraMetadata.mockClear()
+      const model = makeCardModel({ civitai: { modelId: 99, name: 'V1' } as never })
+      const w = mount(ModelCard, {
+        props: { model, settings: makeSettings({ card_preview_cycle: true }), apiPrefix: prefix },
+      })
+      await w.get('[data-testid="card-cover"]').trigger('mouseenter')
+      vi.advanceTimersByTime(210)
+      await flushPromises()
+      expect(apiMock.fetchLoraMetadata).toHaveBeenCalledWith(model.file_path, undefined, undefined, prefix)
+      w.unmount()
+    }
   })
 
   it('does not cycle when setting off, NSFW blurred, or over hover controls', async () => {

@@ -39,6 +39,8 @@ const props = withDefaults(
   defineProps<{
     model: LoraModel
     settings: AppSettings
+    /** API prefix of the library this card belongs to (e.g. 'loras', 'checkpoints'). */
+    apiPrefix?: string
     bulkMode?: boolean
     selected?: boolean
     favoritePending?: boolean
@@ -58,6 +60,7 @@ const props = withDefaults(
     excluded?: boolean
   }>(),
   {
+    apiPrefix: 'loras',
     bulkMode: false,
     selected: false,
     favoritePending: false,
@@ -581,8 +584,15 @@ function loadCycleFrames(model: LoraModel, settings: AppSettings): Promise<strin
     let civitai = model.civitai || {}
     // List cache entries are lightweight and omit civitai.images — fetch full
     // CivitAI metadata on hover intent when needed (classic CardPreviewCycler).
+    // Bind to this card's library prefix so hovering a checkpoint/other card
+    // never reads it through the loras endpoint.
     if (!Array.isArray(civitai.images) || civitai.images.length === 0) {
-      const full = await fetchLoraMetadata(model.file_path).catch(() => null)
+      const full = await fetchLoraMetadata(
+        model.file_path,
+        undefined,
+        undefined,
+        props.apiPrefix || 'loras',
+      ).catch(() => null)
       if (full && full.metadata && typeof full.metadata === 'object') {
         civitai = full.metadata as typeof civitai
       }
