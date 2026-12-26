@@ -752,6 +752,7 @@ class StatsRoutes:
                 task_rows,
                 records,
                 days=days,
+                model_type=str(request.query.get('type') or 'all'),
                 table_filter=str(request.query.get('filter') or 'all'),
                 limit=self._int_query(request, 'limit', 8),
                 offset=self._int_query(request, 'offset', 0),

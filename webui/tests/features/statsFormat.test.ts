@@ -30,6 +30,9 @@ describe('statsFormat chart helpers', () => {
     expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(41)
     expect(ticks.every((t) => Number.isInteger(t))).toBe(true)
     expect(niceAxisMax(0, true)[0]).toBe(0)
+    expect(niceAxisMax(2, true)).toEqual([0, 1, 2])
+    expect(niceAxisMax(1, true)).toEqual([0, 1])
+    expect(niceAxisMax(3, true)).toEqual([0, 1, 2, 3])
   })
 
   it('pickTickIndices includes endpoints and respects maxTicks', () => {

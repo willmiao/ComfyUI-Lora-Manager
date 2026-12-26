@@ -27,8 +27,8 @@ const dashboardQuery = useQuery({
 })
 
 const downloadsQuery = useQuery({
-  queryKey: ['stats', 'downloads', 30, 'all', 0] as const,
-  queryFn: () => fetchDownloadAnalytics({ days: 30, filter: 'all', limit: 8, offset: 0 }),
+  queryKey: computed(() => ['stats', 'downloads', 30, props.scope, 'all', 0] as const),
+  queryFn: () => fetchDownloadAnalytics({ days: 30, type: props.scope, filter: 'all', limit: 8, offset: 0 }),
   staleTime: 30_000,
   retry: false,
 })
@@ -189,7 +189,7 @@ const miniBars = computed(() => {
 
     <template v-else>
       <StatSummaryBand v-if="summary" :items="summaryCells" />
-      <div v-else class="h-[92px] animate-pulse rounded-xl border border-line bg-surface-2" />
+      <div v-else class="h-[94px] animate-pulse rounded-xl border border-line bg-surface-2" />
 
       <div v-if="insights.length" class="overflow-hidden rounded-xl border border-line bg-surface">
         <div v-for="(row, idx) in insights" :key="row.key" class="flex items-center gap-3 px-4 py-2.5" :class="idx > 0 ? 'border-t border-line' : ''" data-testid="stats-insight-row">

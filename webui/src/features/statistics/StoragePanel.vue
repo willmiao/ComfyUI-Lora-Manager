@@ -182,7 +182,7 @@ async function reviewInLibrary(): Promise<void> {
 <template>
   <div data-testid="stats-storage-panel" class="flex flex-col gap-3.5">
     <StatSummaryBand v-if="summary" :items="summaryCells" :cols="3" />
-    <div v-else class="h-[90px] animate-pulse rounded-xl border border-line bg-surface-2" />
+    <div v-else class="h-[94px] animate-pulse rounded-xl border border-line bg-surface-2" />
 
     <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
       <SectionCard :title="t('webui.stats.reclaimTitle', {})" :info="t('webui.stats.reclaimInfo', {})" :pad="false" class="xl:col-span-8" data-testid="reclaim-card">

@@ -38,9 +38,9 @@ describe('stats api client and retry builder', () => {
 
   it('fetchDownloadAnalytics uses downloads endpoint', async () => {
     const client = mockClient({ days: 30 })
-    await fetchDownloadAnalytics({ days: 30 }, client)
+    await fetchDownloadAnalytics({ days: 30, type: 'lora' }, client)
     expect(client.get).toHaveBeenCalledWith('/api/lm/stats/download-analytics', {
-      query: { days: 30, filter: 'all', limit: 8, offset: 0 },
+      query: { days: 30, type: 'lora', filter: 'all', limit: 8, offset: 0 },
     })
   })
 

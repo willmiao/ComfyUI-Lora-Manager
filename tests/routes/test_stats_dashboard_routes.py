@@ -163,3 +163,19 @@ async def test_get_stats_download_analytics_handler(dashboard_routes):
     assert data["after_download"]["used"] == 1
     assert data["table"]["items"][0]["name"] == "Used One"
     assert data["table"]["items"][0]["source_url"] == "https://civitai.com/models/100?modelVersionId=10"
+
+
+@pytest.mark.asyncio
+async def test_get_stats_download_analytics_type_scope_param(dashboard_routes):
+    req = make_mocked_request("GET", "/api/lm/stats/download-analytics?days=30&type=checkpoint")
+    res = await dashboard_routes.get_stats_download_analytics(req)
+    body = json.loads(res.text)
+    assert body["success"] is True
+    assert body["data"]["type"] == "checkpoint"
+    assert body["data"]["summary"]["files"] == 0
+    assert body["data"]["table"]["total"] == 0
+
+    req_lora = make_mocked_request("GET", "/api/lm/stats/download-analytics?days=30&type=lora")
+    body_lora = json.loads((await dashboard_routes.get_stats_download_analytics(req_lora)).text)
+    assert body_lora["data"]["summary"]["files"] == 1
+    assert body_lora["data"]["type"] == "lora"

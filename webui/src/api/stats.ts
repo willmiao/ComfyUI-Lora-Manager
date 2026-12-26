@@ -167,6 +167,7 @@ export interface DownloadAttentionItem {
 
 export interface DownloadAnalyticsData {
   days: number
+  type?: ModelScope
   summary: {
     files: number
     lora: number
@@ -254,12 +255,13 @@ export async function fetchStatsModels(
 }
 
 export async function fetchDownloadAnalytics(
-  params: { days?: number; filter?: string; limit?: number; offset?: number },
+  params: { days?: number; type?: ModelScope; filter?: string; limit?: number; offset?: number },
   client: HttpClient = defaultHttp,
 ): Promise<DownloadAnalyticsData> {
   const res = await client.get<StatsEnvelope<DownloadAnalyticsData>>(STATS_ENDPOINTS.downloads, {
     query: {
       days: params.days ?? 30,
+      type: params.type || 'all',
       filter: params.filter || 'all',
       limit: params.limit ?? 8,
       offset: params.offset ?? 0,

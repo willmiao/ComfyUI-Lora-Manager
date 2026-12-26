@@ -7,6 +7,7 @@ import StatsView from '@/features/statistics/StatsView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useSelectionStore } from '@/stores/selection'
 import type { DashboardData, DashboardModelsPage, DownloadAnalyticsData, StatsModelItem } from '@/api/stats'
+import { fetchDownloadAnalytics } from '@/api/stats'
 import enCatalog from '../../../locales/en.json'
 
 const runBatchMock = vi.fn(async (_jobs: unknown[]) => null)
@@ -232,5 +233,17 @@ describe('StatsView integration', () => {
     const w = await mountStats('/statistics?tab=downloads')
     expect(w.find('[data-testid="task-recovery-card"]').exists()).toBe(false)
     expect(w.text()).toContain('After downloading')
+  })
+
+  it('passes global model type scope to Downloads queries and reflects it in URL', async () => {
+    const fetchDl = vi.mocked(fetchDownloadAnalytics)
+    const w = await mountStats('/statistics?tab=downloads')
+    fetchDl.mockClear()
+    await w.find('[data-testid="stats-scope-select"]').setValue('checkpoint')
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 20))
+    await flushPromises()
+    expect(router.currentRoute.value.query.type).toBe('checkpoint')
+    expect(fetchDl).toHaveBeenCalledWith(expect.objectContaining({ type: 'checkpoint' }))
   })
 })

@@ -518,12 +518,14 @@ def build_download_analytics(
     records: list[dict[str, Any]],
     *,
     days: int = 30,
+    model_type: str = "all",
     table_filter: str = "all",
     limit: int = 8,
     offset: int = 0,
     now_ts: float | None = None,
 ) -> dict[str, Any]:
     days = clamp_days(days)
+    scope = normalize_model_scope(model_type)
     now_ts = time.time() if now_ts is None else float(now_ts)
     since_ts = window_start_timestamp(now_ts, days)
 
@@ -570,12 +572,14 @@ def build_download_analytics(
     active_dates: set[str] = set()
 
     for row in file_records:
-        ts = float(row.get("downloaded_at") or 0.0)
-        if ts < since_ts:
-            continue
         mtype = str(row.get("model_type") or "lora")
         if mtype not in MODEL_TYPES:
             mtype = "lora"
+        if scope != "all" and mtype != scope:
+            continue
+        ts = float(row.get("downloaded_at") or 0.0)
+        if ts < since_ts:
+            continue
         d = _local_date_str(ts)
         if d in day_buckets:
             day_buckets[d]["total"] += 1
@@ -719,6 +723,7 @@ def build_download_analytics(
 
     return {
         "days": days,
+        "type": scope,
         "summary": {
             "files": total_files,
             "lora": counts_by_type["lora"],

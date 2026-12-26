@@ -251,6 +251,38 @@ def test_download_analytics_alignment_outcomes_and_task_log() -> None:
     assert failed_item["source_url"] == "https://civitai.com/models/7?modelVersionId=8"
 
 
+def test_download_analytics_model_type_scope() -> None:
+    lora = [_item("k1", "Alpha Model", size=1000, version_id=11, model_id=101)]
+    ckpt = [_item("k2", "Beta Model", size=5000, base="SDXL", version_id=22, model_id=202)]
+    ckpt[0]["file_path"] = "/nvme/models/ckpt/beta.safetensors"
+    usage = {"loras": _usage_map([("k1", 3, {_iso_days_ago(2): 3})])}
+    records = collect_models({"lora": lora, "checkpoint": ckpt}, usage)
+    files = [
+        {"model_type": "lora", "version_id": 11, "file_id": 901, "file_name": "alpha.safetensors", "downloaded_at": _ts_days_ago(1), "model_id": 101, "last_file_path": lora[0]["file_path"]},
+        {"model_type": "lora", "version_id": 99, "file_id": 902, "file_name": "gone-away.safetensors", "downloaded_at": _ts_days_ago(2), "model_id": 555, "last_file_path": "/nowhere/gone.safetensors"},
+        {"model_type": "checkpoint", "version_id": 22, "file_id": 903, "file_name": "beta.safetensors", "downloaded_at": _ts_days_ago(3), "model_id": 202, "last_file_path": ""},
+    ]
+
+    lora_data = build_download_analytics(files, [], records, days=7, model_type="lora", now_ts=NOW)
+    assert lora_data["type"] == "lora"
+    assert lora_data["summary"]["files"] == 2
+    assert lora_data["summary"]["lora"] == 2 and lora_data["summary"]["checkpoint"] == 0
+    assert lora_data["after_download"] == {
+        "total": 2, "used": 1, "never_used": 0, "unmatched": 1, "never_used_bytes": 0,
+    }
+    assert sum(d["total"] for d in lora_data["daily"]) == 2
+    assert sum(d["checkpoint"] for d in lora_data["daily"]) == 0
+    assert lora_data["table"]["total"] == 2
+    assert all(item["model_type"] == "lora" for item in lora_data["table"]["items"])
+
+    ckpt_data = build_download_analytics(files, [], records, days=7, model_type="checkpoint", now_ts=NOW)
+    assert ckpt_data["summary"]["files"] == 1 and ckpt_data["summary"]["checkpoint"] == 1
+    assert ckpt_data["table"]["items"][0]["model_type"] == "checkpoint"
+
+    fallback = build_download_analytics(files, [], records, days=7, model_type="invalid", now_ts=NOW)
+    assert fallback["type"] == "all" and fallback["summary"]["files"] == 3
+
+
 def test_window_start_timestamp_is_local_midnight() -> None:
     start = window_start_timestamp(NOW, 7)
     dt = datetime.fromtimestamp(start)

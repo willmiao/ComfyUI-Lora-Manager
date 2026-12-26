@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
 import { RefreshCw } from '@lucide/vue'
@@ -13,6 +13,15 @@ import DownloadsPanel from './DownloadsPanel.vue'
 const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
+
+// Reserve the page scrollbar gutter while Stats is mounted so switching tabs
+// between shorter and taller views never shifts the centered container.
+onMounted(() => {
+  document.documentElement.classList.add('lm-stats-stable-gutter')
+})
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove('lm-stats-stable-gutter')
+})
 
 function firstString(v: unknown): string {
   if (typeof v === 'string') return v
@@ -52,9 +61,12 @@ function buildQuery(patch: Record<string, string | undefined>): Record<string, s
   return next
 }
 
-function selectTab(next: StatsTab): void {
+async function selectTab(next: StatsTab): Promise<void> {
   if (next === tab.value) return
-  void router.push({ path: '/statistics', query: buildQuery({ tab: next === 'overview' ? undefined : next }) })
+  const prevY = window.scrollY
+  await router.push({ path: '/statistics', query: buildQuery({ tab: next === 'overview' ? undefined : next }) })
+  await nextTick()
+  if (Math.abs(window.scrollY - prevY) > 2) window.scrollTo({ top: prevY, left: window.scrollX, behavior: 'instant' })
 }
 
 function setDays(value: number): void {
@@ -132,7 +144,7 @@ async function refreshAll(): Promise<void> {
     </div>
 
     <nav
-      class="mt-3 flex items-center gap-5 overflow-x-auto border-b border-line"
+      class="mt-3 flex items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       role="tablist"
       :aria-label="t('webui.stats.tabsAria', {})"
     >
@@ -148,11 +160,11 @@ async function refreshAll(): Promise<void> {
         @click="selectTab(item.key)"
       >
         {{ item.label }}
-        <span v-if="tab === item.key" class="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-accent" aria-hidden="true" />
+        <span v-if="tab === item.key" class="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" aria-hidden="true" />
       </button>
     </nav>
 
-    <div class="mt-4" role="tabpanel">
+    <div class="mt-4 min-h-[60vh]" role="tabpanel">
       <OverviewPanel
         v-if="tab === 'overview'"
         :days="days"
@@ -168,7 +180,13 @@ async function refreshAll(): Promise<void> {
         :storage-filter="storageFilter"
         @change-filter="setStorageFilter"
       />
-      <DownloadsPanel v-else :days="days" @change-days="setDays" />
+      <DownloadsPanel v-else :days="days" :scope="scope" @change-days="setDays" />
     </div>
   </div>
 </template>
+
+<style>
+html.lm-stats-stable-gutter {
+  scrollbar-gutter: stable;
+}
+</style>

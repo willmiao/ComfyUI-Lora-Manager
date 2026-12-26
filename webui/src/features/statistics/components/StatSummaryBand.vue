@@ -19,15 +19,15 @@ withDefaults(defineProps<{ items: SummaryCell[]; cols?: 3 | 4 }>(), { cols: 4 })
     class="grid gap-px overflow-hidden rounded-xl border border-line bg-line"
     :class="cols === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4'"
   >
-    <div v-for="item in items" :key="item.key" class="min-w-0 bg-surface px-4 py-3.5" :data-testid="`summary-${item.key}`">
-      <div class="flex items-center gap-1 lm-t-xs text-muted">
-        <span>{{ item.label }}</span>
+    <div v-for="item in items" :key="item.key" class="flex h-[92px] min-w-0 flex-col bg-surface px-4 py-3" :data-testid="`summary-${item.key}`">
+      <div class="flex h-5 shrink-0 items-center gap-1 lm-t-xs leading-5 text-muted">
+        <span class="truncate">{{ item.label }}</span>
         <InfoTip v-if="item.info" :text="item.info" />
       </div>
-      <p class="mt-1 lm-t-stat font-semibold leading-tight text-ink tabular-nums">{{ item.value }}</p>
+      <p class="mt-1 lm-t-stat font-semibold leading-6 text-ink tabular-nums">{{ item.value }}</p>
       <p
         v-if="item.sub"
-        class="mt-1 truncate lm-t-meta"
+        class="mt-1 truncate lm-t-meta leading-4"
         :class="item.subTone === 'amber' ? 'text-amber' : item.subTone === 'success' ? 'text-success' : 'text-muted'"
         :title="item.sub"
       >

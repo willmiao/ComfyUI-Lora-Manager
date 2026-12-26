@@ -8,6 +8,7 @@ import {
   deleteDownloadHistoryItem,
   fetchDownloadAnalytics,
   type DownloadAttentionItem,
+  type ModelScope,
 } from '@/api/stats'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { batchSummaryState } from '@/features/download/downloadUiState'
@@ -33,7 +34,7 @@ import SegmentedControl from './components/SegmentedControl.vue'
 import DownloadBarChart from './components/DownloadBarChart.vue'
 import ModelThumb from './components/ModelThumb.vue'
 
-const props = defineProps<{ days: number }>()
+const props = defineProps<{ days: number; scope: ModelScope }>()
 const emit = defineEmits<{ changeDays: [days: number] }>()
 
 const router = useRouter()
@@ -47,13 +48,13 @@ const tableFilter = ref<'all' | 'never_used' | 'used'>('all')
 const tableOffset = ref(0)
 const taskFilter = ref<'all' | 'failed' | 'canceled'>('all')
 
-watch([() => props.days, tableFilter], () => {
+watch([() => props.days, () => props.scope, tableFilter], () => {
   tableOffset.value = 0
 })
 
 const analyticsQuery = useQuery({
-  queryKey: computed(() => ['stats', 'downloads', props.days, tableFilter.value, tableOffset.value] as const),
-  queryFn: () => fetchDownloadAnalytics({ days: props.days, filter: tableFilter.value, limit: PAGE_SIZE, offset: tableOffset.value }),
+  queryKey: computed(() => ['stats', 'downloads', props.days, props.scope, tableFilter.value, tableOffset.value] as const),
+  queryFn: () => fetchDownloadAnalytics({ days: props.days, type: props.scope, filter: tableFilter.value, limit: PAGE_SIZE, offset: tableOffset.value }),
   placeholderData: keepPreviousData,
   staleTime: 15_000,
   retry: false,
@@ -113,7 +114,9 @@ const summaryCells = computed<SummaryCell[]>(() => {
       value: formatInt(d.task_log.failed),
       sub: d.task_log.failed > 0 ? errNote || t('webui.stats.taskLogRetainedHint', {}) : t('webui.stats.noneInWindow', {}),
       subTone: d.task_log.failed > 0 ? 'amber' : 'muted',
-      info: t('webui.stats.taskLogInfo', {}),
+      info: props.scope !== 'all'
+        ? `${t('webui.stats.taskLogInfo', {})} ${t('webui.stats.queueLogScopeNote', {})}`
+        : t('webui.stats.taskLogInfo', {}),
     },
   ]
 })
@@ -252,7 +255,7 @@ function showingRangeForAttention(shown: number, total: number): string {
 <template>
   <div data-testid="stats-downloads-panel" class="flex flex-col gap-3.5">
     <StatSummaryBand v-if="data" :items="summaryCells" />
-    <div v-else class="h-[92px] animate-pulse rounded-xl border border-line bg-surface-2" />
+    <div v-else class="h-[94px] animate-pulse rounded-xl border border-line bg-surface-2" />
 
     <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
       <SectionCard :title="t('webui.stats.downloadActivityTitle', {})" :info="t('webui.stats.fileRegistryInfo', {})" class="xl:col-span-8" data-testid="download-activity-card">
@@ -315,6 +318,7 @@ function showingRangeForAttention(shown: number, total: number): string {
       data-testid="task-recovery-card"
     >
       <template #actions>
+        <span v-if="scope !== 'all'" class="hidden md:inline lm-t-meta text-muted">{{ t('webui.stats.queueLogScopeShort', {}) }}</span>
         <SegmentedControl
           :model-value="taskFilter"
           :options="taskFilterOptions"

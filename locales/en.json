@@ -3838,7 +3838,9 @@
       "usedFilter": "Used",
       "typeCol": "Type",
       "downloadedCol": "Downloaded",
-      "noDownloadRecords": "No downloads recorded in this window"
+      "noDownloadRecords": "No downloads recorded in this window",
+      "queueLogScopeShort": "Queue log: all types",
+      "queueLogScopeNote": "Queue log covers all model types."
     },
     "recipes": {
       "recipeRoot": "Recipe root",

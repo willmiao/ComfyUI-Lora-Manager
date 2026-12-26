@@ -33,7 +33,7 @@ export function niceAxisMax(rawMax: number, integerOnly = true): number[] {
   const val = Math.max(0, Number(rawMax) || 0)
   if (val <= 0) return integerOnly ? [0, 1, 2, 3, 4] : [0, 0.25, 0.5, 0.75, 1]
   const rough = val / 4
-  const pow = Math.pow(10, Math.floor(Math.log10(rough)))
+  const pow = integerOnly ? Math.max(1, Math.pow(10, Math.floor(Math.log10(Math.max(1, rough))))) : Math.pow(10, Math.floor(Math.log10(rough)))
   const candidates = integerOnly ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10]
   const steps = candidates.map((m) => m * pow)
   const step = steps.find((s) => s >= rough) ?? steps[steps.length - 1]!
