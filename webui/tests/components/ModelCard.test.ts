@@ -124,7 +124,7 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(noVersion.wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')
 
     const unknownBase = mountCard({ base_model: null })
-    expect(unknownBase.wrapper.get('[data-testid="card-meta-base"]').text()).toBe('UNKNOWN')
+    expect(unknownBase.wrapper.get('[data-testid="card-meta-base"]').text()).toBe('Unknown')
 
     const noSize = mountCard({ file_size: 0 })
     expect(noSize.wrapper.find('[data-testid="card-meta-size"]').exists()).toBe(false)

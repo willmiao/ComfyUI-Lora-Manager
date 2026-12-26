@@ -160,6 +160,9 @@ describe('stripRedundantVersionPrefix & getModelMetaParts', () => {
   })
 
   it('getModelMetaParts always exposes size and keeps full original version in tooltip fields', () => {
+    const mixedCase = getModelMetaParts(makeModel({ base_model: 'Illustrious', civitai: { name: 'v1.0' } }), {})
+    expect(mixedCase.base).toBe('Illustrious')
+
     const parts = getModelMetaParts(makeModel({ base_model: 'MOSS IMAGE', file_size: 218 * 1048576, civitai: { name: 'MOSS-Base-Distill-4step-long-name' } }), {})
     expect(parts.base).toBe('MOSS IMAGE')
     expect(parts.version).toBe('Base-Distill-4step-long-name')
@@ -193,7 +196,7 @@ describe('Wan Video compact base and version labels', () => {
     expect(getWanVideoBaseLabel('Flux.1 D')).toBeNull()
 
     const nonWan = getModelMetaParts(makeModel({ base_model: 'Flux.1 D', civitai: { name: 'Flux.1 D v5.0' } }), {})
-    expect(nonWan.base).toBe('FLUX.1 D')
+    expect(nonWan.base).toBe('Flux.1 D')
     expect(nonWan.baseFull).toBe('Flux.1 D')
     expect(nonWan.version).toBe('v5.0')
   })

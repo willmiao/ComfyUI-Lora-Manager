@@ -291,7 +291,7 @@ export function stripRedundantBaseBracketSuffix(base: string, version: string): 
 export function getModelMetaParts(model: LoraModel, settings?: AppSettings): ModelMetaParts {
   const baseFull = (model.base_model || 'Unknown').trim() || 'UNKNOWN'
   const wanLabel = getWanVideoBaseLabel(baseFull)
-  const base = wanLabel ?? (baseFull.toUpperCase() || 'UNKNOWN')
+  const base = wanLabel ?? baseFull
   const versionFull = settings?.show_version_on_card !== false ? (getVersionName(model) || '').trim() : ''
   let version = ''
   if (versionFull) {
