@@ -19,6 +19,8 @@ export interface UseVirtualRowsOptions<T = LoraModel> {
   total: Ref<number>
   columns: Ref<number>
   getItemAt: (index: number) => T | undefined
+  /** When false, skip window emission and return zero rendered rows. */
+  enabled?: Ref<boolean>
   overscanRows?: number
   initialPitchPx?: number
 }
@@ -80,6 +82,7 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
   )
 
   const rows: ComputedRef<Array<VirtualGridRow<T>>> = computed(() => {
+    if (options.enabled && !options.enabled.value) return []
     const { startRow, endRow } = rowWindow.value
     const m = spacerMetrics.value
     const cols = columnsCount.value
@@ -108,6 +111,7 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
   watch(
     rowWindow,
     (w) => {
+      if (options.enabled && !options.enabled.value) return
       const cols = columnsCount.value
       const start = Math.max(0, w.startRow * cols)
       const rawEnd = w.endRow * cols

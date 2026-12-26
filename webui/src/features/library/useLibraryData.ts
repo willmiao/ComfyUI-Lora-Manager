@@ -88,11 +88,16 @@ interface WindowedPageData {
 
 export function useLibraryData(
   filters: Ref<LibraryFilters>,
-  options?: { windowRange?: Ref<{ start: number; end: number }>; apiPrefix?: MaybeRefOrGetter<string> },
+  options?: {
+    windowRange?: Ref<{ start: number; end: number }>
+    apiPrefix?: MaybeRefOrGetter<string>
+    enabled?: Ref<boolean>
+  },
 ) {
   const ui = useUiStore()
   const queryClient = useQueryClient()
   const windowRange = options?.windowRange ?? ref({ start: 0, end: 120 })
+  const enabled = options?.enabled ?? computed(() => true)
   const apiPrefix = computed(() => toValue(options?.apiPrefix) || 'loras')
   const modelApi = computed(() => createModelApi(apiPrefix.value))
 
@@ -127,18 +132,25 @@ export function useLibraryData(
     )
   })
 
+  function fetchPageData(page: number, signal?: AbortSignal): Promise<ModelListResponse> {
+    // Wildcard preset expanded to zero base models: short-circuit locally.
+    if (filters.value.baseModels?.includes(EMPTY_WILDCARD_MARKER)) {
+      return Promise.resolve({ items: [], total: 0, page, page_size: LORA_PAGE_SIZE, total_pages: 0 })
+    }
+    return modelApi.value.list(
+      listParamsFor(filters.value, page, ui.settings, ui.searchOptions),
+      signal,
+    )
+  }
+
   const pageQueries = useQueries({
     queries: () =>
       activePageNumbers.value.map((page) => ({
         queryKey: [...baseQueryKey.value, page] as const,
-        queryFn: ({ signal }: { signal?: AbortSignal }): Promise<ModelListResponse> => {
-          // Wildcard preset expanded to zero base models: short-circuit locally.
-          if (filters.value.baseModels?.includes(EMPTY_WILDCARD_MARKER)) {
-            return Promise.resolve({ items: [], total: 0, page, page_size: LORA_PAGE_SIZE, total_pages: 0 })
-          }
-          return modelApi.value.list(listParamsFor(filters.value, page, ui.settings, ui.searchOptions), signal)
-        },
+        queryFn: ({ signal }: { signal?: AbortSignal }): Promise<ModelListResponse> =>
+          fetchPageData(page, signal),
         select: (data: ModelListResponse): WindowedPageData => ({ pageNumber: page, data }),
+        enabled: enabled.value,
         staleTime: 15_000,
         gcTime: 30_000,
       })),
@@ -204,6 +216,38 @@ export function useLibraryData(
     const map = pageDataMap.value
     const page = Math.floor(index / LORA_PAGE_SIZE) + 1
     const data = map.get(page)
+    if (!data || !Array.isArray(data.items)) return undefined
+    return data.items[index - (page - 1) * LORA_PAGE_SIZE]
+  }
+
+  // Global result-set index per loaded file_path (page offset within page), so
+  // detail prev/next is not bounded by which window pages happen to be active.
+  const globalIndexByPath = computed(() => {
+    const map = new Map<string, number>()
+    for (const [pageNumber, data] of pageDataMap.value.entries()) {
+      if (!data || !Array.isArray(data.items)) continue
+      const base = (pageNumber - 1) * LORA_PAGE_SIZE
+      for (let i = 0; i < data.items.length; i++) {
+        const fp = data.items[i]?.file_path
+        if (fp && !map.has(fp)) map.set(fp, base + i)
+      }
+    }
+    return map
+  })
+
+  // O(1) cache lookup first, then single-page fetch via TanStack cache for
+  // crossing window boundaries during detail prev/next without refetch storms.
+  async function fetchItemAt(index: number): Promise<LoraModel | undefined> {
+    if (index < 0 || (total.value > 0 && index >= total.value)) return undefined
+    const local = getItemAt(index)
+    if (local) return local
+    const page = Math.floor(index / LORA_PAGE_SIZE) + 1
+    const data = await queryClient.fetchQuery({
+      queryKey: [...baseQueryKey.value, page] as const,
+      queryFn: ({ signal }) => fetchPageData(page, signal),
+      staleTime: 15_000,
+      gcTime: 30_000,
+    })
     if (!data || !Array.isArray(data.items)) return undefined
     return data.items[index - (page - 1) * LORA_PAGE_SIZE]
   }
@@ -300,6 +344,8 @@ export function useLibraryData(
     loadedPageCount,
     hasNextPage,
     getItemAt,
+    globalIndexByPath,
+    fetchItemAt,
     activePageNumbers,
     updatesCountQuery,
     updatesCount: computed(() => Number(updatesCountQuery.data.value) || 0),

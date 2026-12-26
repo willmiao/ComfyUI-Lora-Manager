@@ -173,7 +173,10 @@ import {
 } from './detailLink'
 import type { CardMenuActionId } from './modelActions'
 import { searchOptionsKey, useLibraryData } from './useLibraryData'
+import { useMasonryData } from './useMasonryData'
+import { useVirtualMasonry } from './useVirtualMasonry'
 import { useVirtualRows, type VirtualGridRow } from './useVirtualRows'
+import { matchesExactClientFilters } from './clientFilterMatch'
 import { useSelectionStore } from '@/stores/selection'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -222,7 +225,7 @@ async function onRematchAllRecipes(): Promise<void> {
       if (!running && i >= 1) break
     }
     toast.success(t('webui.recipes.rematchDone', {}))
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   } catch (error) {
     toast.error(t('webui.recipes.rematchFailed', {}))
   } finally {
@@ -240,7 +243,7 @@ async function onRecipeMenuSelect(id: string): Promise<void> {
     if (!Number.isFinite(level)) return
     try {
       await updateRecipeMeta(recipe.id, { preview_nsfw_level: level })
-      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     } catch (error) {
       toast.error((error as Error)?.message || '')
     }
@@ -254,7 +257,7 @@ async function onRecipeMenuSelect(id: string): Promise<void> {
       try {
         await recipeHttp.post(`/api/lm/recipe/${encodeURIComponent(recipe.id)}/reimport`, { body: {} })
         toast.success(t('webui.menu.metadataRefreshed', {}))
-        await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+        await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
         await queryClient.invalidateQueries({ queryKey: folderTreeKey })
       } catch (error) {
         toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}))
@@ -296,7 +299,7 @@ function onRecipeShareCard(model: LoraModel): void {
 function onRecipeDetailClose(): Promise<unknown> {
   const p = closeDetail()
   if (String(filters.value.sort).startsWith('opened')) {
-    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   }
   return p
 }
@@ -304,7 +307,7 @@ function onRecipeDetailClose(): Promise<unknown> {
 function onRecipeDetailDeleted(): void {
   recipeCardMenu.value = null
   void closeDetail()
-  void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   void queryClient.invalidateQueries({ queryKey: folderTreeKey })
 }
 const detailResourceKind = apiPrefix as DetailResourceKind
@@ -315,12 +318,56 @@ const pageTitle = computed(() =>
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
   useLibraryRouteState(profile.pageType)
 const gridWindowRange = ref({ start: 0, end: 120 })
-const { listQuery, models, total, loadedCount, hasNextPage, getItemAt, updatesCount } = useLibraryData(filters, {
+const {
+  listQuery: windowListQuery,
+  models: windowModels,
+  total: windowTotal,
+  loadedCount: windowLoadedCount,
+  hasNextPage: windowHasNextPage,
+  getItemAt,
+  updatesCount,
+  globalIndexByPath,
+  fetchItemAt,
+} = useLibraryData(filters, {
   windowRange: gridWindowRange,
+  apiPrefix,
+  enabled: computed(() => !isRecipeMasonry.value),
+})
+const masonryData = useMasonryData(filters, {
+  enabled: isRecipeMasonry,
   apiPrefix,
 })
 
+const models = computed<LoraModel[]>(() =>
+  isRecipeMasonry.value ? masonryData.models.value : windowModels.value,
+)
+const total = computed(() =>
+  isRecipeMasonry.value ? masonryData.total.value : windowTotal.value,
+)
+const loadedCount = computed(() =>
+  isRecipeMasonry.value ? masonryData.loadedCount.value : windowLoadedCount.value,
+)
+const hasNextPage = computed(() =>
+  isRecipeMasonry.value ? masonryData.hasNextPage.value : windowHasNextPage.value,
+)
+const listQuery = {
+  isPending: computed(() => (isRecipeMasonry.value ? masonryData.isPending.value : windowListQuery.isPending.value)),
+  isError: computed(() => (isRecipeMasonry.value ? masonryData.isError.value : windowListQuery.isError.value)),
+  error: computed(() => (isRecipeMasonry.value ? masonryData.error.value : windowListQuery.error.value)),
+  isFetchingNextPage: computed(() =>
+    isRecipeMasonry.value ? masonryData.isFetchingNextPage.value : windowListQuery.isFetchingNextPage.value,
+  ),
+  isFetching: computed(() => (isRecipeMasonry.value ? masonryData.isFetching.value : windowListQuery.isFetching.value)),
+  isPlaceholderData: computed(() =>
+    isRecipeMasonry.value ? masonryData.isPlaceholderData.value : windowListQuery.isPlaceholderData.value,
+  ),
+  data: computed(() => (isRecipeMasonry.value ? masonryData.data.value : windowListQuery.data.value)),
+  refetch: () => (isRecipeMasonry.value ? masonryData.refetch() : windowListQuery.refetch()),
+  fetchNextPage: () => (isRecipeMasonry.value ? masonryData.fetchNextPage() : windowListQuery.fetchNextPage()),
+}
+
 const scrollEl = ref<HTMLElement | null>(null)
+const masonrySectionEl = ref<HTMLElement | null>(null)
 const sentinelEl = ref<HTMLElement | null>(null)
 const favoriteOverrides = reactive<Record<string, boolean>>({})
 const pendingFavorites = reactive(new Set<string>())
@@ -369,12 +416,12 @@ watch(
 // ---------------------------------------------------------------------------
 const detailPath = computed(() => readDetailModelQuery(route.query))
 const detailModel = computed(() => (detailPath.value ? modelByPath.value.get(detailPath.value) || null : null))
-const detailIndex = computed(() =>
-  detailPath.value ? displayModels.value.findIndex((model) => model.file_path === detailPath.value) : -1,
+const detailGlobalIndex = computed(() =>
+  detailPath.value ? (globalIndexByPath.value.get(detailPath.value) ?? -1) : -1,
 )
-const detailHasPrev = computed(() => detailIndex.value > 0)
+const detailHasPrev = computed(() => detailGlobalIndex.value > 0)
 const detailHasNext = computed(
-  () => detailIndex.value >= 0 && detailIndex.value < displayModels.value.length - 1,
+  () => detailGlobalIndex.value >= 0 && (total.value <= 0 || detailGlobalIndex.value < total.value - 1),
 )
 const detailFavorite = computed(() => {
   if (!detailPath.value) return false
@@ -408,22 +455,38 @@ function openDetail(target: LoraModel | string): void {
   pushDetail(typeof target === 'string' ? target : target.file_path, 'push')
 }
 
+let detailNavToken = 0
+async function stepDetail(direction: 'prev' | 'next'): Promise<void> {
+  const delta = direction === 'prev' ? -1 : 1
+  const currentIdx = detailGlobalIndex.value
+  if (currentIdx < 0) {
+    const path = adjacentModelPath(
+      displayModels.value.map((model) => model.file_path),
+      detailPath.value,
+      direction,
+    )
+    if (path) pushDetail(path, 'replace')
+    return
+  }
+  const targetIdx = currentIdx + delta
+  if (targetIdx < 0 || (total.value > 0 && targetIdx >= total.value)) return
+  const originPath = detailPath.value
+  const token = ++detailNavToken
+  try {
+    const targetModel = await fetchItemAt(targetIdx)
+    if (token !== detailNavToken || detailPath.value !== originPath || !targetModel) return
+    pushDetail(targetModel.file_path, 'replace')
+  } catch {
+    // Keep the current detail open if the adjacent page fails to load.
+  }
+}
+
 function onDetailPrev(): void {
-  const path = adjacentModelPath(
-    displayModels.value.map((model) => model.file_path),
-    detailPath.value,
-    'prev',
-  )
-  if (path) pushDetail(path, 'replace')
+  void stepDetail('prev')
 }
 
 function onDetailNext(): void {
-  const path = adjacentModelPath(
-    displayModels.value.map((model) => model.file_path),
-    detailPath.value,
-    'next',
-  )
-  if (path) pushDetail(path, 'replace')
+  void stepDetail('next')
 }
 
 function onDetailToggleFavorite(filePath: string, next: boolean): void {
@@ -596,7 +659,7 @@ async function onFetchMissingLicenses(): Promise<void> {
     const count = Array.isArray(res.updated) ? res.updated.length : 0
     if (count > 0) {
       toast.success(t('globalContextMenu.fetchMissingLicenses.success', { count, typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }, `Updated license metadata for ${count} LoRAs`))
-      void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     } else {
       toast.info(t('globalContextMenu.fetchMissingLicenses.none', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }, 'All LoRAs already have license metadata'))
     }
@@ -907,7 +970,6 @@ async function uploadCardPreview(model: LoraModel, file: File): Promise<void> {
       ? `${result.preview_url}${result.preview_url.includes('?') ? '&' : '?'}t=${Date.now()}`
       : undefined
     if (cacheBusted) patchModelInListCache(model.file_path, { preview_url: cacheBusted })
-    void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
     toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
   } catch (error) {
@@ -1444,7 +1506,7 @@ async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
       toast.success(t('webui.metadata.sourceLinked', {}, 'Model source URL linked'))
     }
     cardLinkDialog.open = false
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   } catch (error) {
     cardLinkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {}, 'Could not link model source')
   } finally {
@@ -1520,7 +1582,7 @@ watch(
 onBeforeUnmount(() => { ui.duplicatesModeActive = false })
 
 function onDuplicatesModelsChanged(): void {
-  void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   void queryClient.invalidateQueries({ queryKey: folderTreeKey })
 }
 
@@ -1574,7 +1636,7 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
       },
     )
     void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'excluded-list'] })
-    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: folderTreeKey })
     toast.info(t('webui.excluded.restoredToast', {}, 'Restored to library'), {
       duration: 20000,
@@ -1583,7 +1645,7 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
         try {
           await modelApi.setExcluded(filePath, true)
           await queryClient.invalidateQueries({ queryKey: [apiPrefix, 'excluded-list'] })
-          void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+          void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
           void queryClient.invalidateQueries({ queryKey: folderTreeKey })
           toast.success(t('webui.excluded.reExcludedToast', {}, 'Excluded again'))
         } catch (err) {
@@ -1618,7 +1680,8 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
   })
   try {
     const res = await modelApi.refreshUpdates({ force: false })
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] })
     const gateText = formatGateEventsText(res.events)
     const gateSummary = summarizeGateEvents(res.events)
     const recordsCount = Array.isArray(res.records) ? res.records.length : 0
@@ -1740,7 +1803,7 @@ function openDownloadWizard(): void {
 watch(
   () => batchSummaryState.open,
   (open) => {
-    if (open) void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    if (open) void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   },
 )
 
@@ -1753,7 +1816,7 @@ async function onFetchAllMetadata(): Promise<void> {
   toast.info(t('webui.fetchAll.started', {}))
   try {
     const res = await modelApi.fetchAllCivitaiMetadata()
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     const summary = normalizeFetchSummary(res as unknown as Record<string, unknown>)
     const reportKey = fetchReportStore.saveReport(summary)
     bindFetchReportTaskAction(taskStore, fetchReportStore, reportKey)
@@ -2105,18 +2168,37 @@ const resolvedGridColumns = computed(() =>
 const vgrid = useVirtualRows({
   scrollEl,
   spacerEl: gridEl,
-  total,
+  total: windowTotal,
   columns: resolvedGridColumns,
   getItemAt,
+  enabled: computed(() => !isRecipeMasonry.value),
 })
 
 watch(
   vgrid.windowRange,
   (range) => {
-    gridWindowRange.value = range
+    if (!isRecipeMasonry.value) gridWindowRange.value = range
   },
   { immediate: true },
 )
+
+const masonryVirtual = useVirtualMasonry({
+  enabled: isRecipeMasonry,
+  scrollEl,
+  containerEl: masonrySectionEl,
+  items: masonryData.models,
+  columnsForWidth: (widthPx) =>
+    computeGridColumns(widthPx || 1280, String(ui.density || 'default')),
+  hasNextPage: masonryData.hasNextPage,
+  isFetchingNextPage: masonryData.isFetchingNextPage,
+  loadNextPage: masonryData.fetchNextPage,
+  gapPx: 14,
+})
+const {
+  visibleItems: masonryVisibleItems,
+  spacerHeightPx: masonrySpacerHeightPx,
+  vMasonryMeasure,
+} = masonryVirtual
 
 const virtualRows = vgrid.rows
 const virtualCardHeight = vgrid.cardHeightPx
@@ -2127,22 +2209,6 @@ const virtualGridSectionStyle = computed<CSSProperties>(() => ({
   height: `${vgrid.spacerHeightPx.value}px`,
 }))
 const virtualRowGridTemplate = computed(() => `repeat(${resolvedGridColumns.value}, minmax(0, 1fr))`)
-
-const recipeMasonryColumns = computed<LoraModel[][]>(() => {
-  const count = Math.max(1, resolvedGridColumns.value)
-  const columns: LoraModel[][] = Array.from({ length: count }, () => [])
-  const heights = new Array<number>(count).fill(0)
-  for (const m of displayModels.value) {
-    const w = Number(m.width || 0)
-    const h = Number(m.height || 0)
-    const ratio = w > 0 && h > 0 ? h / w : 1.25
-    let best = 0
-    for (let i = 1; i < count; i++) if (heights[i]! < heights[best]!) best = i
-    columns[best]!.push(m)
-    heights[best] = heights[best]! + ratio + 0.14
-  }
-  return columns
-})
 
 function virtualRowStyle(row: VirtualGridRow): Record<string, string> {
   return {
@@ -2198,6 +2264,15 @@ watch(detailPath, () => {
 // Reset scroll on narrowing/sort change; keep bulk selection across filters (D4).
 watch(narrowKey, () => {
   vgrid.resetScrollToTop()
+  if (isRecipeMasonry.value) masonryVirtual.reset()
+})
+
+// Switching between fixed-pitch grid and variable-height masonry invalidates
+// scroll geometry; start each layout at the top with a fresh window.
+watch(isRecipeMasonry, (masonryMode) => {
+  vgrid.resetScrollToTop()
+  gridWindowRange.value = { start: 0, end: 240 }
+  if (masonryMode) masonryVirtual.reset()
 })
 
 // Keep the document title in sync with the page.
@@ -2216,7 +2291,9 @@ const refreshMutation = useMutation({
   mutationFn: (fullRebuild: boolean) => modelApi.scan({ fullRebuild }),
   onSuccess: async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
+      queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix, 'model-types'] }),
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
       queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
@@ -2244,8 +2321,10 @@ const scanRootMutation = useMutation({
   mutationFn: (root: string) => modelApi.scan({ fullRebuild: false, roots: [root] }),
   onSuccess: async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
+      queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) }),
+      queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] }),
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
+      queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
     toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
   },
@@ -2292,7 +2371,7 @@ async function onUpdateWorkflowFromComfy(model: LoraModel): Promise<void> {
   try {
     await updateWorkflowFromComfy(model.file_path)
     toast.success(t('workflows.updateFromComfy.success', {}))
-    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
   } catch (error) {
     const kind = (error as { kind?: string })?.kind
@@ -2320,7 +2399,7 @@ async function onToggleWildcardCard(model: LoraModel): Promise<void> {
     if (!model.active) openDetail(model)
     return
   }
-  void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+  void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
 }
 
@@ -2331,7 +2410,7 @@ async function onBulkSetWildcardActive(active: boolean): Promise<void> {
     await bulkSetWildcardsActive(paths, active)
     toast.success(active ? t('wildcards.messages.activated', {}) : t('wildcards.messages.deactivated', {}))
     selection.clear()
-    void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
   } catch (error) {
     toast.error((error as Error)?.message || t('wildcards.activation.failed', {}))
@@ -2488,12 +2567,16 @@ async function onBulkFavorite(): Promise<void> {
 // Bulk mode controls
 // ---------------------------------------------------------------------------
 const hiddenSelectedCount = computed(() => {
-  const visiblePaths = new Set(displayModels.value.map((m) => m.file_path))
-  let hidden = 0
+  let count = 0
   for (const p of selection.selected) {
-    if (!visiblePaths.has(p)) hidden++
+    // Use cached snapshots of selected models (not just current window pages)
+    // and only count exact client-checkable mismatches. Items that merely
+    // scrolled out of the virtual window are NOT outside the filter.
+    const model = modelByPath.value.get(p) || selectedModelCache.get(p)
+    if (!model) continue
+    if (!matchesExactClientFilters(model, filters.value, favoriteOverrides[p])) count++
   }
-  return hidden
+  return count
 })
 const allLoadedSelected = computed(
   () => displayModels.value.length > 0 && displayModels.value.every((model) => selection.isSelected(model.file_path)),
@@ -2830,11 +2913,11 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
       if (detailPath.value === paths[0] && res.new_file_path) pushDetail(res.new_file_path, 'replace')
       toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
       moveState.open = false
-      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       await queryClient.invalidateQueries({ queryKey: folderTreeKey })
     } else {
       const summary = await modelApi.moveModelsBulk(paths, payload.targetPath, payload.useDefaultPaths)
-      await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       await queryClient.invalidateQueries({ queryKey: folderTreeKey })
       if (summary.failure_count > 0) {
         const failedItems = summary.results.filter((r) => !r.success)
@@ -2919,7 +3002,8 @@ async function onBulkCheckUpdates(): Promise<void> {
     const count = Array.isArray(res.records) ? res.records.length : 0
     toast.success(t('webui.bulk.updatesChecked', { count }))
     selection.exitBulk()
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] })
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   }
@@ -2936,7 +3020,8 @@ async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
     const res = await modelApi.refreshUpdates({ model_ids: [id] })
     const count = Array.isArray(res.records) ? res.records.length : 0
     toast.success(t('webui.bulk.updatesChecked', { count }))
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'updates-count'] })
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.updates.checkFailed', {}))
   }
@@ -3010,7 +3095,7 @@ async function onConfirmAction(): Promise<void> {
     if (kind === 'restore-workflow') {
       await restoreWorkflowDownloaded(paths[0]!)
       confirmState.open = false
-      void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       void queryClient.invalidateQueries({ queryKey: modelDetailPrefixKey(apiPrefix) })
       toast.success(t('workflows.restoreDownloaded.success', {}))
       return
@@ -3018,7 +3103,7 @@ async function onConfirmAction(): Promise<void> {
     if (kind === 'exclude') {
       await modelApi.setExcluded(paths[0]!, true)
       confirmState.open = false
-      void queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+      void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       void queryClient.invalidateQueries({ queryKey: folderTreeKey })
       toast.success(t('webui.bulk.excludedOk', {}, 'Model excluded from library'))
       return
@@ -3043,7 +3128,7 @@ async function onConfirmAction(): Promise<void> {
     for (const p of removedPaths) selection.removeSelected(p)
     if (detailPath.value && removedSet.has(detailPath.value)) closeDetail()
     confirmState.open = false
-    await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     await queryClient.invalidateQueries({ queryKey: folderTreeKey })
     const failedCount = Math.max(0, paths.length - totalDeleted)
     if (kind === 'bulk-delete' && failedCount === 0) selection.exitBulk()
@@ -3075,7 +3160,7 @@ async function onConfirmAction(): Promise<void> {
           undoUsed = true
           try {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
-            await queryClient.invalidateQueries({ queryKey: [apiPrefix] })
+            await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
             await queryClient.invalidateQueries({ queryKey: folderTreeKey })
             toast.success(t('toast.undo.restored', {}, 'Item restored'))
           } catch (error) {
@@ -4442,22 +4527,31 @@ function clearFilters(): void {
 
           <section
             v-if="isRecipeMasonry"
-            class="mt-[14px] grid items-start"
-            :style="{ gridTemplateColumns: virtualRowGridTemplate, gap: '14px' }"
+            ref="masonrySectionEl"
+            class="relative mt-[14px]"
+            :style="{ height: `${masonrySpacerHeightPx}px` }"
             :aria-label="t('webui.recipes.layoutMasonry', {})"
             data-testid="recipes-masonry-grid"
           >
-            <div v-for="(col, ci) in recipeMasonryColumns" :key="ci" class="flex min-w-0 flex-col gap-[14px]">
+            <div
+              v-for="entry in masonryVisibleItems"
+              :key="entry.key"
+              v-masonry-measure="entry.index"
+              class="absolute left-0 top-0"
+              :style="{
+                width: `${entry.widthPx}px`,
+                transform: `translate3d(${entry.leftPx}px, ${entry.topPx}px, 0)`,
+              }"
+            >
               <ModelCard
-                v-for="m in col"
-                :key="m.file_path"
-                :model="m"
+                v-if="entry.model"
+                :model="entry.model"
                 :settings="ui.settings"
                 :api-prefix="apiPrefix"
                 :bulk-mode="selection.bulkMode"
-                :selected="selection.isSelected(m.file_path)"
+                :selected="selection.isSelected(entry.model.file_path)"
                 :bulk-selected-paths="selection.selected"
-                :favorite-pending="pendingFavorites.has(m.file_path)"
+                :favorite-pending="pendingFavorites.has(entry.model.file_path)"
                 recipe-layout="masonry"
                 :excluded="false"
                 :subtype-badge-mode="'none'"
