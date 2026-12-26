@@ -357,7 +357,9 @@
             "mode": "الوضع",
             "light": "فاتح",
             "dark": "داكن",
-            "auto": "تلقائي"
+            "auto": "تلقائي",
+            "showAllPresets": "[TODO: Translate] Show all {count}",
+            "showLessPresets": "[TODO: Translate] Show less"
         },
         "actions": {
             "checkUpdates": "التحقق من التحديثات",

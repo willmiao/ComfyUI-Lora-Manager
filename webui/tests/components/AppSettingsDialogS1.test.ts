@@ -460,7 +460,7 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(exists('settings-unsaved-count')).toBe(true)
   })
 
-  it('renders Interface theme specimen grid and saves new display switches', async () => {
+  it('renders Interface theme chips and saves new display switches', async () => {
     await mountDialog({ autoplay_video_previews: false, card_preview_cycle: true })
     q('settings-nav-interface').click()
     await flushPromises()
@@ -468,10 +468,11 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     for (const id of ['settings-theme-light', 'settings-theme-dark', 'settings-theme-auto']) {
       expect(exists(id)).toBe(true)
     }
-    // 15 preset specimen cards rendered in a 3-column group
+    // 15 preset chips rendered in a wrapping flow group with a collapse toggle
     const picker = q('theme-preset-picker')
-    expect(picker.className).toContain('grid-cols-3')
+    expect(picker.className).toContain('flex-wrap')
     expect(picker.querySelectorAll('button')).toHaveLength(15)
+    expect(exists('theme-preset-collapse-toggle')).toBe(true)
 
     // Display & content grid: density + 5 switches including video autoplay and hover cycle
     expect(exists('settings-display-content-card')).toBe(true)

@@ -2198,8 +2198,7 @@ onBeforeUnmount(() => {
                     </button>
                   </div>
                 </div>
-                <div class="px-[18px] py-3">
-                  <div class="mb-2.5 text-[12px] font-medium text-muted">{{ t('header.theme.presets', {}) }}</div>
+                <div class="px-[18px] py-2.5" data-testid="settings-theme-presets-body">
                   <ThemePresetPicker />
                 </div>
               </div>

@@ -357,7 +357,9 @@
       "mode": "Mode",
       "light": "Light",
       "dark": "Dark",
-      "auto": "Auto"
+      "auto": "Auto",
+      "showAllPresets": "Show all {count}",
+      "showLessPresets": "Show less"
     },
     "actions": {
       "checkUpdates": "Check Updates",
