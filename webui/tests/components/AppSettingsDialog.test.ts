@@ -86,12 +86,22 @@ describe('AppSettingsDialog', () => {
     el('settings-nav-about').click()
     await flushPromises()
     expect(document.querySelector('[data-testid="settings-open-full"]')).toBeNull()
-    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
+    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update', 'settings-open-extension']) {
       const b = el<HTMLButtonElement>(id)
       expect(b.tagName).toBe('BUTTON')
       expect(b.getAttribute('href')).toBeNull()
     }
-    expect(document.querySelectorAll('[data-testid="app-settings-dialog"] a').length).toBe(0)
+    expect(document.querySelector('[data-testid="settings-open-location"]')).toBeNull()
+    expect(document.querySelector('[data-testid="settings-header-location"]')).toBeNull()
+    // Only public external community links may use <a>; no classic UI bridges.
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-testid="app-settings-dialog"] a'))
+    expect(links.length).toBe(4)
+    for (const a of links) {
+      expect(a.target).toBe('_blank')
+      expect(a.rel).toContain('noopener')
+      expect(a.href).toMatch(/^https:\/\/(github\.com\/willmiao\/ComfyUI-Lora-Manager|discord\.gg\/)/)
+      expect(a.href).not.toContain('ui=legacy')
+    }
   })
 
   it('renders clean radio labels without restated descriptions and native About rows while Apply is disabled', async () => {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
+  BookOpen,
+  Bug,
   Check,
   ChevronDown,
   ChevronRight,
@@ -9,7 +11,6 @@ import {
   Eye,
   EyeOff,
   Cpu,
-  FileText,
   Folder,
   FolderOpen,
   FolderTree,
@@ -27,6 +28,7 @@ import {
   X,
 } from '@lucide/vue'
 import { AVAILABLE_LOCALES, loadI18n, normalizeLocale, t } from '@/i18n'
+import { fetchEnvironmentInfo, type EnvironmentInfo } from '@/api/doctor'
 import {
   fetchBaseModels,
   fetchLlmModels,
@@ -44,6 +46,7 @@ import HelpDialog from './settings/HelpDialog.vue'
 import AppUpdateDialog from './settings/AppUpdateDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
 import { assignLocation } from '@/lib/navigation'
+import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 import type { ThemeMode } from '@/runtime/theme'
@@ -316,6 +319,60 @@ const unsavedCount = computed(() => {
 const examplePathInvalid = computed(() => Boolean(saveError.value) && failedKeys.value.includes('example_images_path'))
 const settingsFilePath = computed(() => String(ui.settings.settings_file || ''))
 const shortAppVersion = computed(() => (appVersion.value ? 'v' + appVersion.value.replace(/^v/, '').split('-')[0] : ''))
+const settingsLocationTitle = computed(() => {
+  const label = t('settings.openSettingsFileLocation.label', {})
+  return settingsFilePath.value ? `${label}\n${settingsFilePath.value}` : label
+})
+
+const envInfo = ref<EnvironmentInfo | null>(null)
+const envLoading = ref(false)
+let envLoaded = false
+const copiedEnv = ref(false)
+const envCopyError = ref(false)
+const railLocationFeedback = ref('')
+const railLocationError = ref(false)
+let envCopyTimer: ReturnType<typeof setTimeout> | null = null
+let railLocationTimer: ReturnType<typeof setTimeout> | null = null
+
+const envFields = computed(() => {
+  const env = envInfo.value
+  const placeholder = (value?: string | null) => value || (envLoading.value && !envLoaded ? '—' : t('settings.about.unavailable', {}))
+  return [
+    { key: 'app', label: t('settings.about.appVersion', {}), value: appVersion.value || env?.app_version || '' },
+    { key: 'comfyui', label: t('settings.about.comfyuiVersion', {}), value: env?.comfyui_version || '' },
+    { key: 'frontend', label: t('settings.about.frontendVersion', {}), value: env?.frontend_version || '' },
+    { key: 'python', label: t('settings.about.pythonVersion', {}), value: env?.python_version || '' },
+    { key: 'os', label: t('settings.about.os', {}), value: env?.platform || '' },
+    { key: 'browser', label: t('settings.about.browser', {}), value: typeof navigator !== 'undefined' ? navigator.userAgent : '' },
+  ].map((item) => ({ ...item, display: item.value || placeholder() }))
+})
+
+const communityLinks = [
+  {
+    key: 'github',
+    labelKey: 'settings.about.links.github',
+    url: 'https://github.com/willmiao/ComfyUI-Lora-Manager',
+    testid: 'settings-about-link-github',
+  },
+  {
+    key: 'discord',
+    labelKey: 'settings.about.links.discord',
+    url: 'https://discord.gg/vcqNrWVFvM',
+    testid: 'settings-about-link-discord',
+  },
+  {
+    key: 'report',
+    labelKey: 'settings.about.links.reportIssue',
+    url: 'https://github.com/willmiao/ComfyUI-Lora-Manager/issues/new',
+    testid: 'settings-about-link-report',
+  },
+  {
+    key: 'wiki',
+    labelKey: 'settings.about.links.wiki',
+    url: 'https://github.com/willmiao/ComfyUI-Lora-Manager/wiki',
+    testid: 'settings-about-link-wiki',
+  },
+] as const
 
 interface IndexedField {
   fieldId: string
@@ -1559,21 +1616,70 @@ async function onSave(): Promise<void> {
 
 async function onOpenSettingsLocation(): Promise<void> {
   saveError.value = ''
+  railLocationFeedback.value = ''
+  if (railLocationTimer) clearTimeout(railLocationTimer)
   try {
     const res = await openSettingsLocation()
     const path = res?.path || settingsFilePath.value
-    if (res?.success !== false && path && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    let copied = false
+    if (res?.success !== false && path) {
       try {
-        await navigator.clipboard.writeText(path)
+        await copyText(path)
+        copied = true
       } catch {
-        // Clipboard permission denied: path is still visible in sidebar/About.
+        // Clipboard permission denied: path is shown inline as fallback.
       }
     }
     if (res && res.success === false) {
-      saveError.value = res.error || t('webui.settings.saveFailed', {})
+      railLocationError.value = true
+      railLocationFeedback.value = res.error || t('settings.openSettingsFileLocation.failed', {})
+    } else if (path) {
+      railLocationError.value = !copied
+      railLocationFeedback.value = copied
+        ? t('webui.recipes.pathCopiedToast', {}, 'Path copied')
+        : t('settings.openSettingsFileLocation.clipboardFallback', { path })
     }
   } catch (error) {
-    saveError.value = (error as Error)?.message || t('webui.settings.saveFailed', {})
+    railLocationError.value = true
+    railLocationFeedback.value = (error as Error)?.message || t('settings.openSettingsFileLocation.failed', {})
+  }
+  if (railLocationFeedback.value) {
+    railLocationTimer = setTimeout(() => { railLocationFeedback.value = '' }, 6000)
+  }
+}
+
+async function copyEnvironmentInfo(): Promise<void> {
+  if (envCopyTimer) clearTimeout(envCopyTimer)
+  envCopyError.value = false
+  // Keep the copied block in English (matching the classic panel) for issue reports.
+  const values: Record<string, string> = {
+    app: appVersion.value || envInfo.value?.app_version || '',
+    comfyui: envInfo.value?.comfyui_version || '',
+    frontend: envInfo.value?.frontend_version || '',
+    python: envInfo.value?.python_version || '',
+    os: envInfo.value?.platform || '',
+    browser: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  }
+  const labels: Record<string, string> = {
+    app: 'LoRA Manager',
+    comfyui: 'ComfyUI',
+    frontend: 'ComfyUI Frontend',
+    python: 'Python',
+    os: 'OS',
+    browser: 'Browser',
+  }
+  const lines = ['**Environment**']
+  for (const key of Object.keys(labels)) {
+    lines.push(`- ${labels[key]}: ${values[key] || 'Unavailable'}`)
+  }
+  try {
+    await copyText(lines.join('\n'))
+    copiedEnv.value = true
+    envCopyTimer = setTimeout(() => { copiedEnv.value = false }, 2000)
+  } catch {
+    copiedEnv.value = false
+    envCopyError.value = true
+    envCopyTimer = setTimeout(() => { envCopyError.value = false }, 4000)
   }
 }
 
@@ -1621,10 +1727,26 @@ function ensureVersionLoaded(): void {
     .catch(() => {})
 }
 
+function ensureEnvLoaded(): void {
+  if (envLoaded || envLoading.value) return
+  envLoading.value = true
+  fetchEnvironmentInfo()
+    .then((res) => {
+      envInfo.value = res || {}
+      envLoaded = true
+    })
+    .catch(() => {
+      envInfo.value = null
+    })
+    .finally(() => {
+      envLoading.value = false
+    })
+}
+
 watch(
   () => activeSection.value,
   (sec) => {
-    if (sec === 'about') ensureVersionLoaded()
+    if (sec === 'about') { ensureVersionLoaded(); ensureEnvLoaded() }
     if (sec === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
     if (sec === 'general') void loadBackupStatus()
     if (sec === 'organization') { void loadBaseModelOptions(); void loadDefaultRootOptions(); void loadPtSuggestions() }
@@ -1643,6 +1765,7 @@ watch(
       if (activeSection.value === 'organization') { void loadBaseModelOptions(); void loadDefaultRootOptions(); void loadPtSuggestions() }
       void loadModelsForProvider()
       ensureVersionLoaded()
+      if (activeSection.value === 'about') ensureEnvLoaded()
     } else if (wasOpen) {
       void nextTick(() =>
         document.querySelector<HTMLElement>('[data-testid="header-settings-trigger"]')?.focus(),
@@ -1663,6 +1786,8 @@ onMounted(() => window.addEventListener('keydown', onKeydown, true))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   if (highlightTimer) clearTimeout(highlightTimer)
+  if (envCopyTimer) clearTimeout(envCopyTimer)
+  if (railLocationTimer) clearTimeout(railLocationTimer)
 })
 </script>
 
@@ -1728,17 +1853,6 @@ onBeforeUnmount(() => {
           <div class="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              class="grid size-[38px] place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-ink"
-              :aria-label="settingsFilePath || 'settings.json'"
-              :title="settingsFilePath || 'settings.json'"
-              data-testid="settings-header-location"
-              @click="onOpenSettingsLocation"
-            >
-              <Folder :size="17" :stroke-width="1.8" aria-hidden="true" />
-            </button>
-            <div class="mx-1 h-5 w-px bg-[var(--lm-line-strong)]" aria-hidden="true"></div>
-            <button
-              type="button"
               class="grid size-[38px] place-items-center rounded-[10px] text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
               :aria-label="t('common.actions.close', {})"
               :disabled="saving"
@@ -1751,7 +1865,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="flex min-h-0 flex-1 flex-col overflow-hidden min-[960px]:flex-row">
-          <!-- Left sidebar: nav + bottom settings.json card -->
+          <!-- Left sidebar: nav + bottom version/update and config folder row -->
           <aside class="flex shrink-0 flex-row border-b border-line bg-[var(--lm-rail)] min-[960px]:w-[224px] min-[960px]:flex-col min-[960px]:border-b-0 min-[960px]:border-r" data-testid="settings-sidebar">
             <nav
               aria-label="Settings sections"
@@ -1779,22 +1893,37 @@ onBeforeUnmount(() => {
               </template>
             </nav>
 
-            <div class="mt-auto mx-4 mb-3 hidden flex-col gap-2 border-t border-line pt-3 pb-1 min-[960px]:flex">
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 text-left text-[12.5px] font-medium text-ink-soft hover:text-ink"
-                :title="settingsFilePath || 'settings.json'"
-                data-testid="settings-rail-location"
-                @click="onOpenSettingsLocation"
-              >
-                <FileText :size="14" :stroke-width="1.7" class="shrink-0 text-muted" aria-hidden="true" />
-                <span class="flex-1">settings.json</span>
-                <FolderOpen :size="13" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
-              </button>
-              <div class="flex items-center justify-between gap-2">
-                <span class="shrink-0 text-[11.5px] text-subtle">LoRA Manager</span>
-                <span v-if="shortAppVersion" class="shrink-0 font-mono text-[11px] text-muted" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
+            <div class="mt-auto mx-4 mb-3 hidden flex-col gap-1.5 border-t border-line pt-3 pb-1 min-[960px]:flex">
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="flex min-h-[32px] min-w-0 flex-1 items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-2.5 text-left font-mono text-[11.5px] text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  :title="t('update.title', {})"
+                  :aria-label="t('update.title', {})"
+                  data-testid="settings-rail-updates"
+                  @click="updateOpen = true"
+                >
+                  <span v-if="shortAppVersion" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
+                  <span v-else class="font-sans">LoRA Manager</span>
+                  <RefreshCw :size="12" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="grid size-[32px] shrink-0 place-items-center rounded-[8px] border border-line bg-surface text-muted transition-colors hover:bg-hover hover:text-ink"
+                  :title="settingsLocationTitle"
+                  :aria-label="t('settings.openSettingsFileLocation.label', {})"
+                  data-testid="settings-rail-location"
+                  @click="onOpenSettingsLocation"
+                >
+                  <FolderOpen :size="14" :stroke-width="1.7" aria-hidden="true" />
+                </button>
               </div>
+              <p
+                v-if="railLocationFeedback"
+                class="break-all text-[11px] leading-snug"
+                :class="railLocationError ? 'text-danger' : 'text-success'"
+                data-testid="settings-rail-location-feedback"
+              >{{ railLocationFeedback }}</p>
             </div>
           </aside>
 
@@ -2950,13 +3079,7 @@ onBeforeUnmount(() => {
 
             <!-- About -->
             <section v-else data-testid="settings-panel-about">
-              <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.about', {}) }}</h3>
-                <span class="inline-flex items-baseline gap-2 text-[12px] text-subtle">
-                  <span>LoRA Manager</span>
-                  <span v-if="appVersion" class="font-mono text-[11.5px] text-muted" data-testid="settings-app-version">{{ appVersion }}</span>
-                </span>
-              </div>
+              <h3 class="mb-3.5 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.about', {}) }}</h3>
 
               <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
                 <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-help" @click="helpOpen = true">
@@ -2980,23 +3103,58 @@ onBeforeUnmount(() => {
                   </span>
                   <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
-<button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-extension" @click="ui.openExtension('settings_about')">
+                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-extension" @click="ui.openExtension('settings_about')">
                   <span class="flex min-w-0 items-center gap-3">
                     <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Puzzle :size="16" :stroke-width="1.8" /></span>
                     <span class="text-[13.5px] font-medium text-ink">{{ t('extension.title', {}) }}</span>
                   </span>
                   <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
-<button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-location" @click="onOpenSettingsLocation">
-                  <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><FileText :size="16" :stroke-width="1.8" /></span>
-                    <span class="font-sans text-[13.5px] font-medium text-ink">settings.json</span>
-                  </span>
-                  <span class="flex min-w-0 items-center gap-2 text-muted">
-                    <span v-if="settingsFilePath" class="max-w-[260px] truncate font-mono text-[11.5px] text-subtle">{{ settingsFilePath }}</span>
-                    <FolderOpen :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                  </span>
-                </button>
+              </div>
+
+              <!-- Environment -->
+              <div class="mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3.5" data-testid="settings-environment">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.about.environmentTitle', {}) }}</span>
+                  <div class="flex items-center gap-2.5">
+                    <span v-if="envCopyError" class="text-[12px] text-danger" data-testid="settings-env-copy-error">{{ t('settings.about.copyFailed', {}) }}</span>
+                    <button
+                      type="button"
+                      class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-ink"
+                      data-testid="settings-copy-env"
+                      @click="copyEnvironmentInfo"
+                    >
+                      <Check v-if="copiedEnv" :size="12" :stroke-width="2" class="text-success" aria-hidden="true" />
+                      {{ copiedEnv ? t('webui.settings.copiedLabel', {}) : t('settings.about.copy', {}) }}
+                    </button>
+                  </div>
+                </div>
+                <dl class="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-1.5 text-[12px] sm:grid-cols-2">
+                  <div v-for="field in envFields" :key="field.key" class="flex min-w-0 items-baseline gap-2.5" :data-testid="`settings-env-${field.key}`">
+                    <dt class="w-[108px] shrink-0 text-subtle">{{ field.label }}</dt>
+                    <dd class="min-w-0 flex-1 truncate text-left font-mono text-[11.5px] text-ink-soft" :title="field.display">{{ field.display }}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <!-- Community & support links -->
+              <div class="mt-3.5 flex flex-wrap items-center gap-2" data-testid="settings-about-links">
+                <a
+                  v-for="link in communityLinks"
+                  :key="link.key"
+                  :href="link.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :data-testid="link.testid"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+                >
+                  <svg v-if="link.key === 'github'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+                  <svg v-else-if="link.key === 'discord'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.9 5.6A16.3 16.3 0 0 0 15 4.5l-.5 1a14.6 14.6 0 0 0-5 0l-.5-1a16.3 16.3 0 0 0-3.9 1.1C2.7 9.6 2 13.5 2.3 17.3a16.6 16.6 0 0 0 5 2.5l1-1.7c-.6-.2-1.1-.5-1.6-.8l.4-.3a11.8 11.8 0 0 0 10 0l.4.3c-.5.3-1 .6-1.6.8l1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.4-.7-8.2-2.9-11.7Z"/><circle cx="9" cy="12.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+                  <Bug v-else-if="link.key === 'report'" :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <BookOpen v-else :size="13" :stroke-width="1.8" aria-hidden="true" />
+                  <span>{{ t(link.labelKey, {}) }}</span>
+                  <ExternalLink :size="11" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                </a>
               </div>
             </section>
           </div>

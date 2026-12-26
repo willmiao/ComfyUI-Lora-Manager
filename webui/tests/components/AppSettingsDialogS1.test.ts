@@ -21,6 +21,7 @@ import {
   fetchBaseModels,
 } from '@/api/lora'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
+import { fetchEnvironmentInfo } from '@/api/doctor'
 import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, startMetadataArchiveDownload, fetchPriorityTagSuggestions } from '@/api/settingsExtras'
 import { assignLocation } from '@/lib/navigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
@@ -42,6 +43,9 @@ vi.mock('@/api/maintenance', () => ({
   exportBackupZip: vi.fn(),
   importBackupZip: vi.fn(),
   openBackupLocation: vi.fn(),
+}))
+vi.mock('@/api/doctor', () => ({
+  fetchEnvironmentInfo: vi.fn(),
 }))
 vi.mock('@/api/settingsExtras', () => ({
   fetchRootList: vi.fn(),
@@ -104,6 +108,14 @@ beforeEach(() => {
   vi.mocked(startMetadataArchiveDownload).mockReset().mockResolvedValue(undefined)
   vi.mocked(fetchVersionInfo).mockReset().mockResolvedValue({ success: true, version: '0.0.0-test' })
   vi.mocked(openSettingsLocation).mockReset().mockResolvedValue({ success: true, path: '/tmp/settings.json', mode: 'clipboard' })
+  vi.mocked(fetchEnvironmentInfo).mockReset().mockResolvedValue({
+    app_version: '1.3.4',
+    comfyui_version: '0.3.76',
+    frontend_version: '1.23.4',
+    python_version: '3.12.3',
+    platform: 'Linux-6.8.0',
+    standalone: true,
+  })
   vi.mocked(assignLocation).mockReset()
   vi.mocked(loadI18n).mockReset().mockResolvedValue(undefined)
 })
@@ -275,17 +287,21 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(exists('app-settings-close-footer')).toBe(true)
     expect(exists('settings-open-full')).toBe(false)
 
-    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update']) {
+    for (const id of ['settings-open-help', 'settings-open-doctor', 'settings-open-update', 'settings-open-extension']) {
       const b = q<HTMLButtonElement>(id)
       expect(b.tagName).toBe('BUTTON')
       expect(b.disabled).toBe(false)
       expect(b.getAttribute('href')).toBeNull()
     }
-    expect(document.querySelectorAll('[data-testid="app-settings-dialog"] a').length).toBe(0)
+    expect(exists('settings-open-location')).toBe(false)
+    expect(exists('settings-app-version')).toBe(false)
 
-    await q('settings-open-location').click()
+    const pathWriteSpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    await q('settings-rail-location').click()
     await flushPromises()
     expect(openSettingsLocation).toHaveBeenCalledTimes(1)
+    expect(pathWriteSpy).toHaveBeenCalledWith('/tmp/settings.json')
+    expect(q('settings-rail-location-feedback').textContent).toContain('Path copied')
 
     // Dirty form keeps native action buttons active
     q('settings-nav-library').click()
@@ -298,6 +314,50 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     await flushPromises()
     expect((q<HTMLButtonElement>('app-settings-apply')).disabled).toBe(false)
     expect(q<HTMLButtonElement>('settings-open-help').disabled).toBe(false)
+  })
+
+  it('opens Updates from rail version and shows environment plus external community links in About', async () => {
+    await mountDialog({ settings_file: '/home/user/.lora-manager/settings.json' })
+    expect(exists('settings-header-location')).toBe(false)
+    expect(q('settings-rail-version').textContent).toBe('v0.0.0')
+
+    q('settings-rail-updates').click()
+    await flushPromises()
+    expect(exists('app-update-dialog')).toBe(true)
+    q('app-update-close').click()
+    await flushPromises()
+    expect(exists('app-update-dialog')).toBe(false)
+
+    q('settings-nav-about').click()
+    await flushPromises()
+    await flushPromises()
+    expect(fetchEnvironmentInfo).toHaveBeenCalledTimes(1)
+    expect(q('settings-environment').textContent).toContain('3.12.3')
+    expect(q('settings-environment').textContent).toContain('0.3.76')
+    expect(q('settings-env-app').textContent).toContain('0.0.0-test')
+
+    const writeSpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    q('settings-copy-env').click()
+    await flushPromises()
+    expect(writeSpy).toHaveBeenCalledTimes(1)
+    const copied = writeSpy.mock.calls[0][0]
+    expect(copied).toContain('**Environment**')
+    expect(copied).toContain('- LoRA Manager: 0.0.0-test')
+    expect(copied).toContain('- Python: 3.12.3')
+    expect(q('settings-copy-env').textContent).toContain('Copied')
+
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-testid="settings-about-links"] a'))
+    expect(links.map((a) => a.href)).toEqual([
+      'https://github.com/willmiao/ComfyUI-Lora-Manager',
+      'https://discord.gg/vcqNrWVFvM',
+      'https://github.com/willmiao/ComfyUI-Lora-Manager/issues/new',
+      'https://github.com/willmiao/ComfyUI-Lora-Manager/wiki',
+    ])
+    for (const a of links) {
+      expect(a.target).toBe('_blank')
+      expect(a.rel).toContain('noopener')
+      expect(a.rel).toContain('noreferrer')
+    }
   })
 
   it('renders live local Theme controls in Interface without dirtying server Save draft', async () => {
