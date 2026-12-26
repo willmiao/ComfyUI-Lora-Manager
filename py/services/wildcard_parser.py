@@ -108,10 +108,13 @@ def _flatten_payload(payload: Any, prefix: str = "") -> list[tuple[str, tuple[st
         return entries
     if isinstance(payload, list):
         key = normalize_wildcard_key(prefix)
+        # YAML and JSON read items like ``- 25`` as numbers.
         values = tuple(
-            value.strip()
+            str(value).strip()
             for value in payload
-            if isinstance(value, str) and value.strip()
+            if isinstance(value, (str, int, float))
+            and not isinstance(value, bool)
+            and str(value).strip()
         )
         return [(key, values)] if key and values else []
     return []

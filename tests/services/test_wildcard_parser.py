@@ -36,6 +36,22 @@ def test_parse_zip_preserves_paths_and_flattens_structured_files(tmp_path):
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("ages.yaml", "ages:\n  - 18\n  - 2.5\n  - old\n  - null\n"),
+        ("ages.json", '{"ages": [18, 2.5, "old", null]}'),
+    ],
+)
+def test_parse_keeps_numbers_in_lists(tmp_path, name, content):
+    artifact = tmp_path / name
+    artifact.write_text(content, encoding="utf-8")
+
+    parsed = parse_wildcard_artifact(str(artifact))
+
+    assert parsed.entries[0].values == ("18", "2.5", "old")
+
+
 def test_parse_zip_reports_duplicate_keys_and_unsafe_members(tmp_path):
     artifact = tmp_path / "pack.zip"
     with zipfile.ZipFile(artifact, "w") as archive:
