@@ -15,9 +15,9 @@ export function loraDisplayName(lora: RecipeLoraEntry): string {
 
 export function checkpointDisplayName(cp: RecipeCheckpointEntry | null | undefined): string {
   if (!cp) return ''
-  const candidate = cp.name || cp.file_name || cp.localPath || ''
+  const candidate = cp.name || String(cp.modelName || '') || cp.file_name || cp.localPath || 'Checkpoint'
   const base = String(candidate).split(/[/\\]/).pop() || String(candidate)
-  return stripWeightExtension(base)
+  return stripWeightExtension(base) || 'Checkpoint'
 }
 
 export function loraStrength(lora: RecipeLoraEntry): number {
@@ -57,6 +57,27 @@ export function isLoraDownloadableMissing(lora: RecipeLoraEntry): boolean {
   return !isLoraInLibrary(lora) && !isLoraDeleted(lora)
 }
 
+/**
+ * Entry-level eligibility for direct default-path downloads in recipe detail
+ * (LoRA or checkpoint). Broken entries (deleted, unresolvable hash, or lacking
+ * both a version id and a hash) are not downloadable and must offer Reconnect.
+ */
+export function isRecipeResourceDownloadable(entry: {
+  name?: string
+  inLibrary?: boolean
+  isDeleted?: boolean
+  hashInvalid?: boolean
+  modelVersionId?: unknown
+  id?: unknown
+  hash?: string
+} | null | undefined): boolean {
+  if (!entry || entry.inLibrary || entry.isDeleted || entry.hashInvalid) return false
+  const rawVersion = entry.modelVersionId ?? entry.id
+  const hasVersion = rawVersion !== undefined && rawVersion !== null && String(rawVersion).trim() !== '' && Number(rawVersion) !== 0
+  const hasHash = typeof entry.hash === 'string' && Boolean(entry.hash.trim())
+  return hasVersion || hasHash
+}
+
 export function recipeLoraStats(recipe: Pick<RecipeSummary, 'loras'>): RecipeLoraStats {
   const all = Array.isArray(recipe.loras) ? recipe.loras : []
   const active = all.filter((l) => l && !l.exclude)
@@ -71,7 +92,7 @@ export function recipeLoraStats(recipe: Pick<RecipeSummary, 'loras'>): RecipeLor
       deleted++
     } else {
       missing++
-      downloadableMissingCount++
+      if (isRecipeResourceDownloadable(lora)) downloadableMissingCount++
     }
   }
   return {
@@ -286,18 +307,6 @@ export function distributeMasonryColumns<T>(
 export function masonryAspectRatio(width?: number, height?: number): number {
   if (width && height && width > 0 && height > 0) return width / height
   return 0.8
-}
-
-/** CivitAI model/version page URL for downloading a missing LoRA entry. */
-export function loraDownloadPageUrl(lora: RecipeLoraEntry): string {
-  const vid = loraVersionId(lora)
-  if (lora.modelId) {
-    return vid
-      ? `https://civitai.com/models/${lora.modelId}?modelVersionId=${vid}`
-      : `https://civitai.com/models/${lora.modelId}`
-  }
-  if (vid) return `https://civitai.com/model-versions/${vid}`
-  return ''
 }
 
 export function joinLoRaRootAndRelative(root: string, rel: string): string {

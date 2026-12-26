@@ -11,7 +11,7 @@ import { runtime } from '@/runtime/adapter'
 import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { runSequentialDownloadBatch, defaultOpenDownloadProgress } from './downloadRunner'
 import { buildCivitaiDownloadBody, type DownloadDestinationChoice } from './downloadWizard'
-import type { DownloadJobSpec } from './downloadUiState'
+import type { BatchDownloadSummary, DownloadJobSpec } from './downloadUiState'
 
 export interface InlineVersionDownloadState {
   versionId: number
@@ -34,8 +34,8 @@ export function inlineDownloadKey(versionId: number): string {
   return String(versionId)
 }
 
-export function dismissInlineVersionDownload(versionId: number): void {
-  delete inlineVersionDownloads[inlineDownloadKey(versionId)]
+export function dismissInlineVersionDownload(versionId: number | string): void {
+  delete inlineVersionDownloads[String(versionId)]
 }
 
 export type VersionDownloadMode = 'hidden' | 'files' | 'direct'
@@ -48,11 +48,15 @@ export function versionDownloadMode(v: Pick<UpdateVersionItem, 'isInLibrary' | '
 }
 
 export interface StartInlineDownloadOptions {
-  version: UpdateVersionItem
-  modelId: number
+  version: { versionId: number | string; name?: string | null }
+  modelId?: number | string | null
+  /** Custom state-map key (defaults to String(version.versionId)). Useful for non-version-specific host rows. */
+  key?: string
+  /** Custom task label (defaults to version.name or Version <id>). */
+  label?: string
   destination?: DownloadDestinationChoice
   host?: string
-  onSettled?: (summary: { succeeded: number; failed: number; cancelled: number }) => void | Promise<void>
+  onSettled?: (summary: BatchDownloadSummary) => void | Promise<void>
   /** Test injection overrides for transport/WS. */
   executeCivitai?: (body: Record<string, unknown>) => Promise<unknown>
   cancelDownload?: (downloadId: string) => Promise<unknown>
@@ -64,7 +68,7 @@ export interface StartInlineDownloadOptions {
  * AND as a normal Task Dock download card (z-135 above detail modal), stopping cleanly on Cancel.
  */
 export async function startInlineVersionDownload(opts: StartInlineDownloadOptions): Promise<void> {
-  const key = inlineDownloadKey(opts.version.versionId)
+  const key = opts.key || String(opts.version.versionId)
   const existing = inlineVersionDownloads[key]
   if (existing && (existing.status === 'running' || existing.status === 'completed')) return
 
@@ -80,12 +84,12 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
 
   const job: DownloadJobSpec = {
     key: `inline-${key}-${Date.now()}`,
-    label: opts.version.name || `Version ${opts.version.versionId}`,
+    label: opts.label || opts.version.name || `Version ${opts.version.versionId}`,
     endpoint: 'civitai',
     earlyAccessUrl: versionUrl,
     sourceUrl: versionUrl,
     body: buildCivitaiDownloadBody({
-      modelId: opts.modelId,
+      modelId: opts.modelId ?? null,
       modelVersionId: opts.version.versionId,
       file: null, // omit file_params -> backend selects primary weight Model file for this exact version
       destination: opts.destination || { useDefaultPath: true, rootPath: '', subfolder: '' },
@@ -94,8 +98,8 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
   }
 
   const entry: InlineVersionDownloadState = reactive({
-    versionId: opts.version.versionId,
-    modelId: opts.modelId,
+    versionId: Number(opts.version.versionId),
+    modelId: opts.modelId !== undefined && opts.modelId !== null && opts.modelId !== '' ? Number(opts.modelId) : 0,
     taskId: null,
     status: 'running',
     progress: 0,

@@ -28,6 +28,10 @@ export interface DownloadRunnerDeps {
   /** Optional fallback progress polling when WS handshake fails or socket goes quiet. */
   pollProgress?: (downloadId: string) => Promise<unknown>
   pollIntervalMs?: number
+  /** Fired when a job starts executing (after its task card & cancel handler are registered). */
+  onJobStart?: (info: { taskId: string; downloadId: string; job: DownloadJobSpec; index: number; total: number }) => void
+  /** Fired once per settled result, including queued items skipped because the batch was cancelled. */
+  onItemSettled?: (result: BatchDownloadResultItem, index: number, total: number) => void | Promise<void>
 }
 
 function isEarlyAccessError(error: unknown): boolean {
@@ -59,7 +63,16 @@ export async function runSequentialDownloadBatch(
       for (let rest = index; rest < jobs.length; rest++) {
         const pendingJob = jobs[rest]!
         cancelled++
-        results.push({ key: pendingJob.key, label: pendingJob.label, ok: false, cancelled: true, sourceUrl: pendingJob.sourceUrl, retryJob: pendingJob })
+        const skippedResult: BatchDownloadResultItem = {
+          key: pendingJob.key,
+          label: pendingJob.label,
+          ok: false,
+          cancelled: true,
+          sourceUrl: pendingJob.sourceUrl,
+          retryJob: pendingJob,
+        }
+        results.push(skippedResult)
+        await deps.onItemSettled?.(skippedResult, rest, jobs.length)
       }
       break
     }
@@ -153,6 +166,8 @@ export async function runSequentialDownloadBatch(
         })
       }
     })
+
+    deps.onJobStart?.({ taskId, downloadId, job, index, total: jobs.length })
 
     const closeSocket = deps.openProgress(deps.wsUrlFor(downloadId), (msg) => {
       lastWsAt = Date.now()
@@ -259,6 +274,7 @@ export async function runSequentialDownloadBatch(
       deps.taskStore.unregisterCancelHandler(taskId)
     }
     results.push(outcome)
+    await deps.onItemSettled?.(outcome, index, jobs.length)
   }
 
   return { total: jobs.length, succeeded, failed, cancelled, skipped, results }

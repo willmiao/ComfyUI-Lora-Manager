@@ -945,7 +945,11 @@ function hasExternalModalOpen(): boolean {
   if (!sheet) return false
   const nodes = document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
   for (const el of nodes) {
-    if (!(sheet.contains(el) || el.contains(sheet))) return true
+    if (sheet.contains(el) || el.contains(sheet)) continue
+    // A parent detail sheet that hosts this sheet on top of itself (e.g. recipe detail
+    // opening a local model detail) is not a blocking child modal of this sheet.
+    if (el.hasAttribute('data-detail-host-sheet')) continue
+    return true
   }
   return false
 }

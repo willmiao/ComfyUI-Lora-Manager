@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   ExternalLink,
   FolderOpen,
   Eye,
@@ -39,16 +40,28 @@ import ShowcaseLightbox from '@/features/detail/components/ShowcaseLightbox.vue'
 import BackToTopButton from '@/components/BackToTopButton.vue'
 import BaseModelCombobox from '@/features/detail/components/BaseModelCombobox.vue'
 import { openModelFileLocation, saveAppSettings } from '@/api/lora'
+import { createModelApi } from '@/api/modelApi'
 import { stripLoraTags } from '@/api/workflow'
 import { blurAmount, NSFW_LEVELS, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
+import { buildCivitaiUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
+import { useTaskStore } from '@/stores/tasks'
+import {
+  dismissInlineVersionDownload,
+  inlineVersionDownloads,
+  startInlineVersionDownload,
+  type InlineVersionDownloadState,
+} from '@/features/download/inlineVersionDownloads'
+import { batchSummaryState } from '@/features/download/downloadUiState'
 import {
   fetchCheckpointReconnectSuggestions,
   fetchLoraReconnectSuggestions,
   fetchRecipeDetail,
+  markCheckpointHashInvalid,
+  markLoraHashInvalid,
   reconnectCheckpointEntry,
   reconnectLoraEntry,
   recordRecipeOpen,
@@ -59,14 +72,26 @@ import {
 import {
   checkpointDisplayName,
   formatStrength,
+  isRecipeResourceDownloadable,
   loraDisplayName,
   loraStrength,
+  loraVersionId,
   recipeLoraStats,
   recipeParameterItems,
 } from '../recipeFormat'
+import {
+  isUnresolvableDownloadError,
+  isUnresolvableHashLookupError,
+  normalizeReconnectTargetName,
+  resolveResourceDownloadTarget,
+} from '../recipeDownloads'
 import { useRecipeActions } from '../useRecipeActions'
-import type { RecipeDetail, ReconnectSuggestion } from '../recipeTypes'
+import type { RecipeCheckpointEntry, RecipeDetail, RecipeLoraEntry, ReconnectSuggestion } from '../recipeTypes'
 import RecipeConfirmDialog from './RecipeConfirmDialog.vue'
+import RecipeInlineDownloadStatus from './RecipeInlineDownloadStatus.vue'
+import RecipeBatchDownloadBanner from './RecipeBatchDownloadBanner.vue'
+import { isRecipeMissingBatchActiveFor } from '../recipeBatchDownloadState'
+import ModelDetailSheet from '@/features/detail/ModelDetailSheet.vue'
 import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 
 type EditorField = 'title' | 'tags' | 'base' | 'prompt' | 'negative'
@@ -111,6 +136,7 @@ watch(
   () => props.recipeId,
   (id) => {
     recipe.value = null
+    localModelDetail.value = null
     closeEditor()
     closeReconnect()
     promptExpanded.value = false
@@ -598,10 +624,9 @@ async function copyText(text: string, kind: 'prompt' | 'negative'): Promise<void
 }
 
 /* Resources & Reconnect */
-const reconnectedLoraIndices = reactive(new Set<number>())
-const checkpointReconnected = ref(false)
 const reconnectTarget = ref<'checkpoint' | number | null>(null)
 const reconnectQuery = ref('')
+const reconnectError = ref('')
 const suggestions = ref<ReconnectSuggestion[]>([])
 const suggestionsLoading = ref(false)
 const reconnectBusy = ref(false)
@@ -626,19 +651,39 @@ function statusChipClass(kind?: 'deleted' | 'hash' | 'missing'): string {
   return kind === 'deleted' ? 'bg-surface-2 text-muted' : 'bg-amber/15 text-amber'
 }
 
+function statusChipTitle(kind: 'deleted' | 'hash' | 'missing' | undefined, isCheckpoint = false): string {
+  if (kind === 'deleted') return t(isCheckpoint ? 'recipes.resources.checkpointDeletedTooltip' : 'recipes.resources.deletedTooltip', {})
+  if (kind === 'hash') return t(isCheckpoint ? 'recipes.resources.checkpointHashInvalidTooltip' : 'recipes.resources.hashInvalidTooltip', {})
+  return t('recipes.resources.notInLibraryTooltip', {})
+}
+
 function openReconnect(target: 'checkpoint' | number): void {
   if (reconnectTarget.value === target) {
     closeReconnect()
     return
   }
+  if (suggestionTimer) clearTimeout(suggestionTimer)
   reconnectTarget.value = target
   reconnectQuery.value = ''
+  reconnectError.value = ''
+  suggestions.value = []
   void loadSuggestions()
+  focusReconnectInput()
+}
+
+function focusReconnectInput(): void {
+  void nextTick(() => {
+    sheetEl.value?.querySelector<HTMLInputElement>('[data-testid="recipe-reconnect-input"]')?.focus()
+  })
 }
 
 function closeReconnect(): void {
-  reconnectTarget.value = null
   if (suggestionTimer) clearTimeout(suggestionTimer)
+  reconnectTarget.value = null
+  reconnectQuery.value = ''
+  reconnectError.value = ''
+  suggestions.value = []
+  suggestionsLoading.value = false
 }
 
 async function loadSuggestions(): Promise<void> {
@@ -653,30 +698,32 @@ async function loadSuggestions(): Promise<void> {
         : await fetchLoraReconnectSuggestions(props.recipeId, target, reconnectQuery.value)
     if (seq !== suggestionSeq) return
     suggestions.value = list
-  } catch {
-    if (seq === suggestionSeq) suggestions.value = []
+  } catch (error) {
+    if (seq === suggestionSeq) {
+      suggestions.value = []
+      reconnectError.value = (error as Error)?.message || ''
+    }
   } finally {
     if (seq === suggestionSeq) suggestionsLoading.value = false
   }
 }
 
 watch(reconnectQuery, () => {
+  reconnectError.value = ''
   if (reconnectTarget.value === null) return
+  suggestions.value = []
   if (suggestionTimer) clearTimeout(suggestionTimer)
+  suggestionsLoading.value = true
   suggestionTimer = setTimeout(() => {
     void loadSuggestions()
   }, 220)
 })
 
 function suggestionLabel(item: ReconnectSuggestion): string {
-  return item.model_name || item.file_name || item.target_name || ''
+  return item.target_name || item.model_name || item.file_name || ''
 }
 
-function showReconnectError(error: unknown): void {
-  toast.error(t('webui.recipes.reconnectFailed', { message: (error as Error)?.message || '' }))
-}
-
-function warnMismatch(res: { base_model_mismatch?: { recipe_base_model?: string; lora_base_model?: string } }): void {
+function warnLoraMismatch(res: { base_model_mismatch?: { recipe_base_model?: string; lora_base_model?: string } }): void {
   const mm = res.base_model_mismatch
   if (mm && mm.lora_base_model && mm.recipe_base_model) {
     const params = { lora: mm.lora_base_model, recipe: mm.recipe_base_model }
@@ -684,17 +731,26 @@ function warnMismatch(res: { base_model_mismatch?: { recipe_base_model?: string;
   }
 }
 
+function warnCheckpointMismatch(res: { base_model_mismatch?: { recipe_base_model?: string; checkpoint_base_model?: string } }): void {
+  const mm = res.base_model_mismatch
+  if (mm && mm.checkpoint_base_model && mm.recipe_base_model) {
+    const params = { checkpoint: mm.checkpoint_base_model, recipe: mm.recipe_base_model }
+    toast.warning(t('webui.recipes.checkpointBaseModelMismatchWarn', params))
+  }
+}
+
 async function applyLoraReconnect(index: number, targetName: string): Promise<void> {
-  const clean = targetName.trim()
+  const clean = normalizeReconnectTargetName(targetName)
   if (!clean || reconnectBusy.value) return
   reconnectBusy.value = true
+  reconnectError.value = ''
   try {
     const res = await reconnectLoraEntry(props.recipeId, index, clean)
+    if (res && res.success === false) throw new Error(res.error || t('webui.recipes.reconnectFailed', { message: '' }))
     closeReconnect()
-    reconnectedLoraIndices.add(index)
     await detailQuery.refetch()
     refreshAll()
-    warnMismatch(res)
+    warnLoraMismatch(res)
     toast.success(t('webui.recipes.loraReconnectedToast', {}), {
       actionLabel: t('recipes.resources.undoReconnect', {}),
       onAction: () => {
@@ -702,23 +758,24 @@ async function applyLoraReconnect(index: number, targetName: string): Promise<vo
       },
     })
   } catch (error) {
-    showReconnectError(error)
+    reconnectError.value = (error as Error)?.message || t('webui.recipes.reconnectFailed', { message: '' })
   } finally {
     reconnectBusy.value = false
   }
 }
 
 async function applyCheckpointReconnect(targetName: string): Promise<void> {
-  const clean = targetName.trim()
+  const clean = normalizeReconnectTargetName(targetName)
   if (!clean || reconnectBusy.value) return
   reconnectBusy.value = true
+  reconnectError.value = ''
   try {
     const res = await reconnectCheckpointEntry(props.recipeId, clean)
+    if (res && res.success === false) throw new Error(res.error || t('webui.recipes.reconnectFailed', { message: '' }))
     closeReconnect()
-    checkpointReconnected.value = true
     await detailQuery.refetch()
     refreshAll()
-    warnMismatch(res)
+    warnCheckpointMismatch(res)
     toast.success(t('webui.recipes.checkpointReconnectedToast', {}), {
       actionLabel: t('recipes.resources.undoReconnect', {}),
       onAction: () => {
@@ -726,16 +783,42 @@ async function applyCheckpointReconnect(targetName: string): Promise<void> {
       },
     })
   } catch (error) {
-    showReconnectError(error)
+    reconnectError.value = (error as Error)?.message || t('webui.recipes.reconnectFailed', { message: '' })
   } finally {
     reconnectBusy.value = false
   }
 }
 
+function submitReconnectInput(): void {
+  const target = reconnectTarget.value
+  if (target === null || reconnectBusy.value) return
+  const clean = normalizeReconnectTargetName(reconnectQuery.value)
+  if (!clean) {
+    reconnectError.value = t(target === 'checkpoint' ? 'toast.recipes.enterCheckpointName' : 'toast.recipes.enterLoraName', {})
+    focusReconnectInput()
+    return
+  }
+  if (target === 'checkpoint') void applyCheckpointReconnect(clean)
+  else void applyLoraReconnect(target, clean)
+}
+
+function reconnectSnapshotPreviousName(snapshot: unknown, isCheckpoint: boolean): string {
+  if (!snapshot || typeof snapshot !== 'object') return ''
+  const snap = snapshot as Record<string, unknown>
+  const raw = isCheckpoint ? snap.name || snap.file_name || snap.modelName : snap.file_name || snap.modelName || snap.name
+  return String(raw || '').trim()
+}
+
+function undoReconnectTooltip(snapshot: unknown, isCheckpoint: boolean): string {
+  const prev = reconnectSnapshotPreviousName(snapshot, isCheckpoint)
+  return prev
+    ? t('recipes.resources.undoReconnectTooltipNamed', { name: prev })
+    : t('recipes.resources.undoReconnectTooltip', {})
+}
+
 async function undoLoraReconnect(index: number): Promise<void> {
   try {
     await restoreLoraEntry(props.recipeId, index)
-    reconnectedLoraIndices.delete(index)
     await detailQuery.refetch()
     refreshAll()
     toast.success(t('toast.undo.restored', {}))
@@ -747,7 +830,6 @@ async function undoLoraReconnect(index: number): Promise<void> {
 async function undoCheckpointReconnect(): Promise<void> {
   try {
     await restoreCheckpointEntry(props.recipeId)
-    checkpointReconnected.value = false
     await detailQuery.refetch()
     refreshAll()
     toast.success(t('toast.undo.restored', {}))
@@ -756,9 +838,167 @@ async function undoCheckpointReconnect(): Promise<void> {
   }
 }
 
-function downloadCheckpoint(cp: NonNullable<RecipeDetail['checkpoint']>): void {
-  actions.downloadSingleLora(cp as unknown as RecipeDetail['loras'][number])
+/* Direct default-path downloads with inline progress (no DownloadWizard) */
+const taskStore = useTaskStore()
+const preparingDownloadKeys = reactive(new Set<string>())
+
+function loraRowDownloadKey(index: number): string {
+  return `recipe-lora-${props.recipeId}-${index}`
 }
+
+const checkpointRowDownloadKey = computed(() => `recipe-checkpoint-${props.recipeId}`)
+
+function inlineForKey(key: string): InlineVersionDownloadState | null {
+  return inlineVersionDownloads[key] || null
+}
+
+function isResourceDownloading(key: string): boolean {
+  return preparingDownloadKeys.has(key) || inlineVersionDownloads[key]?.status === 'running'
+}
+
+function hasResourceError(key: string): boolean {
+  return inlineVersionDownloads[key]?.status === 'error'
+}
+
+async function markEntryHashInvalid(recipeId: string, kind: 'checkpoint' | 'lora', index?: number): Promise<void> {
+  if (kind === 'checkpoint') await markCheckpointHashInvalid(recipeId)
+  else if (typeof index === 'number') await markLoraHashInvalid(recipeId, index)
+}
+
+async function startResourceDownload(
+  kind: 'checkpoint' | 'lora',
+  entry: RecipeLoraEntry | RecipeCheckpointEntry,
+  index?: number,
+): Promise<void> {
+  const key = kind === 'checkpoint' ? checkpointRowDownloadKey.value : loraRowDownloadKey(index ?? 0)
+  if (isResourceDownloading(key)) return
+  // Clear a lingering completed/cancelled entry from a prior run so a fresh click always starts.
+  if (inlineVersionDownloads[key]) dismissInlineVersionDownload(key)
+  const originRecipeId = props.recipeId
+  const label = kind === 'checkpoint' ? checkpointDisplayName(entry) : loraDisplayName(entry as RecipeLoraEntry)
+
+  let target: { modelId: number | string | null; versionId: string | number }
+  preparingDownloadKeys.add(key)
+  try {
+    target = await resolveResourceDownloadTarget(entry)
+  } catch (error) {
+    preparingDownloadKeys.delete(key)
+    if (isUnresolvableHashLookupError(error)) {
+      dismissInlineVersionDownload(key)
+      try {
+        await markEntryHashInvalid(originRecipeId, kind, index)
+      } catch {
+        // Even if persistence failed, refresh below.
+      }
+      if (props.recipeId === originRecipeId) await detailQuery.refetch()
+      refreshAll()
+      toast.error(t('toast.recipes.hashNotFoundOnCivitai', {}))
+    } else {
+      toast.error(
+        t(kind === 'checkpoint' ? 'toast.recipes.downloadCheckpointFailed' : 'toast.recipes.downloadLoraFailed', {
+          message: (error as Error)?.message || String(error || ''),
+        }),
+      )
+    }
+    return
+  }
+  preparingDownloadKeys.delete(key)
+
+  try {
+    await startInlineVersionDownload({
+      key,
+      label,
+      modelId: target.modelId,
+      version: { versionId: target.versionId, name: label },
+      destination: { useDefaultPath: true, rootPath: '', subfolder: '' },
+      onSettled: async (summary) => {
+        await queryClient.invalidateQueries({ queryKey: ['recipes'] })
+        const result = summary.results[0]
+        if (!result || result.ok || result.cancelled || result.skipped) return
+        const message = result.error || inlineForKey(key)?.errorText || inlineForKey(key)?.detail || ''
+        if (isUnresolvableDownloadError(message)) {
+          dismissInlineVersionDownload(key)
+          try {
+            await markEntryHashInvalid(originRecipeId, kind, index)
+          } catch {
+            // Refresh regardless.
+          }
+          if (props.recipeId === originRecipeId) await detailQuery.refetch()
+          refreshAll()
+        }
+      },
+    })
+  } catch (error) {
+    preparingDownloadKeys.delete(key)
+    toast.error(
+      t(kind === 'checkpoint' ? 'toast.recipes.downloadCheckpointFailed' : 'toast.recipes.downloadLoraFailed', {
+        message: (error as Error)?.message || String(error || ''),
+      }),
+    )
+  }
+}
+
+function civitaiResourceUrl(entry: { modelId?: unknown; modelVersionId?: unknown; id?: unknown; modelName?: unknown; name?: unknown; file_name?: unknown; isDeleted?: boolean }): string | null {
+  if (entry.isDeleted) return null
+  return buildCivitaiUrl({
+    modelId: entry.modelId,
+    versionId: loraVersionId(entry as RecipeLoraEntry),
+    modelName: entry.modelName || entry.name || entry.file_name,
+    host: civitaiHostFromSettings(ui.settings),
+  })
+}
+
+/* Local model detail sheet opened from in-library resource rows */
+const localModelDetail = ref<{ filePath: string; resourceKind: 'loras' | 'checkpoints' } | null>(null)
+const localModelFavorite = ref<boolean | undefined>(undefined)
+const localModelFavoritePending = ref(false)
+
+function isLocalRowNavigable(entry: { inLibrary?: boolean; localPath?: string } | null | undefined): boolean {
+  return Boolean(entry?.inLibrary && entry?.localPath)
+}
+
+function openLocalModelDetail(kind: 'loras' | 'checkpoints', entry: { localPath?: string }): void {
+  if (!entry.localPath) return
+  localModelFavorite.value = undefined
+  localModelDetail.value = { filePath: entry.localPath, resourceKind: kind }
+}
+
+function onLocalRowClick(kind: 'loras' | 'checkpoints', entry: { inLibrary?: boolean; localPath?: string }, event: MouseEvent): void {
+  if (!isLocalRowNavigable(entry)) return
+  if (event.target instanceof Element && event.target.closest('button, a, input')) return
+  openLocalModelDetail(kind, entry)
+}
+
+function onLocalRowKeydown(kind: 'loras' | 'checkpoints', entry: { inLibrary?: boolean; localPath?: string }, event: KeyboardEvent): void {
+  if (event.target !== event.currentTarget) return
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  openLocalModelDetail(kind, entry)
+}
+
+async function onLocalModelToggleFavorite(filePath: string, next: boolean): Promise<void> {
+  if (localModelFavoritePending.value || !localModelDetail.value) return
+  const resourceKind = localModelDetail.value.resourceKind
+  const previous = localModelFavorite.value
+  localModelFavoritePending.value = true
+  localModelFavorite.value = next
+  try {
+    await createModelApi(resourceKind).saveMetadata(filePath, { favorite: next })
+    toast.success(next ? t('modelCard.favorites.added', {}) : t('modelCard.favorites.removed', {}))
+    void queryClient.invalidateQueries({ queryKey: [resourceKind] })
+  } catch {
+    localModelFavorite.value = previous
+    toast.error(t('modelCard.favorites.updateFailed', {}))
+  } finally {
+    localModelFavoritePending.value = false
+  }
+}
+
+watch(localModelDetail, (open) => {
+  // Nested ModelDetailSheet resets detailOverlayOpen to false on unmount; the host
+  // RecipeDetailSheet is still open behind it, so restore the flag.
+  ui.detailOverlayOpen = true
+})
 
 /* Lightbox, path/ID copy, keyboard */
 const lightboxOpen = ref(false)
@@ -950,6 +1190,7 @@ const rowTextBtnClass =
         role="dialog"
         aria-modal="true"
         :aria-label="recipe?.title || t('header.navigation.recipes', {})"
+        data-detail-host-sheet
         class="lm-detail-sheet pointer-events-auto relative flex h-[100dvh] w-screen flex-col overflow-y-auto overscroll-contain rounded-none border-0 bg-sheet text-ink shadow-[0_40px_120px_rgba(0,0,0,0.55)] focus:outline-none md:rounded-[20px] md:border md:border-line-strong lg:h-[min(884px,calc(100dvh-48px))] lg:w-[min(1264px,calc(100vw-64px))] lg:flex-row lg:overflow-hidden"
         data-testid="recipe-detail-sheet"
         tabindex="-1"
@@ -1692,57 +1933,132 @@ const rowTextBtnClass =
                     {{ t('webui.recipes.resourcesLabel', {}) }}
                     <span v-if="resourceCount" class="ml-1.5 font-mono text-[11px] font-normal text-subtle">{{ resourceCount }}</span>
                   </h2>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button
+                      v-if="stats.downloadableMissingCount > 0"
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded bg-danger/10 px-1.5 py-0.5 text-[11px] font-medium text-danger transition-colors hover:bg-danger/20"
+                      :disabled="batchSummaryState.running || isRecipeMissingBatchActiveFor(recipe.id)"
+                      :title="t('recipes.status.downloadMissingTooltip', {})"
+                      :aria-label="t('recipes.status.downloadMissing', { count: stats.downloadableMissingCount })"
+                      data-testid="recipe-download-missing"
+                      @click="actions.openDownloadMissingForRecipe(recipe)"
+                    >
+                      <LoaderCircle v-if="isRecipeMissingBatchActiveFor(recipe.id)" :size="11" class="animate-spin" aria-hidden="true" />
+                      <Download v-else :size="11" aria-hidden="true" />
+                      {{ isRecipeMissingBatchActiveFor(recipe.id) ? t('webui.detail.versions.downloading', {}) : t('recipes.status.missingCount', { count: stats.downloadableMissingCount }) }}
+                    </button>
+                    <span
+                      v-if="stats.deleted > 0"
+                      class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted"
+                      :title="t('recipes.resources.deletedTooltip', {})"
+                    >{{ t('recipes.status.deletedCount', { count: stats.deleted }) }}</span>
+                    <span
+                      v-if="stats.total > 0 && stats.missing === 0 && stats.deleted === 0 && (!recipe.checkpoint || recipe.checkpoint.inLibrary)"
+                      class="rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-medium text-success"
+                    >{{ t('recipes.status.ready', {}) }}</span>
+                  </div>
                 </div>
+
+                <RecipeBatchDownloadBanner :recipe-id="recipe.id" />
 
                 <div class="mt-1 divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-surface">
                   <!-- Checkpoint -->
                   <div v-if="recipe.checkpoint">
-                    <div class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2" data-testid="recipe-resource-checkpoint">
+                    <div
+                      class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
+                      :class="isLocalRowNavigable(recipe.checkpoint) ? 'cursor-pointer transition-colors hover:bg-hover/40' : ''"
+                      :role="isLocalRowNavigable(recipe.checkpoint) ? 'button' : undefined"
+                      :tabindex="isLocalRowNavigable(recipe.checkpoint) ? 0 : undefined"
+                      :aria-label="isLocalRowNavigable(recipe.checkpoint) ? t('recipes.resources.openCheckpointDetails', { name: checkpointDisplayName(recipe.checkpoint) }) : undefined"
+                      data-testid="recipe-resource-checkpoint"
+                      @click="onLocalRowClick('checkpoints', recipe.checkpoint, $event)"
+                      @keydown="onLocalRowKeydown('checkpoints', recipe.checkpoint, $event)"
+                    >
                       <span class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
                         <Workflow :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
-                      <div class="flex min-w-0 flex-1 items-baseline gap-2">
+                      <div class="flex min-w-0 flex-1 items-center gap-1.5">
                         <span class="truncate text-[12.5px] font-medium text-ink" :title="checkpointDisplayName(recipe.checkpoint)">
                           {{ checkpointDisplayName(recipe.checkpoint) }}
                         </span>
+                        <a
+                          v-if="civitaiResourceUrl(recipe.checkpoint)"
+                          :href="civitaiResourceUrl(recipe.checkpoint) || undefined"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="flex-none rounded p-0.5 text-subtle transition-colors hover:bg-hover hover:text-accent"
+                          :title="t('recipes.resources.viewOnCivitai', {})"
+                          :aria-label="t('recipes.resources.viewOnCivitai', {})"
+                          data-testid="recipe-checkpoint-civitai-link"
+                          @click.stop
+                        >
+                          <ExternalLink :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        </a>
                       </div>
                       <span
                         v-if="checkpointChipState(recipe.checkpoint)"
                         class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium"
                         :class="statusChipClass(checkpointChipState(recipe.checkpoint)?.kind)"
+                        :title="statusChipTitle(checkpointChipState(recipe.checkpoint)?.kind, true)"
                       >{{ checkpointChipState(recipe.checkpoint)?.label }}</span>
 
-                      <div class="flex flex-none items-center gap-0.5">
+                      <div v-if="!isResourceDownloading(checkpointRowDownloadKey)" class="flex flex-none items-center gap-0.5">
                         <button
-                          v-if="checkpointReconnected"
+                          v-if="recipe.checkpoint.inLibrary && recipe.checkpoint.reconnectSnapshot"
                           type="button"
                           :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          :title="undoReconnectTooltip(recipe.checkpoint.reconnectSnapshot, true)"
+                          :aria-label="undoReconnectTooltip(recipe.checkpoint.reconnectSnapshot, true)"
                           data-testid="recipe-checkpoint-undo-inline"
-                          @click="undoCheckpointReconnect"
+                          @click.stop="undoCheckpointReconnect"
                         >
                           <Undo2 :size="12" aria-hidden="true" />
                           {{ t('recipes.resources.undoReconnect', {}) }}
                         </button>
                         <button
-                          v-if="!recipe.checkpoint.inLibrary && !recipe.checkpoint.isDeleted"
+                          v-if="recipe.checkpoint.inLibrary && recipe.checkpoint.localPath"
+                          type="button"
+                          class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                          :title="t('recipes.actions.sendCheckpoint', {})"
+                          :aria-label="t('recipes.actions.sendCheckpoint', {})"
+                          data-testid="recipe-checkpoint-send"
+                          @click.stop="actions.sendCheckpointToWorkflow(recipe.checkpoint, $event)"
+                        >
+                          <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                        </button>
+                        <button
+                          v-if="isRecipeResourceDownloadable(recipe.checkpoint)"
                           type="button"
                           :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          :title="t('recipes.resources.download', {})"
                           data-testid="recipe-checkpoint-download"
-                          @click="downloadCheckpoint(recipe.checkpoint)"
+                          @click.stop="startResourceDownload('checkpoint', recipe.checkpoint)"
                         >
                           {{ t('recipes.resources.download', {}) }}
                         </button>
                         <button
+                          v-if="!recipe.checkpoint.inLibrary"
                           type="button"
                           :class="[rowTextBtnClass, reconnectTarget === 'checkpoint' ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink']"
+                          :title="t('recipes.resources.reconnectCheckpointTooltip', {})"
                           :aria-expanded="reconnectTarget === 'checkpoint' ? 'true' : 'false'"
                           data-testid="recipe-checkpoint-reconnect-btn"
-                          @click="openReconnect('checkpoint')"
+                          @click.stop="openReconnect('checkpoint')"
                         >
                           {{ t('recipes.resources.reconnect', {}) }}
                         </button>
                       </div>
                     </div>
+
+                    <RecipeInlineDownloadStatus
+                      v-if="isResourceDownloading(checkpointRowDownloadKey) || hasResourceError(checkpointRowDownloadKey)"
+                      :download-key="checkpointRowDownloadKey"
+                      :preparing="preparingDownloadKeys.has(checkpointRowDownloadKey)"
+                      :state="inlineForKey(checkpointRowDownloadKey)"
+                      :fallback-url="civitaiResourceUrl(recipe.checkpoint)"
+                      @retry="startResourceDownload('checkpoint', recipe.checkpoint)"
+                    />
 
                     <!-- Checkpoint inline reconnect -->
                     <div
@@ -1750,31 +2066,54 @@ const rowTextBtnClass =
                       class="space-y-2 border-t border-line bg-ground/50 px-3.5 py-3"
                       data-testid="recipe-checkpoint-reconnect-panel"
                     >
+                      <p class="m-0 text-xs text-muted">{{ t('recipes.resources.checkpointReconnectInstructions', {}) }}</p>
                       <input
                         v-model="reconnectQuery"
                         type="text"
                         class="h-8 w-full rounded-md border border-line-strong bg-ground px-2.5 text-xs text-ink outline-none focus:border-accent"
+                        :disabled="reconnectBusy"
                         :placeholder="t('recipes.resources.checkpointReconnectPlaceholder', {})"
                         :aria-label="t('webui.recipes.reconnectQueryAria', {})"
                         data-testid="recipe-reconnect-input"
-                        @keydown.enter.prevent="suggestions[0]?.target_name && applyCheckpointReconnect(suggestions[0].target_name)"
+                        @keydown.enter.prevent="submitReconnectInput"
                       />
+                      <p v-if="reconnectError" class="m-0 text-xs text-danger" role="alert" data-testid="recipe-reconnect-error">{{ reconnectError }}</p>
                       <p v-if="suggestionsLoading" class="m-0 text-xs text-muted">{{ t('recipes.resources.reconnectSuggestionsLoading', {}) }}</p>
-                      <p v-else-if="!suggestions.length" class="m-0 text-xs text-muted">{{ t('recipes.resources.checkpointReconnectSuggestionsEmpty', {}) }}</p>
-                      <div v-else class="max-h-40 space-y-0.5 overflow-y-auto">
+                      <p v-else-if="!suggestions.length && !reconnectError" class="m-0 text-xs text-muted">{{ t('recipes.resources.checkpointReconnectSuggestionsEmpty', {}) }}</p>
+                      <div v-if="suggestions.length" class="max-h-40 space-y-0.5 overflow-y-auto">
                         <button
                           v-for="s in suggestions"
-                          :key="s.target_name || s.file_path"
+                          :key="s.target_name || s.file_path || ''"
                           type="button"
                           class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-hover disabled:opacity-50"
                           :disabled="reconnectBusy"
                           data-testid="recipe-reconnect-suggestion"
-                          @click="s.target_name && applyCheckpointReconnect(s.target_name)"
+                          @click.stop="applyCheckpointReconnect(s.target_name || suggestionLabel(s))"
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-ink">{{ suggestionLabel(s) }}</span>
                             <span v-if="s.base_model" class="block truncate lm-t-xs text-muted">{{ s.base_model }}</span>
                           </span>
+                        </button>
+                      </div>
+                      <div class="flex items-center justify-end gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          class="lm-inline-cancel-btn"
+                          :disabled="reconnectBusy"
+                          data-testid="recipe-reconnect-cancel"
+                          @click.stop="closeReconnect"
+                        >
+                          {{ t('common.actions.cancel', {}) }}
+                        </button>
+                        <button
+                          type="button"
+                          class="lm-inline-save-btn"
+                          :disabled="reconnectBusy || !reconnectQuery.trim()"
+                          data-testid="recipe-reconnect-confirm"
+                          @click.stop="submitReconnectInput"
+                        >
+                          {{ t('recipes.resources.reconnect', {}) }}
                         </button>
                       </div>
                     </div>
@@ -1784,8 +2123,13 @@ const rowTextBtnClass =
                   <div v-for="(lora, idx) in recipe.loras || []" :key="`${idx}-${lora.file_name || lora.name}`">
                     <div
                       class="flex min-h-[50px] items-center gap-2.5 px-3.5 py-2"
-                      :class="lora.exclude ? 'opacity-60' : ''"
+                      :class="[lora.exclude ? 'opacity-60' : '', isLocalRowNavigable(lora) ? 'cursor-pointer transition-colors hover:bg-hover/40' : '']"
+                      :role="isLocalRowNavigable(lora) ? 'button' : undefined"
+                      :tabindex="isLocalRowNavigable(lora) ? 0 : undefined"
+                      :aria-label="isLocalRowNavigable(lora) ? t('recipes.resources.openLoraDetails', { name: loraDisplayName(lora) }) : undefined"
                       data-testid="recipe-resource-lora"
+                      @click="onLocalRowClick('loras', lora, $event)"
+                      @keydown="onLocalRowKeydown('loras', lora, $event)"
                     >
                       <img
                         v-if="lora.preview_url"
@@ -1797,9 +2141,22 @@ const rowTextBtnClass =
                       <span v-else class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
                         <Layers :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
-                      <div class="flex min-w-0 flex-1 items-baseline gap-2">
+                      <div class="flex min-w-0 flex-1 items-center gap-1.5">
                         <span class="truncate text-[12.5px] text-ink" :title="loraDisplayName(lora)">{{ loraDisplayName(lora) }}</span>
                         <span class="flex-none font-mono text-xs tabular-nums text-muted">{{ formatStrength(loraStrength(lora)) }}</span>
+                        <a
+                          v-if="civitaiResourceUrl(lora)"
+                          :href="civitaiResourceUrl(lora) || undefined"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="flex-none rounded p-0.5 text-subtle transition-colors hover:bg-hover hover:text-accent"
+                          :title="t('recipes.resources.viewOnCivitai', {})"
+                          :aria-label="t('recipes.resources.viewOnCivitai', {})"
+                          data-testid="recipe-lora-civitai-link"
+                          @click.stop
+                        >
+                          <ExternalLink :size="12" :stroke-width="1.8" aria-hidden="true" />
+                        </a>
                       </div>
 
                       <span
@@ -1811,15 +2168,18 @@ const rowTextBtnClass =
                         class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium"
                         :class="statusChipClass(loraChipState(lora)?.kind)"
                         data-testid="recipe-lora-status-chip"
+                        :title="statusChipTitle(loraChipState(lora)?.kind, false)"
                       >{{ loraChipState(lora)?.label }}</span>
 
-                      <div class="flex flex-none items-center gap-0.5">
+                      <div v-if="!isResourceDownloading(loraRowDownloadKey(idx))" class="flex flex-none items-center gap-0.5">
                         <button
-                          v-if="reconnectedLoraIndices.has(idx)"
+                          v-if="lora.inLibrary && lora.reconnectSnapshot"
                           type="button"
                           :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          :title="undoReconnectTooltip(lora.reconnectSnapshot, false)"
+                          :aria-label="undoReconnectTooltip(lora.reconnectSnapshot, false)"
                           data-testid="recipe-lora-undo-inline"
-                          @click="undoLoraReconnect(idx)"
+                          @click.stop="undoLoraReconnect(idx)"
                         >
                           <Undo2 :size="12" aria-hidden="true" />
                           {{ t('recipes.resources.undoReconnect', {}) }}
@@ -1832,7 +2192,7 @@ const rowTextBtnClass =
                             :aria-label="t('recipes.resources.copyLoraSyntaxTooltip', {})"
                             :title="t('recipes.resources.copyLoraSyntaxTooltip', {})"
                             data-testid="recipe-lora-row-copy"
-                            @click="actions.copySyntax(props.recipeId, idx)"
+                            @click.stop="actions.copySyntax(props.recipeId, idx)"
                           >
                             <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
                           </button>
@@ -1842,32 +2202,44 @@ const rowTextBtnClass =
                             :aria-label="t('recipes.resources.sendLoraTooltip', {})"
                             :title="t('recipes.resources.sendLoraTooltip', {})"
                             data-testid="recipe-lora-row-send"
-                            @click="actions.sendSingleLoraToken(props.recipeId, idx)"
+                            @click.stop="actions.sendSingleLoraToken(props.recipeId, idx)"
                           >
                             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
                           </button>
                         </template>
 
                         <button
-                          v-if="!lora.inLibrary && !lora.isDeleted"
+                          v-if="isRecipeResourceDownloadable(lora)"
                           type="button"
                           :class="[rowTextBtnClass, 'text-accent hover:bg-accent-soft']"
+                          :title="t('recipes.resources.downloadLoraTooltip', {})"
                           data-testid="recipe-lora-download"
-                          @click="actions.downloadSingleLora(lora)"
+                          @click.stop="startResourceDownload('lora', lora, idx)"
                         >
                           {{ t('recipes.resources.download', {}) }}
                         </button>
                         <button
+                          v-if="!lora.inLibrary"
                           type="button"
                           :class="[rowTextBtnClass, reconnectTarget === idx ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-hover hover:text-ink']"
+                          :title="t('recipes.resources.reconnectTooltip', {})"
                           :aria-expanded="reconnectTarget === idx ? 'true' : 'false'"
                           :data-testid="`recipe-lora-reconnect-${idx}`"
-                          @click="openReconnect(idx)"
+                          @click.stop="openReconnect(idx)"
                         >
                           {{ t('recipes.resources.reconnect', {}) }}
                         </button>
                       </div>
                     </div>
+
+                    <RecipeInlineDownloadStatus
+                      v-if="isResourceDownloading(loraRowDownloadKey(idx)) || hasResourceError(loraRowDownloadKey(idx))"
+                      :download-key="loraRowDownloadKey(idx)"
+                      :preparing="preparingDownloadKeys.has(loraRowDownloadKey(idx))"
+                      :state="inlineForKey(loraRowDownloadKey(idx))"
+                      :fallback-url="civitaiResourceUrl(lora)"
+                      @retry="startResourceDownload('lora', lora, idx)"
+                    />
 
                     <!-- LoRA inline reconnect -->
                     <div
@@ -1875,26 +2247,32 @@ const rowTextBtnClass =
                       class="space-y-2 border-t border-line bg-ground/50 px-3.5 py-3"
                       data-testid="recipe-lora-reconnect-panel"
                     >
+                      <p class="m-0 text-xs text-muted">
+                        {{ t('recipes.resources.reconnectInstructions', {}) }}
+                        <span class="mt-0.5 block font-mono text-[11px] text-subtle">{{ t('recipes.resources.reconnectExample', {}) }}</span>
+                      </p>
                       <input
                         v-model="reconnectQuery"
                         type="text"
                         class="h-8 w-full rounded-md border border-line-strong bg-ground px-2.5 text-xs text-ink outline-none focus:border-accent"
+                        :disabled="reconnectBusy"
                         :placeholder="t('recipes.resources.reconnectPlaceholder', {})"
                         :aria-label="t('webui.recipes.reconnectQueryAria', {})"
                         data-testid="recipe-reconnect-input"
-                        @keydown.enter.prevent="suggestions[0]?.target_name && applyLoraReconnect(idx, suggestions[0].target_name)"
+                        @keydown.enter.prevent="submitReconnectInput"
                       />
+                      <p v-if="reconnectError" class="m-0 text-xs text-danger" role="alert" data-testid="recipe-reconnect-error">{{ reconnectError }}</p>
                       <p v-if="suggestionsLoading" class="m-0 text-xs text-muted">{{ t('recipes.resources.reconnectSuggestionsLoading', {}) }}</p>
-                      <p v-else-if="!suggestions.length" class="m-0 text-xs text-muted">{{ t('recipes.resources.reconnectSuggestionsEmpty', {}) }}</p>
-                      <div v-else class="max-h-44 space-y-0.5 overflow-y-auto">
+                      <p v-else-if="!suggestions.length && !reconnectError" class="m-0 text-xs text-muted">{{ t('recipes.resources.reconnectSuggestionsEmpty', {}) }}</p>
+                      <div v-if="suggestions.length" class="max-h-44 space-y-0.5 overflow-y-auto">
                         <button
                           v-for="s in suggestions"
-                          :key="s.target_name || s.file_path"
+                          :key="s.target_name || s.file_path || ''"
                           type="button"
                           class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-hover disabled:opacity-50"
                           :disabled="reconnectBusy"
                           data-testid="recipe-reconnect-suggestion"
-                          @click="s.target_name && applyLoraReconnect(idx, s.target_name)"
+                          @click.stop="applyLoraReconnect(idx, s.target_name || suggestionLabel(s))"
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-ink">{{ suggestionLabel(s) }}</span>
@@ -1902,6 +2280,26 @@ const rowTextBtnClass =
                               {{ [s.base_model, s.file_name].filter(Boolean).join(' · ') }}
                             </span>
                           </span>
+                        </button>
+                      </div>
+                      <div class="flex items-center justify-end gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          class="lm-inline-cancel-btn"
+                          :disabled="reconnectBusy"
+                          data-testid="recipe-reconnect-cancel"
+                          @click.stop="closeReconnect"
+                        >
+                          {{ t('common.actions.cancel', {}) }}
+                        </button>
+                        <button
+                          type="button"
+                          class="lm-inline-save-btn"
+                          :disabled="reconnectBusy || !reconnectQuery.trim()"
+                          data-testid="recipe-reconnect-confirm"
+                          @click.stop="submitReconnectInput"
+                        >
+                          {{ t('recipes.resources.reconnect', {}) }}
                         </button>
                       </div>
                     </div>
@@ -2038,4 +2436,20 @@ const rowTextBtnClass =
     @exclude-class="actions.onNodeExclude"
     @close="actions.nodeSelector.open = false"
   />
+
+  <!-- In-library local model detail opened from resource rows (teleported to body so it stacks above this sheet) -->
+  <Teleport to="body">
+    <ModelDetailSheet
+      v-if="localModelDetail"
+      :open="true"
+      :file-path="localModelDetail.filePath"
+      :resource-kind="localModelDetail.resourceKind"
+      :settings="ui.settings"
+      :favorite="localModelFavorite"
+      :favorite-pending="localModelFavoritePending"
+      @close="localModelDetail = null"
+      @toggle-favorite="onLocalModelToggleFavorite"
+      @path-changed="(path) => { if (localModelDetail) { localModelDetail.filePath = path; localModelFavorite = undefined } }"
+    />
+  </Teleport>
 </template>

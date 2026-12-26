@@ -13,27 +13,38 @@ import {
   type WorkflowNode,
 } from '@/api/workflow'
 import { buildNodeGenParamUpdates, extractSendableGenParams, resolveGenParamsSendTargetKeys } from '@/features/detail/genParams'
-import { downloadWizardState } from '@/features/download/downloadUiState'
+import { createModelApi } from '@/api/modelApi'
+import { batchSummaryState } from '@/features/download/downloadUiState'
+import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
+import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
+import { civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
+import { useTaskStore } from '@/stores/tasks'
 import {
   deleteRecipesByIds,
   fetchRecipeSyntax,
+  markLoraHashInvalid,
   rematchSingleRecipe,
   sendEmbeddedWorkflow,
   shareRecipeFile,
   updateRecipe,
 } from './recipeApi'
-import { isLoraDownloadableMissing, loraDownloadPageUrl } from './recipeFormat'
+import { buildRecipeMissingLoraJobs, isUnresolvableDownloadError } from './recipeDownloads'
+import { recipeMissingBatchState, resetRecipeMissingBatchState } from './recipeBatchDownloadState'
+import { isRecipeResourceDownloadable, loraVersionId } from './recipeFormat'
 import {
   fetchImageSendTargets,
   prepareRecipeSyntaxSend,
   runPreparedSend,
   sendRecipePreviewImage,
 } from './recipeSend'
-import type { PreparedModelSend } from '@/features/library/modelCopySend'
+import { prepareModelSend, type PreparedModelSend } from '@/features/library/modelCopySend'
 import type { LoraTargetNode } from '@/api/workflow'
 import type { RecipeSummary } from './recipeTypes'
+
+let recipeBatchBannerTimer: ReturnType<typeof setTimeout> | null = null
+let recipeBatchBannerSeq = 0
 
 export function useRecipeActions() {
   const toast = useToastStore()
@@ -468,25 +479,206 @@ export function useRecipeActions() {
     }
   }
 
-  function openDownloadMissingForRecipe(recipe: Pick<RecipeSummary, 'loras'>): void {
-    const urls = (recipe.loras || [])
-      .filter((l) => l && isLoraDownloadableMissing(l))
-      .map((l) => loraDownloadPageUrl(l))
-      .filter(Boolean)
-    if (!urls.length) {
+  /**
+   * Batch download missing LoRAs directly to default paths (no DownloadWizard).
+   * Immediate feedback via start toast (+ View tasks action), Task Dock expansion when no detail
+   * overlay covers it, a live in-detail progress banner and per-item cache invalidation.
+   */
+  async function openDownloadMissingForRecipe(recipe: Pick<RecipeSummary, 'id' | 'loras'>): Promise<void> {
+    if (
+      batchSummaryState.running ||
+      recipeMissingBatchState.phase === 'preparing' ||
+      recipeMissingBatchState.phase === 'downloading'
+    ) {
+      toast.info(t('webui.download.batchAlreadyRunning', {}))
+      return
+    }
+    const loras = recipe.loras || []
+    const candidateKeys = new Set<string>()
+    for (const l of loras) {
+      if (!isRecipeResourceDownloadable(l) || l.exclude) continue
+      const vid = loraVersionId(l)
+      const key = String(vid || l.hash || '').trim().toLowerCase()
+      if (key) candidateKeys.add(key)
+    }
+    if (!candidateKeys.size) {
       toast.info(t('recipes.contextMenu.downloadMissing.noMissingLoras', {}))
       return
     }
-    downloadWizardState.openMultiVersions(urls)
+
+    const recipeId = recipe.id
+    if (recipeBatchBannerTimer) clearTimeout(recipeBatchBannerTimer)
+    resetRecipeMissingBatchState()
+    const seq = ++recipeBatchBannerSeq
+    recipeMissingBatchState.phase = 'preparing'
+    recipeMissingBatchState.recipeId = recipeId || null
+    recipeMissingBatchState.total = candidateKeys.size
+
+    try {
+      const { jobs, loraIndexByJobKey } = await buildRecipeMissingLoraJobs(loras, {
+        host: civitaiHostFromSettings(ui.settings),
+        onUnresolvableHash: async (index) => {
+          if (!recipeId) return
+          try {
+            await markLoraHashInvalid(recipeId, index)
+          } catch {
+            // Best-effort persistence; still refresh cards below.
+          }
+        },
+      })
+      // Cancelled during hash resolution (or superseded by a newer state).
+      if (recipeMissingBatchState.cancelRequested || seq !== recipeBatchBannerSeq) {
+        if (seq === recipeBatchBannerSeq) resetRecipeMissingBatchState()
+        invalidateRecipes()
+        return
+      }
+      if (!jobs.length) {
+        resetRecipeMissingBatchState()
+        invalidateRecipes()
+        toast.info(t('recipes.contextMenu.downloadMissing.noMissingLoras', {}))
+        return
+      }
+
+      const taskStore = useTaskStore()
+      toast.info(t('webui.recipes.batchDownloadStarted', { count: jobs.length }), {
+        duration: 6500,
+        actionLabel: t('webui.recipes.viewTasksAction', {}),
+        onAction: () => {
+          ui.taskCenterOpen = false
+          taskStore.setCollapsed(false)
+        },
+      })
+      // Expand Task Dock only when no detail overlay is covering it.
+      if (!ui.detailOverlayOpen) {
+        taskStore.setCollapsed(false)
+      }
+
+      recipeMissingBatchState.phase = 'downloading'
+      recipeMissingBatchState.total = jobs.length
+      const summary = await runBatchDownloadJobs(jobs, {
+        onJobStart: ({ taskId, job }) => {
+          recipeMissingBatchState.currentTaskId = taskId
+          recipeMissingBatchState.currentLabel = job.label
+        },
+        onItemSettled: async (result) => {
+          if (result.cancelled) recipeMissingBatchState.cancelled++
+          else if (result.skipped) recipeMissingBatchState.skip++
+          else if (result.ok) recipeMissingBatchState.ok++
+          else recipeMissingBatchState.fail++
+          recipeMissingBatchState.completed =
+            recipeMissingBatchState.ok +
+            recipeMissingBatchState.fail +
+            recipeMissingBatchState.skip +
+            recipeMissingBatchState.cancelled
+          // Incremental refresh so each finished LoRA flips in-library before the whole batch ends.
+          void queryClient.invalidateQueries({ queryKey: ['recipes'] })
+        },
+      })
+
+      recipeMissingBatchState.currentTaskId = null
+      if (!summary) {
+        resetRecipeMissingBatchState()
+      } else {
+        recipeMissingBatchState.ok = summary.succeeded
+        recipeMissingBatchState.fail = summary.failed
+        recipeMissingBatchState.skip = summary.skipped || 0
+        recipeMissingBatchState.cancelled = summary.cancelled
+        recipeMissingBatchState.completed = summary.results.length
+        recipeMissingBatchState.phase = 'done'
+        if (summary.cancelled > 0) {
+          const params = { succeeded: summary.succeeded, cancelled: summary.cancelled }
+          recipeMissingBatchState.summaryKind = 'info'
+          recipeMissingBatchState.summaryText = t('webui.download.batchStoppedSummary', params)
+        } else if (summary.failed > 0) {
+          recipeMissingBatchState.summaryKind = 'warning'
+          recipeMissingBatchState.summaryText = t('modals.downloadBatchSummary.completedWithErrors', {})
+        } else if ((summary.skipped || 0) > 0) {
+          const params = { succeeded: summary.succeeded, skipped: summary.skipped || 0 }
+          recipeMissingBatchState.summaryKind = 'success'
+          recipeMissingBatchState.summaryText = t('webui.download.batchFinishedSkippedSummary', params)
+        } else {
+          recipeMissingBatchState.summaryKind = 'success'
+          recipeMissingBatchState.summaryText = t('modals.downloadBatchSummary.successMessage', { count: summary.succeeded })
+        }
+      }
+
+      if (summary && recipeId) {
+        const unresolvableIndices = new Set<number>()
+        for (const r of summary.results) {
+          if (!r.ok && !r.cancelled && !r.skipped && isUnresolvableDownloadError(r.error)) {
+            const idx = loraIndexByJobKey.get(r.key)
+            if (idx !== undefined) unresolvableIndices.add(idx)
+          }
+        }
+        if (unresolvableIndices.size) {
+          await Promise.allSettled([...unresolvableIndices].map((i) => markLoraHashInvalid(recipeId, i)))
+        }
+      }
+
+      if (summary && seq === recipeBatchBannerSeq) {
+        const lingerMs = summary.failed > 0 || summary.cancelled > 0 ? 5000 : 3000
+        recipeBatchBannerTimer = setTimeout(() => {
+          if (seq === recipeBatchBannerSeq) resetRecipeMissingBatchState()
+        }, lingerMs)
+      }
+    } catch (error) {
+      resetRecipeMissingBatchState()
+      toast.error((error as Error)?.message || t('webui.recipes.copyFailed', {}))
+    } finally {
+      invalidateRecipes()
+    }
   }
 
-  function downloadSingleLora(lora: RecipeSummary['loras'][number]): void {
-    const url = loraDownloadPageUrl(lora)
-    if (!url) {
-      toast.info(t('recipes.contextMenu.downloadMissing.noMissingLoras', {}))
+  /** Send an in-library recipe checkpoint path to a ckpt_name or unet_name widget. */
+  async function sendCheckpointToWorkflow(
+    cp: NonNullable<RecipeSummary['checkpoint']>,
+    event?: Event,
+  ): Promise<void> {
+    const localPath = String(cp.localPath || '').trim()
+    if (!localPath) {
+      toast.error(t('toast.recipes.missingCheckpointPath', {}))
       return
     }
-    downloadWizardState.openForVersion(url, '', 'review')
+    try {
+      const rawType = String(cp.sub_type || cp.type || 'checkpoint').toLowerCase()
+      const subType = rawType === 'unet' || rawType === 'diffusion_model' ? 'diffusion_model' : 'checkpoint'
+      const modelLike = {
+        file_path: localPath,
+        file_name: cp.file_name || cp.name || localPath.split(/[/\\]/).pop() || '',
+        folder: '',
+        sub_type: subType,
+      } as never
+      const prepared = await prepareModelSend(
+        [modelLike],
+        getModelLibraryProfile('checkpoints'),
+        ui.settings,
+        createModelApi('checkpoints'),
+      )
+      if (!prepared) {
+        toast.warning(t('uiHelpers.workflow.noMatchingNodes', {}))
+        return
+      }
+      if (prepared.targets.length === 1) {
+        const res = await runPreparedSend(prepared)
+        if (res.ok) toast.success(t('uiHelpers.workflow.modelUpdated', {}))
+        else toast.error(t('uiHelpers.workflow.modelFailed', {}))
+        return
+      }
+      pendingPrepared = prepared
+      pendingIsPromptText = false
+      pendingImage = null
+      pendingPromptReplace = null
+      pendingGenParams = null
+      const pos = anchorPos(event)
+      nodeSelector.x = pos.x
+      nodeSelector.y = pos.y
+      nodeSelector.mode = prepared.mode
+      nodeSelector.actionLabel = ''
+      nodeSelector.nodes = prepared.targets
+      nodeSelector.open = true
+    } catch (error) {
+      toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}))
+    }
   }
 
   async function loadWorkflowToComfy(recipeId: string): Promise<void> {
@@ -591,7 +783,7 @@ export function useRecipeActions() {
     shareRecipe,
     rematchOne,
     openDownloadMissingForRecipe,
-    downloadSingleLora,
+    sendCheckpointToWorkflow,
     loadWorkflowToComfy,
     openMove,
     onMoveDone,

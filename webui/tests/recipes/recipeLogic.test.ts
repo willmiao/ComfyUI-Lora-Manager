@@ -15,7 +15,7 @@ import {
   distributeMasonryColumns,
   filterNonEmptyFolderNodes,
   foldersListToNestedMap,
-  loraDownloadPageUrl,
+  isRecipeResourceDownloadable,
   mergeTagLists,
   normalizeGenParamsForSave,
   prepareLorasForSave,
@@ -84,15 +84,17 @@ describe('recipeFormat', () => {
     const stats = recipeLoraStats({
       loras: [
         { name: 'A', inLibrary: true },
-        { name: 'B', inLibrary: false },
-        { name: 'C', inLibrary: false, isDeleted: true },
-        { name: 'D', inLibrary: false, exclude: true },
+        { name: 'B', inLibrary: false, modelVersionId: 555 },
+        { name: 'C', inLibrary: false, isDeleted: true, modelVersionId: 556 },
+        { name: 'D', inLibrary: false, exclude: true, modelVersionId: 557 },
+        { name: 'E-name-only', inLibrary: false },
+        { name: 'F-hash-invalid', inLibrary: false, hashInvalid: true, hash: 'deadbeef' },
       ],
     })
-    expect(stats.total).toBe(4)
-    expect(stats.nonExcluded).toBe(3)
+    expect(stats.total).toBe(6)
+    expect(stats.nonExcluded).toBe(5)
     expect(stats.ready).toBe(1)
-    expect(stats.missing).toBe(1)
+    expect(stats.missing).toBe(3)
     expect(stats.deleted).toBe(1)
     expect(stats.downloadableMissingCount).toBe(1)
   })
@@ -259,7 +261,10 @@ describe('recipeImportRunner', () => {
     expect(saved[0]!.modelVersionId).toBe(777101)
     expect(saved[1]!.weight).toBe(0.4)
     expect(saved[1]!.exclude).toBe(true)
-    expect(loraDownloadPageUrl({ name: 'Raw', id: 555, modelId: 44 } as never)).toBe('https://civitai.com/models/44?modelVersionId=555')
+    expect(isRecipeResourceDownloadable({ name: 'Raw', id: 555, inLibrary: false })).toBe(true)
+    expect(isRecipeResourceDownloadable({ name: 'HashOnly', hash: 'abc123', inLibrary: false })).toBe(true)
+    expect(isRecipeResourceDownloadable({ name: 'BrokenHash', hash: 'abc123', hashInvalid: true, inLibrary: false })).toBe(false)
+    expect(isRecipeResourceDownloadable({ name: 'NameOnly', inLibrary: false })).toBe(false)
   })
 
   it('builds native civitai download bodies without deleted LoRAs', () => {

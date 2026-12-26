@@ -185,7 +185,10 @@ export async function fetchLoraReconnectSuggestions(recipeId: string, loraIndex:
 export async function reconnectCheckpointEntry(recipeId: string, targetName: string) {
   return http.post<{
     success?: boolean
-    base_model_mismatch?: { recipe_base_model?: string; lora_base_model?: string }
+    checkpoint?: Record<string, unknown>
+    updated_checkpoint?: Record<string, unknown>
+    base_model_mismatch?: { recipe_base_model?: string; checkpoint_base_model?: string }
+    error?: string
   }>('/api/lm/recipe/checkpoint/reconnect', { body: { recipe_id: recipeId, target_name: targetName } })
 }
 
@@ -199,6 +202,26 @@ export async function fetchCheckpointReconnectSuggestions(recipeId: string, quer
     { query: query ? { query } : undefined, signal },
   )
   return Array.isArray(data?.suggestions) ? data.suggestions : []
+}
+
+/** Resolve a CivitAI model version (incl. owning modelId) from a file SHA256 hash. Throws ApiError(404) when unknown. */
+export async function fetchCivitaiModelByHash(hash: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  return http.get<Record<string, unknown>>(
+    `/api/lm/loras/civitai/model/hash/${encodeURIComponent(hash)}`,
+    signal ? { signal } : undefined,
+  )
+}
+
+export async function markLoraHashInvalid(recipeId: string, loraIndex: number, hashInvalid = true): Promise<void> {
+  await http.post('/api/lm/recipe/lora/mark-hash-invalid', {
+    body: { recipe_id: recipeId, lora_index: loraIndex, hash_invalid: hashInvalid },
+  })
+}
+
+export async function markCheckpointHashInvalid(recipeId: string, hashInvalid = true): Promise<void> {
+  await http.post('/api/lm/recipe/checkpoint/mark-hash-invalid', {
+    body: { recipe_id: recipeId, hash_invalid: hashInvalid },
+  })
 }
 
 export async function analyzeImageFromUrl(url: string, signal?: AbortSignal): Promise<RecipeImportAnalysis> {

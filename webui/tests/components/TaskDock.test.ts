@@ -204,7 +204,7 @@ describe('TaskDock finished status honesty', () => {
 })
 
 describe('TaskDock F07 M5 controls and collapsed progress', () => {
-  it('localizes Pause/Resume and shows aggregate progress with chevron in collapsed pill', async () => {
+  it('localizes Pause/Resume and shows spinner + Running label instead of jumping per-file averages in collapsed pill', async () => {
     const store = useTaskStore(pinia)
     store.upsert(task('p1', { status: 'paused', progress: 40, canPause: true }))
     store.upsert(task('r1', { status: 'running', progress: 60, canPause: true }))
@@ -223,13 +223,23 @@ describe('TaskDock F07 M5 controls and collapsed progress', () => {
     await settle()
     const pill = q('task-dock-collapsed')
     expect(pill.textContent).toContain('2')
-    expect(q('task-dock-collapsed-progress').textContent).toContain('50%')
+    expect(q('task-dock-collapsed-active').textContent).toContain('Running')
+    expect(document.body.querySelector('[data-testid="task-dock-collapsed-spinner"]')).not.toBeNull()
+    // Never show averaged per-file progress that jumps 0->90->0 during sequential batches.
+    expect(pill.textContent).not.toContain('%')
 
-    // Indeterminate-only active tasks omit % cleanly.
+    // Indeterminate active tasks still show clear running state.
     store.patch('p1', { progress: null })
     store.patch('r1', { progress: null })
     await settle()
-    expect(document.body.querySelector('[data-testid="task-dock-collapsed-progress"]')).toBeNull()
+    expect(q('task-dock-collapsed-active').textContent).toContain('Running')
+
+    // Once nothing is active, pill returns to plain task count without spinner or Running label.
+    store.patch('p1', { status: 'completed' })
+    store.patch('r1', { status: 'completed' })
+    await settle()
+    expect(document.body.querySelector('[data-testid="task-dock-collapsed-spinner"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="task-dock-collapsed-active"]')).toBeNull()
   })
 
   it('renders Retry on failed task cards when a retry handler is registered', async () => {

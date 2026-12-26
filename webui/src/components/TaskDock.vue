@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { ChevronDown, ChevronUp, ListTodo, X } from '@lucide/vue'
+import { watch } from 'vue'
+import { ChevronDown, ChevronUp, ListTodo, LoaderCircle, X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 import { t } from '@/i18n'
@@ -43,13 +43,6 @@ function hasCounters(task: TaskEntry): boolean {
   )
 }
 
-const aggregateProgressPercent = computed<number | null>(() => {
-  const values = store.items
-    .filter((task) => task.status === 'running' && typeof task.progress === 'number' && Number.isFinite(task.progress))
-    .map((task) => task.progress as number)
-  if (!values.length) return null
-  return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
-})
 </script>
 
 <template>
@@ -66,14 +59,21 @@ const aggregateProgressPercent = computed<number | null>(() => {
         data-testid="task-dock-collapsed"
         @click="store.setCollapsed(false)"
       >
-        <ListTodo :size="14" :stroke-width="1.8" aria-hidden="true" />
+        <LoaderCircle
+          v-if="store.activeCount > 0"
+          :size="14"
+          :stroke-width="2"
+          class="animate-spin text-accent"
+          aria-hidden="true"
+          data-testid="task-dock-collapsed-spinner"
+        />
+        <ListTodo v-else :size="14" :stroke-width="1.8" aria-hidden="true" />
         <span>{{ store.activeCount || store.items.length }} {{ (store.activeCount || store.items.length) === 1 ? t('webui.tasks.taskOne', {}) : t('webui.tasks.taskMany', {}) }}</span>
         <span
-          v-if="aggregateProgressPercent !== null"
-          class="font-mono text-muted"
-          data-testid="task-dock-collapsed-progress"
-          aria-hidden="true"
-        >· {{ aggregateProgressPercent }}%</span>
+          v-if="store.activeCount > 0"
+          class="text-accent"
+          data-testid="task-dock-collapsed-active"
+        >· {{ t('webui.tasks.running', {}) }}</span>
         <ChevronUp :size="13" class="text-muted" aria-hidden="true" />
       </button>
 

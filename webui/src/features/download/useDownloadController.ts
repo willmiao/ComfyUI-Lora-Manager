@@ -6,8 +6,17 @@ import { t } from '@/i18n'
 import { defaultOpenDownloadProgress, runSequentialDownloadBatch } from './downloadRunner'
 import { batchSummaryState, downloadWizardState, type BatchDownloadSummary, type DownloadJobSpec } from './downloadUiState'
 
+type BatchJobStartInfo = { taskId: string; downloadId: string; job: DownloadJobSpec; index: number; total: number }
+
 /** Shared singleton batch runner for DownloadWizard, BatchSummary retry and TaskCenter retry. */
-export async function runBatchDownloadJobs(jobs: DownloadJobSpec[], opts?: { silent?: boolean }): Promise<BatchDownloadSummary | null> {
+export async function runBatchDownloadJobs(
+  jobs: DownloadJobSpec[],
+  opts?: {
+    silent?: boolean
+    onJobStart?: (info: BatchJobStartInfo) => void
+    onItemSettled?: (result: BatchDownloadSummary['results'][number], index: number, total: number) => void | Promise<void>
+  },
+): Promise<BatchDownloadSummary | null> {
   if (!jobs.length || batchSummaryState.running) return null
   const taskStore = useTaskStore()
   const toast = useToastStore()
@@ -28,6 +37,8 @@ export async function runBatchDownloadJobs(jobs: DownloadJobSpec[], opts?: { sil
         const snap = await fetchDownloadProgressSnapshot(downloadId)
         return snap && snap.success !== false ? { ...snap, status: (snap.status as string) || 'progress' } : null
       },
+      onJobStart: opts?.onJobStart,
+      onItemSettled: opts?.onItemSettled,
       onRetryable: (taskId, job) => {
         taskStore.registerRetryHandler(taskId, async () => {
           if (batchSummaryState.running) {
