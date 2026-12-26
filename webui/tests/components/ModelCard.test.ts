@@ -219,6 +219,40 @@ describe('ModelCard — subtype badge and update chip', () => {
   })
 })
 
+describe('ModelCard — workflow badge', () => {
+  it('renders the accent glass chip outside the hover-yielding top-badges group', () => {
+    const { wrapper } = mountCard({
+      recipe_data: { id: 'r1', title: 'With workflow', has_workflow: true, loras: [] },
+    })
+    const chip = wrapper.get('[data-testid="card-workflow-chip"]')
+    const host = chip.element.parentElement as HTMLElement
+
+    expect(host.classList.contains('lm-card-workflow-badge')).toBe(true)
+    expect(host.classList.contains('lm-card-top-badges')).toBe(false)
+    expect(host.dataset.slot).toBe('top-left')
+    expect(chip.classes()).toEqual(
+      expect.arrayContaining([
+        'lm-card-workflow-chip',
+        'bg-[var(--lm-glass)]',
+        'backdrop-blur-md',
+        'h-[var(--lm-card-chip-h)]',
+        'w-[var(--lm-card-chip-h)]',
+      ]),
+    )
+    expect(chip.attributes('title')).toBeTruthy()
+  })
+
+  it('omits the workflow badge without has_workflow or outside recipe cards', () => {
+    const noWorkflow = mountCard({
+      recipe_data: { id: 'r2', title: 'No workflow', has_workflow: false, loras: [] },
+    }).wrapper
+    const modelCard = mountCard().wrapper
+
+    expect(noWorkflow.find('[data-testid="card-workflow-chip"]').exists()).toBe(false)
+    expect(modelCard.find('[data-testid="card-workflow-chip"]').exists()).toBe(false)
+  })
+})
+
 describe('ModelCard — activation and keyboard', () => {
   it('emits activate(model, {shiftKey}) on a card click', async () => {
     const { wrapper, model } = mountCard()

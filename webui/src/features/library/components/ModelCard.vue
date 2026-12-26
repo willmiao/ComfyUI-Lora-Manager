@@ -872,13 +872,14 @@ onBeforeUnmount(stopCycle)
         <Check v-if="selected" :size="14" :stroke-width="2.6" aria-hidden="true" />
       </button>
 
+      <!-- Embedded workflow badge persists on hover; preview cycling still hides it -->
       <div
         v-if="isRecipeCard && recipeData?.has_workflow"
-        class="lm-card-top-badges absolute left-[10px] top-[10px] z-40 flex items-center gap-1.5 transition-opacity"
+        class="lm-card-workflow-badge absolute left-[10px] top-[10px] z-40 flex items-center transition-opacity"
         data-slot="top-left"
       >
         <span
-          class="grid size-[24px] place-items-center rounded-md border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] text-[var(--lm-on-art)] backdrop-blur-md"
+          class="lm-card-workflow-chip grid h-[var(--lm-card-chip-h)] w-[var(--lm-card-chip-h)] place-items-center rounded-md border bg-[var(--lm-glass)] backdrop-blur-md transition-colors duration-150"
           :title="workflowTip"
           :aria-label="workflowTip"
           data-testid="card-workflow-chip"
@@ -1214,6 +1215,18 @@ onBeforeUnmount(stopCycle)
   height: var(--lm-card-pill);
 }
 
+/* Lift the accent toward --lm-on-art so the icon stays legible on dark on-art glass
+   in light themes too (raw light-theme accent on dark glass can drop below 2:1). */
+.lm-card-workflow-chip {
+  color: color-mix(in srgb, var(--lm-accent) 45%, var(--lm-on-art));
+  border-color: color-mix(in srgb, var(--lm-accent) 50%, transparent);
+}
+
+.lm-card-workflow-chip:hover {
+  background-color: var(--lm-glass-strong);
+  border-color: color-mix(in srgb, var(--lm-accent) 72%, transparent);
+}
+
 .lm-card-checkbox {
   width: var(--lm-card-checkbox);
   height: var(--lm-card-checkbox);
@@ -1252,6 +1265,7 @@ onBeforeUnmount(stopCycle)
 }
 .lm-model-card .lm-card-cover.is-cycling .lm-card-hover-pill,
 .lm-model-card .lm-card-cover.is-cycling .lm-card-top-badges,
+.lm-model-card .lm-card-cover.is-cycling .lm-card-workflow-badge,
 .lm-card-cover.is-cycling .lm-card-title,
 .lm-card-cover.is-cycling .lm-scrim {
   /* Must beat the :has(...) cover-hover rule (wrapped in high-specificity :is() by the CSS minifier). */
