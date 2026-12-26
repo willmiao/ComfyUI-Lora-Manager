@@ -199,10 +199,10 @@ async function reviewInLibrary(): Promise<void> {
           <table :class="ST_TABLE" class="min-w-[560px]">
             <thead>
               <tr>
-                <th scope="col" :class="ST_TH" class="w-[42%]">{{ t('webui.stats.colModel', {}) }}</th>
-                <th scope="col" :class="ST_TH">{{ t('webui.stats.colBaseModel', {}) }}</th>
-                <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.sizeCol', {}) }}</th>
-                <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.modifiedCol', {}) }}</th>
+                <th scope="col" :class="ST_TH" class="w-[40%]">{{ t('webui.stats.colModel', {}) }}</th>
+                <th scope="col" :class="ST_TH" class="w-[24%]">{{ t('webui.stats.colBaseModel', {}) }}</th>
+                <th scope="col" :class="ST_TH_RIGHT" class="w-[18%]">{{ t('webui.stats.sizeCol', {}) }}</th>
+                <th scope="col" :class="ST_TH_RIGHT" class="w-[18%]">{{ t('webui.stats.modifiedCol', {}) }}</th>
               </tr>
             </thead>
             <tbody>
@@ -219,13 +219,13 @@ async function reviewInLibrary(): Promise<void> {
                 <td :class="ST_TD">
                   <div class="flex min-w-0 items-center gap-2.5">
                     <ModelThumb :src="m.preview_url" :nsfw-level="m.preview_nsfw_level" :kind="m.model_type" />
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                       <button type="button" :class="ST_NAME_BTN" :title="m.file_path" @click="openModelInLibrary(router, route, m.file_path)">{{ m.name }}</button>
                       <p class="m-0 truncate lm-t-meta text-muted">{{ [m.version_name, m.versions_count > 1 ? `${m.versions_count} ${t('webui.stats.versionsUnit', {})}` : ''].filter(Boolean).join(' · ') }}</p>
                     </div>
                   </div>
                 </td>
-                <td :class="ST_TD">{{ m.base_model }}</td>
+                <td :class="ST_TD"><span class="block truncate" :title="m.base_model">{{ m.base_model }}</span></td>
                 <td :class="ST_TD_RIGHT" class="font-mono font-medium text-ink">{{ formatFileSize(m.size) }}</td>
                 <td :class="ST_TD_RIGHT" class="text-muted">{{ formatModifiedDate(m.modified) }}</td>
               </tr>

@@ -324,14 +324,14 @@ function showingRangeForAttention(shown: number, total: number): string {
       </template>
 
       <div class="overflow-x-auto">
-        <table :class="ST_TABLE" class="min-w-[640px]">
+        <table :class="ST_TABLE" class="min-w-[680px]">
           <thead>
             <tr>
-              <th scope="col" :class="ST_TH" class="w-[40%]">{{ t('webui.stats.colModel', {}) }}</th>
-              <th scope="col" :class="ST_TH">{{ t('webui.stats.resultCol', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.sizeCol', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.timeCol', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.actionCol', {}) }}</th>
+              <th scope="col" :class="ST_TH" class="w-[34%]">{{ t('webui.stats.colModel', {}) }}</th>
+              <th scope="col" :class="ST_TH" class="w-[24%]">{{ t('webui.stats.resultCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[12%]">{{ t('webui.stats.sizeCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[18%]">{{ t('webui.stats.timeCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[12%]">{{ t('webui.stats.actionCol', {}) }}</th>
             </tr>
           </thead>
           <tbody>
@@ -339,17 +339,17 @@ function showingRangeForAttention(shown: number, total: number): string {
               <td :class="ST_TD">
                 <div class="flex items-center gap-2.5">
                   <ModelThumb kind="lora" />
-                  <div class="min-w-0">
+                  <div class="min-w-0 flex-1">
                     <p class="m-0 truncate font-semibold text-ink" :title="item.name">{{ item.name }}</p>
                     <p v-if="item.version_name" class="m-0 truncate lm-t-meta text-muted">{{ item.version_name }}</p>
                   </div>
                 </div>
               </td>
               <td :class="ST_TD">
-                <div class="flex items-center gap-2" :title="item.error || undefined">
+                <div class="flex min-w-0 items-center gap-2" :title="item.error || item.name">
                   <span class="size-2 flex-none rounded-full" :class="item.status === 'failed' ? 'bg-amber' : 'bg-subtle'" aria-hidden="true" />
-                  <span class="text-ink">{{ item.status === 'failed' ? t('webui.stats.failedShort', {}) : t('webui.stats.canceledShort', {}) }}</span>
-                  <span v-if="item.status === 'failed'" class="text-muted">· {{ errorKindLabel(item.error_kind) }}</span>
+                  <span class="flex-none text-ink">{{ item.status === 'failed' ? t('webui.stats.failedShort', {}) : t('webui.stats.canceledShort', {}) }}</span>
+                  <span v-if="item.status === 'failed'" class="truncate text-muted" :title="errorKindLabel(item.error_kind)">· {{ errorKindLabel(item.error_kind) }}</span>
                 </div>
               </td>
               <td :class="ST_TD_RIGHT" class="font-mono">{{ item.bytes_downloaded > 0 ? formatFileSize(item.bytes_downloaded) : '—' }}</td>
@@ -399,15 +399,15 @@ function showingRangeForAttention(shown: number, total: number): string {
       </template>
 
       <div class="overflow-x-auto">
-        <table :class="ST_TABLE" class="min-w-[680px]">
+        <table :class="ST_TABLE" class="min-w-[720px]">
           <thead>
             <tr>
-              <th scope="col" :class="ST_TH" class="w-[34%]">{{ t('webui.stats.colModel', {}) }}</th>
-              <th scope="col" :class="ST_TH">{{ t('webui.stats.typeCol', {}) }}</th>
-              <th scope="col" :class="ST_TH">{{ t('webui.stats.colBaseModel', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.sizeCol', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.runsCol', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.downloadedCol', {}) }}</th>
+              <th scope="col" :class="ST_TH" class="w-[32%]">{{ t('webui.stats.colModel', {}) }}</th>
+              <th scope="col" :class="ST_TH" class="w-[11%]">{{ t('webui.stats.typeCol', {}) }}</th>
+              <th scope="col" :class="ST_TH" class="w-[17%]">{{ t('webui.stats.colBaseModel', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[12%]">{{ t('webui.stats.sizeCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[8%]">{{ t('webui.stats.runsCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[20%]">{{ t('webui.stats.downloadedCol', {}) }}</th>
             </tr>
           </thead>
           <tbody>
@@ -421,7 +421,7 @@ function showingRangeForAttention(shown: number, total: number): string {
               <td :class="ST_TD">
                 <div class="flex min-w-0 items-center gap-2.5">
                   <ModelThumb :src="m.preview_url" :nsfw-level="m.preview_nsfw_level" :kind="m.model_type" />
-                  <div class="min-w-0">
+                  <div class="min-w-0 flex-1">
                     <button
                       v-if="m.matched && m.file_path"
                       type="button"
@@ -434,8 +434,8 @@ function showingRangeForAttention(shown: number, total: number): string {
                   </div>
                 </div>
               </td>
-              <td :class="ST_TD">{{ modelKindLabel(m.model_type) }}</td>
-              <td :class="ST_TD">{{ m.base_model || '—' }}</td>
+              <td :class="ST_TD"><span class="block truncate" :title="modelKindLabel(m.model_type)">{{ modelKindLabel(m.model_type) }}</span></td>
+              <td :class="ST_TD"><span class="block truncate" :title="m.base_model">{{ m.base_model || '—' }}</span></td>
               <td :class="ST_TD_RIGHT" class="font-mono">{{ m.size !== null ? formatFileSize(m.size) : '—' }}</td>
               <td :class="ST_TD_RIGHT" class="font-mono">{{ m.runs !== null ? formatInt(m.runs) : '—' }}</td>
               <td :class="ST_TD_RIGHT" class="text-muted">{{ formatDateTimeShort(m.downloaded_at) }}</td>

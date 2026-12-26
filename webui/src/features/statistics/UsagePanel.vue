@@ -137,14 +137,15 @@ function clearFilter(): void {
         </div>
 
         <template v-else>
-          <table :class="ST_TABLE">
+          <div class="overflow-x-auto">
+            <table :class="ST_TABLE" class="min-w-[620px]">
             <thead>
               <tr>
-                <th scope="col" :class="ST_TH" class="w-[36%]">{{ t('webui.stats.colModel', {}) }}</th>
-                <th scope="col" :class="ST_TH">{{ t('webui.stats.colBaseModel', {}) }}</th>
-                <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.runsCol', {}) }}</th>
-                <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.activeDaysUnit', {}) }}</th>
-                <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.lastUsedCol', {}) }}</th>
+                <th scope="col" :class="ST_TH" class="w-[34%]">{{ t('webui.stats.colModel', {}) }}</th>
+                <th scope="col" :class="ST_TH" class="w-[20%]">{{ t('webui.stats.colBaseModel', {}) }}</th>
+                <th scope="col" :class="ST_TH_RIGHT" class="w-[14%]">{{ t('webui.stats.runsCol', {}) }}</th>
+                <th scope="col" :class="ST_TH_RIGHT" class="w-[16%]">{{ t('webui.stats.activeDaysUnit', {}) }}</th>
+                <th scope="col" :class="ST_TH_RIGHT" class="w-[16%]">{{ t('webui.stats.lastUsedCol', {}) }}</th>
               </tr>
             </thead>
             <tbody>
@@ -161,19 +162,20 @@ function clearFilter(): void {
                 <td :class="ST_TD">
                   <div class="flex min-w-0 items-center gap-2.5">
                     <ModelThumb :src="m.preview_url" :nsfw-level="m.preview_nsfw_level" :kind="m.model_type" />
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                       <button type="button" :class="ST_NAME_BTN" :title="m.file_path" @click="openModelInLibrary(router, route, m.file_path)">{{ m.name }}</button>
                       <p class="m-0 truncate lm-t-meta text-muted">{{ [m.version_name, formatFileSize(m.size)].filter(Boolean).join(' · ') }}</p>
                     </div>
                   </div>
                 </td>
-                <td :class="ST_TD">{{ m.base_model }}</td>
+                <td :class="ST_TD"><span class="block truncate" :title="m.base_model">{{ m.base_model }}</span></td>
                 <td :class="ST_TD_RIGHT" class="font-mono font-semibold text-ink">{{ formatInt(m.runs) }}</td>
                 <td :class="ST_TD_RIGHT" class="font-mono">{{ formatInt(m.active_days) }}</td>
                 <td :class="ST_TD_RIGHT" class="text-muted">{{ formatLastUsed(m.last_used, labels) }}</td>
               </tr>
             </tbody>
-          </table>
+            </table>
+          </div>
 
           <div class="mt-auto flex items-center justify-between py-2">
             <span class="lm-t-meta text-muted tabular-nums">{{ rangeText }}</span>
@@ -210,13 +212,13 @@ function clearFilter(): void {
               <thead>
                 <tr>
                   <th scope="col" :class="ST_TH" class="border-0 px-0">{{ t('webui.stats.colTag', {}) }}</th>
-                  <th scope="col" :class="ST_TH_RIGHT" class="px-0">{{ t('webui.stats.runsUnit', {}) }}</th>
+                  <th scope="col" :class="ST_TH_RIGHT" class="w-[24%] px-0">{{ t('webui.stats.runsCol', {}) }}</th>
                   <th scope="col" :class="ST_TH_RIGHT" class="w-16 px-0">{{ t('webui.stats.modelsLabel', {}) }}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="tag in tags" :key="tag.tag">
-                  <td :class="ST_TD" class="px-0">{{ tag.tag }}</td>
+                  <td :class="ST_TD" class="px-0"><span class="block truncate" :title="tag.tag">{{ tag.tag }}</span></td>
                   <td :class="ST_TD_RIGHT" class="px-0 font-mono font-semibold text-ink">{{ formatInt(tag.runs) }}</td>
                   <td :class="ST_TD_RIGHT" class="px-0 font-mono text-muted">{{ formatInt(tag.models) }}</td>
                 </tr>
@@ -235,13 +237,14 @@ function clearFilter(): void {
         <template #actions>
           <span class="lm-t-meta text-muted">{{ t('webui.stats.zeroRuns60d', {}) }}</span>
         </template>
-        <table :class="ST_TABLE">
+        <div class="overflow-x-auto">
+        <table :class="ST_TABLE" class="min-w-[500px]">
           <thead>
             <tr>
               <th scope="col" :class="ST_TH" class="w-[44%]">{{ t('webui.stats.colModel', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.earlierRuns', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.lastUsedCol', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.actionCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[20%]">{{ t('webui.stats.earlierRuns', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[22%]">{{ t('webui.stats.lastUsedCol', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[14%]">{{ t('webui.stats.actionCol', {}) }}</th>
             </tr>
           </thead>
           <tbody>
@@ -262,15 +265,17 @@ function clearFilter(): void {
             </tr>
           </tbody>
         </table>
+        </div>
       </SectionCard>
 
       <SectionCard :title="t('webui.stats.consistentTitle', {})" :info="t('webui.stats.consistentInfo', {})" :pad="false" class="xl:col-span-5" data-testid="consistent-models-card">
-        <table :class="ST_TABLE">
+        <div class="overflow-x-auto">
+        <table :class="ST_TABLE" class="min-w-[360px]">
           <thead>
             <tr>
-              <th scope="col" :class="ST_TH">{{ t('webui.stats.colModel', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.activeDaysUnit', {}) }}</th>
-              <th scope="col" :class="ST_TH_RIGHT">{{ t('webui.stats.runsCol', {}) }}</th>
+              <th scope="col" :class="ST_TH" class="w-[56%]">{{ t('webui.stats.colModel', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[24%]">{{ t('webui.stats.activeDaysUnit', {}) }}</th>
+              <th scope="col" :class="ST_TH_RIGHT" class="w-[20%]">{{ t('webui.stats.runsCol', {}) }}</th>
             </tr>
           </thead>
           <tbody>
@@ -287,6 +292,7 @@ function clearFilter(): void {
             </tr>
           </tbody>
         </table>
+        </div>
       </SectionCard>
     </div>
   </div>
