@@ -143,8 +143,13 @@ describe('ModelCard — subtype badge and update chip', () => {
     const diffusionBadge = diffusion.get('[data-testid="card-type-badge"]')
     expect(diffusionBadge.text()).toBe('DIFFUSION')
     expect(diffusionBadge.attributes('title')).toBe('Diffusion Model')
-    // Diffusion keeps its blue treatment in addition to a full word + tooltip.
-    expect(diffusionBadge.classes()).toContain('bg-[rgba(58,96,214,0.58)]')
+    // All subtype badges share the same glass treatment.
+    expect(diffusionBadge.classes()).toEqual(doraBadge.classes())
+    const ckptBadge = mountCard({ sub_type: 'checkpoint' }, makeSettings(), { subtypeBadgeMode: 'all' }).wrapper.get('[data-testid="card-type-badge"]')
+    const dmBadge = mountCard({ sub_type: 'diffusion_model' }, makeSettings(), { subtypeBadgeMode: 'all' }).wrapper.get('[data-testid="card-type-badge"]')
+    expect(ckptBadge.text()).toBe('CKPT')
+    expect(dmBadge.text()).toBe('DM')
+    expect(dmBadge.classes()).toEqual(ckptBadge.classes())
   })
 
   it('hides the subtype badge when showSubtype is false but keeps the update chip', () => {

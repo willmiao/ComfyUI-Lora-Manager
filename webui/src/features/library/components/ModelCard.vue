@@ -141,10 +141,6 @@ function onRecipeShareClick(event: MouseEvent): void {
 const subtype = computed(() => getSubtypeBadge(props.model.sub_type))
 const hasVisibleSubtype = computed(() => props.showSubtype && props.subtypeBadgeMode !== 'none')
 const cardTypeBadge = computed(() => getCardSubtypeBadge(props.model.sub_type, props.subtypeBadgeMode))
-const isDiffusion = computed(() => {
-  const raw = (props.model.sub_type || '').toLowerCase()
-  return raw === 'diffusion_model' || subtype.value.badge === 'DIFFUSION'
-})
 
 const isFavorite = computed(() => props.model.favorite === true)
 const favoriteLabel = computed(() =>
@@ -893,12 +889,7 @@ onBeforeUnmount(stopCycle)
         >EXCLUDED</span>
         <span
           v-if="hasVisibleSubtype && cardTypeBadge"
-          class="lm-card-badge inline-flex items-center rounded-md border px-[8px] font-mono lm-t-badge uppercase leading-none tracking-[0.06em] backdrop-blur-md"
-          :class="
-            isDiffusion
-              ? 'border-[rgba(136,171,255,0.46)] bg-[rgba(58,96,214,0.58)] font-semibold text-[#E2EDFF]'
-              : 'border-[var(--lm-glass-border)] bg-[var(--lm-glass)] font-medium text-[var(--lm-on-art)]'
-          "
+          class="lm-card-badge inline-flex items-center rounded-md border border-[var(--lm-glass-border)] bg-[var(--lm-glass)] px-[8px] font-mono lm-t-badge font-medium uppercase leading-none tracking-[0.06em] text-[var(--lm-on-art)] backdrop-blur-md"
           :title="subtype.full"
           data-testid="card-type-badge"
         >{{ cardTypeBadge }}</span>
