@@ -675,6 +675,7 @@ function onCoverCycleMouseEnter(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
   if (target?.closest('button, a, [data-card-control]')) return
   if (
+    isRecipeCard.value ||
     props.bulkMode ||
     props.settings?.card_preview_cycle === false ||
     blurActive.value ||
@@ -740,6 +741,7 @@ onBeforeUnmount(stopCycle)
     <!-- 4:5 cover -->
     <div
       class="lm-card-cover relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--lm-media-border)] bg-[var(--lm-media-bg)]"
+      :class="{ 'is-cycling': cycleActive }"
       data-testid="card-cover"
       :style="coverStyle"
       @dragenter="onCoverDragEnter"
@@ -1234,6 +1236,25 @@ onBeforeUnmount(stopCycle)
 .lm-model-card:has(.lm-card-cover:hover, .lm-card-hover-pill:hover) .lm-card-top-badges,
 .lm-model-card:has(.lm-card-hover-pill button:focus-visible) .lm-card-top-badges {
   opacity: 0;
+}
+
+.lm-scrim,
+.lm-card-title {
+  transition: opacity 250ms ease;
+}
+
+/* Hover preview cycling hides card chrome and cursor so frames are unobstructed
+   (matches legacy .model-card.cycling; outranks the :has(...) hover rule above). */
+.lm-card-cover.is-cycling {
+  cursor: none;
+}
+.lm-model-card .lm-card-cover.is-cycling .lm-card-hover-pill,
+.lm-model-card .lm-card-cover.is-cycling .lm-card-top-badges,
+.lm-card-cover.is-cycling .lm-card-title,
+.lm-card-cover.is-cycling .lm-scrim {
+  /* Must beat the :has(...) cover-hover rule (wrapped in high-specificity :is() by the CSS minifier). */
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* Override global [tabindex]:focus-visible outline on the outer article so keyboard focus

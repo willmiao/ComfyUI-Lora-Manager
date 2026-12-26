@@ -57,6 +57,7 @@ describe('ModelCard hover cycling & group versions link', () => {
     await flushPromises()
     const overlay = w.get('[data-testid="card-cycle-image"]')
     expect(overlay.classes()).not.toContain('opacity-0')
+    expect(cover.classes()).toContain('is-cycling')
     const firstSrc = overlay.attributes('src')
     expect(firstSrc).toContain('/example_images_static/')
     vi.advanceTimersByTime(1050)
@@ -65,6 +66,25 @@ describe('ModelCard hover cycling & group versions link', () => {
 
     await cover.trigger('mouseleave')
     expect(w.get('[data-testid="card-cycle-image"]').classes()).toContain('opacity-0')
+    expect(cover.classes()).not.toContain('is-cycling')
+    w.unmount()
+  })
+
+  it('never starts cycling, timers, or frame fetches on recipe cards', async () => {
+    const recipeModel = makeCardModel({
+      recipe_data: { title: 'Recipe', base_model: 'SDXL', loras: [] },
+    } as Partial<LoraModel>)
+    const w = mount(ModelCard, {
+      props: { model: recipeModel, settings: makeSettings({ card_preview_cycle: true, card_preview_cycle_interval: 0.5 }) },
+    })
+    const cover = w.get('[data-testid="card-cover"]')
+    await cover.trigger('mouseenter')
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(apiMock.fetchExampleImageFiles).not.toHaveBeenCalled()
+    expect(apiMock.fetchLoraMetadata).not.toHaveBeenCalled()
+    expect(w.find('[data-testid="card-cycle-image"]').exists()).toBe(false)
+    expect(cover.classes()).not.toContain('is-cycling')
     w.unmount()
   })
 
