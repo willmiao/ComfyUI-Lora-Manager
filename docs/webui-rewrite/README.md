@@ -6,8 +6,9 @@ The design source of truth is the Open Artifacts canvas **LoRA Manager WebUI
 viewable while the local Open Artifacts daemon runs at
 <http://127.0.0.1:4800/a/art_0mxy23euha0e51f0c5c61ffea>). Key canvas pages:
 `principles` (design iron rules / copy reduction), `final` (定稿 v1),
-`interface-compact` (current theme-preset swatch scheme A — kept as implemented;
-alternative B/C boards were removed), and `library-header` (compact Library
+`interface-compact` (earlier theme-preset swatch scheme A — superseded by compact
+accent-dot text chips: wrapping chip flow in both the header theme menu and
+Settings Interface, with a persisted collapse-to-common toggle in Settings), and `library-header` (compact Library
 header proposals; `LibraryHeaderHA` H-A is the implemented location bar).
 For UI copy reduction, information hierarchy, visual rhythm and i18n discipline,
 the highest-priority reference is [design-principles.md](./design-principles.md)

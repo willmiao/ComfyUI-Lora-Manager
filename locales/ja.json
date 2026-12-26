@@ -357,7 +357,9 @@
             "mode": "モード",
             "light": "ライト",
             "dark": "ダーク",
-            "auto": "自動"
+            "auto": "自動",
+            "showAllPresets": "[TODO: Translate] Show all {count}",
+            "showLessPresets": "[TODO: Translate] Show less"
         },
         "actions": {
             "checkUpdates": "更新確認",

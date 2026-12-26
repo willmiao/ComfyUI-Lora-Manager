@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Check } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { t } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
+import { readStorage, writeStorage } from '@/runtime/theme'
 import { THEME_PRESETS, type ThemePresetId, type ThemePresetMeta } from '@/runtime/themePresets'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     compact?: boolean
   }>(),
@@ -13,8 +15,30 @@ withDefaults(
 
 const ui = useUiStore()
 
+// Collapsed favorites view (Settings): first five presets, plus the active preset
+// if it lives outside that set so the selected chip is never hidden.
+const COLLAPSED_STORAGE_KEY = 'theme_chips_collapsed'
+const COMMON_PRESET_IDS: readonly ThemePresetId[] = ['default', 'nord', 'midnight', 'monokai', 'dracula']
+
+const collapsed = ref(!props.compact && readStorage(COLLAPSED_STORAGE_KEY) === '1')
+
+const visiblePresets = computed<readonly ThemePresetMeta[]>(() => {
+  if (props.compact || !collapsed.value) return THEME_PRESETS
+  const common = THEME_PRESETS.filter((p) => COMMON_PRESET_IDS.includes(p.id))
+  if (common.some((p) => p.id === ui.themePreset)) return common
+  const current = THEME_PRESETS.find((p) => p.id === ui.themePreset)
+  return current ? [...common, current] : common
+})
+
+const hiddenCount = computed(() => THEME_PRESETS.length - visiblePresets.value.length)
+
 function paletteFor(preset: ThemePresetMeta) {
   return ui.resolvedTheme === 'dark' ? preset.dark : preset.light
+}
+
+function setCollapsed(value: boolean): void {
+  collapsed.value = value
+  writeStorage(COLLAPSED_STORAGE_KEY, value ? '1' : '0')
 }
 
 function selectPreset(id: ThemePresetId): void {
@@ -23,123 +47,62 @@ function selectPreset(id: ThemePresetId): void {
 </script>
 
 <template>
-  <div
-    role="group"
-    :aria-label="t('header.theme.presets', {})"
-    data-testid="theme-preset-picker"
-    class="grid"
-    :class="compact ? 'grid-cols-3 gap-1.5' : 'grid-cols-3 gap-2 max-[520px]:grid-cols-2'"
-  >
-    <button
-      v-for="preset in THEME_PRESETS"
-      :key="preset.id"
-      type="button"
-      :data-testid="`theme-preset-${preset.id}`"
-      :aria-pressed="ui.themePreset === preset.id ? 'true' : 'false'"
-      class="outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      :class="[
-        compact
-          ? 'flex flex-col items-stretch gap-1 rounded-lg border p-1.5 transition-colors'
-          : 'flex flex-col gap-2 rounded-xl border p-2 text-left transition-all duration-150',
-        ui.themePreset === preset.id
-          ? compact
-            ? 'border-accent bg-accent-soft'
-            : 'border-accent-border bg-accent-softer shadow-[0_0_0_1px_var(--lm-accent-border)]'
-          : compact
-            ? 'border-line bg-surface-2 hover:border-line-strong hover:bg-hover'
-            : 'border-line bg-surface hover:border-line-strong hover:bg-hover',
-      ]"
-      @click.stop="selectPreset(preset.id)"
-    >
-      <!-- Compact header swatch (used in AppHeader theme menu) -->
-      <template v-if="compact">
-        <span
-          class="flex h-7 w-full items-center overflow-hidden rounded-[5px] border border-black/15 px-1.5"
-          :style="{ background: paletteFor(preset).ground }"
-          aria-hidden="true"
-        >
-          <span
-            class="block h-3.5 w-7 shrink-0 rounded-[3px]"
-            :style="{ background: paletteFor(preset).surface, border: `1px solid ${paletteFor(preset).accent}33` }"
-          />
-          <span
-            class="ml-1.5 block size-2.5 shrink-0 rounded-full"
-            :style="{ background: paletteFor(preset).accent }"
-          />
-          <Check
-            v-if="ui.themePreset === preset.id"
-            :size="12"
-            :stroke-width="2.6"
-            class="ml-auto shrink-0"
-            :style="{ color: paletteFor(preset).accent }"
-          />
-        </span>
-        <span
-          class="truncate text-center lm-t-xs font-medium"
-          :class="ui.themePreset === preset.id ? 'text-accent' : 'text-ink'"
-        >{{ t(preset.labelKey, {}) }}</span>
-      </template>
+  <div class="flex flex-col gap-2">
+    <div v-if="!compact" class="flex items-center justify-between gap-2">
+      <span class="text-[12px] font-medium text-muted">{{ t('header.theme.presets', {}) }}</span>
+      <button
+        type="button"
+        data-testid="theme-preset-collapse-toggle"
+        :aria-expanded="collapsed ? 'false' : 'true'"
+        :aria-label="collapsed ? t('header.theme.showAllPresets', { count: THEME_PRESETS.length }) : t('header.theme.showLessPresets', {})"
+        class="inline-flex h-6 items-center gap-1 rounded-[6px] px-1.5 text-[11.5px] font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+        @click.stop="setCollapsed(!collapsed)"
+      >
+        <span>{{ collapsed ? t('header.theme.showAllPresets', { count: THEME_PRESETS.length }) : t('header.theme.showLessPresets', {}) }}</span>
+        <ChevronUp v-if="!collapsed" :size="12" :stroke-width="2" aria-hidden="true" />
+        <ChevronDown v-else :size="12" :stroke-width="2" aria-hidden="true" />
+      </button>
+    </div>
 
-      <!-- Studio specimen card (Settings Interface): mini rail + canvas + cards -->
-      <template v-else>
+    <div
+      role="group"
+      :aria-label="t('header.theme.presets', {})"
+      data-testid="theme-preset-picker"
+      class="flex flex-wrap items-center gap-1.5"
+    >
+      <button
+        v-for="preset in visiblePresets"
+        :key="preset.id"
+        type="button"
+        :data-testid="`theme-preset-${preset.id}`"
+        :aria-pressed="ui.themePreset === preset.id ? 'true' : 'false'"
+        :title="t(preset.labelKey, {})"
+        class="inline-flex h-7 max-w-full items-center gap-1.5 rounded-[7px] border px-2.5 text-[12px] font-medium leading-none outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-accent"
+        :class="ui.themePreset === preset.id
+          ? 'border-accent-border bg-accent-soft text-accent'
+          : 'border-line bg-surface-2 text-ink hover:border-line-strong hover:bg-hover'"
+        @click.stop="selectPreset(preset.id)"
+      >
         <span
-          class="flex h-11 w-full overflow-hidden rounded-lg border"
+          class="size-2 shrink-0 rounded-full"
           :style="{
-            background: paletteFor(preset).ground,
-            borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 14%, transparent)`,
+            background: paletteFor(preset).accent,
+            boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.14)',
           }"
           aria-hidden="true"
-        >
-          <span
-            class="flex w-7 shrink-0 flex-col gap-1 border-r px-1.5 pt-2"
-            :style="{
-              background: paletteFor(preset).surface,
-              borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 10%, transparent)`,
-            }"
-          >
-            <span class="h-1.5 w-full rounded-full" :style="{ background: paletteFor(preset).accent }" />
-            <span class="h-1 w-3/4 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.28 }" />
-            <span class="h-1 w-4/5 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.2 }" />
-          </span>
-          <span class="grid flex-1 grid-cols-2 gap-1.5 p-1.5">
-            <span
-              class="relative flex flex-col justify-end rounded-[4px] border p-1"
-              :style="{
-                background: paletteFor(preset).surface,
-                borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 12%, transparent)`,
-              }"
-            >
-              <span
-                class="absolute left-1 top-1 size-2 rounded-full"
-                :style="{ background: paletteFor(preset).accent }"
-              />
-              <span class="h-1 w-4/5 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.72 }" />
-            </span>
-            <span
-              class="flex flex-col justify-end rounded-[4px] border p-1"
-              :style="{
-                background: paletteFor(preset).surface,
-                borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 12%, transparent)`,
-              }"
-            >
-              <span class="h-1 w-3/5 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.42 }" />
-            </span>
-          </span>
-        </span>
-        <span class="flex w-full items-center justify-between gap-2 px-0.5">
-          <span
-            class="truncate text-[12.5px] leading-5"
-            :class="ui.themePreset === preset.id ? 'font-semibold text-ink-strong' : 'font-medium text-ink'"
-          >{{ t(preset.labelKey, {}) }}</span>
-          <span
-            v-if="ui.themePreset === preset.id"
-            class="grid size-4 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"
-            aria-hidden="true"
-          >
-            <Check :size="10" :stroke-width="3" />
-          </span>
-        </span>
-      </template>
-    </button>
+        />
+        <span class="truncate">{{ t(preset.labelKey, {}) }}</span>
+      </button>
+
+      <button
+        v-if="collapsed && hiddenCount > 0"
+        type="button"
+        data-testid="theme-preset-more-chip"
+        :aria-label="t('header.theme.showAllPresets', { count: THEME_PRESETS.length })"
+        :title="t('header.theme.showAllPresets', { count: THEME_PRESETS.length })"
+        class="inline-flex h-7 shrink-0 items-center rounded-[7px] border border-dashed border-line-strong bg-transparent px-2.5 font-mono text-[11.5px] font-medium text-muted outline-none transition-colors hover:border-accent-border hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
+        @click.stop="setCollapsed(false)"
+      >+{{ hiddenCount }}</button>
+    </div>
   </div>
 </template>

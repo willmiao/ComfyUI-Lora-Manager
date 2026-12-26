@@ -357,7 +357,9 @@
             "mode": "Modo",
             "light": "Claro",
             "dark": "Oscuro",
-            "auto": "Auto"
+            "auto": "Auto",
+            "showAllPresets": "[TODO: Translate] Show all {count}",
+            "showLessPresets": "[TODO: Translate] Show less"
         },
         "actions": {
             "checkUpdates": "Comprobar actualizaciones",

@@ -357,7 +357,9 @@
             "mode": "Modus",
             "light": "Hell",
             "dark": "Dunkel",
-            "auto": "Auto"
+            "auto": "Auto",
+            "showAllPresets": "[TODO: Translate] Show all {count}",
+            "showLessPresets": "[TODO: Translate] Show less"
         },
         "actions": {
             "checkUpdates": "Updates prüfen",

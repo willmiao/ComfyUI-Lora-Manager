@@ -25,7 +25,6 @@ import {
 import {
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -42,6 +41,7 @@ import { useUiStore, type SearchOptions } from '@/stores/ui'
 import { useTaskStore } from '@/stores/tasks'
 import TaskCenterPanel from '@/components/TaskCenterPanel.vue'
 import type { ThemeMode } from '@/runtime/theme'
+import { THEME_PRESETS } from '@/runtime/themePresets'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
@@ -295,6 +295,11 @@ function onThemeSelect(value: unknown): void {
   if (value === 'light' || value === 'dark' || value === 'auto') ui.setThemeMode(value)
 }
 
+const currentPresetLabel = computed(() => {
+  const preset = THEME_PRESETS.find((item) => item.id === ui.themePreset)
+  return preset ? t(preset.labelKey, {}) : t('header.theme.default', {})
+})
+
 // ---------------------------------------------------------------------------
 // Legacy bridges for controls that are not migrated yet
 // ---------------------------------------------------------------------------
@@ -539,27 +544,34 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               align="end"
               :side-offset="8"
               :collision-padding="10"
-              class="z-[70] max-h-[min(580px,calc(100vh-24px))] w-[264px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+              class="z-[70] max-h-[min(480px,calc(100vh-24px))] w-[272px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-2 shadow-[var(--lm-menu-shadow)]"
               @close-auto-focus="onThemeMenuCloseAutoFocus"
             >
-              <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                {{ t('header.theme.appearance', {}, 'Appearance') }}
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup :model-value="ui.themeMode" @update:model-value="onThemeSelect">
+              <DropdownMenuRadioGroup
+                :model-value="ui.themeMode"
+                role="radiogroup"
+                :aria-label="t('header.theme.appearance', {}, 'Appearance')"
+                class="grid grid-cols-3 gap-0.5 rounded-[9px] border border-line-strong bg-[var(--lm-input)] p-0.5"
+                @update:model-value="onThemeSelect"
+              >
                 <DropdownMenuRadioItem
                   v-for="option in themeOptions"
                   :key="option.value"
                   :value="option.value"
-                  class="flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-2 lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
+                  class="flex h-7 cursor-pointer select-none items-center justify-center gap-1 rounded-[7px] px-1 text-[12px] font-medium outline-none transition-colors data-[state=checked]:bg-accent-soft data-[state=checked]:text-accent data-[state=unchecked]:text-muted data-[highlighted]:bg-[var(--lm-menu-hover)]"
                 >
-                  <component :is="option.icon" :size="14" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
-                  <span class="flex-1">{{ t(option.labelKey, {}, option.fallback) }}</span>
-                  <Check v-if="ui.themeMode === option.value" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
+                  <component :is="option.icon" :size="12" :stroke-width="1.8" aria-hidden="true" />
+                  <span>{{ t(option.labelKey, {}, option.fallback) }}</span>
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
-              <div class="mt-1.5 border-t border-line pt-1.5">
-                <div class="px-1 pb-1.5 lm-t-xs font-medium text-subtle">{{ t('header.theme.presets', {}) }}</div>
-                <ThemePresetPicker compact />
+              <div class="mt-2 border-t border-line pt-2">
+                <div class="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+                  <span class="lm-t-xs font-medium text-subtle">{{ t('header.theme.presets', {}) }}</span>
+                  <span class="max-w-[112px] truncate text-[11.5px] text-muted" data-testid="theme-current-preset-label">{{ currentPresetLabel }}</span>
+                </div>
+                <div class="px-0.5">
+                  <ThemePresetPicker compact />
+                </div>
               </div>
             </DropdownMenuContent>
           </DropdownMenuPortal>
