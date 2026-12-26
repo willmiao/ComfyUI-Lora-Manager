@@ -119,6 +119,19 @@ def test_renderer_builds_shell_from_vite_manifest(tmp_path: Path) -> None:
     assert "prefers-color-scheme: dark" in shell
     assert "document.documentElement.setAttribute('data-theme', 'dark')" in shell
 
+
+def test_renderer_exposes_app_version_for_doctor_client_check(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    renderer = WebuiNextShellRenderer(
+        static_root=static_root,
+        version_getter=lambda: '1.2.3-abc"def',
+    )
+    shell = renderer.render("/loras")
+
+    assert '<body data-app-version="1.2.3-abc&quot;def">' in shell
+
     # Legacy head contract: viewport, COOP/COEP, favicon.
     assert 'name="viewport"' in shell
     assert 'http-equiv="Cross-Origin-Opener-Policy" content="same-origin"' in shell

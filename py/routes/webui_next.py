@@ -136,7 +136,9 @@ class WebuiNextShellRenderer:
         self,
         static_root: str | Path | None = None,
         manifest_path: str | Path | None = None,
+        version_getter: Callable[[], str] | None = None,
     ) -> None:
+        self._version_getter = version_getter
         if manifest_path is not None:
             self.manifest_path = Path(manifest_path)
             self.asset_root = self.manifest_path.parent
@@ -271,6 +273,7 @@ class WebuiNextShellRenderer:
 
         assets = self.load_assets()
         rel_prefix = relative_root_prefix(request_path)
+        app_version = self._resolve_app_version()
 
         def asset_url(relative_path: str) -> str:
             return html.escape(
@@ -311,7 +314,7 @@ class WebuiNextShellRenderer:
                 "<head>",
                 *head_parts,
                 "</head>",
-                "<body>",
+                f'<body data-app-version="{html.escape(app_version, quote=True)}">',
                 '    <div id="app"></div>',
                 f'    <script type="module" src="{asset_url(assets.entry_script)}"></script>',
                 "</body>",
@@ -319,6 +322,19 @@ class WebuiNextShellRenderer:
                 "",
             ]
         )
+
+    def _resolve_app_version(self) -> str:
+        """Resolve the backend build version at request time for clientVersion checks."""
+        try:
+            getter = self._version_getter
+            if getter is None:
+                from .handlers.misc_handlers import _get_app_version_string
+
+                getter = _get_app_version_string
+            return str(getter() or "").strip()
+        except Exception as exc:  # pragma: no cover - defensive fallback
+            logger.debug("Failed to resolve app version for WebUI shell: %s", exc)
+            return ""
 
 
 def _clear_preview_cookie(response: web.StreamResponse) -> None:

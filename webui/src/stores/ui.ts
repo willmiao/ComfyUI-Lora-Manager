@@ -59,6 +59,7 @@ export const useUiStore = defineStore('ui', () => {
   const searchOptions = ref<SearchOptions>(readSearchOptions())
   const filterPanelOpen = ref(false)
   const settingsDialogOpen = ref(false)
+  const doctorDialogOpen = ref(false)
   const filenameOrganizerOpen = ref(false)
   const settingsNavRequest = ref({ seq: 0, section: 'general', fieldId: '' })
   const detailOverlayOpen = ref(false)
@@ -101,6 +102,14 @@ export const useUiStore = defineStore('ui', () => {
     settingsDialogOpen.value = true
   }
 
+  function openDoctor(): void {
+    doctorDialogOpen.value = true
+  }
+
+  function closeDoctor(): void {
+    doctorDialogOpen.value = false
+  }
+
   function setThemePreset(preset: string): void {
     themePreset.value = preset || 'default'
     writeStorage('theme_preset', themePreset.value)
@@ -129,6 +138,9 @@ export const useUiStore = defineStore('ui', () => {
     searchOptions,
     filterPanelOpen,
     settingsDialogOpen,
+    doctorDialogOpen,
+    openDoctor,
+    closeDoctor,
     filenameOrganizerOpen,
     openFilenameOrganizer,
     settingsNavRequest,

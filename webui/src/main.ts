@@ -11,8 +11,10 @@ import { createAppQueryClient } from './app/queryClient'
 import { fetchSettings } from './api/lora'
 import { loadI18n } from './i18n'
 import { useUiStore } from './stores/ui'
+import { installDoctorConsoleCapture } from './lib/doctorConsole'
 
 async function bootstrap(): Promise<void> {
+  installDoctorConsoleCapture()
   const app = createApp(App)
   const pinia = createPinia()
   app.use(pinia)

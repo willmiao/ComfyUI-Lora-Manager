@@ -38,6 +38,17 @@ describe('UI store', () => {
     expect(ui.standalone).toBe(true)
   })
 
+  it('controls the root-level Doctor dialog independently from Settings', () => {
+    const ui = useUiStore()
+    expect(ui.doctorDialogOpen).toBe(false)
+    expect(ui.settingsDialogOpen).toBe(false)
+    ui.openDoctor()
+    expect(ui.doctorDialogOpen).toBe(true)
+    expect(ui.settingsDialogOpen).toBe(false)
+    ui.closeDoctor()
+    expect(ui.doctorDialogOpen).toBe(false)
+  })
+
   it('normalizes display_density to a supported layout density', () => {
     const ui = useUiStore()
     expect(ui.density).toBe('default')

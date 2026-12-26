@@ -1,12 +1,15 @@
 import { http as defaultHttp, type HttpClient } from './http'
 import { runtime } from '@/runtime/adapter'
+import { getDoctorConsoleEntries } from '@/lib/doctorConsole'
+
+export type DoctorDetail = string | Record<string, unknown>
 
 export interface DoctorDiagnosticItem {
   id: string
   title: string
   status: 'ok' | 'warning' | 'error' | string
   summary: string
-  details?: string[]
+  details?: DoctorDetail[]
   actions?: { id: string; label: string }[]
 }
 
@@ -33,8 +36,18 @@ export interface EnvironmentInfo {
   standalone?: boolean
 }
 
-export async function fetchDoctorDiagnostics(client: HttpClient = defaultHttp): Promise<DoctorDiagnosticsResponse> {
-  const data = await client.get<DoctorDiagnosticsResponse>('/api/lm/doctor/diagnostics')
+export function getClientAppVersion(): string {
+  return typeof document !== 'undefined' ? (document.body?.dataset?.appVersion || '') : ''
+}
+
+export async function fetchDoctorDiagnostics(
+  client: HttpClient = defaultHttp,
+  clientVersion: string = getClientAppVersion(),
+): Promise<DoctorDiagnosticsResponse> {
+  const data = await client.get<DoctorDiagnosticsResponse>(
+    '/api/lm/doctor/diagnostics',
+    clientVersion ? { query: { clientVersion } } : undefined,
+  )
   if (!data || data.success === false) throw new Error(data?.error || 'Failed to run diagnostics')
   return data
 }
@@ -46,19 +59,35 @@ export async function fetchEnvironmentInfo(client: HttpClient = defaultHttp): Pr
 
 export async function repairDoctorCache(client: HttpClient = defaultHttp): Promise<{ success?: boolean; repaired?: unknown[]; error?: string }> {
   const data = await client.post<{ success?: boolean; repaired?: unknown[]; error?: string }>('/api/lm/doctor/repair-cache', { body: {} })
+  if (data?.success === false) throw new Error(data.error || 'Cache rebuild failed')
   return data
 }
 
 export async function resolveDoctorFilenameConflicts(client: HttpClient = defaultHttp): Promise<{ success?: boolean; count?: number; renamed?: unknown[]; error?: string }> {
   const data = await client.post<{ success?: boolean; count?: number; renamed?: unknown[]; error?: string }>('/api/lm/doctor/resolve-filename-conflicts', { body: {} })
+  if (data?.success === false) throw new Error(data.error || 'Filename conflict resolution failed')
   return data
 }
 
-export async function exportDoctorBundleZip(): Promise<string> {
-  const res = await fetch(runtime.url('/api/lm/doctor/export-bundle'), {
+export async function exportDoctorBundleZip(
+  lastDiagnostics?: DoctorDiagnosticsResponse | null,
+  fetchImpl?: typeof fetch,
+): Promise<string> {
+  const doFetch = fetchImpl || ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init))
+  const res = await doFetch(runtime.url('/api/lm/doctor/export-bundle'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify({
+      summary: lastDiagnostics?.summary || null,
+      diagnostics: lastDiagnostics?.diagnostics || [],
+      frontend_logs: getDoctorConsoleEntries(),
+      client_context: {
+        url: typeof window !== 'undefined' ? window.location.href : '',
+        user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        language: typeof navigator !== 'undefined' ? navigator.language : '',
+        app_version: getClientAppVersion(),
+      },
+    }),
     credentials: 'same-origin',
   })
   if (!res.ok) {

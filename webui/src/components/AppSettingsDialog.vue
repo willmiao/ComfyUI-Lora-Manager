@@ -41,7 +41,6 @@ import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation
 import { fetchMetadataArchiveStatus, fetchPriorityTagSuggestions, fetchRootList, migrateSidecars, openSidecarLocation, removeMetadataArchive, startMetadataArchiveDownload, type RootKind, type SidecarMigrationPayload } from '@/api/settingsExtras'
 import HelpDialog from './settings/HelpDialog.vue'
 import AppUpdateDialog from './settings/AppUpdateDialog.vue'
-import DoctorPanelDialog from './settings/DoctorPanelDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
 import { assignLocation } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
@@ -542,7 +541,7 @@ function syncDraft(): void {
     pathActiveType.value = 'lora'
   }
   helpOpen.value = false
-  doctorOpen.value = false
+  ui.closeDoctor()
   updateOpen.value = false
   rootsManagerOpen.value = false
   sidecarMigrateOpen.value = false
@@ -694,10 +693,11 @@ const FOCUSABLE_SELECTOR = [
 
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
-  if (helpOpen.value || doctorOpen.value || updateOpen.value || rootsManagerOpen.value) {
+  // Root-level Doctor handles its own Escape/Tab keys and focus trap.
+  if (ui.doctorDialogOpen) return
+  if (helpOpen.value || updateOpen.value || rootsManagerOpen.value) {
     if (event.key === 'Escape') {
       if (helpOpen.value) helpOpen.value = false
-      else if (doctorOpen.value) doctorOpen.value = false
       else if (updateOpen.value) updateOpen.value = false
       else if (rootsManagerOpen.value) rootsManagerOpen.value = false
       event.preventDefault()
@@ -1253,7 +1253,6 @@ function moveRootRule(idx: number, dir: -1 | 1): void {
 }
 
 const helpOpen = ref(false)
-const doctorOpen = ref(false)
 const updateOpen = ref(false)
 const rootsManagerOpen = ref(false)
 const sidecarFeedback = ref<{ text: string; ok: boolean } | null>(null)
@@ -1322,11 +1321,6 @@ async function onOpenSidecarLocation(): Promise<void> {
 function onRootsManagerSaved(_key: string, _value: Record<string, string[]>): void {
   void loadDefaultRootOptions()
   void loadLoraRoots()
-}
-
-function onDoctorOpenSettings(section: string): void {
-  doctorOpen.value = false
-  activeSection.value = normalizeSection(section || 'library')
 }
 
 function parseLines(text: string): string[] {
@@ -2971,7 +2965,7 @@ onBeforeUnmount(() => {
                   </span>
                   <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                 </button>
-                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor" @click="doctorOpen = true">
+                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor" @click="ui.openDoctor()">
                   <span class="flex min-w-0 items-center gap-3">
                     <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
                     <span class="text-[13.5px] font-medium text-ink">{{ t('doctor.title', {}) }}</span>
@@ -3122,7 +3116,6 @@ onBeforeUnmount(() => {
 
     <HelpDialog :open="helpOpen" @close="helpOpen = false" />
     <AppUpdateDialog :open="updateOpen" @close="updateOpen = false" />
-    <DoctorPanelDialog :open="doctorOpen" @close="doctorOpen = false" @open-settings="onDoctorOpenSettings" />
     <ModelRootsDialog :open="rootsManagerOpen" :standalone="ui.standalone" @close="rootsManagerOpen = false" @saved="onRootsManagerSaved" />
 </Teleport>
 </template>

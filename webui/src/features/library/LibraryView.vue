@@ -31,6 +31,7 @@ import {
   Layers,
   PanelLeft,
   Shield,
+  Stethoscope,
 } from '@lucide/vue'
 import {
   DropdownMenuContent,
@@ -4123,6 +4124,15 @@ function clearFilters(): void {
                       <span class="flex-1">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
                     </DropdownMenuItem>
                     </template>
+                    <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
+                    <DropdownMenuItem
+                      :class="moreItemClass"
+                      data-testid="more-doctor"
+                      @select="ui.openDoctor()"
+                    >
+                      <Stethoscope :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                      <span class="flex-1">{{ t('webui.settings.doctorTitle', {}) }}</span>
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenuPortal>
               </DropdownMenuRoot>
@@ -4307,6 +4317,7 @@ function clearFilters(): void {
           v-show="!excludedMode && !duplicatesMode"
           class="mt-10 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/60 px-6 py-14 text-center"
           role="alert"
+          data-testid="library-load-error"
         >
           <span class="grid size-11 place-items-center rounded-xl border border-line bg-ground text-subtle">
             <WifiOff :size="20" :stroke-width="1.7" aria-hidden="true" />
@@ -4317,14 +4328,25 @@ function clearFilters(): void {
           <p class="mt-1 max-w-[480px] lm-t-xs leading-relaxed text-muted">
             {{ listError?.message || t('webui.library.loadErrorBody', {}, 'The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.') }}
           </p>
-          <button
-            type="button"
-            class="mt-4 flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
-            @click="onRetry"
-          >
-            <RefreshCw :size="12" :stroke-width="1.9" aria-hidden="true" />
-            {{ t('common.actions.retry', {}, 'Retry') }}
-          </button>
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              @click="onRetry"
+            >
+              <RefreshCw :size="12" :stroke-width="1.9" aria-hidden="true" />
+              {{ t('common.actions.retry', {}, 'Retry') }}
+            </button>
+            <button
+              type="button"
+              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              data-testid="library-error-doctor"
+              @click="ui.openDoctor()"
+            >
+              <Stethoscope :size="13" :stroke-width="1.8" aria-hidden="true" />
+              {{ t('webui.settings.doctorTitle', {}) }}
+            </button>
+          </div>
         </div>
 
         <!-- Empty state -->

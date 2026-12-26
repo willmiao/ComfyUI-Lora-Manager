@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { defineComponent, h } from 'vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
 import ModelRootsDialog from '@/components/settings/ModelRootsDialog.vue'
 import HelpDialog from '@/components/settings/HelpDialog.vue'
+import DoctorPanelDialog from '@/components/settings/DoctorPanelDialog.vue'
 import {
   fetchBaseModels,
   fetchLlmModels,
@@ -113,7 +115,22 @@ async function mountSettings(initial: Record<string, unknown> = {}) {
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
   ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: true, update_channel: 'release', ...initial })
-  wrapper = mount(AppSettingsDialog, { props: { open: true }, attachTo: document.body, global: { plugins: [pinia] } })
+  const Host = defineComponent({
+    setup() {
+      return () => [
+        h(AppSettingsDialog, { open: true }),
+        h(DoctorPanelDialog, {
+          open: ui.doctorDialogOpen,
+          onClose: () => ui.closeDoctor(),
+          onOpenSettings: (section: string, fieldId?: string) => {
+            ui.closeDoctor()
+            ui.openSettings(section, fieldId || '')
+          },
+        }),
+      ]
+    },
+  })
+  wrapper = mount(Host, { attachTo: document.body, global: { plugins: [pinia] } })
   await flushPromises()
   return { wrapper: wrapper, ui }
 }
@@ -144,10 +161,13 @@ beforeEach(() => {
   vi.mocked(fetchDoctorDiagnostics).mockReset().mockResolvedValue({
     success: true,
     app_version: '1.3.4',
-    summary: { status: 'warning', issue_count: 1, warning_count: 1, error_count: 0 },
+    summary: { status: 'warning', issue_count: 4, warning_count: 4, error_count: 0 },
     diagnostics: [
-      { id: 'cache_health', title: 'Cache health', status: 'warning', summary: 'Stale entries found', details: ['Detail line 1'], actions: [] },
-      { id: 'api_key', title: 'CivitAI API', status: 'ok', summary: 'API key configured', details: [] },
+      { id: 'civitai_api_key', title: 'Civitai API Key', status: 'warning', summary: 'Civitai API key is not configured.', details: [], actions: [{ id: 'open-settings', label: 'Open Settings' }] },
+      { id: 'cache_health', title: 'Model Cache Health', status: 'warning', summary: 'Stale entries found', details: [{ model_type: 'lora', label: 'LoRA', message: '2 invalid entries', corruption_rate: '2.0%' }], actions: [{ id: 'repair-cache', label: 'Rebuild Cache' }] },
+      { id: 'filename_conflicts', title: 'Duplicate Filename Conflicts', status: 'warning', summary: '2 duplicate filename groups found', details: [{ conflict_groups: 2, total_conflict_files: 5 }], actions: [{ id: 'resolve-filename-conflicts', label: 'Resolve Conflicts' }, { id: 'open-settings-syntax-format', label: 'Switch to Full Path Syntax' }] },
+      { id: 'sidecar_mirror_orphans', title: 'Centralized Sidecars', status: 'ok', summary: 'Sidecar metadata is stored alongside the models.', details: [], actions: [{ id: 'open-settings', label: 'Open Settings' }] },
+      { id: 'ui_version', title: 'UI Version', status: 'warning', summary: 'Browser is running an older UI bundle.', details: [{ client_version: '1.3.3-old', server_version: '1.3.4-new' }], actions: [{ id: 'reload-page', label: 'Reload UI' }] },
     ],
   })
   vi.mocked(fetchEnvironmentInfo).mockReset().mockResolvedValue({ app_version: '1.3.4', python_version: '3.11.9', platform: 'Linux', standalone: true })
@@ -223,6 +243,12 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     expect(exists('doctor-item-cache_health')).toBe(true)
     expect(q('doctor-item-cache_health').textContent).toContain('Stale entries found')
     expect(q('doctor-environment').textContent).toContain('3.11.9')
+    // Object-shaped backend details (ui_version, cache_health, conflicts) render safely.
+    expect(q('doctor-item-ui_version').textContent).toContain('1.3.3-old')
+    expect(q('doctor-item-filename_conflicts').textContent).toContain('Affected files: 5')
+    // Footer keeps at most two actions; per-check repairs live on their cards.
+    expect(q('doctor-footer').querySelectorAll('button')).toHaveLength(2)
+    expect(exists('doctor-done')).toBe(false)
 
     // Cancel rebuild cache -> zero repair calls
     q('doctor-rebuild-cache').click()
@@ -265,6 +291,52 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     q('doctor-export-bundle').click()
     await flushPromises()
     expect(exportDoctorBundleZip).toHaveBeenCalledTimes(1)
+  })
+
+  it('Doctor root dialog opens from store and keeps Settings open on Escape', async () => {
+    const { ui } = await mountSettings()
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-doctor').click()
+    await flushPromises()
+
+    expect(ui.doctorDialogOpen).toBe(true)
+    expect(exists('doctor-dialog')).toBe(true)
+    q('doctor-close').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+
+    expect(ui.doctorDialogOpen).toBe(false)
+    expect(exists('doctor-dialog')).toBe(false)
+    expect(exists('app-settings-dialog')).toBe(true)
+  })
+
+  it('Doctor per-item actions jump to exact native Settings fields and reload bundle', async () => {
+    const { ui } = await mountSettings()
+    ui.openDoctor()
+    await flushPromises()
+
+    q('doctor-open-settings-civitai_api_key').click()
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 20))
+    await flushPromises()
+    expect(ui.doctorDialogOpen).toBe(false)
+    expect(ui.settingsNavRequest.section).toBe('general')
+    expect(document.activeElement?.getAttribute('id')).toBe('settings-field-civitai_api_key')
+
+    ui.openDoctor()
+    await flushPromises()
+    q('doctor-open-syntax-filename_conflicts').click()
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 20))
+    await flushPromises()
+    expect(ui.settingsNavRequest.section).toBe('interface')
+    expect(document.activeElement?.getAttribute('id')).toBe('settings-field-lora_syntax_format')
+
+    ui.openDoctor()
+    await flushPromises()
+    q('doctor-reload-ui_version').click()
+    expect(assignLocation).toHaveBeenCalledTimes(1)
+    expect(String(vi.mocked(assignLocation).mock.calls[0][0])).toContain('_lm_reload=')
   })
 
   it('AppUpdate dialog runs read-only check on open, only calls switchAppChannel/performAppUpdate after explicit confirm', async () => {

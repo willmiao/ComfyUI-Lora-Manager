@@ -8,6 +8,7 @@ import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
+import DoctorPanelDialog from '@/components/settings/DoctorPanelDialog.vue'
 import AgentEnrichSetupDialog from '@/features/library/components/AgentEnrichSetupDialog.vue'
 import MetadataFetchSummaryModal from '@/features/library/components/MetadataFetchSummaryModal.vue'
 import { useFetchReportStore } from '@/stores/fetchReport'
@@ -76,6 +77,11 @@ function onOrganizerOpenSettings(): void {
 function openAgentSettingsBridge(): void {
   agentStore.closeSetup()
   ui.openSettings('general', 'llm_provider')
+}
+
+function onDoctorOpenSettings(section: string, fieldId = ''): void {
+  ui.closeDoctor()
+  ui.openSettings(section, fieldId)
 }
 
 async function onAgentSetupRecheck(): Promise<void> {
@@ -298,6 +304,11 @@ onBeforeUnmount(() => {
     <ToastHost />
     <TaskDock />
     <AppSettingsDialog :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
+    <DoctorPanelDialog
+      :open="ui.doctorDialogOpen"
+      @close="ui.closeDoctor()"
+      @open-settings="onDoctorOpenSettings"
+    />
     <AgentEnrichSetupDialog
       :open="agentStore.setupDialogOpen"
       :busy="agentStore.setupBusy"
