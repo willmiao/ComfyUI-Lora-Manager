@@ -103,7 +103,7 @@ async function refreshAll(): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-5" data-testid="stats-view">
+  <div class="mx-auto w-full max-w-[1800px] px-4 pt-4 pb-8 sm:px-5" data-testid="stats-view">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="m-0 lm-t-h1 font-semibold tracking-[-0.015em] text-ink-strong">{{ t('webui.stats.title', {}) }}</h1>
       <div class="flex items-center gap-2">
