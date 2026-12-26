@@ -307,7 +307,7 @@ describe('LibraryView S6 Excluded, Check updates, Auto-organize and Link model',
     moreBtn.click()
     await settle(15)
     expect(document.querySelector('[data-testid="more-fetch-all-metadata"]')).toBeNull()
-    expect(document.querySelector('[data-testid="more-bulk-toggle"]')).toBeTruthy()
+    expect(document.querySelector('[data-testid="more-bulk-toggle"]')).toBeNull()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle(15)
 

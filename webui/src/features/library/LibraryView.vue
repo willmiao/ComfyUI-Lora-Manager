@@ -10,7 +10,6 @@ import {
   ChevronRight,
   CircleHelp,
   CloudDownload,
-  Copy,
   Download,
   Upload,
   Ellipsis,
@@ -208,19 +207,6 @@ const isRecipeMasonry = computed(() => isRecipeLibrary.value && recipeLayout.val
 function setRecipeLayout(value: unknown): void {
   if (value === 'grid' || value === 'masonry') recipeLayout.value = value
 }
-
-const recipeBaseQuickQuery = useQuery({
-  queryKey: ['recipes', 'base-models-quick'],
-  queryFn: () => modelApi.baseModels(),
-  enabled: isRecipeLibrary,
-  staleTime: 60_000,
-})
-const recipeBaseOptions = computed(() => recipeBaseQuickQuery.data.value || [])
-const recipeBaseQuickLabel = computed(() => {
-  const list = filters.value.baseModels || []
-  if (!list.length) return t('webui.recipes.allBaseModels', {})
-  return list.map((b) => (b === '__unknown__' ? 'Unknown' : b)).join(', ')
-})
 
 const rematchAllBusy = ref(false)
 async function onRematchAllRecipes(): Promise<void> {
@@ -3469,15 +3455,6 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   }
 }
 
-async function copyViewLink(): Promise<void> {
-  try {
-    await copyText(window.location.href)
-    toast.success(t('webui.library.linkCopied', {}, 'View link copied to clipboard.'))
-  } catch {
-    toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
-  }
-}
-
 function onRetry(): void {
   if (listQuery.isFetching.value) return
   void listQuery.refetch()
@@ -3685,40 +3662,6 @@ function clearFilters(): void {
                     >
                       <span>{{ option.label }}</span>
                       <Check v-if="filters.modelTypes.includes(option.value)" :size="13" class="text-accent" aria-hidden="true" />
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenuPortal>
-              </DropdownMenuRoot>
-              <DropdownMenuRoot v-if="isRecipeLibrary">
-                <DropdownMenuTrigger as-child>
-                  <button
-                    type="button"
-                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                    :class="filters.baseModels.length ? 'bg-accent-soft text-ink-strong' : 'text-ink-soft hover:bg-hover hover:text-ink'"
-                    data-testid="toolbar-recipe-base-model"
-                  >
-                    <span class="max-w-[180px] truncate">{{ recipeBaseQuickLabel }}</span>
-                    <ChevronDown :size="11" :stroke-width="2" class="text-subtle" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuContent align="end" :side-offset="8" class="z-[70] max-h-[min(72vh,420px)] min-w-[184px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]">
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('webui.recipes.baseModelPlaceholder', {}) }}</DropdownMenuLabel>
-                    <DropdownMenuItem
-                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                      @select="update({ baseModels: [] }, { push: true })"
-                    >
-                      <span>{{ t('webui.recipes.allBaseModels', {}) }}</span>
-                      <Check v-if="!filters.baseModels.length" :size="13" class="text-accent" aria-hidden="true" />
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      v-for="opt in recipeBaseOptions"
-                      :key="opt.name"
-                      class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
-                      @select="update({ baseModels: [opt.name] }, { push: true })"
-                    >
-                      <span>{{ opt.name === '__unknown__' ? 'Unknown' : opt.name }}</span>
-                      <Check v-if="filters.baseModels.includes(opt.name)" :size="13" class="text-accent" aria-hidden="true" />
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenuPortal>
@@ -4015,20 +3958,6 @@ function clearFilters(): void {
               <button
                 v-if="isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
-                :disabled="rematchAllBusy"
-                :title="t('webui.recipes.rematchAllRecipes', {})"
-                data-testid="toolbar-rematch"
-                @click="onRematchAllRecipes"
-              >
-                <LoaderCircle v-if="rematchAllBusy" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
-                <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
-                <span class="max-[480px]:hidden">{{ t('webui.recipes.rematchShort', {}) }}</span>
-              </button>
-
-              <button
-                v-if="isRecipeLibrary && !excludedMode && !duplicatesMode"
-                type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
                 :title="t('webui.recipes.importWizard.title', {})"
                 data-testid="toolbar-import"
@@ -4086,14 +4015,19 @@ function clearFilters(): void {
                     class="z-[70] min-w-[236px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
                     @close-auto-focus="onMoreMenuCloseAutoFocus"
                   >
-                    <DropdownMenuItem
-                      :class="moreItemClass"
-                      @select="copyViewLink"
-                    >
-                      <Copy :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.library.copyViewLink', {}, 'Copy view link') }}</span>
-                    </DropdownMenuItem>
                     <template v-if="isRecipeLibrary">
+                      <DropdownMenuItem
+                        v-if="!excludedMode && !duplicatesMode"
+                        :class="moreItemClass"
+                        :disabled="rematchAllBusy"
+                        :title="t('webui.recipes.rematchAllRecipes', {})"
+                        data-testid="more-rematch"
+                        @select="onRematchAllRecipes"
+                      >
+                        <LoaderCircle v-if="rematchAllBusy" :size="14" :stroke-width="1.8" class="flex-none animate-spin text-subtle" aria-hidden="true" />
+                        <RefreshCw v-else :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
+                        <span class="flex-1">{{ t('webui.recipes.rematchShort', {}) }}</span>
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                       <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('webui.recipes.layout', {}) }}</DropdownMenuLabel>
                       <DropdownMenuRadioGroup :model-value="recipeLayout" @update:model-value="setRecipeLayout">
@@ -4106,18 +4040,7 @@ function clearFilters(): void {
                           <Check v-if="recipeLayout === 'masonry'" :size="13" :stroke-width="2.1" class="text-accent" aria-hidden="true" />
                         </DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
-                      <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                     </template>
-                    <DropdownMenuItem
-                      v-if="!excludedMode && !duplicatesMode"
-                      :class="moreItemClass"
-                      data-testid="more-bulk-toggle"
-                      @select="selection.toggleBulk()"
-                    >
-                      <SquareCheck :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('loras.controls.bulk.title', {}) }}</span>
-                      <kbd class="font-mono lm-t-kbd text-faint">B</kbd>
-                    </DropdownMenuItem>
                     <template v-if="!isRecipeLibrary">
                     <DropdownMenuItem
                       :class="moreItemClass"
