@@ -211,4 +211,44 @@ describe('ModelDetailSheet S4 native metadata, rename, link and image send', () 
     const toasts = useToastStore()
     expect(toasts.items.some((item) => item.message.includes('Partially sent (1 ok, 1 failed)'))).toBe(true)
   })
+
+  it('renders LoRA Send to ComfyUI as a split button with Append and Replace modes', async () => {
+    const loraNode = { id: 12, type: 'LoraLoader', comfy_class: 'LoraLoader', title: 'LoRA Loader', mode: 0, capabilities: { supports_lora: true } }
+    wf.fetchWorkflowRegistry.mockResolvedValue({ '12': loraNode })
+    await mountSheet()
+
+    const primary = q<HTMLButtonElement>('detail-send-workflow')
+    expect(primary.textContent).toContain('Send to ComfyUI')
+    expect(q('detail-send-caret')).toBeTruthy()
+
+    await click(primary)
+    expect(wf.updateLoraCode).toHaveBeenCalledTimes(1)
+    expect(wf.updateLoraCode.mock.calls[0]![0].mode).toBe('append')
+
+    wf.updateLoraCode.mockClear()
+    await click(q('detail-send-caret'))
+    const appendItem = q('detail-send-mode-append')
+    const replaceItem = q('detail-send-mode-replace')
+    expect(appendItem.textContent?.trim()).toBe('Append')
+    expect(replaceItem.textContent?.trim()).toBe('Replace')
+
+    // Escape closes the dropdown menu without closing the detail sheet.
+    document.querySelector('[role="menu"]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+    await settle()
+    expect(document.body.querySelector('[data-testid="detail-send-mode-replace"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="detail-sheet"]')).not.toBeNull()
+    expect(wf.updateLoraCode).not.toHaveBeenCalled()
+
+    await click(q('detail-send-caret'))
+    await click(q('detail-send-mode-replace'))
+    expect(wf.updateLoraCode).toHaveBeenCalledTimes(1)
+    expect(wf.updateLoraCode.mock.calls[0]![0].mode).toBe('replace')
+
+    await click(q('detail-send-caret'))
+    await click(q('detail-send-mode-append'))
+    expect(wf.updateLoraCode).toHaveBeenCalledTimes(2)
+    expect(wf.updateLoraCode.mock.calls[1]![0].mode).toBe('append')
+  })
 })

@@ -174,6 +174,7 @@ describe('ModelDetailSheet on Checkpoints and Embeddings pages', () => {
       'append',
     )
     expect(wfMocks.updateLoraCode).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-testid="detail-send-caret"]')).toBeNull()
   })
 
   it('diffusion_model detail shows Sampling Presets (no triggers/tips) and Send updates unet_name via relative path', async () => {
@@ -203,6 +204,7 @@ describe('ModelDetailSheet on Checkpoints and Embeddings pages', () => {
       [{ node_id: 'u1', graph_id: null }],
     )
     expect(wfMocks.updateLoraCode).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-testid="detail-send-caret"]')).toBeNull()
   })
 })
 
@@ -225,6 +227,7 @@ describe('ModelDetailSheet on Workflows, Wildcards and Other pages', () => {
 
     const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="detail-send-workflow"]')!
     expect(btn.textContent).toContain('Open in ComfyUI')
+    expect(document.body.querySelector('[data-testid="detail-send-caret"]')).toBeNull()
     btn.click()
     await settle()
     expect(resourceMocks.sendWorkflowToComfy).toHaveBeenCalledWith('/m/workflows/portrait.json')

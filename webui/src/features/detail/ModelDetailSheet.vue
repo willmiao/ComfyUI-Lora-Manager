@@ -40,6 +40,11 @@ import {
   DialogPortal,
   DialogRoot,
   DialogTitle,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
 } from 'reka-ui'
 import BackToTopButton from '@/components/BackToTopButton.vue'
 import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
@@ -927,6 +932,7 @@ const childOverlayOpen = computed(
     imageSendSelector.open ||
     workflowTextParamSelector.open ||
     modelSendSelector.open ||
+    sendMenuOpen.value ||
     modelDelete.open ||
     discardConfirmOpen.value ||
     downloadWizardState.open ||
@@ -2669,6 +2675,11 @@ async function confirmModelDelete(): Promise<void> {
 
 /* Send model LoRA syntax to ComfyUI LoRA-capable nodes (separate from image send). */
 const modelSendBusy = ref(false)
+const sendMenuOpen = ref(false)
+const sendMenuItemClass =
+  'flex h-8 cursor-pointer select-none items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink disabled:opacity-50'
+const sendMenuContentClass =
+  'z-[145] w-[224px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]'
 const modelSendSelector = reactive({
   open: false,
   x: 0,
@@ -2847,7 +2858,10 @@ async function performModelSend(
   }
 }
 
-async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
+async function onSendModelToWorkflow(
+  event?: MouseEvent,
+  modeOverride?: 'append' | 'replace',
+): Promise<void> {
   if (props.resourceKind === 'other' || props.resourceKind === 'wildcards') return
   if (props.resourceKind === 'workflows') {
     if (isWorkflowStandalone.value) {
@@ -2878,7 +2892,7 @@ async function onSendModelToWorkflow(event?: MouseEvent): Promise<void> {
     return
   }
   nonLoraDetailSend.value = null
-  const mode: 'append' | 'replace' = event?.shiftKey ? 'replace' : 'append'
+  const mode: 'append' | 'replace' = modeOverride ?? (event?.shiftKey ? 'replace' : 'append')
   modelSendBusy.value = true
   try {
     const nodesMap = await fetchWorkflowRegistry()
@@ -3359,6 +3373,7 @@ async function onWorkflowTextParamExclude(comfyClass: string): Promise<void> {
 watch(
   () => props.filePath,
   () => {
+    sendMenuOpen.value = false
     imageSendSelector.open = false
     workflowTextParamSelector.open = false
     modelSendSelector.open = false
@@ -4715,8 +4730,57 @@ onBeforeUnmount(() => {
                       <SlidersHorizontal :size="15" :stroke-width="1.8" aria-hidden="true" />
                     </button>
                   </template>
+                  <div
+                    v-if="props.resourceKind !== 'other' && !isWildcardDetail && libraryProfile.sendKind === 'lora'"
+                    class="inline-flex"
+                  >
+                    <button
+                      type="button"
+                      class="inline-flex h-[36px] items-center gap-1.5 rounded-l-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                      :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
+                      :aria-busy="modelSendBusy ? 'true' : undefined"
+                      :disabled="modelSendBusy"
+                      data-testid="detail-send-workflow"
+                      @click="onSendModelToWorkflow($event)"
+                    >
+                      <Send :size="14" :stroke-width="1.9" aria-hidden="true" />
+                      {{ sendToWorkflowLabel }}
+                    </button>
+                    <DropdownMenuRoot v-model:open="sendMenuOpen">
+                      <DropdownMenuTrigger as-child>
+                        <button
+                          type="button"
+                          class="grid h-[36px] w-8 place-items-center rounded-r-lg border-l border-accent-ink/20 bg-accent text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                          :disabled="modelSendBusy"
+                          :aria-label="sendToWorkflowLabel"
+                          :title="sendToWorkflowLabel"
+                          data-testid="detail-send-caret"
+                        >
+                          <ChevronDown :size="14" aria-hidden="true" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuPortal>
+                        <DropdownMenuContent align="start" :side-offset="4" :collision-padding="10" :class="sendMenuContentClass">
+                          <DropdownMenuItem
+                            :class="sendMenuItemClass"
+                            data-testid="detail-send-mode-append"
+                            @select="onSendModelToWorkflow(undefined, 'append')"
+                          >
+                            {{ t('uiHelpers.nodeSelector.append', {}) }}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            :class="sendMenuItemClass"
+                            data-testid="detail-send-mode-replace"
+                            @select="onSendModelToWorkflow(undefined, 'replace')"
+                          >
+                            {{ t('uiHelpers.nodeSelector.replace', {}) }}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenuPortal>
+                    </DropdownMenuRoot>
+                  </div>
                   <button
-                    v-if="props.resourceKind !== 'other' && !isWildcardDetail"
+                    v-else-if="props.resourceKind !== 'other' && !isWildcardDetail"
                     type="button"
                     class="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                     :title="isWorkflowStandalone ? t('webui.workflow.unavailableStandalone', {}) : sendToWorkflowLabel"
