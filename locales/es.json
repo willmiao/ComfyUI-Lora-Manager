@@ -4082,6 +4082,7 @@
             "importUnsupportedOne": "[TODO: Translate] {count} file skipped: unsupported format.",
             "suggestionsCount": "[TODO: Translate] Suggestions ({count})",
             "baseModelLabel": "[TODO: Translate] Base model",
+            "typeLabel": "[TODO: Translate] Type",
             "fileNameLabel": "[TODO: Translate] File name",
             "allExamples": "[TODO: Translate] All examples",
             "backToOverview": "[TODO: Translate] Back to overview",

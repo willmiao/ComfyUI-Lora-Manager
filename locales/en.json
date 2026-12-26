@@ -4082,6 +4082,7 @@
       "importUnsupportedOne": "{count} file skipped: unsupported format.",
       "suggestionsCount": "Suggestions ({count})",
       "baseModelLabel": "Base model",
+      "typeLabel": "Type",
       "fileNameLabel": "File name",
       "allExamples": "All examples",
       "backToOverview": "Back to overview",

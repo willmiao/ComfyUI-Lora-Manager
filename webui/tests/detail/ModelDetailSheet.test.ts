@@ -58,6 +58,7 @@ interface SheetProps {
   settings?: AppSettings
   hasPrev?: boolean
   hasNext?: boolean
+  resourceKind?: 'loras' | 'checkpoints' | 'embeddings' | 'wildcards' | 'workflows' | 'other'
 }
 
 interface Deferred<T> {
@@ -300,6 +301,11 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(textOf(q('detail-meta-location'))).toBe('/models/loras/Flux.1 D/style/')
     expect(q('detail-meta-location').getAttribute('title')).toBe('/models/loras/Flux.1 D/style/')
     expect(textOf(q('detail-meta-base'))).toBe('Flux.1 D')
+    // Plain accent text (no padded chip) so Base model aligns with File name / Location / Type.
+    expect(q('detail-base-chip').className).not.toContain('px-')
+    expect(q('detail-base-chip').className).not.toContain('bg-accent-soft')
+    expect(q('detail-base-chip').className).toContain('text-accent')
+    expect(textOf(q('detail-model-type'))).toBe('LoRA')
 
     expect(textOf(q('detail-meta-sha'))).toBe('c660c4c5…8024f9')
     expect(q('detail-meta-sha').getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
@@ -312,6 +318,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
       'File name',
       'Location',
       'Base model',
+      'Type',
     ])
     const hashKinds = Array.from(q('detail-hash-footer').querySelectorAll('.lm-hash-kind')).map((el) => el.textContent?.trim())
     expect(hashKinds).toContain('Model ID')
@@ -319,7 +326,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-in-library')).toBe(false)
     expect(qExists('detail-generated-with')).toBe(false)
     expect(qExists('detail-the-look')).toBe(false)
-    expect(q('detail-file-info').querySelectorAll('.lm-context-row')).toHaveLength(3)
+    expect(q('detail-file-info').querySelectorAll('.lm-context-row')).toHaveLength(4)
 
     const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.className).toContain('lg:w-[min(1264px,calc(100vw-64px))]')
@@ -332,6 +339,24 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     await mountReady({}, { settings: makeSettings({ model_name_display: 'file_name' }) })
     expect(textOf(q('detail-title'))).toBe('Elden Ring - Yoshitaka Amano')
     expect(textOf(q('detail-meta-file'))).toBe('elden_style')
+  })
+
+  it.each([
+    ['dora', 'loras', 'DoRA'],
+    ['diffusion_model', 'checkpoints', 'Diffusion Model'],
+    ['vae', 'other', 'VAE'],
+    ['text_encoder', 'other', 'Text Encoder'],
+  ] as const)('shows the model type %s below Base model', async (subType, resourceKind, expected) => {
+    const { wrapper } = await mountReady(
+      { sub_type: subType },
+      { resourceKind, initialModel: makeListModel({ sub_type: subType }) },
+    )
+    expect(textOf(q('detail-model-type'))).toBe(expected)
+    expect(q('detail-model-type').getAttribute('title')).toBe(expected)
+    const rows = Array.from(q('detail-file-info').querySelectorAll('.lm-context-row'))
+    const typeRow = q('detail-type-row')
+    expect(rows.indexOf(typeRow)).toBe(rows.indexOf(q('detail-base-chip').closest('.lm-context-row')!) + 1)
+    wrapper.unmount()
   })
 
   it('falls back to the creator initial when there is no avatar image', async () => {

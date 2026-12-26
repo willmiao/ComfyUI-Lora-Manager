@@ -194,6 +194,38 @@ function textValue(value: unknown): string {
   return ''
 }
 
+/** CivitAI / legacy `model_type` / `sub_type` spellings -> canonical subtype keys. */
+const MODEL_TYPE_COMPACT_ALIASES: Record<string, string> = {
+  lora: 'lora',
+  locon: 'locon',
+  lycoris: 'locon',
+  dora: 'dora',
+  checkpoint: 'checkpoint',
+  diffusionmodel: 'diffusion_model',
+  unet: 'diffusion_model',
+  embedding: 'embedding',
+  embeddings: 'embedding',
+  textualinversion: 'embedding',
+  vae: 'vae',
+  upscaler: 'upscaler',
+  textencoder: 'text_encoder',
+  clip: 'text_encoder',
+  clipvision: 'clip_vision',
+  controlnet: 'controlnet',
+  workflow: 'workflow',
+  workflows: 'workflow',
+  comfyworkflows: 'workflow',
+  wildcard: 'wildcard',
+  wildcards: 'wildcard',
+}
+
+export function normalizeModelTypeKey(value: unknown): string {
+  const raw = textValue(value)
+  if (!raw) return ''
+  const compact = raw.toLowerCase().replace(/[\s_-]+/g, '')
+  return MODEL_TYPE_COMPACT_ALIASES[compact] || raw
+}
+
 function dimensionValue(value: unknown): number | undefined {
   const numeric = Number(value)
   return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined
@@ -392,7 +424,8 @@ export function normalizeModelDetail(
   const modelName = String(detail.model_name || list.model_name || '')
   const folder = String(detail.folder ?? list.folder ?? '')
   const baseModel = String(detail.base_model ?? list.base_model ?? civitai.baseModel ?? '')
-  const subtype = (list.sub_type || detail.sub_type || 'lora') as LoraSubtype
+  const rawSubtype = detail.sub_type || list.sub_type || detail.model_type || list.model_type || model.type
+  const subtype = (normalizeModelTypeKey(rawSubtype) || 'lora') as LoraSubtype
 
   const descriptionHtml = sanitizeDescriptionHtml(detail.description || civitai.description || '')
   const modelDescriptionRaw = String(detail.modelDescription || '')

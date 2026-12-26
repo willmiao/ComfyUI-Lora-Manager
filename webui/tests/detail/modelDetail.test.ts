@@ -3,6 +3,7 @@ import {
   EXAMPLE_RATING_OPTIONS,
   extractExamples,
   normalizeModelDetail,
+  normalizeModelTypeKey,
   normalizedExampleRating,
   parseExampleMetadata,
 } from '@/features/detail/modelDetail'
@@ -212,6 +213,26 @@ describe('normalizeModelDetail', () => {
   it('honours the legacy model_name_display preference for the title', () => {
     expect(normalizeModelDetail(listModel, rawDetails, 'file_name')!.title).toBe('elden_style')
     expect(normalizeModelDetail(listModel, rawDetails, 'model_name')!.title).toBe('Elden Ring - Yoshitaka Amano')
+  })
+
+  it('normalizes model type aliases to canonical subtype keys', () => {
+    expect(normalizeModelTypeKey('DoRA')).toBe('dora')
+    expect(normalizeModelTypeKey('Diffusion Model')).toBe('diffusion_model')
+    expect(normalizeModelTypeKey('DiffusionModel')).toBe('diffusion_model')
+    expect(normalizeModelTypeKey('Text Encoder')).toBe('text_encoder')
+    expect(normalizeModelTypeKey('TextualInversion')).toBe('embedding')
+    expect(normalizeModelTypeKey('LyCORIS')).toBe('locon')
+    expect(normalizeModelTypeKey('CustomType')).toBe('CustomType')
+    expect(normalizeModelTypeKey('')).toBe('')
+
+    expect(normalizeModelDetail(listModel, { ...rawDetails, sub_type: 'DoRA' })!.subtype).toBe('dora')
+    expect(normalizeModelDetail(listModel, { ...rawDetails, sub_type: 'diffusion_model' })!.subtype).toBe('diffusion_model')
+    expect(
+      normalizeModelDetail(
+        { ...listModel, sub_type: '' },
+        { ...rawDetails, sub_type: '', model_type: '', civitai: { model: { type: 'VAE' } } },
+      )!.subtype,
+    ).toBe('vae')
   })
 
   it('works from raw details alone (deep links) and falls back gracefully', () => {
