@@ -71,6 +71,7 @@
   --lm-skeleton: linear-gradient(90deg, #eae6de 25%, #f3f0ea 37%, #eae6de 63%);
   --lm-selection: #2756e8;
   --lm-glow-strong: rgba(39, 86, 232, 0.1);
+  --lm-ambient: none;
 }
 
 :root[data-theme='dark'] {
@@ -134,6 +135,7 @@
   --lm-skeleton: linear-gradient(90deg, #11151a 25%, #171c23 37%, #11151a 63%);
   --lm-selection: #3f63c8;
   --lm-glow-strong: rgba(81, 119, 255, 0.12);
+  --lm-ambient: none;
 }
 
 /* ---------------------------------------------------------------------------

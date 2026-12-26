@@ -28,7 +28,7 @@ function selectPreset(id: ThemePresetId): void {
     :aria-label="t('header.theme.presets', {})"
     data-testid="theme-preset-picker"
     class="grid"
-    :class="compact ? 'grid-cols-3 gap-1.5' : 'grid-cols-6 gap-2 max-[860px]:grid-cols-3'"
+    :class="compact ? 'grid-cols-3 gap-1.5' : 'grid-cols-3 gap-2 max-[520px]:grid-cols-2'"
   >
     <button
       v-for="preset in THEME_PRESETS"
@@ -39,15 +39,15 @@ function selectPreset(id: ThemePresetId): void {
       class="outline-none focus-visible:ring-2 focus-visible:ring-accent"
       :class="[
         compact
-          ? 'flex flex-col items-stretch gap-1 rounded-lg border p-1.5'
-          : 'flex h-10 flex-row items-center gap-2 rounded-[10px] border px-2.5 transition-colors',
+          ? 'flex flex-col items-stretch gap-1 rounded-lg border p-1.5 transition-colors'
+          : 'flex flex-col gap-2 rounded-xl border p-2 text-left transition-all duration-150',
         ui.themePreset === preset.id
           ? compact
             ? 'border-accent bg-accent-soft'
-            : 'border-accent-border bg-accent-soft'
+            : 'border-accent-border bg-accent-softer shadow-[0_0_0_1px_var(--lm-accent-border)]'
           : compact
             ? 'border-line bg-surface-2 hover:border-line-strong hover:bg-hover'
-            : 'border-line bg-[var(--lm-input)] hover:border-line-strong hover:bg-hover',
+            : 'border-line bg-surface hover:border-line-strong hover:bg-hover',
       ]"
       @click.stop="selectPreset(preset.id)"
     >
@@ -80,23 +80,65 @@ function selectPreset(id: ThemePresetId): void {
         >{{ t(preset.labelKey, {}) }}</span>
       </template>
 
-      <!-- Compact swatch-orb pill (used in Settings Interface Option A) -->
+      <!-- Studio specimen card (Settings Interface): mini rail + canvas + cards -->
       <template v-else>
         <span
-          class="relative size-[22px] shrink-0 rounded-full border-2 shadow-[0_0_0_1px_rgba(255,255,255,0.07)]"
-          :style="{ background: paletteFor(preset).ground, borderColor: paletteFor(preset).surface }"
+          class="flex h-11 w-full overflow-hidden rounded-lg border"
+          :style="{
+            background: paletteFor(preset).ground,
+            borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 14%, transparent)`,
+          }"
           aria-hidden="true"
         >
           <span
-            class="absolute -bottom-[2px] -right-[2px] size-[10px] rounded-full ring-[1.5px] ring-[var(--lm-input)]"
-            :style="{ background: paletteFor(preset).accent }"
-          />
+            class="flex w-7 shrink-0 flex-col gap-1 border-r px-1.5 pt-2"
+            :style="{
+              background: paletteFor(preset).surface,
+              borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 10%, transparent)`,
+            }"
+          >
+            <span class="h-1.5 w-full rounded-full" :style="{ background: paletteFor(preset).accent }" />
+            <span class="h-1 w-3/4 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.28 }" />
+            <span class="h-1 w-4/5 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.2 }" />
+          </span>
+          <span class="grid flex-1 grid-cols-2 gap-1.5 p-1.5">
+            <span
+              class="relative flex flex-col justify-end rounded-[4px] border p-1"
+              :style="{
+                background: paletteFor(preset).surface,
+                borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 12%, transparent)`,
+              }"
+            >
+              <span
+                class="absolute left-1 top-1 size-2 rounded-full"
+                :style="{ background: paletteFor(preset).accent }"
+              />
+              <span class="h-1 w-4/5 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.72 }" />
+            </span>
+            <span
+              class="flex flex-col justify-end rounded-[4px] border p-1"
+              :style="{
+                background: paletteFor(preset).surface,
+                borderColor: `color-mix(in srgb, ${paletteFor(preset).ink} 12%, transparent)`,
+              }"
+            >
+              <span class="h-1 w-3/5 rounded-full" :style="{ background: paletteFor(preset).ink, opacity: 0.42 }" />
+            </span>
+          </span>
         </span>
-        <span
-          class="min-w-0 flex-1 truncate text-left text-[12.5px]"
-          :class="ui.themePreset === preset.id ? 'font-semibold text-accent' : 'font-medium text-ink'"
-        >{{ t(preset.labelKey, {}) }}</span>
-        <Check v-if="ui.themePreset === preset.id" :size="12" :stroke-width="2.6" class="shrink-0 text-accent" aria-hidden="true" />
+        <span class="flex w-full items-center justify-between gap-2 px-0.5">
+          <span
+            class="truncate text-[12.5px] leading-5"
+            :class="ui.themePreset === preset.id ? 'font-semibold text-ink-strong' : 'font-medium text-ink'"
+          >{{ t(preset.labelKey, {}) }}</span>
+          <span
+            v-if="ui.themePreset === preset.id"
+            class="grid size-4 shrink-0 place-items-center rounded-full bg-accent text-accent-ink"
+            aria-hidden="true"
+          >
+            <Check :size="10" :stroke-width="3" />
+          </span>
+        </span>
       </template>
     </button>
   </div>

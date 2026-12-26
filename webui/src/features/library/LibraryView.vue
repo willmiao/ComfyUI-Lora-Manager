@@ -4898,13 +4898,21 @@ function clearFilters(): void {
   overflow-anchor: none;
 }
 /* Full-bleed mask aligned with .library-content gutters so scrolling cards never peek beside the sticky bar. */
+.library-shell {
+  background-color: var(--lm-ground);
+  background-image: var(--lm-ambient);
+  background-attachment: fixed;
+}
 .location-bar {
   position: relative;
   z-index: 30;
   margin-left: -20px;
   margin-right: -20px;
   padding: 8px 20px;
-  background: var(--lm-ground);
+  /* Match .library-shell so the ambient wash stays continuous under the sticky bar. */
+  background-color: var(--lm-ground);
+  background-image: var(--lm-ambient);
+  background-attachment: fixed;
 }
 /* Hairline and refresh progress stay inset to the card-grid content width so they never overhang past the leading icon/cards. */
 .location-bar::after,

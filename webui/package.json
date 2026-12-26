@@ -10,6 +10,7 @@
     "build:only": "vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "vue-tsc --noEmit",
+    "theme:presets": "python3 ../scripts/generate_theme_presets.py",
     "test": "vitest run",
     "test:watch": "vitest"
   },

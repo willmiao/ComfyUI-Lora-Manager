@@ -460,7 +460,7 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     expect(exists('settings-unsaved-count')).toBe(true)
   })
 
-  it('renders Option A compact Interface (inline mode segment + swatch pills + 3x2 display switches) and saves new switches', async () => {
+  it('renders Interface theme specimen grid and saves new display switches', async () => {
     await mountDialog({ autoplay_video_previews: false, card_preview_cycle: true })
     q('settings-nav-interface').click()
     await flushPromises()
@@ -468,10 +468,10 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     for (const id of ['settings-theme-light', 'settings-theme-dark', 'settings-theme-auto']) {
       expect(exists(id)).toBe(true)
     }
-    // 6 preset swatch pills rendered in a single 6-col row group
+    // 15 preset specimen cards rendered in a 3-column group
     const picker = q('theme-preset-picker')
-    expect(picker.className).toContain('grid-cols-6')
-    expect(picker.querySelectorAll('button')).toHaveLength(6)
+    expect(picker.className).toContain('grid-cols-3')
+    expect(picker.querySelectorAll('button')).toHaveLength(15)
 
     // Display & content grid: density + 5 switches including video autoplay and hover cycle
     expect(exists('settings-display-content-card')).toBe(true)

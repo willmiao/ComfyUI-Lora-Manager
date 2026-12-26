@@ -539,7 +539,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               align="end"
               :side-offset="8"
               :collision-padding="10"
-              class="z-[70] w-[252px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+              class="z-[70] max-h-[min(580px,calc(100vh-24px))] w-[264px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
               @close-auto-focus="onThemeMenuCloseAutoFocus"
             >
               <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
