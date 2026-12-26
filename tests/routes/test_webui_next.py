@@ -339,6 +339,10 @@ def _build_app(static_root: Optional[Path]) -> web.Application:
         "/recipes",
         lambda request: web.Response(text="legacy/recipes", content_type="text/html"),
     )
+    app.router.add_get(
+        "/statistics",
+        lambda request: web.Response(text="legacy-statistics", content_type="text/html"),
+    )
     app.router.add_get("/api/lm/loras/list", _legacy_api)
     if static_root is not None and static_root.is_dir():
         app.router.add_static("/loras_static", static_root)
@@ -692,6 +696,7 @@ def test_preview_allowlist_covers_native_model_pages() -> None:
             "/wildcards",
             "/recipes",
             "/loras/recipes",
+            "/statistics",
         }
     )
 
@@ -706,6 +711,7 @@ def test_preview_allowlist_covers_native_model_pages() -> None:
         ("/wildcards", "legacy/wildcards"),
         ("/recipes", "legacy/recipes"),
         ("/loras/recipes", "legacy-recipes"),
+        ("/statistics", "legacy-statistics"),
     ],
 )
 async def test_checkpoints_and_embeddings_preview_shell_and_legacy_bridge(

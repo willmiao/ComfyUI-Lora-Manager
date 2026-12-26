@@ -60,6 +60,14 @@ describe('top-bar module links (transitional classic entries temporarily restore
     }
   })
 
+  it('renders Stats as a native SPA router link rather than a legacy transition link', async () => {
+    const w = await mountHeader(true)
+    const statsAnchor = w.find('nav.header-nav a[href*="/statistics"]')
+    expect(statsAnchor.exists()).toBe(true)
+    expect(statsAnchor.attributes('href')).not.toContain('ui=legacy')
+    expect(statsAnchor.attributes('href')).toBe('/statistics')
+  })
+
   it('still hides links for modules explicitly disabled in settings', async () => {
     const w = await mountHeader(false)
     const hrefs = w.findAll('nav.header-nav a[href]').map((a) => a.attributes('href') ?? '')
