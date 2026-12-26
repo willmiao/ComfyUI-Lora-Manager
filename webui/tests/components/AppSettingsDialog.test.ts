@@ -67,6 +67,21 @@ describe('AppSettingsDialog', () => {
     expect(assignLocation).toHaveBeenCalledWith('/loras')
   })
 
+  it('preserves current module page when switching UI mode via Settings', async () => {
+    window.history.replaceState({}, '', '/statistics?tab=downloads&days=30')
+    try {
+      vi.mocked(saveAppSettings).mockResolvedValue({ success: true })
+      await mountDialog('next')
+      el('ui-mode-legacy').click()
+      await flushPromises()
+      el('app-settings-apply').click()
+      await flushPromises()
+      expect(assignLocation).toHaveBeenCalledWith('/statistics?tab=downloads&days=30')
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
   it('keeps dialog open and surfaces error when save fails', async () => {
     vi.mocked(saveAppSettings).mockRejectedValue(new Error('permission denied'))
     const { ui } = await mountDialog('next')

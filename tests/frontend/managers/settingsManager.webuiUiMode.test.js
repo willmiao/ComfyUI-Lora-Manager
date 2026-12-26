@@ -176,9 +176,32 @@ describe('SettingsManager WebUI UI mode setting', () => {
             body: JSON.stringify({ webui_ui_mode: 'next' }),
         }));
         expect(state.global.settings.webui_ui_mode).toBe('next');
-        expect(locationMock.assign).toHaveBeenCalledWith('/comfyui/loras?folder=sub%2Fdir&q=foo');
+        expect(locationMock.assign).toHaveBeenCalledWith('/comfyui/loras');
         expect(showToast).not.toHaveBeenCalled();
         expect(select.value).toBe('next');
+    });
+
+    it('preserves current module path and statistics tab across UI switch', async () => {
+        const manager = createManager();
+        renderSelect('next');
+        state.global.settings.webui_ui_mode = 'legacy';
+        const locationMock = mockLocationHref(
+            'http://localhost/comfy/statistics?tab=downloads&days=30&ui=legacy#chart'
+        );
+        global.fetch = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({ success: true }),
+        });
+
+        await manager.saveWebuiUiModeSetting();
+        expect(locationMock.assign).toHaveBeenCalledWith('/comfy/statistics?tab=downloads&days=30');
+
+        const backSelect = renderSelect('legacy');
+        state.global.settings.webui_ui_mode = 'next';
+        const backLocation = mockLocationHref('http://localhost/comfy/loras/recipes?ui=next');
+        await manager.saveWebuiUiModeSetting();
+        expect(backLocation.assign).toHaveBeenCalledWith('/comfy/loras/recipes');
+        expect(backSelect.value).toBe('legacy');
     });
 
     it('reverts select and state and shows error toast when save fails', async () => {

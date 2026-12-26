@@ -46,6 +46,7 @@ import HelpDialog from './settings/HelpDialog.vue'
 import AppUpdateDialog from './settings/AppUpdateDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
 import { assignLocation } from '@/lib/navigation'
+import { resolveUiSwitchTarget } from '@/lib/uiSwitchTarget'
 import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
@@ -1568,7 +1569,9 @@ async function onSave(): Promise<void> {
   if (orgClientError.value) { saveError.value = orgClientError.value; return }
   if (!isDirty.value || saving.value) return
   const payload = buildPayload()
-  const modeChanged = typeof payload.webui_ui_mode === 'string' && payload.webui_ui_mode !== 'next'
+  const modeTarget = payload.webui_ui_mode === 'next' || payload.webui_ui_mode === 'legacy'
+    ? payload.webui_ui_mode
+    : null
   saving.value = true
   saveError.value = ''
   failedKeys.value = []
@@ -1600,8 +1603,10 @@ async function onSave(): Promise<void> {
       // Best-effort refresh; local merged settings already applied.
     }
     saving.value = false
-    if (modeChanged) {
-      assignLocation(runtime.url('/loras'))
+    if (modeTarget) {
+      // saveAppSettings above already persisted mode and synced cookie;
+      // land on the matching module page on the target UI.
+      assignLocation(resolveUiSwitchTarget(window.location.href, modeTarget))
       return
     }
     syncDraft()

@@ -1,4 +1,5 @@
 import { state } from '../state/index.js';
+import { resolveUiSwitchTarget } from '../utils/uiSwitchTarget.js';
 
 export async function postWebuiUiMode(mode, fetchImpl = (...args) => fetch(...args)) {
     const response = await fetchImpl('/api/lm/settings', {
@@ -21,7 +22,8 @@ export async function postWebuiUiMode(mode, fetchImpl = (...args) => fetch(...ar
 /**
  * Initialize the brand caret dropdown (New UI slide switch + Settings).
  * The switch persists via POST (which also syncs the HttpOnly lm_ui_next cookie)
- * and then loads a clean URL so server shell and stored setting never drift.
+ * and then loads the matching module page on the target UI so server shell and
+ * stored setting never drift.
  */
 export function initBrandMenu({
     root = document.getElementById('brandMenuRoot'),
@@ -32,7 +34,7 @@ export function initBrandMenu({
     getSettings = () => state.global.settings,
     fetchImpl = (...args) => fetch(...args),
     navigate = (url) => window.location.assign(url),
-    lorasHref,
+    currentHref = () => window.location.href,
     openSettings = () => window.settingsManager?.toggleSettings(),
     showError = (message) => {
         import('../utils/uiHelpers.js')
@@ -52,7 +54,6 @@ export function initBrandMenu({
     }
     root.dataset.brandMenuBound = '1';
 
-    const resolvedLorasHref = lorasHref || root.dataset.lorasHref || '/loras';
     let switching = false;
 
     function syncSwitch() {
@@ -108,7 +109,7 @@ export function initBrandMenu({
                 getSettings().webui_ui_mode = targetMode;
             }
             syncSwitch();
-            navigate(resolvedLorasHref);
+            navigate(resolveUiSwitchTarget(currentHref(), targetMode));
             // Successful navigation unloads the page; keep busy UI in place.
         } catch (error) {
             console.error('Failed to switch UI mode:', error);

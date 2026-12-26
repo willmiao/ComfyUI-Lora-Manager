@@ -1,6 +1,6 @@
 import { saveAppSettings } from '@/api/lora'
 import { assignLocation } from '@/lib/navigation'
-import { runtime } from '@/runtime/adapter'
+import { resolveUiSwitchTarget } from '@/lib/uiSwitchTarget'
 
 /** Indirection point for tests to stub full-page navigation. */
 export const uiModeNavigation = {
@@ -11,9 +11,12 @@ export const uiModeNavigation = {
 
 /**
  * Persist a UI mode choice (POST also syncs the HttpOnly lm_ui_next cookie on
- * the backend) and load a clean /loras URL so shell and setting never drift.
+ * the backend) and load the matching current module page on the target UI.
  */
-export async function switchWebuiUiMode(mode: 'next' | 'legacy'): Promise<void> {
+export async function switchWebuiUiMode(
+  mode: 'next' | 'legacy',
+  currentHref: string = window.location.href,
+): Promise<void> {
   await saveAppSettings({ webui_ui_mode: mode })
-  uiModeNavigation.assign(runtime.url('/loras'))
+  uiModeNavigation.assign(resolveUiSwitchTarget(currentHref, mode))
 }

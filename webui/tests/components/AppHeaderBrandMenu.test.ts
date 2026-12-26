@@ -54,6 +54,7 @@ async function openMenu(): Promise<void> {
 
 beforeEach(() => {
   setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+  window.history.replaceState({}, '', '/checkpoints')
   document.body.innerHTML = ''
   saveAppSettingsMock.mockReset().mockResolvedValue({ success: true })
   vi.spyOn(uiModeNavigation, 'assign').mockImplementation(() => {})
@@ -62,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  window.history.replaceState({}, '', '/')
   document.body.innerHTML = ''
 })
 
@@ -78,7 +80,7 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(switchEl.textContent).toContain('Beta')
 
     switchEl.click()
-    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalled())
+    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalledWith('/checkpoints'))
     expect(saveAppSettingsMock).toHaveBeenCalledWith({ webui_ui_mode: 'next' })
     expect(ui.settings.webui_ui_mode).toBe('legacy') // untouched until page reload
   })
@@ -90,7 +92,7 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(switchEl.getAttribute('aria-checked')).toBe('true')
 
     switchEl.click()
-    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalled())
+    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalledWith('/checkpoints'))
     expect(saveAppSettingsMock).toHaveBeenCalledWith({ webui_ui_mode: 'legacy' })
   })
 

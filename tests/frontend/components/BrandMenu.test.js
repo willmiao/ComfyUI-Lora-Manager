@@ -24,6 +24,7 @@ function mountFixture(mode = 'legacy') {
             json: async () => ({ success: true })
         }),
         navigate: vi.fn(),
+        currentHref: () => 'http://localhost:3000/checkpoints?ui=legacy&folder=sub#top',
         openSettings: vi.fn(),
         showError: vi.fn()
     };
@@ -97,7 +98,7 @@ describe('BrandMenu (Classic quiet opt-in switcher)', () => {
         expect(ctx.switchBtn.getAttribute('aria-busy')).toBe('true');
 
         resolveFetch({ ok: true, json: async () => ({ success: true }) });
-        await vi.waitFor(() => expect(ctx.navigate).toHaveBeenCalledWith('../loras'));
+        await vi.waitFor(() => expect(ctx.navigate).toHaveBeenCalledWith('/checkpoints'));
 
         expect(ctx.fetchImpl).toHaveBeenCalledWith('/api/lm/settings', expect.objectContaining({
             method: 'POST',
@@ -110,7 +111,7 @@ describe('BrandMenu (Classic quiet opt-in switcher)', () => {
     it('switches back to legacy from next via persistent POST', async () => {
         const ctx = mountFixture('next');
         ctx.switchBtn.click();
-        await vi.waitFor(() => expect(ctx.navigate).toHaveBeenCalledWith('../loras'));
+        await vi.waitFor(() => expect(ctx.navigate).toHaveBeenCalledWith('/checkpoints'));
         expect(ctx.fetchImpl).toHaveBeenCalledWith('/api/lm/settings', expect.objectContaining({
             body: JSON.stringify({ webui_ui_mode: 'legacy' })
         }));

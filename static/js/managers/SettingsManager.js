@@ -17,6 +17,7 @@ import { i18n } from '../i18n/index.js';
 import { configureModelCardVideo } from '../components/shared/ModelCard.js';
 import { validatePriorityTagString, getPriorityTagSuggestionsMap, invalidatePriorityTagSuggestionsCache } from '../utils/priorityTagHelpers.js';
 import { bannerService } from './BannerService.js';
+import { resolveUiSwitchTarget } from '../utils/uiSwitchTarget.js';
 import { directoryPickerModal } from '../components/DirectoryPickerModal.js';
 import { showSidecarMigrationSummary } from '../components/SidecarMigrationSummaryModal.js';
 import { environmentPanel } from '../components/EnvironmentPanel.js';
@@ -5621,12 +5622,8 @@ export class SettingsManager {
             // Save to backend, which sets or clears the HttpOnly lm_ui_next cookie
             await this.saveSetting('webui_ui_mode', selectedMode);
 
-            // Navigate to the same page without ui/open params or hash; cookie decides UI
-            const url = new URL(window.location.href);
-            url.searchParams.delete('ui');
-            url.searchParams.delete('open');
-            url.hash = '';
-            window.location.assign(url.pathname + url.search + url.hash);
+            // Navigate to the matching module page on the target UI; cookie decides UI
+            window.location.assign(resolveUiSwitchTarget(window.location.href, selectedMode));
         } catch (error) {
             state.global.settings.webui_ui_mode = previousMode;
             element.value = previousMode;
