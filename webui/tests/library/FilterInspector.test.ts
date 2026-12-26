@@ -507,16 +507,22 @@ describe('FilterInspector', () => {
     expect(readStorage('loras_active_preset')).toBe('P5')
     expect(currentFilters().tagInclude).toEqual(['t5'])
 
-    // Active preset is marked inside the dropdown.
+    // Active overflow preset is promoted to the last inline slot so it stays visible.
+    const inlineNames = allByTestId('filter-preset-chip').map((el) => el.getAttribute('data-name'))
+    expect(inlineNames).toEqual([longName, 'P2', 'P5'])
+    expect(findByData('filter-preset-chip', 'name', 'P5').getAttribute('data-active')).toBe('true')
+
+    // Displaced P3 moves into the dropdown; unclicked overflow items keep saved order.
     await click(byTestId('filter-preset-more'))
-    const activeItem = findByData('filter-preset-more-item', 'name', 'P5')
-    expect(activeItem.getAttribute('data-active')).toBe('true')
-    expect(activeItem.textContent).toContain('✓')
+    const overflowNames = allByTestId('filter-preset-more-item').map((el) => el.getAttribute('data-name'))
+    expect(overflowNames).toEqual(['P3', 'P4', 'P6'])
+    expect(overflowNames).not.toContain('P5')
+    const menuFocusTarget = findByData('filter-preset-more-item', 'name', 'P3')
 
     // Escape closes only the dropdown, not the panel, even when focus is on a menu item.
-    activeItem.focus()
+    menuFocusTarget.focus()
     const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-    activeItem.dispatchEvent(esc)
+    menuFocusTarget.dispatchEvent(esc)
     await settle()
     expect(esc.defaultPrevented).toBe(true)
     expect(byTestId('filter-preset-more').getAttribute('aria-expanded')).toBe('false')
@@ -536,6 +542,66 @@ describe('FilterInspector', () => {
     expect(findByData('filter-preset-delete', 'name', 'P6').textContent?.trim()).toBe('Confirm')
     await click(findByData('filter-preset-delete', 'name', 'P6'))
     expect(ui.settings.filter_presets).toMatchObject({ loras: expect.not.arrayContaining([expect.objectContaining({ name: 'P6' })]) })
+  })
+
+  it('keeps inline chips stable, sorts dropdown by last used, and persists timestamps', async () => {
+    await mountInspector()
+    const ui = useUiStore()
+    const makePreset = (name: string, tag: string) => ({
+      name,
+      filters: { baseModel: [], tags: { [tag]: 'include' }, autoTags: {}, modelTypes: [], license: {}, tagLogic: 'any' },
+      createdAt: 1,
+    })
+    ui.settings.filter_presets = {
+      loras: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map((name) => makePreset(name, `tag-${name}`)),
+    }
+    await settle()
+
+    const inlineNames = () => allByTestId('filter-preset-chip').map((el) => el.getAttribute('data-name'))
+    const overflowNames = () => allByTestId('filter-preset-more-item').map((el) => el.getAttribute('data-name'))
+    const lastUsedMap = () => JSON.parse(readStorage('loras_preset_last_used') || '{}') as Record<string, number>
+
+    // A/B switching between inline chips never reshuffles them.
+    await click(findByData('filter-preset-chip', 'name', 'P2'))
+    await click(findByData('filter-preset-chip', 'name', 'P1'))
+    expect(inlineNames()).toEqual(['P1', 'P2', 'P3'])
+    await click(byTestId('filter-preset-more'))
+    expect(overflowNames()).toEqual(['P4', 'P5', 'P6'])
+
+    // Clicking overflow presets promotes the active one and orders the rest by recency.
+    await click(findByData('filter-preset-more-item', 'name', 'P5'))
+    expect(inlineNames()).toEqual(['P1', 'P2', 'P5'])
+    await click(byTestId('filter-preset-more'))
+    await click(findByData('filter-preset-more-item', 'name', 'P4'))
+    expect(inlineNames()).toEqual(['P1', 'P2', 'P4'])
+    await click(byTestId('filter-preset-more'))
+    expect(overflowNames()).toEqual(['P5', 'P3', 'P6'])
+    expect(lastUsedMap().P5).toBeGreaterThan(lastUsedMap().P1)
+    expect(lastUsedMap().P4).toBeGreaterThan(lastUsedMap().P5)
+
+    // Timestamps survive a remount (dropdown keeps MRU order for non-active items).
+    wrapper!.unmount()
+    await mountInspector()
+    useUiStore().settings.filter_presets = {
+      loras: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map((name) => makePreset(name, `tag-${name}`)),
+    }
+    await settle()
+    await click(byTestId('filter-preset-more'))
+    expect(overflowNames()).toEqual(['P5', 'P3', 'P6'])
+
+    // Manual filter edit clears active preset; saving a new one records its timestamp.
+    await click(findByData('filter-tag-chip', 'tag', 'anime'))
+    await click(byTestId('filter-preset-save-open'))
+    await setInput(byTestId<HTMLInputElement>('filter-preset-name-input'), 'Fresh')
+    await click(byTestId('filter-preset-save-confirm'))
+    expect(lastUsedMap().Fresh).toBeTypeOf('number')
+    expect(inlineNames()).toEqual(['P1', 'P2', 'Fresh'])
+
+    // Deleting a preset removes its stored timestamp.
+    await click(byTestId('filter-preset-more'))
+    await click(findByData('filter-preset-delete', 'name', 'P5'))
+    await click(findByData('filter-preset-delete', 'name', 'P5'))
+    expect(lastUsedMap()).not.toHaveProperty('P5')
   })
 
   it('omits preset input Enter · max 30 suffix and SELECTED label', async () => {

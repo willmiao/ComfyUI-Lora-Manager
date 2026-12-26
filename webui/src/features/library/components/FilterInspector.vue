@@ -41,7 +41,9 @@ const props = withDefaults(
 )
 const modelApi = createModelApi(props.apiPrefix)
 const isRecipe = props.apiPrefix === 'recipes'
-const activePresetStorageKey = pageStorageKeys(props.apiPrefix).activePreset
+const pagePresetKeys = pageStorageKeys(props.apiPrefix)
+const activePresetStorageKey = pagePresetKeys.activePreset
+const presetLastUsedStorageKey = pagePresetKeys.presetLastUsed
 
 const emit = defineEmits<{
   close: []
@@ -134,8 +136,10 @@ let tagAbort: AbortController | null = null
 let tagRequestSeq = 0
 
 // Presets
+const PRESET_INLINE_LIMIT = 3
 const activePreset = ref<string>(readStorage(activePresetStorageKey) || '')
 const presets = computed(() => readLoraPresets(ui.settings))
+const presetLastUsed = ref<Record<string, number>>(readPresetLastUsedMap())
 const presetInputOpen = ref(false)
 const presetNameDraft = ref('')
 const presetNameError = ref('')
@@ -146,6 +150,63 @@ const deleteConfirmName = ref<string>('')
 let deleteTimer: ReturnType<typeof setTimeout> | null = null
 const presetMoreOpen = ref(false)
 const presetMoreRootEl = ref<HTMLElement | null>(null)
+
+function readPresetLastUsedMap(): Record<string, number> {
+  try {
+    const raw = readStorage(presetLastUsedStorageKey)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out: Record<string, number> = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'number' && Number.isFinite(value)) out[key] = value
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+function persistPresetLastUsed(): void {
+  writeStorage(presetLastUsedStorageKey, JSON.stringify(presetLastUsed.value))
+}
+
+function recordPresetUsed(name: string): void {
+  const prevMax = Math.max(0, ...Object.values(presetLastUsed.value))
+  const lastUsed = Math.max(Date.now(), prevMax + 1)
+  presetLastUsed.value = { ...presetLastUsed.value, [name]: lastUsed }
+  persistPresetLastUsed()
+}
+
+function forgetPresetUsed(name: string): void {
+  if (!(name in presetLastUsed.value)) return
+  const next = { ...presetLastUsed.value }
+  delete next[name]
+  presetLastUsed.value = next
+  persistPresetLastUsed()
+}
+
+// Inline chips keep their saved order to avoid shuffling on every click. Only an
+// active preset from the overflow is promoted into the last inline slot so the
+// selected filter is never hidden inside the dropdown. Dropdown items are MRU.
+const inlinePresets = computed<FilterPresetEntry[]>(() => {
+  const list = presets.value
+  const head = list.slice(0, PRESET_INLINE_LIMIT)
+  const active = activePreset.value
+  if (!active || head.some((p) => p.name === active)) return head
+  const activeEntry = list.find((p) => p.name === active)
+  if (!activeEntry) return head
+  return [...head.slice(0, PRESET_INLINE_LIMIT - 1), activeEntry]
+})
+
+const overflowPresets = computed<FilterPresetEntry[]>(() => {
+  const inlineNames = new Set(inlinePresets.value.map((p) => p.name))
+  return presets.value
+    .map((p, index) => ({ p, index, lastUsed: presetLastUsed.value[p.name] || 0 }))
+    .filter((item) => !inlineNames.has(item.p.name))
+    .sort((a, b) => (b.lastUsed - a.lastUsed) || (a.index - b.index))
+    .map((item) => item.p)
+})
 
 // License
 const moreLicensesOpen = ref<boolean>(readStorage('license_advanced_expanded') === 'true')
@@ -441,6 +502,7 @@ async function applyPreset(p: FilterPresetEntry): Promise<void> {
   await update(patch, { push: true })
   activePreset.value = p.name
   writeStorage(activePresetStorageKey, p.name)
+  recordPresetUsed(p.name)
 }
 
 function openPresetInput(): void {
@@ -498,6 +560,7 @@ async function submitPresetSave(): Promise<void> {
     overwriteConfirmed.value = false
     activePreset.value = name
     writeStorage(activePresetStorageKey, name)
+    recordPresetUsed(name)
     toast.success(t('toast.presets.created', { name }, `Preset "${name}" created`))
   } catch (error) {
     toast.error(t('toast.presets.saveFailed', {}))
@@ -544,6 +607,7 @@ async function deletePreset(name: string): Promise<void> {
     await saveAppSettings({ filter_presets: nextSetting })
     ui.settings.filter_presets = nextSetting
     if (activePreset.value === name) clearActivePreset()
+    forgetPresetUsed(name)
     deleteConfirmName.value = ''
     toast.success(t('toast.presets.deleted', { name }, `Preset "${name}" deleted`))
   } catch {
@@ -691,7 +755,7 @@ onBeforeUnmount(() => {
 
         <div v-if="presets.length" class="flex flex-wrap gap-1.5">
           <div
-            v-for="p in presets.slice(0, 3)"
+            v-for="p in inlinePresets"
             :key="p.name"
             class="group inline-flex h-7 items-center overflow-hidden rounded-[7px] border transition-colors"
             :class="activePreset === p.name ? 'border-accent-border bg-accent-soft' : 'border-line bg-transparent hover:bg-hover'"
@@ -725,7 +789,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div v-if="presets.length > 3" ref="presetMoreRootEl" class="relative">
+          <div v-if="overflowPresets.length" ref="presetMoreRootEl" class="relative">
             <button
               type="button"
               data-testid="filter-preset-more"
@@ -744,7 +808,7 @@ onBeforeUnmount(() => {
               class="absolute right-0 z-30 mt-1 w-48 rounded-lg border border-line-strong bg-surface p-1 shadow-[var(--lm-menu-shadow)]"
             >
               <div
-                v-for="p in presets.slice(3)"
+                v-for="p in overflowPresets"
                 :key="p.name"
                 class="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-hover"
                 :class="activePreset === p.name ? 'bg-accent-soft' : ''"

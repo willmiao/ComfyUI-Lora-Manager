@@ -17,6 +17,7 @@ export function pageStorageKeys(pageType = 'loras') {
     recursive: `${pageType}_recursiveSearch`,
     filters: `${pageType}_filters`,
     activePreset: `${pageType}_active_preset`,
+    presetLastUsed: `${pageType}_preset_last_used`,
     expandedNodes: `${pageType}_expandedNodes`,
     showEmptyFolders: `${pageType}_showEmptyFolders`,
   }
