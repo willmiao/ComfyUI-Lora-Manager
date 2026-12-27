@@ -64,6 +64,33 @@ class MetadataProcessor:
         return marks
 
     @staticmethod
+    def _get_upstream_node_ids(metadata, node_id):
+        """Return the IDs of every node that feeds node_id, nearest first.
+
+        Returns an empty list when the graph cannot be followed completely:
+        node_id is unknown, or a link ends at a missing node or at a GetNode,
+        whose source is not part of the API prompt.
+        """
+        prompt = metadata.get("current_prompt")
+        graph = getattr(prompt, "original_prompt", None) or {}
+        if node_id not in graph:
+            return []
+
+        upstream = [node_id]
+        for current_id in upstream:
+            for value in graph[current_id].get("inputs", {}).values():
+                # Input connections are formatted as [node_id, output_index]
+                if not isinstance(value, list) or len(value) != 2:
+                    continue
+                source_id = str(value[0])
+                if source_id in upstream:
+                    continue
+                if graph.get(source_id, {}).get("class_type", "GetNode") == "GetNode":
+                    return []
+                upstream.append(source_id)
+        return upstream
+
+    @staticmethod
     def find_primary_sampler(metadata, downstream_id=None):
         """
         Find the primary KSampler node that executed before the given downstream node
@@ -589,6 +616,32 @@ class MetadataProcessor:
         return result
     
     @staticmethod
+    def _scope_to_node(metadata, node_id):
+        """Drop the samplers and LoRAs that do not feed node_id.
+
+        Keeps everything when the graph cannot be followed or no sampler feeds
+        the node, and keeps nodes the prompt does not list (expanded subgraphs),
+        since those cannot be placed.
+        """
+        upstream = set(MetadataProcessor._get_upstream_node_ids(metadata, node_id))
+        sampling = metadata.get(SAMPLING, {})
+        if not any(sampling[i].get(IS_SAMPLER) for i in upstream if i in sampling):
+            return metadata
+
+        graph = metadata["current_prompt"].original_prompt
+        return {
+            **metadata,
+            **{
+                category: {
+                    i: info
+                    for i, info in metadata.get(category, {}).items()
+                    if i in upstream or i not in graph
+                }
+                for category in (SAMPLING, LORAS)
+            },
+        }
+
+    @staticmethod
     def extract_generation_params(metadata, id=None):
         """
         Extract generation parameters from metadata using node relationships
@@ -634,6 +687,13 @@ class MetadataProcessor:
                     "falling back to heuristic",
                     marked_id,
                 )
+
+        # Parallel branches: only what feeds this save node describes its image.
+        # A user-marked sampler outside of that keeps the whole workflow in view.
+        scoped = MetadataProcessor._scope_to_node(metadata, id)
+        if primary_sampler is None or primary_sampler_id in scoped[SAMPLING]:
+            metadata = scoped
+
         if primary_sampler is None:
             primary_sampler_id, primary_sampler = MetadataProcessor.find_primary_sampler(metadata, id)
 
