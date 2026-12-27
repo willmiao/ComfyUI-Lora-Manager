@@ -35,7 +35,7 @@ let router: Router
 async function mountLib(settings: Record<string, unknown> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
-  Object.assign(useUiStore().settings, { blur_mature_content: false, example_images_path: '/tmp/examples', model_card_footer_action: 'example_images', ...settings })
+  Object.assign(useUiStore().settings, { blur_mature_content: false, example_images_path: '/tmp/examples', ...settings })
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/loras', component: LibraryView }] })
   await router.push('/loras')
@@ -108,7 +108,7 @@ describe('Card menu example-images & replace-preview actions (no bottom footer b
   it('Replace preview… menu item triggers local preview file input', async () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     try {
-      await mountLib({ model_card_footer_action: 'replace_preview' })
+      await mountLib()
       await clickCardMenuItem('card-menu-replace-preview')
       expect(clickSpy).toHaveBeenCalled()
       expect(document.body.querySelector('[data-testid="example-access-dialog"]')).toBeNull()

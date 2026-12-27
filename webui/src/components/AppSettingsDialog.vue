@@ -41,7 +41,7 @@ import {
 import { runtime } from '@/runtime/adapter'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
-import { fetchMetadataArchiveStatus, fetchPriorityTagSuggestions, fetchRootList, migrateSidecars, openSidecarLocation, removeMetadataArchive, startMetadataArchiveDownload, type RootKind, type SidecarMigrationPayload } from '@/api/settingsExtras'
+import { fetchMetadataArchiveStatus, fetchOtherRootsBySubtype, fetchPriorityTagSuggestions, fetchRootList, migrateSidecars, openSidecarLocation, removeMetadataArchive, startMetadataArchiveDownload, type OtherSubType, type RootKind, type SidecarMigrationPayload } from '@/api/settingsExtras'
 import HelpDialog from './settings/HelpDialog.vue'
 import AppUpdateDialog from './settings/AppUpdateDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
@@ -50,9 +50,8 @@ import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 import type { ThemeMode } from '@/runtime/theme'
 
-type UiMode = 'next' | 'legacy'
 type SectionId = 'general' | 'interface' | 'library' | 'organization' | 'nodes' | 'about'
-type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled' | 'show_version_on_card' | 'group_by_model' | 'use_new_license_icons' | 'include_trigger_words' | 'hide_early_access_updates' | 'hide_paid_updates' | 'price_tracking_enabled' | 'enable_civarchive_api' | 'enable_openmodeldb_api' | 'skip_previously_downloaded_model_versions'
+type SwitchKey = 'show_quantization_on_card' | 'blur_mature_content' | 'show_only_sfw' | 'auto_download_example_images' | 'optimize_example_images' | 'unsorted_fallback_enabled' | 'autoplay_video_previews' | 'card_preview_cycle' | 'proxy_enabled' | 'backup_auto_enabled' | 'group_by_model' | 'use_new_license_icons' | 'include_trigger_words' | 'hide_early_access_updates' | 'hide_paid_updates' | 'price_tracking_enabled' | 'enable_civarchive_api' | 'enable_openmodeldb_api' | 'skip_previously_downloaded_model_versions' | 'use_portable_settings' | 'enable_other_models' | 'enable_workflows' | 'enable_wildcards'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -63,6 +62,16 @@ const searchInputEl = ref<HTMLInputElement | null>(null)
 const discardCardEl = ref<HTMLElement | null>(null)
 const discardCancelEl = ref<HTMLButtonElement | null>(null)
 const activeSection = ref<SectionId>('general')
+type AdvancedSection = 'general' | 'interface' | 'library' | 'organization'
+const ADVANCED_SECTIONS: AdvancedSection[] = ['general', 'interface', 'library', 'organization']
+const ADVANCED_OPTION_COUNTS: Record<AdvancedSection, number> = { general: 5, interface: 2, library: 4, organization: 6 }
+const advancedOpen = reactive<Record<AdvancedSection, boolean>>({ general: false, interface: false, library: false, organization: false })
+function toggleAdvanced(section: AdvancedSection): void {
+  advancedOpen[section] = !advancedOpen[section]
+}
+function resetAdvancedOpen(): void {
+  for (const section of ADVANCED_SECTIONS) advancedOpen[section] = false
+}
 const saving = ref(false)
 const saveError = ref('')
 const failedKeys = ref<string[]>([])
@@ -72,10 +81,8 @@ const searchOpen = ref(false)
 const highlightedField = ref('')
 const appVersion = ref('')
 const modelOptions = ref<string[]>([])
-const loraRoots = ref<string[]>([])
 const comfyFeedback = ref<{ text: string; ok: boolean } | null>(null)
 const pendingAfterClose = ref<'none' | 'organizer'>('none')
-let rootsSeq = 0
 const showCivitai = ref(false)
 const showHf = ref(false)
 const showLlmKey = ref(false)
@@ -93,6 +100,66 @@ const AI_PROVIDERS: { id: string; defaultBase: string }[] = [
   { id: 'opencode-go', defaultBase: 'https://opencode.ai/zen/go/v1' },
   { id: 'custom', defaultBase: '' },
 ]
+
+const FIELD_HELP_KEYS: Record<string, string> = {
+  display_density: 'settings.layoutSettings.displayDensityHelp',
+  show_quantization_on_card: 'settings.layoutSettings.showQuantizationOnCardHelp',
+  blur_mature_content: 'settings.contentFiltering.blurNsfwContentHelp',
+  show_only_sfw: 'settings.contentFiltering.showOnlySfwHelp',
+  card_preview_cycle: 'settings.cardPreview.cycleOnHoverHelp',
+  model_name_display: 'settings.layoutSettings.modelNameDisplayHelp',
+  card_preview_cycle_interval: 'settings.cardPreview.cycleIntervalHelp',
+  group_by_model: 'settings.layoutSettings.groupByModelHelp',
+  use_new_license_icons: 'settings.licenseIcons.useNewStyleHelp',
+  card_blur_amount: 'settings.layoutSettings.cardBlurAmountHelp',
+  mature_blur_level: 'settings.contentFiltering.matureBlurThresholdHelp',
+  lora_syntax_format: 'settings.misc.loraSyntaxFormatHelp',
+  include_trigger_words: 'settings.misc.includeTriggerWordsHelp',
+  version_grouping: 'settings.versionGrouping.help',
+  hide_early_access_updates: 'settings.hideEarlyAccessUpdates.help',
+  hide_paid_updates: 'settings.hidePaidUpdates.help',
+  enable_civarchive_api: 'settings.metadataArchive.enableCivarchiveApiHelp',
+  enable_openmodeldb_api: 'settings.metadataArchive.enableOpenmodeldbApiHelp',
+  metadata_provider_order: 'settings.metadataArchive.providerOrderHelp',
+  default_lora_root: 'settings.folderSettings.defaultLoraRootHelp',
+  default_checkpoint_root: 'settings.folderSettings.defaultCheckpointRootHelp',
+  default_unet_root: 'settings.folderSettings.defaultUnetRootHelp',
+  default_embedding_root: 'settings.folderSettings.defaultEmbeddingRootHelp',
+  example_images_path: 'settings.exampleImages.downloadLocationHelp',
+  auto_download_example_images: 'settings.exampleImages.autoDownloadHelp',
+  optimize_example_images: 'settings.exampleImages.optimizeImagesHelp',
+  example_images_open_mode: 'settings.exampleImages.openModeHelp',
+  example_images_local_root: 'settings.exampleImages.localRootHelp',
+  example_images_open_uri_template: 'settings.exampleImages.uriTemplateHelp',
+  download_backend: 'settings.downloadBackend.help',
+  aria2c_path: 'settings.aria2cPath.help',
+  backup_auto_enabled: 'settings.backup.autoEnabledHelp',
+  backup_retention_count: 'settings.backup.retentionHelp',
+  sidecar_storage_mode: 'settings.sidecarStorage.modeHelp',
+  sidecar_storage_path: 'settings.sidecarStorage.pathHelp',
+  recipes_path: 'settings.folderSettings.recipesPathHelp',
+}
+function fieldHelp(key: string): string {
+  const localeKey = FIELD_HELP_KEYS[key]
+  return localeKey ? t(localeKey, {}) : ''
+}
+const PATH_TPL_TYPES: PathTplType[] = ['lora', 'checkpoint', 'embedding', 'workflow']
+const OTHER_SUBTYPE_KEYS: OtherSubType[] = ['vae', 'upscaler', 'text_encoder', 'clip_vision', 'controlnet']
+const DEFAULT_OTHER_SUBTYPES: OtherSubType[] = ['vae', 'upscaler', 'text_encoder']
+const OTHER_SUBTYPE_LABEL_KEYS: Record<OtherSubType, string> = {
+  vae: 'settings.folderSettings.subTypeVae',
+  upscaler: 'settings.folderSettings.subTypeUpscaler',
+  text_encoder: 'settings.folderSettings.subTypeTextEncoder',
+  clip_vision: 'settings.folderSettings.subTypeClipVision',
+  controlnet: 'settings.folderSettings.subTypeControlnet',
+}
+const OTHER_SUBTYPE_ROOT_LABEL_KEYS: Record<OtherSubType, string> = {
+  vae: 'settings.folderSettings.defaultVaeRoot',
+  upscaler: 'settings.folderSettings.defaultUpscalerRoot',
+  text_encoder: 'settings.folderSettings.defaultTextEncoderRoot',
+  clip_vision: 'settings.folderSettings.defaultClipVisionRoot',
+  controlnet: 'settings.folderSettings.defaultControlnetRoot',
+}
 
 const NON_SECRET_FIELDS = [
   'language',
@@ -116,6 +183,13 @@ const NON_SECRET_FIELDS = [
   'civitai_host',
   'download_backend',
   'aria2c_path',
+  'use_portable_settings',
+  'enable_other_models',
+  'enable_workflows',
+  'workflow_path',
+  'enable_wildcards',
+  'wildcard_path',
+  'recipes_path',
   'proxy_enabled',
   'proxy_type',
   'proxy_host',
@@ -124,10 +198,7 @@ const NON_SECRET_FIELDS = [
   'backup_auto_enabled',
   'backup_retention_count',
   'model_name_display',
-  'card_info_display',
-  'model_card_footer_action',
   'card_preview_cycle_interval',
-  'show_version_on_card',
   'group_by_model',
   'use_new_license_icons',
   'mature_blur_level',
@@ -166,10 +237,7 @@ const NUMERIC_SPECS: Record<string, { min: number; max: number; integer?: boolea
 
 const NEW_SCALAR_DEFAULTS: Record<string, string | boolean> = {
   model_name_display: 'model_name',
-  card_info_display: 'always',
-  model_card_footer_action: 'replace_preview',
   card_preview_cycle_interval: '2',
-  show_version_on_card: true,
   group_by_model: false,
   use_new_license_icons: true,
   mature_blur_level: 'R',
@@ -193,6 +261,13 @@ const NEW_SCALAR_DEFAULTS: Record<string, string | boolean> = {
   skip_previously_downloaded_model_versions: false,
   sidecar_storage_mode: 'alongside',
   sidecar_storage_path: '',
+  use_portable_settings: false,
+  enable_other_models: false,
+  enable_workflows: false,
+  workflow_path: '',
+  enable_wildcards: false,
+  wildcard_path: '',
+  recipes_path: '',
 }
 
 interface SelectOpt { value: string; label: string }
@@ -257,6 +332,12 @@ const baselineSkipBaseModels = ref<string[]>([])
 const skipBasePick = ref('')
 const baseModelOptions = ref<string[]>([])
 const rootOptions = reactive<Record<RootKind, string[]>>({ loras: [], checkpoints: [], unet: [], embeddings: [] })
+const otherRootOptions = reactive<Record<OtherSubType, string[]>>({ vae: [], upscaler: [], text_encoder: [], clip_vision: [], controlnet: [] })
+const enabledOtherSubTypes = ref<OtherSubType[]>([...DEFAULT_OTHER_SUBTYPES])
+const baselineOtherSubTypes = ref<string>('')
+const defaultOtherRoots = reactive<Record<OtherSubType, string>>({ vae: '', upscaler: '', text_encoder: '', clip_vision: '', controlnet: '' })
+const baselineOtherRoots = ref('')
+const enabledOtherSubtypesList = computed(() => OTHER_SUBTYPE_KEYS.filter((key) => enabledOtherSubTypes.value.includes(key)))
 const archiveStatus = ref<{ isAvailable: boolean; isEnabled: boolean; sizeLabel: string } | null>(null)
 const archiveBusy = ref(false)
 const archiveStatusMsg = ref('')
@@ -264,28 +345,106 @@ const archiveStatusOk = ref(true)
 const archiveProgressText = ref('')
 const baseline = ref<Record<NonSecretKey, string | boolean>>({ ...draft })
 
+function otherRootsSnapshot(): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const key of OTHER_SUBTYPE_KEYS) {
+    const value = String(defaultOtherRoots[key] || '').trim()
+    if (value) out[key] = value
+  }
+  return out
+}
+function serializeOtherRoots(): string {
+  const snap = otherRootsSnapshot()
+  return JSON.stringify(Object.keys(snap).sort().map((key) => [key, snap[key]]))
+}
+function serializeOtherSubTypes(): string {
+  return [...enabledOtherSubTypes.value].sort().join(',')
+}
+function toggleOtherSubtype(key: OtherSubType): void {
+  const set = new Set(enabledOtherSubTypes.value)
+  if (set.has(key)) set.delete(key)
+  else set.add(key)
+  enabledOtherSubTypes.value = OTHER_SUBTYPE_KEYS.filter((item) => set.has(item))
+}
+function otherRootChoices(key: OtherSubType): string[] {
+  const current = String(defaultOtherRoots[key] || '').trim()
+  const opts = [...(otherRootOptions[key] || [])]
+  if (current && !opts.includes(current)) opts.push(current)
+  return opts
+}
+
 const inputCls = 'h-10 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 text-[13px] text-ink outline-none transition-colors focus:border-accent'
 const inputMonoCls = 'h-10 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 font-mono text-[12.5px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-subtle focus:border-accent'
 
-const navGroups = computed(() => [
-  {
-    label: t('webui.settings.groupWorkspace', {}),
-    items: [
-      { id: 'general' as SectionId, label: t('settings.nav.general', {}), icon: SlidersHorizontal },
-      { id: 'interface' as SectionId, label: t('settings.nav.interface', {}), icon: Palette },
-    ],
-  },
-  {
-    label: t('webui.settings.groupLibraryMaintenance', {}),
-    items: [
-      { id: 'library' as SectionId, label: t('settings.nav.library', {}), icon: FolderOpen },
-      { id: 'organization' as SectionId, label: t('settings.nav.organization', {}), icon: FolderTree },
-      ...(!ui.standalone ? [{ id: 'nodes' as SectionId, label: t('settings.nav.comfyuiNodes', {}), icon: Cpu }] : []),
-      { id: 'about' as SectionId, label: t('settings.nav.about', {}), icon: Info },
-    ],
-  },
+const ADVANCED_FIELD_IDS = new Set<string>([
+  'use_portable_settings',
+  'civitai_host',
+  'llm_provider',
+  'llm_model',
+  'llm_api_base',
+  'llm_api_key',
+  'download_backend',
+  'aria2c_path',
+  'proxy_enabled',
+  'proxy_type',
+  'proxy_host',
+  'proxy_port',
+  'proxy_username',
+  'proxy_password',
+  'backup_auto_enabled',
+  'backup_retention_count',
+  'show_only_sfw',
+  'mature_blur_level',
+  'lora_syntax_format',
+  'include_trigger_words',
+  'tag_sort_order',
+  'model_name_display',
+  'card_preview_cycle_interval',
+  'group_by_model',
+  'use_new_license_icons',
+  'card_blur_amount',
+  'price_tracking_enabled',
+  'price_check_ttl_hours',
+  'enable_other_models',
+  'enabled_other_sub_types',
+  'default_other_roots',
+  'enable_workflows',
+  'workflow_path',
+  'enable_wildcards',
+  'wildcard_path',
+  'recipes_path',
+  'enable_civarchive_api',
+  'enable_openmodeldb_api',
+  'metadata_provider_order',
+  'metadata_refresh_skip_paths',
+  'sidecar_storage_mode',
+  'sidecar_storage_path',
+  'skip_previously_downloaded_model_versions',
+  'auto_organize_exclusions',
+  'download_skip_base_models',
+  'base_model_path_mappings',
+  'priority_tags',
+  'download_root_rules',
+  'unsorted_fallback_enabled',
+  'unsorted_fallback_folder',
+  'filename_tpl_lora',
+  'filename_tpl_checkpoint',
+  'filename_tpl_embedding',
 ])
-const navSections = computed(() => navGroups.value.flatMap((g) => g.items))
+function ensureAdvancedVisible(section: SectionId, fieldId?: string): void {
+  if (!fieldId || !ADVANCED_FIELD_IDS.has(fieldId)) return
+  if (ADVANCED_SECTIONS.includes(section as AdvancedSection)) {
+    advancedOpen[section as AdvancedSection] = true
+  }
+}
+const navSections = computed(() => [
+  { id: 'general' as SectionId, label: t('settings.nav.general', {}), icon: SlidersHorizontal },
+  { id: 'interface' as SectionId, label: t('settings.nav.interface', {}), icon: Palette },
+  { id: 'library' as SectionId, label: t('settings.nav.library', {}), icon: FolderOpen },
+  { id: 'organization' as SectionId, label: t('settings.nav.organization', {}), icon: FolderTree },
+  { id: 'nodes' as SectionId, label: t('settings.nav.comfyuiNodes', {}), icon: Cpu },
+  { id: 'about' as SectionId, label: t('settings.nav.about', {}), icon: Info },
+])
 
 const isDirty = computed(() => unsavedCount.value > 0)
 const unsavedCount = computed(() => {
@@ -302,10 +461,14 @@ const unsavedCount = computed(() => {
   if (parseLines(metadataSkipText.value).join('\n') !== baselineMetadataSkip.value) n += 1
   if (parseLines(autoOrgExclText.value).join('\n') !== baselineAutoOrgExcl.value) n += 1
   if ([...skipBaseModels.value].sort().join('\u0001') !== [...baselineSkipBaseModels.value].sort().join('\u0001')) n += 1
+  if (serializeOtherSubTypes() !== baselineOtherSubTypes.value) n += 1
+  if (serializeOtherRoots() !== baselineOtherRoots.value) n += 1
   for (const t0 of ['lora', 'checkpoint', 'embedding'] as TplType[]) {
     if (filenameTplDraft[t0] !== baselineOrg.value.filename[t0]) n += 1
-    if (pathTplDraft[t0] !== baselineOrg.value.path[t0]) n += 1
     if (ptDraft[t0] !== baselineOrg.value.priority[t0]) n += 1
+  }
+  for (const t0 of PATH_TPL_TYPES) {
+    if (pathTplDraft[t0] !== baselineOrg.value.path[t0]) n += 1
   }
   if (serializeMappings(mappingRows.value) !== baselineOrg.value.mappingsJson) n += 1
   for (const rt of ['loras', 'checkpoints', 'unet', 'embeddings'] as RuleType[]) {
@@ -335,12 +498,12 @@ const envFields = computed(() => {
   const env = envInfo.value
   const placeholder = (value?: string | null) => value || (envLoading.value && !envLoaded ? '—' : t('settings.about.unavailable', {}))
   return [
-    { key: 'app', label: t('settings.about.appVersion', {}), value: appVersion.value || env?.app_version || '' },
-    { key: 'comfyui', label: t('settings.about.comfyuiVersion', {}), value: env?.comfyui_version || '' },
-    { key: 'frontend', label: t('settings.about.frontendVersion', {}), value: env?.frontend_version || '' },
-    { key: 'python', label: t('settings.about.pythonVersion', {}), value: env?.python_version || '' },
-    { key: 'os', label: t('settings.about.os', {}), value: env?.platform || '' },
-    { key: 'browser', label: t('settings.about.browser', {}), value: typeof navigator !== 'undefined' ? navigator.userAgent : '' },
+    { key: 'app', label: t('settings.about.appVersion', {}), value: appVersion.value || env?.app_version || '', wide: false },
+    { key: 'comfyui', label: t('settings.about.comfyuiVersion', {}), value: env?.comfyui_version || '', wide: false },
+    { key: 'frontend', label: t('settings.about.frontendVersion', {}), value: env?.frontend_version || '', wide: false },
+    { key: 'python', label: t('settings.about.pythonVersion', {}), value: env?.python_version || '', wide: false },
+    { key: 'os', label: t('settings.about.os', {}), value: env?.platform || '', wide: true },
+    { key: 'browser', label: t('settings.about.browser', {}), value: typeof navigator !== 'undefined' ? navigator.userAgent : '', wide: true },
   ].map((item) => ({ ...item, display: item.value || placeholder() }))
 })
 
@@ -380,6 +543,7 @@ interface IndexedField {
 const fieldIndex = computed<IndexedField[]>(() => {
   const items: IndexedField[] = [
   { fieldId: 'language', section: 'general', label: t('common.language.select', {}) },
+  { fieldId: 'use_portable_settings', section: 'general', label: t('settings.storage.locationLabel', {}) },
   { fieldId: 'civitai_api_key', section: 'general', label: t('settings.civitaiApiKey', {}) },
   { fieldId: 'huggingface_api_key', section: 'general', label: t('settings.huggingfaceApiKey', {}) },
   { fieldId: 'llm_provider', section: 'general', label: t('settings.aiProvider.provider', {}) },
@@ -416,10 +580,7 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 's2w_node_classes', section: 'nodes', label: t('settings.sendToWorkflowExclusions.nodeClasses.label', {}) },
   { fieldId: 's2w_title_patterns', section: 'nodes', label: t('settings.sendToWorkflowExclusions.titlePatterns.label', {}) },
   { fieldId: 'model_name_display', section: 'interface', label: t('settings.layoutSettings.modelNameDisplay', {}) },
-  { fieldId: 'card_info_display', section: 'interface', label: t('settings.layoutSettings.cardInfoDisplay', {}) },
-  { fieldId: 'model_card_footer_action', section: 'interface', label: t('settings.layoutSettings.modelCardFooterAction', {}) },
   { fieldId: 'card_preview_cycle_interval', section: 'interface', label: t('settings.cardPreview.cycleInterval', {}) },
-  { fieldId: 'show_version_on_card', section: 'interface', label: t('settings.layoutSettings.showVersionOnCard', {}) },
   { fieldId: 'group_by_model', section: 'interface', label: t('settings.layoutSettings.groupByModel', {}) },
   { fieldId: 'use_new_license_icons', section: 'interface', label: t('settings.licenseIcons.useNewStyle', {}) },
   { fieldId: 'mature_blur_level', section: 'interface', label: t('settings.contentFiltering.matureBlurThreshold', {}) },
@@ -427,6 +588,15 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'include_trigger_words', section: 'interface', label: t('settings.misc.includeTriggerWords', {}) },
   { fieldId: 'card_blur_amount', section: 'interface', label: t('settings.layoutSettings.cardBlurAmount', {}) },
   { fieldId: 'tag_sort_order', section: 'interface', label: t('settings.tagSortOrder.title', {}) },
+  { fieldId: 'extra_folder_paths', section: 'library', label: t('webui.settings.extraModelFolders', {}) },
+  { fieldId: 'enable_other_models', section: 'library', label: t('settings.folderSettings.enableOtherModels', {}) },
+  { fieldId: 'enabled_other_sub_types', section: 'library', label: t('settings.folderSettings.otherSubTypes', {}) },
+  { fieldId: 'default_other_roots', section: 'library', label: t('webui.settings.defaultOtherRoots', {}) },
+  { fieldId: 'enable_workflows', section: 'library', label: t('settings.folderSettings.enableWorkflows', {}) },
+  { fieldId: 'workflow_path', section: 'library', label: t('settings.folderSettings.workflowFolder', {}) },
+  { fieldId: 'enable_wildcards', section: 'library', label: t('settings.folderSettings.enableWildcards', {}) },
+  { fieldId: 'wildcard_path', section: 'library', label: t('settings.folderSettings.wildcardFolder', {}) },
+  { fieldId: 'recipes_path', section: 'library', label: t('settings.folderSettings.recipesPath', {}) },
   { fieldId: 'default_lora_root', section: 'library', label: t('settings.folderSettings.defaultLoraRoot', {}) },
   { fieldId: 'default_checkpoint_root', section: 'library', label: t('settings.folderSettings.defaultCheckpointRoot', {}) },
   { fieldId: 'default_unet_root', section: 'library', label: t('settings.folderSettings.defaultUnetRoot', {}) },
@@ -450,6 +620,7 @@ const fieldIndex = computed<IndexedField[]>(() => {
   { fieldId: 'path_tpl_lora', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · LoRA' },
   { fieldId: 'path_tpl_checkpoint', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · Checkpoint' },
   { fieldId: 'path_tpl_embedding', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · Embedding' },
+  { fieldId: 'path_tpl_workflow', section: 'organization', label: t('settings.downloadPathTemplates.title', {}) + ' · Workflow' },
   { fieldId: 'base_model_path_mappings', section: 'organization', label: t('settings.downloadPathTemplates.baseModelPathMappings', {}) },
   { fieldId: 'priority_tags', section: 'organization', label: t('settings.priorityTags.title', {}) },
   { fieldId: 'download_root_rules', section: 'organization', label: t('settings.downloadRootRules.title', {}) },
@@ -463,7 +634,10 @@ const fieldIndex = computed<IndexedField[]>(() => {
     if (entry.fieldId === 'price_check_ttl_hours') return Boolean(draft.price_tracking_enabled)
     if (entry.fieldId === 'sidecar_storage_path') return draft.sidecar_storage_mode === 'centralized'
     if (['proxy_type', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password'].includes(entry.fieldId)) return Boolean(draft.proxy_enabled)
-    if (entry.section === 'nodes') return !ui.standalone
+    if (entry.fieldId === 'enabled_other_sub_types' || entry.fieldId === 'default_other_roots') return Boolean(draft.enable_other_models)
+    if (entry.fieldId === 'workflow_path') return Boolean(draft.enable_workflows)
+    if (entry.fieldId === 'wildcard_path') return Boolean(draft.enable_wildcards)
+    if (entry.fieldId === 'path_tpl_workflow') return Boolean(draft.enable_workflows)
     return true
   })
 })
@@ -482,12 +656,6 @@ const themeModes: { id: ThemeMode; labelKey: string; icon: Component }[] = [
   { id: 'dark', labelKey: 'header.theme.dark', icon: Moon },
   { id: 'auto', labelKey: 'header.theme.auto', icon: Monitor },
 ]
-
-const switchRows = computed<{ key: SwitchKey; label: string }[]>(() => [
-  { key: 'show_quantization_on_card', label: t('settings.layoutSettings.showQuantizationOnCard', {}) },
-  { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}) },
-  { key: 'show_only_sfw', label: t('settings.contentFiltering.showOnlySfw', {}) },
-])
 
 function syncDraft(): void {
   const s = ui.settings
@@ -519,6 +687,19 @@ function syncDraft(): void {
   draft.proxy_username = String(s.proxy_username || '')
   draft.backup_auto_enabled = s.backup_auto_enabled !== false
   draft.backup_retention_count = String(s.backup_retention_count ?? 5)
+  const rawSubTypes = (s as Record<string, unknown>).enabled_other_sub_types
+  enabledOtherSubTypes.value = Array.isArray(rawSubTypes)
+    ? OTHER_SUBTYPE_KEYS.filter((key) => rawSubTypes.map(String).includes(key))
+    : [...DEFAULT_OTHER_SUBTYPES]
+  baselineOtherSubTypes.value = serializeOtherSubTypes()
+  const rawOtherRoots = (s as Record<string, unknown>).default_other_roots
+  const otherRootsMap = rawOtherRoots && typeof rawOtherRoots === 'object' && !Array.isArray(rawOtherRoots)
+    ? rawOtherRoots as Record<string, unknown>
+    : {}
+  for (const key of OTHER_SUBTYPE_KEYS) {
+    defaultOtherRoots[key] = typeof otherRootsMap[key] === 'string' ? String(otherRootsMap[key]) : ''
+  }
+  baselineOtherRoots.value = serializeOtherRoots()
   const settingsMap = s as Record<string, unknown>
   for (const [key, def] of Object.entries(NEW_SCALAR_DEFAULTS)) {
     const raw = settingsMap[key]
@@ -535,7 +716,6 @@ function syncDraft(): void {
   backupImportConfirmOpen.value = false
   pendingBackupFile.value = null
   backupFeedback.value = null
-  loraRoots.value = []
   comfyFeedback.value = null
   for (const k of SECRET_FIELDS) secretDraft[k] = ''
   showCivitai.value = false
@@ -554,6 +734,7 @@ function syncDraft(): void {
   skipBasePick.value = ''
   baseModelOptions.value = []
   rootOptions.loras = []; rootOptions.checkpoints = []; rootOptions.unet = []; rootOptions.embeddings = []
+  for (const key of OTHER_SUBTYPE_KEYS) otherRootOptions[key] = []
   archiveStatus.value = null
   archiveStatusMsg.value = ''
   archiveStatusOk.value = true
@@ -567,6 +748,7 @@ function syncDraft(): void {
     pathTplDraft.lora = pm.lora ?? DEFAULT_PATH_TEMPLATES.lora
     pathTplDraft.checkpoint = pm.checkpoint ?? DEFAULT_PATH_TEMPLATES.checkpoint
     pathTplDraft.embedding = pm.embedding ?? DEFAULT_PATH_TEMPLATES.embedding
+    pathTplDraft.workflow = pm.workflow ?? DEFAULT_PATH_TEMPLATES.workflow
     const mm = readStrMap(s.base_model_path_mappings)
     mappingRows.value = Object.keys(mm).sort().map((k) => ({ from: k, to: mm[k] }))
     const pt = readStrMap(s.priority_tags)
@@ -609,7 +791,7 @@ function syncDraft(): void {
 }
 
 function normalizeSection(value: string): SectionId {
-  const allowed: SectionId[] = ['general', 'interface', 'library', 'organization', ...(ui.standalone ? [] : (['nodes'] as SectionId[])), 'about']
+  const allowed: SectionId[] = ['general', 'interface', 'library', 'organization', 'nodes', 'about']
   return allowed.includes(value as SectionId) ? (value as SectionId) : 'general'
 }
 
@@ -632,8 +814,10 @@ function focusField(fieldId: string): void {
 }
 
 function applyNavRequest(): void {
-  activeSection.value = normalizeSection(ui.settingsNavRequest.section || 'general')
+  const requestedSection = normalizeSection(ui.settingsNavRequest.section || 'general')
   const fieldId = ui.settingsNavRequest.fieldId
+  ensureAdvancedVisible(requestedSection, fieldId)
+  activeSection.value = requestedSection
   void nextTick(() => {
     if (fieldId) focusField(fieldId)
     else searchInputEl.value?.focus()
@@ -694,6 +878,7 @@ const DEFAULT_PATH_TEMPLATES: Record<string, string> = {
   lora: '{base_model}/{first_tag}',
   checkpoint: '{base_model}/{first_tag}',
   embedding: '{base_model}/{first_tag}',
+  workflow: '{base_model}',
 }
 
 const templateTypes = computed(() => [
@@ -710,19 +895,6 @@ function filenameTemplateFor(typeId: string): string {
 function pathTemplateFor(typeId: string): string {
   const map = readStringMap(ui.settings.download_path_templates)
   return map[typeId] || DEFAULT_PATH_TEMPLATES[typeId] || ''
-}
-
-async function loadLoraRoots(): Promise<void> {
-  const seq = ++rootsSeq
-  try {
-    const res = await fetchLoraRoots()
-    if (seq !== rootsSeq) return
-    const roots = Array.isArray(res?.roots) ? res.roots : []
-    const detailPaths = Array.isArray(res?.root_details) ? res.root_details.map((d) => d.path).filter(Boolean) : []
-    loraRoots.value = roots.length ? roots : detailPaths
-  } catch {
-    if (seq === rootsSeq) loraRoots.value = []
-  }
 }
 
 async function onOpenComfyUISettings(): Promise<void> {
@@ -837,26 +1009,29 @@ function gridCellClass(idx: number, total: number): string {
 
 const layoutCells = computed<CellDef[]>(() => [
   { key: 'model_name_display', kind: 'select', label: t('settings.layoutSettings.modelNameDisplay', {}), options: optsOf('', [['model_name', 'settings.layoutSettings.modelNameDisplayOptions.modelName'], ['file_name', 'settings.layoutSettings.modelNameDisplayOptions.fileName']]) },
-  { key: 'card_info_display', kind: 'select', label: t('settings.layoutSettings.cardInfoDisplay', {}), options: optsOf('', [['always', 'settings.layoutSettings.cardInfoDisplayOptions.always'], ['hover', 'settings.layoutSettings.cardInfoDisplayOptions.hover']]) },
-  { key: 'model_card_footer_action', kind: 'select', label: t('settings.layoutSettings.modelCardFooterAction', {}), options: optsOf('', [['example_images', 'settings.layoutSettings.modelCardFooterActionOptions.exampleImages'], ['replace_preview', 'settings.layoutSettings.modelCardFooterActionOptions.replacePreview']]) },
   { key: 'card_preview_cycle_interval', kind: 'select', label: t('settings.cardPreview.cycleInterval', {}), options: ['0.5', '1', '1.5', '2', '2.5', '3'].map((v) => ({ value: v, label: v + 's' })) },
-  { key: 'show_version_on_card', kind: 'switch', label: t('settings.layoutSettings.showVersionOnCard', {}) },
   { key: 'group_by_model', kind: 'switch', label: t('settings.layoutSettings.groupByModel', {}) },
   { key: 'use_new_license_icons', kind: 'switch', label: t('settings.licenseIcons.useNewStyle', {}) },
-  { key: 'card_blur_amount', kind: 'range', label: t('settings.layoutSettings.cardBlurAmount', {}) },
 ])
 
 const contentRows = computed<RowDef[]>(() => [
+  { key: 'show_only_sfw', kind: 'switch', label: t('settings.contentFiltering.showOnlySfw', {}) },
   { key: 'mature_blur_level', kind: 'select', label: t('settings.contentFiltering.matureBlurThreshold', {}), options: optsOf('', [['PG13', 'settings.contentFiltering.matureBlurThresholdOptions.pg13'], ['R', 'settings.contentFiltering.matureBlurThresholdOptions.r'], ['X', 'settings.contentFiltering.matureBlurThresholdOptions.x'], ['XXX', 'settings.contentFiltering.matureBlurThresholdOptions.xxx']]) },
   { key: 'lora_syntax_format', kind: 'select', label: t('settings.misc.loraSyntaxFormat', {}), options: optsOf('', [['full', 'settings.misc.loraSyntaxFormatOptions.full'], ['legacy', 'settings.misc.loraSyntaxFormatOptions.legacy']]) },
   { key: 'include_trigger_words', kind: 'switch', label: t('settings.misc.includeTriggerWords', {}) },
+])
+
+const displayContentCells = computed<{ key: SwitchKey; label: string }[]>(() => [
+  { key: 'show_quantization_on_card', label: t('settings.layoutSettings.showQuantizationOnCard', {}) },
+  { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}) },
+  { key: 'autoplay_video_previews', label: t('settings.videoSettings.autoplayVideoPreviews', {}) },
+  { key: 'card_preview_cycle', label: t('settings.cardPreview.cycleOnHover', {}) },
 ])
 
 const versionRows = computed<RowDef[]>(() => [
   { key: 'version_grouping', kind: 'select', label: t('settings.versionGrouping.label', {}), options: optsOf('', [['same_base', 'settings.versionGrouping.options.sameBase'], ['any', 'settings.versionGrouping.options.any']]) },
   { key: 'hide_early_access_updates', kind: 'switch', label: t('settings.hideEarlyAccessUpdates.label', {}) },
   { key: 'hide_paid_updates', kind: 'switch', label: t('settings.hidePaidUpdates.label', {}) },
-  { key: 'price_tracking_enabled', kind: 'switch', label: t('settings.priceTracking.enabled', {}) },
 ])
 
 const metadataRows = computed<RowDef[]>(() => [
@@ -884,6 +1059,23 @@ const remainingBaseOptions = computed(() => baseModelOptions.value.filter((n) =>
 
 const compactSelectCls = 'h-9 w-full appearance-none rounded-[8px] border border-line-strong bg-[var(--lm-input)] pl-2.5 pr-8 text-[12.5px] text-ink outline-none focus:border-accent'
 
+const folderManagerTitle = computed(() => (ui.standalone ? t('webui.settings.rootManagerTitle', {}) : t('webui.settings.extraModelFolders', {})))
+const extraFolderSummary = computed(() => {
+  const raw = ui.standalone
+    ? (ui.settings.folder_paths || {})
+    : ((ui.settings as Record<string, unknown>).extra_folder_paths as Record<string, unknown> || {})
+  const map = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+  return [
+    { key: 'loras', label: t('settings.extraFolderPaths.modelTypes.lora', {}) },
+    { key: 'checkpoints', label: t('settings.extraFolderPaths.modelTypes.checkpoint', {}) },
+    { key: 'unet', label: t('settings.extraFolderPaths.modelTypes.unet', {}) },
+    { key: 'embeddings', label: t('settings.extraFolderPaths.modelTypes.embedding', {}) },
+  ].map((item) => ({
+    ...item,
+    count: Array.isArray(map[item.key]) ? (map[item.key] as unknown[]).length : 0,
+  }))
+})
+
 function onInputDraft(key: NonSecretKey, ev: Event): void {
   draft[key] = (ev.target as HTMLInputElement).value
 }
@@ -905,6 +1097,15 @@ async function loadDefaultRootOptions(): Promise<void> {
       rootOptions[k] = []
     }
   }))
+}
+
+async function loadOtherRoots(): Promise<void> {
+  try {
+    const roots = await fetchOtherRootsBySubtype()
+    for (const key of OTHER_SUBTYPE_KEYS) otherRootOptions[key] = roots[key] || []
+  } catch {
+    for (const key of OTHER_SUBTYPE_KEYS) otherRootOptions[key] = []
+  }
 }
 
 async function loadBaseModelOptions(): Promise<void> {
@@ -988,12 +1189,13 @@ async function onRemoveArchive(): Promise<void> {
 }
 
 type TplType = 'lora' | 'checkpoint' | 'embedding'
+type PathTplType = TplType | 'workflow'
 type RuleType = 'loras' | 'checkpoints' | 'unet' | 'embeddings'
 interface MappingRow { from: string; to: string }
 interface RootRuleRow { match_type: 'base_model' | 'tag'; matchText: string; root: string }
 interface OrgBaseline {
   filename: Record<TplType, string>
-  path: Record<TplType, string>
+  path: Record<PathTplType, string>
   mappingsJson: string
   priority: Record<TplType, string>
   rulesJsonByType: Record<RuleType, string>
@@ -1027,9 +1229,9 @@ const PATH_PRESETS: { value: string; labelKey: string }[] = [
 const pathPresetOptions = computed(() => PATH_PRESETS.map((p) => ({ value: p.value, label: t(p.labelKey, {}) })))
 
 const filenameTplDraft = reactive<Record<TplType, string>>({ lora: '', checkpoint: '', embedding: '' })
-const pathTplDraft = reactive<Record<TplType, string>>({ lora: '', checkpoint: '', embedding: '' })
+const pathTplDraft = reactive<Record<PathTplType, string>>({ lora: '', checkpoint: '', embedding: '', workflow: '' })
 const filenameActiveType = ref<TplType>('lora')
-const pathActiveType = ref<TplType>('lora')
+const pathActiveType = ref<PathTplType>('lora')
 const mappingRows = ref<MappingRow[]>([])
 const ptDraft = reactive<Record<TplType, string>>({ lora: '', checkpoint: '', embedding: '' })
 const ptActiveTab = ref<TplType>('lora')
@@ -1043,6 +1245,13 @@ const tplTypeTabs = computed(() => [
   { key: 'checkpoint' as TplType, label: t('settings.downloadPathTemplates.modelTypes.checkpoint', {}) },
   { key: 'embedding' as TplType, label: t('settings.downloadPathTemplates.modelTypes.embedding', {}) },
 ])
+const pathTplTabs = computed<{ key: PathTplType; label: string }[]>(() => [
+  ...tplTypeTabs.value,
+  ...(draft.enable_workflows ? [{ key: 'workflow' as PathTplType, label: t('settings.downloadPathTemplates.modelTypes.workflow', {}) }] : []),
+])
+function pathTypeLabel(type: PathTplType): string {
+  return t(`settings.downloadPathTemplates.modelTypes.${type}`, {})
+}
 
 const ruleTypeTabs = computed(() => [
   { key: 'loras' as RuleType, label: t('settings.downloadPathTemplates.modelTypes.lora', {}) },
@@ -1171,7 +1380,7 @@ const filenameClientError = computed(() => {
 })
 
 const pathClientError = computed(() => {
-  for (const tab of tplTypeTabs.value) {
+  for (const tab of pathTplTabs.value) {
     const err = pathTplErr(pathTplDraft[tab.key])
     if (err) return `${tab.label}: ${err}`
   }
@@ -1215,13 +1424,13 @@ const rulesClientError = computed(() => {
 
 const orgClientError = computed(() => filenameClientError.value || pathClientError.value || mappingClientError.value || priorityClientError.value || rulesClientError.value || '')
 
-function pathPresetKeyFor(type: TplType): string {
+function pathPresetKeyFor(type: PathTplType): string {
   const cur = pathTplDraft[type].trim()
   const hit = PATH_PRESETS.find((p) => p.value !== 'custom' && p.value === cur)
   return hit ? hit.value : 'custom'
 }
 
-function onPathPresetChange(type: TplType, ev: Event): void {
+function onPathPresetChange(type: PathTplType, ev: Event): void {
   const v = (ev.target as HTMLSelectElement).value
   if (v !== 'custom') {
     pathTplDraft[type] = v
@@ -1233,8 +1442,8 @@ function onPathPresetChange(type: TplType, ev: Event): void {
 
 function insertTokenIntoInput(kind: 'filename' | 'path', token: string): void {
   const type = kind === 'filename' ? filenameActiveType.value : pathActiveType.value
-  const targetId = kind === 'filename' ? `settings-field-filename_tpl_${type}` : `settings-field-path_tpl_${type}`
-  const current = kind === 'filename' ? filenameTplDraft[type] : pathTplDraft[type]
+  const targetId = kind === 'filename' ? `settings-field-filename_tpl_${String(type)}` : `settings-field-path_tpl_${String(type)}`
+  const current = kind === 'filename' ? filenameTplDraft[type as TplType] : pathTplDraft[type as PathTplType]
   const inputEl = document.getElementById(targetId) as HTMLInputElement | null
   let nextVal = current + token
   let caret = nextVal.length
@@ -1244,8 +1453,8 @@ function insertTokenIntoInput(kind: 'filename' | 'path', token: string): void {
     nextVal = current.slice(0, start) + token + current.slice(end)
     caret = start + token.length
   }
-  if (kind === 'filename') filenameTplDraft[type] = nextVal
-  else pathTplDraft[type] = nextVal
+  if (kind === 'filename') filenameTplDraft[type as TplType] = nextVal
+  else pathTplDraft[type as PathTplType] = nextVal
   void nextTick(() => {
     const el = document.getElementById(targetId) as HTMLInputElement | null
     if (el) {
@@ -1373,7 +1582,6 @@ async function onOpenSidecarLocation(): Promise<void> {
 
 function onRootsManagerSaved(_key: string, _value: Record<string, string[]>): void {
   void loadDefaultRootOptions()
-  void loadLoraRoots()
 }
 
 function parseLines(text: string): string[] {
@@ -1445,13 +1653,23 @@ function buildPayload(): Record<string, unknown> {
       embedding: filenameTplDraft.embedding.trim(),
     }
   }
-  if (pathTplDraft.lora !== baselineOrg.value.path.lora || pathTplDraft.checkpoint !== baselineOrg.value.path.checkpoint || pathTplDraft.embedding !== baselineOrg.value.path.embedding) {
-    patch.download_path_templates = {
+  if (PATH_TPL_TYPES.some((type) => pathTplDraft[type] !== baselineOrg.value.path[type])) {
+    const pathPatch: Record<string, string> = {
       ...pmBase,
       lora: pathTplDraft.lora.trim(),
       checkpoint: pathTplDraft.checkpoint.trim(),
       embedding: pathTplDraft.embedding.trim(),
     }
+    if (pathTplDraft.workflow !== baselineOrg.value.path.workflow) {
+      pathPatch.workflow = pathTplDraft.workflow.trim()
+    }
+    patch.download_path_templates = pathPatch
+  }
+  if (serializeOtherSubTypes() !== baselineOtherSubTypes.value) {
+    patch.enabled_other_sub_types = [...enabledOtherSubTypes.value]
+  }
+  if (serializeOtherRoots() !== baselineOtherRoots.value) {
+    patch.default_other_roots = otherRootsSnapshot()
   }
   if (serializeMappings(mappingRows.value) !== baselineOrg.value.mappingsJson) {
     const mOut: Record<string, string> = {}
@@ -1693,6 +1911,7 @@ async function loadModelsForProvider(): Promise<void> {
 }
 
 function goToField(entry: IndexedField): void {
+  ensureAdvancedVisible(entry.section, entry.fieldId)
   activeSection.value = entry.section
   searchQuery.value = ''
   searchOpen.value = false
@@ -1737,7 +1956,7 @@ watch(
   () => activeSection.value,
   (sec) => {
     if (sec === 'about') { ensureVersionLoaded(); ensureEnvLoaded() }
-    if (sec === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
+    if (sec === 'library') { void loadDefaultRootOptions(); void loadOtherRoots(); void loadArchiveStatus() }
     if (sec === 'general') void loadBackupStatus()
     if (sec === 'organization') { void loadBaseModelOptions(); void loadDefaultRootOptions(); void loadPtSuggestions() }
     comfyFeedback.value = null
@@ -1749,8 +1968,9 @@ watch(
   (open, wasOpen) => {
     if (open) {
       syncDraft()
+      resetAdvancedOpen()
       applyNavRequest()
-      if (activeSection.value === 'library') { void loadLoraRoots(); void loadDefaultRootOptions(); void loadArchiveStatus() }
+      if (activeSection.value === 'library') { void loadDefaultRootOptions(); void loadOtherRoots(); void loadArchiveStatus() }
       if (activeSection.value === 'general') void loadBackupStatus()
       if (activeSection.value === 'organization') { void loadBaseModelOptions(); void loadDefaultRootOptions(); void loadPtSuggestions() }
       void loadModelsForProvider()
@@ -1856,16 +2076,14 @@ onBeforeUnmount(() => {
 
         <div class="flex min-h-0 flex-1 flex-col overflow-hidden min-[960px]:flex-row">
           <!-- Left sidebar: nav + bottom version/update and config folder row -->
-          <aside class="flex shrink-0 flex-row border-b border-line bg-[var(--lm-rail)] min-[960px]:w-[224px] min-[960px]:flex-col min-[960px]:border-b-0 min-[960px]:border-r" data-testid="settings-sidebar">
+          <aside class="flex shrink-0 flex-col border-b border-line bg-[var(--lm-rail)] min-[960px]:w-[224px] min-[960px]:border-b-0 min-[960px]:border-r" data-testid="settings-sidebar">
             <nav
               aria-label="Settings sections"
               data-testid="settings-nav"
               class="flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-2.5 min-[960px]:flex-col min-[960px]:overflow-x-visible min-[960px]:p-3.5"
             >
-              <template v-for="(group, gi) in navGroups" :key="group.label">
-                <div class="hidden px-2.5 pb-1.5 pt-1 text-[11.5px] font-medium text-subtle min-[960px]:block" :class="gi > 0 ? 'mt-2' : ''">{{ group.label }}</div>
-                <button
-                  v-for="sec in group.items"
+              <button
+                  v-for="sec in navSections"
                   :key="sec.id"
                   type="button"
                   :data-testid="`settings-nav-${sec.id}`"
@@ -1879,8 +2097,7 @@ onBeforeUnmount(() => {
                   <span v-if="activeSection === sec.id" class="hidden absolute -left-[15px] top-2.5 bottom-2.5 w-[3px] rounded-r bg-accent min-[960px]:block" aria-hidden="true" />
                   <component :is="sec.icon" :size="16" :stroke-width="1.7" class="hidden shrink-0 min-[960px]:block" aria-hidden="true" />
                   <span class="whitespace-nowrap">{{ sec.label }}</span>
-                </button>
-              </template>
+              </button>
             </nav>
 
             <div class="mt-auto mx-4 mb-3 hidden flex-col gap-1.5 border-t border-line pt-3 pb-1 min-[960px]:flex">
@@ -1918,7 +2135,7 @@ onBeforeUnmount(() => {
           </aside>
 
           <!-- Main scrollable content -->
-          <div data-testid="settings-main" class="min-h-0 flex-1 overflow-y-auto px-[30px] py-5 max-[959px]:px-4 max-[959px]:py-4">
+          <div data-testid="settings-main" class="min-h-0 flex-1 overflow-y-auto px-[30px] py-5 [scrollbar-gutter:stable] max-[959px]:px-4 max-[959px]:py-4">
             <!-- General -->
             <section v-if="activeSection === 'general'" data-testid="settings-panel-general">
               <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.general', {}) }}</h3>
@@ -1926,7 +2143,7 @@ onBeforeUnmount(() => {
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardInterfaceLanguage', {}) }}</div>
 
-                <div class="border-b border-line flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
                   <label for="settings-field-language" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('common.language.select', {}) }}</label>
                   <div class="relative w-[280px] shrink-0 max-w-full">
                     <select
@@ -1937,22 +2154,6 @@ onBeforeUnmount(() => {
                       :class="[inputCls, fieldRingClass('language')]"
                     >
                       <option v-for="loc in AVAILABLE_LOCALES" :key="loc.code" :value="loc.code">{{ loc.nativeName }}</option>
-                    </select>
-                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
-                  </div>
-                </div>
-                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
-                  <label for="settings-field-civitai_host" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.civitaiHost.label', {}) }}</label>
-                  <div class="relative w-[280px] shrink-0 max-w-full">
-                    <select
-                      id="settings-field-civitai_host"
-                      v-model="draft.civitai_host"
-                      data-testid="settings-field-civitai_host"
-                      class="w-full appearance-none pr-9"
-                      :class="[inputCls, fieldRingClass('civitai_host')]"
-                    >
-                      <option value="civitai.com">{{ t('settings.civitaiHost.options.com', {}) }}</option>
-                      <option value="civitai.red">{{ t('settings.civitaiHost.options.red', {}) }}</option>
                     </select>
                     <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
@@ -2019,6 +2220,21 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
+              <button
+                type="button"
+                class="mt-1 flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[10px] px-1 text-left text-[12.5px] font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-expanded="advancedOpen.general ? 'true' : 'false'"
+                aria-controls="settings-advanced-panel-general"
+                data-testid="settings-advanced-toggle-general"
+                @click="toggleAdvanced('general')"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.general ? 'rotate-90' : ''" aria-hidden="true" />
+                  <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
+                </span>
+                <span class="shrink-0 text-[11.5px] font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.general }) }}</span>
+              </button>
+              <div v-if="advancedOpen.general" id="settings-advanced-panel-general" data-testid="settings-advanced-panel-general" class="mt-2">
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-ai-provider-block">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.aiProvider.title', {}) }}</div>
 
@@ -2105,8 +2321,24 @@ onBeforeUnmount(() => {
               </div>
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.downloads', {}) }}</div>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+                  <label for="settings-field-civitai_host" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.civitaiHost.label', {}) }}</label>
+                  <div class="relative w-[280px] shrink-0 max-w-full">
+                    <select
+                      id="settings-field-civitai_host"
+                      v-model="draft.civitai_host"
+                      data-testid="settings-field-civitai_host"
+                      class="w-full appearance-none pr-9"
+                      :class="[inputCls, fieldRingClass('civitai_host')]"
+                    >
+                      <option value="civitai.com">{{ t('settings.civitaiHost.options.com', {}) }}</option>
+                      <option value="civitai.red">{{ t('settings.civitaiHost.options.red', {}) }}</option>
+                    </select>
+                    <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                </div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5" :class="draft.download_backend === 'aria2' ? 'border-b border-line' : ''">
-                  <label for="settings-field-download_backend" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.downloadBackend.label', {}) }}</label>
+                  <label for="settings-field-download_backend" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('download_backend')">{{ t('settings.downloadBackend.label', {}) }}</label>
                   <div class="relative w-[280px] shrink-0 max-w-full">
                     <select
                       id="settings-field-download_backend"
@@ -2122,7 +2354,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <div v-if="draft.download_backend === 'aria2'" class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
-                  <label for="settings-field-aria2c_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.aria2cPath.label', {}) }}</label>
+                  <label for="settings-field-aria2c_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('aria2c_path')">{{ t('settings.aria2cPath.label', {}) }}</label>
                   <div class="flex min-w-[240px] flex-1 items-center">
                     <input
                       id="settings-field-aria2c_path"
@@ -2228,7 +2460,7 @@ onBeforeUnmount(() => {
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.backup', {}) }}</div>
                 <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
-                  <label for="settings-field-backup_auto_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.backup.autoEnabled', {}) }}</label>
+                  <label for="settings-field-backup_auto_enabled" class="text-[13.5px] font-medium text-ink" :title="fieldHelp('backup_auto_enabled')">{{ t('settings.backup.autoEnabled', {}) }}</label>
                   <button
                     type="button"
                     role="switch"
@@ -2243,7 +2475,7 @@ onBeforeUnmount(() => {
                   </button>
                 </div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
-                  <label for="settings-field-backup_retention_count" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.backup.retention', {}) }}</label>
+                  <label for="settings-field-backup_retention_count" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('backup_retention_count')">{{ t('settings.backup.retention', {}) }}</label>
                   <div class="flex flex-1 items-center gap-3">
                     <input id="settings-field-backup_retention_count" v-model="draft.backup_retention_count" type="number" min="1" step="1" data-testid="settings-field-backup_retention_count" class="w-[110px]" :class="[inputCls, fieldRingClass('backup_retention_count')]" />
                     <span v-if="backupSnapshotCount !== null" class="text-[12px] text-subtle" data-testid="settings-backup-snapshot-count">{{ t('settings.backup.snapshotCount', {}) }}: <span class="font-mono">{{ backupSnapshotCount }}</span></span>
@@ -2261,7 +2493,28 @@ onBeforeUnmount(() => {
                   <p v-if="backupFeedback" role="status" data-testid="settings-backup-feedback" class="mt-2.5 text-[12px] leading-snug" :class="backupFeedback.ok ? 'text-success' : 'text-danger'">{{ backupFeedback.text }}</p>
                 </div>
               </div>
-</section>
+
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardStorage', {}) }}</div>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 px-[18px] py-2">
+                  <label for="settings-field-use_portable_settings" class="text-[13.5px] font-medium text-ink" :title="t('settings.storage.locationHelp', {})">{{ t('settings.storage.locationLabel', {}) }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    id="settings-field-use_portable_settings"
+                    data-testid="settings-field-use_portable_settings"
+                    :aria-checked="draft.use_portable_settings ? 'true' : 'false'"
+                    :title="t('settings.storage.locationHelp', {})"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[draft.use_portable_settings ? 'border-accent bg-accent' : 'border-line-strong bg-surface-2', fieldRingClass('use_portable_settings')]"
+                    @click="toggleSwitch('use_portable_settings')"
+                  >
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.use_portable_settings ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
+                  </button>
+                </div>
+              </div>
+              </div>
+            </section>
 
             <!-- Interface -->
             <section v-else-if="activeSection === 'interface'" data-testid="settings-panel-interface">
@@ -2291,9 +2544,9 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 overflow-hidden rounded-[14px] border border-line bg-surface sm:grid-cols-2" data-testid="settings-display-content-card">
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-display-content-card">
                 <div class="flex min-h-[50px] items-center justify-between gap-3 border-b border-line px-[18px] py-2.5">
-                  <label for="settings-field-display_density" class="text-[13px] font-medium text-ink">{{ t('settings.layoutSettings.displayDensity', {}) }}</label>
+                  <label for="settings-field-display_density" class="text-[13px] font-medium text-ink" :title="fieldHelp('display_density')">{{ t('settings.layoutSettings.displayDensity', {}) }}</label>
                   <div class="relative w-[126px] shrink-0">
                     <select
                       id="settings-field-display_density"
@@ -2310,19 +2563,14 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-2">
                 <div
-                  v-for="cell in [
-                    { key: 'show_quantization_on_card', label: t('settings.layoutSettings.showQuantizationOnCard', {}), cls: 'border-b border-line' },
-                    { key: 'blur_mature_content', label: t('settings.contentFiltering.blurNsfwContent', {}), cls: 'border-b border-line' },
-                    { key: 'show_only_sfw', label: t('settings.contentFiltering.showOnlySfw', {}), cls: 'border-b border-line' },
-                    { key: 'autoplay_video_previews', label: t('settings.videoSettings.autoplayVideoPreviews', {}), cls: 'max-[639px]:border-b max-[639px]:border-line' },
-                    { key: 'card_preview_cycle', label: t('settings.cardPreview.cycleOnHover', {}), cls: '' },
-                  ]"
+                  v-for="(cell, idx) in displayContentCells"
                   :key="cell.key"
                   class="flex min-h-[50px] items-center justify-between gap-3 px-[18px] py-2.5"
-                  :class="cell.cls"
+                  :class="gridCellClass(idx, displayContentCells.length)"
                 >
-                  <label :for="`settings-field-${cell.key}`" class="text-[13px] font-medium text-ink">{{ cell.label }}</label>
+                  <label :for="`settings-field-${cell.key}`" class="text-[13px] font-medium text-ink" :title="fieldHelp(cell.key) || undefined">{{ cell.label }}</label>
                   <button
                     type="button"
                     role="switch"
@@ -2336,46 +2584,25 @@ onBeforeUnmount(() => {
                     <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[cell.key as SwitchKey] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
-              </div>
-
-              <div class="mt-3.5 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-layout-extra">
-                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.layoutSettings', {}) }}</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2">
-                <div
-                  v-for="(cell, idx) in layoutCells"
-                  :key="cell.key"
-                  class="flex min-h-[50px] items-center justify-between gap-3 px-[18px] py-2.5"
-                  :class="gridCellClass(idx, layoutCells.length)"
-                >
-                  <label :for="`settings-field-${cell.key}`" class="text-[13px] font-medium text-ink">{{ cell.label }}</label>
-                  <div v-if="cell.kind === 'select'" class="relative w-[142px] shrink-0">
-                    <select :id="`settings-field-${cell.key}`" :value="String(draft[cell.key])" @change="onSelectDraft(cell.key, $event)" :data-testid="`settings-field-${cell.key}`" :class="compactSelectCls">
-                      <option v-for="o in cell.options" :key="o.value" :value="o.value">{{ o.label }}</option>
-                    </select>
-                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
-                  </div>
-                  <div v-else-if="cell.kind === 'range'" class="flex items-center gap-2">
-                    <input :id="`settings-field-${cell.key}`" :value="String(draft[cell.key])" @input="onInputDraft(cell.key, $event)" type="range" min="0" max="20" step="1" :data-testid="`settings-field-${cell.key}`" class="w-[86px] accent-accent" />
-                    <span class="w-5 text-right font-mono text-[12px] text-muted">{{ draft[cell.key] }}</span>
-                  </div>
-                  <button
-                    v-else
-                    type="button"
-                    role="switch"
-                    :id="`settings-field-${cell.key}`"
-                    :data-testid="`settings-field-${cell.key}`"
-                    :aria-checked="draft[cell.key] ? 'true' : 'false'"
-                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    :class="switchBtnClass(draft[cell.key])"
-                    @click="toggleSwitch(cell.key as SwitchKey)"
-                  >
-                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[cell.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
-                  </button>
-                </div>
                 </div>
               </div>
 
-              <div class="mt-3.5 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-content-syntax">
+              <button
+                type="button"
+                class="mt-1 flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[10px] px-1 text-left text-[12.5px] font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-expanded="advancedOpen.interface ? 'true' : 'false'"
+                aria-controls="settings-advanced-panel-interface"
+                data-testid="settings-advanced-toggle-interface"
+                @click="toggleAdvanced('interface')"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.interface ? 'rotate-90' : ''" aria-hidden="true" />
+                  <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
+                </span>
+                <span class="shrink-0 text-[11.5px] font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.interface }) }}</span>
+              </button>
+              <div v-if="advancedOpen.interface" id="settings-advanced-panel-interface" data-testid="settings-advanced-panel-interface" class="mt-2">
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-content-syntax">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardContentSyntax', {}) }}</div>
                 <div
                   v-for="(row, rIdx) in contentRows"
@@ -2383,7 +2610,7 @@ onBeforeUnmount(() => {
                   class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
                   :class="row.kind === 'switch' ? 'justify-between' : ''"
                 >
-                  <label :for="`settings-field-${row.key}`" class="text-[13.5px] font-medium text-ink" :class="row.kind === 'select' ? 'w-[196px] shrink-0 max-[1199px]:w-[170px]' : ''">{{ row.label }}</label>
+                  <label :for="`settings-field-${row.key}`" class="text-[13.5px] font-medium text-ink" :title="fieldHelp(row.key) || undefined" :class="row.kind === 'select' ? 'w-[196px] shrink-0 max-[1199px]:w-[170px]' : ''">{{ row.label }}</label>
                   <div v-if="row.kind === 'select'" class="relative w-[210px] shrink-0 max-w-full">
                     <select :id="`settings-field-${row.key}`" :value="String(draft[row.key])" @change="onSelectDraft(row.key, $event)" :data-testid="`settings-field-${row.key}`" class="w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 pr-9 text-[12.5px] text-ink outline-none h-10 focus:border-accent">
                       <option v-for="o in row.options" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -2420,6 +2647,48 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
               </div>
+
+              <div class="mt-3.5 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-layout-extra">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.layoutSettings', {}) }}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2">
+                <div
+                  v-for="(cell, idx) in layoutCells"
+                  :key="cell.key"
+                  class="flex min-h-[50px] items-center justify-between gap-3 px-[18px] py-2.5"
+                  :class="gridCellClass(idx, layoutCells.length)"
+                >
+                  <label :for="`settings-field-${cell.key}`" class="text-[13px] font-medium text-ink" :class="cell.key === 'card_preview_cycle_interval' && !draft.card_preview_cycle ? 'opacity-45' : ''">{{ cell.label }}</label>
+                  <div v-if="cell.kind === 'select'" class="relative w-[142px] shrink-0" :class="cell.key === 'card_preview_cycle_interval' && !draft.card_preview_cycle ? 'opacity-50' : ''">
+                    <select :id="`settings-field-${cell.key}`" :value="String(draft[cell.key])" :disabled="cell.key === 'card_preview_cycle_interval' && !draft.card_preview_cycle" @change="onSelectDraft(cell.key, $event)" :data-testid="`settings-field-${cell.key}`" :class="[compactSelectCls, 'disabled:cursor-not-allowed']">
+                      <option v-for="o in cell.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <ChevronDown :size="13" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    role="switch"
+                    :id="`settings-field-${cell.key}`"
+                    :data-testid="`settings-field-${cell.key}`"
+                    :aria-checked="draft[cell.key] ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="switchBtnClass(draft[cell.key])"
+                    @click="toggleSwitch(cell.key as SwitchKey)"
+                  >
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[cell.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
+                  </button>
+                </div>
+                </div>
+                <div class="flex min-h-[50px] items-center justify-between gap-3 border-t border-line px-[18px] py-2.5">
+                  <label for="settings-field-card_blur_amount" class="text-[13px] font-medium text-ink" :title="fieldHelp('card_blur_amount')">{{ t('settings.layoutSettings.cardBlurAmount', {}) }}</label>
+                  <div class="flex items-center gap-2">
+                    <input id="settings-field-card_blur_amount" :value="String(draft.card_blur_amount)" @input="onInputDraft('card_blur_amount', $event)" type="range" min="0" max="20" step="1" data-testid="settings-field-card_blur_amount" class="w-[86px] accent-accent" />
+                    <span class="w-5 text-right font-mono text-[12px] text-muted">{{ draft.card_blur_amount }}</span>
+                  </div>
+                </div>
+              </div>
+
+                          </div>
             </section>
 
             <!-- Library -->
@@ -2427,18 +2696,13 @@ onBeforeUnmount(() => {
               <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.library', {}) }}</h3>
 
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
-                <div class="flex items-center justify-between border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">
-                  <span>{{ t('settings.nav.modelPaths', {}) }}</span>
-                  <span class="flex items-center gap-2.5">
-                    <button type="button" class="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink hover:bg-hover" data-testid="settings-open-root-manager" @click="rootsManagerOpen = true">{{ t('webui.settings.manageModelFolders', {}) }}</button>
-                  </span>
-                </div>
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.nav.modelPaths', {}) }}</div>
                 <div
                   v-for="(r, idx) in defaultRootRows"
                   :key="r.fieldId"
                   class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
                 >
-                  <label :for="`settings-field-${r.fieldId}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ r.label }}</label>
+                  <label :for="`settings-field-${r.fieldId}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp(r.fieldId) || undefined">{{ r.label }}</label>
                   <div class="relative min-w-[220px] flex-1">
                     <select :id="`settings-field-${r.fieldId}`" :value="String(draft[r.fieldId])" @change="onSelectDraft(r.fieldId, $event)" :data-testid="`settings-field-${r.fieldId}`" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 font-mono text-[12.5px] text-ink outline-none h-10 focus:border-accent', fieldRingClass(r.fieldId)]">
                       <option value="" class="font-sans">{{ t('settings.folderSettings.noDefault', {}) }}</option>
@@ -2457,14 +2721,19 @@ onBeforeUnmount(() => {
                     <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
                   </div>
                 </div>
-                <div v-if="loraRoots.length" class="bg-surface-2/40">
-                  <div class="flex items-center justify-between px-[18px] pt-2.5 pb-1 text-[11.5px] font-medium text-subtle">
-                    <span>{{ t('webui.settings.loraFolders') }}</span>
-                    <span class="font-mono tabular-nums">{{ loraRoots.length }}</span>
+              </div>
+
+<div id="settings-field-extra_folder_paths" tabindex="-1" class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface outline-none" :class="fieldRingClass('extra_folder_paths')" data-testid="settings-extra-folders-card">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-2.5">
+                  <span class="text-[13px] font-semibold text-ink-soft">{{ folderManagerTitle }}</span>
+                  <button type="button" class="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink hover:bg-hover" data-testid="settings-open-root-manager" @click="rootsManagerOpen = true">{{ t('webui.settings.manageModelFolders', {}) }}</button>
+                </div>
+                <p v-if="!ui.standalone" class="border-b border-line px-[18px] py-2 text-[12px] leading-snug text-muted">{{ t('webui.settings.extraModelFoldersHelp', {}) }}</p>
+                <div>
+                  <div v-for="item in extraFolderSummary" :key="item.key" class="flex min-h-[38px] items-center justify-between gap-3 border-b border-line px-[18px] py-1.5 text-[12.5px] last:border-b-0">
+                    <span class="text-ink-soft">{{ item.label }}</span>
+                    <span class="font-mono tabular-nums text-muted">{{ item.count }}</span>
                   </div>
-                  <ul class="max-h-[140px] overflow-y-auto" data-testid="settings-library-roots-list">
-                    <li v-for="root in loraRoots" :key="root" class="truncate px-[18px] py-1.5 font-mono text-[11.5px] text-muted last:pb-2.5" :title="root">{{ root }}</li>
-                  </ul>
                 </div>
               </div>
 
@@ -2524,7 +2793,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="flex min-h-[54px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
-                  <label for="settings-field-example_images_open_mode" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.exampleImages.openMode', {}) }}</label>
+                  <label for="settings-field-example_images_open_mode" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('example_images_open_mode')">{{ t('settings.exampleImages.openMode', {}) }}</label>
                   <div class="relative w-[260px] shrink-0 max-w-full">
                     <select
                       id="settings-field-example_images_open_mode"
@@ -2558,7 +2827,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div v-if="draft.example_images_open_mode === 'uri_template'" class="flex min-h-[54px] flex-wrap items-center gap-[18px] px-[18px] py-2">
-                  <label for="settings-field-example_images_open_uri_template" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.exampleImages.uriTemplate', {}) }}</label>
+                  <label for="settings-field-example_images_open_uri_template" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('example_images_open_uri_template')">{{ t('settings.exampleImages.uriTemplate', {}) }}</label>
                   <div class="flex min-w-[240px] flex-1 items-center">
                     <input
                       id="settings-field-example_images_open_uri_template"
@@ -2579,8 +2848,8 @@ onBeforeUnmount(() => {
                 <div
                   v-for="(row, rIdx) in versionRows"
                   :key="row.key"
-                  class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2"
-                  :class="row.kind === 'switch' ? 'justify-between' : ''"
+                  class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-2"
+                  :class="[row.kind === 'switch' ? 'justify-between' : '', rIdx === versionRows.length - 1 ? '' : 'border-b border-line']"
                 >
                   <label :for="`settings-field-${row.key}`" class="text-[13.5px] font-medium text-ink" :class="row.kind === 'select' ? 'w-[196px] shrink-0 max-[1199px]:w-[170px]' : ''">{{ row.label }}</label>
                   <div v-if="row.kind === 'select'" class="relative w-[310px] shrink-0 max-w-full">
@@ -2603,7 +2872,41 @@ onBeforeUnmount(() => {
                     <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft[row.key] ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
                   </button>
                 </div>
-                <div v-if="draft.price_tracking_enabled" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
+              </div>
+
+              <button
+                type="button"
+                class="mt-1 flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[10px] px-1 text-left text-[12.5px] font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-expanded="advancedOpen.library ? 'true' : 'false'"
+                aria-controls="settings-advanced-panel-library"
+                data-testid="settings-advanced-toggle-library"
+                @click="toggleAdvanced('library')"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.library ? 'rotate-90' : ''" aria-hidden="true" />
+                  <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
+                </span>
+                <span class="shrink-0 text-[11.5px] font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.library }) }}</span>
+              </button>
+              <div v-if="advancedOpen.library" id="settings-advanced-panel-library" data-testid="settings-advanced-panel-library" class="mt-2">
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-price-tracking">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.priceTracking', {}) }}</div>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 px-[18px] py-2" :class="draft.price_tracking_enabled ? 'border-b border-line' : ''">
+                  <label for="settings-field-price_tracking_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.priceTracking.enabled', {}) }}</label>
+                  <button
+                    type="button"
+                    role="switch"
+                    id="settings-field-price_tracking_enabled"
+                    data-testid="settings-field-price_tracking_enabled"
+                    :aria-checked="draft.price_tracking_enabled ? 'true' : 'false'"
+                    class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    :class="[switchBtnClass(draft.price_tracking_enabled), fieldRingClass('price_tracking_enabled')]"
+                    @click="toggleSwitch('price_tracking_enabled')"
+                  >
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.price_tracking_enabled ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
+                  </button>
+                </div>
+                <div v-if="draft.price_tracking_enabled" class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5">
                   <label for="settings-field-price_check_ttl_hours" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.priceTracking.refreshHours', {}) }}</label>
                   <div class="flex flex-1 items-center">
                     <input id="settings-field-price_check_ttl_hours" v-model="draft.price_check_ttl_hours" type="number" min="1" step="1" data-testid="settings-field-price_check_ttl_hours" class="w-[110px]" :class="[inputCls, fieldRingClass('price_check_ttl_hours')]" />
@@ -2611,6 +2914,63 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-modules">
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardModules', {}) }}</div>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
+                  <label for="settings-field-enable_other_models" class="text-[13.5px] font-medium text-ink" :title="t('settings.folderSettings.enableOtherModelsHelp', {})">{{ t('settings.folderSettings.enableOtherModels', {}) }}</label>
+                  <button type="button" role="switch" id="settings-field-enable_other_models" data-testid="settings-field-enable_other_models" :aria-checked="draft.enable_other_models ? 'true' : 'false'" :title="t('settings.folderSettings.enableOtherModelsHelp', {})" class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="[switchBtnClass(draft.enable_other_models), fieldRingClass('enable_other_models')]" @click="toggleSwitch('enable_other_models')">
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.enable_other_models ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
+                  </button>
+                </div>
+                <template v-if="draft.enable_other_models">
+                  <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2.5">
+                    <span class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.folderSettings.otherSubTypes') }}</span>
+                    <div id="settings-field-enabled_other_sub_types" tabindex="-1" class="flex min-w-[240px] flex-1 flex-wrap items-center gap-2 outline-none" :class="fieldRingClass('enabled_other_sub_types')" data-testid="settings-field-enabled_other_sub_types">
+                      <label v-for="key in OTHER_SUBTYPE_KEYS" :key="key" class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-[12px] text-ink-soft">
+                        <input type="checkbox" class="accent-accent" :checked="enabledOtherSubTypes.includes(key)" :data-testid="`settings-other-subtype-${key}`" @change="toggleOtherSubtype(key)" />
+                        <span>{{ t(OTHER_SUBTYPE_LABEL_KEYS[key], {}) }}</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div id="settings-field-default_other_roots" tabindex="-1" class="outline-none" :class="fieldRingClass('default_other_roots')" data-testid="settings-field-default_other_roots">
+                    <div v-for="key in enabledOtherSubtypesList" :key="key" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                      <label :for="`settings-field-default_other_root_${key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t(OTHER_SUBTYPE_ROOT_LABEL_KEYS[key], {}) }}</label>
+                      <div class="relative min-w-[220px] flex-1">
+                        <select :id="`settings-field-default_other_root_${key}`" :value="defaultOtherRoots[key]" :data-testid="`settings-field-default_other_root_${key}`" class="w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] py-2 pl-3 pr-9 font-mono text-[12.5px] text-ink outline-none focus:border-accent" @change="defaultOtherRoots[key] = ($event.target as HTMLSelectElement).value">
+                          <option value="" class="font-sans">{{ t('settings.folderSettings.noDefault', {}) }}</option>
+                          <option v-for="root in otherRootChoices(key)" :key="root" :value="root">{{ root }}</option>
+                        </select>
+                        <ChevronDown :size="14" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-subtle" aria-hidden="true" />
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
+                  <label for="settings-field-enable_workflows" class="text-[13.5px] font-medium text-ink" :title="t('settings.folderSettings.enableWorkflowsHelp', {})">{{ t('settings.folderSettings.enableWorkflows', {}) }}</label>
+                  <button type="button" role="switch" id="settings-field-enable_workflows" data-testid="settings-field-enable_workflows" :aria-checked="draft.enable_workflows ? 'true' : 'false'" :title="t('settings.folderSettings.enableWorkflowsHelp', {})" class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="[switchBtnClass(draft.enable_workflows), fieldRingClass('enable_workflows')]" @click="toggleSwitch('enable_workflows')">
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.enable_workflows ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
+                  </button>
+                </div>
+                <div v-if="draft.enable_workflows" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label for="settings-field-workflow_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="t('settings.folderSettings.workflowFolderHelp', {})">{{ t('settings.folderSettings.workflowFolder', {}) }}</label>
+                  <input id="settings-field-workflow_path" v-model="draft.workflow_path" type="text" autocomplete="off" :placeholder="t('settings.folderSettings.workflowFolderPlaceholder', {})" data-testid="settings-field-workflow_path" class="min-w-[200px] flex-1" :class="[inputMonoCls, fieldRingClass('workflow_path')]" />
+                </div>
+                <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
+                  <label for="settings-field-enable_wildcards" class="text-[13.5px] font-medium text-ink" :title="t('settings.folderSettings.enableWildcardsHelp', {})">{{ t('settings.folderSettings.enableWildcards', {}) }}</label>
+                  <button type="button" role="switch" id="settings-field-enable_wildcards" data-testid="settings-field-enable_wildcards" :aria-checked="draft.enable_wildcards ? 'true' : 'false'" :title="t('settings.folderSettings.enableWildcardsHelp', {})" class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent" :class="[switchBtnClass(draft.enable_wildcards), fieldRingClass('enable_wildcards')]" @click="toggleSwitch('enable_wildcards')">
+                    <span class="absolute left-[2px] top-[2px] size-4 rounded-full transition-transform duration-150" :class="draft.enable_wildcards ? 'translate-x-4 bg-accent-ink' : 'translate-x-0 bg-muted'" />
+                  </button>
+                </div>
+                <div v-if="draft.enable_wildcards" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label for="settings-field-wildcard_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="t('settings.folderSettings.wildcardFolderHelp', {})">{{ t('settings.folderSettings.wildcardFolder', {}) }}</label>
+                  <input id="settings-field-wildcard_path" v-model="draft.wildcard_path" type="text" autocomplete="off" :placeholder="t('settings.folderSettings.wildcardFolderPlaceholder', {})" data-testid="settings-field-wildcard_path" class="min-w-[200px] flex-1" :class="[inputMonoCls, fieldRingClass('wildcard_path')]" />
+                </div>
+                <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.recipeSettings', {}) }}</div>
+                <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-2">
+                  <label for="settings-field-recipes_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="t('settings.folderSettings.recipesPathHelp', {})">{{ t('settings.folderSettings.recipesPath', {}) }}</label>
+                  <input id="settings-field-recipes_path" v-model="draft.recipes_path" type="text" autocomplete="off" :placeholder="t('settings.folderSettings.recipesPathPlaceholder', {})" data-testid="settings-field-recipes_path" class="min-w-[200px] flex-1" :class="[inputMonoCls, fieldRingClass('recipes_path')]" />
+                </div>
+              </div>
               <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.metadata', {}) }}</div>
                 <div
@@ -2677,7 +3037,7 @@ onBeforeUnmount(() => {
               <div class="mt-3.5 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-sidecar">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.sidecarStorage', {}) }}</div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-2" :class="draft.sidecar_storage_mode === 'centralized' ? 'border-b border-line' : ''">
-                  <label for="settings-field-sidecar_storage_mode" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.sidecarStorage.mode', {}) }}</label>
+                  <label for="settings-field-sidecar_storage_mode" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('sidecar_storage_mode')">{{ t('settings.sidecarStorage.mode', {}) }}</label>
                   <div class="relative w-[280px] shrink-0 max-w-full">
                     <select id="settings-field-sidecar_storage_mode" :value="String(draft.sidecar_storage_mode)" data-testid="settings-field-sidecar_storage_mode" :class="['w-full appearance-none rounded-[9px] border border-line-strong bg-[var(--lm-input)] pl-3 pr-9 text-[12.5px] text-ink outline-none h-10 focus:border-accent', fieldRingClass('sidecar_storage_mode')]" @change="onSelectDraft('sidecar_storage_mode', $event)">
                       <option value="alongside">{{ t('settings.sidecarStorage.modeOptions.alongside', {}) }}</option>
@@ -2687,7 +3047,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <div v-if="draft.sidecar_storage_mode === 'centralized'" class="flex min-h-[52px] flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-1.5">
-                  <label for="settings-field-sidecar_storage_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.sidecarStorage.path', {}) }}</label>
+                  <label for="settings-field-sidecar_storage_path" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]" :title="fieldHelp('sidecar_storage_path')">{{ t('settings.sidecarStorage.path', {}) }}</label>
                   <input id="settings-field-sidecar_storage_path" :value="String(draft.sidecar_storage_path)" type="text" autocomplete="off" :placeholder="t('settings.sidecarStorage.pathPlaceholder', {})" data-testid="settings-field-sidecar_storage_path" class="min-w-[200px] flex-1 font-mono text-[12.5px]" :class="[inputMonoCls, fieldRingClass('sidecar_storage_path')]" @input="draft.sidecar_storage_path = ($event.target as HTMLInputElement).value" />
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5 px-[18px] py-2.5">
@@ -2696,63 +3056,17 @@ onBeforeUnmount(() => {
                   <span v-if="sidecarFeedback" class="text-[12px]" :class="sidecarFeedback.ok ? 'text-success' : 'text-danger'" data-testid="settings-sidecar-feedback">{{ sidecarFeedback.text }}</span>
                 </div>
               </div>
+                          </div>
             </section>
 
             <!-- Organization -->
             <section v-else-if="activeSection === 'organization'" data-testid="settings-panel-organization">
 <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.organization', {}) }}</h3>
 
-              <!-- Filename templates: native editor -->
-              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-filename-templates">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-2.5">
-                  <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.filenameTemplates.title', {}) }}</span>
-                    <button
-                    type="button"
-                    class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 text-[12px] font-semibold text-accent transition-colors hover:bg-accent hover:text-accent-ink"
-                    data-testid="settings-run-filename-organizer"
-                    @click="openFilenameOrganizerFlow"
-                  >
-                    {{ t('webui.folderOps.filenameTemplate.title', {}) }}
-                  </button>
-                </div>
-                <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
-                  <label :for="`settings-field-filename_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ tab.label }}</label>
-                  <div class="min-w-[240px] flex-1">
-                    <input
-                      :id="`settings-field-filename_tpl_${tab.key}`"
-                      :value="filenameTplDraft[tab.key]"
-                      type="text"
-                      autocomplete="off"
-                      :placeholder="t('settings.filenameTemplates.templatePlaceholder', {})"
-                      :data-testid="`settings-field-filename_tpl_${tab.key}`"
-                      class="w-full font-mono text-[12.5px]"
-                      :class="[inputMonoCls, fieldRingClass(`filename_tpl_${tab.key}`)]"
-                      @focus="filenameActiveType = tab.key"
-                      @input="filenameTplDraft[tab.key] = ($event.target as HTMLInputElement).value"
-                    />
-                  </div>
-                </div>
-                <div class="px-[18px] py-2.5">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="ml-0.5 font-medium text-accent">{{ filenameActiveType === 'lora' ? 'LoRA' : filenameActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
-                    <button
-                      v-for="(ph, idx) in FILENAME_PLACEHOLDERS"
-                      :key="ph"
-                      type="button"
-                      class="rounded-md border border-line bg-transparent px-2 py-1 font-mono text-[11.5px] text-ink-soft transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
-                      :data-testid="`settings-filename-ph-${idx}`"
-                      :title="ph"
-                      @click="insertTokenIntoInput('filename', ph)"
-                    >{{ ph }}</button>
-                  </div>
-                  <p v-if="filenameClientError" role="alert" data-testid="settings-filename-tpl-error" class="mt-2 text-[12px] text-danger">{{ filenameClientError }}</p>
-                </div>
-              </div>
-
               <!-- Download path templates: native preset + custom editor -->
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-path-templates">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.downloadPathTemplates.title', {}) }}</div>
-                <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-3 border-b border-line px-[18px] py-2">
+                <div v-for="tab in pathTplTabs" :key="tab.key" class="flex flex-wrap items-center gap-3 border-b border-line px-[18px] py-2">
                   <label :for="`settings-field-path_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ tab.label }}</label>
                   <div class="relative w-[190px] shrink-0 max-w-full">
                     <select
@@ -2781,7 +3095,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="px-[18px] py-2.5">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="ml-0.5 font-medium text-accent">{{ pathActiveType === 'lora' ? 'LoRA' : pathActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
+                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="ml-0.5 font-medium text-accent">{{ pathTypeLabel(pathActiveType) }}</strong></span>
                     <button
                       v-for="(ph, idx) in PATH_PLACEHOLDERS"
                       :key="ph"
@@ -2796,6 +3110,21 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
+              <button
+                type="button"
+                class="mt-1 flex min-h-[42px] w-full items-center justify-between gap-3 rounded-[10px] px-1 text-left text-[12.5px] font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+                :aria-expanded="advancedOpen.organization ? 'true' : 'false'"
+                aria-controls="settings-advanced-panel-organization"
+                data-testid="settings-advanced-toggle-organization"
+                @click="toggleAdvanced('organization')"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <ChevronRight :size="14" :stroke-width="1.9" class="transition-transform" :class="advancedOpen.organization ? 'rotate-90' : ''" aria-hidden="true" />
+                  <span>{{ t('webui.settings.advancedSettings', {}) }}</span>
+                </span>
+                <span class="shrink-0 text-[11.5px] font-normal text-subtle">{{ t('webui.settings.advancedOptionsCount', { count: ADVANCED_OPTION_COUNTS.organization }) }}</span>
+              </button>
+              <div v-if="advancedOpen.organization" id="settings-advanced-panel-organization" data-testid="settings-advanced-panel-organization" class="mt-2">
 <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-org-simple-card">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.autoOrganize', {}) }}</div>
                 <div class="flex min-h-[52px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
@@ -2944,7 +3273,7 @@ onBeforeUnmount(() => {
                 <p v-if="rulesClientError" role="alert" data-testid="settings-rr-error" class="px-[18px] pb-3 text-[12px] text-danger">{{ rulesClientError }}</p>
               </div>
 
-<div class="overflow-hidden rounded-[14px] border border-line bg-surface">
+<div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="flex min-h-[54px] items-center justify-between gap-4 border-b border-line px-[18px] py-2">
                   <label for="settings-field-unsorted_fallback_enabled" class="text-[13.5px] font-medium text-ink">{{ t('settings.priorityTags.unsortedFallback.label', {}) }}</label>
                   <button
@@ -2976,10 +3305,58 @@ onBeforeUnmount(() => {
                 </div>
 
               </div>
+                          <!-- Filename templates: native editor -->
+              <div class="overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-card-filename-templates">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-2.5">
+                  <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.filenameTemplates.title', {}) }}</span>
+                    <button
+                    type="button"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 text-[12px] font-semibold text-accent transition-colors hover:bg-accent hover:text-accent-ink"
+                    data-testid="settings-run-filename-organizer"
+                    @click="openFilenameOrganizerFlow"
+                  >
+                    {{ t('webui.folderOps.filenameTemplate.title', {}) }}
+                  </button>
+                </div>
+                <div v-for="tab in tplTypeTabs" :key="tab.key" class="flex flex-wrap items-center gap-[18px] border-b border-line px-[18px] py-2">
+                  <label :for="`settings-field-filename_tpl_${tab.key}`" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ tab.label }}</label>
+                  <div class="min-w-[240px] flex-1">
+                    <input
+                      :id="`settings-field-filename_tpl_${tab.key}`"
+                      :value="filenameTplDraft[tab.key]"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="t('settings.filenameTemplates.templatePlaceholder', {})"
+                      :data-testid="`settings-field-filename_tpl_${tab.key}`"
+                      class="w-full font-mono text-[12.5px]"
+                      :class="[inputMonoCls, fieldRingClass(`filename_tpl_${tab.key}`)]"
+                      @focus="filenameActiveType = tab.key"
+                      @input="filenameTplDraft[tab.key] = ($event.target as HTMLInputElement).value"
+                    />
+                  </div>
+                </div>
+                <div class="px-[18px] py-2.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="mr-1 text-[12px] text-subtle">{{ t('webui.settings.insertInto', {}) }}: <strong class="ml-0.5 font-medium text-accent">{{ filenameActiveType === 'lora' ? 'LoRA' : filenameActiveType === 'checkpoint' ? 'Checkpoint' : 'Embedding' }}</strong></span>
+                    <button
+                      v-for="(ph, idx) in FILENAME_PLACEHOLDERS"
+                      :key="ph"
+                      type="button"
+                      class="rounded-md border border-line bg-transparent px-2 py-1 font-mono text-[11.5px] text-ink-soft transition-colors hover:border-accent-border hover:bg-accent-soft hover:text-accent"
+                      :data-testid="`settings-filename-ph-${idx}`"
+                      :title="ph"
+                      @click="insertTokenIntoInput('filename', ph)"
+                    >{{ ph }}</button>
+                  </div>
+                  <p v-if="filenameClientError" role="alert" data-testid="settings-filename-tpl-error" class="mt-2 text-[12px] text-danger">{{ filenameClientError }}</p>
+                </div>
+              </div>
+
+              </div>
             </section>
 
             <!-- ComfyUI Nodes (plugin mode only) -->
-            <section v-else-if="activeSection === 'nodes' && !ui.standalone" data-testid="settings-panel-nodes">
+            <section v-else-if="activeSection === 'nodes'" data-testid="settings-panel-nodes">
               <h3 class="mb-3 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.comfyuiNodes', {}) }}</h3>
 
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
@@ -3043,82 +3420,92 @@ onBeforeUnmount(() => {
 
             <!-- About -->
             <section v-else data-testid="settings-panel-about">
-              <h3 class="mb-3.5 text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.about', {}) }}</h3>
+              <div class="max-w-[860px]">
+                <div class="mb-3.5 flex flex-wrap items-baseline gap-2.5">
+                  <h3 class="text-[21px] font-semibold leading-tight tracking-[-0.02em] text-ink-strong">{{ t('settings.nav.about', {}) }}</h3>
+                  <span v-if="appVersion" class="font-mono text-[12px] text-subtle" data-testid="settings-about-version">{{ appVersion }}</span>
+                </div>
 
-              <div class="overflow-hidden rounded-[14px] border border-line bg-surface">
-                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-help" @click="helpOpen = true">
-                  <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
-                    <span class="text-[13.5px] font-medium text-ink">{{ t('common.actions.help', {}) }}</span>
-                  </span>
-                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </button>
-                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor" @click="ui.openDoctor()">
-                  <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
-                    <span class="text-[13.5px] font-medium text-ink">{{ t('doctor.title', {}) }}</span>
-                  </span>
-                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </button>
-                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 border-b border-line px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-update" @click="updateOpen = true">
-                  <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
-                    <span class="text-[13.5px] font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
-                  </span>
-                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </button>
-                <button type="button" class="flex min-h-[58px] w-full items-center justify-between gap-3 px-[18px] py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-extension" @click="ui.openExtension('settings_about')">
-                  <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Puzzle :size="16" :stroke-width="1.8" /></span>
-                    <span class="text-[13.5px] font-medium text-ink">{{ t('extension.title', {}) }}</span>
-                  </span>
-                  <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                </button>
-              </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="settings-about-tools">
+                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-help" @click="helpOpen = true">
+                    <span class="flex min-w-0 items-center gap-3">
+                      <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><LifeBuoy :size="16" :stroke-width="1.8" /></span>
+                      <span class="text-[13.5px] font-medium text-ink">{{ t('common.actions.help', {}) }}</span>
+                    </span>
+                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                  </button>
+                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-doctor" @click="ui.openDoctor()">
+                    <span class="flex min-w-0 items-center gap-3">
+                      <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Stethoscope :size="16" :stroke-width="1.8" /></span>
+                      <span class="text-[13.5px] font-medium text-ink">{{ t('doctor.title', {}) }}</span>
+                    </span>
+                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                  </button>
+                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-update" @click="updateOpen = true">
+                    <span class="flex min-w-0 items-center gap-3">
+                      <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
+                      <span class="text-[13.5px] font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
+                    </span>
+                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                  </button>
+                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-extension" @click="ui.openExtension('settings_about')">
+                    <span class="flex min-w-0 items-center gap-3">
+                      <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><Puzzle :size="16" :stroke-width="1.8" /></span>
+                      <span class="truncate text-[13.5px] font-medium text-ink">{{ t('extension.title', {}) }}</span>
+                    </span>
+                    <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
+                  </button>
+                </div>
 
-              <!-- Environment -->
-              <div class="mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3.5" data-testid="settings-environment">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.about.environmentTitle', {}) }}</span>
-                  <div class="flex items-center gap-2.5">
-                    <span v-if="envCopyError" class="text-[12px] text-danger" data-testid="settings-env-copy-error">{{ t('settings.about.copyFailed', {}) }}</span>
-                    <button
-                      type="button"
-                      class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-ink"
-                      data-testid="settings-copy-env"
-                      @click="copyEnvironmentInfo"
+                <!-- Environment -->
+                <div class="mt-4 rounded-[14px] border border-line bg-surface px-[18px] py-3.5" data-testid="settings-environment">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[13px] font-semibold text-ink-soft">{{ t('settings.about.environmentTitle', {}) }}</span>
+                    <div class="flex items-center gap-2.5">
+                      <span v-if="envCopyError" class="text-[12px] text-danger" data-testid="settings-env-copy-error">{{ t('settings.about.copyFailed', {}) }}</span>
+                      <button
+                        type="button"
+                        class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-ink"
+                        :title="t('settings.about.hint', {})"
+                        :aria-label="t('settings.about.copy', {})"
+                        data-testid="settings-copy-env"
+                        @click="copyEnvironmentInfo"
+                      >
+                        <Check v-if="copiedEnv" :size="12" :stroke-width="2" class="text-success" aria-hidden="true" />
+                        {{ copiedEnv ? t('webui.settings.copiedLabel', {}) : t('settings.about.copy', {}) }}
+                      </button>
+                    </div>
+                  </div>
+                  <dl class="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 text-[12px] sm:grid-cols-2">
+                    <div v-for="field in envFields" :key="field.key" class="flex min-w-0 items-baseline gap-2.5" :class="field.wide ? 'sm:col-span-2' : ''" :data-testid="`settings-env-${field.key}`">
+                      <dt class="w-[108px] shrink-0 text-subtle">{{ field.label }}</dt>
+                      <dd class="min-w-0 flex-1 break-words text-left font-mono text-[12px] leading-relaxed text-ink-soft [overflow-wrap:anywhere]" :title="field.display">{{ field.display }}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <!-- Community & support links -->
+                <div class="mt-4">
+                  <div class="mb-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.about.linksTitle', {}) }}</div>
+                  <div class="flex flex-wrap items-center gap-2" data-testid="settings-about-links">
+                    <a
+                      v-for="link in communityLinks"
+                      :key="link.key"
+                      :href="link.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      :data-testid="link.testid"
+                      class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
                     >
-                      <Check v-if="copiedEnv" :size="12" :stroke-width="2" class="text-success" aria-hidden="true" />
-                      {{ copiedEnv ? t('webui.settings.copiedLabel', {}) : t('settings.about.copy', {}) }}
-                    </button>
+                      <svg v-if="link.key === 'github'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+                      <svg v-else-if="link.key === 'discord'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.9 5.6A16.3 16.3 0 0 0 15 4.5l-.5 1a14.6 14.6 0 0 0-5 0l-.5-1a16.3 16.3 0 0 0-3.9 1.1C2.7 9.6 2 13.5 2.3 17.3a16.6 16.6 0 0 0 5 2.5l1-1.7c-.6-.2-1.1-.5-1.6-.8l.4-.3a11.8 11.8 0 0 0 10 0l.4.3c-.5.3-1 .6-1.6.8l1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.4-.7-8.2-2.9-11.7Z"/><circle cx="9" cy="12.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+                      <Bug v-else-if="link.key === 'report'" :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <BookOpen v-else :size="13" :stroke-width="1.8" aria-hidden="true" />
+                      <span>{{ t(link.labelKey, {}) }}</span>
+                      <ExternalLink :size="11" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
+                    </a>
                   </div>
                 </div>
-                <dl class="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-1.5 text-[12px] sm:grid-cols-2">
-                  <div v-for="field in envFields" :key="field.key" class="flex min-w-0 items-baseline gap-2.5" :data-testid="`settings-env-${field.key}`">
-                    <dt class="w-[108px] shrink-0 text-subtle">{{ field.label }}</dt>
-                    <dd class="min-w-0 flex-1 truncate text-left font-mono text-[11.5px] text-ink-soft" :title="field.display">{{ field.display }}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <!-- Community & support links -->
-              <div class="mt-3.5 flex flex-wrap items-center gap-2" data-testid="settings-about-links">
-                <a
-                  v-for="link in communityLinks"
-                  :key="link.key"
-                  :href="link.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :data-testid="link.testid"
-                  class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[12px] font-medium text-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
-                >
-                  <svg v-if="link.key === 'github'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
-                  <svg v-else-if="link.key === 'discord'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.9 5.6A16.3 16.3 0 0 0 15 4.5l-.5 1a14.6 14.6 0 0 0-5 0l-.5-1a16.3 16.3 0 0 0-3.9 1.1C2.7 9.6 2 13.5 2.3 17.3a16.6 16.6 0 0 0 5 2.5l1-1.7c-.6-.2-1.1-.5-1.6-.8l.4-.3a11.8 11.8 0 0 0 10 0l.4.3c-.5.3-1 .6-1.6.8l1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.4-.7-8.2-2.9-11.7Z"/><circle cx="9" cy="12.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r="1.2" fill="currentColor" stroke="none"/></svg>
-                  <Bug v-else-if="link.key === 'report'" :size="13" :stroke-width="1.8" aria-hidden="true" />
-                  <BookOpen v-else :size="13" :stroke-width="1.8" aria-hidden="true" />
-                  <span>{{ t(link.labelKey, {}) }}</span>
-                  <ExternalLink :size="11" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                </a>
               </div>
             </section>
           </div>

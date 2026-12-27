@@ -114,8 +114,6 @@ export interface AppSettings {
   dismissed_banners?: string[]
   model_name_display?: 'model_name' | 'file_name' | string
   display_density?: 'default' | 'medium' | 'compact' | string
-  card_info_display?: string
-  show_version_on_card?: boolean
   show_quantization_on_card?: boolean
   blur_mature_content?: boolean
   strip_lora_on_copy?: boolean
@@ -125,7 +123,6 @@ export interface AppSettings {
   card_preview_cycle?: boolean
   card_preview_cycle_interval?: number
   group_by_model?: boolean
-  model_card_footer_action?: string
   show_only_sfw?: boolean
   standalone_mode?: boolean
   sidecar_storage_mode?: 'alongside' | 'centralized' | string

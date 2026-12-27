@@ -4,6 +4,8 @@ import { openDownloadProgressSocket } from '@/lib/wsProgress'
 
 export type RootKind = 'loras' | 'checkpoints' | 'unet' | 'embeddings'
 
+export type OtherSubType = 'vae' | 'upscaler' | 'text_encoder' | 'clip_vision' | 'controlnet'
+
 export async function fetchPriorityTagSuggestions(client: HttpClient = defaultHttp): Promise<string[]> {
   const data = await client.get<{ tags?: unknown }>('/api/lm/priority-tags')
   const raw = data?.tags
@@ -39,6 +41,19 @@ export async function fetchRootList(kind: RootKind, client: HttpClient = default
       seen.add(item.trim())
       out.push(item.trim())
     }
+  }
+  return out
+}
+
+
+export async function fetchOtherRootsBySubtype(client: HttpClient = defaultHttp): Promise<Record<string, string[]>> {
+  const data = await client.get<{ roots_by_subtype?: Record<string, unknown> }>('/api/lm/other/roots_by_subtype', {
+    query: new URLSearchParams({ available: '1' }),
+  })
+  const out: Record<string, string[]> = {}
+  for (const [key, raw] of Object.entries(data?.roots_by_subtype || {})) {
+    if (!Array.isArray(raw)) continue
+    out[key] = raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
   }
   return out
 }

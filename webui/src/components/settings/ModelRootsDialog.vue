@@ -159,7 +159,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <div>
             <h3 class="text-[16px] font-semibold text-ink-strong">{{ t('webui.settings.rootManagerTitle', {}) }}</h3>
-            <span class="font-mono text-[11px] text-subtle">{{ targetKey }}</span>
           </div>
           <button type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink" :aria-label="t('common.actions.close', {})" data-testid="root-manager-close" @click="close">
             <X :size="16" />

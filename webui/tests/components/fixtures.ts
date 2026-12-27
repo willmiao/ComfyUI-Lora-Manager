@@ -26,8 +26,7 @@ export function makeSettings(overrides: Partial<AppSettings> = {}): AppSettings 
   return {
     blur_mature_content: true,
     mature_blur_level: 'R',
-    show_version_on_card: true,
-    ...overrides,
+      ...overrides,
   }
 }
 

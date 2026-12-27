@@ -75,6 +75,17 @@ async function mountDialog(initial: Record<string, unknown> = {}, open = true) {
     global: { plugins: [pinia] },
   })
   await flushPromises()
+  if (document.body.querySelector('[data-testid="settings-nav-general"]')) {
+    for (const section of ['general', 'interface', 'library', 'organization'] as const) {
+      document.body.querySelector<HTMLElement>(`[data-testid="settings-nav-${section}"]`)?.click()
+      await flushPromises()
+      const toggle = document.body.querySelector<HTMLElement>(`[data-testid="settings-advanced-toggle-${section}"]`)
+      if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click()
+      await flushPromises()
+    }
+    document.body.querySelector<HTMLElement>('[data-testid="settings-nav-general"]')?.click()
+    await flushPromises()
+  }
   return { wrapper: wrapper!, ui }
 }
 
@@ -127,21 +138,19 @@ afterEach(() => {
 })
 
 describe('AppSettingsDialog — F09 Stage S1', () => {
-  it('shows native S1+S2 sections and hides ComfyUI Nodes in standalone mode', async () => {
+  it('always shows the ComfyUI Nodes tab and section in both plugin and standalone modes', async () => {
     await mountDialog({ standalone_mode: true })
-    for (const id of ['general', 'interface', 'library', 'organization', 'about']) {
+    for (const id of ['general', 'interface', 'library', 'organization', 'nodes', 'about']) {
       expect(exists(`settings-nav-${id}`)).toBe(true)
     }
     expect(exists('settings-nav-comfyuiNodes')).toBe(false)
     expect(exists('settings-panel-general')).toBe(true)
 
-    // Deep-linking to nodes in standalone mode falls back safely to General
     const piniaUi = useUiStore()
     piniaUi.openSettings('nodes')
     await flushPromises()
-    expect(exists('settings-panel-general')).toBe(true)
+    expect(exists('settings-panel-nodes')).toBe(true)
 
-    // Plugin mode exposes ComfyUI Nodes nav item
     await mountDialog({ standalone_mode: false })
     expect(exists('settings-nav-organization')).toBe(true)
     expect(exists('settings-nav-nodes')).toBe(true)

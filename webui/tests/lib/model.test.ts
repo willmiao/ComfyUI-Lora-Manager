@@ -41,15 +41,9 @@ describe('display name and meta', () => {
   it('builds a fixed single-line BASE · VERSION · SIZE meta', () => {
     expect(getModelMeta(makeModel(), {})).toBe('FLUX.1 D · V1 · 18.4 MB')
     expect(getModelMeta(makeModel({ civitai: {} }), {})).toBe('FLUX.1 D · 18.4 MB')
-    expect(getModelMeta(makeModel(), { show_version_on_card: false })).toBe('FLUX.1 D · 18.4 MB')
     expect(getModelMeta(makeModel({ civitai: {}, base_model: null, file_size: 0 }), {})).toBe('UNKNOWN')
   })
 
-  it('always includes the base model even when the version is hidden by settings', () => {
-    expect(getModelMeta(makeModel({ civitai: { name: 'long version name' } }), { show_version_on_card: false })).toBe(
-      'FLUX.1 D · 18.4 MB',
-    )
-  })
 })
 
 describe('subtypes and sources', () => {
@@ -177,9 +171,6 @@ describe('getModelMetaParts', () => {
     expect(parts.size).toBe('218 MB')
     expect(parts.fullText).toContain('MOSS-Base-Distill-4step-long-name')
 
-    const off = getModelMetaParts(makeModel(), { show_version_on_card: false })
-    expect(off.version).toBe('')
-    expect(off.size).not.toBe('')
   })
 })
 

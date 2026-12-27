@@ -78,6 +78,17 @@ async function mountDialog(initial: Record<string, unknown> = {}) {
     global: { plugins: [pinia] },
   })
   await flushPromises()
+  if (document.body.querySelector('[data-testid="settings-nav-general"]')) {
+    for (const section of ['general', 'interface', 'library', 'organization'] as const) {
+      document.body.querySelector<HTMLElement>(`[data-testid="settings-nav-${section}"]`)?.click()
+      await flushPromises()
+      const toggle = document.body.querySelector<HTMLElement>(`[data-testid="settings-advanced-toggle-${section}"]`)
+      if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click()
+      await flushPromises()
+    }
+    document.body.querySelector<HTMLElement>('[data-testid="settings-nav-general"]')?.click()
+    await flushPromises()
+  }
   return { wrapper: wrapper!, ui }
 }
 
@@ -123,14 +134,15 @@ afterEach(() => {
 })
 
 describe('AppSettingsDialog — F09 Stage S2', () => {
-  it('renders full six-item nav in plugin mode and five in standalone mode', async () => {
+  it('renders the six-item nav in both plugin and standalone modes', async () => {
     await mountDialog({ standalone_mode: false })
     for (const id of ['general', 'interface', 'library', 'organization', 'nodes', 'about']) {
       expect(exists(`settings-nav-${id}`)).toBe(true)
     }
     await mountDialog({ standalone_mode: true })
-    expect(exists('settings-nav-organization')).toBe(true)
-    expect(exists('settings-nav-nodes')).toBe(false)
+    for (const id of ['general', 'interface', 'library', 'organization', 'nodes', 'about']) {
+      expect(exists(`settings-nav-${id}`)).toBe(true)
+    }
     expect(exists('settings-nav-comfyuiNodes')).toBe(false)
   })
 
@@ -194,7 +206,6 @@ describe('AppSettingsDialog — F09 Stage S2', () => {
     expect(exists('settings-field-default_checkpoint_root')).toBe(true)
     expect(exists('settings-field-default_unet_root')).toBe(true)
     expect(exists('settings-field-default_embedding_root')).toBe(true)
-    expect(q('settings-library-roots-list')).toBeTruthy()
     expect(q<HTMLButtonElement>('app-settings-apply').disabled).toBe(true)
   })
 

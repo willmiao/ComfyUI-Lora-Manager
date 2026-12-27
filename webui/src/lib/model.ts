@@ -75,17 +75,14 @@ export function getVersionName(model: LoraModel): string {
 
 /**
  * The fixed, single-line meta row beneath the artwork:
- * `BASE · VERSION · SIZE`. Version is dropped when the legacy display
- * preference turns it off or when the metadata has no version name.
+ * `BASE · VERSION · SIZE`. Version is omitted when the metadata has no version name.
  */
-export function getModelMeta(model: LoraModel, settings?: AppSettings): string {
+export function getModelMeta(model: LoraModel, _settings?: AppSettings): string {
   const parts: string[] = []
   const base = (model.base_model || 'Unknown').trim().toUpperCase()
   parts.push(base)
-  if (settings?.show_version_on_card !== false) {
-    const version = getVersionName(model)
-    if (version) parts.push(version)
-  }
+  const version = getVersionName(model)
+  if (version) parts.push(version)
   const size = formatFileSize(model.file_size)
   if (size && size !== '—') parts.push(size)
   return parts.join(' · ')
@@ -263,11 +260,11 @@ export function stripRedundantBaseBracketSuffix(base: string, version: string): 
 }
 
 /** Structured 3-part meta for fixed-track layout so Base, Version and Size never truncate as one blob. */
-export function getModelMetaParts(model: LoraModel, settings?: AppSettings): ModelMetaParts {
+export function getModelMetaParts(model: LoraModel, _settings?: AppSettings): ModelMetaParts {
   const baseFull = (model.base_model || 'Unknown').trim() || 'UNKNOWN'
   const wanLabel = getWanVideoBaseLabel(baseFull)
   const base = wanLabel ?? baseFull
-  const versionFull = settings?.show_version_on_card !== false ? (getVersionName(model) || '').trim() : ''
+  const versionFull = (getVersionName(model) || '').trim()
   let version = ''
   if (versionFull && wanLabel) {
     const autoTags = Array.isArray(model.auto_tags) ? model.auto_tags.map((tag) => String(tag).toUpperCase()) : []

@@ -25,6 +25,17 @@ async function mountDialog() {
     global: { plugins: [pinia] },
   })
   await flushPromises()
+  if (document.body.querySelector('[data-testid="settings-nav-general"]')) {
+    for (const section of ['general', 'interface', 'library', 'organization'] as const) {
+      document.body.querySelector<HTMLElement>(`[data-testid="settings-nav-${section}"]`)?.click()
+      await flushPromises()
+      const toggle = document.body.querySelector<HTMLElement>(`[data-testid="settings-advanced-toggle-${section}"]`)
+      if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click()
+      await flushPromises()
+    }
+    document.body.querySelector<HTMLElement>('[data-testid="settings-nav-general"]')?.click()
+    await flushPromises()
+  }
   return { wrapper, ui }
 }
 

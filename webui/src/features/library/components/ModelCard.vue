@@ -100,7 +100,7 @@ const emit = defineEmits<{
  * ------------------------------------------------------------------------- */
 
 const title = computed(() => getDisplayName(props.model, props.settings))
-const metaParts = computed(() => getModelMetaParts(props.model, props.settings))
+const metaParts = computed(() => getModelMetaParts(props.model))
 const metaText = computed(() => metaParts.value.fullText)
 
 const recipeData = computed(() => (props.model.recipe_data || null) as Record<string, unknown> | null)

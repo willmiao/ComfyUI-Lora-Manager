@@ -126,12 +126,7 @@ describe('ModelCard — overlay title and fixed meta', () => {
     expect(emptyVer.get('[data-testid="card-meta"]').text()).not.toContain('·')
   })
 
-  it('drops version and size tracks when absent or hidden', () => {
-    const hiddenVersion = mountCard({}, makeSettings({ show_version_on_card: false }))
-    expect(hiddenVersion.wrapper.find('[data-testid="card-meta-version"]').exists()).toBe(false)
-    expect(hiddenVersion.wrapper.get('[data-testid="card-meta-base"]').text()).toBe('SDXL 1.0')
-    expect(hiddenVersion.wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')
-
+  it('drops version and size tracks when absent', () => {
     const noVersion = mountCard({ civitai: { modelId: 5 } })
     expect(noVersion.wrapper.find('[data-testid="card-meta-version"]').exists()).toBe(false)
     expect(noVersion.wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')

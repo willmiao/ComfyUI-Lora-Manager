@@ -61,6 +61,17 @@ async function mountDialog(initial: Record<string, unknown> = {}, standalone = t
   ui.setSettings({ language: 'en', standalone_mode: standalone, ...initial })
   wrapper = mount(AppSettingsDialog, { props: { open: true }, attachTo: document.body, global: { plugins: [pinia] } })
   await flushPromises()
+  if (document.body.querySelector('[data-testid="settings-nav-general"]')) {
+    for (const section of ['general', 'interface', 'library', 'organization'] as const) {
+      document.body.querySelector<HTMLElement>(`[data-testid="settings-nav-${section}"]`)?.click()
+      await flushPromises()
+      const toggle = document.body.querySelector<HTMLElement>(`[data-testid="settings-advanced-toggle-${section}"]`)
+      if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click()
+      await flushPromises()
+    }
+    document.body.querySelector<HTMLElement>('[data-testid="settings-nav-general"]')?.click()
+    await flushPromises()
+  }
   return { wrapper: wrapper!, ui }
 }
 
@@ -226,6 +237,10 @@ describe('Batch 1A remaining native settings', () => {
       onProgress?.('Extracting database…')
     })
     await mountDialog()
+    vi.mocked(fetchMetadataArchiveStatus)
+      .mockReset()
+      .mockResolvedValueOnce({ isAvailable: false, isEnabled: false })
+      .mockResolvedValue({ isAvailable: true, isEnabled: true, databaseSize: 512 * 1024 * 1024 })
     q('settings-nav-library').click()
     await flushPromises()
     expect(q('settings-archive-remove').getAttribute('disabled')).not.toBeNull()

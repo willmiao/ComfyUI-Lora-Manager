@@ -63,6 +63,9 @@ async function mountOrg(initial: Record<string, unknown> = {}) {
   await flushPromises()
   q('settings-nav-organization').click()
   await flushPromises()
+  const orgToggle = q('settings-advanced-toggle-organization')
+  if (orgToggle.getAttribute('aria-expanded') === 'false') orgToggle.click()
+  await flushPromises()
   return { wrapper: wrapper!, ui }
 }
 

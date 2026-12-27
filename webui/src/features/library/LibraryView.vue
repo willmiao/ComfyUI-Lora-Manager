@@ -1411,7 +1411,7 @@ function writePreferenceSafe(key: string, value: string): void {
   writeStorage(key, value)
 }
 
-/* S4 model_card_footer_action: example_images (has-example-images -> folder or choice) vs replace_preview. */
+/* Shared example-access dialog for context-menu openings without local examples. */
 const footerChoice = reactive<{ open: boolean; model: LoraModel | null; busy: boolean }>({ open: false, model: null, busy: false })
 const footerImportState = reactive<{ open: boolean; model: LoraModel | null }>({ open: false, model: null })
 
@@ -3654,7 +3654,6 @@ function clearFilters(): void {
     ref="libraryShellEl"
     class="library-shell relative flex min-h-0 flex-1 flex-row bg-ground"
     :data-density="ui.density"
-    :data-card-info="ui.settings.card_info_display || 'always'"
   >
     <div ref="scrollEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="library-scroll-area" @mousedown="onScrollAreaMouseDown" @contextmenu="onGridContextMenu">
       <div class="library-content mx-auto w-full px-5 pb-28 pt-0 sm:px-7">
@@ -5156,14 +5155,5 @@ function clearFilters(): void {
   .action-kbd {
     display: none;
   }
-}
-
-.library-shell[data-card-info='hover'] :deep(.lm-card-meta) {
-  opacity: 0;
-  transition: opacity 150ms ease;
-}
-.library-shell[data-card-info='hover'] :deep(.group:hover .lm-card-meta),
-.library-shell[data-card-info='hover'] :deep(.group:has(:focus-visible) .lm-card-meta) {
-  opacity: 1;
 }
 </style>
