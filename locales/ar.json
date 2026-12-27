@@ -3675,7 +3675,8 @@
             "extensionSub": "[TODO: Translate] Core LoRA Manager stays free · 7-day trial",
             "searchPlaceholder": "[TODO: Translate] Search supporters…",
             "noMatches": "[TODO: Translate] No matching supporter",
-            "loadError": "[TODO: Translate] Could not load supporters list"
+            "loadError": "[TODO: Translate] Could not load supporters list",
+            "note": "صُنع بعناية. يستمر بفضلك."
         },
         "stats": {
             "title": "[TODO: Translate] Statistics",

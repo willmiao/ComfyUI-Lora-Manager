@@ -211,6 +211,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <div class="min-h-[260px] min-w-0 flex-1 overflow-y-auto px-5 pb-4 pt-3.5">
           <!-- Support tab -->
           <div v-if="activeTab === 'support'" role="tabpanel" class="flex flex-col gap-3" data-testid="support-panel-support">
+            <!-- One-line dedication above the support channels -->
+            <p
+              class="px-1 pb-2 pt-1 text-center text-[14px] leading-[1.6] text-ink"
+              data-testid="support-note"
+            ><Heart :size="14" :stroke-width="1.8" class="mr-2 inline-block align-[-2px] text-accent" aria-hidden="true" />{{ t('webui.support.note', {}) }}</p>
+
             <!-- LM Civitai Extension card -->
             <div class="flex items-center gap-3 rounded-[12px] border border-line bg-surface p-3">
               <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-accent-border bg-accent-soft text-accent" aria-hidden="true">

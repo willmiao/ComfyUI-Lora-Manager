@@ -5,6 +5,7 @@ import SupportDialog from '@/components/support/SupportDialog.vue'
 import ExtensionDialog from '@/components/support/ExtensionDialog.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
+import zhCNCatalog from '../../../locales/zh-CN.json'
 import { fetchSupporters } from '@/api/support'
 import { probeExtension } from '@/lib/extensionProbe'
 import {
@@ -114,6 +115,8 @@ describe('SupportDialog', () => {
     expect(document.querySelector('[data-testid="support-channel-kofi"]')?.textContent).toContain('Monthly subscription or one-time tip')
     expect(document.querySelector('[data-testid="support-channel-patreon"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="support-channel-afdian"]')).toBeNull()
+    expect(document.querySelector('[data-testid="support-note"]')?.textContent).toBe('Made with care. Supported by you.')
+    expect(document.querySelector('[data-testid="support-panel-support"]')?.firstElementChild?.getAttribute('data-testid')).toBe('support-note')
     expect(document.body.textContent).not.toContain('License keys go to active supporters')
 
     const qrImgBefore = document.querySelector('[data-testid="support-wechat-qr"]')
@@ -126,9 +129,10 @@ describe('SupportDialog', () => {
   })
 
   it('renders Afdian row only when locale is zh-CN', async () => {
-    setI18nMessagesForTests('zh-CN', catalog, catalog)
+    setI18nMessagesForTests('zh-CN', zhCNCatalog as Record<string, unknown>, catalog)
     const { wrapper: w } = await mountWithPinia(SupportDialog, { open: true })
     expect(document.querySelector('[data-testid="support-channel-afdian"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="support-note"]')?.textContent).toBe('用心打磨，因你而在。')
     const href = document.querySelector('[data-testid="support-channel-afdian"]')?.getAttribute('href')
     expect(href).toBe('https://afdian.com/a/pixelpawsai')
     expect(document.querySelector('[data-testid="support-dialog"]')).not.toBeNull()

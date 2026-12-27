@@ -3675,7 +3675,8 @@
       "extensionSub": "Core LoRA Manager stays free · 7-day trial",
       "searchPlaceholder": "Search supporters…",
       "noMatches": "No matching supporter",
-      "loadError": "Could not load supporters list"
+      "loadError": "Could not load supporters list",
+      "note": "Made with care. Supported by you."
     },
     "stats": {
       "title": "Statistics",
