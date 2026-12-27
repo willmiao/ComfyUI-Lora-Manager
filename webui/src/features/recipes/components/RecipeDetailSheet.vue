@@ -47,6 +47,7 @@ import { stripLoraTags } from '@/api/workflow'
 import { blurAmount, NSFW_LEVELS, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
 import { copyText as writeClipboard } from '@/lib/clipboard'
 import { buildCivitaiUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
+import { isVideoPreviewUrl } from '@/lib/media'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
@@ -136,6 +137,12 @@ const detailQuery = useQuery({
 })
 
 const recipe = ref<RecipeDetail | null>(null)
+const failedLoraPreviews = reactive(new Set<string>())
+
+function markLoraPreviewFailed(url: string | undefined): void {
+  if (url) failedLoraPreviews.add(url)
+}
+
 watch(
   () => detailQuery.data.value,
   (data) => {
@@ -148,6 +155,7 @@ watch(
   () => props.recipeId,
   (id) => {
     recipe.value = null
+    failedLoraPreviews.clear()
     localModelDetail.value = null
     closeEditor()
     closeReconnect()
@@ -2211,13 +2219,28 @@ const rowTextBtnClass =
                       @click="onLocalRowClick('loras', lora, $event)"
                       @keydown="onLocalRowKeydown('loras', lora, $event)"
                     >
-                      <img
-                        v-if="lora.preview_url"
-                        :src="runtime.mediaUrl(lora.preview_url)"
-                        :alt="loraDisplayName(lora)"
-                        class="size-8 flex-none rounded-md border border-line object-cover"
-                        loading="lazy"
-                      />
+                      <template v-if="lora.preview_url && !failedLoraPreviews.has(lora.preview_url)">
+                        <video
+                          v-if="isVideoPreviewUrl(lora.preview_url)"
+                          :src="runtime.mediaUrl(lora.preview_url)"
+                          class="size-8 flex-none rounded-md border border-line object-cover"
+                          muted
+                          playsinline
+                          preload="metadata"
+                          aria-hidden="true"
+                          data-testid="recipe-lora-video-thumbnail"
+                          @error="markLoraPreviewFailed(lora.preview_url)"
+                        />
+                        <img
+                          v-else
+                          :src="runtime.mediaUrl(lora.preview_url)"
+                          :alt="loraDisplayName(lora)"
+                          class="size-8 flex-none rounded-md border border-line object-cover"
+                          loading="lazy"
+                          data-testid="recipe-lora-image-thumbnail"
+                          @error="markLoraPreviewFailed(lora.preview_url)"
+                        />
+                      </template>
                       <span v-else class="grid size-8 flex-none place-items-center rounded-md bg-surface-2 text-muted">
                         <Layers :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
