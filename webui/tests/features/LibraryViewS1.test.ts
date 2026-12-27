@@ -5,6 +5,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 import { readLibraryFilters } from '@/features/library/libraryQuery'
 import { writeStorage } from '@/runtime/theme'
 import type { LoraModel } from '@/api/types'
@@ -102,7 +103,7 @@ function allByTestId(testId: string): HTMLElement[] {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog)
   localStorage.clear()
   document.body.innerHTML = ''
   api.fetchLoras.mockReset()

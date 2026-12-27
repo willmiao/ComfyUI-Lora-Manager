@@ -119,7 +119,7 @@ import { copyText } from '@/lib/clipboard'
 import { formatCount, formatDate, formatFileSize, formatIsoDate } from '@/lib/format'
 import { FALLBACK_PREVIEW_PATH, civitaiThumbnailUrl, isVideoPreviewUrl } from '@/lib/media'
 import { getSubtypeBadge } from '@/lib/model'
-import { blurAmount, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
+import { blurAmount, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
 import { buildLoraSyntax } from '@/lib/syntax'
 import { runtime } from '@/runtime/adapter'
 import { readStorage, writeStorage } from '@/runtime/theme'
@@ -127,6 +127,7 @@ import { t } from '@/i18n'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 import ModelConfirmDialog from '@/features/library/components/ModelConfirmDialog.vue'
+import DiscardChangesDialog from '@/components/DiscardChangesDialog.vue'
 import NodeSelectorPopover from '@/features/library/components/NodeSelectorPopover.vue'
 import RichVersionsPanel from './components/RichVersionsPanel.vue'
 import type { UpdateVersionItem } from '@/api/lora'
@@ -728,18 +729,7 @@ watch(
   },
 )
 
-function nsfwLabelFor(level: number | null | undefined): string {
-  switch (nsfwLabelKind(level)) {
-    case 'xxx':
-      return t('modelCard.nsfw.xxxRated', {})
-    case 'x':
-      return t('modelCard.nsfw.xRated', {})
-    case 'r':
-      return t('modelCard.nsfw.rRated', {})
-    default:
-      return t('modelCard.nsfw.matureContent', {})
-  }
-}
+const nsfwLabelFor = nsfwBadgeLabel
 
 const heroNsfwLabel = computed(() => nsfwLabelFor(detail.value?.previewNsfwLevel ?? 0))
 
@@ -794,8 +784,6 @@ const PREVIEW_RATING_MENU_KEY = '__preview-rating__'
 
 const importOpen = ref(false)
 const discardConfirmOpen = ref(false)
-const discardCancelBtn = ref<HTMLButtonElement | null>(null)
-const discardConfirmBtn = ref<HTMLButtonElement | null>(null)
 const deleteTargetKey = ref<string | null>(null)
 const deleteBusy = ref(false)
 const deleteError = ref<string | null>(null)
@@ -2087,7 +2075,6 @@ function requestDiscardConfirmation(action: () => void): void {
   pendingDiscardAction = action
   discardReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : inlineReturnFocus
   discardConfirmOpen.value = true
-  void nextTick(() => discardCancelBtn.value?.focus())
 }
 
 function cancelDiscardConfirm(): void {
@@ -2110,23 +2097,6 @@ function confirmDiscardAndRun(): void {
   discardConfirmOpen.value = false
   resetInlineState(true)
   action?.()
-}
-
-function trapDiscardTab(event: KeyboardEvent): void {
-  const buttons = [discardCancelBtn.value, discardConfirmBtn.value].filter(
-    (el): el is HTMLButtonElement => Boolean(el),
-  )
-  if (!buttons.length) return
-  const first = buttons[0]!
-  const last = buttons[buttons.length - 1]!
-  const active = document.activeElement
-  if (event.shiftKey && (active === first || !buttons.includes(active as HTMLButtonElement))) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && (active === last || !buttons.includes(active as HTMLButtonElement))) {
-    event.preventDefault()
-    first.focus()
-  }
 }
 
 function startInlineEdit(field: InlineField, trigger?: EventTarget | null, focusIndex?: number): void {
@@ -3559,16 +3529,7 @@ function onCloseAutoFocus(event: Event): void {
 
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented) return
-  if (discardConfirmOpen.value) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      cancelDiscardConfirm()
-    } else if (event.key === 'Tab') {
-      trapDiscardTab(event)
-    }
-    return
-  }
+  if (discardConfirmOpen.value) return
   if (event.key === 'Escape' && (triggerSort.isActive() || tagSort.isActive())) {
     event.preventDefault()
     event.stopPropagation()
@@ -3666,12 +3627,7 @@ function onDocumentKeydown(event: KeyboardEvent): void {
  */
 function onWindowKeydown(event: KeyboardEvent): void {
   if (!props.open || event.defaultPrevented || event.key !== 'Escape') return
-  if (discardConfirmOpen.value) {
-    event.preventDefault()
-    event.stopPropagation()
-    cancelDiscardConfirm()
-    return
-  }
+  if (discardConfirmOpen.value) return
   if (event.key === 'Escape' && (triggerSort.isActive() || tagSort.isActive())) {
     event.preventDefault()
     event.stopPropagation()
@@ -3877,7 +3833,7 @@ onBeforeUnmount(() => {
                     :data-fit="stageFit"
                     @click="toggleStageFit"
                   >
-                    {{ stageFit === 'contain' ? t('webui.detail.fitShort', {}) : t('webui.detail.fillShort', {}) }}
+                    {{ stageFit === 'contain' ? t('webui.detail.fillShort', {}) : t('webui.detail.fitShort', {}) }}
                   </button>
                   <button
                     v-if="stageImageSendable"
@@ -5723,44 +5679,6 @@ onBeforeUnmount(() => {
               </div>
             </template>
           </div>
-          <div
-            v-if="discardConfirmOpen"
-            class="fixed inset-0 z-[98] flex items-center justify-center bg-black/45 p-4"
-            data-testid="detail-discard-backdrop"
-            @pointerdown.stop.self="cancelDiscardConfirm"
-          >
-            <div
-              role="alertdialog"
-              aria-modal="true"
-              aria-labelledby="detail-discard-title"
-              aria-describedby="detail-discard-body"
-              class="w-[min(360px,calc(100vw-32px))] rounded-xl border border-line-strong bg-sheet p-4 text-ink shadow-[var(--lm-shadow)]"
-              data-testid="detail-discard-dialog"
-            >
-              <h2 id="detail-discard-title" class="text-sm font-semibold text-ink">
-                {{ t('webui.detail.discardInlineTitle', {}) }}
-              </h2>
-              <p id="detail-discard-body" class="mt-1.5 text-xs leading-relaxed text-muted">
-                {{ t('webui.detail.metaModal.discardBody', {}) }}
-              </p>
-              <div class="mt-4 flex justify-end gap-2">
-                <button
-                  ref="discardCancelBtn"
-                  type="button"
-                  class="lm-inline-cancel-btn"
-                  data-testid="detail-discard-cancel"
-                  @click="cancelDiscardConfirm"
-                >{{ t('webui.detail.metaModal.keepEditing', {}) }}</button>
-                <button
-                  ref="discardConfirmBtn"
-                  type="button"
-                  class="inline-flex h-8 items-center justify-center rounded-[7px] border border-danger/45 bg-danger/15 px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25"
-                  data-testid="detail-discard-confirm"
-                  @click="confirmDiscardAndRun"
-                >{{ t('webui.detail.metaModal.discardChanges', {}) }}</button>
-              </div>
-            </div>
-          </div>
         </section>
         <BackToTopButton
           :targets="[sheetEl, inspectorEl, showcaseEl]"
@@ -5858,6 +5776,12 @@ onBeforeUnmount(() => {
     @select="onModelNodeSelect"
     @exclude-class="onModelNodeExclude"
     @close="modelSendSelector.open = false"
+  />
+  <DiscardChangesDialog
+    :open="discardConfirmOpen"
+    :testids="{ overlay: 'detail-discard-backdrop', dialog: 'detail-discard-dialog', cancel: 'detail-discard-cancel', accept: 'detail-discard-confirm' }"
+    @cancel="cancelDiscardConfirm"
+    @confirm="confirmDiscardAndRun"
   />
   <ModelConfirmDialog
     :open="modelDelete.open"

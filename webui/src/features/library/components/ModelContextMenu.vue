@@ -31,7 +31,6 @@ import { t } from '@/i18n'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import { buildCardMenuItems, cardMenuContext, type CardMenuActionId, type CardMenuIcon, type CardMenuItem } from '../modelActions'
 import type { CardSendKind } from '../modelLibraryProfile'
-import { getSubtypeBadge } from '@/lib/model'
 
 const props = withDefaults(
   defineProps<{
@@ -84,7 +83,7 @@ const ICONS: Record<CardMenuIcon, unknown> = {
 function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
   return items.map((item) => ({
     id: item.id,
-    label: t(item.labelKey, item.params, item.fallback),
+    label: t(item.labelKey, item.params || {}),
     icon: item.icon ? ICONS[item.icon] : undefined,
     group: item.group,
     danger: item.danger,
@@ -104,7 +103,7 @@ const items = computed(() => {
   if (props.supportsMoveOther) {
     const current = String(props.model.sub_type || 'checkpoint').toLowerCase()
     const other = current === 'diffusion_model' ? 'checkpoint' : 'diffusion_model'
-    moveOtherLabel = t(`checkpoints.modelTypes.${other}`, {}, getSubtypeBadge(other).full)
+    moveOtherLabel = t(`checkpoints.modelTypes.${other}`, {})
   }
   return mapItems(
     buildCardMenuItems({

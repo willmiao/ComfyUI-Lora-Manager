@@ -60,7 +60,6 @@ export type CardMenuIcon =
 export interface CardMenuItem {
   id: string
   labelKey: string
-  fallback: string
   params?: Record<string, string>
   icon?: CardMenuIcon
   group: number
@@ -126,8 +125,8 @@ function leaf(partial: Omit<CardMenuItem, 'group'> & { group: number }): CardMen
 export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
   const sendDisabled = ctx.standalone
   const linkChildren: CardMenuItem[] = [
-    leaf({ id: 'link-civitai', group: 0, labelKey: 'loras.contextMenu.linkCivitai', fallback: 'Link to CivitAI', icon: 'external' }),
-    leaf({ id: 'link-source', group: 0, labelKey: 'loras.contextMenu.linkModelSource', fallback: 'Link to model source', icon: 'link' }),
+    leaf({ id: 'link-civitai', group: 0, labelKey: 'loras.contextMenu.linkCivitai', icon: 'external' }),
+    leaf({ id: 'link-source', group: 0, labelKey: 'loras.contextMenu.linkModelSource', icon: 'link' }),
   ]
   if (ctx.sourceLabel) {
     linkChildren.push(
@@ -135,7 +134,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
         id: 'open-source',
         group: 0,
         labelKey: 'modelCard.actions.viewOnSource',
-        fallback: 'View on {source}',
         params: { source: ctx.sourceLabel },
         icon: 'source',
       }),
@@ -148,28 +146,24 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'refresh-metadata',
       group: 0,
       labelKey: 'loras.contextMenu.refreshMetadata',
-      fallback: 'Refresh CivitAI data',
       icon: 'refresh',
     }),
     leaf({
       id: 'check-updates',
       group: 0,
       labelKey: 'loras.contextMenu.checkUpdates',
-      fallback: 'Check updates',
       icon: 'updates',
     }),
     leaf({
       id: 'edit-precision',
       group: 0,
       labelKey: 'loras.contextMenu.editPrecision',
-      fallback: 'Edit precision',
       icon: 'gauge',
     }),
     {
       id: 'link-model',
       group: 0,
       labelKey: 'loras.contextMenu.linkModel',
-      fallback: 'Link model',
       icon: 'link',
       testid: 'card-menu-link-model',
       children: linkChildren,
@@ -178,7 +172,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'enrich-hf-llm',
       group: 0,
       labelKey: 'loras.contextMenu.enrichHfAgent',
-      fallback: 'Enrich metadata with AI',
       icon: 'wand',
       disabled: ctx.enrichDisabled,
       disabledReason: ctx.enrichDisabledReason,
@@ -193,14 +186,8 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
         ctx.sendKind === 'model-widget'
           ? 'modelCard.actions.copyCheckpointName'
           : ctx.sendKind === 'prompt-append'
-            ? 'modelCard.actions.copyEmbeddingName'
+            ? 'webui.library.copyEmbeddingSyntaxLabel'
             : 'loras.contextMenu.copySyntax',
-      fallback:
-        ctx.sendKind === 'model-widget'
-          ? 'Copy checkpoint name'
-          : ctx.sendKind === 'prompt-append'
-            ? 'Copy embedding syntax'
-            : 'Copy LoRA syntax',
       icon: 'copy',
     }),
     ...(ctx.sendKind && ctx.sendKind !== 'lora'
@@ -209,7 +196,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
             id: 'send-append',
             group: 1,
             labelKey: 'checkpoints.contextMenu.sendToWorkflow',
-            fallback: 'Send to workflow',
             icon: 'send',
             disabled: sendDisabled,
             disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
@@ -221,7 +207,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
             id: 'send-workflow',
             group: 1,
             labelKey: 'loras.bulkOperations.sendToWorkflow',
-            fallback: 'Send to workflow',
             icon: 'send' as CardMenuIcon,
             testid: 'card-menu-send-workflow',
             children: [
@@ -229,7 +214,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
                 id: 'send-append',
                 group: 1,
                 labelKey: 'uiHelpers.nodeSelector.append',
-                fallback: 'Append',
                 icon: 'send',
                 disabled: sendDisabled,
                 disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
@@ -240,7 +224,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
                 id: 'send-replace',
                 group: 1,
                 labelKey: 'uiHelpers.nodeSelector.replace',
-                fallback: 'Replace',
                 icon: 'send',
                 disabled: sendDisabled,
                 disabledReason: sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : undefined,
@@ -255,7 +238,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'replace-preview',
       group: 2,
       labelKey: 'loras.contextMenu.replacePreview',
-      fallback: 'Replace preview',
       icon: 'image',
     }),
     // 3. Attributes
@@ -263,14 +245,12 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'set-rating',
       group: 3,
       labelKey: 'loras.contextMenu.setContentRating',
-      fallback: 'Set content rating',
       icon: 'shield',
     }),
     leaf({
       id: 'toggle-favorite',
       group: 3,
       labelKey: ctx.favorite ? 'modelCard.actions.removeFromFavorites' : 'modelCard.actions.addToFavorites',
-      fallback: ctx.favorite ? 'Remove from favorites' : 'Add to favorites',
       icon: 'star',
     }),
     // 4. Organize
@@ -278,7 +258,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'move-model',
       group: 4,
       labelKey: 'loras.contextMenu.moveToFolder',
-      fallback: 'Move to folder',
       icon: 'folder',
     }),
   ]
@@ -288,7 +267,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'move-other',
       group: 4,
       labelKey: 'checkpoints.contextMenu.moveToOtherTypeFolder',
-      fallback: `Move to ${ctx.moveOtherLabel} Folder`,
       params: { otherType: ctx.moveOtherLabel },
       icon: 'folder',
       testid: 'card-menu-move-other',
@@ -305,19 +283,17 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
         id: 'open-example-images',
         group: 2,
         labelKey: 'loras.contextMenu.openExamples',
-        fallback: 'Open examples folder',
         icon: 'path',
       }),
       {
         id: 'download-examples',
         group: 2,
         labelKey: 'loras.contextMenu.downloadExamples',
-        fallback: 'Download example images',
         icon: 'download',
         testid: 'card-menu-download-examples',
         children: [
-          leaf({ id: 'download-examples-missing', group: 0, labelKey: 'loras.contextMenu.downloadMissingExamples', fallback: 'Download missing', icon: 'download' }),
-          leaf({ id: 'download-examples-force', group: 0, labelKey: 'loras.contextMenu.reprocessExamples', fallback: 'Re-process all', icon: 'refresh' }),
+          leaf({ id: 'download-examples-missing', group: 0, labelKey: 'loras.contextMenu.downloadMissingExamples', icon: 'download' }),
+          leaf({ id: 'download-examples-force', group: 0, labelKey: 'loras.contextMenu.reprocessExamples', icon: 'refresh' }),
         ],
       },
     )
@@ -329,7 +305,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'restore',
       group: 5,
       labelKey: 'loras.contextMenu.restoreModel',
-      fallback: 'Restore model',
       icon: 'restore',
       accent: true,
       testid: 'card-menu-restore',
@@ -339,7 +314,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       id: 'exclude',
       group: 5,
       labelKey: 'loras.contextMenu.excludeModel',
-      fallback: 'Exclude model',
       icon: 'eyeOff',
     })
   }
@@ -347,7 +321,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     id: 'delete',
     group: 5,
     labelKey: 'loras.contextMenu.deleteModel',
-    fallback: 'Delete model',
     icon: 'trash',
     danger: true,
   })
@@ -359,7 +332,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
     const copyItem = filtered.find((item) => item.id === 'copy-syntax')
     if (copyItem) {
       copyItem.labelKey = 'loras.contextMenu.copyFilename'
-      copyItem.fallback = 'Copy model filename'
     }
     return filtered
   }
@@ -385,17 +357,15 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
               id: 'workflow-open-comfy',
               group: 1,
               labelKey: 'workflows.contextMenu.sendToComfy',
-              fallback: 'Open in ComfyUI',
               icon: 'send',
               disabled: ctx.standalone,
-              disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode') : undefined,
+              disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}) : undefined,
               testid: 'card-menu-workflow-open-comfy',
             }),
             leaf({
               id: 'workflow-copy',
               group: 1,
               labelKey: 'workflows.contextMenu.copyWorkflow',
-              fallback: 'Copy Workflow',
               icon: 'copy',
               testid: 'card-menu-workflow-copy',
             }),
@@ -403,17 +373,15 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
               id: 'workflow-update-from-comfy',
               group: 1,
               labelKey: 'workflows.contextMenu.updateFromComfy',
-              fallback: 'Update from ComfyUI',
               icon: 'refresh',
               disabled: ctx.standalone,
-              disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode') : undefined,
+              disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}) : undefined,
               testid: 'card-menu-workflow-update-from-comfy',
             }),
             leaf({
               id: 'workflow-restore',
               group: 1,
               labelKey: 'workflows.contextMenu.restoreDownloaded',
-              fallback: 'Restore Downloaded Version',
               icon: 'restore',
               testid: 'card-menu-workflow-restore',
             }),
@@ -423,7 +391,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
               id: 'wildcard-details',
               group: 1,
               labelKey: 'wildcards.actions.details',
-              fallback: 'Details',
               icon: 'file',
               testid: 'card-menu-wildcard-details',
             }),
@@ -431,7 +398,6 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
               id: 'wildcard-toggle-active',
               group: 1,
               labelKey: ctx.wildcardActive ? 'wildcards.actions.deactivate' : 'wildcards.actions.activateWithOptions',
-              fallback: ctx.wildcardActive ? 'Deactivate' : 'Activate...',
               icon: 'zap',
               testid: 'card-menu-wildcard-toggle',
             }),
@@ -444,12 +410,10 @@ export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
       const moveItem = filtered.find((item) => item.id === 'move-model')
       if (moveItem) {
         moveItem.labelKey = 'workflows.contextMenu.moveWorkflow'
-        moveItem.fallback = 'Move Workflow to Folder'
       }
       const deleteItem = filtered.find((item) => item.id === 'delete')
       if (deleteItem) {
         deleteItem.labelKey = 'workflows.contextMenu.deleteWorkflow'
-        deleteItem.fallback = 'Delete Workflow'
       }
     }
     return filtered

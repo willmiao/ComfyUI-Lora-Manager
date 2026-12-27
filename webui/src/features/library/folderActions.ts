@@ -5,10 +5,10 @@ import { t } from '@/i18n'
 
 export function validateFolderLeafName(name: string): string {
   const trimmed = (name || '').trim()
-  if (!trimmed) return t('sidebar.dragDrop.emptyFolderName', {}, 'Please enter a folder name')
-  if (trimmed.length > 120) return t('webui.folder.nameTooLong', {}, 'Folder name is too long (max 120 characters)')
+  if (!trimmed) return t('sidebar.dragDrop.emptyFolderName', {})
+  if (trimmed.length > 120) return t('webui.folder.nameTooLong', {})
   if (trimmed === '.' || trimmed === '..' || /[\\/:*?"<>|]/.test(trimmed)) {
-    return t('sidebar.dragDrop.invalidFolderName', {}, 'Folder name contains invalid characters')
+    return t('sidebar.dragDrop.invalidFolderName', {})
   }
   return ''
 }
@@ -21,7 +21,7 @@ export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean
     icon,
     testid: `folder-menu-${id}`,
     disabled,
-    ...(disabled ? { disabledReason: t('webui.folder.runningShort', {}, 'Running…') } : {}),
+    ...(disabled ? { disabledReason: t('webui.folder.runningShort', {}) } : {}),
     ...(danger ? { danger: true } : {}),
   })
   const items: ContextMenuActionItem[] = []
@@ -30,17 +30,17 @@ export function buildFolderMenuItems(opts: { folderRel: string; isRoot?: boolean
   const scanBusy = busyKey === `scan:${opts.folderRel || ''}`
   const updatesBusy = busyKey === `updates:${opts.folderRel || ''}`
   // F07 M1 / board 16 groups: scan/template, new/rename, then danger delete in its own group.
-  items.push(make('folder-scan', t('sidebar.scanFolder', {}, 'Scan this folder'), 0, FolderSearch, false, scanBusy))
+  items.push(make('folder-scan', t('sidebar.scanFolder', {}), 0, FolderSearch, false, scanBusy))
   if (isSub) {
-    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'), 0, RefreshCw, false, updatesBusy))
+    items.push(make('folder-check-updates', t('sidebar.folderUpdateCheck.label', {}), 0, RefreshCw, false, updatesBusy))
     if (opts.supportsFilenameTemplate !== false) {
-      items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}, 'Apply filename template to this folder'), 0, FileText))
+      items.push(make('apply-template', t('sidebar.applyFilenameTemplate', {}), 0, FileText))
     }
   }
-  items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}, 'New subfolder'), 1, FolderPlus))
+  items.push(make('folder-new-sub', t('sidebar.newSubfolder', {}), 1, FolderPlus))
   if (isSub) {
-    items.push(make('folder-rename', t('sidebar.renameFolder', {}, 'Rename folder'), 1, Pencil))
-    items.push(make('delete-folder', t('sidebar.deleteFolder', {}, 'Delete folder'), 2, Trash2, true))
+    items.push(make('folder-rename', t('sidebar.renameFolder', {}), 1, Pencil))
+    items.push(make('delete-folder', t('sidebar.deleteFolder', {}), 2, Trash2, true))
   }
   return items
 }

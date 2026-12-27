@@ -74,9 +74,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'name:asc',
-    nounKey: 'modelType.lora',
+    nounKey: 'webui.library.nouns.singular.lora',
     nounFallback: 'LoRA',
-    pluralNounKey: 'header.navigation.loras',
+    pluralNounKey: 'webui.library.nouns.plural.lora',
     pluralNounFallback: 'LoRAs',
   },
   checkpoints: {
@@ -99,9 +99,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsMoveOtherSubtype: true,
     subTypePair: ['checkpoint', 'diffusion_model'],
     defaultSort: 'name:asc',
-    nounKey: 'checkpoints.modelTypes.checkpoint',
+    nounKey: 'webui.library.nouns.singular.checkpoint',
     nounFallback: 'Checkpoint',
-    pluralNounKey: 'header.navigation.checkpoints',
+    pluralNounKey: 'webui.library.nouns.plural.checkpoint',
     pluralNounFallback: 'Checkpoints',
   },
   embeddings: {
@@ -123,9 +123,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'name:asc',
-    nounKey: 'modelType.embedding',
+    nounKey: 'webui.library.nouns.singular.embedding',
     nounFallback: 'Embedding',
-    pluralNounKey: 'header.navigation.embeddings',
+    pluralNounKey: 'webui.library.nouns.plural.embedding',
     pluralNounFallback: 'Embeddings',
   },
   other: {
@@ -148,9 +148,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'name:asc',
-    nounKey: '',
+    nounKey: 'webui.library.nouns.singular.other',
     nounFallback: 'Other model',
-    pluralNounKey: 'header.navigation.other',
+    pluralNounKey: 'webui.library.nouns.plural.other',
     pluralNounFallback: 'Other Models',
   },
   workflows: {
@@ -173,9 +173,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'name:asc',
-    nounKey: '',
+    nounKey: 'webui.library.nouns.singular.workflow',
     nounFallback: 'Workflow',
-    pluralNounKey: 'header.navigation.workflows',
+    pluralNounKey: 'webui.library.nouns.plural.workflow',
     pluralNounFallback: 'Workflows',
   },
   recipes: {
@@ -197,9 +197,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'date:desc',
-    nounKey: '',
+    nounKey: 'webui.library.nouns.singular.recipe',
     nounFallback: 'Recipe',
-    pluralNounKey: 'header.navigation.recipes',
+    pluralNounKey: 'webui.library.nouns.plural.recipe',
     pluralNounFallback: 'Recipes',
   },
   wildcards: {
@@ -222,9 +222,9 @@ const REGISTRY: Record<string, ModelLibraryProfile> = {
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'name:asc',
-    nounKey: '',
+    nounKey: 'webui.library.nouns.singular.wildcard',
     nounFallback: 'Wildcard',
-    pluralNounKey: 'header.navigation.wildcards',
+    pluralNounKey: 'webui.library.nouns.plural.wildcard',
     pluralNounFallback: 'Wildcards',
   },
 }
@@ -253,9 +253,9 @@ export function getModelLibraryProfile(apiPrefix: string | null | undefined): Mo
     supportsSamplingPresets: false,
     supportsMoveOtherSubtype: false,
     defaultSort: 'name:asc',
-    nounKey: '',
+    nounKey: 'webui.library.nouns.singular.model',
     nounFallback: singular.charAt(0).toUpperCase() + singular.slice(1),
-    pluralNounKey: '',
+    pluralNounKey: 'webui.library.nouns.plural.model',
     pluralNounFallback: key.charAt(0).toUpperCase() + key.slice(1),
   }
 }
@@ -284,20 +284,20 @@ export function apiPrefixForModelType(modelType: unknown): string {
 export function rootLabelText(apiPrefix: string | null | undefined): string {
   switch (apiPrefix || 'loras') {
     case 'loras':
-      return t('sidebar.loraRoot', {}, 'LoRA root')
+      return t('sidebar.loraRoot', {})
     case 'checkpoints':
-      return t('sidebar.checkpointRoot', {}, 'Checkpoint root')
+      return t('sidebar.checkpointRoot', {})
     case 'embeddings':
-      return t('sidebar.embeddingRoot', {}, 'Embedding root')
+      return t('sidebar.embeddingRoot', {})
     case 'other':
-      return t('sidebar.otherRoot', {}, 'Other root')
+      return t('sidebar.otherRoot', {})
     case 'workflows':
-      return t('sidebar.workflowRoot', {}, 'Workflow root')
+      return t('sidebar.workflowRoot', {})
     case 'wildcards':
-      return t('sidebar.wildcardRoot', {}, 'Wildcard root')
+      return t('sidebar.wildcardRoot', {})
     case 'recipes':
       return t('webui.recipes.recipeRoot', {})
     default:
-      return t('sidebar.modelRoot', {}, 'Root')
+      return t('sidebar.modelRoot', {})
   }
 }

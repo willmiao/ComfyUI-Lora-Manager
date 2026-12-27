@@ -39,6 +39,8 @@ export interface BulkRunSummary<T = unknown> {
   failed: number
   cancelled: boolean
   failedItems: T[]
+  /** Failure messages captured from rejected workers (omitted when all succeeded). */
+  failedErrors?: Array<{ item: T; message: string }>
 }
 
 const FINISHED_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'error', 'cancelled', 'rate_limited'])
@@ -242,10 +244,14 @@ export const useTaskStore = defineStore('tasks', () => {
     items: T[]
     concurrency?: number
     worker: (item: T) => Promise<void>
+    /** Custom id prefix (defaults to `bulk`, producing `bulk-N`). */
+    taskIdPrefix?: string
+    /** External cancellation signal checked before dequeuing each item. */
+    externalShouldCancel?: () => boolean
   }): Promise<BulkRunSummary<T>> {
     const batch = options.items
     const total = batch.length
-    const taskId = 'bulk-' + ++counter
+    const taskId = `${options.taskIdPrefix || 'bulk'}-${++counter}`
 
     upsert({
       id: taskId,
@@ -271,18 +277,24 @@ export const useTaskStore = defineStore('tasks', () => {
     let succeeded = 0
     let failed = 0
     const failedItems: T[] = []
+    const failedErrors: Array<{ item: T; message: string }> = []
 
     async function runWorker(): Promise<void> {
       while (!cancelled) {
+        if (options.externalShouldCancel?.()) {
+          cancelled = true
+          break
+        }
         const index = nextIndex++
         if (index >= total) return
         const item = batch[index] as T
         try {
           await options.worker(item)
           succeeded++
-        } catch {
+        } catch (error) {
           failed++
           failedItems.push(item)
+          failedErrors.push({ item, message: error instanceof Error ? error.message : String(error ?? '') })
         }
         processed++
         patch(taskId, {
@@ -295,10 +307,18 @@ export const useTaskStore = defineStore('tasks', () => {
 
     const workerCount = Math.min(concurrency, total)
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
+    if (!cancelled && options.externalShouldCancel?.()) cancelled = true
 
     unregisterCancelHandler(taskId)
 
-    const summary: BulkRunSummary<T> = { total, succeeded, failed, cancelled, failedItems }
+    const summary: BulkRunSummary<T> = {
+      total,
+      succeeded,
+      failed,
+      cancelled,
+      failedItems,
+      ...(failedErrors.length ? { failedErrors } : {}),
+    }
     const status: TaskStatus = cancelled ? 'cancelled' : failed > 0 ? 'error' : 'completed'
     const finalPatch: Partial<TaskEntry> = {
       status,

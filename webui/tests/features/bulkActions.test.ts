@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { buildBulkMenuItems } from '@/features/library/bulkActions'
+import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
+
+function withLibraryKeys(): Record<string, unknown> {
+  return {
+    ...(enCatalog as Record<string, unknown>),
+    webui: {
+      ...((enCatalog as Record<string, Record<string, unknown>>).webui || {}),
+      library: {
+        copyEmbeddingSyntaxLabel: 'Copy embedding syntax',
+        bulkDeleteNounLabel: 'Delete {count} {type}…',
+        nouns: {
+          singular: { checkpoint: 'checkpoint', embedding: 'embedding' },
+          plural: { checkpoint: 'checkpoints', embedding: 'embeddings' },
+        },
+      },
+    },
+  }
+}
 
 describe('bulk menu items', () => {
   it('disables count-dependent items at 0 selected and includes danger delete', () => {
@@ -80,5 +99,40 @@ describe('bulk menu Copy all syntax fallback', () => {
   it('disables bulk-copy-all only when selection is empty', () => {
     expect(buildBulkMenuItems({ count: 0, standalone: true }).find((i) => i.id === 'bulk-copy-all')?.disabled).toBe(true)
     expect(buildBulkMenuItems({ count: 2, standalone: false }).find((i) => i.id === 'bulk-copy-all')?.disabled).toBe(false)
+  })
+
+  it('uses Copy embedding syntax label for embedding libraries and keeps testid', () => {
+    setI18nMessagesForTests('en', withLibraryKeys())
+    for (const state of [
+      { count: 2, standalone: false, libraryKind: 'embeddings', sendKind: 'prompt-append' as const },
+      { count: 2, standalone: false, libraryKind: 'embeddings' },
+    ]) {
+      const copyAll = buildBulkMenuItems(state).find((i) => i.id === 'bulk-copy-all')!
+      expect(copyAll.label).toBe('Copy embedding syntax')
+      expect(copyAll.testid).toBe('bulk-menu-copy-all')
+    }
+    const ckptCopy = buildBulkMenuItems({ count: 2, standalone: false, libraryKind: 'checkpoints', sendKind: 'model-widget' })
+      .find((i) => i.id === 'bulk-copy-all')!
+    expect(ckptCopy.label).toBe('Copy model filename')
+  })
+})
+
+describe('bulk menu noun-aware delete label', () => {
+  it('keeps default LoRA/model delete labels when libraryKind is omitted or loras', () => {
+    expect(buildBulkMenuItems({ count: 1, standalone: false }).find((i) => i.id === 'bulk-delete')?.label).toBe('Delete 1 model…')
+    expect(buildBulkMenuItems({ count: 3, standalone: false }).find((i) => i.id === 'bulk-delete')?.label).toBe('Delete 3 models…')
+    expect(
+      buildBulkMenuItems({ count: 3, standalone: false, libraryKind: 'loras' }).find((i) => i.id === 'bulk-delete')?.label,
+    ).toBe('Delete 3 models…')
+  })
+
+  it('uses singular/plural library noun for non-loras libraryKind', () => {
+    setI18nMessagesForTests('en', withLibraryKeys())
+    expect(
+      buildBulkMenuItems({ count: 1, standalone: false, libraryKind: 'checkpoints' }).find((i) => i.id === 'bulk-delete')?.label,
+    ).toBe('Delete 1 checkpoint…')
+    expect(
+      buildBulkMenuItems({ count: 4, standalone: false, libraryKind: 'checkpoints' }).find((i) => i.id === 'bulk-delete')?.label,
+    ).toBe('Delete 4 checkpoints…')
   })
 })

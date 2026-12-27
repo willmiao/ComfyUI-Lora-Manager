@@ -4,6 +4,7 @@ import { runSequentialDownloadBatch } from '@/features/download/downloadRunner'
 import { downloadWizardState, type DownloadJobSpec } from '@/features/download/downloadUiState'
 import { classifyDownloadProgress } from '@/lib/wsProgress'
 import { useTaskStore } from '@/stores/tasks'
+import { t } from '@/i18n'
 
 function job(key: string, extra: Partial<DownloadJobSpec> = {}): DownloadJobSpec {
   return {
@@ -172,7 +173,7 @@ describe('runSequentialDownloadBatch S8 skip, WS lifecycle and retry contract', 
     wsRef.cb?.({ status: 'completed' })
     const midCard = base.taskStore.items[0]!
     expect(midCard.status).toBe('running')
-    expect(midCard.detail).toBe('Finalizing download…')
+    expect(midCard.detail).toBe(t('modals.download.status.finalizing', {}))
     expect(midCard.progress).toBe(100)
     expect(base.taskStore.history).toHaveLength(0)
 

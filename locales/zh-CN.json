@@ -283,6 +283,7 @@
         },
         "filter": {
             "title": "筛选模型",
+            "titleNoun": "[TODO: Translate] Filter {type}",
             "countTitle": "{name} —— {count} 个模型",
             "presets": "预设",
             "savePreset": "将当前激活的筛选器保存为新预设。",
@@ -4105,7 +4106,8 @@
         },
         "search": {
             "optionsTitle": "搜索选项",
-            "placeholder": "搜索模型、标签、触发词"
+            "placeholder": "搜索模型、标签、触发词",
+            "placeholderNoun": "[TODO: Translate] Search {type}, tags"
         },
         "rating": {
             "title": "内容评级",
@@ -4197,6 +4199,37 @@
             "moveSubmitMany": "移动 {count} 项",
             "moveTitleMany": "将 {count} 个 LoRA 移动到文件夹",
             "moveTitleManyItems": "[TODO: Translate] Move {count} {type} to folder",
+            "nouns": {
+                "singular": {
+                    "lora": "[TODO: Translate] LoRA",
+                    "model": "[TODO: Translate] model",
+                    "checkpoint": "[TODO: Translate] checkpoint",
+                    "embedding": "[TODO: Translate] embedding",
+                    "other": "[TODO: Translate] other model",
+                    "workflow": "[TODO: Translate] workflow",
+                    "wildcard": "[TODO: Translate] wildcard",
+                    "recipe": "[TODO: Translate] recipe"
+                },
+                "plural": {
+                    "lora": "[TODO: Translate] LoRAs",
+                    "model": "[TODO: Translate] models",
+                    "checkpoint": "[TODO: Translate] checkpoints",
+                    "embedding": "[TODO: Translate] embeddings",
+                    "other": "[TODO: Translate] other models",
+                    "workflow": "[TODO: Translate] workflows",
+                    "wildcard": "[TODO: Translate] wildcards",
+                    "recipe": "[TODO: Translate] recipes"
+                }
+            },
+            "confirmDeleteNounTitle": "[TODO: Translate] Delete {type}",
+            "confirmDeleteNounBody": "[TODO: Translate] Are you sure you want to delete this {type} and its associated files?",
+            "confirmBulkDeleteNounTitle": "[TODO: Translate] Delete {count} {type}",
+            "confirmBulkDeleteNounBody": "[TODO: Translate] Delete {count} {type} from your library?",
+            "bulkDeleteNounLabel": "[TODO: Translate] Delete {count} {type}…",
+            "bulkDoneNounSummary": "[TODO: Translate] Updated {count} {type}",
+            "movedNoun": "[TODO: Translate] Moved {count} {type}",
+            "deletedNounToast": "[TODO: Translate] Deleted {count} {type}",
+            "copyEmbeddingSyntaxLabel": "[TODO: Translate] Copy embedding syntax",
             "noCivitaiModelId": "此模型没有 CivitAI 模型 ID。",
             "typeChip": "类型",
             "autoOrganize": {
@@ -4219,6 +4252,7 @@
             "deleteOne": "删除 {count} 个模型...",
             "tagDialogSummary": "{count} 个模型 · {tags} 个标签",
             "tagDialogSummaryRecipes": "[TODO: Translate] {count} recipes · {tags} tags",
+            "tagDialogSummaryItems": "[TODO: Translate] {count} {type} · {tags} tags",
             "applyFilenameTemplateSelected": "应用文件名模板...",
             "movePartialDetail": "已移动 {ok} 个，失败 {fail} 个：{details}",
             "outsideFilter": "（筛选范围外 {count} 个）",

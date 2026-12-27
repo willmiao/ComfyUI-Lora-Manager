@@ -36,11 +36,12 @@ function parseTCalls(text: string): ParsedCall[] {
   let m: RegExpExecArray | null
   while ((m = re.exec(text)) !== null) {
     let i = re.lastIndex
-    let depth = 1
+    let parenDepth = 1
+    let braceDepth = 0
     const args: string[] = []
     let start = i
     let quote: string | null = null
-    while (i < text.length && depth > 0) {
+    while (i < text.length && parenDepth > 0) {
       const ch = text[i]!
       if (quote) {
         if (ch === '\\') {
@@ -50,14 +51,18 @@ function parseTCalls(text: string): ParsedCall[] {
         if (ch === quote) quote = null
       } else {
         if (ch === "'" || ch === '"' || ch === '`') quote = ch
-        else if (ch === '(') depth += 1
+        else if (ch === '(') parenDepth += 1
         else if (ch === ')') {
-          depth -= 1
-          if (depth === 0) {
+          if (parenDepth === 1 && braceDepth === 0) {
             args.push(text.slice(start, i).trim())
             break
           }
-        } else if (ch === ',' && depth === 1) {
+          parenDepth -= 1
+        } else if (ch === '{' || ch === '[') {
+          braceDepth += 1
+        } else if (ch === '}' || ch === ']') {
+          braceDepth = Math.max(0, braceDepth - 1)
+        } else if (ch === ',' && parenDepth === 1 && braceDepth === 0) {
           args.push(text.slice(start, i).trim())
           start = i + 1
         }
@@ -89,7 +94,9 @@ describe('i18n guardrails (P1 rule 8)', () => {
   it('inline t() fallback count never grows (ratchet budget only decreases)', () => {
     // Fallback text is shadowed by locales/en.json at runtime. Do not add new inline fallbacks;
     // add or reuse keys in locales/en.json and pass params as the 2nd argument instead.
-    const budget = 663
+    // True baseline measured 2026-12-27 with paren+brace-depth parser (old budget 663 miscounted
+    // object/array commas in 2-arg params as extra arguments).
+    const budget = 605
     const current = ALL_T_CALLS.filter(({ call }) => call.args.length >= 3).length
     expect(current).toBeLessThanOrEqual(budget)
   })

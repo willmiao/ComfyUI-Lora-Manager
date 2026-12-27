@@ -16,6 +16,17 @@ export interface ClassicFilterShape {
 export const EMPTY_WILDCARD_MARKER = '__EMPTY_WILDCARD_RESULT__'
 export const NO_TAGS_FILTER_KEY = '__no_tags__'
 export const AUTO_TAG_OPTIONS = ['I2V', 'T2V', 'TI2V', 'Lightning', 'Turbo'] as const
+
+/**
+ * Legacy `templates/components/header.html` renders the Model types section only
+ * for `loras`, `checkpoints` and `other`. Legacy `FilterManager.createAutoTagFilters()`
+ * inserts Auto Tags right after that section and returns early when it is absent,
+ * so Auto Tags shares the exact same page visibility as Model types.
+ */
+export function supportsModelTypeFilters(apiPrefix: string | undefined): boolean {
+  return apiPrefix === 'loras' || apiPrefix === 'checkpoints' || apiPrefix === 'other'
+}
+
 export const ADVANCED_LICENSE_KEYS = ['sellModel', 'genServices', 'merges', 'mergeRelicense'] as const
 export const LORA_AVAILABILITY_OPTIONS = [
   { value: 'ready', labelKey: 'webui.recipes.availReady' },

@@ -283,6 +283,7 @@
     },
     "filter": {
       "title": "Filter Models",
+      "titleNoun": "Filter {type}",
       "countTitle": "{name} — {count} models",
       "presets": "Presets",
       "savePreset": "Save current active filters as a new preset.",
@@ -4105,7 +4106,8 @@
     },
     "search": {
       "optionsTitle": "Search options",
-      "placeholder": "Search models, tags, triggers"
+      "placeholder": "Search models, tags, triggers",
+      "placeholderNoun": "Search {type}, tags"
     },
     "rating": {
       "title": "Content rating",
@@ -4197,6 +4199,37 @@
       "moveSubmitMany": "Move {count} items",
       "moveTitleMany": "Move {count} LoRAs to folder",
       "moveTitleManyItems": "Move {count} {type} to folder",
+      "nouns": {
+        "singular": {
+          "lora": "LoRA",
+          "model": "model",
+          "checkpoint": "checkpoint",
+          "embedding": "embedding",
+          "other": "other model",
+          "workflow": "workflow",
+          "wildcard": "wildcard",
+          "recipe": "recipe"
+        },
+        "plural": {
+          "lora": "LoRAs",
+          "model": "models",
+          "checkpoint": "checkpoints",
+          "embedding": "embeddings",
+          "other": "other models",
+          "workflow": "workflows",
+          "wildcard": "wildcards",
+          "recipe": "recipes"
+        }
+      },
+      "confirmDeleteNounTitle": "Delete {type}",
+      "confirmDeleteNounBody": "Are you sure you want to delete this {type} and its associated files?",
+      "confirmBulkDeleteNounTitle": "Delete {count} {type}",
+      "confirmBulkDeleteNounBody": "Delete {count} {type} from your library?",
+      "bulkDeleteNounLabel": "Delete {count} {type}…",
+      "bulkDoneNounSummary": "Updated {count} {type}",
+      "movedNoun": "Moved {count} {type}",
+      "deletedNounToast": "Deleted {count} {type}",
+      "copyEmbeddingSyntaxLabel": "Copy embedding syntax",
       "noCivitaiModelId": "This model has no CivitAI model ID.",
       "typeChip": "Type",
       "autoOrganize": {
@@ -4219,6 +4252,7 @@
       "deleteOne": "Delete {count} model…",
       "tagDialogSummary": "{count} models · {tags} tags",
       "tagDialogSummaryRecipes": "{count} recipes · {tags} tags",
+      "tagDialogSummaryItems": "{count} {type} · {tags} tags",
       "applyFilenameTemplateSelected": "Apply filename template…",
       "movePartialDetail": "{ok} moved, {fail} failed: {details}",
       "outsideFilter": "({count} outside filter)",

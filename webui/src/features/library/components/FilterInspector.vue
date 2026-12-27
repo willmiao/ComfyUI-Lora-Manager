@@ -24,6 +24,7 @@ import {
   presetEntryToPatch,
   readLoraPresets,
   removePresetEntry,
+  supportsModelTypeFilters,
   toggleTriTagArrays,
   upsertPresetEntry,
   validatePresetName,
@@ -42,6 +43,7 @@ const props = withDefaults(
 )
 const modelApi = createModelApi(props.apiPrefix)
 const isRecipe = props.apiPrefix === 'recipes'
+const showModelTypeFilters = computed(() => supportsModelTypeFilters(props.apiPrefix))
 const pagePresetKeys = pageStorageKeys(props.apiPrefix)
 const activePresetStorageKey = pagePresetKeys.activePreset
 const presetLastUsedStorageKey = pagePresetKeys.presetLastUsed
@@ -658,6 +660,8 @@ onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown, true)
   window.addEventListener('focus', refreshActivePreset)
   window.addEventListener('click', onDocumentClick)
+  // Legacy header.html renders Base Model and Tags on every page; only Model types
+  // (and its companion Auto Tags) is restricted to loras/checkpoints/other.
   modelApi.baseModels()
     .then((list) => {
       baseModels.value = Array.isArray(list) ? list : []
@@ -672,13 +676,15 @@ onMounted(() => {
     .catch(() => {
       topTags.value = []
     })
-  modelApi.modelTypes(20)
-    .then((list) => {
-      modelTypes.value = Array.isArray(list) ? list : []
-    })
-    .catch(() => {
-      modelTypes.value = []
-    })
+  if (showModelTypeFilters.value) {
+    modelApi.modelTypes(20)
+      .then((list) => {
+        modelTypes.value = Array.isArray(list) ? list : []
+      })
+      .catch(() => {
+        modelTypes.value = []
+      })
+  }
 })
 
 onBeforeUnmount(() => {
@@ -884,8 +890,8 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 2. Base model -->
-      <section class="mt-3 space-y-2 border-t border-line pt-3">
+      <!-- 2. Base model (legacy header.html shows this on all pages) -->
+      <section data-testid="filter-base-section" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.baseModel', {}) }}
@@ -920,7 +926,7 @@ onBeforeUnmount(() => {
             @click="toggleBaseModel(item.name)"
           >
             <span v-if="isBaseSelected(item.name)" aria-hidden="true" class="text-[11px] leading-none">✓</span>
-            {{ item.name === '__unknown__' ? 'Unknown' : item.name }}
+            {{ item.name === '__unknown__' ? t('common.status.unknown', {}) : item.name }}
             <span
               v-if="item.count !== undefined"
               :class="CHIP_COUNT_CLASS"
@@ -933,8 +939,8 @@ onBeforeUnmount(() => {
         </p>
       </section>
 
-      <!-- 3. Tags -->
-      <section class="mt-3 space-y-2 border-t border-line pt-3">
+      <!-- 3. Tags (legacy header.html shows Tags on all pages) -->
+      <section data-testid="filter-tags-section" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h3 class="font-sans lm-t-sm font-semibold text-ink">
@@ -1035,8 +1041,10 @@ onBeforeUnmount(() => {
         </p>
       </section>
 
-      <!-- 4. Model types & Auto tags -->
-      <section v-if="!isRecipe" class="mt-3 space-y-3 border-t border-line pt-3">
+      <!-- 4. Model types & Auto tags: legacy header.html limits Model types to
+           loras/checkpoints/other, and createAutoTagFilters() only runs where that
+           section exists (so embeddings, workflows and wildcards hide both). -->
+      <section v-if="showModelTypeFilters" data-testid="filter-model-types-section" class="mt-3 space-y-3 border-t border-line pt-3">
         <div class="space-y-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.modelTypes', {}) }}
@@ -1121,8 +1129,8 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 5. License -->
-      <section v-if="!isRecipe" class="mt-3 space-y-2 border-t border-line pt-3">
+      <!-- 5. License (legacy `current_page != 'recipes'` keeps License on workflows/wildcards too) -->
+      <section v-if="!isRecipe" data-testid="filter-license-section" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-sans lm-t-sm font-semibold text-ink">
             {{ t('header.filter.license', {}) }}

@@ -15,7 +15,7 @@ import { runSequentialDownloadBatch } from '@/features/download/downloadRunner'
 import { createPinia, setActivePinia } from 'pinia'
 import { useTaskStore } from '@/stores/tasks'
 import type { DownloadJobSpec } from '@/features/download/downloadUiState'
-import { setI18nMessagesForTests } from '@/i18n'
+import { setI18nMessagesForTests, t } from '@/i18n'
 
 describe('downloadWizard pure URL & version helpers', () => {
   it('parses CivitAI page, CivArchive and direct download URLs with fileId', () => {
@@ -149,7 +149,7 @@ describe('runSequentialDownloadBatch', () => {
     await taskStore.cancelTask(firstCard.id)
     // While cancel API done but HTTP still in flight: honest Cancelling… (status still running).
     const mid = taskStore.items.find((i) => i.id === firstCard.id)!
-    expect(mid.detail).toBe('Cancelling…')
+    expect(mid.detail).toBe(t('common.status.cancelling', {}))
     expect(mid.status).toBe('running')
 
     rejectHttp(new Error('Cancelled by user'))

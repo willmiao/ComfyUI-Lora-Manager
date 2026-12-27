@@ -67,6 +67,7 @@ import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
 import RecipeContextMenu from '@/features/recipes/components/RecipeContextMenu.vue'
 import AppConfirmDialog from '@/components/AppConfirmDialog.vue'
+import { bulkDeleteConfirmCopy, bulkDoneSummaryText, deletedToastText, libraryPluralNoun, moveDoneToastText } from './libraryNounCopy'
 import RecipeRematchSummaryDialog from '@/features/recipes/components/RecipeRematchSummaryDialog.vue'
 import { importWizardState } from '@/features/recipes/recipeImportState'
 import { useRecipeActions } from '@/features/recipes/useRecipeActions'
@@ -1827,13 +1828,9 @@ async function onDetailViewLocalVersions(payload: { modelId: number; label: stri
   )
 }
 
-/* Escape/focus containment for LibraryView-owned modal dialogs (footer choice & first-run confirm). */
+/* Escape/focus containment for footer choice modal (check-updates confirm uses AppConfirmDialog). */
 function onLocalDialogKeydown(event: KeyboardEvent): void {
-  const dialogSelector = footerChoice.open
-    ? '[data-testid="example-access-dialog"]'
-    : checkUpdatesConfirmOpen.value
-      ? '[data-testid="check-updates-confirm-dialog"]'
-      : ''
+  const dialogSelector = footerChoice.open ? '[data-testid="example-access-dialog"]' : ''
   if (!dialogSelector) return
   const root = document.querySelector<HTMLElement>(dialogSelector)
   if (!root) return
@@ -1841,7 +1838,6 @@ function onLocalDialogKeydown(event: KeyboardEvent): void {
     event.preventDefault()
     event.stopImmediatePropagation()
     if (footerChoice.open && !footerChoice.busy) footerChoice.open = false
-    if (checkUpdatesConfirmOpen.value) checkUpdatesConfirmOpen.value = false
     return
   }
   if (event.key === 'Tab') {
@@ -1861,10 +1857,9 @@ function onLocalDialogKeydown(event: KeyboardEvent): void {
   }
 }
 watch(
-  [() => footerChoice.open, checkUpdatesConfirmOpen],
-  ([fo, cu]) => {
+  () => footerChoice.open,
+  (fo) => {
     if (fo) nextTick(() => document.querySelector<HTMLElement>('[data-testid="example-access-cancel"]')?.focus())
-    else if (cu) nextTick(() => document.querySelector<HTMLElement>('[data-testid="check-updates-confirm-cancel"]')?.focus())
   },
 )
 onMounted(() => window.addEventListener('keydown', onLocalDialogKeydown, true))
@@ -2768,6 +2763,7 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() => {
       supportsExamples: profile.supportsExamples,
       supportsFilenameTemplate: profile.supportsFilenameTemplate,
       recipeBulk: isRecipeLibrary.value,
+      libraryKind: apiPrefix,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
   )
@@ -2851,7 +2847,12 @@ function onBulkMenuSelect(id: string): void {
         profile.sendKind === 'lora'
           ? selected.map((m) => buildLoraSyntax(m, ui.settings)).join(', ')
           : selected.map((m) => buildModelCopyPayload(m, profile, ui.settings).text).filter(Boolean).join('\n')
-      if (joined) void copyWithToast(joined, t('webui.bulk.copiedAll', {}, 'LoRA syntax copied'))
+      if (joined) {
+        const msg = isRecipeLibrary.value || apiPrefix === 'loras'
+          ? t('webui.bulk.copiedAll', {})
+          : t(buildModelCopyPayload(selected[0]!, profile, ui.settings).messageKey, {})
+        void copyWithToast(joined, msg)
+      }
       break
     }
     case 'bulk-refresh':
@@ -2916,9 +2917,7 @@ async function runBulkLoop(
       ? t('webui.bulk.cancelledSummary', { ok: summary.succeeded }, `Cancelled after ${summary.succeeded} updated`)
       : summary.failed > 0
         ? t('webui.bulk.partialResultFail', { ok: summary.succeeded, fail: summary.failed, name: failHint }, `${summary.succeeded} updated, ${summary.failed} failed${failHint}`)
-        : isRecipeLibrary.value
-          ? t('webui.recipes.bulkDoneSummary', { count: summary.succeeded })
-          : t('webui.bulk.doneSummary', { count: summary.succeeded }, `${summary.succeeded} models updated`),
+        : bulkDoneSummaryText(apiPrefix, summary.succeeded),
   )
   // D11: auto-exit bulk on completed run (not user cancellation).
   if (!summary.cancelled) selection.exitBulk()
@@ -2993,57 +2992,19 @@ function onBulkRematchUndone(): void {
   void invalidateRecipeCaches()
 }
 
-// Progress is reported through Task Dock / Task Center, matching LoRAs bulk runs (no modal overlay).
-const activeReimportTaskId = ref('')
+// Progress is reported through Task Dock / Task Center via reimportRecipes -> taskStore.runBulkTask.
+const reimportBulkBusy = ref(false)
 
 async function onBulkReimportRecipes(): Promise<void> {
-  if (activeReimportTaskId.value || !selection.count) return
+  if (reimportBulkBusy.value || !selection.count) return
   const recipes = selectedRecipesForBulk()
   if (!recipes.length) return
   const total = recipes.length
-  const taskId = `recipe-reimport-${Date.now()}`
-  activeReimportTaskId.value = taskId
-  let cancelRequested = false
-
-  taskStore.upsert({
-    id: taskId,
-    kind: 'bulk',
-    title: t('loras.contextMenu.reimportMetadata', {}),
-    status: 'running',
-    progress: 0,
-    currentLabel: '',
-    detail: `0 / ${total}`,
-    counters: { ok: 0, fail: 0 },
-    canCancel: true,
-    createdAt: Date.now(),
-  })
-  taskStore.registerCancelHandler(taskId, () => {
-    cancelRequested = true
-    taskStore.patch(taskId, { canCancel: false, currentLabel: t('common.status.cancelling', {}) })
-  })
-
+  reimportBulkBusy.value = true
   try {
-    const res = await reimportRecipes(recipes, {
-      isCancelled: () => cancelRequested,
-      onProgress: (p) => {
-        taskStore.patch(taskId, {
-          progress: p.total ? Math.round((p.processed / p.total) * 100) : 100,
-          currentLabel: p.label,
-          detail: `${p.processed} / ${p.total}`,
-        })
-      },
-    })
+    const res = await reimportRecipes(recipes)
     await invalidateRecipeCaches()
     if (res.completed > 0 && !res.cancelled) selection.exitBulk()
-    taskStore.patch(taskId, {
-      status: res.cancelled ? 'cancelled' : res.failed > 0 ? 'error' : 'completed',
-      canCancel: false,
-      progress: 100,
-      counters: { ok: res.completed, fail: res.failed },
-      detail: `${res.completed + res.failed} / ${total}`,
-      currentLabel: '',
-      ...(res.failed > 0 ? { errorText: `${res.failed} failed` } : {}),
-    })
     const summaryMsg = t('toast.recipes.reimportBulkComplete', {
       completed: res.completed,
       failed: res.failed,
@@ -3052,11 +3013,9 @@ async function onBulkReimportRecipes(): Promise<void> {
     if (res.failed > 0 || res.cancelled) toast.warning(summaryMsg)
     else toast.success(summaryMsg)
   } catch (error) {
-    taskStore.patch(taskId, { status: 'error', canCancel: false, errorText: (error as Error)?.message || '' })
     toast.error((error as Error)?.message || t('toast.recipes.reimportBulkFailed', {}))
   } finally {
-    taskStore.unregisterCancelHandler(taskId)
-    activeReimportTaskId.value = ''
+    reimportBulkBusy.value = false
   }
 }
 
@@ -3225,9 +3184,7 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
     if (paths.length === 1) {
       const res = await modelApi.moveModel(paths[0]!, payload.targetPath, payload.useDefaultPaths)
       if (detailPath.value === paths[0] && res.new_file_path) pushDetail(res.new_file_path, 'replace')
-      toast.success(
-        isRecipeLibrary.value ? t('webui.recipes.moveSuccessOne', { count: 1 }) : t('webui.bulk.movedOne', {}),
-      )
+      toast.success(moveDoneToastText(apiPrefix, 1))
       moveState.open = false
       await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       await queryClient.invalidateQueries({ queryKey: folderTreeKey })
@@ -3251,11 +3208,7 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
         selection.selectIds(moveState.filePaths, false)
       } else {
         moveState.open = false
-        toast.success(
-          isRecipeLibrary.value
-            ? t('webui.recipes.moveSuccessMany', { count: summary.success_count })
-            : t('webui.bulk.movedMany', { count: summary.success_count }),
-        )
+        toast.success(moveDoneToastText(apiPrefix, summary.success_count))
         selection.exitBulk()
       }
     }
@@ -3386,6 +3339,12 @@ const confirmState = reactive<{
   error: string
 }>({ open: false, kind: 'delete', targets: [], filePaths: [], busy: false, error: '' })
 
+const confirmDeleteCopy = computed(() =>
+  confirmState.kind === 'delete' || confirmState.kind === 'bulk-delete'
+    ? bulkDeleteConfirmCopy(apiPrefix, confirmState.kind, confirmState.filePaths.length)
+    : { title: '', message: '', warning: '', acceptLabel: '' },
+)
+
 function openConfirmDialog(
   kind: 'delete' | 'bulk-delete' | 'exclude' | 'restore-workflow',
   targets: LoraModel[],
@@ -3465,13 +3424,9 @@ async function onConfirmAction(): Promise<void> {
         paths[0]?.split('/').pop() ||
         ''
       const message =
-        failedCount > 0
-          ? t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`)
-          : kind === 'bulk-delete'
-            ? isRecipeLibrary.value
-              ? totalDeleted === 1 ? t('webui.recipes.deletedOneToast', {}) : t('webui.recipes.deletedManyToast', { count: totalDeleted })
-              : t('webui.bulk.deletedToastCount', { count: totalDeleted })
-            : t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`)
+        kind === 'bulk-delete' || failedCount > 0
+          ? deletedToastText(apiPrefix, totalDeleted, paths.length)
+          : t('toast.undo.deleted', { name: deletedName })
       const pushToast = failedCount > 0 ? toast.warning.bind(toast) : toast.info.bind(toast)
       pushToast(message, {
         duration: undoDurationMs,
@@ -3492,14 +3447,8 @@ async function onConfirmAction(): Promise<void> {
           }
         },
       })
-    } else if (failedCount > 0) {
-      toast.warning(t('webui.bulk.deletedPartial', { deleted: totalDeleted, total: paths.length }, `Deleted ${totalDeleted} of ${paths.length} items`))
     } else {
-      toast.success(
-        isRecipeLibrary.value
-          ? totalDeleted === 1 ? t('webui.recipes.deletedOneToast', {}) : t('webui.recipes.deletedManyToast', { count: totalDeleted })
-          : t('webui.bulk.deletedToastCount', { count: totalDeleted }),
-      )
+      toast[failedCount > 0 ? 'warning' : 'success'](deletedToastText(apiPrefix, totalDeleted, paths.length))
     }
   } catch (error) {
     confirmState.error = (error as Error)?.message || t('webui.bulk.operationFailed', {})
@@ -4977,6 +4926,7 @@ function clearFilters(): void {
       :suggestions="prioritySuggestions"
       :busy="bulkTagsBusy"
       :item-kind="isRecipeLibrary ? 'recipes' : 'models'"
+      :item-label="!isRecipeLibrary && apiPrefix !== 'loras' ? libraryPluralNoun(apiPrefix) : ''"
       @apply="onBulkTagsApply"
       @close="bulkTagsOpen = false"
     />
@@ -5015,36 +4965,10 @@ function clearFilters(): void {
       :preview-url="confirmState.targets[0]?.preview_url || ''"
       :busy="confirmState.busy"
       :error="confirmState.error"
-      :title-override="
-        isRecipeLibrary
-          ? confirmState.kind === 'bulk-delete'
-            ? t('webui.recipes.deleteTitleMany', { count: confirmState.filePaths.length })
-            : t('webui.recipes.deleteTitleOne', {})
-          : apiPrefix === 'workflows'
-            ? confirmState.kind === 'bulk-delete'
-              ? t('workflows.modals.bulkDelete.title', {})
-              : t('workflows.modals.delete.title', {})
-            : ''
-      "
-      :message-override="
-        isRecipeLibrary
-          ? confirmState.kind === 'bulk-delete'
-            ? t('webui.recipes.deleteBodyMany', { count: confirmState.filePaths.length })
-            : t('recipes.deleteModal.message', {})
-          : apiPrefix === 'workflows'
-            ? confirmState.kind === 'bulk-delete'
-              ? t('workflows.modals.bulkDelete.message', {})
-              : t('workflows.modals.delete.message', {})
-            : ''
-      "
-      :warning-override="isRecipeLibrary ? t('modals.deleteRecipe.recoverableWarning', {}) : ''"
-      :accept-label-override="
-        isRecipeLibrary
-          ? confirmState.kind === 'bulk-delete'
-            ? t('webui.recipes.bulkDeleteCta', { count: confirmState.filePaths.length })
-            : t('common.actions.delete', {})
-          : apiPrefix === 'workflows' ? t('common.actions.delete', {}) : ''
-      "
+      :title-override="confirmDeleteCopy.title"
+      :message-override="confirmDeleteCopy.message"
+      :warning-override="confirmDeleteCopy.warning"
+      :accept-label-override="confirmDeleteCopy.acceptLabel"
       @confirm="onConfirmAction"
       @cancel="confirmState.open = false"
     />
@@ -5205,23 +5129,17 @@ function clearFilters(): void {
       :initial-result="autoOrganizeSummaryModal.result"
       @close="closeAutoOrganizeSummaryModal"
     />
-    <Teleport to="body">
-      <div
-        v-if="checkUpdatesConfirmOpen"
-        class="fixed inset-0 z-[115] grid place-items-center bg-[var(--lm-overlay)] p-4"
-        data-testid="check-updates-confirm-overlay"
-        @pointerdown.self="checkUpdatesConfirmOpen = false"
-      >
-        <div role="dialog" aria-modal="true" class="w-[420px] max-w-full rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-menu-shadow)]" data-testid="check-updates-confirm-dialog">
-          <h3 class="lm-t-h2 font-semibold">{{ t('webui.updates.confirmTitle', {}, 'Check updates for all models?') }}</h3>
-          <p class="mt-2 lm-t-base leading-relaxed text-muted">{{ t('webui.updates.confirmBody', {}) }}</p>
-          <div class="mt-4 flex justify-end gap-2">
-            <button type="button" class="h-9 rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover" data-testid="check-updates-confirm-cancel" @click="checkUpdatesConfirmOpen = false">{{ t('common.cancel', {}, 'Cancel') }}</button>
-            <button type="button" class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:bg-accent-strong" data-testid="check-updates-confirm-accept" @click="onCheckUpdatesFirstRunConfirm">{{ t('loras.controls.updates.check', {}, 'Check updates') }}</button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
+    <AppConfirmDialog
+      :open="checkUpdatesConfirmOpen"
+      :title="t('webui.updates.confirmTitle', {})"
+      :body="t('webui.updates.confirmBody', {})"
+      :confirm-label="t('loras.controls.updates.check', {})"
+      :icon="Shield"
+      test-id-prefix="check-updates-confirm"
+      :testids="{ overlay: 'check-updates-confirm-overlay', dialog: 'check-updates-confirm-dialog', cancel: 'check-updates-confirm-cancel', accept: 'check-updates-confirm-accept' }"
+      @confirm="onCheckUpdatesFirstRunConfirm"
+      @cancel="checkUpdatesConfirmOpen = false"
+    />
 
     <AppContextMenu
       :open="Boolean(globalMenu)"

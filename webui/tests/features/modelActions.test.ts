@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildCardMenuItems, cardMenuContext } from '@/features/library/modelActions'
+import { setI18nMessagesForTests, t } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 import type { LoraModel } from '@/api/types'
 
 const model: LoraModel = {
@@ -47,7 +49,9 @@ describe('card context menu model', () => {
 
   it('adapts favorite label and hides source when absent without offering copy file info', () => {
     const items = buildCardMenuItems(cardMenuContext({ ...model, civitai: {}, sha256: undefined }, false))
-    expect(items.find((item) => item.id === 'toggle-favorite')!.fallback).toBe('Add to favorites')
+    const fav = items.find((item) => item.id === 'toggle-favorite')!
+    expect(fav.labelKey).toBe('modelCard.actions.addToFavorites')
+    expect(t(fav.labelKey, {})).toBe('Add to favorites')
     const link = items.find((item) => item.id === 'link-model')!
     expect(link.children?.some((child) => child.id === 'open-source')).toBe(false)
     expect(items.some((item) => item.id === 'open-example-images')).toBe(false)
@@ -94,68 +98,75 @@ describe('card context menu model', () => {
     expect(cardMenuContext({ ...model, civitai: {} }, false).sourceLabel).toBeNull()
   })
 
-  it('reuses translated context menu label keys with matching English fallbacks', () => {
+  it('reuses translated context menu label keys resolved from en.json catalog', () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     const items = buildCardMenuItems(cardMenuContext(model, false))
-    const flat = new Map<string, { labelKey: string; fallback: string }>()
+    const flat = new Map<string, { labelKey: string; label: string }>()
     for (const item of items) {
-      flat.set(item.id, { labelKey: item.labelKey, fallback: item.fallback })
+      flat.set(item.id, { labelKey: item.labelKey, label: t(item.labelKey, item.params || {}) })
       for (const child of item.children || []) {
-        flat.set(child.id, { labelKey: child.labelKey, fallback: child.fallback })
+        flat.set(child.id, { labelKey: child.labelKey, label: t(child.labelKey, child.params || {}) })
       }
     }
 
     expect(flat.get('open-example-images')).toEqual({
       labelKey: 'loras.contextMenu.openExamples',
-      fallback: 'Open examples folder',
+      label: 'Open examples folder',
     })
     expect(flat.get('refresh-metadata')).toEqual({
       labelKey: 'loras.contextMenu.refreshMetadata',
-      fallback: 'Refresh CivitAI data',
+      label: 'Refresh CivitAI data',
     })
     expect(flat.get('replace-preview')).toEqual({
       labelKey: 'loras.contextMenu.replacePreview',
-      fallback: 'Replace preview',
+      label: 'Replace preview',
     })
     expect(flat.get('send-append')).toEqual({
       labelKey: 'uiHelpers.nodeSelector.append',
-      fallback: 'Append',
+      label: 'Append',
     })
     expect(flat.get('send-replace')).toEqual({
       labelKey: 'uiHelpers.nodeSelector.replace',
-      fallback: 'Replace',
+      label: 'Replace',
     })
-    expect(flat.get('set-rating')).toEqual({
-      labelKey: 'loras.contextMenu.setContentRating',
-      fallback: 'Set content rating',
-    })
-    expect(flat.get('link-model')).toEqual({ labelKey: 'loras.contextMenu.linkModel', fallback: 'Link model' })
-    expect(flat.get('link-civitai')).toEqual({
-      labelKey: 'loras.contextMenu.linkCivitai',
-      fallback: 'Link to CivitAI',
-    })
-    expect(flat.get('link-source')).toEqual({
-      labelKey: 'loras.contextMenu.linkModelSource',
-      fallback: 'Link to model source',
-    })
+    expect(flat.get('set-rating')?.labelKey).toBe('loras.contextMenu.setContentRating')
+    expect(flat.get('link-model')?.labelKey).toBe('loras.contextMenu.linkModel')
+    expect(flat.get('link-civitai')?.labelKey).toBe('loras.contextMenu.linkCivitai')
+    expect(flat.get('link-source')?.labelKey).toBe('loras.contextMenu.linkModelSource')
     expect(flat.get('move-model')).toEqual({
       labelKey: 'loras.contextMenu.moveToFolder',
-      fallback: 'Move to folder',
+      label: 'Move to folder',
     })
-    expect(flat.get('exclude')).toEqual({ labelKey: 'loras.contextMenu.excludeModel', fallback: 'Exclude model' })
-    expect(flat.get('delete')).toEqual({ labelKey: 'loras.contextMenu.deleteModel', fallback: 'Delete model' })
+    expect(flat.get('exclude')).toEqual({ labelKey: 'loras.contextMenu.excludeModel', label: 'Exclude model' })
+    expect(flat.get('delete')).toEqual({ labelKey: 'loras.contextMenu.deleteModel', label: 'Delete model' })
     expect(flat.get('copy-syntax')).toEqual({
       labelKey: 'loras.contextMenu.copySyntax',
-      fallback: 'Copy LoRA syntax',
+      label: 'Copy LoRA syntax',
     })
     expect(flat.get('edit-precision')).toEqual({
       labelKey: 'loras.contextMenu.editPrecision',
-      fallback: 'Edit precision',
+      label: 'Edit precision',
     })
     expect(flat.get('check-updates')).toEqual({
       labelKey: 'loras.contextMenu.checkUpdates',
-      fallback: 'Check updates',
+      label: 'Check updates',
     })
 
     expect(flat.has('copy-info')).toBe(false)
+  })
+
+  it('uses copyEmbeddingSyntaxLabel for embedding copy-syntax action', () => {
+    setI18nMessagesForTests('en', {
+      webui: { library: { copyEmbeddingSyntaxLabel: 'Copy embedding syntax' } },
+    })
+    const items = buildCardMenuItems({
+      ...cardMenuContext(model, false),
+      sendKind: 'prompt-append',
+      libraryKind: 'embeddings',
+    })
+    const copy = items.find((item) => item.id === 'copy-syntax')!
+    expect(copy.labelKey).toBe('webui.library.copyEmbeddingSyntaxLabel')
+    expect(copy).not.toHaveProperty('fallback')
+    expect(t(copy.labelKey, {})).toBe('Copy embedding syntax')
   })
 })

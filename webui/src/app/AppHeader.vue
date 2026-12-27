@@ -49,6 +49,8 @@ import type { ThemeMode } from '@/runtime/theme'
 import { THEME_PRESETS } from '@/runtime/themePresets'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
+import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
+import { libraryPluralNoun } from '@/features/library/libraryNounCopy'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 
 const route = useRoute()
@@ -145,6 +147,36 @@ const isLibrary = computed(
     route.path === '/embeddings',
 )
 const isRecipePage = computed(() => route.meta?.apiPrefix === 'recipes' || route.path === '/recipes')
+const headerApiPrefix = computed(() => {
+  if (isRecipePage.value) return 'recipes'
+  const metaPrefix = route.meta?.apiPrefix
+  if (typeof metaPrefix === 'string' && metaPrefix) return metaPrefix
+  return route.path.split('/').filter(Boolean)[0] || 'loras'
+})
+const headerProfile = computed(() => getModelLibraryProfile(headerApiPrefix.value))
+
+const searchPlaceholder = computed(() => {
+  if (ui.excludedModeActive) return t('webui.excluded.searchPlaceholder', {})
+  if (isRecipePage.value) return t('webui.recipes.searchPlaceholder', {})
+  if (headerApiPrefix.value === 'loras') return t('webui.search.placeholder', {})
+  return t('webui.search.placeholderNoun', { type: libraryPluralNoun(headerApiPrefix.value) })
+})
+
+const filterTitle = computed(() => {
+  // Dedicated titles match legacy header.html `filter_title_key` and avoid "Models" wording.
+  switch (headerApiPrefix.value) {
+    case 'recipes':
+      return t('recipes.filter.title', {})
+    case 'workflows':
+      return t('workflows.filter.title', {})
+    case 'wildcards':
+      return t('wildcards.filter.title', {})
+    case 'loras':
+      return t('header.filter.title', {})
+    default:
+      return t('header.filter.titleNoun', { type: libraryPluralNoun(headerApiPrefix.value) })
+  }
+})
 
 function navItemLink(item: NavItem) {
   return { path: item.path }
@@ -295,6 +327,12 @@ const searchOptionItems: { key: keyof SearchOptions; labelKey: string; fallback:
 function toggleSearchOption(key: keyof SearchOptions): void {
   ui.setSearchOption(key, !ui.searchOptions[key])
 }
+
+// Legacy header.html only offers trigger-word search on LoRAs; other pages' items
+// do not carry trigger words. This only hides the toggle, leaving saved flags intact.
+const visibleSearchOptionItems = computed(() =>
+  searchOptionItems.filter((option) => option.key !== 'triggerWords' || headerProfile.value.supportsTriggerWords),
+)
 
 // ---------------------------------------------------------------------------
 // Theme menu
@@ -481,8 +519,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           :disabled="searchBlockedByStartup"
           :value="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           :data-testid="ui.excludedModeActive ? 'excluded-search-input' : 'header-search-input'"
-          :aria-label="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : isRecipePage ? t('webui.recipes.searchPlaceholder', {}) : t('webui.search.placeholder')"
-          :placeholder="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : isRecipePage ? t('webui.recipes.searchPlaceholder', {}) : t('webui.search.placeholder', {}, 'Search models, tags, triggers')"
+          :aria-label="searchPlaceholder"
+          :placeholder="searchPlaceholder"
           class="h-full min-w-0 flex-1 bg-transparent lm-t-base text-ink outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
           autocomplete="off"
           spellcheck="false"
@@ -534,7 +572,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               </div>
               <div class="mt-2.5 flex flex-col gap-1">
                 <button
-                  v-for="option in searchOptionItems"
+                  v-for="option in visibleSearchOptionItems"
                   :key="option.key"
                   type="button"
                   class="flex h-8 items-center justify-between gap-2 rounded-md px-2 text-left lm-t-sm transition-colors hover:bg-hover"
@@ -566,8 +604,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           type="button"
           class="relative grid size-[28px] flex-none place-items-center rounded-md border transition-colors hover:bg-hover hover:text-ink"
           :class="ui.filterPanelOpen || headerFilterCount > 0 ? 'border-accent-border bg-accent-soft text-accent' : 'border-transparent text-subtle'"
-          :aria-label="isRecipePage ? t('recipes.filter.title', {}) : t('header.filter.title', {}, 'Filter Models')"
-          :title="isRecipePage ? t('recipes.filter.title', {}) : t('header.filter.title', {}, 'Filter Models')"
+          :aria-label="filterTitle"
+          :title="filterTitle"
           aria-haspopup="true"
           :disabled="searchBlockedByStartup"
           :aria-expanded="ui.filterPanelOpen ? 'true' : 'false'"

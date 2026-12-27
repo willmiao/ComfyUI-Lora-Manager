@@ -5,6 +5,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
 import { setI18nMessagesForTests } from '@/i18n'
+import enCatalog from '../../../locales/en.json'
 import type { LoraModel } from '@/api/types'
 import { useUiStore } from '@/stores/ui'
 import { useSelectionStore } from '@/stores/selection'
@@ -104,7 +105,7 @@ async function selectCard(index: number): Promise<void> {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog)
   localStorage.clear()
   document.body.innerHTML = ''
   api.fetchLoras.mockReset()
@@ -209,7 +210,9 @@ describe('LibraryView S2 bulk & lifecycle integration', () => {
     q('bulk-actions-trigger').click()
     await settle(5)
     q('bulk-menu-bulk-move').click()
-    await settle(20)
+    for (let i = 0; i < 60 && !qExists('move-model-dialog'); i++) {
+      await settle(15)
+    }
     expect(qExists('move-model-dialog')).toBe(true)
 
     // Select folder node in tree if expanded, else root path target preview already non-empty.

@@ -7,6 +7,7 @@ import {
 } from '@/api/lora'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
+import { t } from '@/i18n'
 import { runtime } from '@/runtime/adapter'
 import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { runSequentialDownloadBatch, defaultOpenDownloadProgress } from './downloadRunner'
@@ -104,7 +105,7 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
     status: 'running',
     progress: 0,
     bytesLabel: '',
-    detail: 'Starting download…',
+    detail: t('modals.download.status.preparing', {}),
     canCancel: true,
     earlyAccess: false,
     earlyAccessUrl: job.earlyAccessUrl!,
@@ -156,8 +157,9 @@ export async function startInlineVersionDownload(opts: StartInlineDownloadOption
 
   const r = summary.results[0]
   if (r?.skipped) {
+    // Structured skip outcome drives inline status (runner already patched detail).
     entry.status = 'skipped'
-    if (!entry.detail || entry.detail === 'Downloaded') entry.detail = 'Skipped by download rule'
+    if (!entry.detail) entry.detail = t('recipes.batchImport.skipped', {})
   } else if (entry.status === 'running') {
     // Fallback settle status if runner settled without extra patch
     entry.status = r?.ok ? 'completed' : r?.cancelled ? 'cancelled' : 'error'

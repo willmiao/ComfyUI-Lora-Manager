@@ -13,11 +13,15 @@ const props = withDefaults(
     confirmLabel?: string
     cancelLabel?: string
     busy?: boolean
+    busyLabel?: string
     danger?: boolean
+    acceptTone?: 'accent' | 'danger' | 'warning'
+    iconTone?: 'accent' | 'danger' | 'warning'
     role?: 'dialog' | 'alertdialog'
     icon?: Component
     showCancel?: boolean
     testIdPrefix?: string
+    testids?: Partial<Record<'overlay' | 'dialog' | 'body' | 'error' | 'cancel' | 'accept', string>>
   }>(),
   {
     body: '',
@@ -26,13 +30,19 @@ const props = withDefaults(
     confirmLabel: '',
     cancelLabel: '',
     busy: false,
+    busyLabel: '',
     danger: false,
+    acceptTone: undefined,
+    iconTone: undefined,
     role: 'dialog',
     icon: undefined,
     showCancel: true,
     testIdPrefix: 'app-confirm',
+    testids: undefined,
   },
 )
+
+let lastOverlayPointerDownAt = 0
 
 const emit = defineEmits<{
   confirm: []
@@ -82,16 +92,24 @@ function onCancel(): void {
   emit('cancel')
 }
 
+function onConfirm(): void {
+  if (props.busy) return
+  emit('confirm')
+}
+
 function onOverlayPointerDown(event: MouseEvent): void {
   if (event.target !== event.currentTarget) return
   event.preventDefault()
   event.stopPropagation()
+  lastOverlayPointerDownAt = Date.now()
+  onCancel()
 }
 
 function onOverlayClick(event: MouseEvent): void {
   if (event.target !== event.currentTarget) return
   event.preventDefault()
   event.stopPropagation()
+  if (Date.now() - lastOverlayPointerDownAt < 400) return
   onCancel()
 }
 
@@ -135,7 +153,7 @@ onBeforeUnmount(() => {
     <div
       v-if="open"
       class="fixed inset-0 z-[130] flex items-center justify-center bg-[var(--lm-overlay)] p-3 backdrop-blur-[3px]"
-      :data-testid="`${testIdPrefix}-overlay`"
+      :data-testid="testids?.overlay || `${testIdPrefix}-overlay`"
       @pointerdown="onOverlayPointerDown"
       @click="onOverlayClick"
     >
@@ -147,7 +165,7 @@ onBeforeUnmount(() => {
         :aria-describedby="body ? bodyId : undefined"
         :aria-busy="busy ? 'true' : undefined"
         class="max-h-[calc(100vh-24px)] w-[min(480px,calc(100vw-24px))] overflow-y-auto rounded-2xl border border-line-strong bg-surface p-5 text-ink shadow-[var(--lm-shadow)] outline-none"
-        :data-testid="`${testIdPrefix}-dialog`"
+        :data-testid="testids?.dialog || `${testIdPrefix}-dialog`"
         @pointerdown.stop
         @click.stop
       >
@@ -155,7 +173,11 @@ onBeforeUnmount(() => {
           <span
             v-if="effectiveIcon"
             class="grid size-10 shrink-0 place-items-center rounded-xl border"
-            :class="danger ? 'border-danger/40 bg-danger/10 text-danger' : 'border-accent/30 bg-accent-soft text-accent'"
+            :class="(iconTone || (danger ? 'danger' : 'accent')) === 'danger'
+              ? 'border-danger/40 bg-danger/10 text-danger'
+              : (iconTone || (danger ? 'danger' : 'accent')) === 'warning'
+                ? 'border-amber/40 bg-amber/10 text-amber'
+                : 'border-accent/30 bg-accent-soft text-accent'"
             aria-hidden="true"
           >
             <component :is="effectiveIcon" :size="18" :stroke-width="1.7" />
@@ -165,7 +187,7 @@ onBeforeUnmount(() => {
           </h2>
         </div>
 
-        <p v-if="body" :id="bodyId" class="lm-t-base mt-4 leading-[1.6] text-ink-soft" :data-testid="`${testIdPrefix}-body`">{{ body }}</p>
+        <p v-if="body" :id="bodyId" class="lm-t-base mt-4 leading-[1.6] text-ink-soft" :data-testid="testids?.body || `${testIdPrefix}-body`">{{ body }}</p>
         <p v-if="note" class="mt-2 lm-t-xs leading-[1.55] text-muted">{{ note }}</p>
 
         <slot />
@@ -174,7 +196,7 @@ onBeforeUnmount(() => {
           v-if="error"
           role="alert"
           class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-xs leading-relaxed text-danger"
-          :data-testid="`${testIdPrefix}-error`"
+          :data-testid="testids?.error || `${testIdPrefix}-error`"
         >
           {{ error }}
         </p>
@@ -186,7 +208,7 @@ onBeforeUnmount(() => {
             type="button"
             class="inline-flex h-[34px] items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
-            :data-testid="`${testIdPrefix}-cancel`"
+            :data-testid="testids?.cancel || `${testIdPrefix}-cancel`"
             @click="onCancel"
           >
             {{ cancelText }}
@@ -196,17 +218,19 @@ onBeforeUnmount(() => {
             type="button"
             class="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
             :class="
-              danger
+              (acceptTone || (danger ? 'danger' : 'accent')) === 'danger'
                 ? 'bg-danger-solid text-danger-solid-ink shadow-[0_2px_8px_rgba(169,71,82,0.28)] hover:bg-danger-solid/90'
-                : 'bg-accent text-accent-ink hover:bg-accent-strong'
+                : (acceptTone || (danger ? 'danger' : 'accent')) === 'warning'
+                  ? 'border border-amber/40 bg-amber/10 text-amber hover:bg-amber/20'
+                  : 'bg-accent text-accent-ink hover:bg-accent-strong'
             "
             :disabled="busy"
             :aria-busy="busy ? 'true' : undefined"
-            :data-testid="`${testIdPrefix}-accept`"
-            @click="emit('confirm')"
+            :data-testid="testids?.accept || `${testIdPrefix}-accept`"
+            @click="onConfirm"
           >
             <LoaderCircle v-if="busy" :size="14" :stroke-width="1.9" class="animate-spin" aria-hidden="true" />
-            {{ busy ? t('webui.library.confirmWorking', {}) : acceptText }}
+            {{ busy ? busyLabel || t('webui.library.confirmWorking', {}) : acceptText }}
           </button>
         </div>
       </div>

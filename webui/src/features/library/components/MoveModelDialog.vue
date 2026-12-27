@@ -6,6 +6,7 @@ import { type ResolveFolderCandidate } from '@/api/lora'
 import { createModelApi } from '@/api/modelApi'
 import { t } from '@/i18n'
 import FolderTree from '@/components/FolderTree.vue'
+import { libraryPluralNoun } from '../libraryNounCopy'
 
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled]):not([tabindex="-1"])',
@@ -84,11 +85,12 @@ const targetPath = computed(() => {
 })
 const destPathSegments = computed(() => (targetPath.value || '—').split('/'))
 
-const titleText = computed(() =>
-  props.count > 1
-    ? t('webui.library.moveTitleManyItems', { count: props.count, type: props.itemLabel || t('header.navigation.loras', {}) })
-    : t('loras.contextMenu.moveToFolder', {}, 'Move to folder'),
-)
+const titleText = computed(() => {
+  const type = props.itemLabel || libraryPluralNoun(props.apiPrefix)
+  return props.count > 1
+    ? t('webui.library.moveTitleManyItems', { count: props.count, type })
+    : t('loras.contextMenu.moveToFolder', {})
+})
 
 watch(
   [() => props.roots, () => props.defaultRoot, () => props.tree],

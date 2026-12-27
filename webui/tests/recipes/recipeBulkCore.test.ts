@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 
 const httpMocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -117,6 +118,10 @@ describe('extensionReimport bridge', () => {
 })
 
 describe('reimportRecipes orchestration', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
   const recipes = [
     { id: 'c1', title: 'C1', source_path: 'https://civitai.com/images/101' },
     { id: 'n1', title: 'N1', source_path: 'https://example.com/local.png' },

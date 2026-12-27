@@ -40,3 +40,18 @@ export function blurAmount(settings?: AppSettings): number {
   const raw = Number(settings?.card_blur_amount)
   return Number.isFinite(raw) && raw > 0 ? raw : 8
 }
+
+import { t } from '@/i18n'
+
+export function nsfwBadgeLabel(level: number | null | undefined): string {
+  switch (nsfwLabelKind(level)) {
+    case 'xxx':
+      return t('modelCard.nsfw.xxxRated', {})
+    case 'x':
+      return t('modelCard.nsfw.xRated', {})
+    case 'r':
+      return t('modelCard.nsfw.rRated', {})
+    default:
+      return t('modelCard.nsfw.matureContent', {})
+  }
+}

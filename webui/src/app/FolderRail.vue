@@ -35,6 +35,7 @@ import { createModelApi } from '@/api/modelApi'
 import { modelFolderTreeKey } from '@/api/queryKeys'
 import { pageStorageKeys } from '@/lib/storageKeys'
 import { getModelLibraryProfile, rootLabelText } from '@/features/library/modelLibraryProfile'
+import { librarySingularNoun, moveDoneToastText } from '@/features/library/libraryNounCopy'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import { useEverTrue } from '@/lib/useEverTrue'
 
@@ -770,28 +771,33 @@ async function runFolderScan(rel: string): Promise<void> {
   const busyKey = 'scan:' + rel
   folderActionBusyKey.value = busyKey
   tasks.setCollapsed(false)
-  tasks.upsert({
-    id: 'ws-scan',
-    kind: 'scan',
-    title: t('sidebar.scanFolder', {}, 'Scan this folder'),
-    detail: rel || 'root',
-    status: 'running',
-    progress: 0,
-    canCancel: true,
-    createdAt: Date.now(),
-  })
-  tasks.registerCancelHandler('ws-scan', async () => {
-    await modelApi.cancelTask()
-    tasks.patch('ws-scan', { canCancel: false })
-  })
+  // Scoped /scan runs the backend reconcile loop, which broadcasts WS scan progress.
+  // App.vue's WS listener updates this same 'ws-scan' card and registers the global
+  // cancel handler once — never overwrite or unregister that handler here.
+  const wsScanActive = tasks.items.some((item) => item.id === 'ws-scan' && (item.status === 'running' || item.status === 'paused'))
+  if (!wsScanActive) {
+    tasks.upsert({
+      id: 'ws-scan',
+      kind: 'scan',
+      title: t('sidebar.scanFolder', {}),
+      detail: rel || rootLabel,
+      status: 'running',
+      progress: 0,
+      canCancel: false,
+      createdAt: Date.now(),
+    })
+  }
   try {
-    await modelApi.scan({ fullRebuild: false, folder: rel || null })
-    tasks.patch('ws-scan', { status: 'completed', progress: 100, canCancel: false })
+    const res = await modelApi.scan({ fullRebuild: false, folder: rel || null })
+    const scanCancelled = (res as { status?: string } | null)?.status === 'cancelled'
+    tasks.patch('ws-scan', { status: scanCancelled ? 'cancelled' : 'completed', progress: 100, canCancel: false })
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: [apiPrefix] }),
       queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
-    toast.success(t('webui.folder.scanned', { name: rel || 'root' }, `Scanned folder: ${rel || 'root'}`))
+    if (!scanCancelled) {
+      toast.success(t('webui.folder.scanned', { name: rel || t('sidebar.modelRoot', {}) }))
+    }
   } catch (error) {
     const msg = (error as Error)?.message || t('webui.folder.scanFailed', {})
     tasks.patch('ws-scan', { status: 'error', canCancel: false, errorText: msg })
@@ -834,7 +840,7 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
     const gateText = formatGateEventsText(res.events)
     const gateSummary = summarizeGateEvents(res.events)
     if (gateSummary.total > 0 || gateText) {
-      toast.info(gateText || 'Gate changes detected', {
+      toast.info(gateText || t('webui.updates.checkDone', { count: gateSummary.total }), {
         actionLabel: t('webui.updates.showUpdates', {}, 'Show updates'),
         onAction: () => { void update({ updatesOnly: true }, { push: true }) },
       })
@@ -1113,7 +1119,7 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
     const { toMove } = partitionPathsForTargetDir(paths, destination)
     if (!toMove.length) {
       toast.info(
-        t('toast.api.allAlreadyInFolder', { type: apiPrefix === 'loras' ? 'LoRA' : 'Model' }, 'All selected models are already in the target folder'),
+        t('toast.api.allAlreadyInFolder', { type: librarySingularNoun(apiPrefix) }, 'All selected models are already in the target folder'),
       )
       return
     }
@@ -1154,13 +1160,7 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
     }
 
     if (movedPairs.length > 0 && failedItems.length === 0) {
-      if (movedPairs.length === 1) {
-        toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
-      } else {
-        toast.success(
-          t('webui.bulk.movedMany', { count: movedPairs.length }, `${movedPairs.length} models moved`),
-        )
-      }
+      toast.success(moveDoneToastText(apiPrefix, movedPairs.length))
     } else if (movedPairs.length > 0 && failedItems.length > 0) {
       const firstName = failedItems[0]!.path.split('/').pop() || ''
       toast.warning(

@@ -42,7 +42,8 @@ import BaseModelCombobox from '@/features/detail/components/BaseModelCombobox.vu
 import { openModelFileLocation, saveAppSettings } from '@/api/lora'
 import { createModelApi } from '@/api/modelApi'
 import { stripLoraTags } from '@/api/workflow'
-import { blurAmount, NSFW_LEVELS, nsfwLabelKind, shouldBlurPreview } from '@/lib/nsfw'
+import { blurAmount, NSFW_LEVELS, nsfwBadgeLabel, shouldBlurPreview } from '@/lib/nsfw'
+import { copyText as writeClipboard } from '@/lib/clipboard'
 import { buildCivitaiUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
@@ -88,6 +89,7 @@ import {
 import { useRecipeActions } from '../useRecipeActions'
 import type { RecipeCheckpointEntry, RecipeDetail, RecipeLoraEntry, ReconnectSuggestion } from '../recipeTypes'
 import AppConfirmDialog from '@/components/AppConfirmDialog.vue'
+import DiscardChangesDialog from '@/components/DiscardChangesDialog.vue'
 import RecipeInlineDownloadStatus from './RecipeInlineDownloadStatus.vue'
 import RecipeBatchDownloadBanner from './RecipeBatchDownloadBanner.vue'
 import { isRecipeMissingBatchActiveFor } from '../recipeBatchDownloadState'
@@ -112,8 +114,6 @@ const actions = useRecipeActions()
 
 const sheetEl = ref<HTMLElement | null>(null)
 const inspectorEl = ref<HTMLElement | null>(null)
-const discardDialogEl = ref<HTMLElement | null>(null)
-const discardKeepBtn = ref<HTMLButtonElement | null>(null)
 const promptBodyEl = ref<HTMLElement | null>(null)
 const negativeBodyEl = ref<HTMLElement | null>(null)
 
@@ -221,18 +221,7 @@ function toggleStageFit(): void {
 const stageBackdropSrc = computed(() =>
   !effectiveBlur.value && !isVideo.value && hasPreviewImage.value ? imageUrl.value : '',
 )
-const stageNsfwLabel = computed(() => {
-  switch (nsfwLabelKind(recipe.value?.preview_nsfw_level)) {
-    case 'xxx':
-      return t('modelCard.nsfw.xxxRated', {})
-    case 'x':
-      return t('modelCard.nsfw.xRated', {})
-    case 'r':
-      return t('modelCard.nsfw.rRated', {})
-    default:
-      return t('modelCard.nsfw.matureContent', {})
-  }
-})
+const stageNsfwLabel = computed(() => nsfwBadgeLabel(recipe.value?.preview_nsfw_level))
 
 function onStageClick(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
@@ -434,25 +423,6 @@ function onDiscardConfirm(): void {
   }
 }
 
-watch(discardAlertOpen, (open) => {
-  if (open) void nextTick(() => discardKeepBtn.value?.focus())
-})
-
-function onDiscardKeydown(event: KeyboardEvent): void {
-  if (!discardAlertOpen.value || event.key !== 'Tab' || !discardDialogEl.value) return
-  const buttons = Array.from(discardDialogEl.value.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
-  if (!buttons.length) return
-  const first = buttons[0]!
-  const last = buttons[buttons.length - 1]!
-  if (event.shiftKey && (document.activeElement === first || !discardDialogEl.value.contains(document.activeElement))) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && (document.activeElement === last || !discardDialogEl.value.contains(document.activeElement))) {
-    event.preventDefault()
-    first.focus()
-  }
-}
-
 function appendTagTokens(): boolean {
   if (!tagInputDraft.value.trim()) return true
   if (tagLiveError.value) {
@@ -616,10 +586,10 @@ onBeforeUnmount(() => {
 async function copyText(text: string, kind: 'prompt' | 'negative'): Promise<void> {
   if (!text.trim()) return
   try {
-    await navigator.clipboard.writeText(text)
+    await writeClipboard(text)
     toast.success(kind === 'prompt' ? t('webui.detail.promptCopied', {}) : t('webui.detail.negativePromptCopied', {}))
   } catch {
-    toast.error(t('webui.recipes.copyFailed', {}))
+    toast.error(t('webui.library.clipboardFailed', {}))
   }
 }
 
@@ -1080,18 +1050,7 @@ function hasExternalModalOpen(): boolean {
 }
 
 function onWindowKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Tab' && discardAlertOpen.value) {
-    onDiscardKeydown(event)
-    return
-  }
-  if (discardAlertOpen.value) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      cancelDiscard()
-    }
-    return
-  }
+  if (discardAlertOpen.value) return
   if (event.key !== 'Escape' && event.key !== 'Delete') return
   if (event.defaultPrevented) return
 
@@ -2373,61 +2332,11 @@ const rowTextBtnClass =
     @send-image="onLightboxSendImage"
   />
 
-  <!-- Discard alertdialog -->
-  <Teleport to="body">
-    <div
-      v-if="discardAlertOpen"
-      class="fixed inset-0 z-[150] grid place-items-center bg-[rgba(4,6,9,0.5)] p-4 backdrop-blur-[2px]"
-      @pointerdown.self="cancelDiscard"
-    >
-      <div
-        ref="discardDialogEl"
-        role="alertdialog"
-        aria-modal="true"
-        :aria-label="t('webui.detail.discardInlineTitle', {})"
-        class="w-[min(360px,calc(100vw-32px))] rounded-xl border border-line-strong bg-sheet p-4 text-ink shadow-[var(--lm-shadow)]"
-        data-testid="recipe-discard-alert"
-      >
-        <h2 class="m-0 text-sm font-semibold text-ink">{{ t('webui.detail.discardInlineTitle', {}) }}</h2>
-        <p class="mb-0 mt-1.5 text-xs leading-relaxed text-muted">{{ t('webui.detail.metaModal.discardBody', {}) }}</p>
-        <div class="mt-4 flex justify-end gap-1.5">
-          <button
-            ref="discardKeepBtn"
-            type="button"
-            class="lm-inline-cancel-btn"
-            data-testid="recipe-discard-keep"
-            @click="cancelDiscard"
-          >
-            {{ t('webui.detail.metaModal.keepEditing', {}) }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-8 items-center justify-center rounded-[7px] border border-danger/45 bg-danger/15 px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/25"
-            data-testid="recipe-discard-confirm"
-            @click="onDiscardConfirm"
-          >
-            {{ t('webui.detail.metaModal.discardChanges', {}) }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </Teleport>
-
-  <!-- Shared overlays -->
-  <AppConfirmDialog
-    :open="actions.deleteState.open"
-    :title="t('webui.recipes.deleteTitleOne', {})"
-    :body="t('recipes.deleteModal.message', {})"
-    :note="t('recipes.deleteModal.note', {})"
-    :confirm-label="t('common.actions.delete', {})"
-    :icon="Trash2"
-    :busy="actions.deleteState.busy"
-    :error="actions.deleteState.error"
-    :danger="true"
-    role="alertdialog"
-    test-id-prefix="recipe-confirm"
-    @cancel="actions.deleteState.open = false"
-    @confirm="actions.confirmDelete((ids) => { emit('deleted', ids); emit('close') })"
+  <DiscardChangesDialog
+    :open="discardAlertOpen"
+    :testids="{ dialog: 'recipe-discard-alert', cancel: 'recipe-discard-keep', accept: 'recipe-discard-confirm' }"
+    @cancel="cancelDiscard"
+    @confirm="onDiscardConfirm"
   />
   <NodeSelectorPopover
     :open="actions.nodeSelector.open"

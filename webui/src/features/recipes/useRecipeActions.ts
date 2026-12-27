@@ -485,8 +485,9 @@ export function useRecipeActions() {
 
   /**
    * Batch download missing LoRAs directly to default paths (no DownloadWizard).
-   * Immediate feedback via start toast (+ View tasks action), Task Dock expansion when no detail
-   * overlay covers it, a live in-detail progress banner and per-item cache invalidation.
+   * Live per-item progress bars and cancellation run in Task Dock; immediate feedback via start
+   * toast (+ View tasks action), a lightweight in-detail status/summary banner (no duplicate
+   * progress bar) and per-item cache invalidation.
    */
   async function openDownloadMissingForRecipe(recipe: Pick<RecipeSummary, 'id' | 'loras'>): Promise<void> {
     return openDownloadMissingForRecipes([recipe])

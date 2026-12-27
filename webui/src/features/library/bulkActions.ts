@@ -24,8 +24,11 @@ import {
 } from '@lucide/vue'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t as translateMenu } from '@/i18n'
+import { libraryPluralNoun, librarySingularNoun } from './libraryNounCopy'
 
 export interface BulkMenuState {
+  /** Library API prefix (e.g. `loras`, `checkpoints`, `embeddings`) for noun-aware labels. */
+  libraryKind?: string
   /** Send strategy kind (`lora` default keeps Append/Replace flyout). */
   sendKind?: 'lora' | 'model-widget' | 'prompt-append' | 'workflow-open' | 'none'
   wildcardBulk?: boolean
@@ -117,11 +120,23 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
           ? translateMenu('webui.workflow.unavailableStandalone', {})
           : undefined,
       }),
-      item('bulk-copy-all', 'loras.contextMenu.copyFilename', 'Copy model filename', 1, Copy, {
-        label: t('loras.contextMenu.copyFilename', undefined, 'Copy model filename'),
-        testid: 'bulk-menu-copy-all',
-        disabled,
-      }),
+      item(
+        'bulk-copy-all',
+        state.libraryKind === 'embeddings' || state.sendKind === 'prompt-append'
+          ? 'webui.library.copyEmbeddingSyntaxLabel'
+          : 'loras.contextMenu.copyFilename',
+        'Copy model filename',
+        1,
+        Copy,
+        {
+          label:
+            state.libraryKind === 'embeddings' || state.sendKind === 'prompt-append'
+              ? translateMenu('webui.library.copyEmbeddingSyntaxLabel', {})
+              : t('loras.contextMenu.copyFilename', undefined, 'Copy model filename'),
+          testid: 'bulk-menu-copy-all',
+          disabled,
+        },
+      ),
     )
   } else {
     const sendChildren: ContextMenuActionItem[] = [
@@ -148,10 +163,20 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
           : undefined,
         children: sendChildren,
       },
-      item('bulk-copy-all', 'webui.bulk.copyAllSyntax', 'Copy all syntax', 1, Copy, {
-        testid: 'bulk-menu-copy-all',
-        disabled,
-      }),
+      item(
+        'bulk-copy-all',
+        state.libraryKind === 'embeddings' ? 'webui.library.copyEmbeddingSyntaxLabel' : 'webui.bulk.copyAllSyntax',
+        'Copy all syntax',
+        1,
+        Copy,
+        {
+          ...(state.libraryKind === 'embeddings'
+            ? { label: translateMenu('webui.library.copyEmbeddingSyntaxLabel', {}) }
+            : {}),
+          testid: 'bulk-menu-copy-all',
+          disabled,
+        },
+      ),
     )
   }
 
@@ -228,12 +253,21 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   }
 
   // 6. Destructive
+  const customNounDeleteLabel =
+    state.libraryKind && state.libraryKind !== 'loras'
+      ? translateMenu('webui.library.bulkDeleteNounLabel', {
+          count: state.count,
+          type: state.count === 1 ? librarySingularNoun(state.libraryKind) : libraryPluralNoun(state.libraryKind),
+        })
+      : null
   items.push(
     item('bulk-delete', 'webui.bulk.deleteCount', `Delete ${state.count} models…`, 6, Trash2, {
       label:
-        state.count === 1
-          ? t('webui.bulk.deleteOne', { count: 1 }, 'Delete 1 model…')
-          : t('webui.bulk.deleteCount', { count: state.count }, `Delete ${state.count} models…`),
+        customNounDeleteLabel !== null
+          ? customNounDeleteLabel
+          : state.count === 1
+            ? t('webui.bulk.deleteOne', { count: 1 }, 'Delete 1 model…')
+            : t('webui.bulk.deleteCount', { count: state.count }, `Delete ${state.count} models…`),
       danger: true,
       testid: 'bulk-menu-bulk-delete',
     }),

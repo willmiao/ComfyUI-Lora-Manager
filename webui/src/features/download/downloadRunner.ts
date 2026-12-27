@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { classifyDownloadProgress, type WebSocketLike } from '@/lib/wsProgress'
 import type { TaskEntry } from '@/stores/tasks'
 import type {
@@ -89,7 +90,7 @@ export async function runSequentialDownloadBatch(
       if (info.status === 'skipped') {
         // A rule-skip never aborts remaining batch items; keep card non-terminal until HTTP settles.
         state.httpSkipped = true
-        state.skipMessage = info.detail || 'Skipped by download rule'
+        state.skipMessage = info.detail || t('recipes.batchImport.skipped', {})
         deps.taskStore.patch(taskId, {
           status: 'running',
           ...(info.progress !== null ? { progress: info.progress } : {}),
@@ -103,7 +104,7 @@ export async function runSequentialDownloadBatch(
         deps.taskStore.patch(taskId, {
           status: 'running',
           progress: 100,
-          detail: info.detail || 'Finalizing download…',
+          detail: info.detail || t('modals.download.status.finalizing', {}),
           canCancel: false,
         })
         return
@@ -124,7 +125,7 @@ export async function runSequentialDownloadBatch(
         status: isCancellingWait ? 'running' : nextStatus,
         ...(info.progress !== null && !isCancellingWait ? { progress: info.progress } : {}),
         ...(info.bytesLabel ? { bytesLabel: info.bytesLabel } : {}),
-        ...(isCancellingWait ? { detail: 'Cancelling…' } : info.detail ? { detail: info.detail } : {}),
+        ...(isCancellingWait ? { detail: t('common.status.cancelling', {}) } : info.detail ? { detail: info.detail } : {}),
         ...(info.status === 'error' && info.detail ? { errorText: info.detail } : {}),
         canCancel: !isCancellingWait && !state.backendCancelled && (nextStatus === 'running' || nextStatus === 'paused'),
       })
@@ -136,32 +137,33 @@ export async function runSequentialDownloadBatch(
       title: job.label,
       status: 'running',
       progress: null,
-      detail: 'Starting download…',
+      detail: t('modals.download.status.preparing', {}),
       canCancel: true,
       createdAt: Date.now(),
     })
 
     deps.taskStore.registerCancelHandler(taskId, async () => {
-      // Do NOT fake status:'cancelled' before backend confirms; show Cancelling… and stop remaining queue.
+      // Do NOT fake status:'cancelled' before backend confirms; show cancelling text and stop remaining queue.
       batchStopRequested = true
       if (state.cancelRequested) return
       state.cancelRequested = true
-      deps.taskStore.patch(taskId, { status: 'running', detail: 'Cancelling…', canCancel: false })
+      deps.taskStore.patch(taskId, { status: 'running', detail: t('common.status.cancelling', {}), canCancel: false })
       try {
         const res = (await deps.cancelDownload(downloadId)) as { success?: boolean; error?: string } | null | undefined
         if (res && typeof res === 'object' && res.success === false) {
           state.cancelRequested = false
           deps.taskStore.patch(taskId, {
             status: 'running',
-            detail: res.error || 'Cancel request rejected — download still running',
+            detail: t('toast.downloads.downloadError', { message: res.error || t('common.status.unknown', {}) }),
             canCancel: true,
           })
         }
       } catch (error) {
         state.cancelRequested = false
+        const reason = (error as { message?: string } | null)?.message || String(error || '') || t('common.status.unknown', {})
         deps.taskStore.patch(taskId, {
           status: 'running',
-          detail: (error as { message?: string } | null)?.message || 'Cancel request failed — download still running',
+          detail: t('toast.downloads.downloadError', { message: reason }),
           canCancel: true,
         })
       }
@@ -213,18 +215,18 @@ export async function runSequentialDownloadBatch(
         Boolean(resRec && typeof resRec.message === 'string' && /already exists:/i.test(String(resRec.message)))
       if (httpSkipped || state.httpSkipped) {
         skipped++
-        const msg = String(resRec?.message || state.skipMessage || 'Skipped by download rule')
+        const msg = String(resRec?.message || state.skipMessage || t('recipes.batchImport.skipped', {}))
         deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: msg })
         outcome = { key: job.key, downloadId, label: job.label, ok: true, skipped: true, cancelled: false, sourceUrl: job.sourceUrl, retryJob: job }
       } else if (state.backendCancelled) {
         cancelled++
-        deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: 'Cancelled' })
+        deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
         outcome = { key: job.key, downloadId, label: job.label, ok: false, cancelled: true, sourceUrl: job.sourceUrl, retryJob: job }
         deps.onRetryable?.(taskId, job)
       } else {
         // File finished (even if a late cancel missed) — report honest completion.
         succeeded++
-        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: state.cancelRequested ? 'Completed before cancel took effect' : 'Downloaded' })
+        deps.taskStore.patch(taskId, { status: 'completed', progress: 100, canCancel: false, detail: t('modals.download.downloaded', {}) })
         outcome = { key: job.key, downloadId, label: job.label, ok: true, cancelled: false, sourceUrl: job.sourceUrl, retryJob: job }
       }
     } catch (wrapped) {
@@ -232,7 +234,7 @@ export async function runSequentialDownloadBatch(
       const message = (error as { message?: string } | null)?.message || String(error || 'Download failed')
       if (state.backendCancelled || state.cancelRequested || isCancelMessage(message)) {
         cancelled++
-        deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: 'Cancelled' })
+        deps.taskStore.patch(taskId, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
         outcome = { key: job.key, downloadId, label: job.label, ok: false, cancelled: true, sourceUrl: job.sourceUrl, retryJob: job }
         deps.onRetryable?.(taskId, job)
       } else if (/already exists in/i.test(message)) {

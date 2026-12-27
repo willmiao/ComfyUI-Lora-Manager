@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { CheckCircle2, LoaderCircle, TriangleAlert, X } from '@lucide/vue'
 import { t } from '@/i18n'
 import { useTaskStore } from '@/stores/tasks'
+import { useUiStore } from '@/stores/ui'
 import { recipeMissingBatchState, resetRecipeMissingBatchState } from '../recipeBatchDownloadState'
 
 const props = defineProps<{
@@ -10,6 +11,7 @@ const props = defineProps<{
 }>()
 
 const taskStore = useTaskStore()
+const ui = useUiStore()
 const state = recipeMissingBatchState
 
 const isRunning = computed(() => state.phase === 'preparing' || state.phase === 'downloading')
@@ -22,19 +24,7 @@ const visible = computed(
 const currentTask = computed(() =>
   state.currentTaskId ? taskStore.items.find((task) => task.id === state.currentTaskId) || null : null,
 )
-const currentProgress = computed(() => {
-  const p = currentTask.value?.progress
-  return typeof p === 'number' && Number.isFinite(p) ? Math.round(p) : null
-})
 const settledCount = computed(() => state.ok + state.fail + state.skip + state.cancelled)
-
-const overallPercent = computed<number | null>(() => {
-  if (state.phase !== 'downloading' || !state.total) return null
-  const inFlight =
-    currentTask.value?.status === 'running' && currentProgress.value !== null ? currentProgress.value / 100 : 0
-  return Math.min(100, Math.max(0, Math.round(((settledCount.value + inFlight) / state.total) * 100)))
-})
-const barStyle = computed(() => (overallPercent.value !== null ? { width: `${overallPercent.value}%` } : undefined))
 
 const cancellingNow = computed(
   () => state.cancelRequested || Boolean(currentTask.value && currentTask.value.canCancel === false),
@@ -55,6 +45,11 @@ function onCancel(): void {
   }
   if (state.currentTaskId) void taskStore.cancelTask(state.currentTaskId)
 }
+
+function openTaskDock(): void {
+  ui.taskCenterOpen = false
+  taskStore.setCollapsed(false)
+}
 </script>
 
 <template>
@@ -73,7 +68,7 @@ function onCancel(): void {
     :role="isRunning ? 'status' : undefined"
     :aria-live="isRunning ? 'polite' : undefined"
   >
-    <!-- Active batch: overall progress + current item + counts + cancel -->
+    <!-- Lightweight in-detail status; live progress bars run in Task Dock -->
     <template v-if="isRunning">
       <div class="flex items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2 text-xs font-medium text-ink">
@@ -86,43 +81,35 @@ function onCancel(): void {
             </span>
           </template>
         </div>
-        <button
-          type="button"
-          class="inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
-          :disabled="!canCancelNow"
-          data-testid="recipe-batch-download-cancel"
-          @click="onCancel"
-        >
-          {{ cancelLabel }}
-        </button>
-      </div>
-
-      <div class="mt-2 h-1 w-full overflow-hidden rounded bg-line" data-testid="recipe-batch-download-progress">
-        <div
-          v-if="barStyle"
-          key="batch-bar-deterministic"
-          class="h-full rounded bg-accent transition-[width] duration-200"
-          :style="barStyle"
-        />
-        <div
-          v-else
-          key="batch-bar-indeterminate"
-          class="h-full w-full rounded bg-accent animate-pulse"
-        />
+        <div class="flex flex-none items-center gap-1.5">
+          <button
+            type="button"
+            class="inline-flex h-6 items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover"
+            data-testid="recipe-batch-download-view-tasks"
+            @click="openTaskDock"
+          >
+            {{ t('webui.recipes.viewTasksAction', {}) }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
+            :disabled="!canCancelNow"
+            data-testid="recipe-batch-download-cancel"
+            @click="onCancel"
+          >
+            {{ cancelLabel }}
+          </button>
+        </div>
       </div>
 
       <div v-if="state.phase === 'downloading'" class="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted">
         <span class="min-w-0 flex-1 truncate" :title="state.currentLabel" data-testid="recipe-batch-download-current">
           {{ state.currentLabel }}
         </span>
-        <div class="flex flex-none items-center gap-2 font-mono tabular-nums">
-          <span v-if="currentProgress !== null" class="text-accent">{{ currentProgress }}%</span>
-          <span v-if="currentTask?.bytesLabel" class="text-muted">{{ currentTask.bytesLabel }}</span>
-          <span data-testid="recipe-batch-download-counters">
-            {{ t('webui.tasks.okShort', {}) }} {{ state.ok }} · {{ t('webui.tasks.failShort', {}) }} {{ state.fail }}
-            <template v-if="state.skip"> · {{ t('webui.tasks.skipShort', {}) }} {{ state.skip }}</template>
-          </span>
-        </div>
+        <span class="flex-none font-mono tabular-nums" data-testid="recipe-batch-download-counters">
+          {{ t('webui.tasks.okShort', {}) }} {{ state.ok }} · {{ t('webui.tasks.failShort', {}) }} {{ state.fail }}
+          <template v-if="state.skip"> · {{ t('webui.tasks.skipShort', {}) }} {{ state.skip }}</template>
+        </span>
       </div>
     </template>
 
@@ -141,6 +128,14 @@ function onCancel(): void {
         aria-hidden="true"
       />
       <span class="min-w-0 flex-1 font-medium text-ink">{{ state.summaryText }}</span>
+      <button
+        type="button"
+        class="flex-none rounded-md border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:bg-hover"
+        data-testid="recipe-batch-download-summary-view-tasks"
+        @click="openTaskDock"
+      >
+        {{ t('webui.recipes.viewTasksAction', {}) }}
+      </button>
       <button
         type="button"
         class="grid size-5 flex-none place-items-center rounded text-muted hover:bg-hover hover:text-ink"
