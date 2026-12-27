@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
+import AppUpdateDialog from '@/components/settings/AppUpdateDialog.vue'
 import ModelRootsDialog from '@/components/settings/ModelRootsDialog.vue'
 import HelpDialog from '@/components/settings/HelpDialog.vue'
 import DoctorPanelDialog from '@/components/settings/DoctorPanelDialog.vue'
@@ -37,6 +38,7 @@ import { assignLocation } from '@/lib/navigation'
 import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
+import { useAppUpdateStore } from '@/stores/appUpdate'
 import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -114,11 +116,16 @@ async function mountSettings(initial: Record<string, unknown> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
+  const appUpdate = useAppUpdateStore(pinia)
   ui.setSettings({ language: 'en', standalone_mode: true, update_channel: 'release', ...initial })
   const Host = defineComponent({
     setup() {
       return () => [
         h(AppSettingsDialog, { open: true }),
+        h(AppUpdateDialog, {
+          open: appUpdate.dialogOpen,
+          onClose: () => appUpdate.closeDialog(),
+        }),
         h(DoctorPanelDialog, {
           open: ui.doctorDialogOpen,
           onClose: () => ui.closeDoctor(),
@@ -143,7 +150,7 @@ async function mountSettings(initial: Record<string, unknown> = {}) {
     document.body.querySelector<HTMLElement>('[data-testid="settings-nav-general"]')?.click()
     await flushPromises()
   }
-  return { wrapper: wrapper, ui }
+  return { wrapper: wrapper, ui, appUpdate }
 }
 
 beforeEach(() => {
@@ -384,6 +391,7 @@ describe('Batch 3 native panels and zero-bridge Settings', () => {
     await flushPromises()
     expect(switchAppChannel).toHaveBeenCalledTimes(1)
     expect(switchAppChannel).toHaveBeenCalledWith('nightly')
+    expect(saveAppSettings).toHaveBeenCalledWith({ update_channel: 'nightly' })
     expect(ui.settings.update_channel).toBe('nightly')
     expect(exists('app-update-reload')).toBe(true)
 
@@ -548,8 +556,9 @@ describe('Batch 4 follow-up updater self-update guard UI', () => {
     await flushPromises()
 
     expect(exists('app-update-install-type')).toBe(true)
-    expect(q('app-update-install-type').textContent).toContain('feature/webui-rewrite')
-    expect(q('app-update-install-type').textContent).toContain('d86ac11')
+    expect(q('app-update-install-type').textContent).toContain('Git')
+    expect(exists('app-update-commit')).toBe(true)
+    expect(q('app-update-commit').textContent).toContain('d86ac11')
 
     vi.mocked(performAppUpdate).mockRejectedValueOnce(
       new Error("Self-update is disabled on development git branch 'feature/webui-rewrite'. Please update through an installed release's in-app updater."),
@@ -581,6 +590,115 @@ describe('Batch 4 follow-up updater self-update guard UI', () => {
 })
 
 
+describe('Updater nightly display regressions', () => {
+  const nightlyBase = {
+    success: true,
+    current_version: 'v1.3.4',
+    update_available: false,
+    nightly: true,
+    behind_by: 0,
+    commit_date: '2026-07-28',
+    has_git: true,
+    git_info: { branch: 'main', short_hash: '8888888', commit_date: '2026-07-27' },
+    changelog: ['latest commit'],
+    releases: [
+      {
+        version: 'v3.0.0',
+        is_latest: true,
+        published_at: '2026-07-20T00:00:00Z',
+        changelog: ['Feature A'],
+      },
+    ],
+  }
+
+  async function openUpdateDialog(initial: Record<string, unknown> = {}) {
+    await mountSettings(initial)
+    q('settings-nav-about').click()
+    await flushPromises()
+    q('settings-open-update').click()
+    await flushPromises()
+  }
+
+  it('shows nightly status against main and disables Update now when up to date', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      ...nightlyBase,
+      latest_version: 'main-8888888',
+    } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
+    await openUpdateDialog({ update_channel: 'nightly' })
+
+    expect(q('app-update-latest-label').textContent).toBe('Latest main')
+    expect(q('app-update-latest-version').textContent).toBe('Up to date (8888888 · 2026-07-28)')
+    expect(q('app-update-install-type').textContent).toContain('Git')
+    expect(q('app-update-commit').textContent).toContain('8888888')
+    expect(q('app-update-commit').textContent).toContain('2026-07-27')
+    expect(exists('app-update-uptodate-badge')).toBe(true)
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+
+    const notes = q('app-update-changelog')
+    expect(notes.textContent).toContain('Latest main')
+    expect(notes.textContent).toContain('latest commit')
+    expect(notes.textContent).not.toContain('Feature A')
+  })
+
+  it('reports commits behind main and enables Update now when nightly is behind', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      ...nightlyBase,
+      latest_version: 'main-9999999',
+      update_available: true,
+      behind_by: 3,
+      commit_date: '2026-07-29',
+      changelog: ['commit one'],
+    } as unknown as Awaited<ReturnType<typeof checkAppUpdates>>)
+    await openUpdateDialog({ update_channel: 'nightly' })
+
+    expect(q('app-update-latest-version').textContent).toBe('3 commits behind main (9999999 · 2026-07-29)')
+    expect(exists('app-update-available-badge')).toBe(true)
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(false)
+  })
+
+  it('disables Update now when a check reports no update available', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.4',
+      update_available: false,
+      nightly: false,
+      has_git: false,
+    })
+    await openUpdateDialog()
+
+    expect(q('app-update-latest-version').textContent).toBe('v1.3.4')
+    expect(exists('app-update-uptodate-badge')).toBe(true)
+    expect(q<HTMLButtonElement>('app-update-now').disabled).toBe(true)
+  })
+
+  it('toggles update notifications from the dialog footer and persists the preference', async () => {
+    vi.mocked(checkAppUpdates).mockResolvedValue({
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.4',
+      update_available: false,
+      nightly: false,
+      has_git: false,
+    })
+    await openUpdateDialog()
+    const toggle = q('app-update-notifications')
+    expect(toggle.getAttribute('role')).toBe('switch')
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+
+    toggle.click()
+    await flushPromises()
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(localStorage.getItem('lora_manager_show_update_notifications')).toBe('false')
+
+    toggle.click()
+    await flushPromises()
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(localStorage.getItem('lora_manager_show_update_notifications')).toBe('true')
+  })
+})
+
+
 describe('Updater changelog array rendering regression', () => {
   it('renders changelog safely when backend returns changelog as a string array', async () => {
     vi.mocked(checkAppUpdates).mockResolvedValue({
@@ -601,7 +719,7 @@ describe('Updater changelog array rendering regression', () => {
     expect(q('app-update-changelog').textContent).toContain('Feature one')
     expect(q('app-update-changelog').textContent).toContain('Bugfix two')
     expect(q('app-update-changelog').querySelectorAll('li').length).toBe(2)
-    expect(q('app-update-install-type').textContent).toContain('main')
+    expect(q('app-update-commit').textContent).toContain('abc1234')
   })
 
   it('renders multi-release markdown changelog with bold strong tags, Latest badge and XSS sanitization', async () => {

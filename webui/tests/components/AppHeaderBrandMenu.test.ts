@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { nextTick } from 'vue'
 import AppHeader from '@/app/AppHeader.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import { UI_MODE_COOKIE, uiModeNavigation } from '@/lib/uiModeSwitch'
 import { useUiStore } from '@/stores/ui'
+import { useAppUpdateStore } from '@/stores/appUpdate'
 import enCatalog from '../../../locales/en.json'
 
 let wrapper: VueWrapper | null = null
@@ -18,6 +20,7 @@ async function mountHeader() {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore()
+  const appUpdate = useAppUpdateStore()
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ name: 'library', path: '/loras', component: { template: '<div />' } }],
@@ -28,7 +31,7 @@ async function mountHeader() {
     attachTo: document.body,
     global: { plugins: [pinia, router] },
   })
-  return { wrapper: wrapper!, ui, router }
+  return { wrapper: wrapper!, ui, router, appUpdate }
 }
 
 function q<T extends HTMLElement = HTMLElement>(testid: string): T {
@@ -102,5 +105,82 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(ui.settingsDialogOpen).toBe(true)
     expect(ui.settingsNavRequest.section).toBe('general')
     expect(document.cookie).not.toContain(`${UI_MODE_COOKIE}=legacy`)
+  })
+
+  it('surfaces update status in the brand menu and opens the update dialog', async () => {
+    const { appUpdate } = await mountHeader()
+    appUpdate.results.release = {
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.4.0',
+      update_available: true,
+      nightly: false,
+    }
+    await nextTick()
+
+    expect(q('brand-menu-update-dot')).toBeTruthy()
+    await openMenu()
+    const item = q('brand-menu-check-updates')
+    expect(item.textContent).toContain('Update available')
+    expect(item.textContent).toContain('v1.4.0')
+
+    item.click()
+    await settle(20)
+    expect(appUpdate.dialogOpen).toBe(true)
+  })
+
+  it('shows the current version in the brand menu when no update is available', async () => {
+    const { appUpdate } = await mountHeader()
+    appUpdate.results.release = {
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.3.4',
+      update_available: false,
+      nightly: false,
+    }
+    await nextTick()
+
+    expect(document.body.querySelector('[data-testid="brand-menu-update-dot"]')).toBeNull()
+    await openMenu()
+    const item = q('brand-menu-check-updates')
+    expect(item.textContent).toContain('Check for Updates')
+    expect(item.textContent).toContain('v1.3.4')
+  })
+
+  it('hides the nightly reminder dot while the three-day throttle is active', async () => {
+    const now = new Date()
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    localStorage.setItem('lora_manager_nightly_notify_date', JSON.stringify(todayKey))
+    const { ui, appUpdate } = await mountHeader()
+    ui.setSettings({ update_channel: 'nightly' })
+    appUpdate.results.nightly = {
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'main-abc1234',
+      update_available: true,
+      nightly: true,
+    }
+    await nextTick()
+
+    expect(document.body.querySelector('[data-testid="brand-menu-update-dot"]')).toBeNull()
+    await openMenu()
+    const item = q('brand-menu-check-updates')
+    expect(item.textContent).toContain('Update available')
+    expect(item.textContent).toContain('abc1234')
+  })
+
+  it('hides update reminders when notifications are disabled in storage', async () => {
+    localStorage.setItem('lora_manager_show_update_notifications', 'false')
+    const { appUpdate } = await mountHeader()
+    appUpdate.results.release = {
+      success: true,
+      current_version: 'v1.3.4',
+      latest_version: 'v1.4.0',
+      update_available: true,
+      nightly: false,
+    }
+    await nextTick()
+
+    expect(document.body.querySelector('[data-testid="brand-menu-update-dot"]')).toBeNull()
   })
 })

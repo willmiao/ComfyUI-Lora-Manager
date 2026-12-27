@@ -15,6 +15,7 @@ import { normalizeFetchSummary } from '@/features/library/metadataFetchReport'
 import { useAgentEnrichStore } from '@/stores/agentEnrich'
 import { useToastStore } from '@/stores/toasts'
 import { useBannersStore } from '@/stores/banners'
+import { useAppUpdateStore } from '@/stores/appUpdate'
 import { fetchSettings } from '@/api/lora'
 import {
   handleAgentProgressMessage,
@@ -41,6 +42,7 @@ const FilenameTemplateDialog = defineAsyncComponent(
 )
 const AppSettingsDialog = defineAsyncComponent(() => import('@/components/AppSettingsDialog.vue'))
 const DoctorPanelDialog = defineAsyncComponent(() => import('@/components/settings/DoctorPanelDialog.vue'))
+const AppUpdateDialog = defineAsyncComponent(() => import('@/components/settings/AppUpdateDialog.vue'))
 const SupportDialog = defineAsyncComponent(() => import('@/components/support/SupportDialog.vue'))
 const ExtensionDialog = defineAsyncComponent(() => import('@/components/support/ExtensionDialog.vue'))
 const AgentEnrichSetupDialog = defineAsyncComponent(() => import('@/features/library/components/AgentEnrichSetupDialog.vue'))
@@ -76,6 +78,8 @@ const settingsDialogMounted = useEverTrue(computed(() => ui.settingsDialogOpen))
 const doctorDialogMounted = useEverTrue(computed(() => ui.doctorDialogOpen))
 const supportDialogMounted = useEverTrue(computed(() => ui.supportDialogOpen))
 const extensionDialogMounted = useEverTrue(computed(() => ui.extensionDialogOpen))
+const appUpdate = useAppUpdateStore()
+const appUpdateDialogMounted = useEverTrue(computed(() => appUpdate.dialogOpen))
 const banners = useBannersStore()
 const tasks = useTaskStore()
 const queryClient = useQueryClient()
@@ -197,6 +201,7 @@ onMounted(() => {
   startupGate.startLiveUpdates()
   startupGate.syncDockTask(currentPageType.value || null)
   void banners.checkVersionMismatch()
+  void appUpdate.autoCheck()
   disposeSelectionGuard = installNativeSelectionGuard()
   hub = new FetchProgressHub({ url: runtime.wsUrl('/ws/fetch-progress') })
   unsubscribeHub = hub.onMessage((msg) => {
@@ -379,6 +384,7 @@ onBeforeUnmount(() => {
     <ToastHost />
     <TaskDock />
     <AppSettingsDialog v-if="settingsDialogMounted" :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
+    <AppUpdateDialog v-if="appUpdateDialogMounted" :open="appUpdate.dialogOpen" @close="appUpdate.closeDialog()" />
     <DoctorPanelDialog
       v-if="doctorDialogMounted"
       :open="ui.doctorDialogOpen"

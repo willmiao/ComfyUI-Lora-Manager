@@ -223,8 +223,8 @@ class UpdateRoutes:
                     UpdateRoutes._get_nightly_version(local_hash),
                     UpdateRoutes._get_remote_version()
                 )
-                remote_version, _, behind_by, commit_date = nightly_version
-                _, changelog, releases = releases_result
+                remote_version, changelog, behind_by, commit_date = nightly_version
+                _, _, releases = releases_result
             else:
                 remote_version, changelog, releases = await UpdateRoutes._get_remote_version()
                 behind_by = 0

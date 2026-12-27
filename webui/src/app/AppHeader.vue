@@ -14,6 +14,7 @@ import {
   Layers,
   Monitor,
   Moon,
+  RefreshCw,
   Search,
   Settings,
   Shapes,
@@ -40,6 +41,7 @@ import {
 } from 'reka-ui'
 import { t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
+import { useAppUpdateStore } from '@/stores/appUpdate'
 import { useStartupGateStore } from '@/stores/startupGate'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
@@ -56,10 +58,32 @@ import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 const route = useRoute()
 const router = useRouter()
 const ui = useUiStore()
+const appUpdate = useAppUpdateStore()
 const toastStore = useToastStore()
 const taskStore = useTaskStore()
 
 const uiModeSwitching = ref(false)
+
+const brandMenuUpdateLabel = computed(() =>
+  appUpdate.updateAvailable
+    ? t('webui.settings.updateAvailableLabel', {})
+    : t('update.title', {}),
+)
+const brandMenuUpdateMeta = computed(() => {
+  const res = appUpdate.committedResult
+  if (!res) return ''
+  if (appUpdate.updateAvailable) {
+    const latest = String(res.latest_version || '')
+    return appUpdate.savedChannel === 'nightly' || res.nightly
+      ? latest.replace(/^main-/, '')
+      : latest
+  }
+  return String(res.current_version || '')
+})
+
+function onBrandCheckUpdates(): void {
+  appUpdate.openDialog()
+}
 
 async function onBrandNewUiSwitchSelect(): Promise<void> {
   if (uiModeSwitching.value) return
@@ -390,7 +414,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             type="button"
             class="brand-menu-trigger -ml-2 flex h-9 flex-none items-center gap-2 rounded-lg bg-transparent px-2 select-none outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
             :aria-label="t('header.appTitle', {})"
-            :title="t('common.actions.menu', {})"
+            :title="appUpdate.shouldShowUpdateDot ? t('webui.settings.updateAvailableLabel', {}) : t('common.actions.menu', {})"
             data-testid="brand-menu-trigger"
           >
             <svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
@@ -398,6 +422,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               <path class="brand-mark-glyph" d="M7.2 6.3h4.6v8.74h2.3l4.56 4.56H7.2Z" />
             </svg>
             <span class="brand-name whitespace-nowrap lm-t-brand font-semibold tracking-[-0.015em] text-ink-strong">LoRA Manager</span>
+            <span v-if="appUpdate.shouldShowUpdateDot" class="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" data-testid="brand-menu-update-dot" />
             <ChevronDown class="brand-menu-caret -ml-0.5 text-muted" :size="14" :stroke-width="2" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
@@ -406,7 +431,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             align="start"
             :side-offset="8"
             :collision-padding="10"
-            class="z-[70] w-[204px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+            class="z-[70] w-[220px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
             data-testid="brand-menu-panel"
           >
             <DropdownMenuItem
@@ -441,6 +466,28 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             >
               <Settings :size="14" :stroke-width="1.8" class="text-muted" aria-hidden="true" />
               <span>{{ t('common.actions.settings', {}) }}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              class="flex h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 lm-t-menu outline-none data-[highlighted]:bg-hover"
+              :class="appUpdate.updateAvailable ? 'font-medium text-accent' : 'text-ink'"
+              data-testid="brand-menu-check-updates"
+              @select="onBrandCheckUpdates"
+            >
+              <span class="flex min-w-0 items-center gap-2">
+                <RefreshCw
+                  :size="14"
+                  :stroke-width="1.8"
+                  class="shrink-0"
+                  :class="appUpdate.checkingCommitted ? 'animate-spin text-muted' : appUpdate.updateAvailable ? 'text-accent' : 'text-muted'"
+                  aria-hidden="true"
+                />
+                <span class="truncate">{{ brandMenuUpdateLabel }}</span>
+              </span>
+              <span
+                v-if="brandMenuUpdateMeta"
+                class="lm-t-xs shrink-0 font-mono tabular-nums"
+                :class="appUpdate.updateAvailable ? 'text-accent' : 'text-subtle'"
+              >{{ brandMenuUpdateMeta }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>

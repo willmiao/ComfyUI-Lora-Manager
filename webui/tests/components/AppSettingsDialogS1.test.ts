@@ -10,7 +10,9 @@ import { flushPromises,
   type VueWrapper } from '@vue/test-utils'
 import { createPinia,
   setActivePinia } from 'pinia'
+import { defineComponent, h } from 'vue'
 import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
+import AppUpdateDialog from '@/components/settings/AppUpdateDialog.vue'
 import {
   fetchLlmModels,
   fetchLoraRoots,
@@ -26,6 +28,7 @@ import { fetchMetadataArchiveStatus, fetchRootList, removeMetadataArchive, start
 import { assignLocation } from '@/lib/navigation'
 import { loadI18n, setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
+import { useAppUpdateStore } from '@/stores/appUpdate'
 import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/api/lora', async (importOriginal) => ({
@@ -63,14 +66,29 @@ vi.mock('@/i18n', async (importOriginal) => ({
 }))
 
 let wrapper: VueWrapper | null = null
+let updateWrapper: VueWrapper | null = null
 
 async function mountDialog(initial: Record<string, unknown> = {}, open = true) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
+  const appUpdate = useAppUpdateStore(pinia)
   ui.setSettings({ language: 'en', standalone_mode: true, ...initial })
   wrapper = mount(AppSettingsDialog, {
     props: { open },
+    attachTo: document.body,
+    global: { plugins: [pinia] },
+  })
+  updateWrapper?.unmount()
+  const UpdateHost = defineComponent({
+    setup() {
+      return () => h(AppUpdateDialog, {
+        open: appUpdate.dialogOpen,
+        onClose: () => appUpdate.closeDialog(),
+      })
+    },
+  })
+  updateWrapper = mount(UpdateHost, {
     attachTo: document.body,
     global: { plugins: [pinia] },
   })
@@ -86,7 +104,7 @@ async function mountDialog(initial: Record<string, unknown> = {}, open = true) {
     document.body.querySelector<HTMLElement>('[data-testid="settings-nav-general"]')?.click()
     await flushPromises()
   }
-  return { wrapper: wrapper!, ui }
+  return { wrapper: wrapper!, ui, appUpdate }
 }
 
 function q<T extends HTMLElement = HTMLElement>(testId: string): T {
@@ -134,6 +152,8 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  updateWrapper?.unmount()
+  updateWrapper = null
   document.body.innerHTML = ''
 })
 

@@ -43,10 +43,10 @@ import { openComfyUISettingsNative } from '@/lib/comfySettingsNavigation'
 import { exportBackupZip, fetchBackupStatus, importBackupZip, openBackupLocation } from '@/api/maintenance'
 import { fetchMetadataArchiveStatus, fetchOtherRootsBySubtype, fetchPriorityTagSuggestions, fetchRootList, migrateSidecars, openSidecarLocation, removeMetadataArchive, startMetadataArchiveDownload, type OtherSubType, type RootKind, type SidecarMigrationPayload } from '@/api/settingsExtras'
 import HelpDialog from './settings/HelpDialog.vue'
-import AppUpdateDialog from './settings/AppUpdateDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
 import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
+import { useAppUpdateStore } from '@/stores/appUpdate'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
 import type { ThemeMode } from '@/runtime/theme'
 
@@ -57,6 +57,7 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const ui = useUiStore()
+const appUpdate = useAppUpdateStore()
 const dialogEl = ref<HTMLElement | null>(null)
 const searchInputEl = ref<HTMLInputElement | null>(null)
 const discardCardEl = ref<HTMLElement | null>(null)
@@ -777,7 +778,7 @@ function syncDraft(): void {
   }
   helpOpen.value = false
   ui.closeDoctor()
-  updateOpen.value = false
+  appUpdate.closeDialog()
   rootsManagerOpen.value = false
   sidecarMigrateOpen.value = false
   sidecarResult.value = null
@@ -919,11 +920,10 @@ const FOCUSABLE_SELECTOR = [
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
   // Root-level Doctor handles its own Escape/Tab keys and focus trap.
-  if (ui.doctorDialogOpen || ui.supportDialogOpen || ui.extensionDialogOpen) return
-  if (helpOpen.value || updateOpen.value || rootsManagerOpen.value) {
+  if (ui.doctorDialogOpen || ui.supportDialogOpen || ui.extensionDialogOpen || appUpdate.dialogOpen) return
+  if (helpOpen.value || rootsManagerOpen.value) {
     if (event.key === 'Escape') {
       if (helpOpen.value) helpOpen.value = false
-      else if (updateOpen.value) updateOpen.value = false
       else if (rootsManagerOpen.value) rootsManagerOpen.value = false
       event.preventDefault()
       event.stopPropagation()
@@ -1515,7 +1515,6 @@ function moveRootRule(idx: number, dir: -1 | 1): void {
 }
 
 const helpOpen = ref(false)
-const updateOpen = ref(false)
 const rootsManagerOpen = ref(false)
 const sidecarFeedback = ref<{ text: string; ok: boolean } | null>(null)
 const sidecarMigrateOpen = ref(false)
@@ -2108,7 +2107,7 @@ onBeforeUnmount(() => {
                   :title="t('update.title', {})"
                   :aria-label="t('update.title', {})"
                   data-testid="settings-rail-updates"
-                  @click="updateOpen = true"
+                  @click="appUpdate.openDialog()"
                 >
                   <span v-if="shortAppVersion" data-testid="settings-rail-version">{{ shortAppVersion }}</span>
                   <span v-else class="font-sans">LoRA Manager</span>
@@ -3441,7 +3440,7 @@ onBeforeUnmount(() => {
                     </span>
                     <ChevronRight :size="15" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
                   </button>
-                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-update" @click="updateOpen = true">
+                  <button type="button" class="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[14px] border border-line bg-surface px-4 py-2.5 text-left text-ink transition-colors hover:bg-hover" data-testid="settings-open-update" @click="appUpdate.openDialog()">
                     <span class="flex min-w-0 items-center gap-3">
                       <span class="grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-line bg-surface-2 text-muted" aria-hidden="true"><RefreshCw :size="16" :stroke-width="1.8" /></span>
                       <span class="text-[13.5px] font-medium text-ink">{{ t('update.tabs.updates', {}) }}</span>
@@ -3632,7 +3631,6 @@ onBeforeUnmount(() => {
     </div>
 
     <HelpDialog :open="helpOpen" @close="helpOpen = false" />
-    <AppUpdateDialog :open="updateOpen" @close="updateOpen = false" />
     <ModelRootsDialog :open="rootsManagerOpen" :standalone="ui.standalone" @close="rootsManagerOpen = false" @saved="onRootsManagerSaved" />
 </Teleport>
 </template>

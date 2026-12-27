@@ -682,6 +682,7 @@ async def test_check_updates_nightly_response_includes_behind_and_date(monkeypat
     assert data["behind_by"] == 3
     assert data["commit_date"] == "2026-07-28"
     assert data["latest_version"] == "main-8888888"
+    assert data["changelog"] == ["latest commit"]
     assert isinstance(data["releases"], list)
     assert len(data["releases"]) == 1
     assert data["releases"][0]["version"] == "v3.0.0"

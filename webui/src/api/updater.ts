@@ -18,7 +18,7 @@ export interface AppUpdateCheckResult {
   nightly?: boolean
   behind_by?: number
   commit_date?: string
-  git_info?: { commit_hash?: string; short_hash?: string; branch?: string }
+  git_info?: { commit_hash?: string; short_hash?: string; branch?: string; commit_date?: string }
   error?: string
 }
 
