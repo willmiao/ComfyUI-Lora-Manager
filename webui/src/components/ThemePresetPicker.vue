@@ -49,13 +49,13 @@ function selectPreset(id: ThemePresetId): void {
 <template>
   <div class="flex flex-col gap-2">
     <div v-if="!compact" class="flex items-center justify-between gap-2">
-      <span class="text-[12px] font-medium text-muted">{{ t('header.theme.presets', {}) }}</span>
+      <span class="lm-t-label font-medium text-muted">{{ t('header.theme.presets', {}) }}</span>
       <button
         type="button"
         data-testid="theme-preset-collapse-toggle"
         :aria-expanded="collapsed ? 'false' : 'true'"
         :aria-label="collapsed ? t('header.theme.showAllPresets', { count: THEME_PRESETS.length }) : t('header.theme.showLessPresets', {})"
-        class="inline-flex h-6 items-center gap-1 rounded-[6px] px-1.5 text-[11.5px] font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+        class="inline-flex h-6 items-center gap-1 rounded-[6px] px-1.5 lm-t-label font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
         @click.stop="setCollapsed(!collapsed)"
       >
         <span>{{ collapsed ? t('header.theme.showAllPresets', { count: THEME_PRESETS.length }) : t('header.theme.showLessPresets', {}) }}</span>
@@ -77,7 +77,7 @@ function selectPreset(id: ThemePresetId): void {
         :data-testid="`theme-preset-${preset.id}`"
         :aria-pressed="ui.themePreset === preset.id ? 'true' : 'false'"
         :title="t(preset.labelKey, {})"
-        class="inline-flex h-7 max-w-full items-center gap-1.5 rounded-[7px] border px-2.5 text-[12px] font-medium leading-none outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-accent"
+        class="inline-flex h-7 max-w-full items-center gap-1.5 rounded-[7px] border px-2.5 lm-t-label font-medium leading-none outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-accent"
         :class="ui.themePreset === preset.id
           ? 'border-accent-border bg-accent-soft text-accent'
           : 'border-line bg-surface-2 text-ink hover:border-line-strong hover:bg-hover'"
@@ -100,7 +100,7 @@ function selectPreset(id: ThemePresetId): void {
         data-testid="theme-preset-more-chip"
         :aria-label="t('header.theme.showAllPresets', { count: THEME_PRESETS.length })"
         :title="t('header.theme.showAllPresets', { count: THEME_PRESETS.length })"
-        class="inline-flex h-7 shrink-0 items-center rounded-[7px] border border-dashed border-line-strong bg-transparent px-2.5 font-mono text-[11.5px] font-medium text-muted outline-none transition-colors hover:border-accent-border hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
+        class="inline-flex h-7 shrink-0 items-center rounded-[7px] border border-dashed border-line-strong bg-transparent px-2.5 font-mono lm-t-label font-medium text-muted outline-none transition-colors hover:border-accent-border hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
         @click.stop="setCollapsed(false)"
       >+{{ hiddenCount }}</button>
     </div>

@@ -208,13 +208,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               role="tab"
               :aria-selected="activeTab === tab.id ? 'true' : 'false'"
               :data-testid="`support-tab-${tab.id}`"
-              class="flex h-8 items-center justify-center gap-1.5 rounded-[7px] px-2 text-[12.5px] transition-colors"
+              class="flex h-8 items-center justify-center gap-1.5 rounded-[7px] px-2 lm-t-label transition-colors"
               :class="activeTab === tab.id ? 'bg-accent-soft font-semibold text-accent' : 'font-medium text-muted hover:text-ink'"
               @click="selectTab(tab.id)"
               @keydown="onTabKeydown($event, tab.id)"
             >
               <span class="truncate">{{ tab.label }}</span>
-              <span v-if="tab.id === 'supporters' && totalCountText" class="font-mono text-[11.5px] font-normal opacity-85 max-[480px]:hidden">{{ totalCountText }}</span>
+              <span v-if="tab.id === 'supporters' && totalCountText" class="font-mono lm-t-label font-normal opacity-85 max-[480px]:hidden">{{ totalCountText }}</span>
             </button>
           </div>
         </div>
@@ -237,12 +237,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               </span>
               <div class="min-w-0 flex-1">
                 <div class="lm-t-base truncate font-semibold text-ink">{{ t('extension.title', {}) }}</div>
-                <div class="lm-t-xs mt-0.5 text-muted">{{ t('webui.support.extensionSub', {}) }}</div>
+                <div class="lm-t-label mt-0.5 text-muted">{{ t('webui.support.extensionSub', {}) }}</div>
               </div>
               <button
                 type="button"
                 data-testid="support-learn-more"
-                class="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-accent hover:underline"
+                class="inline-flex shrink-0 items-center gap-1 lm-t-label font-medium text-accent hover:underline"
                 @click="openExtensionDetails"
               >
                 <span>{{ t('extension.support.action', {}) }}</span>
@@ -265,9 +265,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="lm-t-base block font-semibold text-ink">Ko-fi</span>
-                  <span class="lm-t-xs mt-0.5 block text-muted">{{ t('webui.support.channels.kofiMeta', {}) }}</span>
+                  <span class="lm-t-label mt-0.5 block text-muted">{{ t('webui.support.channels.kofiMeta', {}) }}</span>
                 </span>
-                <span class="inline-flex h-[30px] shrink-0 items-center rounded-[8px] bg-accent px-3 text-[12px] font-semibold text-accent-ink">
+                <span class="inline-flex h-[30px] shrink-0 items-center rounded-[8px] bg-accent px-3 lm-t-label font-semibold text-accent-ink">
                   {{ t('header.actions.support', {}) }}
                 </span>
               </a>
@@ -285,9 +285,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="lm-t-base block font-semibold text-ink">Patreon</span>
-                  <span class="lm-t-xs mt-0.5 block text-muted">{{ t('webui.support.channels.patreonMeta', {}) }}</span>
+                  <span class="lm-t-label mt-0.5 block text-muted">{{ t('webui.support.channels.patreonMeta', {}) }}</span>
                 </span>
-                <span class="inline-flex h-[30px] shrink-0 items-center rounded-[8px] border border-line-strong bg-surface-2 px-3 text-[12px] font-medium text-ink-soft">
+                <span class="inline-flex h-[30px] shrink-0 items-center rounded-[8px] border border-line-strong bg-surface-2 px-3 lm-t-label font-medium text-ink-soft">
                   {{ t('header.actions.support', {}) }}
                 </span>
               </a>
@@ -306,9 +306,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="lm-t-base block font-semibold text-ink">爱发电</span>
-                  <span class="lm-t-xs mt-0.5 block text-muted">{{ t('webui.support.channels.kofiMeta', {}) }}</span>
+                  <span class="lm-t-label mt-0.5 block text-muted">{{ t('webui.support.channels.kofiMeta', {}) }}</span>
                 </span>
-                <span class="inline-flex h-[30px] shrink-0 items-center rounded-[8px] border border-line-strong bg-surface-2 px-3 text-[12px] font-medium text-ink-soft">
+                <span class="inline-flex h-[30px] shrink-0 items-center rounded-[8px] border border-line-strong bg-surface-2 px-3 lm-t-label font-medium text-ink-soft">
                   {{ t('header.actions.support', {}) }}
                 </span>
               </a>
@@ -326,7 +326,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="lm-t-base block font-semibold text-ink">{{ t('support.sections.wechatSupport', {}) }}</span>
-                  <span class="lm-t-xs mt-0.5 block text-muted">{{ t('webui.support.channels.qrMeta', {}) }}</span>
+                  <span class="lm-t-label mt-0.5 block text-muted">{{ t('webui.support.channels.qrMeta', {}) }}</span>
                 </span>
                 <ChevronDown :size="15" class="shrink-0 text-subtle transition-transform duration-150" :class="wechatOpen ? 'rotate-180' : ''" aria-hidden="true" />
               </button>
@@ -370,13 +370,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
           <!-- Supporters tab -->
           <div v-else role="tabpanel" data-testid="support-panel-supporters">
-            <div v-if="supportersLoading && !supporters" class="py-10 text-center text-[12.5px] text-muted">{{ t('common.status.loading', {}) }}</div>
+            <div v-if="supportersLoading && !supporters" class="py-10 text-center lm-t-label text-muted">{{ t('common.status.loading', {}) }}</div>
             <div v-else-if="supportersError && !supporters" class="flex flex-col items-center gap-2 py-8">
-              <p class="text-[12.5px] text-muted">{{ t('webui.support.loadError', {}) }}</p>
+              <p class="lm-t-label text-muted">{{ t('webui.support.loadError', {}) }}</p>
               <button
                 type="button"
                 data-testid="support-supporters-retry"
-                class="h-8 rounded-[8px] border border-line-strong bg-surface px-3 text-[12px] font-medium text-ink hover:bg-hover"
+                class="h-8 rounded-[8px] border border-line-strong bg-surface px-3 lm-t-label font-medium text-ink hover:bg-hover"
                 @click="loadSupporters(true)"
               >
                 {{ t('common.actions.retry', {}) }}
@@ -384,12 +384,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             </div>
             <template v-else>
               <div v-if="supporters?.specialThanks.length" class="mb-3">
-                <div class="lm-t-xs mb-1.5 font-medium text-muted">{{ t('support.supporters.specialThanks', {}) }}</div>
+                <div class="lm-t-label mb-1.5 font-medium text-muted">{{ t('support.supporters.specialThanks', {}) }}</div>
                 <div class="flex flex-wrap gap-1.5">
                   <span
                     v-for="name in supporters.specialThanks"
                     :key="name"
-                    class="lm-t-xs inline-flex items-center rounded-[6px] border border-accent-border bg-accent-soft px-2 py-1 font-medium text-ink"
+                    class="lm-t-label inline-flex items-center rounded-[6px] border border-accent-border bg-accent-soft px-2 py-1 font-medium text-ink"
                     data-testid="support-special-chip"
                   >{{ name }}</span>
                 </div>
@@ -403,7 +403,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                   data-testid="support-search-input"
                   :placeholder="t('webui.support.searchPlaceholder', {})"
                   :aria-label="t('webui.support.searchPlaceholder', {})"
-                  class="w-full min-w-0 bg-transparent text-[12px] text-ink outline-none placeholder:text-muted"
+                  class="w-full min-w-0 bg-transparent lm-t-label text-ink outline-none placeholder:text-muted"
                 />
               </label>
 
@@ -413,9 +413,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                   :key="name"
                   :title="name"
                   data-testid="support-name-row"
-                  class="flex h-7 items-center truncate text-[12px] text-ink-soft"
+                  class="flex h-7 items-center truncate lm-t-label text-ink-soft"
                 >{{ name }}</div>
-                <div v-if="!hasMatches" class="py-3 text-[12px] text-muted" data-testid="support-no-matches">
+                <div v-if="!hasMatches" class="py-3 lm-t-label text-muted" data-testid="support-no-matches">
                   {{ t('webui.support.noMatches', {}) }}
                 </div>
               </div>

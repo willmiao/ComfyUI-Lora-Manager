@@ -158,7 +158,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
       >
         <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <div>
-            <h3 class="text-[16px] font-semibold text-ink-strong">{{ t('webui.settings.rootManagerTitle', {}) }}</h3>
+            <h3 class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.settings.rootManagerTitle', {}) }}</h3>
           </div>
           <button type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink" :aria-label="t('common.actions.close', {})" data-testid="root-manager-close" @click="close">
             <X :size="16" />
@@ -166,14 +166,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         </div>
 
         <div class="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          <p v-if="!standalone" class="text-[12px] leading-relaxed text-muted">{{ t('webui.settings.rootManagerPluginNote', {}) }}</p>
+          <p v-if="!standalone" class="lm-t-label leading-relaxed text-muted">{{ t('webui.settings.rootManagerPluginNote', {}) }}</p>
 
           <div class="flex flex-wrap items-center gap-2">
             <button
               v-for="g in groups"
               :key="g.key"
               type="button"
-              class="h-8 rounded-lg border px-3 text-[12.5px] font-medium transition-colors"
+              class="h-8 rounded-lg border px-3 lm-t-label font-medium transition-colors"
               :class="activeGroup === g.key ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'"
               :aria-pressed="activeGroup === g.key ? 'true' : 'false'"
               :data-testid="`root-manager-tab-${g.key}`"
@@ -182,9 +182,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </div>
 
           <div class="overflow-hidden rounded-[12px] border border-line bg-surface" data-testid="root-manager-list">
-            <div v-if="!draft[activeGroup].length" class="px-4 py-4 text-[12.5px] text-subtle">{{ t('settings.downloadSkipBaseModels.summary.none', {}) }}</div>
+            <div v-if="!draft[activeGroup].length" class="px-4 py-4 lm-t-label text-subtle">{{ t('settings.downloadSkipBaseModels.summary.none', {}) }}</div>
             <div v-for="(p, idx) in draft[activeGroup]" :key="p" class="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
-              <span class="min-w-0 flex-1 truncate font-mono text-[12.5px] text-ink" :title="p" :data-testid="`root-manager-item-${idx}`">{{ p }}</span>
+              <span class="min-w-0 flex-1 truncate font-mono lm-t-label text-ink" :title="p" :data-testid="`root-manager-item-${idx}`">{{ p }}</span>
               <button type="button" class="grid size-7 shrink-0 place-items-center rounded-md text-subtle hover:text-danger" :aria-label="t('settings.downloadRootRules.removeRule', {})" :data-testid="`root-manager-remove-${idx}`" @click="removeFolder(idx)">
                 <X :size="14" />
               </button>
@@ -196,23 +196,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               v-model="addPathText"
               type="text"
               :placeholder="t('webui.settings.rootManagerAddPlaceholder', {})"
-              class="h-10 min-w-[240px] flex-1 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 font-mono text-[12.5px] text-ink outline-none focus:border-accent"
+              class="h-10 min-w-[240px] flex-1 rounded-[9px] border border-line-strong bg-[var(--lm-input)] px-3 font-mono lm-t-label text-ink outline-none focus:border-accent"
               data-testid="root-manager-add-input"
               @keyup.enter="addValidatedFolder"
             />
-            <button type="button" class="h-10 rounded-[9px] border border-accent-border bg-accent-soft px-3.5 text-[12.5px] font-semibold text-accent hover:opacity-90 disabled:opacity-50" :disabled="validating || !addPathText.trim()" data-testid="root-manager-validate-add" @click="addValidatedFolder">
+            <button type="button" class="h-10 rounded-[9px] border border-accent-border bg-accent-soft px-3.5 lm-t-label font-semibold text-accent hover:opacity-90 disabled:opacity-50" :disabled="validating || !addPathText.trim()" data-testid="root-manager-validate-add" @click="addValidatedFolder">
               {{ validating ? t('settings.metadataArchive.downloadingButton', {}) : t('webui.settings.rootManagerValidate', {}) }}
             </button>
           </div>
 
-          <p v-if="overlapError" role="alert" class="text-[12px] text-danger" data-testid="root-manager-overlap-error">{{ t('webui.settings.rootManagerOverlap', {}) }}</p>
-          <p v-if="errorText" role="alert" class="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger" data-testid="root-manager-error">{{ errorText }}</p>
-          <p v-if="savedNotice" role="status" class="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-[12px] leading-relaxed text-amber" data-testid="root-manager-restart-notice">{{ t('webui.settings.rootManagerSavedRestart', {}) }}</p>
+          <p v-if="overlapError" role="alert" class="lm-t-label text-danger" data-testid="root-manager-overlap-error">{{ t('webui.settings.rootManagerOverlap', {}) }}</p>
+          <p v-if="errorText" role="alert" class="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 lm-t-label text-danger" data-testid="root-manager-error">{{ errorText }}</p>
+          <p v-if="savedNotice" role="status" class="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 lm-t-label leading-relaxed text-amber" data-testid="root-manager-restart-notice">{{ t('webui.settings.rootManagerSavedRestart', {}) }}</p>
         </div>
 
         <div class="flex items-center justify-end gap-2.5 border-t border-[var(--lm-menu-sep)] px-5 py-3">
-          <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink hover:bg-hover" data-testid="root-manager-cancel" @click="close">{{ t('common.actions.cancel', {}) }}</button>
-          <button type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50" :disabled="busy || overlapError" data-testid="root-manager-save" @click="saveFolders">{{ t('common.actions.save', {}) }}</button>
+          <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-4 lm-t-base font-medium text-ink hover:bg-hover" data-testid="root-manager-cancel" @click="close">{{ t('common.actions.cancel', {}) }}</button>
+          <button type="button" class="h-9 rounded-[9px] bg-accent px-4 lm-t-base font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50" :disabled="busy || overlapError" data-testid="root-manager-save" @click="saveFolders">{{ t('common.actions.save', {}) }}</button>
         </div>
       </div>
     </div>

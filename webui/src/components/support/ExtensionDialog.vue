@@ -166,18 +166,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <!-- Body -->
         <div class="flex flex-col gap-3.5 overflow-y-auto px-5 py-4">
           <div>
-            <div class="text-[14px] font-semibold text-ink-strong">{{ t('extension.headline', {}) }}</div>
-            <div class="lm-t-sm mt-1 text-muted">{{ t('extension.description', {}) }}</div>
+            <div class="lm-t-brand font-semibold text-ink-strong">{{ t('extension.headline', {}) }}</div>
+            <div class="lm-t-base mt-1 text-muted">{{ t('extension.description', {}) }}</div>
           </div>
 
           <div class="divide-y divide-line rounded-[12px] border border-line bg-surface px-3.5">
             <div v-for="(feature, idx) in features" :key="idx" class="flex items-start gap-2.5 py-2.5">
               <Check :size="14" :stroke-width="2.3" class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-              <span class="lm-t-sm leading-snug text-ink-soft">{{ feature }}</span>
+              <span class="lm-t-base leading-snug text-ink-soft">{{ feature }}</span>
             </div>
           </div>
 
-          <p class="text-[11.5px] leading-relaxed text-muted">{{ t('extension.trialNote', {}) }}</p>
+          <p class="lm-t-label leading-relaxed text-muted">{{ t('extension.trialNote', {}) }}</p>
         </div>
 
         <!-- Footer: at most one solid primary CTA, secondary left of primary -->
@@ -189,7 +189,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             :target="isFirefox ? '_blank' : undefined"
             :rel="isFirefox ? 'noopener noreferrer' : undefined"
             data-testid="extension-alt-browser"
-            class="inline-flex items-center gap-1 text-[12px] font-medium text-muted hover:text-ink"
+            class="inline-flex items-center gap-1 lm-t-label font-medium text-muted hover:text-ink"
           >
             <span>{{ isFirefox ? t('extension.actions.installChrome', {}) : t('extension.actions.installFirefox', {}) }}</span>
             <ExternalLink :size="11" aria-hidden="true" />
@@ -202,7 +202,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="extension-guide-primary"
-                class="inline-flex h-[34px] items-center rounded-[9px] bg-accent px-4 text-[12.5px] font-semibold text-accent-ink hover:opacity-90"
+                class="inline-flex h-[34px] items-center rounded-[9px] bg-accent px-4 lm-t-label font-semibold text-accent-ink hover:opacity-90"
               >{{ t('extension.actions.guide', {}) }}</a>
             </template>
 
@@ -212,14 +212,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="extension-guide-secondary"
-                class="inline-flex h-[34px] items-center rounded-[9px] border border-line-strong bg-surface-2 px-3.5 text-[12.5px] font-medium text-ink hover:bg-hover"
+                class="inline-flex h-[34px] items-center rounded-[9px] border border-line-strong bg-surface-2 px-3.5 lm-t-label font-medium text-ink hover:bg-hover"
               >{{ t('extension.actions.guide', {}) }}</a>
               <a
                 :href="supporterUrl"
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="extension-supporter-primary"
-                class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3.5 text-[12.5px] font-semibold text-accent-ink hover:opacity-90"
+                class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] bg-accent px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90"
               >
                 <span>{{ t('extension.actions.supporter', {}) }}</span>
                 <ExternalLink :size="12" aria-hidden="true" />
@@ -232,14 +232,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="extension-guide-secondary"
-                class="inline-flex h-[34px] items-center rounded-[9px] border border-line-strong bg-surface-2 px-3.5 text-[12.5px] font-medium text-ink hover:bg-hover"
+                class="inline-flex h-[34px] items-center rounded-[9px] border border-line-strong bg-surface-2 px-3.5 lm-t-label font-medium text-ink hover:bg-hover"
               >{{ t('extension.actions.guide', {}) }}</a>
 
               <a
                 v-if="isFirefox"
                 :href="FIREFOX_DOWNLOAD_URL"
                 data-testid="extension-firefox-primary"
-                class="inline-flex h-[34px] items-center rounded-[9px] bg-accent px-4 text-[12.5px] font-semibold text-accent-ink hover:opacity-90"
+                class="inline-flex h-[34px] items-center rounded-[9px] bg-accent px-4 lm-t-label font-semibold text-accent-ink hover:opacity-90"
               >{{ t('extension.actions.installFirefox', {}) }}</a>
               <a
                 v-else
@@ -247,7 +247,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="extension-chrome-primary"
-                class="inline-flex h-[34px] items-center rounded-[9px] bg-accent px-4 text-[12.5px] font-semibold text-accent-ink hover:opacity-90"
+                class="inline-flex h-[34px] items-center rounded-[9px] bg-accent px-4 lm-t-label font-semibold text-accent-ink hover:opacity-90"
               >{{ t('extension.actions.installChrome', {}) }}</a>
             </template>
           </div>

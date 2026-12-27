@@ -328,7 +328,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         @keydown.stop
       >
         <div class="flex shrink-0 items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
-          <h3 class="text-[16px] font-semibold text-ink-strong">{{ t('webui.settings.doctorTitle', {}) }}</h3>
+          <h3 class="lm-t-dialog font-semibold text-ink-strong">{{ t('webui.settings.doctorTitle', {}) }}</h3>
           <button
             ref="closeBtnEl"
             type="button"
@@ -352,15 +352,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
               <CheckCircle2 v-if="summaryStatus === 'ok'" :size="16" class="mt-0.5 shrink-0 text-success" />
               <TriangleAlert v-else-if="summaryStatus === 'warning'" :size="16" class="mt-0.5 shrink-0 text-amber" />
               <XCircle v-else :size="16" class="mt-0.5 shrink-0 text-danger" />
-              <p class="text-[12.5px] leading-relaxed text-ink-soft">{{ summaryText }}</p>
+              <p class="lm-t-label leading-relaxed text-ink-soft">{{ summaryText }}</p>
             </div>
             <span
-              class="shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-medium"
+              class="shrink-0 rounded-full px-2 py-0.5 lm-t-label font-medium"
               :class="summaryStatus === 'ok' ? 'bg-success/12 text-success' : summaryStatus === 'warning' ? 'bg-amber/12 text-amber' : 'bg-danger/12 text-danger'"
             >{{ statusLabelFor(summaryStatus) }}</span>
           </div>
 
-          <div v-if="loading && !data" class="py-6 text-center text-[13px] text-muted" data-testid="doctor-loading">
+          <div v-if="loading && !data" class="py-6 text-center lm-t-base text-muted" data-testid="doctor-loading">
             {{ t('webui.settings.runningChecks', {}) }}
           </div>
 
@@ -372,11 +372,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                 <XCircle v-else :size="16" class="mt-0.5 shrink-0 text-danger" />
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[13px] font-semibold text-ink">{{ view.title }}</span>
-                    <span class="text-[11.5px] font-medium text-subtle">{{ view.statusLabel }}</span>
+                    <span class="lm-t-base font-semibold text-ink">{{ view.title }}</span>
+                    <span class="lm-t-label font-medium text-subtle">{{ view.statusLabel }}</span>
                   </div>
-                  <p class="mt-0.5 break-words text-[12.5px] leading-relaxed text-ink-soft">{{ view.item.summary }}</p>
-                  <ul v-if="view.lines.length" class="mt-2 space-y-1 border-l-2 border-line pl-3 text-[12px] text-muted">
+                  <p class="mt-0.5 break-words lm-t-label leading-relaxed text-ink-soft">{{ view.item.summary }}</p>
+                  <ul v-if="view.lines.length" class="mt-2 space-y-1 border-l-2 border-line pl-3 lm-t-label text-muted">
                     <li v-for="(line, li) in view.lines" :key="li" class="break-words leading-snug">{{ line }}</li>
                   </ul>
 
@@ -388,7 +388,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                       :data-testid="actionTestId(view.item, action.id)"
                       :data-doctor-action="action.id"
                       :disabled="loading || actionBusy"
-                      class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
+                      class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:opacity-50"
                       @click="onItemAction(view.item, action.id)"
                     >{{ action.label }}</button>
                   </div>
@@ -398,12 +398,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
                     class="mt-3 rounded-[10px] border border-amber/30 bg-amber/10 px-3 py-2.5"
                     :data-testid="`doctor-confirm-${confirmTarget.kind}`"
                   >
-                    <p class="text-[12.5px] font-medium text-ink">
+                    <p class="lm-t-label font-medium text-ink">
                       {{ confirmTarget.kind === 'cache' ? t('webui.settings.rebuildConfirmPrompt', {}) : t('webui.settings.fixConflictsPrompt', {}) }}
                     </p>
                     <div class="mt-2.5 flex items-center justify-end gap-2.5">
-                      <button type="button" class="h-8 rounded-lg border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink hover:bg-hover" data-testid="doctor-confirm-cancel" @click="confirmTarget = null">{{ t('common.actions.cancel', {}) }}</button>
-                      <button type="button" class="h-8 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-accent-ink hover:opacity-90" :disabled="actionBusy" data-testid="doctor-confirm-accept" @click="runConfirmedAction">{{ t('common.actions.confirm', {}) }}</button>
+                      <button type="button" class="h-8 rounded-lg border border-line-strong bg-surface px-3 lm-t-label font-medium text-ink hover:bg-hover" data-testid="doctor-confirm-cancel" @click="confirmTarget = null">{{ t('common.actions.cancel', {}) }}</button>
+                      <button type="button" class="h-8 rounded-lg bg-accent px-3 lm-t-label font-semibold text-accent-ink hover:opacity-90" :disabled="actionBusy" data-testid="doctor-confirm-accept" @click="runConfirmedAction">{{ t('common.actions.confirm', {}) }}</button>
                     </div>
                   </div>
                 </div>
@@ -413,10 +413,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
           <div v-if="envInfo" class="mt-3 rounded-[12px] border border-line bg-surface px-4 py-3" data-testid="doctor-environment">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[12.5px] font-semibold text-ink-soft">{{ t('settings.about.environmentTitle', {}) }}</span>
-              <button type="button" class="h-7 rounded-lg border border-line px-2.5 text-[12px] text-muted hover:bg-hover hover:text-ink" data-testid="doctor-copy-env" @click="copyEnvironment">{{ copiedEnv ? t('webui.settings.copiedLabel', {}) : t('webui.settings.copyEnvBtn', {}) }}</button>
+              <span class="lm-t-label font-semibold text-ink-soft">{{ t('settings.about.environmentTitle', {}) }}</span>
+              <button type="button" class="h-7 rounded-lg border border-line px-2.5 lm-t-label text-muted hover:bg-hover hover:text-ink" data-testid="doctor-copy-env" @click="copyEnvironment">{{ copiedEnv ? t('webui.settings.copiedLabel', {}) : t('webui.settings.copyEnvBtn', {}) }}</button>
             </div>
-            <div class="mt-2 grid grid-cols-1 gap-1 font-mono text-[11.5px] text-muted sm:grid-cols-2">
+            <div class="mt-2 grid grid-cols-1 gap-1 font-mono lm-t-label text-muted sm:grid-cols-2">
               <div>Python: {{ envInfo.python_version }}</div>
               <div v-if="envInfo.app_version">{{ t('doctor.labels.version', {}) }}: {{ envInfo.app_version }}</div>
               <div v-if="envInfo.comfyui_version">ComfyUI: {{ envInfo.comfyui_version }}</div>
@@ -428,12 +428,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         </div>
 
         <div class="shrink-0 border-t border-line bg-surface px-5 pt-2.5">
-          <p v-if="statusMsg" role="status" class="pb-2.5 text-[12.5px] text-success" data-testid="doctor-status">{{ statusMsg }}</p>
-          <p v-if="errorText" role="alert" class="mb-2.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger" data-testid="doctor-error">{{ errorText }}</p>
+          <p v-if="statusMsg" role="status" class="pb-2.5 lm-t-label text-success" data-testid="doctor-status">{{ statusMsg }}</p>
+          <p v-if="errorText" role="alert" class="mb-2.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 lm-t-label text-danger" data-testid="doctor-error">{{ errorText }}</p>
           <div class="flex flex-wrap items-center justify-end gap-2" :class="statusMsg || errorText ? 'pb-3' : 'py-3'" data-testid="doctor-footer">
             <button
               type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-3 text-[12.5px] font-medium text-ink hover:bg-hover disabled:opacity-50"
+              class="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-line-strong bg-surface px-3 lm-t-label font-medium text-ink hover:bg-hover disabled:opacity-50"
               :disabled="loading || actionBusy"
               data-testid="doctor-refresh"
               @click="loadAll()"
@@ -443,7 +443,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             </button>
             <button
               type="button"
-              class="h-9 rounded-[9px] bg-accent px-3.5 text-[12.5px] font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+              class="h-9 rounded-[9px] bg-accent px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               :disabled="loading || actionBusy"
               data-testid="doctor-export-bundle"
               @click="onExportBundle"
