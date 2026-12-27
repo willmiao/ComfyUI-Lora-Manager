@@ -100,7 +100,7 @@ video.lm-detail-media {
   grid-template-columns: 82px minmax(0, 1fr);
 }
 .lm-context-label {
-  font-size: var(--lm-fs-xs);
+  font-size: var(--lm-fs-label);
   color: var(--lm-muted);
 }
 .lm-tag-edit-chip {
@@ -113,7 +113,7 @@ video.lm-detail-media {
   border-radius: 6px;
   background: var(--lm-ground);
   padding: 0 5px 0 4px;
-  font-size: 12.5px;
+  font-size: var(--lm-fs-label);
   color: var(--lm-ink);
 }
 .lm-ov-text-block {
@@ -196,7 +196,7 @@ html[lang^="ko"] .lm-detail-description {
   border-radius: 7px;
   background: var(--lm-ground);
   color: var(--lm-ink);
-  font-size: 13px;
+  font-size: var(--lm-fs-base);
   line-height: 1.4;
   padding: 5px 9px;
   outline: none;
@@ -211,7 +211,7 @@ html[lang^="ko"] .lm-detail-description {
   border-radius: 7px;
   background: var(--lm-ground);
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: var(--lm-fs-base);
   line-height: 1.5;
   color: var(--lm-ink);
   outline: none;
@@ -225,7 +225,7 @@ html[lang^="ko"] .lm-detail-description {
   justify-content: center;
   border-radius: 7px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: var(--lm-fs-label);
   font-weight: 600;
 }
 .lm-inline-save-btn {
@@ -245,7 +245,7 @@ html[lang^="ko"] .lm-detail-description {
   margin-top: 2px;
   padding: 2px 0;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--lm-fs-label);
   font-weight: 500;
   color: var(--lm-accent);
 }
@@ -278,18 +278,18 @@ html[lang^="ko"] .lm-detail-description {
   white-space: nowrap;
 }
 .lm-hash-kind {
-  font-size: var(--lm-fs-xs);
+  font-size: var(--lm-fs-micro);
   color: inherit;
 }
 .lm-hash-value {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--lm-ink) 68%, transparent);
 }
 .lm-hash-pending {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
   color: color-mix(in srgb, var(--lm-ink) 46%, transparent);
 }
 .lm-hash-chip {
@@ -325,7 +325,7 @@ html[lang^="ko"] .lm-detail-description {
   align-items: center;
   border-radius: 4px;
   padding: 0 5px;
-  font-size: 11.5px;
+  font-size: var(--lm-fs-micro);
   color: var(--lm-accent);
 }
 .lm-hash-calc:hover:not(:disabled) {

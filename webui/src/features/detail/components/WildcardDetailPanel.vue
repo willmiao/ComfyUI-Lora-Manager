@@ -247,9 +247,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
 
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('wildcards.details.keys', {}) }}</h2>
-        <span class="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted tabular-nums" data-testid="wildcard-key-count">{{ keyCount }}</span>
-        <span v-if="active" class="rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent">{{ t('update.banners.active', {}) }}</span>
+        <h2 class="lm-t-base font-sans font-semibold text-ink">{{ t('wildcards.details.keys', {}) }}</h2>
+        <span class="lm-t-micro rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-muted tabular-nums" data-testid="wildcard-key-count">{{ keyCount }}</span>
+        <span v-if="active" class="lm-t-micro rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent">{{ t('update.banners.active', {}) }}</span>
       </div>
       <div class="flex items-center gap-1.5">
         <input
@@ -287,11 +287,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
           data-testid="wildcard-key-row"
           @click="selectEntry(entry)"
         >
-          <span class="flex min-w-0 items-center gap-1 truncate font-mono text-[11.5px]">
+          <span class="lm-t-label flex min-w-0 items-center gap-1 truncate font-mono">
             <TriangleAlert v-if="entry.reference_problem" :size="11" class="flex-none text-warning" aria-hidden="true" />
             <span class="truncate">{{ displayKey(entry) }}</span>
           </span>
-          <span class="flex-none font-mono text-[11px] text-muted tabular-nums">{{ entry.values_count ?? 0 }}</span>
+          <span class="lm-t-micro flex-none font-mono text-muted tabular-nums">{{ entry.values_count ?? 0 }}</span>
         </button>
         <p v-if="!filteredEntries.length" class="px-2.5 py-3 text-center text-xs text-muted" data-testid="wildcard-no-key-matches">
           {{ filterQuery.trim() ? t('wildcards.details.noMatches', {}) : t('wildcards.details.empty', {}) }}
@@ -301,7 +301,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
       <div class="flex min-w-0 flex-col rounded-lg border border-line bg-surface">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-2.5 py-1.5">
           <div class="min-w-0 flex-1">
-            <div class="text-[11px] font-medium text-muted">
+            <div class="lm-t-micro font-medium text-muted">
               {{ t('wildcards.details.values', {}) }}
               <span v-if="selectedEntry" class="font-mono text-ink">· {{ selectedEntry.values_count ?? 0 }}</span>
             </div>
@@ -327,7 +327,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
           </p>
           <p v-else-if="valuesError" class="text-xs text-danger">{{ valuesError }}</p>
           <p v-else-if="!values.length" class="text-xs text-muted">{{ t('wildcards.details.noValues', {}) }}</p>
-          <ul v-else class="space-y-0.5 font-mono text-[11.5px] leading-relaxed text-ink-soft">
+          <ul v-else class="lm-t-label space-y-0.5 font-mono leading-relaxed text-ink-soft">
             <li v-for="(value, idx) in values" :key="`${idx}-${value.slice(0, 12)}`" class="break-words">{{ value }}</li>
           </ul>
           <button
@@ -362,7 +362,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
         >
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h3 class="font-sans text-[15px] font-semibold text-ink-strong">{{ t('wildcards.activation.settingsTitle', {}) }}</h3>
+              <h3 class="lm-t-dialog font-sans font-semibold text-ink-strong">{{ t('wildcards.activation.settingsTitle', {}) }}</h3>
               <p class="mt-0.5 text-xs text-muted">{{ t('wildcards.activation.settingsDescription', {}) }}</p>
             </div>
             <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :disabled="savingSettings" :aria-label="t('common.actions.cancel', {})" @click="closeSettings">
@@ -380,7 +380,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
                 :placeholder="t('wildcards.activation.namespacePlaceholder', {})"
                 data-testid="wildcard-namespace-input"
               />
-              <span class="mt-1 block text-[11px] text-subtle">{{ t('wildcards.activation.keyPrefixHelp', {}) }}</span>
+              <span class="lm-t-micro mt-1 block text-subtle">{{ t('wildcards.activation.keyPrefixHelp', {}) }}</span>
             </label>
 
             <label v-if="singleEntry" class="block">
@@ -391,7 +391,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydownCaptu
                 class="h-8 w-full rounded-lg border border-line-strong bg-surface px-2.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
                 data-testid="wildcard-alias-input"
               />
-              <span class="mt-1 block text-[11px] text-subtle">{{ t('wildcards.activation.aliasHelp', {}) }}</span>
+              <span class="lm-t-micro mt-1 block text-subtle">{{ t('wildcards.activation.aliasHelp', {}) }}</span>
             </label>
 
             <div class="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-xs">

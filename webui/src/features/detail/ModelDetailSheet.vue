@@ -4340,7 +4340,7 @@ onBeforeUnmount(() => {
             <!-- Dialog title: model_name identity (never card filename preference). -->
             <div v-if="detail" class="mt-2.5 min-w-0">
               <div v-if="activeInlineField !== 'model'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
-                <DialogTitle as="h1" class="min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
+                <DialogTitle as="h1" class="lm-t-detail min-w-0 truncate font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong" :title="headingModelName" data-testid="detail-title">{{ headingModelName }}</DialogTitle>
                 <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('modals.model.actions.editModelName', {})" :title="t('modals.model.actions.editModelName', {})" data-testid="detail-edit-model-name" @click="startInlineEdit('model', $event.currentTarget)">
                   <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />
                 </button>
@@ -4408,7 +4408,7 @@ onBeforeUnmount(() => {
                     <h2 class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
                       {{ t('webui.detail.loadErrorTitle', {}) }}
                     </h2>
-                    <p class="mt-1 lm-t-xs leading-relaxed text-muted">
+                    <p class="lm-t-label mt-1 leading-relaxed text-muted">
                       {{
                         t('webui.detail.loadErrorBody', {})
                       }}
@@ -4421,7 +4421,7 @@ onBeforeUnmount(() => {
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+                        class="lm-t-label inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
                         :disabled="detailsRetrying"
                         data-testid="detail-retry"
                         @click="retryDetails"
@@ -4447,7 +4447,7 @@ onBeforeUnmount(() => {
               <!-- Inline warning: keep the initial model data while details refresh failed -->
               <div
                 v-if="showWarning"
-                class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber/40 bg-amber/10 px-3 py-2 lm-t-xs text-ink-soft"
+                class="lm-t-label mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber/40 bg-amber/10 px-3 py-2 text-ink-soft"
                 role="status"
                 data-testid="detail-warning"
               >
@@ -4476,7 +4476,7 @@ onBeforeUnmount(() => {
               <div class="mt-1.5 min-w-0" data-testid="detail-version-area">
                 <div v-if="activeInlineField !== 'version'" class="lm-lowfreq-row flex min-h-[28px] min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="detail-version-row">
                   <span class="text-xs text-subtle">{{ t('modals.model.metadata.version', {}) }}</span>
-                  <span class="min-w-0 max-w-[260px] truncate text-[13px] font-medium text-ink" :title="detail.versionName || undefined" data-testid="detail-version-name">{{ detail.versionName || '—' }}</span>
+                  <span class="lm-t-base min-w-0 max-w-[260px] truncate font-medium text-ink" :title="detail.versionName || undefined" data-testid="detail-version-name">{{ detail.versionName || '—' }}</span>
                   <button
                     type="button"
                     class="lm-field-edit-btn lm-lowfreq-edit-btn"
@@ -4509,7 +4509,7 @@ onBeforeUnmount(() => {
                             data-testid="detail-creator-avatar"
                             @error="creatorImageFailed = true"
                           >
-                          <span v-else class="grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-[10px] font-semibold uppercase text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
+                          <span v-else class="lm-t-micro grid size-[18px] shrink-0 place-items-center rounded-full bg-accent-soft font-mono font-semibold uppercase text-accent" aria-hidden="true" data-testid="detail-creator-avatar">{{ creatorInitial }}</span>
                           <span class="min-w-0 max-w-[130px] truncate text-xs font-medium text-ink-soft hover:text-accent" :title="detail.creatorName" data-testid="detail-creator-name">{{ detail.creatorName }}</span>
                         </a>
                         <span
@@ -4574,7 +4574,7 @@ onBeforeUnmount(() => {
                   <span
                     v-for="tag in visibleTags"
                     :key="tag"
-                    class="inline-flex h-7 min-w-0 max-w-[130px] shrink items-center truncate rounded-md bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
+                    class="lm-t-label inline-flex h-7 min-w-0 max-w-[130px] shrink items-center truncate rounded-md bg-surface-2 px-2.5 text-ink-soft"
                     :title="tag"
                     data-testid="detail-tag"
                   >{{ tag }}</span>
@@ -4587,7 +4587,7 @@ onBeforeUnmount(() => {
                   <button
                     v-if="activeInlineField !== 'tags'"
                     type="button"
-                    class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    class="lm-t-label inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     :aria-label="t('webui.detail.addTag', {})"
                     data-testid="detail-add-tag"
                     @click="startInlineEdit('tags', $event.currentTarget)"
@@ -4633,7 +4633,7 @@ onBeforeUnmount(() => {
                     <input
                       v-model="tagInputDraft"
                       type="text"
-                      class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+                      class="lm-t-label h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-ink focus:border-accent focus:outline-none"
                       :placeholder="t('webui.library.bulkTagsPlaceholder', {})"
                       :aria-label="t('header.filter.modelTags', {})"
                       data-inline-input="true"
@@ -4642,7 +4642,7 @@ onBeforeUnmount(() => {
                     >
                   </div>
                   <div v-if="tagSuggestionsLoading || allTagSuggestions.length" class="mt-2 flex max-h-[96px] flex-wrap items-center gap-1.5 overflow-y-auto" data-testid="detail-tag-suggestions">
-                    <span class="w-full text-[11px] text-subtle">{{ t('webui.detail.suggestionsLabel', {}) }}</span>
+                    <span class="lm-t-micro w-full text-subtle">{{ t('webui.detail.suggestionsLabel', {}) }}</span>
                     <button
                       v-for="tag in allTagSuggestions"
                       :key="tag"
@@ -4851,7 +4851,7 @@ onBeforeUnmount(() => {
                   :aria-controls="activeTab === tab.key ? `detail-panel-${tab.key}` : undefined"
                   :tabindex="activeTab === tab.key ? 0 : -1"
                   :data-testid="`detail-tab-${tab.key}`"
-                  class="relative -mb-px inline-flex h-11 items-center gap-1.5 border-b-2 bg-transparent px-0 lm-t-xs transition-colors lg:h-9"
+                  class="lm-t-label relative -mb-px inline-flex h-11 items-center gap-1.5 border-b-2 bg-transparent px-0 transition-colors lg:h-9"
                   :class="
                     activeTab === tab.key
                       ? 'border-accent font-semibold text-ink'
@@ -4868,7 +4868,7 @@ onBeforeUnmount(() => {
                   >{{ tab.count }}</span>
                   <span
                     v-if="tab.key === 'versions' && hasEffectiveUpdate"
-                    class="rounded bg-amber/15 px-1 font-mono text-[10px] font-semibold leading-4 text-amber"
+                    class="lm-t-micro rounded bg-amber/15 px-1 font-mono font-semibold leading-4 text-amber"
                     data-testid="detail-versions-update-badge"
                   >{{ t('modelCard.badges.update', {}) }}</span>
                 </button>
@@ -4951,15 +4951,15 @@ onBeforeUnmount(() => {
                 >
                   <template v-if="activeInlineField !== 'usage'">
                     <div class="lm-ov-usage-row flex min-h-[42px] flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <h2 class="shrink-0 font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}) }}</h2>
+                      <h2 class="lm-t-base shrink-0 font-sans font-semibold text-ink">{{ t('modals.model.metadata.usageTips', {}) }}</h2>
                       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                         <template v-if="usageTipChips.length">
-                          <span v-for="chip in usageTipChips" :key="chip.key" class="inline-flex items-baseline gap-1.5 text-[12.5px]" :title="chip.title" data-testid="detail-usage-tip">
+                          <span v-for="chip in usageTipChips" :key="chip.key" class="lm-t-label inline-flex items-baseline gap-1.5" :title="chip.title" data-testid="detail-usage-tip">
                             <span class="text-muted">{{ chip.label }}</span>{{ ' ' }}
                             <span class="font-mono font-semibold text-ink">{{ chip.value }}</span>
                           </span>
                         </template>
-                        <span v-else class="lm-t-xs text-muted" data-testid="detail-no-usage-tips">—</span>
+                        <span v-else class="lm-t-label text-muted" data-testid="detail-no-usage-tips">—</span>
                       </div>
                       <div class="ml-auto flex items-center gap-0.5">
                         <button type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editUsageTips', {})" :title="t('webui.detail.editUsageTips', {})" data-testid="detail-usage-tips-add" @click="startInlineEdit('usage', $event.currentTarget)">
@@ -5007,9 +5007,9 @@ onBeforeUnmount(() => {
                   data-testid="detail-trigger-words-card"
                 >
                   <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">
+                    <h2 class="lm-t-base font-sans font-semibold text-ink">
                       {{ t('modals.model.triggerWords.label', {}) }}
-                      <span v-if="detail.triggerWords.length" class="ml-1.5 font-mono text-[11px] font-normal text-subtle">{{ detail.triggerWords.length }}</span>
+                      <span v-if="detail.triggerWords.length" class="lm-t-micro ml-1.5 font-mono font-normal text-subtle">{{ detail.triggerWords.length }}</span>
                     </h2>
                     <div class="flex items-center gap-0.5">
                       <button
@@ -5059,7 +5059,7 @@ onBeforeUnmount(() => {
                         >
                           <GripVertical :size="12" :stroke-width="1.7" aria-hidden="true" />
                         </span>
-                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-[12.5px] text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {})} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
+                        <input v-model="triggerDraft[slot.sourceIndex]" type="text" class="lm-t-label h-7 min-w-[52px] max-w-full flex-1 bg-transparent font-mono text-ink focus:outline-none" :style="{ width: Math.min(250, Math.max(64, triggerDraft[slot.sourceIndex]!.length * 7.1 + 12)) + 'px' }" :aria-label="`${t('modals.model.triggerWords.editWord', {})} ${slot.sourceIndex + 1}`" :data-index="slot.sourceIndex" data-testid="detail-trigger-chip-input" @focus="onTriggerChipFocus(slot.sourceIndex)" @keydown.enter.prevent="commitChipInputAndAdvance(slot.sourceIndex)">
                         <button type="button" class="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-hover hover:text-danger" :aria-label="t('webui.detail.triggerRemove', {})" data-testid="detail-trigger-remove" :data-index="slot.sourceIndex" @click="removeTriggerAt(slot.sourceIndex)">
                           <X :size="12" aria-hidden="true" />
                         </button>
@@ -5070,7 +5070,7 @@ onBeforeUnmount(() => {
                       <input v-model="triggerInputDraft" type="text" class="lm-inline-input h-8 flex-1 font-mono" :placeholder="t('webui.detail.triggerAddPlaceholder', {})" :aria-label="t('webui.detail.triggerAddLabel', {})" data-testid="detail-trigger-add-input" @keydown.enter.prevent="addTriggerPhrase">
                       <button type="button" class="lm-inline-cancel-btn" style="height:32px" data-testid="detail-trigger-add-btn" @click="addTriggerPhrase">{{ t('common.actions.add', {}) }}</button>
                     </div>
-                    <div class="mt-2 text-[11.5px]" data-testid="detail-trigger-suggestions">
+                    <div class="lm-t-label mt-2" data-testid="detail-trigger-suggestions">
                       <div v-if="triggerSuggestionsLoading" class="flex items-center gap-1.5 text-subtle" data-testid="detail-trigger-suggestions-loading">
                         <LoaderCircle :size="12" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
                         <span>{{ t('modals.model.triggerWords.suggestions.loading', {}) }}</span>
@@ -5101,7 +5101,7 @@ onBeforeUnmount(() => {
                             v-for="item in visibleTriggerSuggestions"
                             :key="item.word"
                             type="button"
-                            class="inline-flex h-6 items-center gap-1 rounded border px-1.5 font-mono text-[11px] transition-colors disabled:cursor-default disabled:opacity-55"
+                            class="lm-t-micro inline-flex h-6 items-center gap-1 rounded border px-1.5 font-mono transition-colors disabled:cursor-default disabled:opacity-55"
                             :class="
                               usedTriggerWordSet.has(item.word)
                                 ? 'border-line bg-surface-2 text-subtle'
@@ -5116,11 +5116,11 @@ onBeforeUnmount(() => {
                             @click="applyTriggerSuggestion(item.word)"
                           >
                             <Check v-if="usedTriggerWordSet.has(item.word)" :size="10" aria-hidden="true" />
-                            <span v-if="item.isClassToken" class="rounded bg-accent/15 px-1 font-sans lm-t-xs font-semibold text-accent">
+                            <span v-if="item.isClassToken" class="lm-t-micro rounded bg-accent/15 px-1 font-sans font-semibold text-accent">
                               {{ t('webui.detail.classTokenLabel') }}
                             </span>
                             <span>{{ item.word }}</span>
-                            <span v-if="!item.isClassToken && item.frequency > 0" class="font-mono text-[10px] text-subtle" data-testid="detail-trigger-suggestion-freq">{{ item.frequency }}</span>
+                            <span v-if="!item.isClassToken && item.frequency > 0" class="lm-t-micro font-mono text-subtle" data-testid="detail-trigger-suggestion-freq">{{ item.frequency }}</span>
                           </button>
                         </div>
                       </template>
@@ -5191,7 +5191,7 @@ onBeforeUnmount(() => {
                 <!-- Notes: direct reading + explicit inline edit, measured ~4-line collapse. -->
                 <section class="lm-ov-text-block" data-testid="detail-notes">
                   <div class="flex min-h-7 items-center justify-between gap-2">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.notes', {}) }}</h2>
+                    <h2 class="lm-t-base font-sans font-semibold text-ink">{{ t('webui.detail.notes', {}) }}</h2>
                     <button v-if="!notesEditing" type="button" class="lm-field-edit-btn lm-edit-btn-quiet" :aria-label="t('webui.detail.editNotes', {})" :title="t('webui.detail.editNotes', {})" data-testid="detail-notes-edit" @click="startNotesEdit($event)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
@@ -5231,7 +5231,7 @@ onBeforeUnmount(() => {
                 <!-- About this version: remote version notes (any linked entity type), omitted when empty. -->
                 <section v-if="detail.descriptionHtml" class="lm-ov-text-block" data-testid="detail-description-card">
                   <div class="flex min-h-7 items-center justify-between gap-2">
-                    <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.aboutThisVersion', {}) }}</h2>
+                    <h2 class="lm-t-base font-sans font-semibold text-ink">{{ t('modals.model.metadata.aboutThisVersion', {}) }}</h2>
                     <button v-if="aboutOverflow || aboutExpanded" type="button" class="lm-text-link-btn" :aria-expanded="aboutExpanded ? 'true' : 'false'" data-testid="detail-about-toggle" @click="aboutExpanded = !aboutExpanded">{{ aboutExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                   </div>
                   <div class="lm-fade-host" :class="{ 'is-clamped': !aboutExpanded && aboutOverflow }"><div ref="aboutBodyEl" class="lm-detail-description lm-ov-about-body" :class="{ 'is-collapsed': !aboutExpanded }" data-testid="detail-description" v-html="detail.descriptionHtml" /></div>
@@ -5239,7 +5239,7 @@ onBeforeUnmount(() => {
 
                 <!-- Local model-level description kept accessible without touching non-Overview tabs. -->
                 <details v-if="showModelDescription && (detail.modelDescriptionHtml || activeInlineField === 'modelDescription')" :open="activeInlineField === 'modelDescription' || undefined" class="lm-ov-desc-details" data-testid="detail-model-description-card">
-                  <summary class="flex cursor-pointer list-none items-center justify-between text-[13px] font-medium text-ink-soft hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
+                  <summary class="lm-t-base flex cursor-pointer list-none items-center justify-between font-medium text-ink-soft hover:text-ink" @click="activeInlineField === 'modelDescription' && $event.preventDefault()">
                     <span>{{ t('modals.model.tabs.description', {}) }}</span>
                     <span class="inline-flex items-center gap-1">
                       <ChevronDown :size="13" :stroke-width="1.8" class="lm-desc-chevron text-subtle" aria-hidden="true" />
@@ -5260,7 +5260,7 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                 </details>
-                <div v-else-if="showModelDescription" class="flex items-center justify-between py-2 text-[13px] text-muted" data-testid="detail-model-description-empty">
+                <div v-else-if="showModelDescription" class="lm-t-base flex items-center justify-between py-2 text-muted" data-testid="detail-model-description-empty">
                   <span>{{ t('modals.model.tabs.description') }}</span>
                   <button type="button" class="font-medium text-accent hover:underline" data-testid="detail-model-description-add" @click="startInlineEdit('modelDescription', $event.currentTarget)">{{ t('common.actions.add') }}</button>
                 </div>
@@ -5341,7 +5341,7 @@ onBeforeUnmount(() => {
                       </button>
                     </div>
                   </div>
-                  <p v-if="hashError" role="alert" class="mt-1 text-[11px] text-danger" data-testid="detail-hash-error">{{ hashError }}</p>
+                  <p v-if="hashError" role="alert" class="lm-t-micro mt-1 text-danger" data-testid="detail-hash-error">{{ hashError }}</p>
                 </div>
               </div>
 
@@ -5366,7 +5366,7 @@ onBeforeUnmount(() => {
                   <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {})">
                     <button
                       type="button"
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-xs font-medium transition-colors lg:h-7"
+                      class="lm-t-label inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 font-medium transition-colors lg:h-7"
                       :class="
                         exampleFilter === 'all'
                           ? 'border-accent bg-accent-soft text-accent'
@@ -5381,7 +5381,7 @@ onBeforeUnmount(() => {
                     </button>
                     <button
                       type="button"
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-xs font-medium transition-colors lg:h-7"
+                      class="lm-t-label inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 font-medium transition-colors lg:h-7"
                       :class="
                         exampleFilter === 'civitai'
                           ? 'border-accent bg-accent-soft text-accent'
@@ -5396,7 +5396,7 @@ onBeforeUnmount(() => {
                     </button>
                     <button
                       type="button"
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 lm-t-xs font-medium transition-colors lg:h-7"
+                      class="lm-t-label inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 font-medium transition-colors lg:h-7"
                       :class="
                         exampleFilter === 'custom'
                           ? 'border-accent bg-accent-soft text-accent'
@@ -5412,7 +5412,7 @@ onBeforeUnmount(() => {
                   </div>
                   <button
                     type="button"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-7"
+                    class="lm-t-label inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-7"
                     data-testid="detail-import-open"
                     @click="openImportDialog"
                   >
@@ -5460,7 +5460,7 @@ onBeforeUnmount(() => {
                   <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-8"
+                      class="lm-t-label inline-flex h-10 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-3 font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink lg:h-8"
                       data-testid="detail-empty-import"
                       @click="openImportDialog"
                     >
@@ -5472,7 +5472,7 @@ onBeforeUnmount(() => {
                       :href="detail.civitaiUrl"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft lg:h-8"
+                      class="lm-t-label inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 font-medium text-accent transition-colors hover:bg-accent-soft lg:h-8"
                       data-testid="detail-empty-civitai"
                     >
                       {{ t('webui.detail.openOnCivitai', {}) }}
@@ -5615,11 +5615,11 @@ onBeforeUnmount(() => {
                     class="mt-3 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong bg-surface-2 px-5 py-8 text-center"
                     data-testid="detail-examples-filter-empty"
                   >
-                    <p class="lm-t-xs text-muted">{{ filteredEmptyLabel }}</p>
+                    <p class="lm-t-label text-muted">{{ filteredEmptyLabel }}</p>
                     <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
                       <button
                         type="button"
-                        class="inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 lm-t-xs font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                        class="lm-t-label inline-flex h-7 items-center rounded-lg border border-line-strong bg-surface px-2.5 font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                         data-testid="detail-filter-clear"
                         @click="setExampleFilter('all')"
                       >
@@ -5628,7 +5628,7 @@ onBeforeUnmount(() => {
                       <button
                         v-if="exampleFilter === 'custom'"
                         type="button"
-                        class="inline-flex h-7 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
+                        class="lm-t-label inline-flex h-7 items-center gap-1.5 rounded-lg border border-accent-border bg-accent-soft px-2.5 font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
                         data-testid="detail-filter-import"
                         @click="openImportDialog"
                       >
@@ -6054,7 +6054,7 @@ onBeforeUnmount(() => {
   background: var(--lm-ground);
   padding: 0 10px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--lm-fs-label);
   color: var(--lm-ink-soft);
   cursor: copy;
   transition: border-color 140ms ease, background-color 140ms ease;
@@ -6086,7 +6086,7 @@ onBeforeUnmount(() => {
   padding: 0 5px 0 4px;
 }
 .lm-ov-desc-details summary {
-  font-size: 13px;
+  font-size: var(--lm-fs-base);
   color: var(--lm-ink-soft);
 }
 .lm-ov-desc-details .lm-desc-chevron {

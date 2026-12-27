@@ -76,7 +76,7 @@ function openTaskDock(): void {
           <span v-if="state.phase === 'preparing'" class="truncate">{{ t('recipes.resources.preparingDownload', {}) }}</span>
           <template v-else>
             <span class="truncate">{{ t('webui.recipes.downloadMissingLoRAs', {}) }}</span>
-            <span class="flex-none font-mono text-[11px] text-accent" data-testid="recipe-batch-download-count">
+            <span class="lm-t-micro flex-none font-mono text-accent" data-testid="recipe-batch-download-count">
               {{ settledCount }}/{{ state.total }}
             </span>
           </template>
@@ -84,7 +84,7 @@ function openTaskDock(): void {
         <div class="flex flex-none items-center gap-1.5">
           <button
             type="button"
-            class="inline-flex h-6 items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover"
+            class="lm-t-label inline-flex h-6 items-center rounded-md border border-line bg-surface px-2 font-medium text-ink-soft hover:bg-hover"
             data-testid="recipe-batch-download-view-tasks"
             @click="openTaskDock"
           >
@@ -92,7 +92,7 @@ function openTaskDock(): void {
           </button>
           <button
             type="button"
-            class="inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
+            class="lm-t-label inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
             :disabled="!canCancelNow"
             data-testid="recipe-batch-download-cancel"
             @click="onCancel"
@@ -102,7 +102,7 @@ function openTaskDock(): void {
         </div>
       </div>
 
-      <div v-if="state.phase === 'downloading'" class="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted">
+      <div v-if="state.phase === 'downloading'" class="lm-t-micro mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-muted">
         <span class="min-w-0 flex-1 truncate" :title="state.currentLabel" data-testid="recipe-batch-download-current">
           {{ state.currentLabel }}
         </span>
@@ -130,7 +130,7 @@ function openTaskDock(): void {
       <span class="min-w-0 flex-1 font-medium text-ink">{{ state.summaryText }}</span>
       <button
         type="button"
-        class="flex-none rounded-md border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:bg-hover"
+        class="lm-t-label flex-none rounded-md border border-line bg-surface px-2 py-0.5 font-medium text-ink-soft hover:bg-hover"
         data-testid="recipe-batch-download-summary-view-tasks"
         @click="openTaskDock"
       >

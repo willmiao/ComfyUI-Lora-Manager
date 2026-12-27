@@ -56,7 +56,7 @@ function onDismiss(): void {
     role="status"
   >
     <div class="flex items-center justify-between gap-2">
-      <div class="flex min-w-0 items-center gap-2 font-mono text-[11px]">
+      <div class="lm-t-micro flex min-w-0 items-center gap-2 font-mono">
         <span v-if="percentLabel" class="font-semibold text-accent">{{ percentLabel }}</span>
         <span v-else class="text-ink-soft">{{ detailLabel }}</span>
         <span v-if="state?.bytesLabel" class="truncate text-muted">{{ state.bytesLabel }}</span>
@@ -64,7 +64,7 @@ function onDismiss(): void {
       <button
         v-if="state"
         type="button"
-        class="inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
+        class="lm-t-label inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
         data-testid="recipe-inline-download-cancel"
         :disabled="state.canCancel === false"
         @click.stop="onCancel"

@@ -368,17 +368,17 @@ function badgesFor(v: UpdateVersionItem): Array<{ kind: string; label: string }>
 }
 
 function badgeClass(kind: string): string {
-  const base = 'inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 text-[11px] font-medium leading-4'
+  const base = 'lm-t-badge inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 font-medium leading-4'
   switch (kind) {
     case 'library':
     case 'free':
       return `${base} border-success/30 bg-success/15 text-success`
     case 'newer':
       // Amber text label, distinct from pill badges like Downloaded.
-      return 'inline-flex items-center text-[11px] font-medium text-amber'
+      return 'lm-t-micro inline-flex items-center font-medium text-amber'
     case 'ignored':
       // Quiet muted status text; ignored rows already dim to 0.55 opacity.
-      return 'inline-flex items-center text-[11px] font-medium text-muted'
+      return 'lm-t-micro inline-flex items-center font-medium text-muted'
     case 'ea':
       return `${base} border-amber/30 bg-amber/15 text-amber`
     case 'paid':
@@ -705,7 +705,7 @@ watch(() => batchSummaryState.summary, (s) => {
           >
             <button
               type="button"
-              class="h-[22px] rounded px-2 text-[11.5px] transition-colors"
+              class="lm-t-label h-[22px] rounded px-2 transition-colors"
               :class="filterMode === 'same-base' ? 'bg-active font-semibold text-ink' : 'text-muted hover:text-ink'"
               :aria-pressed="filterMode === 'same-base'"
               :title="t('modals.model.versions.filters.tooltip.showSameBaseVersions', {})"
@@ -716,7 +716,7 @@ watch(() => batchSummaryState.summary, (s) => {
             </button>
             <button
               type="button"
-              class="h-[22px] rounded px-2 text-[11.5px] transition-colors"
+              class="lm-t-label h-[22px] rounded px-2 transition-colors"
               :class="filterMode === 'all' ? 'bg-active font-semibold text-ink' : 'text-muted hover:text-ink'"
               :aria-pressed="filterMode === 'all'"
               :title="t('modals.model.versions.filters.tooltip.showAllVersions', {})"
@@ -897,7 +897,7 @@ watch(() => batchSummaryState.summary, (s) => {
 
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[13px] font-semibold text-ink">{{ v.name }}</span>
+                <span class="lm-t-base font-semibold text-ink">{{ v.name }}</span>
                 <a
                   :href="civitaiVersionUrl(v)"
                   target="_blank"
@@ -912,7 +912,7 @@ watch(() => batchSummaryState.summary, (s) => {
                 </a>
                 <span
                   v-if="v.versionId === currentVersionId"
-                  class="inline-flex items-center rounded-[5px] bg-accent px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-accent-ink"
+                  class="lm-t-badge inline-flex items-center rounded-[5px] bg-accent px-1.5 py-0.5 font-semibold leading-4 text-accent-ink"
                   data-testid="rich-badge-current"
                 >
                   {{ t('recipes.batchImport.current', {}) }}
@@ -928,7 +928,7 @@ watch(() => batchSummaryState.summary, (s) => {
                 </span>
               </div>
 
-              <p class="mt-1 font-sans text-[11.5px] tabular-nums text-muted">
+              <p class="lm-t-label mt-1 font-sans tabular-nums text-muted">
                 <span>{{ v.baseModel }}</span>
                 <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
                 <span v-if="formatSize(v.sizeBytes)" class="lm-num-unit"> · {{ formatSize(v.sizeBytes) }}</span>
@@ -949,14 +949,14 @@ watch(() => batchSummaryState.summary, (s) => {
                   :data-version-id="v.versionId"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <div class="flex min-w-0 items-center gap-2 font-mono text-[11px]">
+                    <div class="lm-t-micro flex min-w-0 items-center gap-2 font-mono">
                       <span v-if="inlineFor(v)?.progress !== null" class="font-semibold text-accent">{{ Math.round(inlineFor(v)?.progress ?? 0) }}%</span>
                       <span v-else class="text-ink-soft">{{ inlineFor(v)?.detail || t('webui.detail.versions.downloading', {}) }}</span>
                       <span v-if="inlineFor(v)?.bytesLabel" class="truncate text-muted">{{ inlineFor(v)?.bytesLabel }}</span>
                     </div>
                     <button
                       type="button"
-                      class="inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
+                      class="lm-t-label inline-flex h-6 flex-none items-center rounded-md border border-line bg-surface px-2 font-medium text-ink-soft hover:bg-hover disabled:opacity-50"
                       data-testid="version-download-cancel"
                       :disabled="inlineFor(v)?.canCancel === false"
                       @click="onCancelInline(inlineFor(v)!)"

@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
             v-if="showSendImage"
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="example-menu-send-image"
             @click="onSendImage"
           >
@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="previewDisabled"
             :aria-disabled="previewDisabled ? 'true' : undefined"
             data-testid="example-menu-set-preview"
@@ -455,7 +455,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="copyDisabled"
             :aria-disabled="copyDisabled ? 'true' : undefined"
             data-testid="example-menu-copy-prompt"
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="ratingDisabled"
             :aria-disabled="ratingDisabled ? 'true' : undefined"
             data-testid="example-menu-rating"
@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             :disabled="openOriginalDisabled"
             :aria-disabled="openOriginalDisabled ? 'true' : undefined"
             data-testid="example-menu-open-original"
@@ -502,7 +502,7 @@ onBeforeUnmount(() => {
             v-if="isCustom"
             type="button"
             role="menuitem"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base text-danger transition-colors outline-none hover:bg-danger/10 hover:text-danger focus-visible:bg-danger/10 disabled:pointer-events-none disabled:opacity-40"
             :disabled="deleteDisabled"
             :aria-disabled="deleteDisabled ? 'true' : undefined"
             data-testid="example-menu-delete"
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
             type="button"
             role="menuitemradio"
             :aria-checked="currentLevel === option.level ? 'true' : 'false'"
-            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
+            class="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left lm-t-base transition-colors outline-none hover:bg-hover focus-visible:bg-hover"
             :class="currentLevel === option.level ? 'text-ink-strong' : 'text-ink-soft'"
             :disabled="ratingBusy"
             :data-testid="`example-rating-option-${option.level}`"

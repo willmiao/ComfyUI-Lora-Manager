@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="mt-3 rounded-xl border border-line bg-surface/60 px-3 py-2.5" data-testid="sampling-preset-section">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="font-sans text-[13px] font-semibold text-ink">
+      <h2 class="lm-t-base font-sans font-semibold text-ink">
         {{ t('modals.model.samplingPresets.title', {}) }}
       </h2>
       <div class="flex items-center gap-1.5">
@@ -316,14 +316,14 @@ onBeforeUnmount(() => {
     <template v-else>
       <p
         v-if="mode === 'recommended'"
-        class="lm-t-xs mt-1 leading-snug text-subtle"
+        class="lm-t-label mt-1 leading-snug text-subtle"
         role="status"
         data-testid="sampling-source-text"
       >{{ sourceText }}</p>
 
       <div class="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-2 @lg:grid-cols-4">
         <label class="flex min-w-0 flex-col gap-1">
-          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+          <span class="lm-t-label flex items-center gap-1 font-medium text-muted">
             <span>{{ fieldLabel('steps') }}</span>
             <button
               v-if="canRestoreField('steps')"
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
           />
         </label>
         <label class="flex min-w-0 flex-col gap-1">
-          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+          <span class="lm-t-label flex items-center gap-1 font-medium text-muted">
             <span>{{ fieldLabel('cfg') }}</span>
             <button
               v-if="canRestoreField('cfg')"
@@ -367,7 +367,7 @@ onBeforeUnmount(() => {
           />
         </label>
         <label class="flex min-w-0 flex-col gap-1">
-          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+          <span class="lm-t-label flex items-center gap-1 font-medium text-muted">
             <span>{{ fieldLabel('sampler') }}</span>
             <button
               v-if="canRestoreField('sampler')"
@@ -382,14 +382,14 @@ onBeforeUnmount(() => {
             v-model="draft.sampler"
             :disabled="loading || saving"
             :aria-label="fieldLabel('sampler')"
-            class="lm-t-xs h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-ink focus:border-accent focus:outline-none"
+            class="lm-t-label h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-ink focus:border-accent focus:outline-none"
             data-testid="sampling-field-sampler"
           >
             <option v-for="opt in optionsFor('sampler')" :key="opt" :value="opt">{{ opt }}</option>
           </select>
         </label>
         <label class="flex min-w-0 flex-col gap-1">
-          <span class="lm-t-xs flex items-center gap-1 font-medium text-muted">
+          <span class="lm-t-label flex items-center gap-1 font-medium text-muted">
             <span>{{ fieldLabel('scheduler') }}</span>
             <button
               v-if="canRestoreField('scheduler')"
@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
             v-model="draft.scheduler"
             :disabled="loading || saving"
             :aria-label="fieldLabel('scheduler')"
-            class="lm-t-xs h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-ink focus:border-accent focus:outline-none"
+            class="lm-t-label h-7 w-full min-w-0 rounded-md border border-line-strong bg-surface px-1.5 font-mono text-ink focus:border-accent focus:outline-none"
             data-testid="sampling-field-scheduler"
           >
             <option v-for="opt in optionsFor('scheduler')" :key="opt" :value="opt">{{ opt }}</option>

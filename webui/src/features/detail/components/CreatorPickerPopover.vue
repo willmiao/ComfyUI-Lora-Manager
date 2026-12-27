@@ -617,7 +617,7 @@ onBeforeUnmount(() => {
   border-radius: 7px;
   background: var(--lm-ground);
   color: var(--lm-ink);
-  font-size: 12.5px;
+  font-size: var(--lm-fs-label);
   padding: 0 30px 0 28px;
   outline: none;
 }
@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   background: color-mix(in srgb, var(--lm-danger) 12%, transparent);
   color: var(--lm-danger);
-  font-size: 11.5px;
+  font-size: var(--lm-fs-label);
   line-height: 1.35;
   padding: 6px 8px;
 }
@@ -671,7 +671,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 0 12px 6px;
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
 }
 
 .lm-creator-list-title {
@@ -729,7 +729,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   border-radius: 6px;
   padding: 6px 8px;
-  font-size: 12.5px;
+  font-size: var(--lm-fs-label);
   cursor: pointer;
 }
 
@@ -780,7 +780,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--lm-accent-soft);
   color: var(--lm-accent);
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -813,7 +813,7 @@ onBeforeUnmount(() => {
 
 .lm-creator-count {
   flex: none;
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
   color: var(--lm-muted);
 }
 
@@ -822,7 +822,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   padding: 12px 8px;
-  font-size: 11.5px;
+  font-size: var(--lm-fs-label);
   line-height: 1.4;
   color: var(--lm-muted);
 }
@@ -835,7 +835,7 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--lm-line);
   background: var(--lm-surface-2);
   padding: 6px 10px;
-  font-size: var(--lm-fs-xs);
+  font-size: var(--lm-fs-label);
   color: var(--lm-muted);
 }
 

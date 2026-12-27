@@ -1267,7 +1267,7 @@ const rowTextBtnClass =
             <p class="m-0 text-sm font-semibold text-ink">{{ t('webui.recipes.loadFailed', {}) }}</p>
             <button
               type="button"
-              class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-xs font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              class="lm-t-label mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
               @click="detailQuery.refetch()"
             >
               <RefreshCw :size="12" aria-hidden="true" />
@@ -1523,7 +1523,7 @@ const rowTextBtnClass =
             <div class="mt-2.5 min-w-0">
               <div v-if="editingField !== 'title'" class="lm-lowfreq-row flex min-w-0 items-center gap-1.5">
                 <h1
-                  class="m-0 min-w-0 truncate text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong"
+                  class="lm-t-detail m-0 min-w-0 truncate font-semibold leading-[1.25] tracking-[-0.02em] text-ink-strong"
                   :title="recipe.title"
                   data-testid="recipe-detail-title"
                 >{{ recipe.title }}</h1>
@@ -1572,13 +1572,13 @@ const rowTextBtnClass =
                 <span
                   v-for="tag in recipe.tags || []"
                   :key="tag"
-                  class="inline-flex h-7 min-w-0 max-w-[160px] shrink items-center truncate rounded-md bg-surface-2 px-2.5 text-[12.5px] text-ink-soft"
+                  class="lm-t-label inline-flex h-7 min-w-0 max-w-[160px] shrink items-center truncate rounded-md bg-surface-2 px-2.5 text-ink-soft"
                   :title="tag"
                   data-testid="recipe-detail-tag"
                 >{{ tag }}</span>
                 <button
                   type="button"
-                  class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  class="lm-t-label inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   :aria-label="t('webui.detail.addTag', {})"
                   data-testid="recipe-edit-tags-btn"
                   @click="startEdit('tags')"
@@ -1604,7 +1604,7 @@ const rowTextBtnClass =
                   <input
                     v-model="tagInputDraft"
                     type="text"
-                    class="h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-[12.5px] text-ink focus:border-accent focus:outline-none"
+                    class="lm-t-label h-7 min-w-[120px] flex-1 rounded-md border border-line-strong bg-ground px-2 text-ink focus:border-accent focus:outline-none"
                     :placeholder="t('recipes.controls.import.addTagPlaceholder', {})"
                     :aria-label="t('webui.recipes.tagsLabel', {})"
                     data-testid="recipe-inline-editor-input"
@@ -1766,7 +1766,7 @@ const rowTextBtnClass =
                   <div class="min-w-0">
                     <span
                       v-if="recipe.base_model"
-                      class="inline-flex h-7 max-w-full items-center rounded-md bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent"
+                      class="lm-t-label inline-flex h-7 max-w-full items-center rounded-md bg-accent-soft px-2.5 font-semibold text-accent"
                       :title="recipe.base_model"
                       data-testid="recipe-base-chip"
                     >
@@ -1818,7 +1818,7 @@ const rowTextBtnClass =
               <!-- Generation parameters: flat peer sections Params -> Prompt -> Negative -->
               <section class="lm-ov-text-block" data-testid="recipe-detail-params">
                 <div class="flex min-h-7 items-center justify-between gap-2">
-                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">{{ t('webui.recipes.parametersLabel', {}) }}</h2>
+                  <h2 class="lm-t-base m-0 font-sans font-semibold text-ink">{{ t('webui.recipes.parametersLabel', {}) }}</h2>
                   <button
                     type="button"
                     :class="iconActionClass"
@@ -1834,18 +1834,18 @@ const rowTextBtnClass =
                 <div class="mt-1.5 flex flex-wrap items-baseline gap-x-3.5 gap-y-1.5">
                   <template v-if="paramsItems.length">
                     <span v-for="item in paramsItems" :key="item.key" class="inline-flex items-baseline gap-1">
-                      <span class="shrink-0 lm-t-xs text-subtle">{{ t(item.labelKey, {}) }}:</span>
-                      <span class="shrink-0 font-mono lm-t-xs font-medium text-ink">{{ item.value }}</span>
+                      <span class="lm-t-label shrink-0 text-subtle">{{ t(item.labelKey, {}) }}:</span>
+                      <span class="lm-t-label shrink-0 font-mono font-medium text-ink">{{ item.value }}</span>
                     </span>
                   </template>
-                  <span v-else class="lm-t-xs text-muted">—</span>
+                  <span v-else class="lm-t-label text-muted">—</span>
                 </div>
               </section>
 
               <!-- Prompt -->
               <section class="lm-ov-text-block" data-testid="recipe-detail-prompt-section">
                 <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.promptLabel', {}) }}</h2>
+                  <h2 class="lm-t-base m-0 font-sans font-semibold text-ink">{{ t('webui.detail.promptLabel', {}) }}</h2>
                   <div class="flex items-center gap-0.5">
                     <button
                       type="button"
@@ -1931,7 +1931,7 @@ const rowTextBtnClass =
               <!-- Negative -->
               <section class="lm-ov-text-block" data-testid="recipe-detail-negative-section">
                 <div class="flex min-h-7 flex-wrap items-center justify-between gap-2">
-                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">{{ t('webui.detail.negativePrompt', {}) }}</h2>
+                  <h2 class="lm-t-base m-0 font-sans font-semibold text-ink">{{ t('webui.detail.negativePrompt', {}) }}</h2>
                   <div class="flex items-center gap-0.5">
                     <button
                       type="button"
@@ -2017,15 +2017,15 @@ const rowTextBtnClass =
               <!-- Resources -->
               <section class="mt-3 min-w-0" data-testid="recipe-detail-resources">
                 <div class="flex min-h-7 items-center justify-between gap-2">
-                  <h2 class="m-0 font-sans text-[13px] font-semibold text-ink">
+                  <h2 class="lm-t-base m-0 font-sans font-semibold text-ink">
                     {{ t('webui.recipes.resourcesLabel', {}) }}
-                    <span v-if="resourceCount" class="ml-1.5 font-mono text-[11px] font-normal text-subtle">{{ resourceCount }}</span>
+                    <span v-if="resourceCount" class="lm-t-micro ml-1.5 font-mono font-normal text-subtle">{{ resourceCount }}</span>
                   </h2>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button
                       v-if="stats.downloadableMissingCount > 0"
                       type="button"
-                      class="inline-flex items-center gap-1 rounded bg-danger/10 px-1.5 py-0.5 text-[11px] font-medium text-danger transition-colors hover:bg-danger/20"
+                      class="lm-t-badge inline-flex items-center gap-1 rounded bg-danger/10 px-1.5 py-0.5 font-medium text-danger transition-colors hover:bg-danger/20"
                       :disabled="batchSummaryState.running || isRecipeMissingBatchActiveFor(recipe.id)"
                       :title="t('recipes.status.downloadMissingTooltip', {})"
                       :aria-label="t('recipes.status.downloadMissing', { count: stats.downloadableMissingCount })"
@@ -2038,12 +2038,12 @@ const rowTextBtnClass =
                     </button>
                     <span
                       v-if="stats.deleted > 0"
-                      class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted"
+                      class="lm-t-badge rounded bg-surface-2 px-1.5 py-0.5 text-muted"
                       :title="t('recipes.resources.deletedTooltip', {})"
                     >{{ t('recipes.status.deletedCount', { count: stats.deleted }) }}</span>
                     <span
                       v-if="stats.total > 0 && stats.missing === 0 && stats.deleted === 0 && (!recipe.checkpoint || recipe.checkpoint.inLibrary)"
-                      class="rounded bg-success/15 px-1.5 py-0.5 text-[11px] font-medium text-success"
+                      class="lm-t-badge rounded bg-success/15 px-1.5 py-0.5 font-medium text-success"
                     >{{ t('recipes.status.ready', {}) }}</span>
                   </div>
                 </div>
@@ -2067,7 +2067,7 @@ const rowTextBtnClass =
                         <Workflow :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
                       <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span class="truncate text-[12.5px] font-medium text-ink" :title="checkpointDisplayName(recipe.checkpoint)">
+                        <span class="lm-t-label truncate font-medium text-ink" :title="checkpointDisplayName(recipe.checkpoint)">
                           {{ checkpointDisplayName(recipe.checkpoint) }}
                         </span>
                         <a
@@ -2086,7 +2086,7 @@ const rowTextBtnClass =
                       </div>
                       <span
                         v-if="checkpointChipState(recipe.checkpoint)"
-                        class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium"
+                        class="lm-t-badge flex-none rounded px-1.5 py-0.5 font-medium"
                         :class="statusChipClass(checkpointChipState(recipe.checkpoint)?.kind)"
                         :title="statusChipTitle(checkpointChipState(recipe.checkpoint)?.kind, true)"
                       >{{ checkpointChipState(recipe.checkpoint)?.label }}</span>
@@ -2180,7 +2180,7 @@ const rowTextBtnClass =
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-ink">{{ suggestionLabel(s) }}</span>
-                            <span v-if="s.base_model" class="block truncate lm-t-xs text-muted">{{ s.base_model }}</span>
+                            <span v-if="s.base_model" class="lm-t-micro block truncate text-muted">{{ s.base_model }}</span>
                           </span>
                         </button>
                       </div>
@@ -2245,7 +2245,7 @@ const rowTextBtnClass =
                         <Layers :size="15" :stroke-width="1.8" aria-hidden="true" />
                       </span>
                       <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span class="truncate text-[12.5px] text-ink" :title="loraDisplayName(lora)">{{ loraDisplayName(lora) }}</span>
+                        <span class="lm-t-label truncate text-ink" :title="loraDisplayName(lora)">{{ loraDisplayName(lora) }}</span>
                         <span class="flex-none font-mono text-xs tabular-nums text-muted">{{ formatStrength(loraStrength(lora)) }}</span>
                         <a
                           v-if="civitaiResourceUrl(lora)"
@@ -2264,11 +2264,11 @@ const rowTextBtnClass =
 
                       <span
                         v-if="lora.exclude"
-                        class="flex-none rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted"
+                        class="lm-t-badge flex-none rounded bg-surface-2 px-1.5 py-0.5 font-medium text-muted"
                       >{{ t('webui.recipes.excludedChip', {}) }}</span>
                       <span
                         v-else-if="loraChipState(lora)"
-                        class="flex-none rounded px-1.5 py-0.5 text-[11px] font-medium"
+                        class="lm-t-badge flex-none rounded px-1.5 py-0.5 font-medium"
                         :class="statusChipClass(loraChipState(lora)?.kind)"
                         data-testid="recipe-lora-status-chip"
                         :title="statusChipTitle(loraChipState(lora)?.kind, false)"
@@ -2352,7 +2352,7 @@ const rowTextBtnClass =
                     >
                       <p class="m-0 text-xs text-muted">
                         {{ t('recipes.resources.reconnectInstructions', {}) }}
-                        <span class="mt-0.5 block font-mono text-[11px] text-subtle">{{ t('recipes.resources.reconnectExample', {}) }}</span>
+                        <span class="lm-t-micro mt-0.5 block font-mono text-subtle">{{ t('recipes.resources.reconnectExample', {}) }}</span>
                       </p>
                       <input
                         v-model="reconnectQuery"
@@ -2379,7 +2379,7 @@ const rowTextBtnClass =
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-ink">{{ suggestionLabel(s) }}</span>
-                            <span class="block truncate lm-t-xs text-muted">
+                            <span class="lm-t-micro block truncate text-muted">
                               {{ [s.base_model, s.file_name].filter(Boolean).join(' · ') }}
                             </span>
                           </span>
@@ -2420,7 +2420,7 @@ const rowTextBtnClass =
                   <button
                     v-if="folderLocationLabel"
                     type="button"
-                    class="inline-flex min-w-0 max-w-[68%] items-center gap-1.5 rounded px-1 py-0.5 font-mono text-[11px] text-subtle transition-colors hover:bg-hover hover:text-accent"
+                    class="lm-t-micro inline-flex min-w-0 max-w-[68%] items-center gap-1.5 rounded px-1 py-0.5 font-mono text-subtle transition-colors hover:bg-hover hover:text-accent"
                     :title="folderLocationLabel"
                     :aria-label="t('recipes.modal.actions.openFileLocation', {})"
                     :disabled="locationBusy"
