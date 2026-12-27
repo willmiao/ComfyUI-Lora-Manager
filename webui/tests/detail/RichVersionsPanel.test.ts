@@ -211,9 +211,9 @@ describe('RichVersionsPanel F02/F03', () => {
     const rightCol = byVersionId('102').find('.min-w-0.flex-1')
     expect(rightCol.find('[data-testid="version-download"]').exists()).toBe(true)
 
-    // Title 13px + 11.5px sans meta
-    expect(byVersionId('101').find('.text-\\[13px\\]').exists()).toBe(true)
-    expect(byVersionId('101').find('p.tabular-nums.text-\\[11\\.5px\\]').exists()).toBe(true)
+    // Title and meta use shared body/label type tokens
+    expect(byVersionId('101').find('span.lm-t-base.font-semibold').exists()).toBe(true)
+    expect(byVersionId('101').find('p.tabular-nums.lm-t-label').exists()).toBe(true)
   })
 
   it('uses translated t() badge labels in the panel', async () => {

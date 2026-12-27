@@ -75,7 +75,7 @@ describe('SamplingPresetSection', () => {
 
     const source = w.get('[data-testid="sampling-source-text"]')
     expect(source.text()).toBe('Inferred from sampling metadata in 12 example images')
-    expect(source.classes()).toContain('lm-t-xs')
+    expect(source.classes()).toContain('lm-t-label')
     // Subtitle sits between header and fields grid.
     const header = w.get('h2').element
     expect(header.compareDocumentPosition(source.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
