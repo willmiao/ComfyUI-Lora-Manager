@@ -5228,7 +5228,7 @@ onBeforeUnmount(() => {
                     </div>
                   </template>
                   <template v-else-if="detail.notes">
-                    <div class="lm-fade-host" :class="{ 'is-clamped': !notesExpanded }"><p ref="notesBodyEl" class="lm-ov-notes-body" :class="{ 'is-collapsed': !notesExpanded }" data-testid="detail-notes-text">{{ detail.notes }}</p></div>
+                    <div class="lm-fade-host" :class="{ 'is-clamped': !notesExpanded && notesOverflow }"><p ref="notesBodyEl" class="lm-ov-notes-body" :class="{ 'is-collapsed': !notesExpanded }" data-testid="detail-notes-text">{{ detail.notes }}</p></div>
                     <button v-if="notesOverflow || notesExpanded" type="button" class="lm-text-link-btn" :aria-expanded="notesExpanded ? 'true' : 'false'" data-testid="detail-notes-toggle" @click="notesExpanded = !notesExpanded">{{ notesExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                   </template>
                   <button v-else type="button" class="mt-1 text-left text-xs text-subtle hover:text-accent" data-testid="detail-notes-empty" @click="startNotesEdit($event)">{{ t('modals.model.metadata.addNotesPlaceholder', {}) }}</button>
@@ -5240,7 +5240,7 @@ onBeforeUnmount(() => {
                     <h2 class="font-sans text-[13px] font-semibold text-ink">{{ t('modals.model.metadata.aboutThisVersion', {}) }}</h2>
                     <button v-if="aboutOverflow || aboutExpanded" type="button" class="lm-text-link-btn" :aria-expanded="aboutExpanded ? 'true' : 'false'" data-testid="detail-about-toggle" @click="aboutExpanded = !aboutExpanded">{{ aboutExpanded ? t('modals.model.notes.showLess', {}) : t('modals.model.notes.showMore', {}) }}</button>
                   </div>
-                  <div class="lm-fade-host" :class="{ 'is-clamped': !aboutExpanded }"><div ref="aboutBodyEl" class="lm-detail-description lm-ov-about-body" :class="{ 'is-collapsed': !aboutExpanded }" data-testid="detail-description" v-html="detail.descriptionHtml" /></div>
+                  <div class="lm-fade-host" :class="{ 'is-clamped': !aboutExpanded && aboutOverflow }"><div ref="aboutBodyEl" class="lm-detail-description lm-ov-about-body" :class="{ 'is-collapsed': !aboutExpanded }" data-testid="detail-description" v-html="detail.descriptionHtml" /></div>
                 </section>
 
                 <!-- Local model-level description kept accessible without touching non-Overview tabs. -->
@@ -6113,8 +6113,11 @@ onBeforeUnmount(() => {
   margin-top: 4px;
 }
 .lm-ov-about-body.is-collapsed {
-  max-height: calc(var(--lm-read-leading) * 4em);
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 .lm-ov-about-body :deep(ul),
 .lm-ov-about-body :deep(ol) {

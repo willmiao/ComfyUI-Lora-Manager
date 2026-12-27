@@ -292,6 +292,29 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(textOf(source)).toContain('View on CivitAI')
   })
 
+  it('only paints the collapse fade over Notes and About when their collapsed text overflows', async () => {
+    await mountReady()
+
+    // Short notes/description fit the 4-line clamp: no gradient overlay over the last line.
+    const notesHost = q('detail-notes-text').parentElement as HTMLElement
+    const aboutHost = q('detail-description').parentElement as HTMLElement
+    expect(notesHost.classList.contains('is-clamped')).toBe(false)
+    expect(aboutHost.classList.contains('is-clamped')).toBe(false)
+    expect(qExists('detail-notes-toggle')).toBe(false)
+    expect(qExists('detail-about-toggle')).toBe(false)
+  })
+
+  it('shows the collapse fade and Show more only when collapsed Notes or About overflow', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80)
+    await mountReady()
+
+    expect((q('detail-notes-text').parentElement as HTMLElement).classList.contains('is-clamped')).toBe(true)
+    expect((q('detail-description').parentElement as HTMLElement).classList.contains('is-clamped')).toBe(true)
+    expect(q('detail-notes-toggle').getAttribute('aria-expanded')).toBe('false')
+    expect(q('detail-about-toggle').getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('renders compact context rows and a quiet copyable hash/ID footnote without In-library filler', async () => {
     await mountReady()
 

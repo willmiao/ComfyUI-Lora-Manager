@@ -134,8 +134,11 @@ video.lm-detail-media {
   color: var(--lm-ink-soft);
 }
 .lm-ov-notes-body.is-collapsed {
-  max-height: calc(var(--lm-read-leading) * 4em);
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 html[lang^="zh"] .lm-ov-notes-body,
 html[lang^="ja"] .lm-ov-notes-body,
@@ -148,13 +151,18 @@ html[lang^="ko"] .lm-detail-description {
 .lm-fade-host {
   position: relative;
 }
+/* Reserve the fade's height as bottom padding so the gradient sits below the
+   clamped text instead of masking the last line's descenders. */
+.lm-fade-host.is-clamped {
+  padding-bottom: 8px;
+}
 .lm-fade-host.is-clamped::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 22px;
+  height: 8px;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--lm-sheet));
 }
