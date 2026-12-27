@@ -2060,7 +2060,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-ai-provider-block">
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface" data-testid="settings-ai-provider-block">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.aiProvider.title', {}) }}</div>
 
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 border-b border-line px-[18px] py-1.5">
@@ -2144,7 +2144,7 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
               </div>
-                          <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
+              <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('settings.sections.downloads', {}) }}</div>
                 <div class="flex min-h-[52px] flex-wrap items-center gap-[18px] px-[18px] py-1.5" :class="draft.download_backend === 'aria2' ? 'border-b border-line' : ''">
                   <label for="settings-field-download_backend" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('settings.downloadBackend.label', {}) }}</label>
