@@ -89,3 +89,71 @@ describe("SaveImageExtraOutput filename_prefix serialization", () => {
     expect(widget.serializeValue()).toBe("out_%seed%");
   });
 });
+
+
+describe("SaveImageExtraOutput widget values of earlier versions", () => {
+  const WIDGETS = [
+    "filename_prefix", "file_format", "lossless_webp", "quality", "webp_method",
+    "jpeg_subsampling", "embed_workflow", "save_with_metadata",
+    "add_loras_to_prompt", "add_counter_to_filename", "save_as_recipe",
+  ];
+  let extension;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    await import(TARGET_MODULE);
+    const { app } = await import(APP_MODULE);
+    extension = app.registerExtension.mock.calls.at(-1)[0];
+  });
+
+  /** Load a workflow node the way LiteGraph does: values by position, then onConfigure. */
+  async function load(info) {
+    const nodeType = { prototype: {} };
+    await extension.beforeRegisterNodeDef(nodeType, { name: "Save Image (LoraManager)" });
+    const node = {
+      widgets: WIDGETS.map((name, i) => ({ name, value: info.widgets_values?.[i] })),
+    };
+    nodeType.prototype.onConfigure.call(node, info);
+    return node.widgets.map((w) => w.value);
+  }
+
+  it.each([
+    [6, ["p", "jpeg", false, 90, true, false],
+      ["p", "jpeg", false, 90, 6, 0, true, true, false, false, false]],
+    [7, ["p", "png", true, 100, true, false, true],
+      ["p", "png", true, 100, 6, 0, true, false, false, true, false]],
+    [8, ["p", "png", true, 100, false, true, false, true],
+      ["p", "png", true, 100, 6, 0, false, true, false, false, true]],
+    [10, ["p", "webp", true, 80, 4, 2, false, true, true, false],
+      ["p", "webp", true, 80, 4, 2, false, true, false, true, false]],
+  ])("moves the values of a %i-widget workflow to the right widgets", async (_n, saved, expected) => {
+    expect(await load({ widgets_values: saved })).toEqual(expected);
+  });
+
+  it("leaves current workflows alone", async () => {
+    const values = ["p", "webp", false, 80, 4, 2, true, false, true, false, true];
+    expect(await load({ widgets_values: values })).toEqual(values);
+  });
+
+  it("prefers the named values when the workflow has them", async () => {
+    const values = ["p", "png", true, 100, false, true];
+    const named = {
+      filename_prefix: "p", file_format: "png", lossless_webp: true, quality: 100,
+      embed_workflow: false, add_counter_to_filename: true,
+    };
+    expect(await load({ widgets_values: values, widgets_values_named: named })).toEqual(
+      ["p", "png", true, 100, 6, 0, false, true, false, true, false]
+    );
+  });
+
+  it("repairs only the number widgets of a workflow saved again after shifting", async () => {
+    const values = ["p", "png", true, 100, false, true, false, false, false, true, false];
+    expect(await load({ widgets_values: values })).toEqual(
+      ["p", "png", true, 100, 6, 0, false, false, false, true, false]
+    );
+  });
+
+  it("accepts a node without saved values", async () => {
+    await expect(load({})).resolves.toHaveLength(WIDGETS.length);
+  });
+});
