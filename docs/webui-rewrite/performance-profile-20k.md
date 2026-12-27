@@ -183,3 +183,97 @@ Raw metrics JSON, backend probe JSONs, logs and screenshots are under `/tmp/lm-p
 - Screenshots: `final_new_detail.png`, `final_new_masonry.png`.
 
 Scripts live in `/tmp/lm-perf-tools/` (`generate_dataset.py`, `run_browser_profile.mjs`, `backend_probe.py`, `backend_probe2.py`, `soak_compare.mjs`). Both were isolated to `/tmp` and the sandbox standalone server on port 18567 has been stopped.
+
+---
+
+## 8. Round 2 Follow-Up Optimizations (`d6f255c6`)
+
+Round 2 implemented the P1 bundle-splitting and heap-overhead items plus lower-priority fanout, tag-filter and parity items from Section 5. Section 3 tables above remain the Round-1 baseline record (`485d1aa3` vs `400c5c49`); this section compares New across `485d1aa3` (baseline), `400c5c49` (Round 1) and `d6f255c6` (Round 2).
+
+### What changed in `d6f255c6`
+
+- Lazy-loaded non-critical modals via `defineAsyncComponent` (removing their static imports): `AppSettingsDialog`, `DoctorPanelDialog`, `SupportDialog`, `ExtensionDialog`, `AgentEnrichSetupDialog`, `MetadataFetchSummaryModal` in `App.vue`, `FilterInspector` in `LibraryView.vue`, `BulkTagsDialog` and `MoveModelDialog` in `LibraryView.vue`, and `DeleteFolderDialog` in `FolderRail.vue`. Dialogs that previously stayed mounted while closed use a new `useEverTrue` helper so they are not even mounted (or fetched) until first open, then stay mounted for normal close transitions. `StatsView` is now a lazy route component (`() => import(...)`), removing all four statistics panels from entry.
+- Fixed the `INEFFECTIVE_DYNAMIC_IMPORT` build warning by importing `runBatchDownloadJobs` statically in `stores/tasks.ts`.
+- Reduced window fanout and render size: row overscan lowered 5 → 3 rows and `gridWindowRange` initial/reset size lowered to 60 items (`prefetch = 1` from Round 1), bringing initial and sort/search window fetches down from 3 list pages to 2.
+- Reduced deep reactive proxy cost: `markRaw(data.items)` in `useLibraryData` query `select` so window pages don't deep-proxy 60 nested item dicts per page.
+- New recipe layout parity: when no localStorage preference exists and the user has not manually picked a layout, `recipeLayout` follows backend `recipes_layout` (previously always defaulted to `'grid'`). Verified end-to-end with backend `recipes_layout: 'masonry'` and clean localStorage (`recipes-masonry-grid` rendered), then restored to `'grid'`.
+- Backend precomputed lowercase tag sets: `ModelCache.lower_tags_map` side table with signature-based staleness checks and a `get_lower_tags_for_item` lookup wired through `FilterCriteria.lower_tags_getter` into `ModelFilterSet`'s tag branch (fuzz-verified identical output against the original set-comprehension logic over 400 randomized cases including `__no_tags__`, whitespace and empty tags). Avoids re-lowering ~120k tag strings per cold tag filter pass.
+- Also removed redundant inline `t(key, {}, fallback)` arguments in `AppHeader.vue` whose values already exist in `locales/en.json` (`'Menu'`, `'LoRA Manager'`). This fixes a pre-existing `i18nGuardrails` ratchet failure on HEAD (`665` inline fallbacks vs budget `663` from prior branch commits) without changing runtime strings.
+
+### Bundle size impact
+
+| Chunk | Before (`400c5c49`) | After (`d6f255c6`) | Note |
+| --- | --- | --- | --- |
+| Entry JS (`index-*.js`) | 1,141.6 KB raw / 317.5 KB gzip | **773.4 KB raw / 234.9 KB gzip** | **−32.2% raw, −26.0% gzip** |
+| `AppSettingsDialog` lazy chunk | in entry | 172.5 KB (35.9 KB gzip) | Fetched only on first Settings open |
+| `StatsView` lazy chunk | in entry | 73.4 KB (19.0 KB gzip) + CSS | Fetched only on `/statistics` visit |
+| `FilterInspector` lazy chunk | in entry | 28.4 KB (7.9 KB gzip) | Fetched only when filter panel opens |
+| Other dialogs (`DeleteFolder`, `Support`, `Doctor`, `Move`, `BulkTags`, etc.) | in entry | 9–20 KB each (3–6 KB gzip) | Fetched on first use |
+| Initial JS actually downloaded on cold `/loras` (browser network log) | 1,115 KB | **755.6 KB (−32%)** | Real Chrome cold load |
+
+### Browser measurements (`d6f255c6`, same 20k sandbox & protocol)
+
+| Scenario (New UI) | Baseline `485d1aa3` | Round 1 `400c5c49` | Round 2 `d6f255c6` |
+| --- | --- | --- | --- |
+| First model cards / FCP / LCP | 250 / 168 / 288 ms | 252 / 172 / 300 ms | **222 / 148 / 280 ms** |
+| Initial JS transferred / total bytes | 1,114 KB / 3.81 MB | 1,115 KB / 3.75 MB | **755.6 KB / 3.09 MB** |
+| Total API requests to initial settle | 48 | 47 | **41** |
+| Initial list window pages (page_size=60) | pages 1, 2, 3 (+ `updates-count`) | pages 1, 2, 3 (+ `updates-count`) | **pages 1, 2** (+ `updates-count`) |
+| Initial DOM cards / DOM elements | 40 / ~1,943 | 40 / ~1,943 | **30 / 1,524** |
+| Post-GC JS heap after initial load | 9.43 MB | 9.36 MB | **8.33 MB** (Classic ~4.5 MB) |
+| Continuous scroll FPS / P95 frame | 60.0 / 16.7 ms | 60.0 / 16.7 ms | **60.0 / 16.7 ms** (unchanged) |
+| Raw JS heap after 12 s scroll (pre-GC) | 28.2 MB | 27.5 MB | **17.7 MB (−37% vs baseline)** |
+| Post-GC JS heap after 12 s scroll | 12.25 MB | 12.32 MB | **10.8 MB** |
+| Fast drag `/list` requests / drag FPS / P95 frame | 239 / 40.2 FPS / 50.1 ms | 60 / 55.5 FPS / 33.3 ms | **55 / 58.5 FPS / 16.8 ms** |
+| Search typing: last list response after last key | 273 ms (3 reqs) | 243 ms (3 reqs) | **219 ms (2 reqs)** — now faster than Classic's ~250–254 ms |
+| Search list TTFB P50 | ~59 ms | ~39 ms | **~35.5 ms** (Classic ~40.6 ms same run) |
+| Favorite star UI update | Broken on cards | 9 ms (4/4) | 16.5 ms median (4/4), 0 list refetches |
+| Detail open / Next P50 | 68.5 / 80 ms | 67.5 / 79.5 ms | 67.5 / 80 ms (unchanged) |
+
+Sort-switch note (timer corrected in Round 2): Section 3.3's ~105–113 ms figures for New started the clock **before clicking the sort trigger to open the dropdown menu** (Classic used `selectOption` directly). In Round 2 the timer starts right before clicking the sort menu item (menu already open): New cold sort options `name:desc` / `date:desc` / `size:desc` complete their list fetch in **~56–58 ms** with **2 `/list` requests** (TTFB ~2.3–3.7 ms) vs Classic `selectOption` **~13–31 ms** (1 request). Switching back to a recently viewed sort (`name:asc` back-switch within 15 s `staleTime`) is served from TanStack cache with **0 network requests** and instant completion. Remaining ~50 ms New overhead over Classic is Vue query-key/observer mounting and window render, well under 100 ms.
+
+Backend uncached tag-filter CPU (pure `ModelFilterSet.apply` pass on 20,000 items, 3 s result cache bypassed via direct call): single-tag filter **13.29 ms → 7.21 ms (−46%)**, multi-tag OR filter **13.62 ms → 7.86 ms (−42%)** on warm precomputed lookup (side table populated once per cache generation).
+
+Soak test on `d6f255c6`: New post-GC heap 11.03 → 11.22 MB (+0.19 MB retained), **0** retained DOM nodes and **0** retained listeners; Classic 4.71 → 4.71 MB (+0.00 MB).
+
+### Verification and browser findings
+
+- Real-browser verification on the production bundle caught a build-only boot error in an intermediate build that jsdom unit tests had not triggered: placing `useEverTrue(computed(() => agentStore...))` above `const agentStore = useAgentEnrichStore()` in `App.vue` caused a TDZ `ReferenceError` at boot (minified `Cannot access 'te' before initialization`). Fixed by declaring all `useEverTrue` flags after store declarations and verified via full rebuild + `check_webui_build.mjs --verify` + production boot check.
+- Production E2E on `d6f255c6` with **0 page errors**: initial `/loras?ui=next` downloaded only 1 entry script and **zero** lazy modal/Stats chunks; clicking Settings fetched `AppSettingsDialog-*.js` and displayed the dialog; opening filter fetched `FilterInspector-*.js` and displayed `[data-testid="filter-inspector"]`; navigating to `/statistics` fetched `StatsView-*.js` and rendered Statistics (20,000 models shown).
+- Test suites on final `d6f255c6`: backend full `pytest` **5,464 passed, 0 failed**; WebUI `npm run typecheck` clean and `npm test` **167 files / 1,386 tests passed** (i18n ratchet passing); root `npm run test:js` **286 files / 2,803 tests passed**; `check_webui_build.mjs --verify` clean (52 files). Raw JSON saved as `/tmp/lm-perf-results/profile_round2.json`, `soak_round2.json`, `round2_extra_checks.json`, `lower_tags_bench.json`; sandbox server on port 18567 stopped after profiling.
+
+### Still open after Round 2
+
+- Batched multi-page HTTP endpoint to collapse New's remaining 2 parallel `/list` window requests into 1 HTTP round-trip (only matters on higher-RTT networks; backend filter coalescing already removed duplicate CPU passes).
+- Entry FCP still higher than Classic (148 ms vs 76 ms) because Classic paints static HTML shell before JS. Remaining entry is ~773 KB raw (234.9 KB gzip), still above Vite's 500 KB advisory (`LibraryView.vue` itself is ~215 KB rendered JS plus Vue Router/Reka/TanStack runtime). Static shell skeleton or further `LibraryView` child splitting could close FCP further.
+- Classic deep-jump blank screen (`enableDataWindowing: false`) intentionally left unchanged: Classic `VirtualScroller` indexes `this.items` from global index 0 throughout `renderItems`, `removeItemByFilePath`, `updateSingleItem`, `getAdjacentItemByFilePath` and `BulkManager` loops, so partial-window offset indexing would be a broad risky rewrite of legacy code. New UI's random-access windowing already provides this capability.
+
+---
+
+## 9. Static Boot Skeleton Shell (First-Paint FCP)
+
+Classic optimizations were frozen by product decision (Classic deep-jump blank screen left as a legacy-only limitation). For the remaining New first-paint gap (FCP 148 ms vs Classic 76 ms), we added a **static skeleton shell inside `<div id="app">`** in the SPA HTML renderer (`py/routes/webui_next.py`). No frontend source or `static/webui` bundle changes were needed.
+
+### Implementation
+
+- The server-rendered `<div id="app">` now contains a small static layout skeleton: 58 px header with brand text and search placeholder, 232 px folder rail (hidden below 900 px viewport), toolbar bars and a 20-card placeholder grid (5 columns at desktop, 4 below 1280 px, 3 below 900 px, 2 below 600 px).
+- Styling uses theme tokens from the render-blocking head stylesheet (`var(--lm-ground, #090b0e)` etc. with matching dark/light hex fallbacks) so dark, light and preset themes match. All CSS selectors are scoped to `#lm-boot-skeleton`, and its `<style>` tag is placed **inside `#app`** so Vue's mount cleanup removes both skeleton markup and styles together.
+- Zero external requests (no `<link>` or `src=` in skeleton markup), gentle compositor-only opacity pulse on the grid (disabled under `prefers-reduced-motion: reduce`), `aria-hidden="true"` on the decorative placeholder.
+- **Why include literal `"LoRA Manager"` brand text:** a skeleton made purely of background `<div>` rectangles only triggers `first-paint` (~40 ms), **not** `first-contentful-paint` (FCP) — FCP requires text, non-background images, SVG or canvas. We observed that exact behavior on the first skeleton pass (FP 40 ms but FCP unchanged at ~152 ms). Adding the locale-invariant brand text `"LoRA Manager"` (no translated nav strings, avoiding an untranslated-language flash) triggers a genuine early FCP.
+
+### Verification (production shell on port 18567 sandbox, Chrome)
+
+- **Gated pre-JS proof:** holding the entry `index-*.js` request open via Playwright route until after screenshot, `performance.getEntriesByType('paint')` already recorded `first-contentful-paint` at **36–68 ms** while Vue had not mounted and entry JS had not even downloaded. `cardsBeforeMount: 0`, `skPresentBeforeMount: true`.
+- **Clean mount handoff:** after releasing JS and Vue mounting, `document.getElementById('lm-boot-skeleton')` and `document.getElementById('lm-sk-style')` are both `null` (`skeletonNodeRemaining: false`, `skeletonStyleRemaining: false`), 30 real model cards rendered (18 at 800 px viewport), and zero `pageerror` events. Horizontal overflow: none (`scrollWidth === innerWidth` at both 1600 and 800 widths).
+- **Unthrottled cold-load metrics (5 fresh browser contexts, median):**
+
+| Metric | Before skeleton (`d6f255c6`, Round 2) | With skeleton shell | Classic (reference) |
+| --- | ---: | ---: | ---: |
+| FCP (`first-contentful-paint`) | 148 ms | **28 ms** (trials 24–32 ms) | ~76 ms |
+| LCP | ~244–280 ms | **248 ms** | 364–400 ms |
+| Time to real model cards (`firstCardMs`) | ~222 ms | **219 ms** (trials 214–232 ms) | 288–331 ms |
+
+As expected, real data card time is unchanged (it still waits for entry JS + API); FCP now reflects the instant static shell paint (~28 ms) instead of waiting for JS mount (~148 ms).
+
+- Tests: `tests/routes/test_webui_next.py` mount assertions updated to `'<div id="app">'` and new test `test_renderer_inlines_boot_skeleton_without_external_assets` added. Full backend `pytest` run: **5,468 passed, 9 skipped, 0 failed**. Raw verification JSON and dark/light/narrow screenshots saved as `/tmp/lm-perf-results/skeleton_verify.json` and `skeleton_dark.png` / `skeleton_light.png` / `skeleton_narrow.png`.
+

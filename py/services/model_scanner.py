@@ -18,8 +18,14 @@ from ..utils.models import (
     QUANTIZATION_SOURCE_CIVITAI,
 )
 from ..config import config
-from ..utils.constants import is_empty_placeholder_hash
-from ..utils.file_utils import find_preview_file, get_preview_extension, calculate_sha256, calculate_autov3
+from ..utils.constants import SUPPORTED_MEDIA_EXTENSIONS, is_empty_placeholder_hash
+from ..utils.file_utils import (
+    find_preview_file,
+    get_preview_extension,
+    calculate_sha256,
+    calculate_autov3,
+    reconcile_media_extension,
+)
 from ..utils.gc_utils import schedule_refreeze, schedule_refreeze_after_rebuild
 from ..utils.metadata_manager import MetadataManager
 from ..utils.sidecar_paths import (
@@ -57,6 +63,14 @@ from .cache_entry_validator import CacheEntryValidator
 from .cache_health_monitor import CacheHealthMonitor, CacheHealthStatus
 
 logger = logging.getLogger(__name__)
+
+# Video extensions the UI treats as playable previews. Legacy video preview
+# downloads could save re-encoded bytes (for example WebP) under one of these
+# extensions; image previews are left alone so a full rebuild does not open
+# every thumbnail to sniff its header.
+_VIDEO_PREVIEW_EXTENSIONS = frozenset(
+    {*SUPPORTED_MEDIA_EXTENSIONS["videos"], ".mov", ".mkv"}
+)
 
 # Canonical set of weight-file extensions stripped when normalizing model
 # names for matching (ModelScanner.find_matching_models and the recipe rematch
@@ -4164,6 +4178,36 @@ class ModelScanner:
             return ""
         return (found or "").replace(os.sep, "/")
 
+    @staticmethod
+    def _reconcile_legacy_video_preview(preview_url: str) -> str:
+        """Rename a legacy video preview whose bytes are another media format.
+
+        Older preview downloads chose the file extension from the URL rather
+        than the downloaded bytes, so e.g. WebP poster bytes could be stored
+        as ``.mp4`` and rejected by every browser ``<video>`` element. Only
+        video-looking paths are sniffed: this runs during full rebuilds (and
+        for newly processed models), and image previews are already cheap to
+        render without a header check. Returns the normalized path, or the
+        unchanged path when no rename applies.
+        """
+
+        if not preview_url:
+            return ""
+
+        normalized = preview_url.replace("\\", "/")
+        if os.path.splitext(normalized)[1].lower() not in _VIDEO_PREVIEW_EXTENSIONS:
+            return normalized
+
+        reconciled = reconcile_media_extension(normalized)
+        reconciled = reconciled.replace("\\", "/")
+        if reconciled != normalized:
+            logger.info(
+                "Reconciled legacy video preview extension: %s -> %s",
+                normalized,
+                reconciled,
+            )
+        return reconciled
+
     async def _process_model_file(
         self,
         file_path: str,
@@ -4308,16 +4352,27 @@ class ModelScanner:
         # Rebuild Cache only re-read the same sidecar, so the card stays on its
         # placeholder even though the image is on disk. The file is the ground
         # truth, so re-derive the value once and persist the repair.
-        if not model_data.get('preview_url'):
+        preview_url = str(model_data.get('preview_url') or '')
+        preview_repaired = False
+        if not preview_url:
             recovered_preview = self._recover_preview_url(file_path)
             if recovered_preview:
-                model_data['preview_url'] = recovered_preview
-                if isinstance(metadata, BaseModelMetadata):
-                    metadata.preview_url = recovered_preview
-                    await MetadataManager.save_metadata(file_path, metadata)
-                elif isinstance(metadata, dict):
-                    metadata['preview_url'] = recovered_preview
-                    await MetadataManager.save_metadata(file_path, metadata)
+                preview_url = recovered_preview
+                preview_repaired = True
+
+        reconciled_preview = self._reconcile_legacy_video_preview(preview_url)
+        if reconciled_preview != preview_url:
+            preview_url = reconciled_preview
+            preview_repaired = True
+
+        if preview_repaired and preview_url:
+            model_data['preview_url'] = preview_url
+            if isinstance(metadata, BaseModelMetadata):
+                metadata.preview_url = preview_url
+                await MetadataManager.save_metadata(file_path, metadata)
+            elif isinstance(metadata, dict):
+                metadata['preview_url'] = preview_url
+                await MetadataManager.save_metadata(file_path, metadata)
 
         # Most libraries trust a stored hash to avoid reading large weight files.
         # Workflow artifacts opt into verification on every full scan because

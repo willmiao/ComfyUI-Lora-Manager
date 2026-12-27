@@ -3909,6 +3909,78 @@ async def test_process_model_file_keeps_a_zero_byte_placeholder_on_empty_files(
     assert json.loads(sidecar.read_text(encoding="utf-8"))["sha256"] == EMPTY_HASH_SHA256
 
 
+@pytest.mark.asyncio
+async def test_process_model_file_reconciles_legacy_video_preview_bytes(tmp_path: Path):
+    """A WebP file mislabeled as .mp4 is renamed and repaired during a rebuild."""
+    from py.utils.metadata_manager import MetadataManager
+
+    scanner = PluginScanner(tmp_path)
+    model_file = tmp_path / "luna v20.safetensors"
+    model_file.write_bytes(b"x" * 64)
+    preview_mp4 = tmp_path / "luna v20.mp4"
+    preview_bytes = b"RIFF\x00\x00\x00\x00WEBPdata"
+    preview_mp4.write_bytes(preview_bytes)
+
+    metadata = await MetadataManager.create_default_metadata(str(model_file), LoraMetadata)
+    assert metadata is not None
+    sidecar = Path(get_metadata_path(str(model_file)))
+    assert json.loads(sidecar.read_text(encoding="utf-8"))["preview_url"] == _normalize_path(preview_mp4)
+
+    result = await scanner._process_model_file(str(model_file), str(tmp_path))
+
+    preview_webp = tmp_path / "luna v20.webp"
+    assert result is not None
+    assert result["preview_url"] == _normalize_path(preview_webp)
+    assert not preview_mp4.exists()
+    assert preview_webp.read_bytes() == preview_bytes
+    assert json.loads(sidecar.read_text(encoding="utf-8"))["preview_url"] == _normalize_path(preview_webp)
+
+
+@pytest.mark.asyncio
+async def test_process_model_file_keeps_valid_video_preview_extension(tmp_path: Path):
+    """A real MP4 preview is sniffed but left on disk unchanged."""
+    from py.utils.metadata_manager import MetadataManager
+
+    scanner = PluginScanner(tmp_path)
+    model_file = tmp_path / "video.safetensors"
+    model_file.write_bytes(b"x" * 64)
+    preview_mp4 = tmp_path / "video.mp4"
+    preview_mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"video-data")
+
+    assert await MetadataManager.create_default_metadata(str(model_file), LoraMetadata) is not None
+
+    result = await scanner._process_model_file(str(model_file), str(tmp_path))
+
+    assert result is not None
+    assert result["preview_url"] == _normalize_path(preview_mp4)
+    assert preview_mp4.exists()
+    assert (tmp_path / "video.webm").exists() is False
+    sidecar = Path(get_metadata_path(str(model_file)))
+    assert json.loads(sidecar.read_text(encoding="utf-8"))["preview_url"] == _normalize_path(preview_mp4)
+
+
+@pytest.mark.asyncio
+async def test_process_model_file_does_not_sniff_image_preview_extension(tmp_path: Path):
+    """Only video-looking preview paths pay the header sniff."""
+    from py.utils.metadata_manager import MetadataManager
+
+    scanner = PluginScanner(tmp_path)
+    model_file = tmp_path / "image.safetensors"
+    model_file.write_bytes(b"x" * 64)
+    preview_webp = tmp_path / "image.webp"
+    preview_bytes = b"\xff\xd8\xff" + b"jpeg-data"
+    preview_webp.write_bytes(preview_bytes)
+
+    assert await MetadataManager.create_default_metadata(str(model_file), LoraMetadata) is not None
+
+    result = await scanner._process_model_file(str(model_file), str(tmp_path))
+
+    assert result is not None
+    assert result["preview_url"] == _normalize_path(preview_webp)
+    assert preview_webp.read_bytes() == preview_bytes
+    assert (tmp_path / "image.jpg").exists() is False
+
+
 async def test_add_model_to_cache_slims_civitai_payload(tmp_path: Path, monkeypatch):
     """Downloaded/imported entries must match the slim scan-path shape.
 
