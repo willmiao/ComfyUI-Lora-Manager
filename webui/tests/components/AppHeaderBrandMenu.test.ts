@@ -107,7 +107,7 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(document.cookie).not.toContain(`${UI_MODE_COOKIE}=legacy`)
   })
 
-  it('surfaces update status in the brand menu and opens the update dialog', async () => {
+  it('surfaces update status with a dot in the brand menu and opens the update dialog', async () => {
     const { appUpdate } = await mountHeader()
     appUpdate.results.release = {
       success: true,
@@ -121,8 +121,9 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(q('brand-menu-update-dot')).toBeTruthy()
     await openMenu()
     const item = q('brand-menu-check-updates')
-    expect(item.textContent).toContain('Update available')
-    expect(item.textContent).toContain('v1.4.0')
+    expect(item.textContent).toContain('Check for Updates')
+    expect(item.textContent).not.toContain('v1.4.0')
+    expect(q('brand-menu-check-updates-dot')).toBeTruthy()
 
     item.click()
     await settle(20)
@@ -144,7 +145,7 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     await openMenu()
     const item = q('brand-menu-check-updates')
     expect(item.textContent).toContain('Check for Updates')
-    expect(item.textContent).toContain('v1.3.4')
+    expect(document.body.querySelector('[data-testid="brand-menu-check-updates-dot"]')).toBeNull()
   })
 
   it('hides the nightly reminder dot while the three-day throttle is active', async () => {
@@ -165,8 +166,8 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(document.body.querySelector('[data-testid="brand-menu-update-dot"]')).toBeNull()
     await openMenu()
     const item = q('brand-menu-check-updates')
-    expect(item.textContent).toContain('Update available')
-    expect(item.textContent).toContain('abc1234')
+    expect(item.textContent).toContain('Check for Updates')
+    expect(document.body.querySelector('[data-testid="brand-menu-check-updates-dot"]')).toBeNull()
   })
 
   it('hides update reminders when notifications are disabled in storage', async () => {

@@ -64,23 +64,6 @@ const taskStore = useTaskStore()
 
 const uiModeSwitching = ref(false)
 
-const brandMenuUpdateLabel = computed(() =>
-  appUpdate.updateAvailable
-    ? t('webui.settings.updateAvailableLabel', {})
-    : t('update.title', {}),
-)
-const brandMenuUpdateMeta = computed(() => {
-  const res = appUpdate.committedResult
-  if (!res) return ''
-  if (appUpdate.updateAvailable) {
-    const latest = String(res.latest_version || '')
-    return appUpdate.savedChannel === 'nightly' || res.nightly
-      ? latest.replace(/^main-/, '')
-      : latest
-  }
-  return String(res.current_version || '')
-})
-
 function onBrandCheckUpdates(): void {
   appUpdate.openDialog()
 }
@@ -431,7 +414,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             align="start"
             :side-offset="8"
             :collision-padding="10"
-            class="z-[70] w-[220px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
+            class="z-[70] w-max min-w-[208px] max-w-[min(320px,calc(100vw-24px))] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
             data-testid="brand-menu-panel"
           >
             <DropdownMenuItem
@@ -468,26 +451,24 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               <span>{{ t('common.actions.settings', {}) }}</span>
             </DropdownMenuItem>
             <DropdownMenuItem
-              class="flex h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 lm-t-menu outline-none data-[highlighted]:bg-hover"
-              :class="appUpdate.updateAvailable ? 'font-medium text-accent' : 'text-ink'"
+              class="flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 lm-t-menu text-ink outline-none data-[highlighted]:bg-hover"
               data-testid="brand-menu-check-updates"
               @select="onBrandCheckUpdates"
             >
-              <span class="flex min-w-0 items-center gap-2">
+              <span class="flex items-center gap-2">
                 <RefreshCw
                   :size="14"
                   :stroke-width="1.8"
-                  class="shrink-0"
-                  :class="appUpdate.checkingCommitted ? 'animate-spin text-muted' : appUpdate.updateAvailable ? 'text-accent' : 'text-muted'"
+                  class="shrink-0 text-muted"
+                  :class="appUpdate.checkingCommitted ? 'animate-spin' : ''"
                   aria-hidden="true"
                 />
-                <span class="truncate">{{ brandMenuUpdateLabel }}</span>
+                <span class="whitespace-normal">{{ t('update.title', {}) }}</span>
               </span>
-              <span
-                v-if="brandMenuUpdateMeta"
-                class="lm-t-xs shrink-0 font-mono tabular-nums"
-                :class="appUpdate.updateAvailable ? 'text-accent' : 'text-subtle'"
-              >{{ brandMenuUpdateMeta }}</span>
+              <span v-if="appUpdate.shouldShowUpdateDot" class="flex shrink-0 items-center">
+                <span class="sr-only">{{ t('webui.settings.updateAvailableLabel', {}) }}</span>
+                <span class="size-1.5 rounded-full bg-accent" aria-hidden="true" data-testid="brand-menu-check-updates-dot" />
+              </span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
