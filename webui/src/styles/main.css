@@ -472,6 +472,19 @@
 .lm-t-note { font-size: var(--lm-fs-note); }
 .lm-t-note-italic { font-size: var(--lm-fs-note-italic); }
 
+/* Reading block for long-form prose outside the detail sheet (release notes, help copy). */
+.lm-prose {
+  --lm-read-leading: var(--lm-lh-read);
+  font-size: var(--lm-fs-read);
+  line-height: var(--lm-read-leading);
+  text-wrap: pretty;
+}
+html[lang^="zh"] .lm-prose,
+html[lang^="ja"] .lm-prose,
+html[lang^="ko"] .lm-prose {
+  --lm-read-leading: var(--lm-lh-read-cjk);
+}
+
 /* Keep a numeric value and its unit on the same line (for example "128 GB"). */
 .lm-num-unit { white-space: nowrap; }
 

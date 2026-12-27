@@ -233,13 +233,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </button>
         </div>
 
-        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
           <!-- Channel selector -->
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span class="text-[13px] font-medium text-ink">{{ t('webui.settings.channelLabel', {}) }}</span>
+            <span class="lm-t-base font-medium text-ink">{{ t('webui.settings.channelLabel', {}) }}</span>
             <div class="flex items-center gap-2" role="group" :aria-label="t('webui.settings.channelLabel', {})">
-              <button type="button" class="h-8 rounded-lg border px-3 text-[12.5px] font-medium transition-colors disabled:opacity-50" :disabled="busy || checking" :class="channel === 'release' ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'" :aria-pressed="channel === 'release' ? 'true' : 'false'" data-testid="app-update-channel-release" @click="selectChannel('release')">{{ t('webui.settings.channelRelease', {}) }}</button>
-              <button type="button" class="h-8 rounded-lg border px-3 text-[12.5px] font-medium transition-colors disabled:opacity-50" :disabled="busy || checking" :class="channel === 'nightly' ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'" :aria-pressed="channel === 'nightly' ? 'true' : 'false'" data-testid="app-update-channel-nightly" @click="selectChannel('nightly')">{{ t('webui.settings.channelNightly', {}) }}</button>
+              <button type="button" class="lm-t-sm h-8 rounded-lg border px-3 font-medium transition-colors disabled:opacity-50" :disabled="busy || checking" :class="channel === 'release' ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'" :aria-pressed="channel === 'release' ? 'true' : 'false'" data-testid="app-update-channel-release" @click="selectChannel('release')">{{ t('webui.settings.channelRelease', {}) }}</button>
+              <button type="button" class="lm-t-sm h-8 rounded-lg border px-3 font-medium transition-colors disabled:opacity-50" :disabled="busy || checking" :class="channel === 'nightly' ? 'border-accent-border bg-accent-soft text-accent' : 'border-line text-muted hover:bg-hover'" :aria-pressed="channel === 'nightly' ? 'true' : 'false'" data-testid="app-update-channel-nightly" @click="selectChannel('nightly')">{{ t('webui.settings.channelNightly', {}) }}</button>
             </div>
           </div>
 
@@ -247,23 +247,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           <div class="rounded-[12px] border border-line bg-surface px-4 py-3">
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
-                <div class="text-[12px] text-muted">{{ t('webui.settings.currentVersionLabel', {}) }}</div>
-                <div class="mt-0.5 font-mono text-[14px] font-semibold text-ink" data-testid="app-update-current-version">{{ result?.current_version || '—' }}</div>
+                <div class="lm-t-label text-muted">{{ t('webui.settings.currentVersionLabel', {}) }}</div>
+                <div class="lm-t-brand mt-0.5 font-mono font-semibold text-ink" data-testid="app-update-current-version">{{ result?.current_version || '—' }}</div>
               </div>
               <div>
-                <div class="text-[12px] text-muted">{{ t('webui.settings.latestVersionLabel', {}) }}</div>
-                <div class="mt-0.5 font-mono text-[14px] font-semibold text-ink" data-testid="app-update-latest-version">{{ result?.latest_version || '—' }}</div>
+                <div class="lm-t-label text-muted">{{ t('webui.settings.latestVersionLabel', {}) }}</div>
+                <div class="lm-t-brand mt-0.5 font-mono font-semibold text-ink" data-testid="app-update-latest-version">{{ result?.latest_version || '—' }}</div>
               </div>
             </div>
-            <div v-if="installTypeText" class="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-[12px] text-muted" data-testid="app-update-install-type">
+            <div v-if="installTypeText" class="lm-t-label mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5 text-muted" data-testid="app-update-install-type">
               <span>{{ t('webui.settings.installModeLabel', {}) }}</span>
-              <span class="truncate font-mono text-[11.5px] text-ink-soft" :title="installTypeText">{{ installTypeText }}</span>
+              <span class="lm-t-xs truncate font-mono text-ink-soft" :title="installTypeText">{{ installTypeText }}</span>
             </div>
             <div class="mt-3 flex flex-wrap items-center gap-2">
-              <span v-if="checking" class="text-[12.5px] text-muted" data-testid="app-update-checking">{{ t('webui.settings.checkingUpdates', {}) }}</span>
-              <span v-else-if="result && result.update_available" class="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-semibold text-accent" data-testid="app-update-available-badge">{{ t('webui.settings.updateAvailableLabel', {}) }}</span>
-              <span v-else-if="result && !errorText" class="inline-flex items-center rounded-full bg-success/12 px-2.5 py-1 text-[12px] font-medium text-success" data-testid="app-update-uptodate-badge">{{ t('webui.settings.upToDate', {}) }}</span>
-              <button type="button" class="ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12px] text-muted hover:bg-hover hover:text-ink disabled:opacity-50" :disabled="checking || busy" data-testid="app-update-recheck" @click="runCheck">
+              <span v-if="checking" class="lm-t-sm text-muted" data-testid="app-update-checking">{{ t('webui.settings.checkingUpdates', {}) }}</span>
+              <span v-else-if="result && result.update_available" class="lm-t-label inline-flex items-center rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent" data-testid="app-update-available-badge">{{ t('webui.settings.updateAvailableLabel', {}) }}</span>
+              <span v-else-if="result && !errorText" class="lm-t-label inline-flex items-center rounded-full bg-success/12 px-2.5 py-1 font-medium text-success" data-testid="app-update-uptodate-badge">{{ t('webui.settings.upToDate', {}) }}</span>
+              <button type="button" class="lm-t-label ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg border border-line px-2.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-50" :disabled="checking || busy" data-testid="app-update-recheck" @click="runCheck">
                 <RefreshCw :size="12" :class="checking ? 'animate-spin' : ''" />
                 <span>{{ t('webui.settings.checkAgain', {}) }}</span>
               </button>
@@ -272,15 +272,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
           <!-- Release notes: sanitized inline markdown grouped by release version -->
           <div v-if="result && (releaseNoteGroups.length || !checking)" class="rounded-[12px] border border-line bg-surface px-4 py-3" data-testid="app-update-changelog">
-            <div v-if="!releaseNoteGroups.length" class="text-[12px] text-muted">{{ t('update.noChangelogAvailable', {}) }}</div>
-            <div v-else class="max-h-[260px] space-y-3 overflow-y-auto pr-1">
-              <section v-for="(group, gi) in releaseNoteGroups" :key="group.version + '-' + gi" class="space-y-1.5" :data-testid="`app-update-release-${gi}`">
+            <div v-if="!releaseNoteGroups.length" class="lm-t-label text-muted">{{ t('update.noChangelogAvailable', {}) }}</div>
+            <div v-else class="space-y-5">
+              <section v-for="(group, gi) in releaseNoteGroups" :key="group.version + '-' + gi" class="space-y-2" :data-testid="`app-update-release-${gi}`">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span v-if="group.isLatest" class="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">{{ t('update.latestBadge', {}) }}</span>
-                  <span class="font-mono text-[12.5px] font-semibold text-ink-strong">{{ t('common.status.version', {}) }} {{ group.version }}</span>
-                  <span v-if="group.dateText" class="text-[11.5px] text-subtle">{{ group.dateText }}</span>
+                  <span v-if="group.isLatest" class="lm-t-badge rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent">{{ t('update.latestBadge', {}) }}</span>
+                  <span class="lm-t-base font-mono font-semibold text-ink-strong">{{ t('common.status.version', {}) }} {{ group.version }}</span>
+                  <span v-if="group.dateText" class="lm-t-xs text-subtle">{{ group.dateText }}</span>
                 </div>
-                <ul class="list-disc space-y-1.5 pl-4 text-[12.5px] leading-relaxed text-ink-soft [&_strong]:font-semibold [&_strong]:text-ink [&_em]:italic [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11.5px] [&_code]:text-ink [&_a]:text-accent [&_a]:underline">
+                <ul class="lm-prose list-disc space-y-2 pl-4 text-ink-soft marker:text-subtle [&_strong]:font-medium [&_strong]:text-ink [&_em]:italic [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink [&_a]:text-accent [&_a]:underline">
                   <li v-for="(html, ii) in group.items" :key="ii" v-html="html" />
                 </ul>
               </section>
@@ -288,35 +288,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </div>
 
           <!-- Channel switch warning when selected channel differs from installed channel -->
-          <div v-if="channelChanged" class="flex items-start gap-2.5 rounded-[12px] border border-amber/30 bg-amber/10 px-3.5 py-2.5 text-[12px] leading-relaxed text-amber" data-testid="app-update-channel-notice">
+          <div v-if="channelChanged" class="lm-t-label flex items-start gap-2.5 rounded-[12px] border border-amber/30 bg-amber/10 px-3.5 py-2.5 leading-relaxed text-amber" data-testid="app-update-channel-notice">
             <TriangleAlert :size="15" class="mt-0.5 shrink-0" />
             <div class="flex-1">
               <p>{{ t('webui.settings.channelSwitchWarning', {}) }}</p>
-              <button type="button" class="mt-2 h-8 rounded-lg border border-amber/40 bg-surface px-3 text-[12px] font-semibold text-amber hover:bg-hover disabled:opacity-50" :disabled="busy || selfUpdateBlocked" data-testid="app-update-switch-channel" @click="askChannelSwitch">{{ t('webui.settings.switchChannelBtn', {}) }}</button>
+              <button type="button" class="lm-t-label mt-2 h-8 rounded-lg border border-amber/40 bg-surface px-3 font-semibold text-amber hover:bg-hover disabled:opacity-50" :disabled="busy || selfUpdateBlocked" data-testid="app-update-switch-channel" @click="askChannelSwitch">{{ t('webui.settings.switchChannelBtn', {}) }}</button>
             </div>
           </div>
 
           <!-- Confirm step (Cancel left of Confirm) -->
           <div v-if="confirmMode" class="rounded-[12px] border border-line-strong bg-surface px-4 py-3" :data-testid="`app-update-confirm-${confirmMode}`">
-            <p class="text-[13px] font-medium text-ink">{{ t('webui.settings.updateConfirmPrompt', {}) }}</p>
+            <p class="lm-t-base font-medium text-ink">{{ t('webui.settings.updateConfirmPrompt', {}) }}</p>
             <div class="mt-3 flex items-center justify-end gap-2.5">
-              <button ref="cancelConfirmEl" type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 text-[12.5px] font-medium text-ink-soft hover:bg-hover" data-testid="app-update-confirm-cancel" @click="confirmMode = null">{{ t('common.actions.cancel', {}) }}</button>
-              <button v-if="confirmMode === 'update'" type="button" class="h-9 rounded-[9px] bg-accent px-3.5 text-[12.5px] font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-confirm-accept" @click="confirmUpdate">{{ t('webui.settings.confirmUpdateBtn', {}) }}</button>
-              <button v-else type="button" class="h-9 rounded-[9px] bg-accent px-3.5 text-[12.5px] font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-channel-confirm-accept" @click="confirmChannelSwitch">{{ t('webui.settings.switchChannelBtn', {}) }}</button>
+              <button ref="cancelConfirmEl" type="button" class="lm-t-sm h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 font-medium text-ink-soft hover:bg-hover" data-testid="app-update-confirm-cancel" @click="confirmMode = null">{{ t('common.actions.cancel', {}) }}</button>
+              <button v-if="confirmMode === 'update'" type="button" class="lm-t-sm h-9 rounded-[9px] bg-accent px-3.5 font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-confirm-accept" @click="confirmUpdate">{{ t('webui.settings.confirmUpdateBtn', {}) }}</button>
+              <button v-else type="button" class="lm-t-sm h-9 rounded-[9px] bg-accent px-3.5 font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-channel-confirm-accept" @click="confirmChannelSwitch">{{ t('webui.settings.switchChannelBtn', {}) }}</button>
             </div>
           </div>
 
-          <p v-if="busy && !statusText" role="status" class="text-[12.5px] font-medium text-accent" data-testid="app-update-progress">{{ t('webui.settings.downloadingUpdate', {}) }}</p>
-          <p v-if="statusText" role="status" class="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-[12.5px] text-success" data-testid="app-update-status">{{ statusText }}</p>
-          <p v-if="errorText" role="alert" class="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12.5px] text-danger" data-testid="app-update-error">{{ errorText }}</p>
+          <p v-if="busy && !statusText" role="status" class="lm-t-sm font-medium text-accent" data-testid="app-update-progress">{{ t('webui.settings.downloadingUpdate', {}) }}</p>
+          <p v-if="statusText" role="status" class="lm-t-sm rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-success" data-testid="app-update-status">{{ statusText }}</p>
+          <p v-if="errorText" role="alert" class="lm-t-sm rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-danger" data-testid="app-update-error">{{ errorText }}</p>
         </div>
 
         <div class="flex items-center justify-between gap-3 border-t border-[var(--lm-menu-sep)] px-5 py-3">
-          <span class="text-[12px] text-subtle">LoRA Manager</span>
+          <span class="lm-t-label text-subtle">LoRA Manager</span>
           <div class="flex items-center gap-2.5">
-            <button v-if="!updateDone" type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 text-[13px] font-medium text-ink hover:bg-hover" data-testid="app-update-cancel" @click="close">{{ t('common.actions.cancel', {}) }}</button>
-            <button v-if="updateDone" type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-reload" @click="reloadPage">{{ t('webui.settings.reloadPageBtn', {}) }}</button>
-            <button v-else type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50" :disabled="busy || checking || selfUpdateBlocked" data-testid="app-update-now" @click="askUpdate">{{ busy ? t('webui.settings.downloadingUpdate', {}) : t('webui.settings.updateNowBtn', {}) }}</button>
+            <button v-if="!updateDone" type="button" class="lm-t-base h-9 rounded-[9px] border border-line-strong bg-surface px-3.5 font-medium text-ink hover:bg-hover" data-testid="app-update-cancel" @click="close">{{ t('common.actions.cancel', {}) }}</button>
+            <button v-if="updateDone" type="button" class="lm-t-base h-9 rounded-[9px] bg-accent px-4 font-semibold text-accent-ink hover:opacity-90" data-testid="app-update-reload" @click="reloadPage">{{ t('webui.settings.reloadPageBtn', {}) }}</button>
+            <button v-else type="button" class="lm-t-base h-9 rounded-[9px] bg-accent px-4 font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:opacity-50" :disabled="busy || checking || selfUpdateBlocked" data-testid="app-update-now" @click="askUpdate">{{ busy ? t('webui.settings.downloadingUpdate', {}) : t('webui.settings.updateNowBtn', {}) }}</button>
           </div>
         </div>
       </div>
