@@ -41,6 +41,13 @@ describe('downloadPlan fan-out jobs', () => {
     expect(jobs[1]!.earlyAccessUrl).toContain('modelVersionId=102')
   })
 
+  it('builds CivitAI page and early-access links on the configured host', () => {
+    const jobs = buildReviewDownloadJobs([item({ selectedVersionId: 101, selectedFileIds: [1] })], dest, 'civitai.red')
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]!.sourceUrl).toBe('https://civitai.red/models/42?modelVersionId=101')
+    expect(jobs[0]!.earlyAccessUrl).toBe('https://civitai.red/models/42?modelVersionId=101')
+  })
+
   it('never falls back to default file when user explicitly unchecked all files of a version', () => {
     const it1 = item({ filesByVersion: { '101': [] } })
     expect(filesForVersionPlan(it1.versions[0]!, { filesByVersion: { '101': [] } })).toEqual([])

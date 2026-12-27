@@ -166,6 +166,28 @@ async def test_get_stats_download_analytics_handler(dashboard_routes):
 
 
 @pytest.mark.asyncio
+async def test_get_stats_download_analytics_handler_respects_civitai_host(
+    dashboard_routes, monkeypatch
+):
+    monkeypatch.setattr(
+        stats_module,
+        "settings",
+        SimpleNamespace(
+            get=lambda key, default=None: (
+                "civitai.red"
+                if key == "civitai_host"
+                else (["/roots/loras"] if key == "loras" else default)
+            )
+        ),
+    )
+    req = make_mocked_request("GET", "/api/lm/stats/download-analytics?days=30&filter=all&limit=5")
+    res = await dashboard_routes.get_stats_download_analytics(req)
+    body = json.loads(res.text)
+    assert body["success"] is True
+    assert body["data"]["table"]["items"][0]["source_url"] == "https://civitai.red/models/100?modelVersionId=10"
+
+
+@pytest.mark.asyncio
 async def test_get_stats_download_analytics_type_scope_param(dashboard_routes):
     req = make_mocked_request("GET", "/api/lm/stats/download-analytics?days=30&type=checkpoint")
     res = await dashboard_routes.get_stats_download_analytics(req)

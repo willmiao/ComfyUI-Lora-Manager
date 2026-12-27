@@ -22,6 +22,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Callable, Iterable
 
+from ..utils.civitai_utils import build_civitai_model_page_url
+
 MODEL_TYPES = ("lora", "checkpoint", "embedding")
 USAGE_CATEGORY = {"lora": "loras", "checkpoint": "checkpoints", "embedding": "embeddings"}
 PreviewResolver = Callable[[str], str]
@@ -523,6 +525,7 @@ def build_download_analytics(
     limit: int = 8,
     offset: int = 0,
     now_ts: float | None = None,
+    host: str | None = None,
 ) -> dict[str, Any]:
     days = clamp_days(days)
     scope = normalize_model_scope(model_type)
@@ -621,7 +624,7 @@ def build_download_analytics(
             nsfw_level = 0
 
         source_url = (
-            f"https://civitai.com/models/{mid}?modelVersionId={vid}"
+            build_civitai_model_page_url(mid, vid, host=host)
             if mid is not None and vid is not None
             else None
         )
@@ -714,7 +717,7 @@ def build_download_analytics(
                 "completed_at": ts,
                 "file_params": fp,
                 "source_url": (
-                    f"https://civitai.com/models/{mid}?modelVersionId={vid}"
+                    build_civitai_model_page_url(mid, vid, host=host)
                     if mid is not None and vid is not None
                     else None
                 ),

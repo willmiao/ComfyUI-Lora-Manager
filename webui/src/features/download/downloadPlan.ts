@@ -12,6 +12,7 @@ import {
   selectedVersionsForItem,
 } from './downloadWizard'
 import type { DownloadJobSpec } from './downloadUiState'
+import { buildCivitaiModelUrl, DEFAULT_CIVITAI_PAGE_HOST } from '@/lib/civitaiUrl'
 
 export interface PlanReviewItem {
   key: string
@@ -79,6 +80,7 @@ export function filesForVersionPlan(
 export function buildReviewDownloadJobs(
   items: PlanReviewItem[],
   destination: DownloadDestinationChoice,
+  host: string = DEFAULT_CIVITAI_PAGE_HOST,
 ): DownloadJobSpec[] {
   const jobs: DownloadJobSpec[] = []
   for (const item of items || []) {
@@ -124,12 +126,13 @@ export function buildReviewDownloadJobs(
       const fileObjs: Array<VersionFile | null> = weightCount > 0 ? files : [null]
       for (const file of fileObjs) {
         const suffix = weightCount > 1 && file?.name ? ` · ${file.name}` : ''
+        const pageUrl = buildCivitaiModelUrl(item.parsed.modelId, version.id, host)
         jobs.push({
-          sourceUrl: item.parsed.rawUrl || `https://civitai.com/models/${item.parsed.modelId || ''}?modelVersionId=${version.id}`,
+          sourceUrl: item.parsed.rawUrl || pageUrl || '',
           key: `${item.key}:v${version.id}:f${file?.id ?? 'default'}`,
           label: `${item.title} — ${version.name || String(version.id)}${suffix}`,
           endpoint: 'civitai',
-          earlyAccessUrl: `https://civitai.com/models/${item.parsed.modelId || ''}?modelVersionId=${version.id}`,
+          earlyAccessUrl: pageUrl || undefined,
           body: buildCivitaiDownloadBody({
             modelId: item.parsed.modelId,
             modelVersionId: version.id,

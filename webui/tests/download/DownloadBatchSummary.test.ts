@@ -11,6 +11,7 @@ import {
   type DownloadJobSpec,
 } from '@/features/download/downloadUiState'
 import { setI18nMessagesForTests } from '@/i18n'
+import { useUiStore } from '@/stores/ui'
 import enCatalog from '../../../locales/en.json'
 
 vi.mock('@/features/download/useDownloadController', () => ({
@@ -195,6 +196,56 @@ describe('DownloadBatchSummaryDialog', () => {
       expect(link.getAttribute('href')).not.toContain('/api/download/')
       expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     }
+  })
+
+  it('falls back to the configured CivitAI host when building missing links', async () => {
+    const summary: BatchDownloadSummary = {
+      total: 2,
+      succeeded: 0,
+      failed: 2,
+      cancelled: 0,
+      results: [
+        {
+          key: 'ea-host',
+          label: 'Host link',
+          ok: false,
+          cancelled: false,
+          error: 'Early Access required',
+          earlyAccess: true,
+          retryJob: job('3', {
+            sourceUrl: '/api/download/models/555',
+            body: { model_id: 77, model_version_id: 555 },
+          }),
+        },
+        {
+          key: 'ea-host-home',
+          label: 'Host home link',
+          ok: false,
+          cancelled: false,
+          error: 'Early Access required',
+          earlyAccess: true,
+          retryJob: job('4', {
+            sourceUrl: '/api/download/models/777',
+            body: {},
+          }),
+        },
+      ],
+    }
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useUiStore(pinia).settings = { civitai_host: 'civitai.red' }
+    const wrapper = mount(DownloadBatchSummaryDialog, {
+      attachTo: document.body,
+      global: { plugins: [pinia] },
+    })
+    wrappers.push(wrapper)
+    batchSummaryState.openSummary(summary)
+    await settle()
+
+    const links = document.body.querySelectorAll<HTMLAnchorElement>('[data-testid="dl-summary-ea-link"]')
+    expect(links).toHaveLength(2)
+    expect(links[0]?.getAttribute('href')).toBe('https://civitai.red/models/77?modelVersionId=555')
+    expect(links[1]?.getAttribute('href')).toBe('https://civitai.red')
   })
 
   it('retries failed and cancelled retryJob items and disables while running', async () => {

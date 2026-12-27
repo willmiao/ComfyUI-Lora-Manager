@@ -1,4 +1,5 @@
 import type { AppSettings, LoraModel } from '@/api/types'
+import { buildCivitaiModelUrl, civitaiHostFromSettings } from './civitaiUrl'
 import { formatFileSize } from './format'
 
 const SUBTYPE_LABELS: Record<string, { badge: string; full: string }> = {
@@ -103,11 +104,19 @@ export interface CivitaiTarget {
   label: string
 }
 
-export function getCivitaiTarget(model: LoraModel): CivitaiTarget | null {
+export function getCivitaiTarget(
+  model: LoraModel,
+  hostOrSettings?: string | AppSettings | null,
+): CivitaiTarget | null {
   const info = model.civitai as Record<string, unknown> | null | undefined
   const modelId = info?.modelId ?? info?.model_id
   if (modelId !== undefined && modelId !== null) {
-    return { url: `https://civitai.com/models/${modelId}${info?.id ? `?modelVersionId=${info.id}` : ''}`, label: 'CivitAI' }
+    const host =
+      typeof hostOrSettings === 'string'
+        ? hostOrSettings
+        : civitaiHostFromSettings(hostOrSettings)
+    const url = buildCivitaiModelUrl(modelId, info?.id, host)
+    if (url) return { url, label: 'CivitAI' }
   }
   if (model.source_url) return { url: model.source_url, label: model.source_platform || 'Source' }
   if (model.hf_url) return { url: model.hf_url, label: 'Hugging Face' }

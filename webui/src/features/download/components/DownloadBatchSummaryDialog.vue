@@ -4,11 +4,14 @@ import { batchSummaryState, type BatchDownloadResultItem } from '@/features/down
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { useToastStore } from '@/stores/toasts'
 import { copyText as writeClipboard } from '@/lib/clipboard'
+import { buildCivitaiModelUrl, civitaiHostFromSettings } from '@/lib/civitaiUrl'
+import { useUiStore } from '@/stores/ui'
 import { t } from '@/i18n'
 import BatchSummaryDialog from '@/components/BatchSummaryDialog.vue'
 import { batchRetryLabel, batchSummaryStatusLabel, buildBatchReportText } from '@/components/batchSummaryShared'
 
 const toast = useToastStore()
+const ui = useUiStore()
 
 const summary = computed(() => batchSummaryState.summary)
 const open = computed(() => batchSummaryState.open && Boolean(summary.value))
@@ -52,6 +55,7 @@ function isApiDownloadUrl(url: string): boolean {
 }
 
 function eaLinkHref(r: BatchDownloadResultItem): string {
+  const host = civitaiHostFromSettings(ui.settings)
   const earlyAccessUrl = r.retryJob.earlyAccessUrl?.trim()
   if (earlyAccessUrl && !isApiDownloadUrl(earlyAccessUrl)) return earlyAccessUrl
 
@@ -62,8 +66,7 @@ function eaLinkHref(r: BatchDownloadResultItem): string {
 
   const mid = r.retryJob.body?.model_id
   const vid = r.retryJob.body?.model_version_id
-  if (mid) return `https://civitai.com/models/${mid}${vid ? `?modelVersionId=${vid}` : ''}`
-  return 'https://civitai.com'
+  return buildCivitaiModelUrl(mid, vid, host) || `https://${host}`
 }
 
 async function copyReport(): Promise<void> {

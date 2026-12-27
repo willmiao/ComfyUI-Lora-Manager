@@ -139,7 +139,7 @@ const favoriteLabel = computed(() =>
     : t('modelCard.actions.addToFavorites', {}),
 )
 
-const sourceTarget = computed(() => getCivitaiTarget(props.model))
+const sourceTarget = computed(() => getCivitaiTarget(props.model, props.settings))
 const sourceAvailable = computed(() => Boolean(sourceTarget.value?.url))
 const sourceLabel = computed(() => {
   const target = sourceTarget.value

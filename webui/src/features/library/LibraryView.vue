@@ -144,6 +144,7 @@ import {
   type NodeReference,
 } from '@/api/workflow'
 import { getCivitaiTarget } from '@/lib/model'
+import { civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { copyText } from '@/lib/clipboard'
 import {
   activateWildcard,
@@ -2607,7 +2608,7 @@ async function onCopySyntax(model: LoraModel): Promise<void> {
 }
 
 function onOpenSource(model: LoraModel): void {
-  const target = getCivitaiTarget(model)
+  const target = getCivitaiTarget(model, civitaiHostFromSettings(ui.settings))
   if (!target) {
     toast.warning(t('modelCard.actions.notAvailableFromCivitai', {}))
     return

@@ -440,13 +440,16 @@ export function normalizeModelDetail(
         ? list.modified
         : null
 
-  const target = getCivitaiTarget({
-    ...list,
-    civitai,
-    source_url: detail.source_url || list.source_url,
-    source_platform: detail.source_platform || list.source_platform,
-    hf_url: detail.hf_url || list.hf_url,
-  } as LoraModel)
+  const target = getCivitaiTarget(
+    {
+      ...list,
+      civitai,
+      source_url: detail.source_url || list.source_url,
+      source_platform: detail.source_platform || list.source_platform,
+      hf_url: detail.hf_url || list.hf_url,
+    } as LoraModel,
+    civitaiHost || undefined,
+  )
 
   const creator = civitai.creator || {}
   const creatorName = typeof creator.username === 'string' ? creator.username : ''

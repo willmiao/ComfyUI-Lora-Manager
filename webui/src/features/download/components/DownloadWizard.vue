@@ -46,6 +46,8 @@ import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { readStorage, writeStorage } from '@/runtime/theme'
 import { formatFileSize } from '@/lib/format'
 import { useToastStore } from '@/stores/toasts'
+import { useUiStore } from '@/stores/ui'
+import { civitaiHostFromSettings } from '@/lib/civitaiUrl'
 import { t } from '@/i18n'
 
 
@@ -73,6 +75,8 @@ interface ReviewItem {
 const LS_USE_DEFAULT_PATH = 'use_default_path_loras'
 
 const toast = useToastStore()
+const ui = useUiStore()
+const civitaiHost = computed(() => civitaiHostFromSettings(ui.settings))
 const urlText = ref('')
 const urlErrors = ref<Array<{ line: string; error: string }>>([])
 const destination = reactive({ useDefaultPath: false, rootPath: '', subfolder: '' })
@@ -252,6 +256,7 @@ function itemPlanJobs(item: ReviewItem): DownloadJobSpec[] {
       selectedExternalFilenames: item.selectedExternalFilenames,
     }],
     { useDefaultPath: true, rootPath: '', subfolder: '' },
+    civitaiHost.value,
   )
 }
 
@@ -368,6 +373,7 @@ const finalJobs = computed<DownloadJobSpec[]>(() =>
       selectedExternalFilenames: item.selectedExternalFilenames,
     })),
     destinationPathForBody.value,
+    civitaiHost.value,
   ),
 )
 

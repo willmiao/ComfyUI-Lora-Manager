@@ -59,6 +59,14 @@ describe('subtypes and sources', () => {
 
   it('builds CivitAI links and falls back to source/HF URLs', () => {
     expect(getCivitaiTarget(makeModel())).toEqual({ url: 'https://civitai.com/models/22?modelVersionId=11', label: 'CivitAI' })
+    expect(getCivitaiTarget(makeModel(), 'civitai.red')).toEqual({
+      url: 'https://civitai.red/models/22?modelVersionId=11',
+      label: 'CivitAI',
+    })
+    expect(getCivitaiTarget(makeModel(), { civitai_host: 'civitai.red' })).toEqual({
+      url: 'https://civitai.red/models/22?modelVersionId=11',
+      label: 'CivitAI',
+    })
     expect(getCivitaiTarget(makeModel({ civitai: {}, source_platform: 'huggingface', source_url: 'https://hf.co/x' }))).toEqual({
       url: 'https://hf.co/x',
       label: 'huggingface',

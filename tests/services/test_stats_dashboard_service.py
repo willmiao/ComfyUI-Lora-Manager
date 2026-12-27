@@ -250,6 +250,11 @@ def test_download_analytics_alignment_outcomes_and_task_log() -> None:
     assert failed_item["file_params"]["id"] == 44
     assert failed_item["source_url"] == "https://civitai.com/models/7?modelVersionId=8"
 
+    mirror = build_download_analytics(files, tasks, records, days=7, limit=10, now_ts=NOW, host="civitai.red")
+    mirror_failed = next(a for a in mirror["task_log"]["attention"] if a["status"] == "failed")
+    assert mirror_failed["source_url"] == "https://civitai.red/models/7?modelVersionId=8"
+    assert mirror["table"]["items"][0]["source_url"] == "https://civitai.red/models/101?modelVersionId=11"
+
 
 def test_download_analytics_model_type_scope() -> None:
     lora = [_item("k1", "Alpha Model", size=1000, version_id=11, model_id=101)]

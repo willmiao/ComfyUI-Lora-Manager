@@ -757,6 +757,7 @@ class StatsRoutes:
                 limit=self._int_query(request, 'limit', 8),
                 offset=self._int_query(request, 'offset', 0),
                 now_ts=now_ts,
+                host=settings.get('civitai_host'),
             )
             return web.json_response({'success': True, 'data': data})
         except Exception as exc:
