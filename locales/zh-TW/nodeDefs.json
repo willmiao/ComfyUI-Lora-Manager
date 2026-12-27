@@ -62,6 +62,10 @@
     "display_name": "儲存圖片 (LoraManager)",
     "description": "以相容格式儲存內嵌生成中繼資料的圖片"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "文字 (LoraManager)",
     "description": "簡單的文字輸入節點，支援標籤、樣式與通配符展開的自動補全。以 // 開頭的行是註解，不會被輸出。"

@@ -62,6 +62,10 @@
     "display_name": "Bild speichern (LoraManager)",
     "description": "Speichert Bilder mit eingebetteten Generierungsmetadaten in einem kompatiblen Format"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "Text (LoraManager)",
     "description": "Ein einfacher Texteingabe-Knoten mit Autovervollständigung für Tags und Stile sowie Wildcard-Erweiterung. Zeilen, die mit // beginnen, sind Kommentare und werden nicht ausgegeben."

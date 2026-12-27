@@ -815,7 +815,7 @@ class MetadataProcessor:
     @staticmethod
     def _get_wired_overwrite_node_ids(metadata):
         """Return IDs of overwrite nodes whose METADATA output is wired into a
-        Save Image (LoraManager) node in the current prompt graph."""
+        Save Image or Save Video (LoraManager) node in the current prompt graph."""
         overwrite = metadata.get(OVERWRITE, {})
         if not overwrite:
             return set()
@@ -830,7 +830,11 @@ class MetadataProcessor:
             if not isinstance(node_data, dict):
                 continue
             class_type = node_data.get("class_type", "")
-            if class_type not in ("Save Image (LoraManager)", "SaveImageLM"):
+            if class_type not in (
+                "Save Image (LoraManager)",
+                "SaveImageLM",
+                "Save Video (LoraManager)",
+            ):
                 continue
             for input_value in node_data.get("inputs", {}).values():
                 # Input connections are formatted as [node_id, output_index]

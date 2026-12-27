@@ -62,6 +62,10 @@
     "display_name": "画像を保存 (LoraManager)",
     "description": "生成メタデータを埋め込んだ画像を互換性のある形式で保存します"
   },
+  "Save Video (LoraManager)": {
+    "display_name": "[TODO: Translate] Save Video (LoraManager)",
+    "description": "[TODO: Translate] Save a video with embedded generation metadata in compatible format"
+  },
   "Text (LoraManager)": {
     "display_name": "テキスト (LoraManager)",
     "description": "タグ、スタイルのオートコンプリートとワイルドカード展開をサポートするシンプルなテキスト入力ノードです。// で始まる行はコメントとして扱われ、出力されません。"
