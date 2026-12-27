@@ -169,6 +169,8 @@
   --lm-fs-update: 11px;
   --lm-fs-kbd: 11px;
   --lm-fs-read: 13px;
+  --lm-fs-note: 14px;
+  --lm-fs-note-italic: 14.5px;
   --lm-lh-read: 1.6;
   --lm-lh-read-cjk: 1.68;
   --lm-card-meta-h: 18px;
@@ -467,6 +469,8 @@
 .lm-t-update { font-size: var(--lm-fs-update); }
 .lm-t-kbd { font-size: var(--lm-fs-kbd); }
 .lm-t-read { font-size: var(--lm-fs-read); }
+.lm-t-note { font-size: var(--lm-fs-note); }
+.lm-t-note-italic { font-size: var(--lm-fs-note-italic); }
 
 /* Keep a numeric value and its unit on the same line (for example "128 GB"). */
 .lm-num-unit { white-space: nowrap; }

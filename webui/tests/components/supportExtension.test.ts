@@ -6,6 +6,8 @@ import ExtensionDialog from '@/components/support/ExtensionDialog.vue'
 import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
 import zhCNCatalog from '../../../locales/zh-CN.json'
+import zhTWCatalog from '../../../locales/zh-TW.json'
+import deCatalog from '../../../locales/de.json'
 import { fetchSupporters } from '@/api/support'
 import { probeExtension } from '@/lib/extensionProbe'
 import {
@@ -116,6 +118,8 @@ describe('SupportDialog', () => {
     expect(document.querySelector('[data-testid="support-channel-patreon"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="support-channel-afdian"]')).toBeNull()
     expect(document.querySelector('[data-testid="support-note"]')?.textContent).toBe('Made with care. Supported by you.')
+    expect(document.querySelector('[data-testid="support-note"]')?.classList.contains('support-note--italic')).toBe(true)
+    expect(document.querySelector('[data-testid="support-note"]')?.classList.contains('lm-t-note-italic')).toBe(true)
     expect(document.querySelector('[data-testid="support-panel-support"]')?.firstElementChild?.getAttribute('data-testid')).toBe('support-note')
     expect(document.body.textContent).not.toContain('License keys go to active supporters')
 
@@ -133,10 +137,34 @@ describe('SupportDialog', () => {
     const { wrapper: w } = await mountWithPinia(SupportDialog, { open: true })
     expect(document.querySelector('[data-testid="support-channel-afdian"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="support-note"]')?.textContent).toBe('用心打磨，因你而在。')
+    expect(document.querySelector('[data-testid="support-note"]')?.classList.contains('support-note--cjk')).toBe(true)
+    expect(document.querySelector('[data-testid="support-note"]')?.classList.contains('lm-t-note')).toBe(true)
     const href = document.querySelector('[data-testid="support-channel-afdian"]')?.getAttribute('href')
     expect(href).toBe('https://afdian.com/a/pixelpawsai')
     expect(document.querySelector('[data-testid="support-dialog"]')).not.toBeNull()
     void w
+  })
+
+  it('uses the upright CJK note for zh-TW and no Afdian row', async () => {
+    setI18nMessagesForTests('zh-TW', zhTWCatalog as Record<string, unknown>, catalog)
+    await mountWithPinia(SupportDialog, { open: true })
+    const note = document.querySelector('[data-testid="support-note"]')
+    expect(note?.textContent).toBe('用心打磨，因您而在。')
+    expect(note?.classList.contains('support-note--cjk')).toBe(true)
+    expect(note?.classList.contains('lm-t-note')).toBe(true)
+    expect(note?.classList.contains('support-note--italic')).toBe(false)
+    expect(document.querySelector('[data-testid="support-channel-afdian"]')).toBeNull()
+  })
+
+  it('keeps the plain sans note for other locales', async () => {
+    setI18nMessagesForTests('de', deCatalog as Record<string, unknown>, catalog)
+    await mountWithPinia(SupportDialog, { open: true })
+    const note = document.querySelector('[data-testid="support-note"]')
+    expect(note?.textContent).toBe('Mit Sorgfalt gemacht. Von Ihnen unterstützt.')
+    expect(note?.classList.contains('lm-t-note')).toBe(true)
+    expect(note?.classList.contains('lm-t-note-italic')).toBe(false)
+    expect(note?.classList.contains('support-note--italic')).toBe(false)
+    expect(note?.classList.contains('support-note--cjk')).toBe(false)
   })
 
   it('switches tabs and filters supporters by query', async () => {

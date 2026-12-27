@@ -37,3 +37,12 @@ If a cross-layer issue needs a live server, use the sandboxed helpers in `script
 - Always launch with `--settings-path <sandbox>/settings` and sandboxed `folder_paths` under `/tmp`. The repository folder is the real plugin folder, and a `settings.json` there is read by the live instance. Never touch real config or real model libraries.
 - Never kill a process you did not start. `start_server.py` tracks its own PIDs through a pidfile and refuses to touch unrelated processes on the port.
 - Abort after about 30 minutes or three consecutive tool failures. Report `BLOCKED` with the observed state instead of retrying blindly. Clean up the sandbox and server afterward.
+
+### Studio Console sandbox fast path
+
+- Seed `<sandbox>/settings/settings.json` with `folder_paths` under `/tmp`, `"onboarding_completed": true` and `"initial_scan_completed": true`, then start a free port with `python scripts/e2e/start_server.py --port <port> --settings-path <sandbox>/settings --detach --wait --timeout 60`.
+- Drive the browser with root `playwright-core` (see `scripts/e2e/windows_spelling/verify.mjs`); do not hand-roll a CDP client for a normal screenshot check.
+- Set `lm_ui_mode=next` as a cookie for the server origin before navigating. Theme is client-side: write `localStorage.lora_manager_theme` (`light`/`dark`) and reload. Language is server-side: `POST /api/lm/settings` with `{"language":"zh-CN"}` (GET wraps the payload in `settings`), then reload.
+- Open dialogs through their `data-testid` hooks (for example `header-support-trigger`, then wait on `support-dialog`); on narrow viewports open `mobile-nav-trigger` first.
+- Cover only the matrix the change needs (primary locale + theme, plus one fallback if locale logic changed). Assert computed styles and `document.fonts` face status programmatically; open screenshots only where visual judgement is required.
+- After cleanup (verify the pidfile command line before killing, delete the sandbox and its server log), run `node scripts/check_webui_build.mjs --verify` once after the final source edit.

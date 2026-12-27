@@ -27,6 +27,18 @@ const supportersError = ref(false)
 let supportersFetchedAt = 0
 
 const isZhLocale = computed(() => i18nState.locale === 'zh-CN')
+// English gets Inter Italic; Chinese stays upright with medium weight and tracking.
+const noteVariantClass = computed(() => {
+  switch (i18nState.locale) {
+    case 'en':
+      return 'lm-t-note-italic support-note--italic'
+    case 'zh-CN':
+    case 'zh-TW':
+      return 'lm-t-note support-note--cjk'
+    default:
+      return 'lm-t-note'
+  }
+})
 const wechatQrSrc = computed(() => runtime.assetUrl('/loras_static/images/wechat-qr-code.png'))
 const civitaiIconMaskStyle = computed(() => ({ '--civitai-icon-mask': `url('${runtime.assetUrl('/loras_static/images/civitai-icon.svg')}')` }))
 
@@ -213,7 +225,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           <div v-if="activeTab === 'support'" role="tabpanel" class="flex flex-col gap-3" data-testid="support-panel-support">
             <!-- One-line dedication above the support channels -->
             <p
-              class="px-1 pb-2 pt-1 text-center text-[14px] leading-[1.6] text-ink"
+              class="support-note px-1 pb-2 pt-1 text-center text-ink"
+              :class="noteVariantClass"
               data-testid="support-note"
             ><Heart :size="14" :stroke-width="1.8" class="mr-2 inline-block align-[-2px] text-accent" aria-hidden="true" />{{ t('webui.support.note', {}) }}</p>
 
@@ -415,6 +428,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 </template>
 
 <style scoped>
+.support-note {
+  line-height: 1.6;
+}
+
+.support-note--italic {
+  font-style: italic;
+  font-weight: 450;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+}
+
+.support-note--cjk {
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+}
+
 .civitai-icon-mask {
   background-color: currentColor;
   -webkit-mask: var(--civitai-icon-mask) center / 15px 15px no-repeat;
