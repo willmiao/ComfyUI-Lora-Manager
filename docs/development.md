@@ -106,36 +106,36 @@ npm run build       # vue-tsc --noEmit + vite build -> ../static/webui
 npm run dev         # Vite dev server on port 5173 proxying to LM_BACKEND (default http://127.0.0.1:8188)
 ```
 
-Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). `static/webui/` is **tracked in git** and must always match `webui` sources on `main` because nightly users pull `main` directly. Whenever you change `webui` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `webui/package*.json`, `vite.config.*`, `tsconfig*.json`), commit the source and tests first, then create a separate artifact commit from the repository root:
+Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). `static/webui/` is **tracked in git** and must match `webui` sources at the tip pushed to `main` because nightly users pull `main` directly. Whenever you change `webui` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `webui/package*.json`, `vite.config.*`, `tsconfig*.json`), keep all local commits source-only and create the artifact commit once at push time:
 
 ```bash
 git add webui/src webui/tests
 git commit -m "fix(webui): ..."
-npm run webui:build-commit   # rebuilds from HEAD, commits only static/webui, then verifies
-git push
+# Repeat source-only commits for later slices if needed; do not commit static/webui between them.
+cd webui && npm run test     # webui:build-push itself does not run Vitest
+cd .. && npm run webui:build-push
 ```
 
-Local browser verification uses `npm run build` inside `webui/`, which may leave `static/webui/` dirty while iterating. Keep those generated files out of source commits; `webui:build-commit` always rebuilds from committed `HEAD` sources before staging `static/webui/` and commits `chore(webui): rebuild static bundle` only when the bundle changed. It refuses staged changes or uncommitted files outside `static/webui/`. `npm run webui:build-push` additionally runs `git push` after the verification passes. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect build hashes.
+Local browser verification uses `npm run build` inside `webui/`, which may leave `static/webui/` dirty while iterating. Keep those generated files out of source commits and leave them uncommitted until push time. `webui:build-commit` always rebuilds from committed `HEAD` sources before staging `static/webui/` and commits `chore(webui): rebuild static bundle` only when the bundle changed. It refuses staged changes or uncommitted files outside `static/webui/`. `npm run webui:build-push` runs `webui:build-commit` and then `git push`, so pushing multiple local source commits produces at most one artifact commit at the branch tip and nightly users pulling `main` get ready-to-use assets without building locally. `webui:build-push` runs `git push` without `-u`; on a brand-new branch with no upstream yet, run `npm run webui:build-commit` first and then `git push -u origin <branch>`. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect build hashes.
 
 Before committing or delivering a UI change, verify in a real browser against the rebuilt `static/webui` bundle (with the `lm_ui_mode=next` cookie), not only Vitest/jsdom or `npm run dev` (see `docs/testing/ui-verification.md`).
 
 Artifact consistency checks (from repository root):
 
 ```bash
-node scripts/check_webui_build.mjs --staged   # manual staged-input vs staged-artifact check
+node scripts/check_webui_build.mjs --staged   # staged paths must be purely source-only or purely artifacts
 npm run check:webui-build                     # clean temp build + SHA-256 comparison vs static/webui
 ```
 
 CI (`.github/workflows/webui-build.yml`) runs webui unit tests, typecheck, and `--verify` on pushes to `main`, `master`, and `feature/**` and on matching pull requests.
 
-Optional local pre-push hook (versioned in `.githooks/pre-push`, opt-in only). It refuses pushes when `webui/` or `static/webui/` has uncommitted changes or when the committed `static/webui/` does not match a clean build of the committed sources. Source-only commits are allowed locally; run `npm run webui:build-commit` before pushing. Because git hooks paths live in `.git/config` by default and are **shared across worktrees**, prefer per-worktree configuration so branches without `.githooks/` cannot break pushes with exit 127:
+Local pre-push hook (versioned in `.githooks/pre-push`). It enforces the push shape as well as freshness: it refuses pushes when `webui/` or `static/webui/` has uncommitted changes, when a non-rebuild commit touches `static/webui/` (or mixes `static/webui/` with other paths), when more than one artifact commit is being pushed on the branch, when the single artifact commit is not the pushed tip, or when `HEAD` `static/webui/` does not match a clean build of `HEAD` sources. Source-only commits without artifact changes are allowed. Because `core.hooksPath` lives in local `.git/config` and is not committed, set it once per clone; relative `.githooks` resolves inside each worktree, and the hook exits cleanly where `scripts/check_webui_build.mjs` is absent:
 
 ```bash
-git config extensions.worktreeConfig true
-git config --worktree core.hooksPath .githooks
+git config core.hooksPath .githooks
 ```
 
-If you use `git config core.hooksPath .githooks` globally for the repo instead, make sure `.githooks/pre-push` exists in every active worktree. To disable for one worktree: `git config --worktree --unset core.hooksPath` (or `git config --unset core.hooksPath` for shared config).
+Worktrees whose checked-out branch predates the new `.githooks/pre-push` payload do not have this hook. Do not bypass it with `git push --no-verify`. It intentionally does not run Vitest; run `cd webui && npm run test` before pushing webui changes.
 
 ## Test conventions
 

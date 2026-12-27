@@ -23,13 +23,13 @@ The new web UI (`webui/src/`, Vue 3 + Vite) is served in production from the git
 - **Two-stage iteration**:
   1. Rapid iteration: run `cd webui && npm run dev` (Vite on port 5173, proxying `/api`, `/locales`, `/loras_static`, etc. to `LM_BACKEND`, default `http://127.0.0.1:8188`). Fast HMR is fine while developing, but it does **not** update `static/webui`.
   2. Required before delivery/commit: run `cd webui && npm run build` (runs `vue-tsc --noEmit` + `vite build` into `static/webui`), then verify the **production bundle** in a browser at `<backend>/loras` with the `lm_ui_mode=next` cookie set (`Ctrl+Shift+R` / hard reload if in doubt). Confirm the loaded `ModelDetailSheet` (or other chunk) hash matches `static/webui/manifest.json` when a change appears not to apply.
-  3. Commit source and tests first, then from the repository root run `npm run webui:build-commit` to rebuild from `HEAD` and commit `static/webui/` as a separate `chore(webui): rebuild static bundle` commit (see `docs/development.md`). Local verification builds may leave `static/webui/` dirty; never mix generated files into the source commit.
+  3. Commit source and tests first (never mix `static/webui/` into them), keep local iteration commits code-only, and before pushing run `npm run webui:build-push` once from the repository root to rebuild from `HEAD`, create a single trailing `chore(webui): rebuild static bundle` commit when needed, and push (see `docs/development.md`). Local verification builds may leave `static/webui/` dirty until that step.
 - jsdom unit tests (`npm run test`) validate logic and rendered DOM attributes, not the served asset bundle or browser-native behavior (e.g. OS `title` tooltips, CSS layout/overflow). Check both DOM facts and screenshots/geometry on the served bundle.
 - Browser automation can use `playwright-core` (already in root `devDependencies`) or CDP against Chrome/Chromium.
 - Guard commands:
   - `node scripts/check_webui_build.mjs --verify` (or `npm run check:webui-build`): builds current `webui/` into a temp directory and compares file set + SHA-256 of every file against `static/webui/`. Never leaves `static/webui` modified.
-  - `node scripts/check_webui_build.mjs --staged`: manual check that staged `webui/` build-input changes also stage `static/webui/` changes.
-  - `npm run webui:build-commit`: rebuilds from committed `HEAD` sources, commits only `static/webui/` when it changed, then runs `--verify`; `npm run webui:build-push` also pushes. `.githooks/pre-push` (opt-in) blocks stale or dirty webui pushes.
+  - `node scripts/check_webui_build.mjs --staged`: manual check that staged paths are purely source-only or purely artifacts.
+  - `npm run webui:build-commit`: rebuilds from committed `HEAD` sources, commits only `static/webui/` when it changed, then runs `--verify`; `npm run webui:build-push` also pushes. `.githooks/pre-push` blocks dirty webui paths, source commits touching `static/webui/`, multiple or non-tip artifact commits per pushed branch, and stale `HEAD` bundles.
   - CI workflow `.github/workflows/webui-build.yml` runs webui unit tests, typecheck, and `--verify`.
 
 ## Live Server Checks

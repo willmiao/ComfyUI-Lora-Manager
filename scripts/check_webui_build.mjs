@@ -4,7 +4,7 @@
  * tracked production build output (static/webui/).
  *
  * Usage:
- *   node scripts/check_webui_build.mjs --staged        # fast git-index check for staged inputs/artifacts
+ *   node scripts/check_webui_build.mjs --staged        # fast git-index check that staged changes are source-only or artifact-only
  *   node scripts/check_webui_build.mjs --verify        # clean build into temp dir + byte diff
  *   node scripts/check_webui_build.mjs --verify --root <dir>   # run against another checkout
  */
@@ -60,23 +60,21 @@ function runStaged(repoRoot) {
 
   const inputs = staged.filter(isBuildInput)
   const artifacts = staged.filter((p) => p.startsWith(ARTIFACT_PREFIX))
+  const nonArtifacts = staged.filter((p) => !p.startsWith(ARTIFACT_PREFIX))
 
-  // Artifact-only fixups (e.g. rebuilding without source edits) are allowed so a
-  // stale build can be fixed on its own. Source changes must always ship the rebuild.
-  if (inputs.length > 0 && artifacts.length === 0) {
-    const preview = inputs.slice(0, 15).map((f) => `  - ${f}`).join('\n')
-    const more = inputs.length > 15 ? `\n  ... and ${inputs.length - 15} more` : ''
+  // Source commits stay code-only; artifact commits stage static/webui only.
+  if (artifacts.length > 0 && nonArtifacts.length > 0) {
+    const preview = staged.slice(0, 15).map((f) => `  - ${f}`).join('\n')
+    const more = staged.length > 15 ? `\n  ... and ${staged.length - 15} more` : ''
     console.error(
       [
-        'Error: webui build inputs are staged without rebuilt static/webui artifacts.',
+        'Error: staged changes mix static/webui artifacts with non-artifact files.',
         '',
-        'Staged build inputs:',
+        'Staged paths:',
         preview + more,
         '',
-        'Production (?ui=next) serves the tracked static/webui bundle, not webui/src directly.',
-        'Rebuild and stage the artifacts before committing:',
-        '  cd webui && npm run build',
-        '  cd .. && git add static/webui',
+        'Commit source and test files first, then run `npm run webui:build-commit` from the repository root',
+        'to create a separate artifact-only commit (or `npm run webui:build-push` to push directly).',
         '',
       ].join('\n'),
     )
@@ -86,8 +84,8 @@ function runStaged(repoRoot) {
 
   console.log(
     artifacts.length > 0
-      ? `check_webui_build: staged check OK (${inputs.length} input file(s), ${artifacts.length} artifact file(s)).`
-      : 'check_webui_build: staged check OK (no webui build inputs staged).',
+      ? `check_webui_build: staged check OK (artifact-only: ${artifacts.length} artifact file(s)).`
+      : `check_webui_build: staged check OK (source-only: ${nonArtifacts.length} non-artifact file(s), ${inputs.length} build-input file(s)).`,
   )
 }
 
@@ -159,8 +157,8 @@ function runVerify(repoRoot) {
           section('Missing from static/webui', missing),
           section('Extra / stale files in static/webui', extra),
           '',
-          'Rebuild and commit static/webui together with your source changes:',
-          '  cd webui && npm run build',
+          'Commit source changes only, then run `npm run webui:build-push` (or `npm run webui:build-commit`) from the repository root:',
+          '  npm run webui:build-push',
           '',
         ].filter((line) => line !== null).join('\n'),
       )
