@@ -109,6 +109,7 @@ import {
 import { pageStorageKeys } from '@/lib/storageKeys'
 import type { FolderNode, LoraModel, ModelListResponse, SortValue } from '@/api/types'
 import { useTaskStore } from '@/stores/tasks'
+import StartupMetadataPrompt from '@/features/startup/components/StartupMetadataPrompt.vue'
 import { fetchModelSources } from '@/api/lora'
 import { enrichSourceMenuState } from '@/lib/modelSource'
 import { requestEnrichModels } from './agentEnrichRunner'
@@ -4273,6 +4274,9 @@ function clearFilters(): void {
             data-testid="library-fetch-progress"
           ><div class="lm-top-load-bar h-full w-1/3 bg-accent" /></div>
         </div>
+
+        <!-- One-shot post-initial-scan metadata handoff (not an ops alert banner) -->
+        <StartupMetadataPrompt v-if="!excludedMode && !duplicatesMode" :page-type="profile.pageType" />
 
         <!-- Active filter chips: single scrollable row with Clear all pinned outside -->
         <div v-if="filterChips.length" v-show="!excludedMode && !duplicatesMode" class="mt-2 flex items-center gap-2">

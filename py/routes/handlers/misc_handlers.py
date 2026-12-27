@@ -773,6 +773,7 @@ class HealthCheckHandler:
             "workflow": ServiceRegistry.get_workflow_scanner,
             "recipe": ServiceRegistry.get_recipe_scanner,
         }
+        self._uses_default_getters = scanner_getters is None
         self._first_run_manager = first_run_manager
 
     def _active_scanner_getters(
@@ -812,6 +813,8 @@ class HealthCheckHandler:
         completion semantics; without it every active scanner must be done.
         Omits pageType so every page accepts the update.
         """
+        scanner_states = await self._collect_scanner_states()
+
         if (
             self._first_run_manager is not None
             and self._first_run_manager.is_awaiting_first_scan()
@@ -819,6 +822,9 @@ class HealthCheckHandler:
             return web.json_response(
                 {
                     "status": "awaiting_first_scan",
+                    "awaiting_first_scan": True,
+                    "initial_scan_completed": False,
+                    "scanners": scanner_states,
                     "details": "Waiting for the initial scan to be confirmed.",
                 }
             )
@@ -858,6 +864,9 @@ class HealthCheckHandler:
             return web.json_response(
                 {
                     "status": "initializing",
+                    "awaiting_first_scan": False,
+                    "initial_scan_completed": True,
+                    "scanners": scanner_states,
                     "stage": "processing",
                     "details": "Initializing: " + ", ".join(pending),
                 }
@@ -866,16 +875,108 @@ class HealthCheckHandler:
             return web.json_response(
                 {
                     "status": "error",
+                    "awaiting_first_scan": False,
+                    "initial_scan_completed": bool(
+                        get_settings_manager().get("initial_scan_completed", False)
+                    ),
+                    "scanners": scanner_states,
                     "details": "Initialization failed: " + "; ".join(errors),
                 }
             )
         return web.json_response(
             {
                 "status": "complete",
+                "awaiting_first_scan": False,
+                "initial_scan_completed": bool(
+                    get_settings_manager().get("initial_scan_completed", False)
+                ),
+                "scanners": scanner_states,
                 "progress": 100,
                 "details": "Initialization complete",
             }
         )
+
+    async def _collect_scanner_states(self) -> Dict[str, Dict[str, Any]]:
+        """Return structured per-scanner readiness for the SPA startup gate.
+
+        Top-level ``status`` keeps its legacy ``?page=`` semantics untouched;
+        this map always spans every active scanner so the SPA can unlock
+        modules individually as their caches become ready.
+        """
+        getters: Dict[str, Callable[[], Awaitable[Any]]] = dict(
+            self._active_scanner_getters()
+        )
+        settings = get_settings_manager()
+        if self._uses_default_getters and settings.is_wildcards_enabled():
+            async def _wildcard_getter():
+                return await ServiceRegistry.get_wildcard_scanner()
+
+            getters.setdefault("wildcard", _wildcard_getter)
+
+        snapshot_fn = getattr(ws_manager, "get_init_progress_snapshot", None)
+        progress_snapshot: Mapping[str, Any] = (
+            snapshot_fn() if callable(snapshot_fn) else {}
+        )
+
+        states: Dict[str, Dict[str, Any]] = {}
+        for name, getter in getters.items():
+            page_type = (
+                "recipes" if name == "recipe" else PAGE_TYPE_MAP.get(name, name)
+            )
+            entry: Dict[str, Any] = {
+                "pageType": page_type,
+                "ready": False,
+                "state": "pending",
+                "initializing": False,
+            }
+            states[name] = entry
+            try:
+                scanner = await getter()
+            except Exception:
+                continue
+
+            is_initializing = getattr(scanner, "is_initializing", None)
+            busy = (
+                bool(is_initializing())
+                if callable(is_initializing)
+                else bool(getattr(scanner, "_is_initializing", False))
+            )
+            init_error = getattr(scanner, "_init_error", None)
+            if busy:
+                entry["state"] = "initializing"
+                entry["initializing"] = True
+            elif init_error:
+                entry["state"] = "error"
+                entry["error"] = str(init_error)
+            elif getattr(scanner, "_cache", None) is None:
+                entry["state"] = "pending"
+            else:
+                entry["state"] = "ready"
+                entry["ready"] = True
+
+            frame = progress_snapshot.get(f"page:{page_type}")
+            if not isinstance(frame, Mapping):
+                frame = next(
+                    (
+                        item
+                        for item in progress_snapshot.values()
+                        if isinstance(item, Mapping)
+                        and item.get("scanner_type") == name
+                    ),
+                    None,
+                )
+            if isinstance(frame, Mapping):
+                for field in (
+                    "stage",
+                    "progress",
+                    "processed",
+                    "total",
+                    "bytes_done",
+                    "bytes_total",
+                ):
+                    if frame.get(field) is not None:
+                        entry[field] = frame[field]
+        return states
 
     async def get_metadata_fetch_candidates(
         self, request: web.Request
@@ -953,6 +1054,47 @@ class FirstRunHandler:
         except Exception as exc:  # pragma: no cover - defensive guard
             logger.error(
                 "Error starting first scan: %s", exc, exc_info=True
+            )
+            return web.json_response(
+                {"success": False, "error": str(exc)}, status=500
+            )
+        return web.json_response({"success": True, **result})
+
+    async def resume_initial_scan(self, request: web.Request) -> web.Response:
+        """POST /api/lm/initial-scan/resume — run deferred or failed init scans."""
+        data: Dict[str, Any] = {}
+        if request.method == "POST":
+            try:
+                body = await request.json()
+                if isinstance(body, dict):
+                    data.update(body)
+            except Exception:
+                pass
+        raw_targets = data.get("scanners", request.query.get("scanners"))
+        targets: Optional[list[str]] = None
+        if raw_targets is not None:
+            if isinstance(raw_targets, str):
+                raw_targets = [
+                    part.strip() for part in raw_targets.split(",") if part.strip()
+                ]
+            if not isinstance(raw_targets, list) or not all(
+                isinstance(item, str) for item in raw_targets
+            ):
+                return web.json_response(
+                    {"success": False, "error": "scanners must be a list of strings"},
+                    status=400,
+                )
+            targets = raw_targets
+
+        try:
+            result = await self._manager.resume_initial_scan(targets=targets)
+        except ValueError as exc:
+            return web.json_response(
+                {"success": False, "error": str(exc)}, status=400
+            )
+        except Exception as exc:  # pragma: no cover - defensive guard
+            logger.error(
+                "Error resuming initial scan: %s", exc, exc_info=True
             )
             return web.json_response(
                 {"success": False, "error": str(exc)}, status=500
@@ -5696,6 +5838,7 @@ class MiscHandlerSet:
             # First-run welcome page handlers
             "get_first_run_info": self.first_run.get_first_run_info,
             "start_first_scan": self.first_run.start_first_scan,
+            "resume_initial_scan": self.first_run.resume_initial_scan,
             # Base model handlers
             "get_base_models": self.base_model.get_base_models,
             "refresh_base_models": self.base_model.refresh_base_models,

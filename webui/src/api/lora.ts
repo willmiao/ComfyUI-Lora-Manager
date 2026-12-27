@@ -5,6 +5,8 @@ import type {
   ExampleImageFilesResponse,
   ExampleMediaMutationResponse,
   ExamplePreviewUpdateResponse,
+  FirstRunInfoResponse,
+  FirstScanStartResult,
   FolderIndexResponse,
   FolderNode,
   ImportExampleImagesResponse,
@@ -14,8 +16,10 @@ import type {
   LoraListParams,
   LoraMetadataResponse,
   LoraModel,
+  MetadataFetchCandidatesResponse,
   ModelListResponse,
   PreviewSource,
+  ResumeInitialScanResult,
   SaveMetadataResponse,
   ScanResponse,
   SettingsResponse,
@@ -58,6 +62,10 @@ export const GENERAL_ENDPOINTS = {
   statsOverview: '/api/lm/stats/collection-overview',
   versionInfo: '/api/lm/version-info',
   initStatus: '/api/lm/init-status',
+  firstRunInfo: '/api/lm/first-run-info',
+  firstScanStart: '/api/lm/first-scan/start',
+  initialScanResume: '/api/lm/initial-scan/resume',
+  metadataFetchCandidates: '/api/lm/metadata-fetch-candidates',
 } as const
 
 const SEARCH_FLAGS = {
@@ -336,6 +344,32 @@ export async function fetchVersionInfo(client: HttpClient = defaultHttp): Promis
 
 export async function fetchInitStatus(client: HttpClient = defaultHttp): Promise<InitStatusResponse> {
   return client.get<InitStatusResponse>(GENERAL_ENDPOINTS.initStatus)
+}
+
+export async function fetchFirstRunInfo(client: HttpClient = defaultHttp): Promise<FirstRunInfoResponse> {
+  return client.get<FirstRunInfoResponse>(GENERAL_ENDPOINTS.firstRunInfo)
+}
+
+export async function startFirstScan(
+  options: { sidecar_storage_mode?: string; sidecar_storage_path?: string; defer?: boolean },
+  client: HttpClient = defaultHttp,
+): Promise<FirstScanStartResult> {
+  return client.post<FirstScanStartResult>(GENERAL_ENDPOINTS.firstScanStart, { body: options })
+}
+
+export async function resumeInitialScan(
+  scanners?: string[],
+  client: HttpClient = defaultHttp,
+): Promise<ResumeInitialScanResult> {
+  return client.post<ResumeInitialScanResult>(GENERAL_ENDPOINTS.initialScanResume, {
+    body: scanners ? { scanners } : {},
+  })
+}
+
+export async function fetchMetadataFetchCandidates(
+  client: HttpClient = defaultHttp,
+): Promise<MetadataFetchCandidatesResponse> {
+  return client.get<MetadataFetchCandidatesResponse>(GENERAL_ENDPOINTS.metadataFetchCandidates)
 }
 
 export async function scanLoras(

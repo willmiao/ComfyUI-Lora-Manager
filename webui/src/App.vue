@@ -57,6 +57,10 @@ function onRailApplyTemplate(folderPath: string | string[]): void {
 const wizardModalOpen = computed(() => downloadWizardState.open)
 const summaryModalOpen = computed(() => batchSummaryState.open)
 import { useUiStore } from '@/stores/ui'
+import { useStartupGateStore } from '@/stores/startupGate'
+import StartupWelcome from '@/features/startup/components/StartupWelcome.vue'
+import StartupScanProgress from '@/features/startup/components/StartupScanProgress.vue'
+import StartupDeferredPrompt from '@/features/startup/components/StartupDeferredPrompt.vue'
 import { migrateLegacySidebarPrefs, useSidebarStore } from '@/stores/sidebar'
 import { useSelectionStore } from '@/stores/selection'
 import { apiPrefixForModelType } from '@/features/library/modelLibraryProfile'
@@ -123,6 +127,34 @@ const libraryApiPrefix = computed(() =>
 )
 const showLibraryChrome = computed(() => Boolean(libraryApiPrefix.value))
 
+const startupGate = useStartupGateStore()
+const currentPageType = computed(() =>
+  typeof route.meta?.pageType === 'string' ? route.meta.pageType : '',
+)
+const currentGateMode = computed(() => startupGate.moduleGateMode(currentPageType.value))
+const showStartupProgress = computed(
+  () =>
+    !startupGate.isWelcome &&
+    Boolean(currentPageType.value) &&
+    (currentGateMode.value === 'initializing' || currentGateMode.value === 'error'),
+)
+const showStartupDeferred = computed(
+  () => !startupGate.isWelcome && Boolean(currentPageType.value) && currentGateMode.value === 'deferred',
+)
+
+watch(currentGateMode, (mode, prevMode) => {
+  if (prevMode && prevMode !== 'ready' && mode === 'ready') {
+    // Cache just populated: refetch list/folder queries so a pre-scan empty
+    // response is never left behind in TanStack Query's cache.
+    void queryClient.invalidateQueries()
+  }
+  startupGate.syncDockTask(currentPageType.value || null)
+})
+
+watch(currentPageType, () => {
+  startupGate.syncDockTask(currentPageType.value || null)
+})
+
 migrateLegacySidebarPrefs(ui.settings.show_folder_sidebar as boolean | undefined)
 sidebar.setPageType(libraryApiPrefix.value || 'loras')
 sidebar.syncFromStorage()
@@ -162,6 +194,8 @@ const registeredPauseIds = new Set<string>()
 
 onMounted(() => {
   ui.init()
+  startupGate.startLiveUpdates()
+  startupGate.syncDockTask(currentPageType.value || null)
   void banners.checkVersionMismatch()
   disposeSelectionGuard = installNativeSelectionGuard()
   hub = new FetchProgressHub({ url: runtime.wsUrl('/ws/fetch-progress') })
@@ -265,6 +299,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  startupGate.stopLiveUpdates()
   window.removeEventListener('keydown', onDrawerKeydown)
   sidebar.unbindViewport()
   disposeSelectionGuard?.()
@@ -279,27 +314,52 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col select-none bg-ground font-sans text-ink">
-    <a
-      href="#library-main"
-      class="sr-only z-[100] rounded-md bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-    >
-      {{ t('common.skipToLibrary', {}, 'Skip to library') }}
-    </a>
-    <AppHeader />
-    <AppBannerHost />
-    <div class="flex min-h-0 flex-1">
-      <FolderRail
-        v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden"
-        :key="route.path"
-        :api-prefix="libraryApiPrefix"
-        @apply-template="onRailApplyTemplate"
-      />
-      <main id="library-main" class="library-main flex min-h-0 min-w-0 flex-1 flex-col">
-        <RouterView v-slot="{ Component }">
-          <component :is="Component" :key="route.path" />
-        </RouterView>
-      </main>
-    </div>
+    <StartupWelcome v-if="startupGate.isWelcome" />
+    <template v-else>
+      <a
+        href="#library-main"
+        class="sr-only z-[100] rounded-md bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        {{ t('common.skipToLibrary', {}, 'Skip to library') }}
+      </a>
+      <AppHeader />
+      <AppBannerHost />
+      <div class="flex min-h-0 flex-1">
+        <FolderRail
+          v-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden && !showStartupProgress"
+          :key="route.path"
+          :api-prefix="libraryApiPrefix"
+          @apply-template="onRailApplyTemplate"
+        />
+        <aside
+          v-else-if="showLibraryChrome && !sidebar.isNarrow && !sidebar.hidden && showStartupProgress"
+          class="flex w-[232px] flex-none flex-col gap-4 border-r border-line bg-[var(--lm-rail)] px-4 py-5"
+          aria-hidden="true"
+          data-testid="startup-rail-skeleton"
+        >
+          <div class="h-3 w-16 rounded bg-surface-3" />
+          <div class="h-3.5 w-3/4 rounded bg-surface-3" />
+          <div class="ml-4 h-3 w-2/3 rounded bg-surface-3" />
+          <div class="ml-4 h-3 w-1/2 rounded bg-surface-3" />
+          <div class="ml-4 h-3 w-3/4 rounded bg-surface-3" />
+          <div class="ml-4 h-3 w-2/5 rounded bg-surface-3" />
+        </aside>
+        <main id="library-main" class="library-main flex min-h-0 min-w-0 flex-1 flex-col">
+          <StartupScanProgress
+            v-if="showStartupProgress"
+            :key="`startup-progress-${route.path}`"
+            :page-type="currentPageType"
+          />
+          <StartupDeferredPrompt
+            v-else-if="showStartupDeferred"
+            :key="`startup-deferred-${route.path}`"
+          />
+          <RouterView v-else v-slot="{ Component }">
+            <component :is="Component" :key="route.path" />
+          </RouterView>
+        </main>
+      </div>
+    </template>
     <div
       v-if="showLibraryChrome && sidebar.isNarrow && sidebar.mobileDrawerOpen"
       class="fixed inset-0 z-[120]"

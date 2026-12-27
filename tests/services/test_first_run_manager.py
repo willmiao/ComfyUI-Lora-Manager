@@ -316,6 +316,96 @@ async def test_start_initial_scan_launch_failure_allows_retry(tmp_path):
     assert get_settings_manager().get("initial_scan_completed") is True
 
 
+class _ResumableScanner:
+    def __init__(self) -> None:
+        self._cache = None
+        self._is_initializing = False
+        self._init_error = "previous failure"
+        self.init_calls = 0
+
+    def is_initializing(self) -> bool:
+        return self._is_initializing
+
+    async def initialize_in_background(self) -> None:
+        self.init_calls += 1
+        self._is_initializing = True
+        self._init_error = None
+        self._cache = SimpleNamespace(raw_data=[{"file_name": "a"}])
+        self._is_initializing = False
+
+
+async def test_resume_initial_scan_runs_deferred_scanners_once(tmp_path, ws_recorder):
+    lora_scanner = _ResumableScanner()
+    ckpt_scanner = _ResumableScanner()
+
+    async def _wrap(scanner):
+        return scanner
+
+    get_settings_manager().set("bulk_fetch_prompt_pending", False)
+    manager = _make_manager(
+        tmp_path,
+        scanner_getters={
+            "loras": lambda: _wrap(lora_scanner),
+            "checkpoints": lambda: _wrap(ckpt_scanner),
+        },
+        recipe_scanner=_ResumableScanner(),
+    )
+
+    defer_result = await manager.start_initial_scan(defer=True)
+    assert defer_result["status"] == "deferred"
+    assert lora_scanner.init_calls == 0
+
+    result = await manager.resume_initial_scan()
+    assert result["status"] == "scanning"
+    assert set(result["started"]) == {"loras", "checkpoints", "recipes"}
+    for task in list(manager._resume_tasks):
+        await task
+
+    assert lora_scanner.init_calls == 1
+    assert ckpt_scanner.init_calls == 1
+    assert lora_scanner._init_error is None
+    assert get_settings_manager().get("bulk_fetch_prompt_pending") is True
+    assert ws_recorder.init_progress[-1]["stage"] == "scan_started"
+
+
+async def test_resume_initial_scan_targets_single_failed_scanner_and_skips_busy(
+    tmp_path, ws_recorder
+):
+    lora_scanner = _ResumableScanner()
+    ckpt_scanner = _ResumableScanner()
+    ckpt_scanner._is_initializing = True  # already running
+
+    async def _wrap(scanner):
+        return scanner
+
+    manager = _make_manager(
+        tmp_path,
+        scanner_getters={
+            "loras": lambda: _wrap(lora_scanner),
+            "checkpoints": lambda: _wrap(ckpt_scanner),
+        },
+        recipe_scanner=SimpleNamespace(_cache=object()),
+    )
+
+    result = await manager.resume_initial_scan(targets=["checkpoint", "lora"])
+    assert result["status"] == "scanning"
+    assert result["started"] == ["loras"]
+    assert ws_recorder.init_progress[-1].get("pageType") == "loras"
+
+    for task in list(manager._resume_tasks):
+        await task
+    assert lora_scanner.init_calls == 1
+    assert ckpt_scanner.init_calls == 0
+
+    # Only busy scanner requested -> already_running, nothing launched twice.
+    again = await manager.resume_initial_scan(targets=["checkpoints"])
+    assert again["status"] == "already_running"
+    assert ckpt_scanner.init_calls == 0
+
+    with pytest.raises(ValueError):
+        await manager.resume_initial_scan(targets=["not-a-scanner"])
+
+
 async def test_start_initial_scan_rejects_invalid_sidecar_mode(tmp_path):
     manager = _make_manager(tmp_path)
 

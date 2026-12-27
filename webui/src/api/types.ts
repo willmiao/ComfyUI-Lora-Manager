@@ -178,10 +178,69 @@ export interface VersionInfoResponse {
   has_git?: boolean
 }
 
+export interface InitScannerState {
+  pageType: string
+  ready: boolean
+  state: 'ready' | 'initializing' | 'error' | 'pending' | string
+  initializing?: boolean
+  error?: string
+  stage?: string
+  progress?: number
+  processed?: number
+  total?: number
+  bytes_done?: number
+  bytes_total?: number
+}
+
 export interface InitStatusResponse {
   status: 'complete' | 'initializing' | 'error' | string
   progress?: number
   details?: string
+  awaiting_first_scan?: boolean
+  initial_scan_completed?: boolean
+  scanners?: Record<string, InitScannerState>
+}
+
+export interface FirstRunRootInfo {
+  path: string
+  exists: boolean
+}
+
+export interface FirstRunLibraryInfo {
+  roots: FirstRunRootInfo[]
+  file_count: number
+  total_bytes: number
+}
+
+export interface FirstRunInfoResponse {
+  status: string
+  loras?: FirstRunLibraryInfo
+  checkpoints?: FirstRunLibraryInfo
+  embeddings?: FirstRunLibraryInfo
+  other?: FirstRunLibraryInfo
+  workflows?: FirstRunLibraryInfo
+  wildcards?: FirstRunLibraryInfo
+  file_count?: number
+  total_bytes?: number
+  estimated_seconds?: number
+  sidecar_storage_mode?: string
+  sidecar_storage_path?: string
+  standalone?: boolean
+}
+
+export interface FirstScanStartResult {
+  status: 'scanning' | 'already_running' | 'completed' | 'deferred' | string
+  tasks?: number
+}
+
+export interface ResumeInitialScanResult {
+  status: 'scanning' | 'already_running' | 'completed' | string
+  started: string[]
+}
+
+export interface MetadataFetchCandidatesResponse {
+  success?: boolean
+  counts?: Record<string, number>
 }
 
 export interface ScanResponse {

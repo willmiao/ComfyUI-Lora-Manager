@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { ChevronDown, ChevronUp, ListTodo, LoaderCircle, X } from '@lucide/vue'
 import { useTaskStore, type TaskEntry } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
@@ -7,6 +7,11 @@ import { t } from '@/i18n'
 
 const store = useTaskStore()
 const uiStore = useUiStore()
+
+const expandedItems = computed(() => store.items.filter((item) => !item.suppressInExpanded))
+const expandedActiveCount = computed(
+  () => expandedItems.value.filter((item) => item.status === 'running' || item.status === 'paused').length,
+)
 
 // Collapse expanded cards once when detail modal opens so stacked bottom-right cards never
 // cover detail version row buttons; row-inline progress and the compact pill remain accessible.
@@ -53,7 +58,7 @@ function hasCounters(task: TaskEntry): boolean {
       data-testid="task-dock-root"
     >
       <button
-        v-if="store.collapsed"
+        v-if="store.collapsed || !expandedItems.length"
         type="button"
         class="pointer-events-auto ml-auto flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 lm-t-xs font-medium text-ink-soft shadow-[var(--lm-shadow)] transition-colors hover:bg-hover hover:text-ink"
         data-testid="task-dock-collapsed"
@@ -90,7 +95,7 @@ function hasCounters(task: TaskEntry): boolean {
             class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
             data-testid="task-dock-active-count"
           >
-            {{ store.activeCount }}
+            {{ expandedActiveCount }}
           </span>
           <div class="ml-auto flex items-center gap-1">
             <button
@@ -115,7 +120,7 @@ function hasCounters(task: TaskEntry): boolean {
 
         <div class="max-h-[min(60vh,520px)] space-y-[7px] overflow-y-auto p-2">
           <div
-            v-for="task in store.items"
+            v-for="task in expandedItems"
             :key="task.id"
             class="rounded-[10px] border border-line bg-surface px-3 py-2.5"
             data-testid="task-card"

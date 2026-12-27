@@ -34,6 +34,23 @@ _ESTIMATED_SECONDS_PER_FILE = 0.05
 
 _VALID_SIDECAR_MODES = ("alongside", "centralized")
 
+# Accept pageType names ('loras') or scanner_type names ('lora') for resume targets.
+_RESUME_TARGET_ALIASES: Dict[str, str] = {
+    "lora": "loras",
+    "loras": "loras",
+    "checkpoint": "checkpoints",
+    "checkpoints": "checkpoints",
+    "embedding": "embeddings",
+    "embeddings": "embeddings",
+    "other": "other",
+    "workflow": "workflows",
+    "workflows": "workflows",
+    "wildcard": "wildcards",
+    "wildcards": "wildcards",
+    "recipe": "recipes",
+    "recipes": "recipes",
+}
+
 
 def _snapshot_has_rows(path: str, table: str) -> bool:
     """True when the SQLite snapshot exists and contains at least one row.
@@ -149,6 +166,8 @@ class FirstRunManager:
         # Stays True for the rest of the session once a scan was launched;
         # makes start_initial_scan idempotent against double clicks.
         self._scan_in_progress = False
+        self._deferred_keys: set[str] = set()
+        self._resume_tasks: set[asyncio.Task] = set()
 
     @property
     def _settings(self):
@@ -393,6 +412,7 @@ class FirstRunManager:
                             scanner, "_name_display_mode", "model_name"
                         ),
                     )
+                self._deferred_keys.add(key)
             except Exception as exc:
                 logger.error(
                     "First-run gate: failed to preset empty cache for %s: %s",
@@ -414,6 +434,110 @@ class FirstRunManager:
             logger.error(
                 "First-run gate: failed to preset empty recipe cache: %s", exc
             )
+        self._deferred_keys.add("recipes")
+
+    @staticmethod
+    def _scanner_is_busy(scanner: Any) -> bool:
+        is_initializing = getattr(scanner, "is_initializing", None)
+        if callable(is_initializing):
+            return bool(is_initializing())
+        return bool(getattr(scanner, "_is_initializing", False))
+
+    async def resume_initial_scan(
+        self, targets: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        """Launch initial background scans for deferred or failed scanners.
+
+        Unlike :meth:`start_initial_scan`, this works after
+        ``initial_scan_completed`` was already set to True (by the Defer path or
+        by an earlier failed launch). It reuses ``initialize_in_background()``
+        so scanners clear ``_init_error``, emit ``/ws/init-progress`` frames and
+        persist their cache snapshots, instead of requiring a page reload.
+        """
+        requested: Optional[List[str]] = None
+        if targets is not None:
+            requested = []
+            for item in targets:
+                key = _RESUME_TARGET_ALIASES.get(str(item).strip().lower())
+                if key is None:
+                    raise ValueError(f"Unknown scanner target: {item!r}")
+                if key not in requested:
+                    requested.append(key)
+
+        async with self._start_lock:
+            candidates: Dict[str, Callable[[], Awaitable[Any]]] = dict(
+                self._scanner_getters()
+            )
+            candidates.setdefault("recipes", self._recipe_scanner_getter)
+
+            ordered_keys = (
+                requested if requested is not None else list(candidates.keys())
+            )
+            chosen: List[tuple[str, Any]] = []
+            busy_skipped = 0
+            for key in ordered_keys:
+                getter = candidates.get(key)
+                if getter is None:
+                    continue
+                try:
+                    scanner = await getter()
+                except Exception as exc:
+                    logger.error(
+                        "First-run resume: failed to resolve %s scanner: %s",
+                        key,
+                        exc,
+                    )
+                    continue
+                if scanner is None:
+                    continue
+                if self._scanner_is_busy(scanner):
+                    busy_skipped += 1
+                    continue
+                if (
+                    requested is None
+                    and key not in self._deferred_keys
+                    and not getattr(scanner, "_init_error", None)
+                    and getattr(scanner, "_cache", None) is not None
+                ):
+                    continue
+                chosen.append((key, scanner))
+
+            if not chosen:
+                return {
+                    "status": "already_running" if busy_skipped else "completed",
+                    "started": [],
+                }
+
+            # Arm the one-shot post-scan metadata prompt after a deferred scan
+            # or a retry of a failed initial scan finishes.
+            self._settings.set("bulk_fetch_prompt_pending", True)
+
+            started: List[str] = []
+            for key, scanner in chosen:
+                init_fn = getattr(scanner, "initialize_in_background", None)
+                if callable(init_fn):
+                    coro = init_fn()
+                else:  # pragma: no cover - scanner fallback
+                    coro = scanner.get_cached_data(force_refresh=True)
+                try:
+                    setattr(scanner, "_is_initializing", True)
+                except Exception:  # pragma: no cover - defensive guard
+                    pass
+                task = asyncio.create_task(coro, name=f"lm_resume_init_{key}")
+                self._resume_tasks.add(task)
+                task.add_done_callback(self._resume_tasks.discard)
+                self._deferred_keys.discard(key)
+                started.append(key)
+
+            payload: Dict[str, Any] = {
+                "stage": "scan_started",
+                "progress": 0,
+                "details": "Library scan started.",
+            }
+            if len(started) == 1:
+                payload["pageType"] = started[0]
+            await ws_manager.broadcast_init_progress(payload)
+            return {"status": "scanning", "started": started}
 
 
 def get_first_run_manager() -> FirstRunManager:

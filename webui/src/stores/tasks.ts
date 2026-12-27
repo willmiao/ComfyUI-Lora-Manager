@@ -24,6 +24,8 @@ export interface TaskEntry {
   /** Serializable retry descriptor so retry still works from persisted History after reload. */
   retryKind?: string
   retryData?: unknown
+  /** When true, keep the task in the dock pill count and History without showing an expanded card. */
+  suppressInExpanded?: boolean
   /** Optional action button label rendered on the Task Dock card (handler kept in memory). */
   actionLabel?: string
   /** Optional disambiguator so repeated runs sharing one task id bind History rows to their own result. */

@@ -41,6 +41,7 @@ import {
 import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
+import { useStartupGateStore } from '@/stores/startupGate'
 import { useTaskStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { switchWebuiUiMode } from '@/lib/uiModeSwitch'
@@ -245,8 +246,14 @@ function clearSearch(): void {
   searchInput.value?.focus()
 }
 
+const startupGate = useStartupGateStore()
+const searchBlockedByStartup = computed(() => {
+  const pageType = typeof route.meta?.pageType === 'string' ? route.meta.pageType : ''
+  return Boolean(pageType) && startupGate.moduleGateMode(pageType) === 'initializing'
+})
+
 function focusSearch(): void {
-  if (!isLibrary.value) return
+  if (!isLibrary.value || searchBlockedByStartup.value) return
   searchInput.value?.focus()
   searchInput.value?.select()
 }
@@ -485,12 +492,15 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
       <div
         v-if="isLibrary && !ui.duplicatesModeActive"
         role="search"
+        :title="searchBlockedByStartup ? t('initialization.status', {}) : undefined"
         class="header-search group flex h-9 items-center gap-2 rounded-[10px] border border-[var(--lm-input-border)] bg-[var(--lm-input)] pl-[11px] pr-1.5 transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:shadow-[0_0_0_3px_var(--lm-accent-softer)]"
+        :class="{ 'opacity-55': searchBlockedByStartup }"
       >
         <Search :size="14" :stroke-width="1.9" class="flex-none text-subtle" aria-hidden="true" />
         <input
           ref="searchInput"
           type="search"
+          :disabled="searchBlockedByStartup"
           :value="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           :data-testid="ui.excludedModeActive ? 'excluded-search-input' : 'header-search-input'"
           :aria-label="ui.excludedModeActive ? t('webui.excluded.searchPlaceholder') : isRecipePage ? t('webui.recipes.searchPlaceholder', {}) : t('webui.search.placeholder')"
@@ -581,6 +591,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           :aria-label="isRecipePage ? t('recipes.filter.title', {}) : t('header.filter.title', {}, 'Filter Models')"
           :title="isRecipePage ? t('recipes.filter.title', {}) : t('header.filter.title', {}, 'Filter Models')"
           aria-haspopup="true"
+          :disabled="searchBlockedByStartup"
           :aria-expanded="ui.filterPanelOpen ? 'true' : 'false'"
           data-testid="header-filter-toggle"
           @click="ui.filterPanelOpen = !ui.filterPanelOpen"

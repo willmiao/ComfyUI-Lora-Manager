@@ -167,3 +167,106 @@ def test_first_run_route_definitions_registered():
     assert ("GET", "/api/lm/first-run-info") in routes
     assert ("POST", "/api/lm/first-scan/start") in routes
     assert ("GET", "/api/lm/first-scan/start") in routes
+    assert ("POST", "/api/lm/initial-scan/resume") in routes
+
+
+async def test_init_status_includes_structured_scanner_states():
+    async def ready_scanner():
+        return SimpleNamespace(_cache=object(), is_initializing=lambda: False)
+
+    async def busy_scanner():
+        return SimpleNamespace(
+            _cache=object(), is_initializing=lambda: True, _init_error="stale"
+        )
+
+    async def failed_scanner():
+        return SimpleNamespace(
+            _cache=object(), is_initializing=lambda: False, _init_error="disk unreadable"
+        )
+
+    async def empty_scanner():
+        return SimpleNamespace(_cache=None, is_initializing=lambda: False)
+
+    handler = HealthCheckHandler(
+        scanner_getters={
+            "lora": ready_scanner,
+            "checkpoint": busy_scanner,
+            "embedding": failed_scanner,
+            "recipe": empty_scanner,
+        }
+    )
+
+    response = await handler.get_init_status(
+        FakeRequest(method="GET", query={"page": "loras"})  # pyright: ignore[reportArgumentType]
+    )
+    payload = _json_payload(response)
+
+    # Legacy top-level status stays scoped to ?page=loras.
+    assert payload["status"] == "complete"
+    assert payload["awaiting_first_scan"] is False
+    states = payload["scanners"]
+    assert states["lora"]["state"] == "ready"
+    assert states["lora"]["ready"] is True
+    assert states["lora"]["pageType"] == "loras"
+    assert states["checkpoint"]["state"] == "initializing"
+    assert states["checkpoint"]["pageType"] == "checkpoints"
+    # Stale error ignored while scanner is busy.
+    assert "error" not in states["checkpoint"]
+    assert states["embedding"]["state"] == "error"
+    assert states["embedding"]["error"] == "disk unreadable"
+    assert states["recipe"]["state"] == "pending"
+    assert states["recipe"]["pageType"] == "recipes"
+
+
+async def test_resume_initial_scan_handler_passes_targets_and_validates_input():
+    manager = _make_manager()
+    manager.resume_initial_scan = AsyncMock(
+        return_value={"status": "scanning", "started": ["checkpoints"]}
+    )
+    handler = FirstRunHandler(first_run_manager=manager)
+
+    response = await handler.resume_initial_scan(
+        FakeRequest(json_data={"scanners": ["checkpoint"]})  # pyright: ignore[reportArgumentType]
+    )
+    payload = _json_payload(response)
+    assert response.status == 200
+    assert payload["success"] is True
+    assert payload["started"] == ["checkpoints"]
+    manager.resume_initial_scan.assert_awaited_once_with(targets=["checkpoint"])
+
+    # Query-string comma list also accepted.
+    response_q = await handler.resume_initial_scan(
+        FakeRequest(method="POST", query={"scanners": "lora, checkpoint"})  # pyright: ignore[reportArgumentType]
+    )
+    assert response_q.status == 200
+    manager.resume_initial_scan.assert_awaited_with(
+        targets=["lora", "checkpoint"]
+    )
+
+    # Omitted scanners -> targets=None (auto-resume deferred/failed scanners).
+    await handler.resume_initial_scan(FakeRequest(json_data={}))  # pyright: ignore[reportArgumentType]
+    manager.resume_initial_scan.assert_awaited_with(targets=None)
+
+    # Invalid type -> 400 without calling manager.
+    manager.resume_initial_scan.reset_mock()
+    bad = await handler.resume_initial_scan(
+        FakeRequest(json_data={"scanners": "not-a-list-ok-string"})  # pyright: ignore[reportArgumentType]
+    )
+    # Comma string is tolerated; non-string items in a list are rejected.
+    assert bad.status == 200
+    manager.resume_initial_scan.assert_awaited_once_with(
+        targets=["not-a-list-ok-string"]
+    )
+
+    manager.resume_initial_scan.reset_mock()
+    bad_list = await handler.resume_initial_scan(
+        FakeRequest(json_data={"scanners": ["loras", 42]})  # pyright: ignore[reportArgumentType]
+    )
+    assert bad_list.status == 400
+    manager.resume_initial_scan.assert_not_awaited()
+
+    manager.resume_initial_scan.side_effect = ValueError("Unknown scanner target")
+    invalid_name = await handler.resume_initial_scan(
+        FakeRequest(json_data={"scanners": ["bogus"]})  # pyright: ignore[reportArgumentType]
+    )
+    assert invalid_name.status == 400

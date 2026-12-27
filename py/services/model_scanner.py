@@ -2264,6 +2264,7 @@ class ModelScanner:
     async def _initialize_cache(self) -> None:
         """Initialize or refresh the cache"""
         self._is_initializing = True  # Set flag
+        self._init_error = None
         last_progress_percent = 0
         try:
             start_time = time.time()

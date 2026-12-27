@@ -11,6 +11,7 @@ import { createAppQueryClient } from './app/queryClient'
 import { fetchSettings } from './api/lora'
 import { loadI18n } from './i18n'
 import { useUiStore } from './stores/ui'
+import { useStartupGateStore } from './stores/startupGate'
 import { installDoctorConsoleCapture } from './lib/doctorConsole'
 
 async function bootstrap(): Promise<void> {
@@ -36,6 +37,11 @@ async function bootstrap(): Promise<void> {
   }
   ui.setSettings(settings)
   await loadI18n(String((settings as { language?: string }).language || 'en'))
+
+  // Resolve the first-run / initial-scan gate before mounting the router view
+  // so a fresh install never flashes an empty library grid or fires list queries.
+  const startupGate = useStartupGateStore()
+  await startupGate.bootstrap()
 
   await router.isReady()
   app.mount('#app')

@@ -81,6 +81,20 @@ async def test_send_cached_progress_to_new_client(manager):
     assert ws.messages[-1]['progress'] == 87
     assert ws.messages[-1]['pageType'] == 'loras'
 
+
+async def test_scan_started_is_broadcast_live_but_never_cached(manager):
+    ws = DummyWebSocket()
+    manager._init_websockets.add(ws)
+
+    await manager.broadcast_init_progress({'stage': 'scan_started', 'progress': 0})
+
+    assert ws.messages[-1]['stage'] == 'scan_started'
+    assert manager.get_init_progress_snapshot() == {}
+
+    late_ws = DummyWebSocket()
+    await manager._send_cached_init_progress(late_ws)
+    assert late_ws.messages == []
+
 async def test_broadcast_download_progress_tracks_state(manager):
     ws = DummyWebSocket()
     download_id = "abc"
