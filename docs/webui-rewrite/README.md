@@ -43,8 +43,10 @@ Model Detail task-first Overview implementation: [model-detail-task-first-ux.md]
   refused; the fix is covered in `tests/middleware/test_request_security.py`.
 - Old UI, API contracts, locale files, `web/comfyui/` and `vue-widgets/` are
   preserved. New locale keys are under `webui.*` plus a few `sidebar.*`,
-  `header.*`, `common.*`, `modelCard.*` additions; they are synced to all
-  locales as `[TODO: Translate]` English fallbacks.
+  `header.*`, `common.*`, `modelCard.*` additions. The 8 maintained locales
+  (`zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`) are fully translated
+  as of 2026-12-27; the community-maintained `he` / `ar` locales keep
+  `[TODO: Translate]` placeholders and fall back to English at runtime.
 
 ## This slice — LoRA Library
 
@@ -79,7 +81,7 @@ Model Detail task-first Overview implementation: [model-detail-task-first-ux.md]
 | S2 Bulk, progress & lifecycle (parity slices) | Done | Non-blocking bottom-right Task Dock + Pinia task store + `/ws/fetch-progress` hub (scan / untyped metadata fetch / `example_images_progress` frames, reconnect backoff, task Cancel) mounted in `App.vue`; action-capable Toast store & `ToastHost` (moved bottom-center, lifts above Bulk bar); Bulk bar always visible in bulk mode incl. 0 selected, Favorite/Unfavorite toggle, selection persists across filter changes (D4), drag marquee selection (≥100ms/5px guard, edge auto-scroll); Bulk right-click menu on selected cards (none on unselected) + More popover sharing items: Add/Replace tags dialog with priority-tag suggestions, shared Move dialog (roots, folder tree, `useDefaultPath`, inline new folder, partial-failure summary), Set base model dialog, model content rating bulk popover, Send to workflow Append/Replace (bulk exit on success), Copy all syntax, Refresh metadata (bounded concurrency 6 + progress task + summary), Skip/Resume metadata refresh, Check updates selected, Download missing examples start; single/bulk Delete with staged Undo toast (`/undo-delete`) and single Exclude confirm; entry JS code-split with lazy `ModelDetailSheet` (entry JS gzip ~235 KB (lazy dialogs/Stats route split; see [performance-profile-20k.md](./performance-profile-20k.md)), CSS gzip ~33.6 KB) |
 | Download wizard native; Settings shell + bridges; Help/Doctor/Updates in Settings | Done (bridges per D12/F09) | Native S5/S8 Download Wizard opens from toolbar/`D`/Versions and shares the collapsible 29px/240px `FolderTree.vue` with Move (sticky Root row, full-path tooltips, inline New folder row, manual-subfolder ancestor reveal); header gear opens native `AppSettingsDialog` with Web UI version switch (syncs `lm_ui_next` cookie via `/api/lm/settings`) and classic bridge rows for full Settings, Help, Doctor and app Updates (inside Settings only); full F09 Settings IA specified on canvas F09, Tier A native form expansion tracked in Next slices |
 | Recipes / Checkpoints / Embeddings / Other / Workflows / Wildcards / Statistics | **Legacy pages** | Nav links go to classic pages; search + shell hidden there |
-| New `webui.*` translations | Intentional TODO (owner-gated) | Remaining `webui.*` keys (608 leaf keys in `zh-CN` namespace at `bfc9e572`) are synced as `[TODO: Translate]` and fall back to embedded English at runtime; legacy/reused keys are translated. Per repo i18n rule, left for explicit owner-triggered translation after copy freeze |
+| New `webui.*` translations | Done (2026-12-27) | All 1,075 pending keys (1,020 `webui.*` leaves + 56 newly added/reworded legacy-namespace keys, minus the already-localized `webui.support.note`) were translated in all 8 maintained locales (zh-CN, zh-TW, ja, ko, fr, de, es, ru; 8,600 strings total). `[TODO: Translate]` count in the maintained locales is now 0; `he` / `ar` remain placeholders per the community-maintained locale policy and render English fallbacks. `pytest tests/i18n` 59/59 passes; `scripts/sync_translation_keys.py --dry-run` reports no pending changes |
 | Virtualized grid & 5k+ performance gate | Done | Verified on 50k/200k mock benches and a real 200k backend cache (`8edfe350` list sort LRU + precomputed `auto_tags` + bulk updates lookup; `bfc9e572` windowed pages + virtual grid): ~3.4ms list P50 at 200k, 60 FPS smooth scroll, ~52–105 DOM cards |
 
 ## Verification
@@ -162,7 +164,8 @@ Model Detail task-first Overview implementation: [model-detail-task-first-ux.md]
   budget), fonts are self-hosted, no new runtime dependency.
 - Known gaps kept for a later slice: example-image download sync, editing
   tags/notes/source/version in the SPA, Send to ComfyUI, and translations for
-  the new keys (non-English locales hold `[TODO: Translate]` placeholders).
+  the new keys (completed 2026-12-27 for the 8 maintained locales; `he` / `ar`
+  keep `[TODO: Translate]` placeholders per the community-maintained locale policy).
   Note: running ComfyUI instances keep their loaded Python modules until
   restarted; `preview_source` persistence activates on restart, while the
   aligned legacy fallback already fixes preview matching in the meantime.
