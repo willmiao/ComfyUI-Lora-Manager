@@ -248,3 +248,32 @@ Soak test on `d6f255c6`: New post-GC heap 11.03 → 11.22 MB (+0.19 MB retained)
 - Entry FCP still higher than Classic (148 ms vs 76 ms) because Classic paints static HTML shell before JS. Remaining entry is ~773 KB raw (234.9 KB gzip), still above Vite's 500 KB advisory (`LibraryView.vue` itself is ~215 KB rendered JS plus Vue Router/Reka/TanStack runtime). Static shell skeleton or further `LibraryView` child splitting could close FCP further.
 - Classic deep-jump blank screen (`enableDataWindowing: false`) intentionally left unchanged: Classic `VirtualScroller` indexes `this.items` from global index 0 throughout `renderItems`, `removeItemByFilePath`, `updateSingleItem`, `getAdjacentItemByFilePath` and `BulkManager` loops, so partial-window offset indexing would be a broad risky rewrite of legacy code. New UI's random-access windowing already provides this capability.
 
+---
+
+## 9. Static Boot Skeleton Shell (First-Paint FCP)
+
+Classic optimizations were frozen by product decision (Classic deep-jump blank screen left as a legacy-only limitation). For the remaining New first-paint gap (FCP 148 ms vs Classic 76 ms), we added a **static skeleton shell inside `<div id="app">`** in the SPA HTML renderer (`py/routes/webui_next.py`). No frontend source or `static/webui` bundle changes were needed.
+
+### Implementation
+
+- The server-rendered `<div id="app">` now contains a small static layout skeleton: 58 px header with brand text and search placeholder, 232 px folder rail (hidden below 900 px viewport), toolbar bars and a 20-card placeholder grid (5 columns at desktop, 4 below 1280 px, 3 below 900 px, 2 below 600 px).
+- Styling uses theme tokens from the render-blocking head stylesheet (`var(--lm-ground, #090b0e)` etc. with matching dark/light hex fallbacks) so dark, light and preset themes match. All CSS selectors are scoped to `#lm-boot-skeleton`, and its `<style>` tag is placed **inside `#app`** so Vue's mount cleanup removes both skeleton markup and styles together.
+- Zero external requests (no `<link>` or `src=` in skeleton markup), gentle compositor-only opacity pulse on the grid (disabled under `prefers-reduced-motion: reduce`), `aria-hidden="true"` on the decorative placeholder.
+- **Why include literal `"LoRA Manager"` brand text:** a skeleton made purely of background `<div>` rectangles only triggers `first-paint` (~40 ms), **not** `first-contentful-paint` (FCP) — FCP requires text, non-background images, SVG or canvas. We observed that exact behavior on the first skeleton pass (FP 40 ms but FCP unchanged at ~152 ms). Adding the locale-invariant brand text `"LoRA Manager"` (no translated nav strings, avoiding an untranslated-language flash) triggers a genuine early FCP.
+
+### Verification (production shell on port 18567 sandbox, Chrome)
+
+- **Gated pre-JS proof:** holding the entry `index-*.js` request open via Playwright route until after screenshot, `performance.getEntriesByType('paint')` already recorded `first-contentful-paint` at **36–68 ms** while Vue had not mounted and entry JS had not even downloaded. `cardsBeforeMount: 0`, `skPresentBeforeMount: true`.
+- **Clean mount handoff:** after releasing JS and Vue mounting, `document.getElementById('lm-boot-skeleton')` and `document.getElementById('lm-sk-style')` are both `null` (`skeletonNodeRemaining: false`, `skeletonStyleRemaining: false`), 30 real model cards rendered (18 at 800 px viewport), and zero `pageerror` events. Horizontal overflow: none (`scrollWidth === innerWidth` at both 1600 and 800 widths).
+- **Unthrottled cold-load metrics (5 fresh browser contexts, median):**
+
+| Metric | Before skeleton (`d6f255c6`, Round 2) | With skeleton shell | Classic (reference) |
+| --- | ---: | ---: | ---: |
+| FCP (`first-contentful-paint`) | 148 ms | **28 ms** (trials 24–32 ms) | ~76 ms |
+| LCP | ~244–280 ms | **248 ms** | 364–400 ms |
+| Time to real model cards (`firstCardMs`) | ~222 ms | **219 ms** (trials 214–232 ms) | 288–331 ms |
+
+As expected, real data card time is unchanged (it still waits for entry JS + API); FCP now reflects the instant static shell paint (~28 ms) instead of waiting for JS mount (~148 ms).
+
+- Tests: `tests/routes/test_webui_next.py` mount assertions updated to `'<div id="app">'` and new test `test_renderer_inlines_boot_skeleton_without_external_assets` added. Full backend `pytest` run: **5,468 passed, 9 skipped, 0 failed**. Raw verification JSON and dark/light/narrow screenshots saved as `/tmp/lm-perf-results/skeleton_verify.json` and `skeleton_dark.png` / `skeleton_light.png` / `skeleton_narrow.png`.
+

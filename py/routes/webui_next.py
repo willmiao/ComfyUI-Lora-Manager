@@ -88,6 +88,88 @@ _THEME_BOOTSTRAP_SCRIPT = """\
     </script>"""
 
 
+def _build_boot_skeleton_html() -> str:
+    """Static first-paint placeholder inside #app until Vue mounts.
+
+    Uses theme tokens from the render-blocking head stylesheet with matching hex
+    fallbacks, and puts its scoped <style> inside #app so Vue's mount cleanup
+    removes both markup and styles together. Zero external requests.
+    """
+    card = (
+        '<div class="lm-sk-card"><div class="lm-sk-cover"></div>'
+        '<div class="lm-sk-meta"><div class="lm-sk-b" style="width:74%;height:12px"></div>'
+        '<div class="lm-sk-b" style="width:46%;height:10px"></div></div></div>'
+    )
+    cards = card * 20
+    rail_bars = "".join(
+        f'<div class="lm-sk-b" style="height:22px;width:{78 - (i % 3) * 12}%"></div>'
+        for i in range(9)
+    )
+    css = (
+        "#lm-boot-skeleton{position:fixed;inset:0;z-index:1;box-sizing:border-box;"
+        "background:var(--lm-ground,#090b0e);font-family:system-ui,sans-serif}"
+        "#lm-boot-skeleton *{box-sizing:border-box}"
+        "#lm-boot-skeleton .lm-sk-header{height:58px;display:flex;align-items:center;"
+        "justify-content:space-between;gap:16px;padding:0 20px;"
+        "border-bottom:1px solid var(--lm-line,#1a1f26);background:var(--lm-header,#0b0d10)}"
+        "#lm-boot-skeleton .lm-sk-row{display:flex;align-items:center;gap:12px}"
+        "#lm-boot-skeleton .lm-sk-b{background:var(--lm-surface-3,#151a21);border-radius:6px}"
+        "#lm-boot-skeleton .lm-sk-logo{width:22px;height:22px;border-radius:6px;"
+        "background:var(--lm-surface-3,#151a21)}"
+        "#lm-boot-skeleton .lm-sk-brand{font-size:14px;font-weight:600;"
+        "color:var(--lm-ink,#e6e9ef);letter-spacing:.01em}"
+        "#lm-boot-skeleton .lm-sk-search{height:32px;flex:0 1 340px;border-radius:8px;"
+        "background:var(--lm-surface-2,#10141a);border:1px solid var(--lm-line,#1a1f26)}"
+        "#lm-boot-skeleton .lm-sk-icon{width:18px;height:18px;border-radius:5px;"
+        "background:var(--lm-surface-3,#151a21)}"
+        "#lm-boot-skeleton .lm-sk-body{display:flex;height:calc(100vh - 58px)}"
+        "#lm-boot-skeleton .lm-sk-rail{width:232px;flex:none;padding:18px 12px 16px;"
+        "border-right:1px solid var(--lm-line,#1a1f26);background:var(--lm-rail,#0b0e12);"
+        "display:flex;flex-direction:column;gap:14px}"
+        "#lm-boot-skeleton .lm-sk-main{flex:1;min-width:0;padding:16px 20px;overflow:hidden}"
+        "#lm-boot-skeleton .lm-sk-bar{display:flex;justify-content:space-between;"
+        "align-items:center;margin-bottom:16px}"
+        "#lm-boot-skeleton .lm-sk-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));"
+        "gap:14px;animation:lmSkBreathe 1.5s ease-in-out infinite}"
+        "#lm-boot-skeleton .lm-sk-card{border:1px solid var(--lm-line,#1a1f26);"
+        "border-radius:10px;background:var(--lm-surface,#0c0f13);overflow:hidden}"
+        "#lm-boot-skeleton .lm-sk-cover{height:230px;background:var(--lm-media-bg,#11151a)}"
+        "#lm-boot-skeleton .lm-sk-meta{padding:10px 12px;display:flex;flex-direction:column;gap:8px}"
+        "@keyframes lmSkBreathe{0%,100%{opacity:.85}50%{opacity:1}}"
+        "@media (max-width:1280px){#lm-boot-skeleton .lm-sk-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}"
+        "@media (max-width:900px){#lm-boot-skeleton .lm-sk-rail{display:none}"
+        "#lm-boot-skeleton .lm-sk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}"
+        "#lm-boot-skeleton .lm-sk-nav{display:none}}"
+        "@media (max-width:600px){#lm-boot-skeleton .lm-sk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}"
+        "@media (prefers-reduced-motion:reduce){#lm-boot-skeleton .lm-sk-grid{animation:none}}"
+    )
+    inner = (
+        f'<style id="lm-sk-style">{css}</style>'
+        '<div id="lm-boot-skeleton" aria-hidden="true">'
+        '<header class="lm-sk-header">'
+        '<div class="lm-sk-row"><div class="lm-sk-logo"></div>'
+        '<span class="lm-sk-brand">LoRA Manager</span>'
+        '<div class="lm-sk-nav lm-sk-row" style="margin-left:20px">'
+        + "".join('<div class="lm-sk-b" style="width:46px;height:13px"></div>' for _ in range(4))
+        + '</div></div>'
+        '<div class="lm-sk-search"></div>'
+        '<div class="lm-sk-row"><div class="lm-sk-icon"></div><div class="lm-sk-icon"></div></div>'
+        '</header>'
+        '<div class="lm-sk-body">'
+        f'<aside class="lm-sk-rail"><div class="lm-sk-b" style="width:56%;height:13px"></div>{rail_bars}</aside>'
+        '<main class="lm-sk-main">'
+        '<div class="lm-sk-bar"><div class="lm-sk-b" style="width:150px;height:16px"></div>'
+        '<div class="lm-sk-row"><div class="lm-sk-b" style="width:84px;height:28px"></div>'
+        '<div class="lm-sk-b" style="width:96px;height:28px"></div></div></div>'
+        f'<div class="lm-sk-grid">{cards}</div>'
+        '</main></div></div>'
+    )
+    return f'<div id="app">{inner}</div>'
+
+
+_BOOT_SKELETON_MOUNT_HTML = _build_boot_skeleton_html()
+
+
 class WebuiNextUnavailable(RuntimeError):
     """Raised when the preview build cannot be served safely."""
 
@@ -316,7 +398,7 @@ class WebuiNextShellRenderer:
                 *head_parts,
                 "</head>",
                 f'<body data-app-version="{html.escape(app_version, quote=True)}">',
-                '    <div id="app"></div>',
+                f'    {_BOOT_SKELETON_MOUNT_HTML}',
                 f'    <script type="module" src="{asset_url(assets.entry_script)}"></script>',
                 "</body>",
                 "</html>",

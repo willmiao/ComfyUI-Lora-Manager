@@ -83,7 +83,7 @@ def test_renderer_builds_shell_from_vite_manifest(tmp_path: Path) -> None:
     shell = renderer.render("/loras")
 
     # Mount point and module entry.
-    assert '<div id="app"></div>' in shell
+    assert '<div id="app">' in shell
     assert (
         '<script type="module" src="loras_static/webui/assets/index-abc123.js"></script>'
         in shell
@@ -118,6 +118,23 @@ def test_renderer_builds_shell_from_vite_manifest(tmp_path: Path) -> None:
     assert "data-theme-preset" in shell
     assert "prefers-color-scheme: dark" in shell
     assert "document.documentElement.setAttribute('data-theme', 'dark')" in shell
+
+
+def test_renderer_inlines_boot_skeleton_without_external_assets(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+    renderer = WebuiNextShellRenderer(static_root=static_root)
+    shell = renderer.render("/loras")
+
+    app_start = shell.index('<div id="app">')
+    app_end = shell.index('<script type="module"')
+    mount_inner = shell[app_start:app_end]
+    assert 'id="lm-boot-skeleton"' in mount_inner
+    assert 'id="lm-sk-style"' in mount_inner
+    assert 'class="lm-sk-brand">LoRA Manager</span>' in mount_inner
+    assert '<link' not in mount_inner
+    assert 'src=' not in mount_inner
+    assert 'prefers-reduced-motion:reduce' in mount_inner
 
 
 def test_renderer_exposes_app_version_for_doctor_client_check(tmp_path: Path) -> None:
@@ -185,7 +202,7 @@ def test_renderer_supports_minimal_manifest_without_css_or_imports(tmp_path: Pat
     assert 'src="loras_static/webui/assets/index.js"' in shell
     assert 'rel="stylesheet"' not in shell
     assert 'rel="modulepreload"' not in shell
-    assert '<div id="app"></div>' in shell
+    assert '<div id="app">' in shell
 
 
 def test_renderer_handles_cyclic_imports(tmp_path: Path) -> None:
@@ -388,7 +405,7 @@ async def test_ui_next_serves_shell_and_sets_preview_cookie(tmp_path: Path) -> N
     assert response.headers["Content-Type"].startswith("text/html")
     assert response.headers["Cache-Control"] == "no-store"
     _assert_preview_cookie_set(response)
-    assert '<div id="app"></div>' in body
+    assert '<div id="app">' in body
     assert 'src="loras_static/webui/assets/index-abc123.js"' in body
     assert "legacy-loras" not in body
 
@@ -498,7 +515,7 @@ async def test_ui_legacy_bridge_keeps_preview_serving_on_next_visit(
 
     assert again.status == 200
     assert again.headers["Cache-Control"] == "no-store"
-    assert '<div id="app"></div>' in again_body
+    assert '<div id="app">' in again_body
     assert "legacy-loras" not in again_body
 
 
@@ -525,7 +542,7 @@ async def test_ui_exit_bypasses_shell_and_clears_cookie_persistently(
         after_body = await after.text()
 
     assert "legacy-loras" in after_body
-    assert '<div id="app"></div>' not in after_body
+    assert '<div id="app">' not in after_body
 
 
 async def test_ui_legacy_with_clear_preview_clears_cookie_persistently(
@@ -550,7 +567,7 @@ async def test_ui_legacy_with_clear_preview_clears_cookie_persistently(
         after_body = await after.text()
 
     assert "legacy-loras" in after_body
-    assert '<div id="app"></div>' not in after_body
+    assert '<div id="app">' not in after_body
 
 
 async def test_missing_manifest_falls_back_to_legacy_without_cookie(
@@ -625,7 +642,7 @@ async def test_non_allowlisted_routes_are_unaffected(
 
     assert response.status == 200
     assert expected in body
-    assert '<div id="app"></div>' not in body
+    assert '<div id="app">' not in body
     assert UI_COOKIE_NAME not in response.cookies
 
 
@@ -676,7 +693,7 @@ async def test_default_module_middleware_uses_static_root(
     finally:
         await client.close()
 
-    assert '<div id="app"></div>' in body
+    assert '<div id="app">' in body
     assert "legacy-loras" not in body
 
 
@@ -724,12 +741,12 @@ async def test_checkpoints_and_embeddings_preview_shell_and_legacy_bridge(
         response = await client.get(path, params={"ui": "next"})
         body = await response.text()
         assert response.status == 200
-        assert '<div id="app"></div>' in body
+        assert '<div id="app">' in body
         assert legacy_marker not in body
         _assert_preview_cookie_set(response)
 
         cookie_only = await client.get(path)
-        assert '<div id="app"></div>' in await cookie_only.text()
+        assert '<div id="app">' in await cookie_only.text()
 
         bridged = await client.get(path, params={"ui": "legacy"})
         assert legacy_marker in await bridged.text()
