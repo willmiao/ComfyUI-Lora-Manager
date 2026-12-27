@@ -39,7 +39,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(83, 90, 101, 0.16), 0 2px 8px rgba(83, 90, 101, 0.08);
   --lm-menu-bg: #fefeff;
   --lm-menu-border: #c8cace;
-  --lm-menu-sep: #dddfe4;
+  --lm-menu-sep: #dfe1e3;
   --lm-menu-hover: rgba(13, 111, 140, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #6b7179;
@@ -89,7 +89,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #3a404d;
   --lm-menu-border: #555a66;
-  --lm-menu-sep: #393f4c;
+  --lm-menu-sep: #4b505d;
   --lm-menu-hover: rgba(152, 217, 239, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #c3c8d0;
@@ -139,7 +139,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(78, 80, 101, 0.16), 0 2px 8px rgba(78, 80, 101, 0.08);
   --lm-menu-bg: #fefeff;
   --lm-menu-border: #cacad0;
-  --lm-menu-sep: #dddee6;
+  --lm-menu-sep: #e0e0e5;
   --lm-menu-hover: rgba(75, 54, 184, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #6e6f7f;
@@ -189,7 +189,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #262c3e;
   --lm-menu-border: #43485a;
-  --lm-menu-sep: #242a3d;
+  --lm-menu-sep: #383d50;
   --lm-menu-hover: rgba(180, 168, 255, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #acabc0;
@@ -239,7 +239,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(90, 90, 78, 0.16), 0 2px 8px rgba(90, 90, 78, 0.08);
   --lm-menu-bg: #fefefd;
   --lm-menu-border: #cacac7;
-  --lm-menu-sep: #e0dfd6;
+  --lm-menu-sep: #e0e1de;
   --lm-menu-hover: rgba(10, 108, 101, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #707169;
@@ -289,7 +289,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #34342b;
   --lm-menu-border: #504f46;
-  --lm-menu-sep: #323329;
+  --lm-menu-sep: #45453c;
   --lm-menu-hover: rgba(104, 232, 216, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #b8b7ac;
@@ -339,7 +339,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(87, 75, 102, 0.16), 0 2px 8px rgba(87, 75, 102, 0.08);
   --lm-menu-bg: #fefeff;
   --lm-menu-border: #ccc9d1;
-  --lm-menu-sep: #e1dde7;
+  --lm-menu-sep: #e1e0e5;
   --lm-menu-hover: rgba(117, 40, 186, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #756c80;
@@ -389,7 +389,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #322d40;
   --lm-menu-border: #4e485b;
-  --lm-menu-sep: #312c3f;
+  --lm-menu-sep: #443f52;
   --lm-menu-hover: rgba(218, 168, 255, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #b6afc2;
@@ -439,7 +439,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(66, 100, 103, 0.16), 0 2px 8px rgba(66, 100, 103, 0.08);
   --lm-menu-bg: #fffefb;
   --lm-menu-border: #c2cdcd;
-  --lm-menu-sep: #dedecf;
+  --lm-menu-sep: #dce2e1;
   --lm-menu-hover: rgba(24, 96, 166, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #56767d;
@@ -489,7 +489,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #1a4550;
   --lm-menu-border: #3a6068;
-  --lm-menu-sep: #19444f;
+  --lm-menu-sep: #2e565f;
   --lm-menu-hover: rgba(141, 202, 255, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #bbcbc9;
@@ -540,7 +540,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(96, 78, 68, 0.16), 0 2px 8px rgba(96, 78, 68, 0.08);
   --lm-menu-bg: #fffefc;
   --lm-menu-border: #cfc9c6;
-  --lm-menu-sep: #e4ddd4;
+  --lm-menu-sep: #e4e1de;
   --lm-menu-hover: rgba(169, 58, 29, 0.09);
   --lm-menu-danger: #b02645;
   --lm-menu-icon: #7b6d67;
@@ -591,7 +591,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #362821;
   --lm-menu-border: #53453d;
-  --lm-menu-sep: #342620;
+  --lm-menu-sep: #483a33;
   --lm-menu-hover: rgba(255, 168, 135, 0.15);
   --lm-menu-danger: #ff8da1;
   --lm-menu-icon: #b7a9a0;
@@ -641,7 +641,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(84, 80, 72, 0.16), 0 2px 8px rgba(84, 80, 72, 0.08);
   --lm-menu-bg: #fefefd;
   --lm-menu-border: #cbcbc8;
-  --lm-menu-sep: #e0ded7;
+  --lm-menu-sep: #e1e1df;
   --lm-menu-hover: rgba(117, 81, 21, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #73706b;
@@ -691,7 +691,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #292724;
   --lm-menu-border: #46433f;
-  --lm-menu-sep: #282523;
+  --lm-menu-sep: #3c3936;
   --lm-menu-hover: rgba(234, 195, 120, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #aba69e;
@@ -741,7 +741,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(87, 82, 74, 0.16), 0 2px 8px rgba(87, 82, 74, 0.08);
   --lm-menu-bg: #fefefd;
   --lm-menu-border: #cccac8;
-  --lm-menu-sep: #dedcd5;
+  --lm-menu-sep: #e1e0df;
   --lm-menu-hover: rgba(102, 75, 49, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #736f6a;
@@ -791,7 +791,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #2e2b27;
   --lm-menu-border: #4a4641;
-  --lm-menu-sep: #2c2a25;
+  --lm-menu-sep: #403d38;
   --lm-menu-hover: rgba(224, 203, 174, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #b1aba2;
@@ -841,7 +841,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(70, 89, 82, 0.16), 0 2px 8px rgba(70, 89, 82, 0.08);
   --lm-menu-bg: #fdfefe;
   --lm-menu-border: #c5cbca;
-  --lm-menu-sep: #d9e1dd;
+  --lm-menu-sep: #dee1e0;
   --lm-menu-hover: rgba(22, 102, 80, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #64736e;
@@ -891,7 +891,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #22302b;
   --lm-menu-border: #3d4b46;
-  --lm-menu-sep: #212f2a;
+  --lm-menu-sep: #34423c;
   --lm-menu-hover: rgba(128, 225, 191, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #a3b1ab;
@@ -941,7 +941,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(79, 89, 68, 0.16), 0 2px 8px rgba(79, 89, 68, 0.08);
   --lm-menu-bg: #fefefc;
   --lm-menu-border: #c9cbc5;
-  --lm-menu-sep: #dde0d3;
+  --lm-menu-sep: #e0e1dd;
   --lm-menu-hover: rgba(67, 96, 18, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #6b7263;
@@ -991,7 +991,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #272e20;
   --lm-menu-border: #42493b;
-  --lm-menu-sep: #272e1f;
+  --lm-menu-sep: #383f31;
   --lm-menu-hover: rgba(194, 231, 139, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #a7ae9e;
@@ -1041,7 +1041,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(98, 76, 88, 0.16), 0 2px 8px rgba(98, 76, 88, 0.08);
   --lm-menu-bg: #fffefe;
   --lm-menu-border: #cfc9cc;
-  --lm-menu-sep: #e5dde1;
+  --lm-menu-sep: #e4dfe1;
   --lm-menu-hover: rgba(176, 39, 87, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #7c6c75;
@@ -1091,7 +1091,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #352932;
   --lm-menu-border: #51454d;
-  --lm-menu-sep: #332731;
+  --lm-menu-sep: #473b43;
   --lm-menu-hover: rgba(255, 175, 209, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #b7a9b1;
@@ -1142,7 +1142,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(76, 76, 74, 0.16), 0 2px 8px rgba(76, 76, 74, 0.08);
   --lm-menu-bg: #fefefe;
   --lm-menu-border: #cbcbca;
-  --lm-menu-sep: #dddcdb;
+  --lm-menu-sep: #e1e0e0;
   --lm-menu-hover: rgba(175, 43, 29, 0.09);
   --lm-menu-danger: #b0213d;
   --lm-menu-icon: #717070;
@@ -1193,7 +1193,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #292828;
   --lm-menu-border: #464544;
-  --lm-menu-sep: #282827;
+  --lm-menu-sep: #3b3a3a;
   --lm-menu-hover: rgba(255, 128, 107, 0.15);
   --lm-menu-danger: #ff8ca0;
   --lm-menu-icon: #aaa9a7;
@@ -1244,7 +1244,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(71, 83, 100, 0.16), 0 2px 8px rgba(71, 83, 100, 0.08);
   --lm-menu-bg: #fdfeff;
   --lm-menu-border: #c7cad0;
-  --lm-menu-sep: #d8dee4;
+  --lm-menu-sep: #dee1e5;
   --lm-menu-hover: rgba(176, 51, 28, 0.09);
   --lm-menu-danger: #b0234c;
   --lm-menu-icon: #68707e;
@@ -1295,7 +1295,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #262f3d;
   --lm-menu-border: #424a58;
-  --lm-menu-sep: #252e3c;
+  --lm-menu-sep: #38404e;
   --lm-menu-hover: rgba(255, 173, 145, 0.15);
   --lm-menu-danger: #ff94b0;
   --lm-menu-icon: #aab1bb;
@@ -1345,7 +1345,7 @@
   --lm-menu-shadow: 0 16px 44px rgba(68, 88, 76, 0.16), 0 2px 8px rgba(68, 88, 76, 0.08);
   --lm-menu-bg: #fefefe;
   --lm-menu-border: #c6ccc8;
-  --lm-menu-sep: #d9e2dc;
+  --lm-menu-sep: #dee2e0;
   --lm-menu-hover: rgba(9, 99, 49, 0.09);
   --lm-menu-danger: #b12c3c;
   --lm-menu-icon: #65736b;
@@ -1395,7 +1395,7 @@
   --lm-menu-shadow: 0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --lm-menu-bg: #1f2a22;
   --lm-menu-border: #3b463e;
-  --lm-menu-sep: #1d2820;
+  --lm-menu-sep: #313c34;
   --lm-menu-hover: rgba(93, 245, 155, 0.15);
   --lm-menu-danger: #ff8d97;
   --lm-menu-icon: #9caba0;

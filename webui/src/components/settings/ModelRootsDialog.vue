@@ -156,7 +156,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         class="flex max-h-[min(740px,calc(100vh-48px))] w-[min(760px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-line-strong bg-[var(--lm-menu-bg)] shadow-[var(--lm-menu-shadow)]"
         @keydown.stop
       >
-        <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <div>
             <h3 class="text-[16px] font-semibold text-ink-strong">{{ t('webui.settings.rootManagerTitle', {}) }}</h3>
             <span class="font-mono text-[11px] text-subtle">{{ targetKey }}</span>
@@ -211,7 +211,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           <p v-if="savedNotice" role="status" class="rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-[12px] leading-relaxed text-amber" data-testid="root-manager-restart-notice">{{ t('webui.settings.rootManagerSavedRestart', {}) }}</p>
         </div>
 
-        <div class="flex items-center justify-end gap-2.5 border-t border-line px-5 py-3">
+        <div class="flex items-center justify-end gap-2.5 border-t border-[var(--lm-menu-sep)] px-5 py-3">
           <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink hover:bg-hover" data-testid="root-manager-cancel" @click="close">{{ t('common.actions.cancel', {}) }}</button>
           <button type="button" class="h-9 rounded-[9px] bg-accent px-4 text-[13px] font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50" :disabled="busy || overlapError" data-testid="root-manager-save" @click="saveFolders">{{ t('common.actions.save', {}) }}</button>
         </div>

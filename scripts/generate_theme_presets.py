@@ -132,6 +132,9 @@ def build_light(spec: dict) -> dict[str, str]:
     line_strong = toward_for_contrast(input_bg, ink, input_bg, spec.get('line_strong_c', 1.52))
     line_bright = toward_for_contrast(surface, ink, surface, spec.get('line_bright_c', 1.92))
     menu_border = toward_for_contrast(menu_bg, ink, menu_bg, 1.62)
+    # Derive the separator against menu_bg itself: menu_bg is lifted off surface,
+    # so reusing line (tuned against surface) collapses their contrast.
+    menu_sep = toward_for_contrast(menu_bg, ink, menu_bg, 1.30)
     selection = accent if contrast('#ffffff', accent) >= 4.8 else mix(accent, '#000000', 0.12)
     glow_hex = spec.get('glow_hex', accent)
     overlay_tint = mix(ink, ground, 0.25)
@@ -175,7 +178,7 @@ def build_light(spec: dict) -> dict[str, str]:
         '--lm-menu-shadow': f'0 16px 44px {rgba(overlay_tint, 0.16)}, 0 2px 8px {rgba(overlay_tint, 0.08)}',
         '--lm-menu-bg': menu_bg,
         '--lm-menu-border': menu_border,
-        '--lm-menu-sep': line,
+        '--lm-menu-sep': menu_sep,
         '--lm-menu-hover': rgba(accent, 0.09),
         '--lm-menu-danger': spec.get('menu_danger', '#b12c3c'),
         '--lm-menu-icon': toward_for_contrast(menu_bg, ink, menu_bg, 4.9),
@@ -212,6 +215,7 @@ def build_dark(spec: dict) -> dict[str, str]:
     line_strong = toward_for_contrast(input_bg, ink, input_bg, spec.get('line_strong_c', 1.42))
     line_bright = toward_for_contrast(surface, ink, surface, 1.75)
     menu_border = toward_for_contrast(menu_bg, ink, menu_bg, 1.52)
+    menu_sep = toward_for_contrast(menu_bg, ink, menu_bg, 1.30)
     nav_active = spec.get('nav_active') or mix(accent, '#ffffff', 0.36)
     selection = selection_for_dark(accent, ground)
     glow_hex = spec.get('glow_hex', accent)
@@ -256,7 +260,7 @@ def build_dark(spec: dict) -> dict[str, str]:
         '--lm-menu-shadow': '0 18px 48px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.05) inset',
         '--lm-menu-bg': menu_bg,
         '--lm-menu-border': menu_border,
-        '--lm-menu-sep': line,
+        '--lm-menu-sep': menu_sep,
         '--lm-menu-hover': rgba(accent, 0.15),
         '--lm-menu-danger': spec.get('menu_danger', '#ff8d97'),
         '--lm-menu-icon': toward_for_contrast(menu_bg, ink, menu_bg, 6.2),

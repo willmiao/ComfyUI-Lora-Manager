@@ -327,7 +327,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         class="flex max-h-[min(780px,calc(100vh-40px))] w-[min(780px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-line-strong bg-[var(--lm-menu-bg)] shadow-[var(--lm-menu-shadow)]"
         @keydown.stop
       >
-        <div class="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex shrink-0 items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <h3 class="text-[16px] font-semibold text-ink-strong">{{ t('webui.settings.doctorTitle', {}) }}</h3>
           <button
             ref="closeBtnEl"

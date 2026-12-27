@@ -1253,7 +1253,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                   {{ t('sidebar.listView', {}, 'List view') }}
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator class="my-1 h-px bg-line" />
+              <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
               <DropdownMenuCheckboxItem
                 :model-value="filters.recursive && viewMode !== 'list'"
                 :disabled="viewMode === 'list'"

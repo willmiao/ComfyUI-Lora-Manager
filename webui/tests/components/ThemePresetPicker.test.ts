@@ -173,6 +173,8 @@ describe('ThemePresetPicker and preset tokens', () => {
       '--lm-accent-ink',
       '--lm-accent-soft',
       '--lm-menu-bg',
+      '--lm-menu-border',
+      '--lm-menu-sep',
       '--lm-menu-shadow',
       '--lm-shadow',
       '--lm-skeleton',
@@ -218,6 +220,9 @@ describe('ThemePresetPicker and preset tokens', () => {
         expect(contrast(tokens['--lm-selection'], tokens['--lm-ground'])).toBeGreaterThanOrEqual(1.8)
         // Hairlines stay Studio-quiet rather than heavy grey frames.
         expect(contrast(tokens['--lm-line'], surf)).toBeLessThan(1.6)
+        // Menu surfaces are lifted away from surface; menu separators are tuned
+        // against menu-bg itself so they never blend into the menu background.
+        expect(contrast(tokens['--lm-menu-sep'], tokens['--lm-menu-bg'])).toBeGreaterThanOrEqual(1.25)
       }
     }
   })

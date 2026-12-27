@@ -412,7 +412,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   />
                 </span>
               </DropdownMenuItem>
-              <DropdownMenuSeparator class="my-1 h-px bg-line" />
+              <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
               <DropdownMenuItem
                 class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-hover"
                 data-testid="brand-menu-settings"
@@ -480,7 +480,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
               <span>{{ t(item.labelKey, {}, item.fallback) }}</span>
             </DropdownMenuItem>
-            <div class="my-1 h-px bg-line" role="separator" aria-hidden="true" />
+            <div class="my-1 h-px bg-[var(--lm-menu-sep)]" role="separator" aria-hidden="true" />
             <DropdownMenuItem
               class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
               data-testid="mobile-nav-support"
@@ -658,7 +658,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   <span>{{ t(option.labelKey, {}, option.fallback) }}</span>
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
-              <div class="mt-2 border-t border-line pt-2">
+              <div class="mt-2 border-t border-[var(--lm-menu-sep)] pt-2">
                 <div class="mb-1.5 flex items-center justify-between gap-2 px-0.5">
                   <span class="lm-t-xs font-medium text-subtle">{{ t('header.theme.presets', {}) }}</span>
                   <span class="max-w-[112px] truncate text-[11.5px] text-muted" data-testid="theme-current-preset-label">{{ currentPresetLabel }}</span>

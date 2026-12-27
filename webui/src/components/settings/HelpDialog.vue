@@ -70,7 +70,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         class="flex max-h-[min(720px,calc(100vh-48px))] w-[min(680px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-line-strong bg-[var(--lm-menu-bg)] shadow-[var(--lm-menu-shadow)]"
         @keydown.stop
       >
-        <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <div class="flex items-center justify-between border-b border-[var(--lm-menu-sep)] px-5 py-3.5">
           <h3 class="text-[16px] font-semibold text-ink-strong">{{ t('webui.settings.helpTitle', {}) }}</h3>
           <button ref="closeBtnEl" type="button" class="grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink" :aria-label="t('common.actions.close', {})" data-testid="help-close" @click="emit('close')">
             <X :size="16" />
@@ -109,7 +109,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </section>
         </div>
 
-        <div class="flex items-center justify-end border-t border-line px-5 py-3">
+        <div class="flex items-center justify-end border-t border-[var(--lm-menu-sep)] px-5 py-3">
           <button type="button" class="h-9 rounded-[9px] border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink hover:bg-hover" data-testid="help-done" @click="emit('close')">{{ t('common.actions.close', {}) }}</button>
         </div>
       </div>
