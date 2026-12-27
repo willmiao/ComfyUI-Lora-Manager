@@ -17,7 +17,6 @@ import { i18n } from '../i18n/index.js';
 import { configureModelCardVideo } from '../components/shared/ModelCard.js';
 import { validatePriorityTagString, getPriorityTagSuggestionsMap, invalidatePriorityTagSuggestionsCache } from '../utils/priorityTagHelpers.js';
 import { bannerService } from './BannerService.js';
-import { resolveUiSwitchTarget } from '../utils/uiSwitchTarget.js';
 import { directoryPickerModal } from '../components/DirectoryPickerModal.js';
 import { showSidecarMigrationSummary } from '../components/SidecarMigrationSummaryModal.js';
 import { environmentPanel } from '../components/EnvironmentPanel.js';
@@ -94,7 +93,7 @@ export class SettingsManager {
         // Add initialization to sync with modal state
         this.currentPage = document.body.dataset.page || 'loras';
 
-        this.backendSettingKeys = new Set([...Object.keys(createDefaultSettings()), 'webui_ui_mode']);
+        this.backendSettingKeys = new Set(Object.keys(createDefaultSettings()));
 
         // Start initialization but don't await here to avoid blocking constructor
         this.initializationPromise = this.initializeSettings();
@@ -1427,12 +1426,6 @@ export class SettingsManager {
         if (languageSelect) {
             const currentLanguage = state.global.settings.language || 'en';
             languageSelect.value = currentLanguage;
-        }
-
-        // Reflect the currently active classic interface (runs on every modal open)
-        const webuiUiModeSelect = document.getElementById('webuiUiModeSelect');
-        if (webuiUiModeSelect) {
-            webuiUiModeSelect.value = 'legacy';
         }
 
         this.loadDownloadBackendSettings();
@@ -5603,31 +5596,6 @@ export class SettingsManager {
 
         } catch (error) {
             showToast('toast.settings.languageChangeFailed', { message: error.message }, 'error');
-        }
-    }
-
-    async saveWebuiUiModeSetting() {
-        const element = document.getElementById('webuiUiModeSelect');
-        if (!element) return;
-
-        const selectedMode = element.value;
-        const previousMode = state.global.settings.webui_ui_mode === 'next' ? 'next' : 'legacy';
-
-        if (selectedMode !== 'next' && selectedMode !== 'legacy') {
-            element.value = previousMode;
-            return;
-        }
-
-        try {
-            // Save to backend, which sets or clears the HttpOnly lm_ui_next cookie
-            await this.saveSetting('webui_ui_mode', selectedMode);
-
-            // Navigate to the matching module page on the target UI; cookie decides UI
-            window.location.assign(resolveUiSwitchTarget(window.location.href, selectedMode));
-        } catch (error) {
-            state.global.settings.webui_ui_mode = previousMode;
-            element.value = previousMode;
-            showToast('toast.settings.settingSaveFailed', { message: error.message }, 'error');
         }
     }
 

@@ -38,7 +38,6 @@ import {
   PopoverRoot,
   PopoverTrigger,
 } from 'reka-ui'
-import { runtime } from '@/runtime/adapter'
 import { t } from '@/i18n'
 import { useUiStore, type SearchOptions } from '@/stores/ui'
 import { useStartupGateStore } from '@/stores/startupGate'
@@ -51,7 +50,6 @@ import { THEME_PRESETS } from '@/runtime/themePresets'
 import { buildLibraryQuery, firstQueryString, readLibraryFilters } from '@/features/library/libraryQuery'
 import { activeFilterCount } from '@/features/library/filterState'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
-import { SHOW_CLASSIC_MODULE_NAV } from './moduleNavVisibility'
 
 const route = useRoute()
 const router = useRouter()
@@ -60,14 +58,14 @@ const toastStore = useToastStore()
 const taskStore = useTaskStore()
 
 const uiModeSwitching = ref(false)
-const isNewUiMode = computed(() => ui.settings.webui_ui_mode === 'next')
 
 async function onBrandNewUiSwitchSelect(): Promise<void> {
   if (uiModeSwitching.value) return
-  const targetMode: 'next' | 'legacy' = isNewUiMode.value ? 'legacy' : 'next'
   uiModeSwitching.value = true
   try {
-    await switchWebuiUiMode(targetMode)
+    // This shell is always the new UI; the switch writes the cookie preference
+    // and reloads, and classic pages offer the reverse toggle.
+    await switchWebuiUiMode('legacy')
   } catch (error) {
     const message = (error as Error)?.message || String(error)
     toastStore.error(t('toast.settings.settingSaveFailed', { message }))
@@ -115,25 +113,22 @@ interface NavItem {
   icon: typeof Layers
   current?: boolean
   settingKey?: keyof typeof ui.settings
-  native?: boolean
 }
 
 const allNavItems: NavItem[] = [
-  { key: 'loras', path: '/loras', labelKey: 'header.navigation.loras', fallback: 'LoRAs', icon: Layers, native: true },
-  { key: 'recipes', path: '/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen, native: true },
-  { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck, native: true },
-  { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code, native: true },
-  { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models', native: true },
-  { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows', native: true },
-  { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards', native: true },
-  { key: 'statistics', path: '/statistics', labelKey: 'header.navigation.statistics', fallback: 'Stats', icon: ChartColumn, native: true },
+  { key: 'loras', path: '/loras', labelKey: 'header.navigation.loras', fallback: 'LoRAs', icon: Layers },
+  { key: 'recipes', path: '/recipes', labelKey: 'header.navigation.recipes', fallback: 'Recipes', icon: BookOpen },
+  { key: 'checkpoints', path: '/checkpoints', labelKey: 'header.navigation.checkpoints', fallback: 'Checkpoints', icon: BadgeCheck },
+  { key: 'embeddings', path: '/embeddings', labelKey: 'header.navigation.embeddings', fallback: 'Embeddings', icon: Code },
+  { key: 'other', path: '/other', labelKey: 'header.navigation.other', fallback: 'Other', icon: Shapes, settingKey: 'enable_other_models' },
+  { key: 'workflows', path: '/workflows', labelKey: 'header.navigation.workflows', fallback: 'Workflows', icon: Workflow, settingKey: 'enable_workflows' },
+  { key: 'wildcards', path: '/wildcards', labelKey: 'header.navigation.wildcards', fallback: 'Wildcards', icon: Shuffle, settingKey: 'enable_wildcards' },
+  { key: 'statistics', path: '/statistics', labelKey: 'header.navigation.statistics', fallback: 'Stats', icon: ChartColumn },
 ]
 
 const navItems = computed(() =>
   allNavItems
     .filter((item) => {
-      // Native pages are always shown; classic module links follow SHOW_CLASSIC_MODULE_NAV.
-      if (!item.native && !SHOW_CLASSIC_MODULE_NAV) return false
       if (!item.settingKey) return true
       // Legacy hides a module only when the setting is explicitly disabled.
       return ui.settings[item.settingKey] !== false
@@ -152,8 +147,7 @@ const isLibrary = computed(
 const isRecipePage = computed(() => route.meta?.apiPrefix === 'recipes' || route.path === '/recipes')
 
 function navItemLink(item: NavItem) {
-  const uiParam = firstQueryString(route.query.ui)
-  return { path: item.path, query: uiParam === 'next' ? { ui: 'next' } : {} }
+  return { path: item.path }
 }
 
 // ---------------------------------------------------------------------------
@@ -344,11 +338,7 @@ const {
 } = useTriggerFocusRestore()
 
 function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
-  if (item.native) {
-    void router.push(navItemLink(item))
-  } else {
-    window.location.href = runtime.legacyUrl(item.path)
-  }
+  void router.push(navItemLink(item))
 }
 </script>
 
@@ -383,7 +373,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           >
             <DropdownMenuItem
               role="menuitemcheckbox"
-              :aria-checked="isNewUiMode ? 'true' : 'false'"
+              aria-checked="true"
               :disabled="uiModeSwitching"
               class="flex h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-2.5 text-[13px] text-ink outline-none data-[disabled]:cursor-default data-[disabled]:opacity-60 data-[highlighted]:bg-hover"
               :title="t('settings.webuiUiMode.help', {})"
@@ -398,12 +388,10 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               </span>
               <span
                 aria-hidden="true"
-                class="relative inline-block h-[18px] w-[32px] shrink-0 rounded-full transition-colors"
-                :class="isNewUiMode ? 'bg-accent' : 'bg-line-strong'"
+                class="relative inline-block h-[18px] w-[32px] shrink-0 rounded-full bg-accent transition-colors"
               >
                 <span
-                  class="absolute left-[2px] top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform"
-                  :class="isNewUiMode ? 'translate-x-[14px]' : 'translate-x-0'"
+                  class="absolute left-[2px] top-[2px] size-[14px] translate-x-[14px] rounded-full bg-white shadow-sm transition-transform"
                 />
               </span>
             </DropdownMenuItem>
@@ -423,7 +411,6 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
       <nav class="header-nav flex min-w-0 items-center gap-0.5" :aria-label="t('header.mainNavAria', {})">
         <template v-for="item in navItems" :key="item.key">
           <RouterLink
-            v-if="item.native"
             :to="navItemLink(item)"
             :title="t(item.labelKey, {}, item.fallback)"
             :aria-current="item.current ? 'page' : undefined"
@@ -436,15 +423,6 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
             <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
           </RouterLink>
-          <a
-            v-else
-            :href="runtime.legacyUrl(item.path)"
-            :title="t(item.labelKey, {})"
-            class="nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-sm font-medium text-muted transition-colors hover:bg-hover hover:text-ink"
-          >
-            <component :is="item.icon" :size="14" :stroke-width="1.7" aria-hidden="true" />
-            <span class="nav-label">{{ t(item.labelKey, {}, item.fallback) }}</span>
-          </a>
         </template>
       </nav>
 

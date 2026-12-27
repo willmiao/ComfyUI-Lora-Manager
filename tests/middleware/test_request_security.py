@@ -79,7 +79,7 @@ async def test_top_level_page_navigation_from_another_origin_is_allowed(site):
     client = await _client()
     try:
         response = await client.get(
-            "/loras?ui=next",
+            "/loras?model=demo",
             headers={
                 "Sec-Fetch-Site": site,
                 "Sec-Fetch-Mode": "navigate",

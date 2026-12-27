@@ -25,12 +25,13 @@ Model Detail task-first Overview implementation: [model-detail-task-first-ux.md]
 
 - `webui/` — Vue 3 + TypeScript + Vite + Tailwind v4 + Reka UI + Vue Router +
   Pinia + TanStack Vue Query + Lucide. Builds to `static/webui/`.
-- `py/routes/webui_next.py` — manifest-based SPA shell + middleware. Opt in at
-  `/loras?ui=next`; cookie `lm_ui_next=1` keeps following visits on the SPA.
-  `?ui=legacy` is a per-request legacy bridge and does **not** clear the
-  preview cookie; `?ui=exit` (and `?ui=legacy&clear_preview=1`) opt out. Missing
-  build/assets fall back to legacy without setting the cookie. Only `/loras` is
-  allowlisted; APIs and static routes are untouched.
+- `py/routes/webui_next.py` — manifest-based SPA shell + middleware. The shell
+  is selected by the single preference cookie `lm_ui_mode=next|legacy` with a
+  server default (`DEFAULT_UI_MODE`, currently `legacy` during the staged
+  Beta rollout). Query parameters such as `?ui=` are ignored. Missing
+  build/assets fall back to legacy. The allowlisted page routes are the
+  migrated SPA pages; APIs and static routes are untouched. When classic
+  pages retire, remove the cookie read and this middleware together.
 - The shell emits relative asset URLs via `relative_root_prefix` and includes
   the legacy theme pre-paint keys. It intentionally does **not** inline the
   legacy base-path monkey-patch; `webui/src/runtime/adapter.ts` prefixes every

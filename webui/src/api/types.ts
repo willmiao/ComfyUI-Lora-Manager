@@ -111,7 +111,6 @@ export interface SettingsResponse {
 
 export interface AppSettings {
   language?: string
-  webui_ui_mode?: 'next' | 'legacy' | string
   dismissed_banners?: string[]
   model_name_display?: 'model_name' | 'file_name' | string
   display_density?: 'default' | 'medium' | 'compact' | string

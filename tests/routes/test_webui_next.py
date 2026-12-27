@@ -1,4 +1,4 @@
-"""Tests for the opt-in next-generation WebUI preview at /loras?ui=next."""
+"""Tests for the Studio Console WebUI shell middleware and shell renderer."""
 
 from __future__ import annotations
 
@@ -15,13 +15,14 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from py.routes import webui_next
 from py.routes.webui_next import (
+    DEFAULT_UI_MODE,
     PREVIEW_PAGE_PATHS,
-    UI_COOKIE_MAX_AGE,
-    UI_COOKIE_NAME,
+    UI_MODE_COOKIE_NAME,
     WebuiNextShellRenderer,
     WebuiNextUnavailable,
     create_webui_next_middleware,
     register_webui_next_middleware,
+    resolve_ui_mode,
     webui_next_preview,
 )
 
@@ -353,10 +354,6 @@ def _build_app(static_root: Optional[Path]) -> web.Application:
     app.router.add_post("/loras", _legacy_post)
     app.router.add_get("/loras/recipes", _legacy_recipes)
     app.router.add_get(
-        "/recipes",
-        lambda request: web.Response(text="legacy/recipes", content_type="text/html"),
-    )
-    app.router.add_get(
         "/statistics",
         lambda request: web.Response(text="legacy-statistics", content_type="text/html"),
     )
@@ -377,37 +374,97 @@ async def _preview_client(static_root: Optional[Path]) -> AsyncIterator[TestClie
         await client.close()
 
 
-def _assert_preview_cookie_set(response: Any) -> None:
-    morsel = response.cookies[UI_COOKIE_NAME]
-    assert morsel.value == "1"
-    assert morsel["path"] == "/"
-    assert morsel["max-age"] == str(UI_COOKIE_MAX_AGE)
-    assert morsel["httponly"] is True
-    assert morsel["samesite"] == "Lax"
+def _pref_cookie(mode: str) -> Dict[str, str]:
+    return {"Cookie": f"{UI_MODE_COOKIE_NAME}={mode}"}
 
 
-def _assert_preview_cookie_cleared(response: Any) -> None:
-    morsel = response.cookies[UI_COOKIE_NAME]
-    assert morsel.value == ""
-    assert morsel["max-age"] == "0"
-    assert morsel["path"] == "/"
-
-
-async def test_ui_next_serves_shell_and_sets_preview_cookie(tmp_path: Path) -> None:
+async def test_default_mode_serves_legacy(tmp_path: Path) -> None:
     static_root = tmp_path / "static"
     _prepare_sample_build(static_root)
 
     async with _preview_client(static_root) as client:
-        response = await client.get("/loras", params={"ui": "next"})
+        response = await client.get("/loras")
+        body = await response.text()
+
+    assert DEFAULT_UI_MODE == "legacy"
+    assert response.status == 200
+    assert "legacy-loras" in body
+    assert '<div id="app">' not in body
+    assert UI_MODE_COOKIE_NAME not in response.cookies
+    assert response.headers.get("Cache-Control") != "no-store"
+
+
+async def test_next_cookie_serves_shell_without_setting_cookie(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        response = await client.get("/loras", headers=_pref_cookie("next"))
         body = await response.text()
 
     assert response.status == 200
     assert response.headers["Content-Type"].startswith("text/html")
     assert response.headers["Cache-Control"] == "no-store"
-    _assert_preview_cookie_set(response)
+    assert UI_MODE_COOKIE_NAME not in response.cookies
     assert '<div id="app">' in body
     assert 'src="loras_static/webui/assets/index-abc123.js"' in body
     assert "legacy-loras" not in body
+
+
+async def test_legacy_cookie_serves_legacy(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        response = await client.get("/loras", headers=_pref_cookie("legacy"))
+        body = await response.text()
+
+    assert response.status == 200
+    assert "legacy-loras" in body
+    assert '<div id="app">' not in body
+
+
+async def test_invalid_cookie_falls_back_to_default(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        response = await client.get("/loras", headers=_pref_cookie("bogus"))
+        body = await response.text()
+
+    assert response.status == 200
+    assert "legacy-loras" in body
+
+
+async def test_query_ui_params_are_ignored(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        opt_in = await client.get("/loras", params={"ui": "next"})
+        opt_in_body = await opt_in.text()
+        opt_out = await client.get(
+            "/loras", params={"ui": "legacy", "clear_preview": "1"}, headers=_pref_cookie("next")
+        )
+        opt_out_body = await opt_out.text()
+
+    assert "legacy-loras" in opt_in_body
+    assert '<div id="app">' not in opt_in_body
+    assert UI_MODE_COOKIE_NAME not in opt_in.cookies
+    assert '<div id="app">' in opt_out_body
+    assert "legacy-loras" not in opt_out_body
+    assert UI_MODE_COOKIE_NAME not in opt_out.cookies
+
+
+async def test_resolve_ui_mode_only_honors_valid_cookie(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    request = SimpleNamespace(cookies={UI_MODE_COOKIE_NAME: "next"})
+    assert resolve_ui_mode(request) == "next"
+    request = SimpleNamespace(cookies={UI_MODE_COOKIE_NAME: "bogus"})
+    assert resolve_ui_mode(request) == DEFAULT_UI_MODE
+    request = SimpleNamespace(cookies={})
+    assert resolve_ui_mode(request) == DEFAULT_UI_MODE
 
 
 async def test_shell_asset_urls_resolve_through_loras_static_route(tmp_path: Path) -> None:
@@ -415,7 +472,7 @@ async def test_shell_asset_urls_resolve_through_loras_static_route(tmp_path: Pat
     _prepare_sample_build(static_root)
 
     async with _preview_client(static_root) as client:
-        shell_response = await client.get("/loras", params={"ui": "next"})
+        shell_response = await client.get("/loras", headers=_pref_cookie("next"))
         shell = await shell_response.text()
         asset_path = "loras_static/webui/assets/index-abc123.js"
         assert f'src="{asset_path}"' in shell
@@ -427,165 +484,22 @@ async def test_shell_asset_urls_resolve_through_loras_static_route(tmp_path: Pat
     assert asset_body == "// assets/index-abc123.js"
 
 
-async def test_cookie_only_request_serves_shell_without_resetting_cookie(
-    tmp_path: Path,
-) -> None:
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-
-    async with _preview_client(static_root) as client:
-        response = await client.get(
-            "/loras", headers={"Cookie": f"{UI_COOKIE_NAME}=1"}
-        )
-        body = await response.text()
-
-    assert response.status == 200
-    assert response.headers["Cache-Control"] == "no-store"
-    assert UI_COOKIE_NAME not in response.cookies
-    assert 'src="loras_static/webui/assets/index-abc123.js"' in body
-
-
-async def test_request_without_opt_in_uses_legacy_handler(tmp_path: Path) -> None:
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-
-    async with _preview_client(static_root) as client:
-        response = await client.get("/loras")
-        body = await response.text()
-
-    assert response.status == 200
-    assert "legacy-loras" in body
-    assert UI_COOKIE_NAME not in response.cookies
-    assert response.headers.get("Cache-Control") != "no-store"
-
-
-@pytest.mark.parametrize(
-    "cookie_header",
-    [
-        f"{UI_COOKIE_NAME}=1",
-        None,
-    ],
-)
-async def test_ui_legacy_bypasses_shell_without_clearing_preview_cookie(
-    tmp_path: Path, cookie_header: Optional[str]
-) -> None:
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-    headers = {"Cookie": cookie_header} if cookie_header else {}
-
-    async with _preview_client(static_root) as client:
-        response = await client.get(
-            "/loras",
-            params={"ui": "legacy", "model": "detail-link"},
-            headers=headers,
-        )
-        body = await response.text()
-
-    assert response.status == 200
-    assert "legacy-loras" in body
-    assert 'src="loras_static/webui/' not in body
-    assert response.headers.get("Cache-Control") != "no-store"
-    # A legacy bridge request must leave the stored preview preference alone.
-    assert UI_COOKIE_NAME not in response.cookies
-
-
-async def test_ui_legacy_bridge_keeps_preview_serving_on_next_visit(
-    tmp_path: Path,
-) -> None:
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-
-    async with _preview_client(static_root) as client:
-        # ``ui=next`` sets the cookie; opening a classic page link with
-        # ``ui=legacy`` must not poison the preference for subsequent visits.
-        first = await client.get("/loras", params={"ui": "next"})
-        await first.text()
-        _assert_preview_cookie_set(first)
-
-        bridge = await client.get(
-            "/loras", params={"ui": "legacy", "model": "detail-link"}
-        )
-        bridge_body = await bridge.text()
-        assert "legacy-loras" in bridge_body
-        assert UI_COOKIE_NAME not in bridge.cookies
-
-        # The browser still carries lm_ui_next, so a plain visit resumes the SPA.
-        again = await client.get("/loras")
-        again_body = await again.text()
-
-    assert again.status == 200
-    assert again.headers["Cache-Control"] == "no-store"
-    assert '<div id="app">' in again_body
-    assert "legacy-loras" not in again_body
-
-
-async def test_ui_exit_bypasses_shell_and_clears_cookie_persistently(
-    tmp_path: Path,
-) -> None:
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-
-    async with _preview_client(static_root) as client:
-        preview = await client.get("/loras", params={"ui": "next"})
-        await preview.text()
-        _assert_preview_cookie_set(preview)
-
-        leave = await client.get("/loras", params={"ui": "exit"})
-        leave_body = await leave.text()
-        assert "legacy-loras" in leave_body
-        assert 'src="loras_static/webui/' not in leave_body
-        assert leave.headers.get("Cache-Control") != "no-store"
-        _assert_preview_cookie_cleared(leave)
-
-        # The cookie is gone, so the next visit stays on the legacy UI.
-        after = await client.get("/loras")
-        after_body = await after.text()
-
-    assert "legacy-loras" in after_body
-    assert '<div id="app">' not in after_body
-
-
-async def test_ui_legacy_with_clear_preview_clears_cookie_persistently(
-    tmp_path: Path,
-) -> None:
-    static_root = tmp_path / "static"
-    _prepare_sample_build(static_root)
-
-    async with _preview_client(static_root) as client:
-        preview = await client.get("/loras", params={"ui": "next"})
-        await preview.text()
-        _assert_preview_cookie_set(preview)
-
-        leave = await client.get(
-            "/loras", params={"ui": "legacy", "clear_preview": "1"}
-        )
-        leave_body = await leave.text()
-        assert "legacy-loras" in leave_body
-        _assert_preview_cookie_cleared(leave)
-
-        after = await client.get("/loras")
-        after_body = await after.text()
-
-    assert "legacy-loras" in after_body
-    assert '<div id="app">' not in after_body
-
-
-async def test_missing_manifest_falls_back_to_legacy_without_cookie(
+async def test_missing_manifest_falls_back_to_legacy(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     static_root = tmp_path / "static-without-build"
 
     with caplog.at_level(logging.WARNING, logger="py.routes.webui_next"):
         async with _preview_client(static_root) as client:
-            response = await client.get("/loras", params={"ui": "next"})
+            response = await client.get("/loras", headers=_pref_cookie("next"))
             body = await response.text()
 
     assert response.status == 200
     assert "legacy-loras" in body
-    assert UI_COOKIE_NAME not in response.cookies
+    assert UI_MODE_COOKIE_NAME not in response.cookies
     assert response.headers.get("Cache-Control") != "no-store"
     assert any(
-        "WebUI preview unavailable" in record.message for record in caplog.records
+        "WebUI build unavailable" in record.message for record in caplog.records
     )
 
 
@@ -599,35 +513,58 @@ async def test_missing_asset_falls_back_to_legacy(tmp_path: Path) -> None:
     # assets/index.css is deliberately missing.
 
     async with _preview_client(static_root) as client:
-        response = await client.get("/loras", params={"ui": "next"})
+        response = await client.get("/loras", headers=_pref_cookie("next"))
         body = await response.text()
 
     assert response.status == 200
     assert "legacy-loras" in body
-    assert UI_COOKIE_NAME not in response.cookies
+    assert UI_MODE_COOKIE_NAME not in response.cookies
     assert response.headers.get("Cache-Control") != "no-store"
 
 
-async def test_cookie_preview_falls_back_when_build_is_broken(tmp_path: Path) -> None:
+async def test_broken_build_falls_back_when_cookie_selects_next(tmp_path: Path) -> None:
     static_root = tmp_path / "static"
     _write_manifest(static_root, {"index.html": {"file": "../outside.js"}})
 
     async with _preview_client(static_root) as client:
-        response = await client.get(
-            "/loras", headers={"Cookie": f"{UI_COOKIE_NAME}=1"}
-        )
+        response = await client.get("/loras", headers=_pref_cookie("next"))
         body = await response.text()
 
     assert response.status == 200
     assert "legacy-loras" in body
-    assert UI_COOKIE_NAME not in response.cookies
+    assert UI_MODE_COOKIE_NAME not in response.cookies
+
+
+async def test_legacy_mode_redirects_spa_recipes_path(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        response = await client.get(
+            "/recipes", params={"folder": "mix"}, allow_redirects=False
+        )
+
+    assert response.status == 302
+    assert response.headers["Location"] == "/loras/recipes?folder=mix"
+
+
+async def test_next_mode_serves_shell_for_both_recipe_paths(tmp_path: Path) -> None:
+    static_root = tmp_path / "static"
+    _prepare_sample_build(static_root)
+
+    async with _preview_client(static_root) as client:
+        for path in ("/recipes", "/loras/recipes"):
+            response = await client.get(path, headers=_pref_cookie("next"))
+            body = await response.text()
+            assert response.status == 200
+            assert '<div id="app">' in body
 
 
 @pytest.mark.parametrize(
     "method, path, expected",
     [
-        ("GET", "/api/lm/loras/list?ui=next", '"legacy": true'),
-        ("POST", "/loras?ui=next", "legacy-post"),
+        ("GET", "/api/lm/loras/list", '"legacy": true'),
+        ("POST", "/loras", "legacy-post"),
     ],
 )
 async def test_non_allowlisted_routes_are_unaffected(
@@ -637,13 +574,13 @@ async def test_non_allowlisted_routes_are_unaffected(
     _prepare_sample_build(static_root)
 
     async with _preview_client(static_root) as client:
-        response = await client.request(method, path)
+        response = await client.request(method, path, headers=_pref_cookie("next"))
         body = await response.text()
 
     assert response.status == 200
     assert expected in body
     assert '<div id="app">' not in body
-    assert UI_COOKIE_NAME not in response.cookies
+    assert UI_MODE_COOKIE_NAME not in response.cookies
 
 
 async def test_static_asset_requests_are_unaffected(tmp_path: Path) -> None:
@@ -652,26 +589,26 @@ async def test_static_asset_requests_are_unaffected(tmp_path: Path) -> None:
 
     async with _preview_client(static_root) as client:
         response = await client.get(
-            "/loras_static/webui/assets/index-abc123.js", params={"ui": "next"}
+            "/loras_static/webui/assets/index-abc123.js", headers=_pref_cookie("next")
         )
         body = await response.text()
 
     assert response.status == 200
     assert body == "// assets/index-abc123.js"
-    assert UI_COOKIE_NAME not in response.cookies
+    assert UI_MODE_COOKIE_NAME not in response.cookies
 
 
-async def test_head_request_serves_shell_and_sets_cookie(tmp_path: Path) -> None:
+async def test_head_request_serves_shell(tmp_path: Path) -> None:
     static_root = tmp_path / "static"
     _prepare_sample_build(static_root)
 
     async with _preview_client(static_root) as client:
-        response = await client.head("/loras", params={"ui": "next"})
+        response = await client.head("/loras", headers=_pref_cookie("next"))
 
     assert response.status == 200
     assert response.headers["Content-Type"].startswith("text/html")
     assert response.headers["Cache-Control"] == "no-store"
-    _assert_preview_cookie_set(response)
+    assert UI_MODE_COOKIE_NAME not in response.cookies
     assert await response.text() == ""
 
 
@@ -688,7 +625,7 @@ async def test_default_module_middleware_uses_static_root(
     client = TestClient(server)
     await client.start_server()
     try:
-        response = await client.get("/loras", params={"ui": "next"})
+        response = await client.get("/loras", headers=_pref_cookie("next"))
         body = await response.text()
     finally:
         await client.close()
@@ -726,30 +663,29 @@ def test_preview_allowlist_covers_native_model_pages() -> None:
         ("/other", "legacy/other"),
         ("/workflows", "legacy/workflows"),
         ("/wildcards", "legacy/wildcards"),
-        ("/recipes", "legacy/recipes"),
         ("/loras/recipes", "legacy-recipes"),
         ("/statistics", "legacy-statistics"),
     ],
 )
-async def test_checkpoints_and_embeddings_preview_shell_and_legacy_bridge(
+async def test_module_paths_serve_shell_or_legacy_from_cookie(
     tmp_path: Path, path: str, legacy_marker: str
 ) -> None:
     static_root = tmp_path / "static"
     _prepare_sample_build(static_root)
 
     async with _preview_client(static_root) as client:
-        response = await client.get(path, params={"ui": "next"})
+        response = await client.get(path, headers=_pref_cookie("next"))
         body = await response.text()
         assert response.status == 200
         assert '<div id="app">' in body
         assert legacy_marker not in body
-        _assert_preview_cookie_set(response)
+        assert UI_MODE_COOKIE_NAME not in response.cookies
 
-        cookie_only = await client.get(path)
-        assert '<div id="app">' in await cookie_only.text()
+        default_response = await client.get(path)
+        assert legacy_marker in await default_response.text()
 
-        bridged = await client.get(path, params={"ui": "legacy"})
-        assert legacy_marker in await bridged.text()
+        legacy_response = await client.get(path, headers=_pref_cookie("legacy"))
+        assert legacy_marker in await legacy_response.text()
 
 
 def test_register_middleware_is_idempotent() -> None:

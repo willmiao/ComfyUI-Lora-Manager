@@ -68,7 +68,7 @@ async function mountDialog(initial: Record<string, unknown> = {}, open = true) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
-  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: true, ...initial })
+  ui.setSettings({ language: 'en', standalone_mode: true, ...initial })
   wrapper = mount(AppSettingsDialog, {
     props: { open },
     attachTo: document.body,
@@ -267,11 +267,11 @@ describe('AppSettingsDialog — F09 Stage S1', () => {
     await mountDialog()
     const bubbleSpy = vi.fn()
     window.addEventListener('keydown', bubbleSpy)
-    const modeBtn = q('ui-mode-next')
-    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
-    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }))
-    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true }))
-    modeBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }))
+    const navBtn = q('app-settings-dialog')
+    navBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
+    navBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }))
+    navBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true, cancelable: true }))
+    navBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }))
     expect(bubbleSpy).not.toHaveBeenCalled()
 
     const langInput = q('settings-field-language')

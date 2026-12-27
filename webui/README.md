@@ -83,10 +83,6 @@ Implemented and verified against the live API and a sandbox library:
   classic library. Accessible keyboard navigation (Arrow/Home/End/Tab), focus
   on open, Esc/backdrop close, viewport clamping and scroll/resize dismissal.
   Kept on the native browser menu in bulk mode.
-- Legacy bridge: metadata editing, Send to ComfyUI, Download,
-  settings/help/notifications and all not-yet-migrated nav pages open the
-  classic UI without leaving the preview (no cookie clearing). “Leave preview”
-  in the More menu clears the preview cookie persistently (`?ui=exit`).
 
 Still on the classic UI for this slice (tracked in
 `docs/webui-rewrite/README.md`): example-image download sync, advanced filter inspector and saved presets, metadata editing (tags/notes/source),
@@ -98,21 +94,22 @@ Statistics, Settings/Doctor/Help).
 
 ## Run it
 
-Preview through the real server (recommended):
+Run through the real server (recommended):
 
 ```bash
 # from the repository root, with the build already present in static/webui/
 python standalone.py --port 8188
-# open http://127.0.0.1:8188/loras?ui=next
+# open http://127.0.0.1:8188/loras and use the brand menu's New UI [Beta] switch
 ```
 
-In standalone mode, top-level page navigation from another local origin (for
-example clicking the link in a dashboard on another port) is allowed, while
-cross-origin API calls and embedded frames stay blocked. In ComfyUI plugin mode
-the same `?ui=next` link works after restarting ComfyUI so it loads the new
-middleware. The preview cookie (`lm_ui_next=1`, HttpOnly,
-30 days) keeps subsequent `/loras` visits on the new UI. Use `?ui=legacy` for a
-one-off classic page (bridges) and `?ui=exit` to leave the preview.
+The new UI is selected by the single preference cookie `lm_ui_mode=next`
+(`DEFAULT_UI_MODE` in `py/routes/webui_next.py` is `legacy` during Beta). The
+brand-menu switch in either shell writes this cookie and reloads the current
+page; there are no `?ui=` query parameters. In standalone mode, top-level page
+navigation from another local origin (for example clicking the link in a
+dashboard on another port) is allowed, while cross-origin API calls and
+embedded frames stay blocked. In ComfyUI plugin mode the same switch works
+after restarting ComfyUI so it loads the new middleware.
 
 Development with HMR (API proxied to a running LoRA Manager server):
 

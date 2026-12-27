@@ -4,18 +4,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AppHeader from '@/app/AppHeader.vue'
 import { setI18nMessagesForTests } from '@/i18n'
-import enCatalog from '../../../locales/en.json'
-
-const saveAppSettingsMock = vi.fn()
-
-vi.mock('@/api/lora', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/api/lora')>()),
-  saveAppSettings: (...args: unknown[]) => saveAppSettingsMock(...args),
-}))
-
-import { uiModeNavigation } from '@/lib/uiModeSwitch'
+import { UI_MODE_COOKIE, uiModeNavigation } from '@/lib/uiModeSwitch'
 import { useUiStore } from '@/stores/ui'
-import { useToastStore } from '@/stores/toasts'
+import enCatalog from '../../../locales/en.json'
 
 let wrapper: VueWrapper | null = null
 
@@ -23,11 +14,10 @@ function settle(ms = 20): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function mountHeader(mode: 'next' | 'legacy' = 'legacy') {
+async function mountHeader() {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore()
-  ui.setSettings({ webui_ui_mode: mode })
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ name: 'library', path: '/loras', component: { template: '<div />' } }],
@@ -56,7 +46,7 @@ beforeEach(() => {
   setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   window.history.replaceState({}, '', '/checkpoints')
   document.body.innerHTML = ''
-  saveAppSettingsMock.mockReset().mockResolvedValue({ success: true })
+  document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
   vi.spyOn(uiModeNavigation, 'assign').mockImplementation(() => {})
 })
 
@@ -65,11 +55,12 @@ afterEach(() => {
   wrapper = null
   window.history.replaceState({}, '', '/')
   document.body.innerHTML = ''
+  document.cookie = `${UI_MODE_COOKIE}=; path=/; max-age=0`
 })
 
 describe('AppHeader brand menu (quiet Beta switcher)', () => {
   it('opens menu from the brand name as one non-link trigger without navigating away', async () => {
-    const { wrapper: w, router } = await mountHeader('next')
+    const { router } = await mountHeader()
     const beforePath = router.currentRoute.value.fullPath
 
     const trigger = q('brand-menu-trigger')
@@ -87,54 +78,29 @@ describe('AppHeader brand menu (quiet Beta switcher)', () => {
     expect(router.currentRoute.value.fullPath).toBe(beforePath)
   })
 
-  it('renders New UI slide switch off on legacy with Beta badge and switches on select', async () => {
-    const { ui } = await mountHeader('legacy')
-    expect(q('brand-menu-trigger').getAttribute('aria-haspopup')).toBe('menu')
+  it('renders the new UI switch checked on the SPA shell and opts out via cookie', async () => {
+    await mountHeader()
     await openMenu()
 
     const switchEl = q('brand-menu-new-ui-switch')
     expect(switchEl.getAttribute('role')).toBe('menuitemcheckbox')
-    expect(switchEl.getAttribute('aria-checked')).toBe('false')
+    expect(switchEl.getAttribute('aria-checked')).toBe('true')
     expect(switchEl.textContent).toContain('New UI')
     expect(switchEl.textContent).toContain('Beta')
 
     switchEl.click()
-    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalledWith('/checkpoints'))
-    expect(saveAppSettingsMock).toHaveBeenCalledWith({ webui_ui_mode: 'next' })
-    expect(ui.settings.webui_ui_mode).toBe('legacy') // untouched until page reload
-  })
-
-  it('shows checked switch on next and persists switching back to legacy', async () => {
-    await mountHeader('next')
-    await openMenu()
-    const switchEl = q('brand-menu-new-ui-switch')
-    expect(switchEl.getAttribute('aria-checked')).toBe('true')
-
-    switchEl.click()
-    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalledWith('/checkpoints'))
-    expect(saveAppSettingsMock).toHaveBeenCalledWith({ webui_ui_mode: 'legacy' })
-  })
-
-  it('keeps real switch state and surfaces toast without navigating when save fails', async () => {
-    saveAppSettingsMock.mockRejectedValueOnce(new Error('network down'))
-    await mountHeader('legacy')
-    await openMenu()
-    q('brand-menu-new-ui-switch').click()
-
-    await vi.waitFor(() => expect(useToastStore().items.length).toBeGreaterThan(0))
-    expect(uiModeNavigation.assign).not.toHaveBeenCalled()
-    expect(useUiStore().settings.webui_ui_mode).toBe('legacy')
-    expect(q('brand-menu-new-ui-switch').getAttribute('aria-checked')).toBe('false')
+    await vi.waitFor(() => expect(uiModeNavigation.assign).toHaveBeenCalledWith(window.location.href))
+    expect(document.cookie).toContain(`${UI_MODE_COOKIE}=legacy`)
   })
 
   it('opens Settings directly from brand menu without touching UI mode', async () => {
-    const { ui } = await mountHeader('legacy')
+    const { ui } = await mountHeader()
     await openMenu()
     q('brand-menu-settings').click()
     await settle(20)
 
     expect(ui.settingsDialogOpen).toBe(true)
     expect(ui.settingsNavRequest.section).toBe('general')
-    expect(saveAppSettingsMock).not.toHaveBeenCalled()
+    expect(document.cookie).not.toContain(`${UI_MODE_COOKIE}=legacy`)
   })
 })

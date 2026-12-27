@@ -370,10 +370,7 @@
     },
     "settings": {
         "webuiUiMode": {
-            "label": "[TODO: Translate] Interface version",
-            "help": "[TODO: Translate] Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page.",
-            "next": "[TODO: Translate] New UI (Beta)",
-            "legacy": "[TODO: Translate] Classic UI"
+            "help": "[TODO: Translate] Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page."
         },
         "civitaiApiKey": "CivitAI API 密钥",
         "civitaiApiKeyPlaceholder": "请输入你的 CivitAI API 密钥",
@@ -4073,11 +4070,8 @@
             "unsavedCount": "[TODO: Translate] {count} unsaved",
             "discardTitle": "[TODO: Translate] Discard unsaved changes?",
             "discardConfirm": "[TODO: Translate] Discard changes",
-            "uiModeLabel": "[TODO: Translate] Interface version",
-            "uiModeHint": "[TODO: Translate] Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
             "uiModeNext": "[TODO: Translate] New UI",
             "uiModeBeta": "[TODO: Translate] Beta",
-            "uiModeLegacy": "[TODO: Translate] Classic UI",
             "fullSettingsLabel": "[TODO: Translate] Full settings & maintenance",
             "fullSettingsLink": "[TODO: Translate] Open full settings (paths, accounts, organization)",
             "saveFailed": "[TODO: Translate] Could not save settings",

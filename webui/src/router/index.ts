@@ -53,8 +53,8 @@ export const router = createRouter({
       meta: { title: 'Recipes', apiPrefix: 'recipes', pageType: 'recipes' },
     },
     {
-      // Legacy recipe URL renders the SPA when preview is enabled; ui=legacy
-      // is handled by the preview middleware before reaching vue-router.
+      // Legacy recipe URL renders the SPA; the shell middleware handles the
+      // path when the classic UI is active.
       path: '/loras/recipes',
       redirect: (to) => ({ path: '/recipes', query: to.query }),
     },

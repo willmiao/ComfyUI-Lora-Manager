@@ -6,7 +6,6 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import FilenameTemplateDialog from '@/features/library/components/FilenameTemplateDialog.vue'
 import { runFilenameTemplate, type FilenameTemplateRunDto } from '@/api/lora'
 import { openDownloadProgressSocket } from '@/lib/wsProgress'
-import { openLegacy } from '@/runtime/bridge'
 import { setI18nMessagesForTests } from '@/i18n'
 import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
@@ -28,14 +27,8 @@ vi.mock('@/lib/wsProgress', async (importOriginal) => {
   }
 })
 
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(),
-  legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
-
 const mockRun = vi.mocked(runFilenameTemplate)
 const mockOpenSocket = vi.mocked(openDownloadProgressSocket)
-const mockOpenLegacy = vi.mocked(openLegacy)
 
 let wrappers: VueWrapper[] = []
 let pinia: Pinia
@@ -97,7 +90,6 @@ beforeEach(() => {
   mockRun.mockResolvedValue(samplePreview())
   mockOpenSocket.mockClear()
   mockOpenSocket.mockReturnValue({ close: vi.fn() })
-  mockOpenLegacy.mockReset()
   useToastStore(pinia).clearAll()
 })
 
@@ -174,7 +166,6 @@ describe('FilenameTemplateDialog', () => {
     expect(q('filename-template-pattern').textContent).toContain('{model_name} [{base_model}]')
     q('filename-template-open-settings').click()
     await nextTick()
-    expect(mockOpenLegacy).not.toHaveBeenCalled()
     expect(useUiStore(pinia).settingsDialogOpen).toBe(true)
   })
 
@@ -187,7 +178,6 @@ describe('FilenameTemplateDialog', () => {
     await nextTick()
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('open-settings')).toHaveLength(1)
-    expect(mockOpenLegacy).not.toHaveBeenCalled()
     expect(useUiStore(pinia).settingsDialogOpen).toBe(false)
   })
 

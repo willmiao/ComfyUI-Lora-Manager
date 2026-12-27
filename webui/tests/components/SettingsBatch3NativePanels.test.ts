@@ -114,7 +114,7 @@ async function mountSettings(initial: Record<string, unknown> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
-  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: true, update_channel: 'release', ...initial })
+  ui.setSettings({ language: 'en', standalone_mode: true, update_channel: 'release', ...initial })
   const Host = defineComponent({
     setup() {
       return () => [

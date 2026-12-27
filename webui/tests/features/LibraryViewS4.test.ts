@@ -21,9 +21,6 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/lora')>()),
   ...api,
 }))
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(), legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 const M = {
   model_name: 'Footer Model', file_name: 'footer_model', file_path: '/m/footer_model.safetensors',

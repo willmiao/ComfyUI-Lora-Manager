@@ -40,7 +40,7 @@
             aria-label="{{ t('common.actions.menu') }}" hidden>
             <button type="button" role="menuitemcheckbox" id="brandMenuUiSwitch"
               class="brand-menu-item brand-menu-switch-row"
-              aria-checked="{{ 'true' if settings.get('webui_ui_mode', 'legacy') == 'next' else 'false' }}"
+              aria-checked="false"
               data-testid="brand-menu-new-ui-switch" title="{{ t('settings.webuiUiMode.help') }}">
               <span class="brand-menu-label">
                 <span>{{ t('webui.settings.uiModeNext') }}</span>

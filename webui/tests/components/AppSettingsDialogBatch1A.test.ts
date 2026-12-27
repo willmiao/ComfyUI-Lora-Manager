@@ -68,7 +68,7 @@ async function mountDialog(initial: Record<string, unknown> = {}, standalone = t
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
-  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: standalone, ...initial })
+  ui.setSettings({ language: 'en', standalone_mode: standalone, ...initial })
   wrapper = mount(AppSettingsDialog, { props: { open: true }, attachTo: document.body, global: { plugins: [pinia] } })
   await flushPromises()
   return { wrapper: wrapper!, ui }

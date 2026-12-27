@@ -47,7 +47,6 @@ export interface RuntimeAdapter {
   /** WebSocket URL for a manager path ("/ws/fetch-progress"). */
   wsUrl(path: string): string
   /** Legacy page URL used by the transition bridge for not-yet-migrated surfaces. */
-  legacyUrl(path?: string): string
   /** Route base for vue-router. */
   routerBase(): string
 }
@@ -149,16 +148,6 @@ export function createRuntimeAdapter(options: RuntimeAdapterOptions = {}): Runti
         return query
       }
     },
-    legacyUrl(pathOverride) {
-      const target = pathOverride || path
-      if (target === '/recipes') {
-        return `${basePath}/loras/recipes?ui=legacy`
-      }
-      if (['loras', 'checkpoints', 'embeddings', 'other', 'workflows', 'wildcards'].some((seg) => target === `/${seg}`)) {
-        return `${basePath}${target}?ui=legacy`
-      }
-      return prefix(target)
-    },
     routerBase() {
       return basePath || '/'
     },
@@ -167,8 +156,3 @@ export function createRuntimeAdapter(options: RuntimeAdapterOptions = {}): Runti
 
 /** Singleton for the browser app; tests construct their own adapter. */
 export const runtime: RuntimeAdapter = createRuntimeAdapter()
-
-export function isLegacyPreviewParam(search: string): boolean {
-  const ui = new URLSearchParams(search).get('ui')
-  return ui === 'next' || ui === 'legacy'
-}

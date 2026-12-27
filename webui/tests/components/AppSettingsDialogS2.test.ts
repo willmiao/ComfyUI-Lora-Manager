@@ -71,7 +71,7 @@ async function mountDialog(initial: Record<string, unknown> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
-  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: false, ...initial })
+  ui.setSettings({ language: 'en', standalone_mode: false, ...initial })
   wrapper = mount(AppSettingsDialog, {
     props: { open: true },
     attachTo: document.body,

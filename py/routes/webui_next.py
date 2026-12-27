@@ -1,19 +1,20 @@
-"""Serve the Vite-built next-generation WebUI as an opt-in preview.
+"""Serve the Vite-built next-generation WebUI shell.
 
 The new SPA is built into ``static/webui`` (with a Vite manifest at
 ``static/webui/manifest.json``). This module renders a minimal HTML shell from
-that manifest and exposes an aiohttp middleware that only intercepts the
-allow-listed page routes when the user opts in with ``ui=next`` or the
-``lm_ui_next`` cookie.
+that manifest and exposes an aiohttp middleware that intercepts the
+allow-listed page routes.
 
-``ui=legacy`` is a per-request bridge to the classic pages: it bypasses the
-shell without changing the stored preview preference. ``ui=exit`` (or
-``ui=legacy&clear_preview=1``) bypasses the shell and clears the preference so
-the "Leave preview" action opts out persistently.
+The active shell is a single browser preference cookie (``lm_ui_mode``) with a
+server-side default (:data:`DEFAULT_UI_MODE`). During the Beta rollout the
+default stays ``"legacy"``; changing the constant to ``"next"`` makes the new UI
+the default without touching any stored user settings. When the old UI is
+retired, drop the cookie preference and its switch entry points and serve the
+SPA unconditionally.
 
 Everything else -- legacy pages, APIs and static assets -- passes through
-untouched, and a missing manifest or missing build asset silently falls back to
-the legacy handler so the preview stays safe and reversible.
+untouched, and a missing manifest or missing build asset falls back to the
+legacy handler.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from ..utils.url_utils import relative_root_prefix
 
 logger = logging.getLogger(__name__)
 
-# Page paths eligible for the preview (Studio Console SPA model libraries).
+# Page paths served by the Studio Console SPA shell.
 PREVIEW_PAGE_PATHS: frozenset[str] = frozenset(
     {
         "/loras",
@@ -46,10 +47,14 @@ PREVIEW_PAGE_PATHS: frozenset[str] = frozenset(
     }
 )
 
-# Preview opt-in cookie: 30 days, shared across all LoRA Manager pages so the
-# choice sticks while the user navigates.
-UI_COOKIE_NAME = "lm_ui_next"
-UI_COOKIE_MAX_AGE = 30 * 24 * 60 * 60
+# Shell preference cookie: 30 days, shared across all LoRA Manager pages so the
+# explicit choice sticks while the user navigates. Kept in sync with the
+# frontend helper (webui/src/lib/uiModeSwitch.ts and static/js/components/BrandMenu.js).
+UI_MODE_COOKIE_NAME = "lm_ui_mode"
+UI_MODES = frozenset({"next", "legacy"})
+# Beta rollout default. Flip to "next" when the new UI becomes the default;
+# remove the cookie/middleware override entirely when the classic UI retires.
+DEFAULT_UI_MODE = "legacy"
 
 # Directory layout under ``static/``:
 #   static/webui/manifest.json  -- Vite build manifest
@@ -60,11 +65,6 @@ ENTRY_KEY = "index.html"
 ASSET_URL_PREFIX = "loras_static/webui/"
 
 _PREVIEW_METHODS = frozenset({"GET", "HEAD"})
-
-_UI_LEGACY = "legacy"
-_UI_NEXT = "next"
-_UI_EXIT = "exit"
-_TRUTHY_QUERY_VALUES = frozenset({"1", "true", "yes", "on"})
 
 DEFAULT_STATIC_ROOT = Path(__file__).resolve().parents[2] / "static"
 
@@ -171,7 +171,7 @@ _BOOT_SKELETON_MOUNT_HTML = _build_boot_skeleton_html()
 
 
 class WebuiNextUnavailable(RuntimeError):
-    """Raised when the preview build cannot be served safely."""
+    """Raised when the WebUI build cannot be served safely."""
 
 
 @dataclass(frozen=True)
@@ -420,36 +420,32 @@ class WebuiNextShellRenderer:
             return ""
 
 
-def _clear_preview_cookie(response: web.StreamResponse) -> None:
-    response.del_cookie(UI_COOKIE_NAME, path="/")
+def resolve_ui_mode(request: web.Request) -> str:
+    """Return the active shell mode for this request.
 
-
-def _set_preview_cookie(response: web.StreamResponse) -> None:
-    response.set_cookie(
-        UI_COOKIE_NAME,
-        "1",
-        max_age=UI_COOKIE_MAX_AGE,
-        path="/",
-        httponly=True,
-        samesite="Lax",
-    )
-
-
-def apply_preview_cookie_for_mode(response: web.StreamResponse, mode: str) -> None:
-    """Synchronize the HttpOnly preview cookie with a persisted UI mode.
-
-    Raises ``ValueError`` for modes other than ``"next"`` or ``"legacy"``.
+    Only the dedicated preference cookie is honored; URL query parameters are
+    deliberately ignored so old ``?ui=`` links can never bypass the rollout
+    default.
     """
-    if mode == _UI_NEXT:
-        _set_preview_cookie(response)
-    elif mode == _UI_LEGACY:
-        _clear_preview_cookie(response)
-    else:
-        raise ValueError(f"Invalid webui_ui_mode: {mode!r}")
+
+    cookie_mode = request.cookies.get(UI_MODE_COOKIE_NAME)
+    if cookie_mode in UI_MODES:
+        return cookie_mode
+    return DEFAULT_UI_MODE
 
 
-def _is_truthy_query(value: str | None) -> bool:
-    return str(value or "").strip().lower() in _TRUTHY_QUERY_VALUES
+async def _serve_legacy(
+    request: web.Request,
+    handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
+) -> web.StreamResponse:
+    # Classic recipes live at /loras/recipes while the SPA uses /recipes.
+    # Redirect across shells so a cookie-only switch can reload the current URL.
+    if request.path == "/recipes":
+        location = "/loras/recipes"
+        if request.query_string:
+            location = f"{location}?{request.query_string}"
+        raise web.HTTPFound(location)
+    return await handler(request)
 
 
 async def _handle_preview_request(
@@ -460,61 +456,41 @@ async def _handle_preview_request(
     if request.method not in _PREVIEW_METHODS or request.path not in PREVIEW_PAGE_PATHS:
         return await handler(request)
 
-    ui_param = request.query.get("ui")
-
-    if ui_param in (_UI_LEGACY, _UI_EXIT):
-        # ``ui=legacy`` is a per-request bridge to classic pages: it must not
-        # touch the stored preview preference, otherwise opening a legacy
-        # detail/settings/download link from the SPA would poison it.
-        # ``ui=exit`` (or an explicit ``clear_preview=1`` on legacy) opts out
-        # persistently by clearing the cookie.
-        response = await handler(request)
-        if ui_param == _UI_EXIT or _is_truthy_query(
-            request.query.get("clear_preview")
-        ):
-            _clear_preview_cookie(response)
-        return response
-
-    wants_preview = (
-        ui_param == _UI_NEXT or request.cookies.get(UI_COOKIE_NAME) == "1"
-    )
-    if not wants_preview:
-        return await handler(request)
+    if resolve_ui_mode(request) != "next":
+        return await _serve_legacy(request, handler)
 
     try:
         shell_html = renderer.render(request.path)
     except WebuiNextUnavailable as exc:
         # Missing build output is an expected state in dev/legacy checkouts:
-        # fall back to the legacy page and do not persist a preview cookie.
+        # fall back to the legacy page.
         logger.warning(
-            "WebUI preview unavailable for %s; serving legacy page: %s",
+            "WebUI build unavailable for %s; serving legacy page: %s",
             request.path,
             exc,
         )
-        return await handler(request)
+        return await _serve_legacy(request, handler)
 
     response = web.Response(text=shell_html, content_type="text/html", charset="utf-8")
     response.headers["Cache-Control"] = "no-store"
-    if ui_param == _UI_NEXT:
-        _set_preview_cookie(response)
     return response
 
 
 def create_webui_next_middleware(
     renderer: WebuiNextShellRenderer | None = None,
 ) -> Callable[[web.Request, Callable[[web.Request], Awaitable[web.StreamResponse]]], Awaitable[web.StreamResponse]]:
-    """Create a preview middleware bound to *renderer* (defaults to bundled build)."""
+    """Create the WebUI shell middleware bound to *renderer* (defaults to bundled build)."""
 
     shell_renderer = renderer or WebuiNextShellRenderer()
 
     @web.middleware
-    async def preview_middleware(
+    async def shell_middleware(
         request: web.Request,
         handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
     ) -> web.StreamResponse:
         return await _handle_preview_request(request, handler, shell_renderer)
 
-    return preview_middleware
+    return shell_middleware
 
 
 @web.middleware
@@ -522,7 +498,7 @@ async def webui_next_preview(
     request: web.Request,
     handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
 ) -> web.StreamResponse:
-    """Application middleware serving the opt-in WebUI preview at ``/loras``."""
+    """Application middleware serving the Studio Console SPA shell."""
 
     return await _handle_preview_request(request, handler, WebuiNextShellRenderer())
 
@@ -542,14 +518,15 @@ def register_webui_next_middleware(app: web.Application) -> bool:
 
 __all__ = [
     "DEFAULT_STATIC_ROOT",
+    "DEFAULT_UI_MODE",
     "PREVIEW_PAGE_PATHS",
     "ShellAssets",
-    "UI_COOKIE_MAX_AGE",
-    "UI_COOKIE_NAME",
+    "UI_MODES",
+    "UI_MODE_COOKIE_NAME",
     "WebuiNextShellRenderer",
     "WebuiNextUnavailable",
-    "apply_preview_cookie_for_mode",
     "create_webui_next_middleware",
     "register_webui_next_middleware",
+    "resolve_ui_mode",
     "webui_next_preview",
 ]

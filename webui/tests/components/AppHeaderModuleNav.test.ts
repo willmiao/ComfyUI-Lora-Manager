@@ -4,7 +4,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { readFileSync } from 'node:fs'
 import AppHeader from '@/app/AppHeader.vue'
-import { SHOW_CLASSIC_MODULE_NAV } from '@/app/moduleNavVisibility'
 import { useUiStore } from '@/stores/ui'
 import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
@@ -41,12 +40,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('top-bar module links (transitional classic entries temporarily restored)', () => {
-  it('SHOW_CLASSIC_MODULE_NAV is true while transitional links are restored', () => {
-    expect(SHOW_CLASSIC_MODULE_NAV).toBe(true)
-  })
-
-  it('shows LoRAs plus the 7 classic module links in desktop header nav when module settings are enabled', async () => {
+describe('top-bar module links', () => {
+  it('shows LoRAs plus the 7 native module links in desktop header nav when module settings are enabled', async () => {
     const w = await mountHeader(true)
     const nav = w.find('nav.header-nav')
     expect(nav.exists()).toBe(true)

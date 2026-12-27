@@ -31,10 +31,6 @@ vi.mock('@/api/http', () => ({
   },
 }))
 
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(),
-  legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 let wrapper: VueWrapper | null = null
 let queryClient: QueryClient | null = null

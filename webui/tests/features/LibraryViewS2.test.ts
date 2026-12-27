@@ -39,10 +39,6 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   ...api,
 }))
 vi.mock('@/lib/clipboard', () => ({ copyText: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(),
-  legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 const MODELS: LoraModel[] = [
   {

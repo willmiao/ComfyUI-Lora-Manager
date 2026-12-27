@@ -39,11 +39,9 @@ const api = vi.hoisted(() => ({
   undoDeleteBatch: vi.fn().mockResolvedValue({ success: true }),
 }))
 const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }))
-const bridge = vi.hoisted(() => ({ openLegacy: vi.fn() }))
 
 vi.mock('@/api/lora', () => api)
 vi.mock('@/lib/clipboard', () => clipboard)
-vi.mock('@/runtime/bridge', () => bridge)
 
 const HASH = 'c660c4c5530123456789abcdef8024f9'
 const LOCAL_BASE = `/example_images_static/models/${HASH}`
@@ -270,7 +268,6 @@ beforeEach(() => {
   api.importExampleImages.mockResolvedValue({ success: true, files: [], errors: [] })
   clipboard.copyText.mockReset()
   clipboard.copyText.mockResolvedValue(undefined)
-  bridge.openLegacy.mockReset()
 })
 
 afterEach(() => {
@@ -1005,7 +1002,6 @@ describe('ModelDetailSheet — import examples integration', () => {
     expect(qExists('example-import-file-input')).toBe(false)
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     await click(q('example-import-settings'))
-    expect(bridge.openLegacy).not.toHaveBeenCalled()
     expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
     const uiStore = useUiStore()

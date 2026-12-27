@@ -106,9 +106,9 @@ npm run build       # vue-tsc --noEmit + vite build -> ../static/webui
 npm run dev         # Vite dev server on port 5173 proxying to LM_BACKEND (default http://127.0.0.1:8188)
 ```
 
-Production (`/loras?ui=next`) serves `static/webui/` using `static/webui/manifest.json`. `static/webui/` is **tracked in git**: whenever you change `webui` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `webui/package*.json`, `vite.config.*`, `tsconfig*.json`), run `npm run build` and commit the updated `static/webui/` together with the source. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect build hashes.
+Production serves `static/webui/` using `static/webui/manifest.json` when the `lm_ui_mode=next` cookie selects the new UI (or `DEFAULT_UI_MODE` is `next`). `static/webui/` is **tracked in git**: whenever you change `webui` build inputs (`webui/src/`, `webui/public/`, `webui/index.html`, `webui/package*.json`, `vite.config.*`, `tsconfig*.json`), run `npm run build` and commit the updated `static/webui/` together with the source. `locales/*.json` are loaded by the SPA at runtime over HTTP and do not affect build hashes.
 
-Before committing or delivering a UI change, verify in a real browser against the rebuilt `static/webui` bundle (`?ui=next`), not only Vitest/jsdom or `npm run dev` (see `docs/testing/ui-verification.md`).
+Before committing or delivering a UI change, verify in a real browser against the rebuilt `static/webui` bundle (with the `lm_ui_mode=next` cookie), not only Vitest/jsdom or `npm run dev` (see `docs/testing/ui-verification.md`).
 
 Artifact consistency checks (from repository root):
 

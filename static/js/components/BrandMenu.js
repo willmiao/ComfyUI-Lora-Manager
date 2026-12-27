@@ -1,29 +1,17 @@
-import { state } from '../state/index.js';
-import { resolveUiSwitchTarget } from '../utils/uiSwitchTarget.js';
+const UI_MODE_COOKIE = 'lm_ui_mode';
+const UI_MODE_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 
-export async function postWebuiUiMode(mode, fetchImpl = (...args) => fetch(...args)) {
-    const response = await fetchImpl('/api/lm/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ webui_ui_mode: mode })
-    });
-    let data = null;
-    try {
-        data = await response.json();
-    } catch {
-        // Non-JSON response body is handled by status check below.
+export function setUiModeCookie(mode) {
+    if (mode !== 'next' && mode !== 'legacy') {
+        throw new Error(`Invalid UI mode: ${mode}`);
     }
-    if (!response.ok || !data || data.success === false) {
-        throw new Error(data?.error || `HTTP ${response.status}`);
-    }
-    return data;
+    document.cookie = `${UI_MODE_COOKIE}=${mode}; path=/; max-age=${UI_MODE_COOKIE_MAX_AGE}; samesite=lax`;
 }
 
 /**
  * Initialize the brand caret dropdown (New UI slide switch + Settings).
- * The switch persists via POST (which also syncs the HttpOnly lm_ui_next cookie)
- * and then loads the matching module page on the target UI so server shell and
- * stored setting never drift.
+ * Classic pages are always the legacy shell, so the switch opts into the new
+ * UI by writing the shared preference cookie and reloading the current page.
  */
 export function initBrandMenu({
     root = document.getElementById('brandMenuRoot'),
@@ -31,20 +19,10 @@ export function initBrandMenu({
     panel = document.getElementById('brandMenuPanel'),
     switchButton = document.getElementById('brandMenuUiSwitch'),
     settingsButton = document.getElementById('brandMenuSettings'),
-    getSettings = () => state.global.settings,
-    fetchImpl = (...args) => fetch(...args),
     navigate = (url) => window.location.assign(url),
     currentHref = () => window.location.href,
     openSettings = () => window.settingsManager?.toggleSettings(),
-    showError = (message) => {
-        import('../utils/uiHelpers.js')
-            .then((mod) => mod.showToast(
-                'toast.settings.settingSaveFailed',
-                { message },
-                'error'
-            ))
-            .catch(() => {});
-    }
+    showError = () => {}
 } = {}) {
     if (!root || !trigger || !panel || !switchButton) {
         return { setOpen() {}, syncSwitch() {} };
@@ -57,8 +35,7 @@ export function initBrandMenu({
     let switching = false;
 
     function syncSwitch() {
-        const mode = getSettings()?.webui_ui_mode === 'next' ? 'next' : 'legacy';
-        switchButton.setAttribute('aria-checked', mode === 'next' ? 'true' : 'false');
+        switchButton.setAttribute('aria-checked', 'false');
     }
 
     function menuItems() {
@@ -93,23 +70,18 @@ export function initBrandMenu({
         }
     });
 
-    switchButton.addEventListener('click', async (event) => {
+    switchButton.addEventListener('click', (event) => {
         event.preventDefault();
         if (switching || switchButton.disabled) return;
 
-        const targetMode = switchButton.getAttribute('aria-checked') === 'true' ? 'legacy' : 'next';
         switching = true;
         switchButton.dataset.busy = '1';
         switchButton.setAttribute('aria-busy', 'true');
         switchButton.disabled = true;
 
         try {
-            await postWebuiUiMode(targetMode, fetchImpl);
-            if (getSettings()) {
-                getSettings().webui_ui_mode = targetMode;
-            }
-            syncSwitch();
-            navigate(resolveUiSwitchTarget(currentHref(), targetMode));
+            setUiModeCookie('next');
+            navigate(currentHref());
             // Successful navigation unloads the page; keep busy UI in place.
         } catch (error) {
             console.error('Failed to switch UI mode:', error);
@@ -119,7 +91,6 @@ export function initBrandMenu({
             switchButton.disabled = false;
             syncSwitch();
             showError(error?.message || String(error));
-            switchButton.focus();
         }
     });
 

@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { state } from '../../../static/js/state/index.js';
-import { initBrandMenu, postWebuiUiMode } from '../../../static/js/components/BrandMenu.js';
+import { initBrandMenu, setUiModeCookie } from '../../../static/js/components/BrandMenu.js';
 
-vi.mock('../../../static/js/state/index.js', () => ({
-    state: { global: { settings: {} } }
-}));
-
-function mountFixture(mode = 'legacy') {
-    state.global.settings = { webui_ui_mode: mode };
+function mountFixture() {
     document.body.innerHTML = `
         <div class="brand-menu-root" id="brandMenuRoot">
           <button type="button" id="brandMenuTrigger" aria-haspopup="menu" aria-expanded="false" aria-controls="brandMenuPanel" aria-label="LoRA Manager">
@@ -24,14 +18,9 @@ function mountFixture(mode = 'legacy') {
         <button type="button" id="outsideBtn">Outside</button>
     `;
     const deps = {
-        fetchImpl: vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => ({ success: true })
-        }),
         navigate: vi.fn(),
-        currentHref: () => 'http://localhost:3000/checkpoints?ui=legacy&folder=sub#top',
-        openSettings: vi.fn(),
-        showError: vi.fn()
+        currentHref: () => 'http://localhost:3000/checkpoints?folder=sub#top',
+        openSettings: vi.fn()
     };
     const controller = initBrandMenu(deps);
     return {
@@ -48,11 +37,12 @@ function mountFixture(mode = 'legacy') {
 describe('BrandMenu (Classic quiet opt-in switcher)', () => {
     beforeEach(() => {
         document.body.innerHTML = '';
+        document.cookie = 'lm_ui_mode=; path=/; max-age=0';
     });
 
-    it('syncs initial switch state and toggles menu open/close via trigger and outside click', () => {
-        const ctx = mountFixture('next');
-        expect(ctx.switchBtn.getAttribute('aria-checked')).toBe('true');
+    it('keeps the classic switch unchecked and toggles menu open/close via trigger and outside click', () => {
+        const ctx = mountFixture();
+        expect(ctx.switchBtn.getAttribute('aria-checked')).toBe('false');
         expect(ctx.panel.hidden).toBe(true);
 
         ctx.trigger.click();
@@ -70,19 +60,18 @@ describe('BrandMenu (Classic quiet opt-in switcher)', () => {
     });
 
     it('opens menu from the brand name inside the trigger without navigating, and leaves page title outside', () => {
-        const ctx = mountFixture('legacy');
+        const ctx = mountFixture();
         ctx.trigger.querySelector('.app-title').click();
         expect(ctx.panel.hidden).toBe(false);
         expect(ctx.trigger.getAttribute('aria-expanded')).toBe('true');
         expect(ctx.navigate).not.toHaveBeenCalled();
 
-        // Clicking the adjacent current-page label is outside the brand menu root and dismisses it.
         document.querySelector('.page-title').click();
         expect(ctx.panel.hidden).toBe(true);
     });
 
     it('supports ArrowUp/ArrowDown/Home/End keyboard navigation and Escape focus restore', () => {
-        const ctx = mountFixture('legacy');
+        const ctx = mountFixture();
         ctx.trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         expect(ctx.panel.hidden).toBe(false);
         expect(document.activeElement).toBe(ctx.switchBtn);
@@ -102,62 +91,22 @@ describe('BrandMenu (Classic quiet opt-in switcher)', () => {
         expect(document.activeElement).toBe(ctx.trigger);
     });
 
-    it('keeps switch at real state while POST is pending, then persists and navigates', async () => {
-        const ctx = mountFixture('legacy');
-        let resolveFetch;
-        ctx.fetchImpl.mockImplementation(() => new Promise((resolve) => {
-            resolveFetch = resolve;
-        }));
-
+    it('writes the next cookie and reloads the current page when opting in', () => {
+        const ctx = mountFixture();
         ctx.switchBtn.click();
-        expect(ctx.switchBtn.getAttribute('aria-checked')).toBe('false');
+        expect(document.cookie).toContain('lm_ui_mode=next');
+        expect(ctx.navigate).toHaveBeenCalledWith('http://localhost:3000/checkpoints?folder=sub#top');
         expect(ctx.switchBtn.disabled).toBe(true);
         expect(ctx.switchBtn.getAttribute('aria-busy')).toBe('true');
-
-        resolveFetch({ ok: true, json: async () => ({ success: true }) });
-        await vi.waitFor(() => expect(ctx.navigate).toHaveBeenCalledWith('/checkpoints'));
-
-        expect(ctx.fetchImpl).toHaveBeenCalledWith('/api/lm/settings', expect.objectContaining({
-            method: 'POST',
-            body: JSON.stringify({ webui_ui_mode: 'next' })
-        }));
-        expect(ctx.switchBtn.getAttribute('aria-checked')).toBe('true');
-        expect(state.global.settings.webui_ui_mode).toBe('next');
     });
 
-    it('switches back to legacy from next via persistent POST', async () => {
-        const ctx = mountFixture('next');
-        ctx.switchBtn.click();
-        await vi.waitFor(() => expect(ctx.navigate).toHaveBeenCalledWith('/checkpoints'));
-        expect(ctx.fetchImpl).toHaveBeenCalledWith('/api/lm/settings', expect.objectContaining({
-            body: JSON.stringify({ webui_ui_mode: 'legacy' })
-        }));
-    });
-
-    it('restores switch state and reports error when switch POST fails', async () => {
-        const ctx = mountFixture('legacy');
-        ctx.fetchImpl.mockRejectedValueOnce(new Error('offline'));
-
-        ctx.switchBtn.click();
-        await vi.waitFor(() => expect(ctx.showError).toHaveBeenCalledWith('offline'));
-
-        expect(ctx.navigate).not.toHaveBeenCalled();
-        expect(ctx.switchBtn.disabled).toBe(false);
-        expect(ctx.switchBtn.getAttribute('aria-busy')).toBeNull();
-        expect(ctx.switchBtn.getAttribute('aria-checked')).toBe('false');
-    });
-
-    it('opens Settings without touching UI mode and rejects bad backend responses', async () => {
-        const ctx = mountFixture('legacy');
+    it('rejects invalid modes in setUiModeCookie and opens Settings without touching UI mode', () => {
+        expect(() => setUiModeCookie('bogus')).toThrow('Invalid UI mode');
+        const ctx = mountFixture();
         ctx.trigger.click();
         ctx.settingsBtn.click();
         expect(ctx.panel.hidden).toBe(true);
         expect(ctx.openSettings).toHaveBeenCalledTimes(1);
-        expect(ctx.fetchImpl).not.toHaveBeenCalled();
-
-        await expect(postWebuiUiMode('next', vi.fn().mockResolvedValue({
-            ok: false,
-            json: async () => ({ success: false, error: 'invalid mode' })
-        }))).rejects.toThrow('invalid mode');
+        expect(document.cookie).not.toContain('lm_ui_mode=next');
     });
 });

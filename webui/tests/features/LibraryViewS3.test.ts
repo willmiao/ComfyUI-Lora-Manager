@@ -26,9 +26,6 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/lora')>()),
   ...api,
 }))
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(), legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 const GROUPED_MODEL = {
   model_name: 'Grouped Style', file_name: 'grouped_v2', file_path: '/m/Flux/grouped_v2.safetensors',

@@ -370,10 +370,7 @@
   },
   "settings": {
     "webuiUiMode": {
-      "label": "Interface version",
-      "help": "Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page.",
-      "next": "New UI (Beta)",
-      "legacy": "Classic UI"
+      "help": "Choose between the new UI (Beta) and the classic UI. Switching reloads the LoRA page."
     },
     "civitaiApiKey": "CivitAI API key",
     "civitaiApiKeyPlaceholder": "Enter your CivitAI API key",
@@ -4073,11 +4070,8 @@
       "unsavedCount": "{count} unsaved",
       "discardTitle": "Discard unsaved changes?",
       "discardConfirm": "Discard changes",
-      "uiModeLabel": "Interface version",
-      "uiModeHint": "Choose which interface opens when visiting the LoRA page. Switching reloads the page.",
       "uiModeNext": "New UI",
       "uiModeBeta": "Beta",
-      "uiModeLegacy": "Classic UI",
       "fullSettingsLabel": "Full settings & maintenance",
       "fullSettingsLink": "Open full settings (paths, accounts, organization)",
       "saveFailed": "Could not save settings",

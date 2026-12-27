@@ -522,7 +522,7 @@ function consumeLegacyModelHash(): void {
   if (typeof window === 'undefined') return
   const decoded = decodeLegacyModelHash(window.location.hash)
   if (!decoded) return
-  // Strip the legacy hash without losing `?ui=next` or library query state.
+  // Strip the legacy hash without losing the library query state.
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`)
   if (detailPath.value !== decoded) pushDetail(decoded, 'replace')
 }

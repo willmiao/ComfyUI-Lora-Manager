@@ -58,7 +58,7 @@ async function mountOrg(initial: Record<string, unknown> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore(pinia)
-  ui.setSettings({ webui_ui_mode: 'next', language: 'en', standalone_mode: true, ...initial })
+  ui.setSettings({ language: 'en', standalone_mode: true, ...initial })
   wrapper = mount(AppSettingsDialog, { props: { open: true }, attachTo: document.body, global: { plugins: [pinia] } })
   await flushPromises()
   q('settings-nav-organization').click()

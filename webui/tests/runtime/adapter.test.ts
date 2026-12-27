@@ -29,8 +29,7 @@ describe('appendQuery', () => {
 describe('createRuntimeAdapter', () => {
   const adapter = createRuntimeAdapter({
     pathname: '/comfyui/loras',
-    search: '?ui=next',
-    href: 'https://example.test/comfyui/loras?ui=next',
+    href: 'https://example.test/comfyui/loras',
     isDev: false,
   })
 
@@ -66,10 +65,7 @@ describe('createRuntimeAdapter', () => {
     expect(httpAdapter.wsUrl('/ws/fetch-progress')).toBe('ws://127.0.0.1:8188/ws/fetch-progress')
   })
 
-  it('builds safe legacy bridge URLs and router base', () => {
-    expect(adapter.legacyUrl('/loras')).toBe('/comfyui/loras?ui=legacy')
-    expect(adapter.legacyUrl('/checkpoints')).toBe('/comfyui/checkpoints?ui=legacy')
-    expect(adapter.legacyUrl('/embeddings')).toBe('/comfyui/embeddings?ui=legacy')
+  it('builds router base', () => {
     expect(adapter.routerBase()).toBe('/comfyui')
   })
 

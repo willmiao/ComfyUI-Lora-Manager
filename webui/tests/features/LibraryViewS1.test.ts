@@ -39,10 +39,6 @@ vi.mock('@/api/workflow', async (importOriginal) => ({
   ...wf,
 }))
 vi.mock('@/lib/clipboard', () => clipboard)
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(),
-  legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 const MODEL_A: LoraModel = {
   model_name: 'Friendly Model',

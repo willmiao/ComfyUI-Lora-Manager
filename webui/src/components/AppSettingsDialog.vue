@@ -45,8 +45,6 @@ import { fetchMetadataArchiveStatus, fetchPriorityTagSuggestions, fetchRootList,
 import HelpDialog from './settings/HelpDialog.vue'
 import AppUpdateDialog from './settings/AppUpdateDialog.vue'
 import ModelRootsDialog from './settings/ModelRootsDialog.vue'
-import { assignLocation } from '@/lib/navigation'
-import { resolveUiSwitchTarget } from '@/lib/uiSwitchTarget'
 import { copyText } from '@/lib/clipboard'
 import { useUiStore } from '@/stores/ui'
 import ThemePresetPicker from '@/components/ThemePresetPicker.vue'
@@ -97,7 +95,6 @@ const AI_PROVIDERS: { id: string; defaultBase: string }[] = [
 ]
 
 const NON_SECRET_FIELDS = [
-  'webui_ui_mode',
   'language',
   'llm_provider',
   'llm_model',
@@ -203,7 +200,6 @@ interface RowDef { key: NonSecretKey; kind: 'select' | 'switch'; label: string; 
 interface CellDef { key: NonSecretKey; kind: 'select' | 'switch' | 'range'; label: string; options?: SelectOpt[] }
 
 const draft = reactive<Record<NonSecretKey, string | boolean>>(Object.assign({
-  webui_ui_mode: 'next',
   language: 'en',
   llm_provider: 'openai',
   llm_model: '',
@@ -383,7 +379,6 @@ interface IndexedField {
 
 const fieldIndex = computed<IndexedField[]>(() => {
   const items: IndexedField[] = [
-  { fieldId: 'webui_ui_mode', section: 'general', label: t('webui.settings.uiModeLabel', {}) },
   { fieldId: 'language', section: 'general', label: t('common.language.select', {}) },
   { fieldId: 'civitai_api_key', section: 'general', label: t('settings.civitaiApiKey', {}) },
   { fieldId: 'huggingface_api_key', section: 'general', label: t('settings.huggingfaceApiKey', {}) },
@@ -496,7 +491,6 @@ const switchRows = computed<{ key: SwitchKey; label: string }[]>(() => [
 
 function syncDraft(): void {
   const s = ui.settings
-  draft.webui_ui_mode = 'next'
   draft.language = normalizeLocale(String(s.language || 'en'))
   draft.llm_provider = String(s.llm_provider || 'openai')
   draft.llm_model = String(s.llm_model || '')
@@ -1569,9 +1563,6 @@ async function onSave(): Promise<void> {
   if (orgClientError.value) { saveError.value = orgClientError.value; return }
   if (!isDirty.value || saving.value) return
   const payload = buildPayload()
-  const modeTarget = payload.webui_ui_mode === 'next' || payload.webui_ui_mode === 'legacy'
-    ? payload.webui_ui_mode
-    : null
   saving.value = true
   saveError.value = ''
   failedKeys.value = []
@@ -1603,12 +1594,6 @@ async function onSave(): Promise<void> {
       // Best-effort refresh; local merged settings already applied.
     }
     saving.value = false
-    if (modeTarget) {
-      // saveAppSettings above already persisted mode and synced cookie;
-      // land on the matching module page on the target UI.
-      assignLocation(resolveUiSwitchTarget(window.location.href, modeTarget))
-      return
-    }
     syncDraft()
     emit('close')
   } catch (error) {
@@ -1940,32 +1925,6 @@ onBeforeUnmount(() => {
 
               <div class="mb-3 overflow-hidden rounded-[14px] border border-line bg-surface">
                 <div class="border-b border-line px-[18px] py-2 text-[13px] font-semibold text-ink-soft">{{ t('webui.settings.cardInterfaceLanguage', {}) }}</div>
-
-                <div id="settings-field-webui_ui_mode" tabindex="-1" class="flex min-h-[52px] flex-wrap items-center gap-[18px] rounded-lg border-b border-line px-[18px] py-1.5 outline-none" :class="fieldRingClass('webui_ui_mode')">
-                  <label class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('webui.settings.uiModeLabel', {}) }}</label>
-                  <div class="flex min-w-0 flex-1 items-center">
-                    <div class="inline-flex items-center gap-1 rounded-[10px] border border-line-strong bg-[var(--lm-input)] p-1" role="radiogroup" :aria-label="t('webui.settings.uiModeLabel', {})">
-                      <button
-                        type="button"
-                        role="radio"
-                        :aria-checked="draft.webui_ui_mode === 'next'"
-                        class="flex items-center gap-1.5 rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors"
-                        :class="draft.webui_ui_mode === 'next' ? 'border-accent-border bg-accent-soft font-semibold text-accent' : 'border-transparent text-muted hover:text-ink'"
-                        data-testid="ui-mode-next"
-                        @click="draft.webui_ui_mode = 'next'"
-                      ><span>{{ t('webui.settings.uiModeNext', {}) }}</span>{{ ' ' }}<span class="inline-flex h-[18px] shrink-0 items-center rounded-[4px] border border-line bg-surface-2 px-1.5 text-[11px] font-normal leading-none text-muted">{{ t('webui.settings.uiModeBeta', {}) }}</span></button>
-                      <button
-                        type="button"
-                        role="radio"
-                        :aria-checked="draft.webui_ui_mode === 'legacy'"
-                        class="flex items-center rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors"
-                        :class="draft.webui_ui_mode === 'legacy' ? 'border-accent-border bg-accent-soft font-semibold text-accent' : 'border-transparent text-muted hover:text-ink'"
-                        data-testid="ui-mode-legacy"
-                        @click="draft.webui_ui_mode = 'legacy'"
-                      >{{ t('webui.settings.uiModeLegacy', {}) }}</button>
-                    </div>
-                  </div>
-                </div>
 
                 <div class="border-b border-line flex min-h-[52px] flex-wrap items-center gap-[18px] py-1.5 px-[18px] py-1.5">
                   <label for="settings-field-language" class="w-[196px] shrink-0 text-[13.5px] font-medium text-ink max-[1199px]:w-[170px]">{{ t('common.language.select', {}) }}</label>

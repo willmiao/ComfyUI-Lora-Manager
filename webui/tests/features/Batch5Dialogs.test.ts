@@ -32,10 +32,6 @@ vi.mock('@/lib/wsProgress', () => ({
   openDownloadProgressSocket: vi.fn().mockReturnValue({ close: vi.fn() }),
 }))
 
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(),
-  legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 vi.mock('@/runtime/adapter', () => ({
   runtime: { wsUrl: (path: string) => `ws://127.0.0.1:8188${path}` },

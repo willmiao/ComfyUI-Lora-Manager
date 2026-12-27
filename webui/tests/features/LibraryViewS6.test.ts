@@ -34,9 +34,6 @@ vi.mock('@/api/lora', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/lora')>()),
   ...api,
 }))
-vi.mock('@/runtime/bridge', () => ({
-  openLegacy: vi.fn(), legacyUrlFor: vi.fn(() => '/loras?ui=legacy'),
-}))
 
 const MODEL: LoraModel = {
   model_name: 'Alpha', file_name: 'alpha', file_path: '/m/alpha.safetensors', folder: '',

@@ -6,61 +6,6 @@ import { confirmDelete, closeDeleteModal, confirmExclude, closeExcludeModal } fr
 import { ModelDuplicatesManager } from './components/ModelDuplicatesManager.js';
 import { initActiveFiltersSync } from './utils/activeFiltersSync.js';
 import { applyTemporaryModelLaunch } from './utils/temporaryModelLaunch.js';
-import {
-    applySettingsDeepLinkControls,
-    cleanSettingsDeepLinkParams,
-    normalizeSettingsDeepLink,
-} from './utils/settingsDeepLink.js';
-
-// Capture the deep-link open intent at module evaluation before URL normalization.
-const INITIAL_PARAMS = new URLSearchParams(window.location.search);
-const INITIAL_OPEN_PARAM = INITIAL_PARAMS.get('open');
-const INITIAL_DEEP_LINK = normalizeSettingsDeepLink({
-    openParam: INITIAL_OPEN_PARAM,
-    settingsQuery: INITIAL_PARAMS.get('settings_query'),
-    settingsTarget: INITIAL_PARAMS.get('settings_target'),
-});
-
-async function openRequestedDuplicatesIfAny() {
-    if (!INITIAL_DEEP_LINK.valid || (!INITIAL_OPEN_PARAM && !INITIAL_DEEP_LINK.shouldOpenSettings)) return;
-    try {
-        if (INITIAL_DEEP_LINK.shouldOpenSettings) {
-            window.modalManager?.showModal('settingsModal');
-            if (INITIAL_DEEP_LINK.query || INITIAL_DEEP_LINK.target) {
-                setTimeout(() => applySettingsDeepLinkControls(INITIAL_DEEP_LINK), 0);
-                setTimeout(() => applySettingsDeepLinkControls(INITIAL_DEEP_LINK), 300);
-            }
-        } else if (INITIAL_OPEN_PARAM === 'duplicates') {
-            if (window.modelDuplicatesManager?.findDuplicates) {
-                await window.modelDuplicatesManager.findDuplicates();
-            } else {
-                document.getElementById('findDuplicatesBtn')?.click();
-            }
-        } else if (INITIAL_OPEN_PARAM === 'update') {
-            const { updateService } = await import('./managers/UpdateService.js');
-            if (typeof updateService?.toggleUpdateModal === 'function') {
-                updateService.toggleUpdateModal();
-            } else {
-                window.modalManager?.showModal('updateModal');
-            }
-        } else if (INITIAL_OPEN_PARAM === 'help') {
-            if (window.modalManager?.showModal) window.modalManager.showModal('helpModal');
-            else window.modalManager?.toggleModal('helpModal');
-        } else if (INITIAL_OPEN_PARAM === 'doctor') {
-            window.modalManager?.showModal('doctorModal');
-            setTimeout(() => document.getElementById('doctorRefreshBtn')?.click(), 80);
-        }
-    } finally {
-        try {
-            history.replaceState(
-                history.state,
-                '',
-                cleanSettingsDeepLinkParams(window.location.href),
-            );
-        } catch (_) { /* ignore history rewrite failures */ }
-    }
-}
-
 export async function openLinkedLoraModel() {
     const params = new URLSearchParams(window.location.hash.slice(1));
     const filePath = params.get('model');
@@ -134,7 +79,6 @@ export async function initializeLoraPage() {
     const loraPage = new LoraPageManager();
     await loraPage.initialize();
     await openLinkedLoraModel();
-    await openRequestedDuplicatesIfAny();
 
     return loraPage;
 }
