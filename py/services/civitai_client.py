@@ -6,6 +6,7 @@ import asyncio
 import copy
 import logging
 import os
+import re
 import time
 from collections import OrderedDict
 from typing import Any, Optional, Dict, Tuple, List, Sequence, cast
@@ -235,7 +236,7 @@ class CivitaiClient:
                 if model_id:
                     model_data = await self._fetch_model_data(model_id)
                     if model_data:
-                        self._enrich_version_with_model_data(version, model_data)
+                        await self._enrich_version_with_model_data(version, model_data)
 
                 self._remove_comfy_metadata(version)
                 return version, None
@@ -585,7 +586,7 @@ class CivitaiClient:
 
         model_data = await self._fetch_model_data(model_id)
         if model_data:
-            self._enrich_version_with_model_data(version, model_data)
+            await self._enrich_version_with_model_data(version, model_data)
 
         self._remove_comfy_metadata(version)
         return version
@@ -612,7 +613,7 @@ class CivitaiClient:
             )
             version = await self._fetch_version_by_id(version_id)
             if version:
-                self._enrich_version_with_model_data(version, model_data)
+                await self._enrich_version_with_model_data(version, model_data)
                 self._remove_comfy_metadata(version)
                 return version
             return None
@@ -641,7 +642,7 @@ class CivitaiClient:
                 target_version, model_id, model_data
             )
 
-        self._enrich_version_with_model_data(version, model_data)
+        await self._enrich_version_with_model_data(version, model_data)
         self._remove_comfy_metadata(version)
         return version
 
@@ -788,7 +789,7 @@ class CivitaiClient:
         }
         return version
 
-    def _enrich_version_with_model_data(self, version: Dict[str, Any], model_data: Dict[str, Any]) -> None:
+    async def _enrich_version_with_model_data(self, version: Dict[str, Any], model_data: Dict[str, Any]) -> None:
         model_info = version.get("model")
         if not isinstance(model_info, dict):
             model_info = {}
@@ -801,6 +802,116 @@ class CivitaiClient:
         license_payload = resolve_license_payload(model_data)
         for field, value in license_payload.items():
             model_info[field] = value
+
+        # The full example image carousel is only provided at the model endpoint
+        model_versions = model_data.get("modelVersions")
+        if not isinstance(model_versions, list):
+            return
+
+        target_version = None
+        version_id = version.get("id")
+        if version_id is not None:
+            target_version = next(
+                (
+                    item
+                    for item in model_versions
+                    if isinstance(item, dict) and item.get("id") == version_id
+                ),
+                None,
+            )
+
+        if target_version is None:
+            return
+
+        target_entries = target_version.get("images")
+        if not isinstance(target_entries, list):
+            return
+
+        # Image entries provided from the version endpoint already contain metadata
+        rich_entries = version.get("images")
+        rich_entries = rich_entries if isinstance(rich_entries, list) else []
+        rich_by_hash = {
+            entry.get("hash"): entry
+            for entry in rich_entries
+            if isinstance(entry, dict) and isinstance(entry.get("hash"), str)
+        }
+
+        rich_entry_count = len(rich_by_hash)
+        if len(target_entries) > rich_entry_count:
+            logger.info(
+                "Civitai model-data image list has %d entries but the version endpoint provided %d for version %s",
+                len(target_entries),
+                rich_entry_count,
+                version_id,
+            )
+
+        existing_hashes = set(rich_by_hash)
+        appended_entries: List[Tuple[Dict[str, Any], int]] = []
+        appended_image_ids: Dict[int, None] = {}
+
+        for entry in target_entries:
+            if not isinstance(entry, dict):
+                continue
+
+            # Skip images that are already present in the version endpoint's image list
+            image_hash = entry.get("hash")
+            if isinstance(image_hash, str) and image_hash in existing_hashes:
+                continue
+
+            enriched_entry = copy.deepcopy(entry)
+            if isinstance(image_hash, str):
+                existing_hashes.add(image_hash)
+
+            url = entry.get("url")
+            image_id: int | None = None
+            raw_image_id = entry.get("id")
+            try:
+                if raw_image_id is not None:
+                    image_id = int(cast(Any, raw_image_id))
+            except (TypeError, ValueError):
+                image_id = None
+
+            if image_id is None and isinstance(url, str):
+                filename = url.rsplit("/", 1)[-1]
+                image_id_match = re.match(r"^(\d+)(?:\.|$)", filename)
+                if image_id_match:
+                    image_id = int(image_id_match.group(1))
+
+            if image_id is not None:
+                appended_image_ids.setdefault(image_id, None)
+                appended_entries.append((enriched_entry, image_id))
+                continue
+
+            rich_entries.append(enriched_entry)
+
+        # Fetch metadata for any appended images that have an ID, and merge it into the enriched entries.
+        if appended_image_ids:
+            image_info_by_id = await self.get_images_info(list(appended_image_ids))
+            for enriched_entry, image_id in appended_entries:
+                image_info = image_info_by_id.get(image_id)
+                if isinstance(image_info, dict):
+                    for key in (
+                        "metadata",
+                        "availability",
+                        "hasMeta",
+                        "hasPositivePrompt",
+                        "onSite",
+                        "remixOfId",
+                    ):
+                        if key in image_info:
+                            enriched_entry[key] = copy.deepcopy(image_info[key])
+
+                    meta_wrapper = image_info.get("meta")
+                    if isinstance(meta_wrapper, dict):
+                        # Nested ["meta"]["meta"] unlike the version endpoint response.
+                        generation_meta = meta_wrapper.get("meta")
+                        if isinstance(generation_meta, dict):
+                            enriched_entry["meta"] = copy.deepcopy(generation_meta)
+                        else:
+                            enriched_entry["meta"] = copy.deepcopy(meta_wrapper)
+
+                rich_entries.append(enriched_entry)
+        version["images"] = rich_entries
 
     async def get_model_version_info(
         self, version_id: str
@@ -831,6 +942,12 @@ class CivitaiClient:
 
             if success and isinstance(result, dict):
                 logger.debug("Successfully fetched model version info for: %s", version_id)
+                # Might not be necessary depending on use case, but enrich with model data if available to ensure consistency.
+                model_id = result.get("modelId")
+                if model_id:
+                    model_data = await self._fetch_model_data(model_id)
+                    if model_data:
+                        await self._enrich_version_with_model_data(result, model_data)
                 self._remove_comfy_metadata(result)
                 self._version_info_cache[version_id] = (result, None)
                 self._version_info_cache.move_to_end(version_id)
@@ -856,6 +973,62 @@ class CivitaiClient:
             error_msg = f"Error fetching model version info: {e}"
             logger.error(error_msg)
             return None, error_msg
+
+    async def get_images_info(
+        self, image_ids: Sequence[int | str]
+    ) -> Dict[int, Dict[str, Any]]:
+        """Fetch image metadata in batches of up to 100 Civitai image IDs."""
+        normalized_ids: Dict[int, None] = {}
+        for raw_id in image_ids:
+            try:
+                image_id = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            if image_id > 0:
+                normalized_ids.setdefault(image_id, None)
+
+        if not normalized_ids:
+            return {}
+
+        image_info_by_id: Dict[int, Dict[str, Any]] = {}
+        ids = list(normalized_ids)
+        for start in range(0, len(ids), 100):
+            batch = ids[start : start + 100]
+            success, result = await self._make_request(
+                "GET",
+                f"{self.base_url}/images",
+                use_auth=True,
+                params={
+                    "ids": ",".join(str(image_id) for image_id in batch),
+                    "nsfw": "X",
+                    "withMeta": "true",
+                    "limit": 100,
+                },
+            )
+
+            if not success:
+                logger.warning(
+                    "Failed to fetch metadata for Civitai image batch starting at ID %s: %s",
+                    batch[0],
+                    result,
+                )
+                continue
+
+            items = result.get("items") if isinstance(result, dict) else None
+            if not isinstance(items, list):
+                continue
+
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                item_id = item.get("id")
+                try:
+                    normalized_item_id = int(cast(Any, item_id))
+                except (TypeError, ValueError):
+                    continue
+                image_info_by_id[normalized_item_id] = item
+
+        return image_info_by_id
 
     async def get_image_info(
         self, image_id: str, source_url: str | None = None
