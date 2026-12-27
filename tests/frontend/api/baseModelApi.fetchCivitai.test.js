@@ -230,4 +230,28 @@ describe('BaseModelApiClient.fetchCivitaiMetadata rate limiting', () => {
     expect(modal).not.toBeNull();
     expect(modal.textContent).toContain('All 10 LoRAs updated successfully!');
   });
+
+  it.each(['example_images_progress', 'recipe_rematch_progress', 'auto_organize_progress'])(
+    'waits for its own result when %s completes on the shared channel',
+    async (type) => {
+      const fetchControl = mockFetchPending();
+      const client = await createClient();
+      const { promise, socket } = await startFetch(client);
+
+      socket.emit({ type, status: 'completed', total: 1578, processed: 1578 });
+      socket.emit({ type, status: 'error', error: 'not ours' });
+      socket.emit({
+        status: 'completed', total: 10, processed: 4, success: 4,
+        failure_count: 0, skipped_count: 6, handled: 10, elapsed_seconds: 20,
+      });
+
+      fetchControl.resolveOk();
+      await promise;
+
+      const modal = document.getElementById('metadataRefreshResultModal');
+      expect(modal.textContent).toContain('All 4 LoRAs updated successfully!');
+      expect(modal.textContent).not.toContain('undefined');
+      expect(modal.textContent).not.toContain('1578');
+    }
+  );
 });
