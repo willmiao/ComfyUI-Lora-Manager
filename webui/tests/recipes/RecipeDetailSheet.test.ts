@@ -66,11 +66,14 @@ function makeRecipe(overrides: Partial<RecipeDetail> = {}): RecipeDetail {
   }
 }
 
-async function mountSheet(overrides: Partial<RecipeDetail> = {}): Promise<VueWrapper> {
+async function mountSheet(
+  overrides: Partial<RecipeDetail> = {},
+  props: Record<string, unknown> = {},
+): Promise<VueWrapper> {
   apiMocks.fetchRecipeDetail.mockResolvedValue(makeRecipe(overrides))
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = mount(RecipeDetailSheet, {
-    props: { recipeId: '7c3b89ce-536c-43a6-b948-eedb59fc39f6' },
+    props: { recipeId: '7c3b89ce-536c-43a6-b948-eedb59fc39f6', ...props },
     global: {
       plugins: [[VueQueryPlugin, { queryClient }]],
     },
@@ -293,6 +296,67 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
     expect(getSpy).toHaveBeenCalledWith('/api/lm/recipes/base-models', expect.anything())
     expect(getSpy).not.toHaveBeenCalledWith('/api/lm/loras/base-models', expect.anything())
     getSpy.mockRestore()
+    wrapper.unmount()
+  })
+
+  it('renders prev/next controls and emits navigation from buttons and arrow keys', async () => {
+    const wrapper = await mountSheet({}, { hasPrev: true, hasNext: true })
+    await flushAll()
+
+    const prev = q('recipe-detail-prev') as HTMLButtonElement
+    const next = q('recipe-detail-next') as HTMLButtonElement
+    expect(prev.disabled).toBe(false)
+    expect(next.disabled).toBe(false)
+
+    prev.click()
+    next.click()
+    await nextTick()
+    expect(wrapper.emitted('prev')).toEqual([[]])
+    expect(wrapper.emitted('next')).toEqual([[]])
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(wrapper.emitted('prev')).toEqual([[], []])
+    expect(wrapper.emitted('next')).toEqual([[], []])
+
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(wrapper.emitted('prev')).toEqual([[], []])
+    input.remove()
+    wrapper.unmount()
+  })
+
+  it('disables navigation at the ends and guards dirty navigation behind discard confirmation', async () => {
+    const wrapper = await mountSheet({}, { hasPrev: false, hasNext: true })
+    await flushAll()
+
+    const prev = q('recipe-detail-prev') as HTMLButtonElement
+    const next = q('recipe-detail-next') as HTMLButtonElement
+    expect(prev.disabled).toBe(true)
+    expect(next.disabled).toBe(false)
+    prev.click()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(wrapper.emitted('prev')).toBeUndefined()
+
+    await q('recipe-edit-title-btn').click()
+    await flushAll()
+    const input = document.querySelector<HTMLInputElement>('[data-testid="recipe-inline-editor-input"]')!
+    input.value = 'Dirty title'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(document.querySelector('[data-testid="recipe-discard-alert"]')).toBeTruthy()
+    expect(wrapper.emitted('next')).toBeUndefined()
+
+    q('recipe-discard-confirm').click()
+    await flushAll()
+    expect(wrapper.emitted('next')).toEqual([[]])
     wrapper.unmount()
   })
 })

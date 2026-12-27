@@ -76,6 +76,18 @@ const ModelDetailSheetStub = defineComponent({
   `,
 })
 
+const RecipeDetailSheetStub = defineComponent({
+  props: ['recipeId', 'hasPrev', 'hasNext'],
+  emits: ['close', 'deleted', 'prev', 'next'],
+  template: `
+    <div data-testid="recipe-detail-stub">
+      <span data-testid="recipe-detail-path">{{ recipeId }}</span>
+      <button data-testid="recipe-detail-prev" :disabled="!hasPrev" @click="$emit('prev')">prev</button>
+      <button data-testid="recipe-detail-next" :disabled="!hasNext" @click="$emit('next')">next</button>
+    </div>
+  `,
+})
+
 let wrapper: VueWrapper | null = null
 let pinia: Pinia
 let queryClient: QueryClient
@@ -124,7 +136,7 @@ async function mountLibrary(path = '/loras', initialQuery = '', settingsPatch: R
       stubs: {
         FilterInspector: true,
         DuplicatesWorkspace: true,
-        RecipeDetailSheet: true,
+        RecipeDetailSheet: RecipeDetailSheetStub,
         ModelDetailSheet: ModelDetailSheetStub,
       },
     },
@@ -269,6 +281,41 @@ describe('LibraryView windowed performance regressions', () => {
     document.querySelector<HTMLButtonElement>('[data-testid="detail-prev"]')!.click()
     await settle(30)
     expect(document.querySelector('[data-testid="detail-path"]')?.textContent).toBe(`/m/model_${sampleIdx - 1}.safetensors`)
+  })
+
+  it('recipe detail prev/next navigates the recipe grid list', async () => {
+    await mountLibrary('/recipes')
+    await router.replace({ path: '/recipes', query: { model: 'r-5' } })
+    await settle(40)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-5')
+
+    const nextBtn = document.querySelector<HTMLButtonElement>('[data-testid="recipe-detail-next"]')!
+    const prevBtn = document.querySelector<HTMLButtonElement>('[data-testid="recipe-detail-prev"]')!
+    expect(nextBtn.disabled).toBe(false)
+    expect(prevBtn.disabled).toBe(false)
+
+    nextBtn.click()
+    await settle(40)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-6')
+
+    prevBtn.click()
+    await settle(40)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-5')
+  })
+
+  it('recipe detail next loads the next masonry page on demand', async () => {
+    localStorage.setItem('lm-recipes-layout', 'masonry')
+    await mountLibrary('/recipes')
+    await router.replace({ path: '/recipes', query: { model: 'r-59' } })
+    await settle(60)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-59')
+
+    const nextBtn = document.querySelector<HTMLButtonElement>('[data-testid="recipe-detail-next"]')!
+    expect(nextBtn.disabled).toBe(false)
+    nextBtn.click()
+    await settle(80)
+    expect(document.querySelector('[data-testid="recipe-detail-path"]')?.textContent).toBe('r-60')
+    expect(recipePages()).toContain(2)
   })
 
   it('scrolling selected cards out of window does not mark them outside filter; exact favorites filter does', async () => {

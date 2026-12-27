@@ -491,9 +491,11 @@ watch(
 // ---------------------------------------------------------------------------
 const detailPath = computed(() => readDetailModelQuery(route.query))
 const detailModel = computed(() => (detailPath.value ? modelByPath.value.get(detailPath.value) || null : null))
-const detailGlobalIndex = computed(() =>
-  detailPath.value ? (globalIndexByPath.value.get(detailPath.value) ?? -1) : -1,
-)
+const detailGlobalIndex = computed(() => {
+  if (!detailPath.value) return -1
+  const indexMap = isRecipeMasonry.value ? masonryData.globalIndexByPath.value : globalIndexByPath.value
+  return indexMap.get(detailPath.value) ?? -1
+})
 const detailHasPrev = computed(() => detailGlobalIndex.value > 0)
 const detailHasNext = computed(
   () => detailGlobalIndex.value >= 0 && (total.value <= 0 || detailGlobalIndex.value < total.value - 1),
@@ -548,7 +550,9 @@ async function stepDetail(direction: 'prev' | 'next'): Promise<void> {
   const originPath = detailPath.value
   const token = ++detailNavToken
   try {
-    const targetModel = await fetchItemAt(targetIdx)
+    const targetModel = isRecipeMasonry.value
+      ? await masonryData.fetchItemAt(targetIdx)
+      : await fetchItemAt(targetIdx)
     if (token !== detailNavToken || detailPath.value !== originPath || !targetModel) return
     pushDetail(targetModel.file_path, 'replace')
   } catch {
@@ -5223,8 +5227,12 @@ function clearFilters(): void {
     <RecipeDetailSheet
       v-if="isRecipeLibrary && Boolean(detailPath)"
       :recipe-id="detailPath || ''"
+      :has-prev="detailHasPrev"
+      :has-next="detailHasNext"
       @close="onRecipeDetailClose"
       @deleted="onRecipeDetailDeleted"
+      @prev="onDetailPrev"
+      @next="onDetailNext"
     />
     <template v-if="isRecipeLibrary">
       <AppConfirmDialog

@@ -80,6 +80,16 @@ export function useMasonryData(filters: Ref<LibraryFilters>, options: UseMasonry
     return 0
   })
 
+  const globalIndexByPath = computed(() => {
+    const map = new Map<string, number>()
+    const list = models.value
+    for (let i = 0; i < list.length; i++) {
+      const filePath = list[i]?.file_path
+      if (filePath && !map.has(filePath)) map.set(filePath, i)
+    }
+    return map
+  })
+
   const hasNextPage = computed(() => Boolean(query.hasNextPage.value))
   const isPending = computed(() => query.isPending.value && !models.value.length)
   const isFetching = computed(() => query.isFetching.value)
@@ -99,10 +109,28 @@ export function useMasonryData(filters: Ref<LibraryFilters>, options: UseMasonry
     return query.refetch()
   }
 
+  async function fetchItemAt(index: number): Promise<LoraModel | undefined> {
+    if (index < 0 || (total.value > 0 && index >= total.value)) return undefined
+    let guard = 0
+    while (index >= models.value.length && hasNextPage.value && guard < 10_000) {
+      const before = models.value.length
+      try {
+        await query.fetchNextPage()
+      } catch {
+        break
+      }
+      if (models.value.length === before) break
+      guard++
+    }
+    return models.value[index]
+  }
+
   return {
     models,
     total,
     loadedCount: computed(() => models.value.length),
+    globalIndexByPath,
+    fetchItemAt,
     hasNextPage,
     isPending,
     isError,

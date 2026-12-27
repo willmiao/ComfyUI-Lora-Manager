@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -98,13 +100,23 @@ import ModelPreviewFallback from '@/components/ModelPreviewFallback.vue'
 
 type EditorField = 'title' | 'tags' | 'base' | 'prompt' | 'negative'
 
-const props = defineProps<{
-  recipeId: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    recipeId: string
+    hasPrev?: boolean
+    hasNext?: boolean
+  }>(),
+  {
+    hasPrev: false,
+    hasNext: false,
+  },
+)
 
 const emit = defineEmits<{
   close: []
   deleted: [ids: string[]]
+  prev: []
+  next: []
 }>()
 
 const toast = useToastStore()
@@ -139,6 +151,7 @@ watch(
     localModelDetail.value = null
     closeEditor()
     closeReconnect()
+    cancelDiscard()
     promptExpanded.value = false
     negativeExpanded.value = false
     void recordRecipeOpen(id).catch(() => {})
@@ -373,6 +386,7 @@ function startEdit(field: EditorField): void {
   if (editingField.value && editingField.value !== field && inlineDirty.value) {
     discardForSwitch.value = field
     discardForClose.value = false
+    discardForNav.value = ''
     discardAlertOpen.value = true
     return
   }
@@ -390,27 +404,60 @@ function startEdit(field: EditorField): void {
 const discardAlertOpen = ref(false)
 const discardForClose = ref(false)
 const discardForSwitch = ref<EditorField | ''>('')
+const discardForNav = ref<'prev' | 'next' | ''>('')
 
 function requestClose(): void {
   if (discardAlertOpen.value) return
   if (editingField.value && inlineDirty.value) {
     discardForClose.value = true
     discardForSwitch.value = ''
+    discardForNav.value = ''
     discardAlertOpen.value = true
     return
   }
   emit('close')
 }
 
+function requestNavigate(direction: 'prev' | 'next'): void {
+  if (discardAlertOpen.value) return
+  if (direction === 'prev' && !props.hasPrev) return
+  if (direction === 'next' && !props.hasNext) return
+  if (editingField.value && inlineDirty.value) {
+    discardForClose.value = false
+    discardForSwitch.value = ''
+    discardForNav.value = direction
+    discardAlertOpen.value = true
+    return
+  }
+  if (direction === 'prev') emit('prev')
+  else emit('next')
+}
+
+function onPrevious(): void {
+  requestNavigate('prev')
+}
+
+function onNext(): void {
+  requestNavigate('next')
+}
+
 function cancelDiscard(): void {
   discardAlertOpen.value = false
   discardForClose.value = false
   discardForSwitch.value = ''
+  discardForNav.value = ''
 }
 
 function onDiscardConfirm(): void {
   discardAlertOpen.value = false
   closeEditor()
+  const navDirection = discardForNav.value
+  discardForNav.value = ''
+  if (navDirection) {
+    if (navDirection === 'prev') emit('prev')
+    else emit('next')
+    return
+  }
   if (discardForClose.value) {
     discardForClose.value = false
     emit('close')
@@ -1051,8 +1098,50 @@ function hasExternalModalOpen(): boolean {
 
 function onWindowKeydown(event: KeyboardEvent): void {
   if (discardAlertOpen.value) return
-  if (event.key !== 'Escape' && event.key !== 'Delete') return
   if (event.defaultPrevented) return
+
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (
+      lightboxOpen.value ||
+      hasExternalModalOpen() ||
+      reconnectTarget.value !== null ||
+      actions.nodeSelector.open ||
+      actions.deleteState.open ||
+      sendMenuOpen.value ||
+      copyMenuOpen.value ||
+      ratingMenuOpen.value ||
+      document.querySelector('[role="menu"], [role="listbox"]')
+    ) {
+      return
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const target = event.target as HTMLElement | null
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.tagName === 'VIDEO' ||
+        target.isContentEditable ||
+        Boolean(target.closest?.('[role="tablist"], [role="menu"], [role="listbox"], [contenteditable="true"]')))
+    ) {
+      return
+    }
+    if (event.key === 'ArrowLeft') {
+      if (!props.hasPrev) return
+      event.preventDefault()
+      event.stopPropagation()
+      onPrevious()
+      return
+    }
+    if (!props.hasNext) return
+    event.preventDefault()
+    event.stopPropagation()
+    onNext()
+    return
+  }
+
+  if (event.key !== 'Escape' && event.key !== 'Delete') return
 
   if (event.key === 'Delete') {
     if (
@@ -1379,16 +1468,47 @@ const rowTextBtnClass =
               <div class="flex min-w-0 items-center gap-1.5 font-sans lm-t-micro font-semibold tracking-[0.06em] text-subtle">
                 <span class="text-accent">{{ t('header.navigation.recipes', {}) }}</span>
               </div>
-              <button
-                type="button"
-                class="fixed right-3 top-3 z-[95] grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] transition-colors hover:bg-hover lg:static lg:right-auto lg:top-auto lg:z-auto lg:h-[30px] lg:w-[30px] lg:rounded-lg lg:border-transparent lg:bg-transparent lg:text-subtle lg:shadow-none lg:hover:bg-hover lg:hover:text-ink"
-                :aria-label="t('common.actions.close', {})"
-                :title="t('common.actions.close', {})"
-                data-testid="recipe-detail-close"
-                @click="requestClose"
-              >
-                <X :size="16" :stroke-width="1.8" aria-hidden="true" />
-              </button>
+              <div class="flex shrink-0 items-center gap-0.5">
+                <div
+                  class="flex items-center gap-0.5"
+                  role="group"
+                  :aria-label="t('recipes.navigation.label', {})"
+                >
+                  <button
+                    type="button"
+                    class="grid h-10 w-10 place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft lg:h-[30px] lg:w-[30px]"
+                    :disabled="!hasPrev"
+                    :aria-label="t('recipes.navigation.previousWithShortcut', {})"
+                    :title="t('recipes.navigation.previousWithShortcut', {})"
+                    data-testid="recipe-detail-prev"
+                    @click="onPrevious"
+                  >
+                    <ChevronLeft :size="14" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="grid h-10 w-10 place-items-center rounded-lg border border-line-strong bg-transparent text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink-soft lg:h-[30px] lg:w-[30px]"
+                    :disabled="!hasNext"
+                    :aria-label="t('recipes.navigation.nextWithShortcut', {})"
+                    :title="t('recipes.navigation.nextWithShortcut', {})"
+                    data-testid="recipe-detail-next"
+                    @click="onNext"
+                  >
+                    <ChevronRight :size="14" :stroke-width="1.8" aria-hidden="true" />
+                  </button>
+                </div>
+                <span class="mx-1 h-4 w-px bg-line-strong max-lg:hidden" aria-hidden="true" />
+                <button
+                  type="button"
+                  class="fixed right-3 top-3 z-[95] grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-surface text-ink shadow-[var(--lm-shadow)] transition-colors hover:bg-hover lg:static lg:right-auto lg:top-auto lg:z-auto lg:h-[30px] lg:w-[30px] lg:rounded-lg lg:border-transparent lg:bg-transparent lg:text-subtle lg:shadow-none lg:hover:bg-hover lg:hover:text-ink"
+                  :aria-label="t('common.actions.close', {})"
+                  :title="t('common.actions.close', {})"
+                  data-testid="recipe-detail-close"
+                  @click="requestClose"
+                >
+                  <X :size="16" :stroke-width="1.8" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <!-- Title -->
