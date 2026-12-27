@@ -73,6 +73,7 @@ body {
     --lora-accent-light: var(--color-accent-subtle);
     --text-on-accent: var(--color-accent-contrast);
     --lora-surface: var(--bg-elevated);
+    --lora-surface-hover: var(--surface-hover);
     --lora-surface-solid: var(--bg-elevated-solid);
     --lora-border: var(--border-subtle);
     --lora-text: var(--text-primary);
@@ -110,6 +111,7 @@ body {
     --lora-accent-light: var(--color-accent-subtle);
     --text-on-accent: var(--color-accent-contrast);
     --lora-surface: var(--bg-elevated);
+    --lora-surface-hover: var(--surface-hover);
     --lora-surface-solid: var(--bg-elevated-solid);
     --lora-border: var(--border-subtle);
     --lora-text: var(--text-primary);
