@@ -14,6 +14,10 @@ const props = withDefaults(
     previewUrl?: string
     busy?: boolean
     error?: string
+    titleOverride?: string
+    messageOverride?: string
+    warningOverride?: string
+    acceptLabelOverride?: string
   }>(),
   {
     count: 1,
@@ -23,6 +27,10 @@ const props = withDefaults(
     previewUrl: '',
     busy: false,
     error: '',
+    titleOverride: '',
+    messageOverride: '',
+    warningOverride: '',
+    acceptLabelOverride: '',
   },
 )
 
@@ -44,6 +52,7 @@ const isBulk = computed(() => props.kind === 'bulk-delete')
 const isRestore = computed(() => props.kind === 'restore-workflow')
 
 const titleText = computed(() => {
+  if (props.titleOverride) return props.titleOverride
   if (isRestore.value) return t('workflows.restoreDownloaded.title', {})
   if (props.kind === 'bulk-delete') {
     return t('webui.library.confirmBulkDeleteTitle', {})
@@ -55,6 +64,7 @@ const titleText = computed(() => {
 })
 
 const bodyText = computed(() => {
+  if (props.messageOverride) return props.messageOverride
   if (isRestore.value) return t('workflows.restoreDownloaded.message', {})
   if (props.kind === 'bulk-delete') {
     return t(
@@ -74,6 +84,7 @@ const bodyText = computed(() => {
 })
 
 const warningText = computed(() => {
+  if (props.warningOverride) return props.warningOverride
   if (isRestore.value) return t('workflows.restoreDownloaded.message', {})
   if (isExclude.value) {
     return t(
@@ -86,6 +97,7 @@ const warningText = computed(() => {
 })
 
 const acceptLabel = computed(() => {
+  if (props.acceptLabelOverride) return props.acceptLabelOverride
   if (isRestore.value) return t('workflows.restoreDownloaded.confirmButton', {})
   if (props.kind === 'bulk-delete') {
     return props.count === 1 ? t('common.actions.delete', {}) : t('webui.library.bulkDeleteConfirmCta', { count: props.count })

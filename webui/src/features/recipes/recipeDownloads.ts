@@ -79,6 +79,39 @@ export async function resolveResourceDownloadTarget(entry: {
 }
 
 /**
+ * Aggregate downloadable missing LoRAs across multiple recipes with deduplication
+ * (same key formula as `buildRecipeMissingLoraJobs`). Used by the recipe bulk
+ * "Download missing LoRAs" confirmation dialog so displayed counts match the batch.
+ */
+export function collectRecipeMissingLoraStats(
+  recipes: Array<{ loras?: RecipeLoraEntry[] }>,
+): { uniqueCount: number; totalMissingCount: number; previewNames: string[]; uniqueLoras: RecipeLoraEntry[] } {
+  const seen = new Set<string>()
+  const uniqueLoras: RecipeLoraEntry[] = []
+  let totalMissingCount = 0
+
+  for (const recipe of recipes || []) {
+    for (const lora of recipe?.loras || []) {
+      if (!isRecipeResourceDownloadable(lora) || lora.exclude) continue
+      const key = String(loraVersionId(lora) || lora.hash || '').trim().toLowerCase()
+      if (!key) continue
+      totalMissingCount++
+      if (!seen.has(key)) {
+        seen.add(key)
+        uniqueLoras.push(lora)
+      }
+    }
+  }
+
+  return {
+    uniqueCount: uniqueLoras.length,
+    totalMissingCount,
+    previewNames: uniqueLoras.map((l) => loraDisplayName(l)),
+    uniqueLoras,
+  }
+}
+
+/**
  * Build default-path CivitAI DownloadJobSpecs for downloadable, non-excluded missing LoRAs.
  * Deduplicates by version id (or hash while resolving). Hash-only entries are resolved on demand.
  */

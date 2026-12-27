@@ -206,9 +206,21 @@ export function createRecipeModelApiOverrides(): Partial<ModelApi> {
       const body: Record<string, unknown> = {}
       if (patch.favorite !== undefined) body.favorite = Boolean(patch.favorite)
       if (Array.isArray(patch.tags)) body.tags = patch.tags
+      if (patch.base_model !== undefined) body.base_model = String(patch.base_model)
+      if (patch.preview_nsfw_level !== undefined && Number.isFinite(Number(patch.preview_nsfw_level))) {
+        body.preview_nsfw_level = Number(patch.preview_nsfw_level)
+      }
       if (Object.keys(body).length) {
         await http.put(`/api/lm/recipe/${encodeURIComponent(filePath)}/update`, { body })
       }
+      return { success: true }
+    },
+
+    addTags: async (filePath, tags) => {
+      const detail = await http.get<{ tags?: string[] }>(`/api/lm/recipe/${encodeURIComponent(filePath)}`)
+      const existing = Array.isArray(detail?.tags) ? detail.tags : []
+      const merged = [...new Set([...existing, ...tags])]
+      await http.put(`/api/lm/recipe/${encodeURIComponent(filePath)}/update`, { body: { tags: merged } })
       return { success: true }
     },
 

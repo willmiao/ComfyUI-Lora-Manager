@@ -20,10 +20,12 @@ const props = withDefaults(
     count: number
     suggestions?: string[]
     busy?: boolean
+    itemKind?: 'models' | 'recipes'
   }>(),
   {
     suggestions: () => [],
     busy: false,
+    itemKind: 'models',
   },
 )
 
@@ -326,7 +328,7 @@ onBeforeUnmount(() => {
 
         <div class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-3">
           <span class="lm-t-xs text-muted" data-testid="bulk-tags-summary">
-            {{ t('webui.bulk.tagDialogSummary', { count, tags: chips.length }) }}
+            {{ itemKind === 'recipes' ? t('webui.bulk.tagDialogSummaryRecipes', { count, tags: chips.length }) : t('webui.bulk.tagDialogSummary', { count, tags: chips.length }) }}
           </span>
           <div class="flex items-center gap-2">
             <button

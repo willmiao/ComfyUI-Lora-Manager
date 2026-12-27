@@ -87,7 +87,7 @@ import {
 } from '../recipeDownloads'
 import { useRecipeActions } from '../useRecipeActions'
 import type { RecipeCheckpointEntry, RecipeDetail, RecipeLoraEntry, ReconnectSuggestion } from '../recipeTypes'
-import RecipeConfirmDialog from './RecipeConfirmDialog.vue'
+import AppConfirmDialog from '@/components/AppConfirmDialog.vue'
 import RecipeInlineDownloadStatus from './RecipeInlineDownloadStatus.vue'
 import RecipeBatchDownloadBanner from './RecipeBatchDownloadBanner.vue'
 import { isRecipeMissingBatchActiveFor } from '../recipeBatchDownloadState'
@@ -2413,13 +2413,18 @@ const rowTextBtnClass =
   </Teleport>
 
   <!-- Shared overlays -->
-  <RecipeConfirmDialog
+  <AppConfirmDialog
     :open="actions.deleteState.open"
     :title="t('webui.recipes.deleteTitleOne', {})"
     :body="t('recipes.deleteModal.message', {})"
     :note="t('recipes.deleteModal.note', {})"
+    :confirm-label="t('common.actions.delete', {})"
+    :icon="Trash2"
     :busy="actions.deleteState.busy"
     :error="actions.deleteState.error"
+    :danger="true"
+    role="alertdialog"
+    test-id-prefix="recipe-confirm"
     @cancel="actions.deleteState.open = false"
     @confirm="actions.confirmDelete((ids) => { emit('deleted', ids); emit('close') })"
   />

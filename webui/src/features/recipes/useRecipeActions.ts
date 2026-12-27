@@ -485,6 +485,18 @@ export function useRecipeActions() {
    * overlay covers it, a live in-detail progress banner and per-item cache invalidation.
    */
   async function openDownloadMissingForRecipe(recipe: Pick<RecipeSummary, 'id' | 'loras'>): Promise<void> {
+    return openDownloadMissingForRecipes([recipe])
+  }
+
+  /**
+   * Multi-recipe variant: merges missing LoRAs across all selected recipes,
+   * deduplicates by version id / hash via `buildRecipeMissingLoraJobs`, and
+   * tracks each combined entry's owner (recipe id + original lora index) so
+   * unresolvable hashes are marked back on the right recipe.
+   */
+  async function openDownloadMissingForRecipes(
+    recipesInput: Array<Pick<RecipeSummary, 'id' | 'loras'>>,
+  ): Promise<void> {
     if (
       batchSummaryState.running ||
       recipeMissingBatchState.phase === 'preparing' ||
@@ -493,7 +505,17 @@ export function useRecipeActions() {
       toast.info(t('webui.download.batchAlreadyRunning', {}))
       return
     }
-    const loras = recipe.loras || []
+    const recipes = (recipesInput || []).filter((r) => r && r.id)
+    if (!recipes.length) return
+    const loras: NonNullable<RecipeSummary['loras']> = []
+    const ownerByCombinedIndex: Array<{ recipeId: string; loraIndex: number }> = []
+    for (const r of recipes) {
+      const list = r.loras || []
+      for (let i = 0; i < list.length; i++) {
+        loras.push(list[i]!)
+        ownerByCombinedIndex.push({ recipeId: r.id, loraIndex: i })
+      }
+    }
     const candidateKeys = new Set<string>()
     for (const l of loras) {
       if (!isRecipeResourceDownloadable(l) || l.exclude) continue
@@ -506,21 +528,22 @@ export function useRecipeActions() {
       return
     }
 
-    const recipeId = recipe.id
+    const singleRecipeId = recipes.length === 1 ? recipes[0]!.id : ''
     if (recipeBatchBannerTimer) clearTimeout(recipeBatchBannerTimer)
     resetRecipeMissingBatchState()
     const seq = ++recipeBatchBannerSeq
     recipeMissingBatchState.phase = 'preparing'
-    recipeMissingBatchState.recipeId = recipeId || null
+    recipeMissingBatchState.recipeId = singleRecipeId || null
     recipeMissingBatchState.total = candidateKeys.size
 
     try {
       const { jobs, loraIndexByJobKey } = await buildRecipeMissingLoraJobs(loras, {
         host: civitaiHostFromSettings(ui.settings),
         onUnresolvableHash: async (index) => {
-          if (!recipeId) return
+          const owner = ownerByCombinedIndex[index]
+          if (!owner) return
           try {
-            await markLoraHashInvalid(recipeId, index)
+            await markLoraHashInvalid(owner.recipeId, owner.loraIndex)
           } catch {
             // Best-effort persistence; still refresh cards below.
           }
@@ -602,16 +625,19 @@ export function useRecipeActions() {
         }
       }
 
-      if (summary && recipeId) {
-        const unresolvableIndices = new Set<number>()
+      if (summary) {
+        const unresolvableOwners = new Map<string, { recipeId: string; loraIndex: number }>()
         for (const r of summary.results) {
           if (!r.ok && !r.cancelled && !r.skipped && isUnresolvableDownloadError(r.error)) {
             const idx = loraIndexByJobKey.get(r.key)
-            if (idx !== undefined) unresolvableIndices.add(idx)
+            const owner = idx !== undefined ? ownerByCombinedIndex[idx] : undefined
+            if (owner) unresolvableOwners.set(`${owner.recipeId}\n${owner.loraIndex}`, owner)
           }
         }
-        if (unresolvableIndices.size) {
-          await Promise.allSettled([...unresolvableIndices].map((i) => markLoraHashInvalid(recipeId, i)))
+        if (unresolvableOwners.size) {
+          await Promise.allSettled(
+            [...unresolvableOwners.values()].map((o) => markLoraHashInvalid(o.recipeId, o.loraIndex)),
+          )
         }
       }
 
@@ -783,6 +809,7 @@ export function useRecipeActions() {
     shareRecipe,
     rematchOne,
     openDownloadMissingForRecipe,
+    openDownloadMissingForRecipes,
     sendCheckpointToWorkflow,
     loadWorkflowToComfy,
     openMove,

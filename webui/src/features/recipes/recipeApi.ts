@@ -88,8 +88,41 @@ export async function rematchSingleRecipe(id: string): Promise<Record<string, un
   return http.post<Record<string, unknown>>(`/api/lm/recipe/${encodeURIComponent(id)}/rematch`, { body: {} })
 }
 
-export async function rematchRecipesBulk(ids: string[]): Promise<Record<string, unknown>> {
-  return http.post<Record<string, unknown>>('/api/lm/recipes/rematch-bulk', { body: { recipe_ids: ids } })
+export interface RematchL4Match {
+  recipe_id: string
+  type?: string
+  entry: string
+  file_name: string
+  lora_index?: number
+}
+
+export interface RematchBulkResponse {
+  success?: boolean
+  error?: string
+  total?: number
+  rematched?: number
+  skipped?: number
+  errors?: number
+  matched_recipes?: number
+  matched_entries?: number
+  unresolved_recipes?: number
+  unresolved_entries?: number
+  l4_matches?: RematchL4Match[]
+  [key: string]: unknown
+}
+
+export async function rematchRecipesBulk(ids: string[], relaxed = false): Promise<RematchBulkResponse> {
+  return http.post<RematchBulkResponse>('/api/lm/recipes/rematch-bulk', { body: { recipe_ids: ids, relaxed } })
+}
+
+export async function restoreRematchMatch(match: RematchL4Match): Promise<void> {
+  const isCheckpoint = match.type === 'checkpoint'
+  const url = isCheckpoint ? '/api/lm/recipe/checkpoint/restore' : '/api/lm/recipe/lora/restore'
+  const body = isCheckpoint
+    ? { recipe_id: match.recipe_id }
+    : { recipe_id: match.recipe_id, lora_index: match.lora_index }
+  const res = await http.post<{ success?: boolean; error?: string }>(url, { body })
+  if (!res?.success) throw new Error(res?.error || 'Restore failed')
 }
 
 export async function startRematchAllRecipes(): Promise<void> {

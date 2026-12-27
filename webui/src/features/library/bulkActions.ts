@@ -10,7 +10,9 @@ import {
   FolderTree,
   Images,
   Layers,
+  Link2,
   RefreshCw,
+  RotateCcw,
   Send,
   Shield,
   Star,
@@ -27,6 +29,8 @@ export interface BulkMenuState {
   /** Send strategy kind (`lora` default keeps Append/Replace flyout). */
   sendKind?: 'lora' | 'model-widget' | 'prompt-append' | 'workflow-open' | 'none'
   wildcardBulk?: boolean
+  /** Build the recipe-specific bulk menu (mirrors classic BulkContextMenu for recipes). */
+  recipeBulk?: boolean
   count: number
   standalone: boolean
   /** Number of selected items whose `skip_metadata_refresh` flag is known true. */
@@ -149,6 +153,31 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
 
   // 2. Attributes
   const favoriteLabel = state.favoriteLabel || t('loras.bulkOperations.setFavorite', undefined, 'Set as Favorite')
+  if (state.recipeBulk) {
+    const deleteLabel =
+      state.count === 1
+        ? translateMenu('webui.recipes.bulkDeleteOne', { count: 1 })
+        : translateMenu('webui.recipes.bulkDeleteCount', { count: state.count })
+    return [
+      item('bulk-rematch', 'loras.contextMenu.rematchMetadata', 'Rematch to local models', 0, Link2),
+      item('bulk-reimport', 'loras.contextMenu.reimportMetadata', 'Re-import from source', 0, RotateCcw),
+      item('bulk-tags', 'webui.bulk.addTags', 'Add tags…', 1, Tags),
+      item('bulk-base-model', 'webui.bulk.setBaseModel', 'Set base model…', 1, Layers),
+      item('bulk-favorite', 'loras.bulkOperations.setFavorite', favoriteLabel, 1, Star, {
+        label: favoriteLabel,
+        disabled: disabled || Boolean(state.favoriteBusy),
+        testid: 'bulk-menu-bulk-favorite',
+      }),
+      item('bulk-rating', 'loras.contextMenu.setContentRating', 'Set content rating…', 1, Shield),
+      item('bulk-download-missing-loras', 'loras.bulkOperations.downloadMissingLoras', 'Download missing LoRAs', 2, Download),
+      item('bulk-move', 'loras.contextMenu.moveToFolder', 'Move to folder…', 3, Folder),
+      item('bulk-clear-selection', 'loras.bulkOperations.clear', 'Clear selection', 4, X),
+      item('bulk-delete', 'webui.bulk.deleteCount', 'Delete…', 5, Trash2, {
+        label: deleteLabel,
+        danger: true,
+      }),
+    ]
+  }
   items.push(
     item('bulk-tags', 'webui.bulk.addTags', 'Add tags…', 2, Tags),
     item('bulk-base-model', 'webui.bulk.setBaseModel', 'Set base model…', 2, Layers),

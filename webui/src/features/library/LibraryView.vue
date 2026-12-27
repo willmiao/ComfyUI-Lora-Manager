@@ -29,6 +29,7 @@ import {
   FolderOpen,
   FolderTree,
   Layers,
+  Link2,
   PanelLeft,
   Shield,
   Stethoscope,
@@ -65,11 +66,20 @@ import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
 import RecipeContextMenu from '@/features/recipes/components/RecipeContextMenu.vue'
+import AppConfirmDialog from '@/components/AppConfirmDialog.vue'
+import RecipeRematchSummaryDialog from '@/features/recipes/components/RecipeRematchSummaryDialog.vue'
 import { importWizardState } from '@/features/recipes/recipeImportState'
 import { useRecipeActions } from '@/features/recipes/useRecipeActions'
 import { recipeFromModel } from '@/api/recipeModelApi'
-import { updateRecipe as updateRecipeMeta, startRematchAllRecipes, fetchRematchProgress } from '@/features/recipes/recipeApi'
-import { http as recipeHttp } from '@/api/http'
+import {
+  updateRecipe as updateRecipeMeta,
+  startRematchAllRecipes,
+  fetchRematchProgress,
+  rematchRecipesBulk,
+} from '@/features/recipes/recipeApi'
+import { isRematchNoop, normalizeRematchSummary, type RematchSummaryData } from '@/features/recipes/rematchSummary'
+import { reimportRecipes } from '@/features/recipes/recipeReimport'
+import { collectRecipeMissingLoraStats } from '@/features/recipes/recipeDownloads'
 import type { RecipeSummary } from '@/features/recipes/recipeTypes'
 import { autoOrganizeSummaryModal, closeAutoOrganizeSummaryModal, runAutoOrganizeApply } from './autoOrganizeRunner'
 const ModelDetailSheet = defineAsyncComponent(
@@ -280,7 +290,10 @@ async function onRecipeMenuSelect(id: string): Promise<void> {
       break
     case 'reimport-metadata':
       try {
-        await recipeHttp.post(`/api/lm/recipe/${encodeURIComponent(recipe.id)}/reimport`, { body: {} })
+        const res = await reimportRecipes([recipe])
+        if (res.failed > 0 || res.completed === 0) {
+          throw new Error(t('toast.recipes.reimportBulkFailed', {}))
+        }
         toast.success(t('webui.menu.metadataRefreshed', {}))
         await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
         await queryClient.invalidateQueries({ queryKey: folderTreeKey })
@@ -768,6 +781,14 @@ function onGridContextMenu(event: MouseEvent): void {
     closeCardMenu()
     closeBulkMenu()
     closeGlobalMenu()
+    if (selection.bulkMode) {
+      // Classic parity: right-clicking a selected card in bulk mode opens the
+      // bulk menu; right-clicking unselected cards suppresses native menu only.
+      if (filePath && selection.isSelected(filePath)) {
+        bulkMenu.value = { x: event.clientX, y: event.clientY }
+      }
+      return
+    }
     const recipeModel = filePath ? modelByPath.value.get(filePath) : undefined
     const recipe = recipeFromModel(recipeModel)
     if (!recipe || !recipeModel) {
@@ -2586,11 +2607,19 @@ const selectedAllFavorited = computed(
     selection.count > 0 &&
     selection.selected.every((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite)),
 )
-const bulkFavoriteLabel = computed(() =>
-  selectedAllFavorited.value
-    ? t('loras.bulkOperations.unfavorite', {}, 'Unfavorite')
-    : t('loras.bulkOperations.setFavorite', {}, 'Set as Favorite'),
+const selectedFavoritedCount = computed(
+  () => selection.selected.filter((p) => Boolean(favoriteOverrides[p] ?? modelByPath.value.get(p)?.favorite)).length,
 )
+const bulkFavoriteLabel = computed(() => {
+  if (selectedAllFavorited.value) return t('loras.bulkOperations.unfavorite', {})
+  if (selectedFavoritedCount.value > 0) {
+    return t('loras.bulkOperations.setFavoriteCount', {
+      favorited: selectedFavoritedCount.value,
+      total: selection.count,
+    })
+  }
+  return t('loras.bulkOperations.setFavorite', {})
+})
 
 async function onBulkFavorite(): Promise<void> {
   if (bulkFavoriteBusy.value || !selection.count) return
@@ -2687,12 +2716,14 @@ function isBulkOverlayOpen(): boolean {
       autoOrganizeState.open ||
       autoOrganizeSummaryModal.open ||
       Boolean(filenameDialogScope.value)
+      || bulkRematchOptions.open
+      || bulkRematchSummary.open
+      || bulkDownloadMissing.open
   )
 }
 
-const RECIPE_BULK_MENU_IDS = new Set(['bulk-move', 'bulk-favorite', 'bulk-delete'])
 const bulkMenuItems = computed<ContextMenuActionItem[]>(() => {
-  const items = buildBulkMenuItems(
+  return buildBulkMenuItems(
     {
       count: selection.count,
       standalone: Boolean(ui.settings.standalone_mode),
@@ -2702,10 +2733,10 @@ const bulkMenuItems = computed<ContextMenuActionItem[]>(() => {
       favoriteBusy: bulkFavoriteBusy.value,
       sendKind: profile.sendKind,
       wildcardBulk: profile.wildcardActivation,
+      recipeBulk: isRecipeLibrary.value,
     },
     (key, params, fallback) => t(key, (params || {}) as Record<string, string | number>, fallback),
   )
-  return isRecipeLibrary.value ? items.filter((item) => RECIPE_BULK_MENU_IDS.has(String(item.id))) : items
 })
 
 const selectedSkipCounts = computed(() => {
@@ -2748,8 +2779,17 @@ function onBulkMenuSelect(id: string): void {
     case 'bulk-enrich-ai':
       onRequestEnrichModels(selectedModelsWithFallback())
       break
-    case 'bulk-tags':
+  case 'bulk-tags':
       openBulkTagsDialog()
+      break
+    case 'bulk-rematch':
+      openBulkRematchDialog()
+      break
+    case 'bulk-reimport':
+      void onBulkReimportRecipes()
+      break
+    case 'bulk-download-missing-loras':
+      openBulkDownloadMissingDialog()
       break
     case 'bulk-favorite':
       void onBulkFavorite()
@@ -2842,10 +2882,177 @@ async function runBulkLoop(
       ? t('webui.bulk.cancelledSummary', { ok: summary.succeeded }, `Cancelled after ${summary.succeeded} updated`)
       : summary.failed > 0
         ? t('webui.bulk.partialResultFail', { ok: summary.succeeded, fail: summary.failed, name: failHint }, `${summary.succeeded} updated, ${summary.failed} failed${failHint}`)
-        : t('webui.bulk.doneSummary', { count: summary.succeeded }, `${summary.succeeded} models updated`),
+        : isRecipeLibrary.value
+          ? t('webui.recipes.bulkDoneSummary', { count: summary.succeeded })
+          : t('webui.bulk.doneSummary', { count: summary.succeeded }, `${summary.succeeded} models updated`),
   )
   // D11: auto-exit bulk on completed run (not user cancellation).
   if (!summary.cancelled) selection.exitBulk()
+}
+
+/* Recipe bulk operations (classic BulkContextMenu parity) */
+function selectedRecipesForBulk(): RecipeSummary[] {
+  const out: RecipeSummary[] = []
+  for (const id of selection.selected) {
+    const model = modelByPath.value.get(id) || selectedModelCache.get(id)
+    const recipe = recipeFromModel(model)
+    if (recipe?.id) out.push(recipe)
+    else out.push({ id, title: model?.model_name || id, loras: [] } as unknown as RecipeSummary)
+  }
+  return out
+}
+
+async function invalidateRecipeCaches(): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) }),
+    queryClient.invalidateQueries({ queryKey: ['recipes'] }),
+    queryClient.invalidateQueries({ queryKey: folderTreeKey }),
+  ])
+}
+
+const bulkRematchOptions = reactive({
+  open: false,
+  busy: false,
+  relaxed: false,
+  ids: [] as string[],
+})
+const bulkRematchSummary = reactive({
+  open: false,
+  summary: null as RematchSummaryData | null,
+})
+
+function openBulkRematchDialog(): void {
+  if (!selection.count) return
+  bulkRematchOptions.ids = [...selection.selected]
+  bulkRematchOptions.relaxed = false
+  bulkRematchOptions.busy = false
+  bulkRematchSummary.summary = null
+  bulkRematchOptions.open = true
+}
+
+async function onBulkRematchConfirm(): Promise<void> {
+  if (bulkRematchOptions.busy || !bulkRematchOptions.ids.length) return
+  bulkRematchOptions.busy = true
+  const ids = [...bulkRematchOptions.ids]
+  try {
+    const result = await rematchRecipesBulk(ids, bulkRematchOptions.relaxed)
+    if (result.success === false) throw new Error(result.error || 'Rematch failed')
+    const summary = normalizeRematchSummary(result, ids.length, 'bulk')
+    await invalidateRecipeCaches()
+    bulkRematchOptions.open = false
+    if (isRematchNoop(summary)) {
+      toast.info(t('toast.recipes.rematchSkipped', { total: summary.total }))
+    } else {
+      bulkRematchSummary.summary = summary
+      bulkRematchSummary.open = true
+    }
+    selection.exitBulk()
+  } catch (error) {
+    toast.error(t('toast.recipes.rematchFailed', { message: (error as Error)?.message || '' }))
+    bulkRematchOptions.open = false
+  } finally {
+    bulkRematchOptions.busy = false
+  }
+}
+
+function onBulkRematchUndone(): void {
+  void invalidateRecipeCaches()
+}
+
+// Progress is reported through Task Dock / Task Center, matching LoRAs bulk runs (no modal overlay).
+const activeReimportTaskId = ref('')
+
+async function onBulkReimportRecipes(): Promise<void> {
+  if (activeReimportTaskId.value || !selection.count) return
+  const recipes = selectedRecipesForBulk()
+  if (!recipes.length) return
+  const total = recipes.length
+  const taskId = `recipe-reimport-${Date.now()}`
+  activeReimportTaskId.value = taskId
+  let cancelRequested = false
+
+  taskStore.upsert({
+    id: taskId,
+    kind: 'bulk',
+    title: t('loras.contextMenu.reimportMetadata', {}),
+    status: 'running',
+    progress: 0,
+    currentLabel: '',
+    detail: `0 / ${total}`,
+    counters: { ok: 0, fail: 0 },
+    canCancel: true,
+    createdAt: Date.now(),
+  })
+  taskStore.registerCancelHandler(taskId, () => {
+    cancelRequested = true
+    taskStore.patch(taskId, { canCancel: false, currentLabel: t('common.status.cancelling', {}) })
+  })
+
+  try {
+    const res = await reimportRecipes(recipes, {
+      isCancelled: () => cancelRequested,
+      onProgress: (p) => {
+        taskStore.patch(taskId, {
+          progress: p.total ? Math.round((p.processed / p.total) * 100) : 100,
+          currentLabel: p.label,
+          detail: `${p.processed} / ${p.total}`,
+        })
+      },
+    })
+    await invalidateRecipeCaches()
+    if (res.completed > 0 && !res.cancelled) selection.exitBulk()
+    taskStore.patch(taskId, {
+      status: res.cancelled ? 'cancelled' : res.failed > 0 ? 'error' : 'completed',
+      canCancel: false,
+      progress: 100,
+      counters: { ok: res.completed, fail: res.failed },
+      detail: `${res.completed + res.failed} / ${total}`,
+      currentLabel: '',
+      ...(res.failed > 0 ? { errorText: `${res.failed} failed` } : {}),
+    })
+    const summaryMsg = t('toast.recipes.reimportBulkComplete', {
+      completed: res.completed,
+      failed: res.failed,
+      total,
+    })
+    if (res.failed > 0 || res.cancelled) toast.warning(summaryMsg)
+    else toast.success(summaryMsg)
+  } catch (error) {
+    taskStore.patch(taskId, { status: 'error', canCancel: false, errorText: (error as Error)?.message || '' })
+    toast.error((error as Error)?.message || t('toast.recipes.reimportBulkFailed', {}))
+  } finally {
+    taskStore.unregisterCancelHandler(taskId)
+    activeReimportTaskId.value = ''
+  }
+}
+
+const bulkDownloadMissing = reactive({
+  open: false,
+  recipes: [] as RecipeSummary[],
+  uniqueCount: 0,
+  totalMissingCount: 0,
+  previewNames: [] as string[],
+})
+
+function openBulkDownloadMissingDialog(): void {
+  if (!selection.count) return
+  const recipes = selectedRecipesForBulk()
+  const stats = collectRecipeMissingLoraStats(recipes)
+  if (stats.uniqueCount === 0) {
+    toast.info(t('toast.recipes.noMissingLorasInSelection', {}))
+    return
+  }
+  bulkDownloadMissing.recipes = recipes
+  bulkDownloadMissing.uniqueCount = stats.uniqueCount
+  bulkDownloadMissing.totalMissingCount = stats.totalMissingCount
+  bulkDownloadMissing.previewNames = stats.previewNames
+  bulkDownloadMissing.open = true
+}
+
+function onBulkDownloadMissingConfirm(): void {
+  const recipes = [...bulkDownloadMissing.recipes]
+  bulkDownloadMissing.open = false
+  if (recipes.length) void recipeActions.openDownloadMissingForRecipes(recipes)
 }
 
 /* Bulk tags */
@@ -2857,7 +3064,7 @@ const prioritySuggestions = ref<string[]>([])
 function openBulkTagsDialog(): void {
   if (!selection.count) return
   bulkTagsOpen.value = true
-  if (!prioritySuggestions.value.length) {
+  if (!isRecipeLibrary.value && !prioritySuggestions.value.length) {
     void fetchPriorityTags(undefined, profile.modelType)
       .then((tags) => {
         prioritySuggestions.value = tags
@@ -2984,7 +3191,9 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
     if (paths.length === 1) {
       const res = await modelApi.moveModel(paths[0]!, payload.targetPath, payload.useDefaultPaths)
       if (detailPath.value === paths[0] && res.new_file_path) pushDetail(res.new_file_path, 'replace')
-      toast.success(t('webui.bulk.movedOne', {}, 'Model moved'))
+      toast.success(
+        isRecipeLibrary.value ? t('webui.recipes.moveSuccessOne', { count: 1 }) : t('webui.bulk.movedOne', {}),
+      )
       moveState.open = false
       await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       await queryClient.invalidateQueries({ queryKey: folderTreeKey })
@@ -3008,7 +3217,11 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
         selection.selectIds(moveState.filePaths, false)
       } else {
         moveState.open = false
-        toast.success(t('webui.bulk.movedMany', { count: summary.success_count }, `${summary.success_count} models moved`))
+        toast.success(
+          isRecipeLibrary.value
+            ? t('webui.recipes.moveSuccessMany', { count: summary.success_count })
+            : t('webui.bulk.movedMany', { count: summary.success_count }),
+        )
         selection.exitBulk()
       }
     }
@@ -4723,6 +4936,7 @@ function clearFilters(): void {
       :count="selection.count"
       :suggestions="prioritySuggestions"
       :busy="bulkTagsBusy"
+      :item-kind="isRecipeLibrary ? 'recipes' : 'models'"
       @apply="onBulkTagsApply"
       @close="bulkTagsOpen = false"
     />
@@ -4761,6 +4975,28 @@ function clearFilters(): void {
       :preview-url="confirmState.targets[0]?.preview_url || ''"
       :busy="confirmState.busy"
       :error="confirmState.error"
+      :title-override="
+        isRecipeLibrary
+          ? confirmState.kind === 'bulk-delete'
+            ? t('webui.recipes.deleteTitleMany', { count: confirmState.filePaths.length })
+            : t('webui.recipes.deleteTitleOne', {})
+          : ''
+      "
+      :message-override="
+        isRecipeLibrary
+          ? confirmState.kind === 'bulk-delete'
+            ? t('webui.recipes.deleteBodyMany', { count: confirmState.filePaths.length })
+            : t('recipes.deleteModal.message', {})
+          : ''
+      "
+      :warning-override="isRecipeLibrary ? t('modals.deleteRecipe.recoverableWarning', {}) : ''"
+      :accept-label-override="
+        isRecipeLibrary
+          ? confirmState.kind === 'bulk-delete'
+            ? t('webui.recipes.bulkDeleteCta', { count: confirmState.filePaths.length })
+            : t('common.actions.delete', {})
+          : ''
+      "
       @confirm="onConfirmAction"
       @cancel="confirmState.open = false"
     />
@@ -4992,6 +5228,69 @@ function clearFilters(): void {
       @select="(id) => { void onRecipeMenuSelect(id) }"
       @close="recipeCardMenu = null"
     />
+    <template v-if="isRecipeLibrary">
+      <AppConfirmDialog
+        :open="bulkRematchOptions.open"
+        :title="t('modals.rematchOptions.title', {})"
+        :body="t('modals.rematchOptions.messageBulk', { count: bulkRematchOptions.ids.length })"
+        :icon="Link2"
+        :confirm-label="t('modals.rematchOptions.confirmButton', {})"
+        :busy="bulkRematchOptions.busy"
+        test-id-prefix="recipe-rematch-options"
+        @confirm="onBulkRematchConfirm"
+        @cancel="bulkRematchOptions.open = false"
+      >
+        <label
+          class="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-2 p-3 transition hover:border-line-strong"
+          data-testid="recipe-rematch-relaxed-label"
+        >
+          <input
+            v-model="bulkRematchOptions.relaxed"
+            type="checkbox"
+            class="mt-0.5 size-4 accent-[var(--lm-accent)]"
+            :disabled="bulkRematchOptions.busy"
+            data-testid="recipe-rematch-relaxed"
+          />
+          <span class="min-w-0">
+            <span class="block text-xs font-medium text-ink">
+              {{ t('modals.rematchOptions.relaxedLabel', {}) }}
+            </span>
+            <span class="mt-1 block text-xs leading-relaxed text-muted">
+              {{ t('modals.rematchOptions.relaxedDescription', {}) }}
+            </span>
+          </span>
+        </label>
+      </AppConfirmDialog>
+      <RecipeRematchSummaryDialog
+        :open="bulkRematchSummary.open"
+        :summary="bulkRematchSummary.summary"
+        @close="bulkRematchSummary.open = false"
+        @undone="onBulkRematchUndone"
+      />
+      <AppConfirmDialog
+        :open="bulkDownloadMissing.open"
+        :title="t('modals.bulkDownloadMissingLoras.title', {})"
+        :body="t('modals.bulkDownloadMissingLoras.message', { uniqueCount: bulkDownloadMissing.uniqueCount, totalCount: bulkDownloadMissing.totalMissingCount })"
+        :note="t('modals.bulkDownloadMissingLoras.note', {})"
+        :icon="Download"
+        :confirm-label="t('modals.bulkDownloadMissingLoras.downloadButton', { count: bulkDownloadMissing.uniqueCount })"
+        test-id-prefix="recipe-bulk-download"
+        @confirm="onBulkDownloadMissingConfirm"
+        @cancel="bulkDownloadMissing.open = false"
+      >
+        <div class="mt-3 rounded-xl border border-line bg-surface-2 p-3">
+          <div class="mb-1.5 text-xs font-medium text-ink">
+            {{ t('modals.bulkDownloadMissingLoras.previewTitle', {}) }}
+          </div>
+          <ul class="m-0 max-h-36 list-none space-y-1 overflow-y-auto p-0 text-xs text-muted">
+            <li v-for="(name, index) in bulkDownloadMissing.previewNames.slice(0, 8)" :key="`${name}-${index}`" class="truncate">{{ name }}</li>
+          </ul>
+          <p v-if="bulkDownloadMissing.uniqueCount > 8" class="m-0 mt-1.5 text-xs text-muted">
+            {{ t('modals.bulkDownloadMissingLoras.moreItems', { count: bulkDownloadMissing.uniqueCount - 8 }) }}
+          </p>
+        </div>
+      </AppConfirmDialog>
+    </template>
     <NodeSelectorPopover
       v-if="isRecipeLibrary"
       :open="recipeActions.nodeSelector.open"
