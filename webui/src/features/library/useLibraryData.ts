@@ -122,7 +122,8 @@ export function useLibraryData(
 
   const activePageNumbers = computed(() => {
     const totalPages = lastKnownTotal.value > 0 ? Math.max(1, Math.ceil(lastKnownTotal.value / LORA_PAGE_SIZE)) : undefined
-    const prefetch = lastKnownTotal.value > 0 ? 2 : 1
+    // Keep one page of prefetch on each side; row overscan already covers several screens.
+    const prefetch = 1
     return pagesForItemRange(
       windowRange.value.start,
       windowRange.value.end,
@@ -223,8 +224,22 @@ export function useLibraryData(
   // Global result-set index per loaded file_path (page offset within page), so
   // detail prev/next is not bounded by which window pages happen to be active.
   const globalIndexByPath = computed(() => {
+    // Touch reactive window map so active page changes recompute the index.
+    const activeMap = pageDataMap.value
     const map = new Map<string, number>()
-    for (const [pageNumber, data] of pageDataMap.value.entries()) {
+    // Also include recently visited list pages still held in TanStack cache (gcTime 30s)
+    // so detail items just scrolled out of the active window keep global indices.
+    for (const [key, cached] of queryClient.getQueriesData({ queryKey: baseQueryKey.value })) {
+      const pageNumber = Number((key as unknown[])[(key as unknown[]).length - 1])
+      const data = (cached as { items?: LoraModel[] } | undefined) ?? (activeMap.get(pageNumber) as never)
+      if (!Number.isInteger(pageNumber) || pageNumber < 1 || !data || !Array.isArray(data.items)) continue
+      const base = (pageNumber - 1) * LORA_PAGE_SIZE
+      for (let i = 0; i < data.items.length; i++) {
+        const fp = data.items[i]?.file_path
+        if (fp && !map.has(fp)) map.set(fp, base + i)
+      }
+    }
+    for (const [pageNumber, data] of activeMap.entries()) {
       if (!data || !Array.isArray(data.items)) continue
       const base = (pageNumber - 1) * LORA_PAGE_SIZE
       for (let i = 0; i < data.items.length; i++) {

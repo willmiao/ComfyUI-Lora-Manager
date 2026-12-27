@@ -220,8 +220,11 @@ afterEach(() => {
 describe('LibraryView windowed performance regressions', () => {
   it('detail next stays enabled past loaded window end and steps into adjacent item; prev uses global indices', async () => {
     await mountLibrary('/loras')
-    const maxLoadedPage = Math.max(...listCalls())
-    const lastWindowIdx = maxLoadedPage * PAGE_SIZE - 1
+    const renderedIndices = [...document.querySelectorAll<HTMLElement>('[data-testid="model-card"]')]
+      .map((el) => Number(el.getAttribute('data-file-path')?.match(/model_(\d+)\.safetensors/)?.[1] ?? -1))
+      .filter((n) => n >= 0)
+    const lastWindowIdx = Math.max(...renderedIndices)
+    expect(lastWindowIdx).toBeGreaterThan(0)
     expect(lastWindowIdx).toBeLessThan(TOTAL - 1)
 
     await router.replace({ path: '/loras', query: { model: `/m/model_${lastWindowIdx}.safetensors` } })
@@ -305,6 +308,21 @@ describe('LibraryView windowed performance regressions', () => {
 
     expect(listCalls().length).toBeGreaterThan(listBefore)
     expect(updateBadgeCalls()).toBe(badgeBefore)
+  })
+
+  it('toggles card star aria-pressed optimistically via list cache without refetching list pages', async () => {
+    await mountLibrary('/loras')
+    const before = document.querySelector<HTMLElement>('[data-testid="card-favorite"]')!
+    expect(before.getAttribute('aria-pressed')).toBe('false')
+    const listBefore = listCalls().length
+
+    before.click()
+    await settle(30)
+
+    const after = document.querySelector<HTMLElement>('[data-testid="card-favorite"]')!
+    expect(after.getAttribute('aria-pressed')).toBe('true')
+    expect(api.saveModelMetadata).toHaveBeenCalledWith(expect.any(String), { favorite: true })
+    expect(listCalls().length).toBe(listBefore)
   })
 
   it('recipes masonry virtualizes DOM cards, disables hidden grid cards, and loads pages sequentially on scroll', async () => {

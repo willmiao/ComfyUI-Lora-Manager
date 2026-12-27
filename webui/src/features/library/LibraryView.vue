@@ -176,6 +176,7 @@ import { searchOptionsKey, useLibraryData } from './useLibraryData'
 import { useMasonryData } from './useMasonryData'
 import { useVirtualMasonry } from './useVirtualMasonry'
 import { useVirtualRows, type VirtualGridRow } from './useVirtualRows'
+import { createRangeThrottle } from './virtualWindow'
 import { matchesExactClientFilters } from './clientFilterMatch'
 import { useSelectionStore } from '@/stores/selection'
 import { useToastStore } from '@/stores/toasts'
@@ -2174,10 +2175,14 @@ const vgrid = useVirtualRows({
   enabled: computed(() => !isRecipeMasonry.value),
 })
 
+const gridRangeThrottle = createRangeThrottle<{ start: number; end: number }>(120, (range) => {
+  gridWindowRange.value = range
+})
+
 watch(
   vgrid.windowRange,
   (range) => {
-    if (!isRecipeMasonry.value) gridWindowRange.value = range
+    if (!isRecipeMasonry.value) gridRangeThrottle.push(range)
   },
   { immediate: true },
 )
@@ -2245,6 +2250,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  gridRangeThrottle.cancel()
   gridResizeObserver?.disconnect()
   gridResizeObserver = null
   shellResizeObserver?.disconnect()
@@ -2263,6 +2269,8 @@ watch(detailPath, () => {
 
 // Reset scroll on narrowing/sort change; keep bulk selection across filters (D4).
 watch(narrowKey, () => {
+  gridRangeThrottle.cancel()
+  gridWindowRange.value = { start: 0, end: 120 }
   vgrid.resetScrollToTop()
   if (isRecipeMasonry.value) masonryVirtual.reset()
 })
@@ -2270,6 +2278,7 @@ watch(narrowKey, () => {
 // Switching between fixed-pitch grid and variable-height masonry invalidates
 // scroll geometry; start each layout at the top with a fresh window.
 watch(isRecipeMasonry, (masonryMode) => {
+  gridRangeThrottle.cancel()
   vgrid.resetScrollToTop()
   gridWindowRange.value = { start: 0, end: 240 }
   if (masonryMode) masonryVirtual.reset()
@@ -2469,11 +2478,16 @@ function onActivate(model: LoraModel, modifiers?: { shiftKey?: boolean }): void 
 // ---------------------------------------------------------------------------
 // Favorites
 // ---------------------------------------------------------------------------
+const favoriteCacheRollback = new Map<string, boolean>()
 const favoriteMutation = useMutation({
   mutationFn: ({ model, next }: { model: LoraModel; next: boolean }) =>
     modelApi.saveMetadata(model.file_path, { favorite: next }),
   onMutate: ({ model, next }) => {
+    favoriteCacheRollback.set(model.file_path, favoriteOverrides[model.file_path] ?? Boolean(model.favorite))
     favoriteOverrides[model.file_path] = next
+    // Grid cards read cell.model from getItemAt (window query cache), not displayModels;
+    // patch list cache optimistically so card stars update immediately without refetching.
+    patchModelInListCache(model.file_path, { favorite: next })
     pendingFavorites.add(model.file_path)
   },
   onSuccess: async (_data, { next }) => {
@@ -2488,10 +2502,13 @@ const favoriteMutation = useMutation({
     }
   },
   onError: (_error, { model }) => {
+    const prev = favoriteCacheRollback.get(model.file_path)
+    if (prev !== undefined) patchModelInListCache(model.file_path, { favorite: prev })
     delete favoriteOverrides[model.file_path]
     toast.error(t('modelCard.favorites.updateFailed', {}, 'Failed to update favorite status'))
   },
   onSettled: (_data, _error, { model }) => {
+    favoriteCacheRollback.delete(model.file_path)
     pendingFavorites.delete(model.file_path)
   },
 })

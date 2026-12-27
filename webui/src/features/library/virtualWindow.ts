@@ -105,3 +105,58 @@ export function visibleRowWindow(
   const endRow = Math.min(rows, lastVisibleExcl + overscanRows)
   return { startRow, endRow, firstVisibleRow: firstVisible, lastVisibleRowExclusive: lastVisibleExcl }
 }
+
+
+/**
+ * Leading + trailing throttle for virtual window range updates. During fast
+ * scrollbar drags `rowWindow` can change on every frame (~60 Hz); throttling to
+ * one commit per `intervalMs` prevents `useQueries` from subscribing to and
+ * fetching intermediate windows the user is merely passing through, while the
+ * trailing timer guarantees the final resting position is always committed.
+ */
+export function createRangeThrottle<T>(
+  intervalMs: number,
+  emit: (value: T) => void,
+): { push: (value: T) => void; flush: () => void; cancel: () => void } {
+  let lastEmitAt = 0
+  let pending: T | null = null
+  let hasPending = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  function flush(): void {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (!hasPending) return
+    const value = pending as T
+    pending = null
+    hasPending = false
+    lastEmitAt = Date.now()
+    emit(value)
+  }
+
+  function push(value: T): void {
+    const now = Date.now()
+    if (timer === null && now - lastEmitAt >= intervalMs) {
+      lastEmitAt = now
+      emit(value)
+      return
+    }
+    pending = value
+    hasPending = true
+    if (timer === null) {
+      const wait = Math.max(0, intervalMs - (now - lastEmitAt))
+      timer = setTimeout(flush, wait)
+    }
+  }
+
+  function cancel(): void {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    pending = null
+    hasPending = false
+  }
+
+  return { push, flush, cancel }
+}

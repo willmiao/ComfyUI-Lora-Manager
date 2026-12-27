@@ -7,7 +7,7 @@ from collections import OrderedDict
 logger = logging.getLogger(__name__)
 from typing import Any, Callable, ClassVar, Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
-from natsort import natsorted
+from natsort import natsort_keygen
 
 from ..utils.paid_access import parse_civitai_timestamp
 from .auto_tag_service import extract_auto_tags
@@ -34,6 +34,34 @@ SUPPORTED_SORT_MODES = [
 # Is this in use?
 
 DISPLAY_NAME_MODES = {"model_name", "file_name"}
+
+# Memoized natural-sort key computation. natsorted() re-runs regex tokenization
+# on every string on every sort (tens of milliseconds per 20k items). Caching the
+# exact natsort_keygen output by the raw string/pair is a pure-function memo:
+# the sort keys are identical to natsorted() by construction, with zero invalidation
+# needed beyond a bounded size cap.
+_NAT_ID_KEYGEN = natsort_keygen(key=lambda x: x)
+_NAT_KEY_MEMO: Dict[Any, Any] = {}
+_NAT_KEY_MEMO_MAX = 131072
+
+
+def _memo_nat_key(raw_key: Any) -> Any:
+    k = _NAT_KEY_MEMO.get(raw_key)
+    if k is None:
+        if len(_NAT_KEY_MEMO) >= _NAT_KEY_MEMO_MAX:
+            _NAT_KEY_MEMO.clear()
+        k = _NAT_ID_KEYGEN(raw_key)
+        _NAT_KEY_MEMO[raw_key] = k
+    return k
+
+
+def _natsorted_memo(
+    data: List[Dict[str, Any]],
+    key: Callable[[Dict[str, Any]], Any],
+    reverse: bool = False,
+) -> List[Dict[str, Any]]:
+    """Drop-in natsorted() with memoized natural keys (identical sort order)."""
+    return sorted(data, reverse=reverse, key=lambda item: _memo_nat_key(key(item)))
 
 
 def sort_by_published_at(
@@ -120,8 +148,8 @@ def sort_by_tag_order(
 
     result = []
     for bucket in buckets:
-        result.extend(natsorted(bucket, key=tie_key))
-    result.extend(natsorted(unmatched, key=tie_key))
+        result.extend(_natsorted_memo(bucket, key=tie_key))
+    result.extend(_natsorted_memo(unmatched, key=tie_key))
     return result
 
 
@@ -169,6 +197,12 @@ class ModelCache:
     _sort_cache: OrderedDict = field(
         init=False, repr=False, default_factory=OrderedDict
     )
+    _data_revision: int = field(init=False, repr=False, default=0)
+
+    @property
+    def cache_revision(self) -> int:
+        """Monotonic counter bumped on in-place item mutations and sort resets."""
+        return self._data_revision
 
     def __post_init__(self):
         self._lock = asyncio.Lock()
@@ -254,6 +288,7 @@ class ModelCache:
         if file_path and isinstance(file_path, str):
             self.auto_tags_map[file_path] = result
             self._auto_tag_sigs[file_path] = self._auto_tag_signature(item)
+            self._data_revision += 1
         return result
 
     def _get_display_name(self, item: Dict[str, Any]) -> str:
@@ -479,6 +514,7 @@ class ModelCache:
             # Raw data may have been added, removed, or replaced in place:
             # every previously cached sort order is potentially stale.
             self._sort_cache.clear()
+            self._data_revision += 1
             if sort_key is not None:
                 sorted_data = self._sort_data(self.raw_data, sort_key, order, seed)
                 self._last_sorted_data = sorted_data
@@ -510,7 +546,7 @@ class ModelCache:
         reverse = (order == 'desc')
         if sort_key == 'name':
             # Natural sort by configured display name, case-insensitive, with file_path as tie-breaker
-            result = natsorted(
+            result = _natsorted_memo(
                 data,
                 key=lambda x: (
                     self._get_display_name(x).lower(),
@@ -563,7 +599,7 @@ class ModelCache:
         elif sort_key == 'versions_count':
             # Pre-dedup sort: fall back to name sort.
             # Actual re-sort by version_count happens in get_paginated_data after dedup.
-            result = natsorted(
+            result = _natsorted_memo(
                 data,
                 key=lambda x: (
                     self._get_display_name(x).lower(),
@@ -633,6 +669,7 @@ class ModelCache:
         keep_key = self._last_sort if (keep_mru and self._last_sort[0] is not None) else None
         keep_entry = self._sort_cache.get(keep_key) if keep_key is not None else None
         self._sort_cache.clear()
+        self._data_revision += 1
         if keep_key is not None and keep_entry is not None:
             self._sort_cache[keep_key] = keep_entry
 
@@ -648,6 +685,7 @@ class ModelCache:
             # Name-based orders depend on the display mode; drop all cached
             # sorts and refresh the MRU entry if one is active.
             self._sort_cache.clear()
+            self._data_revision += 1
 
             sort_key, order, seed = self._last_sort
             if sort_key is not None:
@@ -671,6 +709,7 @@ class ModelCache:
                 if item['file_path'] == file_path:
                     item['preview_url'] = preview_url
                     item['preview_nsfw_level'] = preview_nsfw_level
+                    self._data_revision += 1
                     break
             else:
                 return False  # Model not found
@@ -696,4 +735,6 @@ class ModelCache:
                     item["preview_url"] = ""
                     item["preview_nsfw_level"] = 0
                     cleared += 1
+            if cleared:
+                self._data_revision += 1
         return cleared
