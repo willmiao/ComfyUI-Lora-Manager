@@ -440,6 +440,17 @@ describe('RecipeDetailSheet resources behavior (P0/P1 + direct downloads)', () =
     wrapper2.unmount()
   })
 
+  it('orders in-library LoRA row Send before Copy like other action surfaces', async () => {
+    const wrapper = await mountSheet({
+      loras: [{ name: 'LocalLora', inLibrary: true, localPath: '/models/loras/LocalLora.safetensors', modelVersionId: 10, strength: 1 }],
+    })
+    const row = docQuery('[data-testid="recipe-resource-lora"]')
+    const order = Array.from(row.querySelectorAll<HTMLElement>('[data-testid="recipe-lora-row-send"], [data-testid="recipe-lora-row-copy"]'))
+      .map((el) => el.dataset.testid)
+    expect(order).toEqual(['recipe-lora-row-send', 'recipe-lora-row-copy'])
+    wrapper.unmount()
+  })
+
   it('header missing badge counts only strict downloadable non-excluded LoRAs and runs batch direct download', async () => {
     const wrapper = await mountSheet({
       loras: [

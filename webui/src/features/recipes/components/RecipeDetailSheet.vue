@@ -2189,22 +2189,22 @@ const rowTextBtnClass =
                           <button
                             type="button"
                             class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-                            :aria-label="t('recipes.resources.copyLoraSyntaxTooltip', {})"
-                            :title="t('recipes.resources.copyLoraSyntaxTooltip', {})"
-                            data-testid="recipe-lora-row-copy"
-                            @click.stop="actions.copySyntax(props.recipeId, idx)"
-                          >
-                            <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
                             :aria-label="t('recipes.resources.sendLoraTooltip', {})"
                             :title="t('recipes.resources.sendLoraTooltip', {})"
                             data-testid="recipe-lora-row-send"
                             @click.stop="actions.sendSingleLoraToken(props.recipeId, idx)"
                           >
                             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            class="grid size-7 place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
+                            :aria-label="t('recipes.resources.copyLoraSyntaxTooltip', {})"
+                            :title="t('recipes.resources.copyLoraSyntaxTooltip', {})"
+                            data-testid="recipe-lora-row-copy"
+                            @click.stop="actions.copySyntax(props.recipeId, idx)"
+                          >
+                            <Copy :size="13" :stroke-width="1.7" aria-hidden="true" />
                           </button>
                         </template>
 
