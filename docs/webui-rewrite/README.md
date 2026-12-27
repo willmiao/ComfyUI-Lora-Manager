@@ -185,12 +185,16 @@ fixes the scale:
   Dark `subtle`/`faint` are `#878e9a` / `#777e89` (≥4.8:1 on ground/rail);
   light `subtle`/`faint` are `#5f656f` / `#666c76` (≥4.7:1); `faint` is no
   longer used for meaningful small text below AA.
-- **Grid & content**: content max-width 2080px; default density uses 5 columns
-  up to 1759px, 6 columns 1760–2199px, 7 columns from 2200px. Measured cards:
-  218px at 1440, 259px at 1920, 275px at 2560 (old UI: 283 / 270 / 290).
-  `medium` caps content at 1960px (6 columns from 1600, 7 from 2200; 258px at
-  2560); `compact` restores the old 1760px cap and 7 columns from 1920 (230px
-  at 2560). Density comes from the existing `display_density` setting.
+- **Grid & content**: all densities share the 2080px content cap; density
+  changes cards per row. Default: 5 columns up to 1759px, 6 at 1760–2199px,
+  7 from 2200px. Medium: 5 up to 1439px, 6 at 1440–1759px, 7 at 1760–2199px,
+  8 from 2200px. Compact: 5 up to 1439px, 6 at 1440–1599px, 7 at 1600–1759px,
+  8 at 1760–2199px, 9 from 2200px. At 2560px that gives 7 / 8 / 9 columns and
+  ~275 / 239 / 211px cards (old UI: 283 / 270 / 290). Density comes from the
+  existing `display_density` setting. Column tiers are computed in
+  `gridDensity.ts` from viewport breakpoints and bounded by the measured grid
+  width (232px rail, gutters, scrollbar and docked Filter Inspector); virtual
+  rows re-measure their pitch whenever density changes card height.
 - **Card title protection (Option B)**: the original full-cover scrim
   (`0.97` at the bottom, fading out at 78% height) darkened everything except
   the top ~22% of the cover and made the grid feel dim. It is replaced by a

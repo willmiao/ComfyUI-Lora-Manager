@@ -179,6 +179,7 @@ import { useMasonryData } from './useMasonryData'
 import { useVirtualMasonry } from './useVirtualMasonry'
 import { useVirtualRows, type VirtualGridRow } from './useVirtualRows'
 import { createRangeThrottle } from './virtualWindow'
+import { computeGridColumns } from './gridDensity'
 import { matchesExactClientFilters } from './clientFilterMatch'
 import { useSelectionStore } from '@/stores/selection'
 import { useToastStore } from '@/stores/toasts'
@@ -2164,6 +2165,7 @@ function loadMore(): void {
 
 const gridEl = ref<HTMLElement | null>(null)
 const gridWidth = ref(0)
+const viewportWidth = ref(typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280)
 let gridResizeObserver: ResizeObserver | null = null
 const libraryShellEl = ref<HTMLElement | null>(null)
 const shellWidth = ref(0)
@@ -2188,27 +2190,16 @@ const backToTopPositionClass = computed(() =>
     : 'bottom-20 right-5 z-[75]',
 )
 
-function computeGridColumns(width: number, density: string): number {
-  if (width < 520) return 2
-  if (width < 760) return 3
-  if (width < 1020) return 4
-  if (width < 1360) return 5
-  if (density === 'compact' && width >= 1680) return 7
-  if (width < 1680) return density === 'default' ? 5 : 6
-  if (width < 1960) return 6
-  return 7
-}
-
 const gridColumnStyle = computed(() =>
   gridWidth.value > 0
-    ? { gridTemplateColumns: `repeat(${computeGridColumns(gridWidth.value, String(ui.density || 'default'))}, minmax(0, 1fr))` }
+    ? { gridTemplateColumns: `repeat(${computeGridColumns(gridWidth.value, String(ui.density || 'default'), viewportWidth.value)}, minmax(0, 1fr))` }
     : undefined,
 )
 
 const resolvedGridColumns = computed(() =>
   gridWidth.value > 0
-    ? computeGridColumns(gridWidth.value, String(ui.density || 'default'))
-    : computeGridColumns(typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280, String(ui.density || 'default')),
+    ? computeGridColumns(gridWidth.value, String(ui.density || 'default'), viewportWidth.value)
+    : computeGridColumns(viewportWidth.value, String(ui.density || 'default'), viewportWidth.value),
 )
 
 const vgrid = useVirtualRows({
@@ -2239,7 +2230,7 @@ const masonryVirtual = useVirtualMasonry({
   containerEl: masonrySectionEl,
   items: masonryData.models,
   columnsForWidth: (widthPx) =>
-    computeGridColumns(widthPx || 1280, String(ui.density || 'default')),
+    computeGridColumns(widthPx || 1280, String(ui.density || 'default'), viewportWidth.value),
   hasNextPage: masonryData.hasNextPage,
   isFetchingNextPage: masonryData.isFetchingNextPage,
   loadNextPage: masonryData.fetchNextPage,
@@ -2274,6 +2265,20 @@ watch(gridEl, (el, prev) => {
   if (el) gridResizeObserver?.observe(el)
 }, { flush: 'post' })
 
+function onViewportResize(): void {
+  viewportWidth.value = window.innerWidth || 1280
+}
+
+// Density can change card width without changing the column count (for example
+// at the 2K content cap), so refresh the measured row pitch after both layout
+// inputs settle instead of relying only on useVirtualRows' columns watcher.
+watch([() => ui.density, gridWidth, viewportWidth], () => {
+  void nextTick(() => {
+    vgrid.measureLayout()
+    if (isRecipeMasonry.value) masonryVirtual.refreshLayout()
+  })
+}, { flush: 'post' })
+
 function onOpenExcludedWindowEvent(): void {
   if (!excludedMode.value) enterExcludedView()
 }
@@ -2292,6 +2297,8 @@ onMounted(() => {
   window.addEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
   window.addEventListener('keydown', onGlobalKeydown)
   window.addEventListener('hashchange', consumeLegacyModelHash)
+  window.addEventListener('resize', onViewportResize, { passive: true })
+  onViewportResize()
   consumeLegacyModelHash()
 })
 
@@ -2304,6 +2311,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('lm:open-excluded', onOpenExcludedWindowEvent)
   window.removeEventListener('keydown', onGlobalKeydown)
   window.removeEventListener('hashchange', consumeLegacyModelHash)
+  window.removeEventListener('resize', onViewportResize)
   if (searchTimer) clearTimeout(searchTimer)
   if (activeFiltersTimer) clearTimeout(activeFiltersTimer)
 })
@@ -5131,48 +5139,11 @@ function clearFilters(): void {
   }
 }
 
-/* Density model (legacy display_density setting):
-   default  — comfortable 2K gallery: 5 cols until 1760, 6 until 2200, 7 after
-   medium   — denser: 6 cols from 1600, 7 from 2200, narrower content
-   compact  — previous behaviour: 6 cols from 1600, 7 from 1920, 1760px content
-   Content caps widen with the comfortable modes so 2K screens get bigger
-   cards instead of only more columns. */
+/* Density now changes the card column count in gridDensity.ts, so all modes
+   share the same 2080px content cap and wide screens get more cards per row
+   instead of side margins. This stylesheet owns the cap and fallback grid. */
 .library-content {
   max-width: 2080px;
-}
-
-.library-shell[data-density='medium'] .library-content {
-  max-width: 1960px;
-}
-
-.library-shell[data-density='compact'] .library-content {
-  max-width: 1760px;
-}
-
-@media (min-width: 1600px) {
-  .library-shell[data-density='medium'] .library-grid,
-  .library-shell[data-density='compact'] .library-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1760px) {
-  .library-shell[data-density='default'] .library-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1920px) {
-  .library-shell[data-density='compact'] .library-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 2200px) {
-  .library-shell[data-density='default'] .library-grid,
-  .library-shell[data-density='medium'] .library-grid {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 640px) {
