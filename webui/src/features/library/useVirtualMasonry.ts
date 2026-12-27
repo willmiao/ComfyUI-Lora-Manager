@@ -71,6 +71,17 @@ export function useVirtualMasonry(options: UseVirtualMasonryOptions) {
       .map((e) => ({ ...e, model: items[e.index] }))
   })
 
+  let remeasureQueued = false
+
+  function scheduleRemeasureMounted(): void {
+    if (remeasureQueued) return
+    remeasureQueued = true
+    void nextTick(() => {
+      remeasureQueued = false
+      remeasureMounted()
+    })
+  }
+
   function syncLayout(rebuildAll = false): boolean {
     const cols = columnsCount.value
     const cardW = effectiveCardWidthPx.value
@@ -80,24 +91,26 @@ export function useVirtualMasonry(options: UseVirtualMasonryOptions) {
       layout.setColumns(cols)
       layout.ensureLaidOut(options.items.value, cardW, chromeHeightPx.value)
       layoutVersion.value++
+      scheduleRemeasureMounted()
       return true
     }
     const res = layout.ensureLaidOut(options.items.value, cardW, chromeHeightPx.value)
     if (res.appended > 0 || res.rebuilt) {
       layoutVersion.value++
+      scheduleRemeasureMounted()
       return res.rebuilt
     }
     return false
   }
 
   function reset(): void {
-    appliedColumns = 0
-    chromeHeightPx.value = options.initialChromePx ?? 108
-    layout.setColumns(Math.max(1, columnsCount.value))
-    layoutVersion.value++
     scrollTopPx.value = 0
     const el = options.scrollEl.value
     if (el) el.scrollTop = 0
+    // Rebuild immediately so layout is never left empty waiting for a
+    // container ResizeObserver callback. Keep sampled chromeHeightPx: it is a
+    // global estimate and still closer to real card chrome than initialChromePx.
+    syncLayout(true)
   }
 
   const elementToIndex = new WeakMap<Element, number>()
@@ -141,6 +154,25 @@ export function useVirtualMasonry(options: UseVirtualMasonryOptions) {
     if (chrome > 40 && chrome < 240) {
       chromeHeightPx.value = chromeHeightPx.value * 0.85 + chrome * 0.15
     }
+  }
+
+  /**
+   * Re-apply real DOM heights to positions. Layout rebuilds reset sizes to
+   * estimates, but already-mounted wrappers keep their size (only transform
+   * changes), so ResizeObserver never re-fires for them.
+   */
+  function remeasureMounted(): void {
+    if (!options.enabled.value) return
+    let changed = false
+    for (const el of measuredElements) {
+      const idx = elementToIndex.get(el)
+      if (idx === undefined) continue
+      const h = el.offsetHeight || el.getBoundingClientRect().height
+      if (!(h > 0)) continue
+      if (layout.measureAt(idx, h)) changed = true
+      measureChromeSample(el, h)
+    }
+    if (changed) layoutVersion.value++
   }
 
   function measureContainer(): void {
@@ -257,12 +289,16 @@ export function useVirtualMasonry(options: UseVirtualMasonryOptions) {
     options.enabled,
     (on) => {
       if (on) {
+        // Elements kept mounted while disabled were unobserved below; observing
+        // an already-observed element is a no-op, so re-observe all of them.
+        for (const el of measuredElements) itemResizeObserver?.observe(el)
         syncLayout(true)
         nextTick(() => {
           measureContainer()
           syncLayout(true)
           const el = options.scrollEl.value
           if (el) scrollTopPx.value = el.scrollTop
+          remeasureMounted()
           layoutVersion.value++
           maybeLoadMoreNearBottom()
         })

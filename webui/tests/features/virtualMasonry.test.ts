@@ -111,6 +111,32 @@ describe('IncrementalMasonryLayout', () => {
     assertNoLaneOverlap(layout, 4)
   })
 
+  it('rebuilds when middle items change file_path or reorder with identical length and first key', () => {
+    const layout = new IncrementalMasonryLayout(4, 14)
+    const original = makeItems(120)
+    layout.ensureLaidOut(original, 250, 108)
+
+    // Moving items within a recursive root keeps them in the list but rewrites
+    // file_path in place (indices 2..6 changed, length and index 0 unchanged).
+    const movedInPlace = original.map((m, i) =>
+      i >= 2 && i <= 6 ? { ...m, file_path: `/sub/${m.file_path.split('/').pop()}` } : m,
+    )
+    const res = layout.ensureLaidOut(movedInPlace, 250, 108)
+    expect(res.rebuilt).toBe(true)
+    expect(layout.positions.map((p) => p.key)).toEqual(movedInPlace.map((m) => m.file_path))
+    assertNoLaneOverlap(layout, 4)
+
+    // Reordered prefix with same length and same first item must also rebuild.
+    const reordered = [...movedInPlace]
+    const [a, b] = [reordered[10]!, reordered[30]!]
+    reordered[10] = b
+    reordered[30] = a
+    const res2 = layout.ensureLaidOut(reordered, 250, 108)
+    expect(res2.rebuilt).toBe(true)
+    expect(layout.positions.map((p) => p.key)).toEqual(reordered.map((m) => m.file_path))
+    assertNoLaneOverlap(layout, 4)
+  })
+
   it('lays out 20,000 items incrementally and queries scroll slices fast', () => {
     const layout = new IncrementalMasonryLayout(5, 14)
     const items = makeItems(20_000)

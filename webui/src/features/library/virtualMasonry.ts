@@ -99,8 +99,20 @@ export class IncrementalMasonryLayout {
     keyOf: (item: { file_path: string }, index: number) => string = (item) => item.file_path,
   ): { rebuilt: boolean; appended: number } {
     const nextFirstKey = items.length > 0 ? keyOf(items[0]!, 0) : null
+    // Same length + same first key is not enough: an in-place removal, reorder,
+    // or file_path change (e.g. moving cards while root is recursive) can keep
+    // both unchanged while invalidating already placed positions and keys.
+    let prefixMismatch = false
+    const checkCount = Math.min(this.laidOutCount, items.length)
+    for (let i = 0; i < checkCount; i++) {
+      if (this.positions[i]?.key !== keyOf(items[i]!, i)) {
+        prefixMismatch = true
+        break
+      }
+    }
     const replaced =
       items.length < this.laidOutCount ||
+      prefixMismatch ||
       (this.laidOutCount > 0 && nextFirstKey !== this.firstKey)
     if (replaced) {
       this.clear()
