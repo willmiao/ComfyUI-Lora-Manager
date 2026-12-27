@@ -1,4 +1,4 @@
-import { computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
+import {computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter, type Ref, markRaw } from 'vue'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { AppSettings, LoraListParams, LoraModel, ModelListResponse } from '@/api/types'
 import { createModelApi } from '@/api/modelApi'
@@ -150,7 +150,12 @@ export function useLibraryData(
         queryKey: [...baseQueryKey.value, page] as const,
         queryFn: ({ signal }: { signal?: AbortSignal }): Promise<ModelListResponse> =>
           fetchPageData(page, signal),
-        select: (data: ModelListResponse): WindowedPageData => ({ pageNumber: page, data }),
+        select: (data: ModelListResponse): WindowedPageData => {
+          // Avoid deep reactive proxies over 60 rich item dicts per window page;
+          // TanStack replaces page/item objects immutably on updates.
+          if (Array.isArray(data.items)) markRaw(data.items)
+          return { pageNumber: page, data }
+        },
         enabled: enabled.value,
         staleTime: 15_000,
         gcTime: 30_000,

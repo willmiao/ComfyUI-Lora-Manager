@@ -2,6 +2,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '@/i18n'
 import type { DownloadJobSpec } from '@/features/download/downloadUiState'
+import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 
 export type TaskKind = 'scan' | 'metadata' | 'examples' | 'download' | 'bulk' | 'updates' | 'agent'
 export type TaskStatus = 'running' | 'paused' | 'completed' | 'error' | 'cancelled' | 'rate_limited'
@@ -349,8 +350,7 @@ export const useTaskStore = defineStore('tasks', () => {
       async (entry) => {
         const job = entry.retryData as DownloadJobSpec | undefined
         if (!job || typeof job !== 'object' || !job.body) return
-        const mod = await import('@/features/download/useDownloadController')
-        await mod.runBatchDownloadJobs([job])
+        await runBatchDownloadJobs([job])
       },
     ],
   ])

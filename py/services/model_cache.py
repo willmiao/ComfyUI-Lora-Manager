@@ -183,6 +183,10 @@ class ModelCache:
     _auto_tag_sigs: Dict[str, Tuple[Any, ...]] = field(
         init=False, repr=False, default_factory=dict
     )
+    lower_tags_map: Dict[str, frozenset] = field(default_factory=dict, repr=False)
+    _lower_tag_sigs: Dict[str, Tuple[Any, ...]] = field(
+        init=False, repr=False, default_factory=dict
+    )
     _lock: Any = field(init=False, repr=False, default=None)
     # Cache for last sort: (sort_key, order, seed) -> sorted list
     _last_sort: Tuple[Optional[str], str, Optional[str]] = field(
@@ -278,6 +282,35 @@ class ModelCache:
     def get_auto_tags_for_item(self, item: Dict[str, Any]) -> List[str]:
         """O(1) amortized lookup of precomputed auto_tags with staleness check."""
         return self._ensure_item_auto_tags(item)
+
+    @staticmethod
+    def _lower_tags_signature(item: Dict[str, Any]) -> Tuple[Any, ...]:
+        """Hash-free comparison signature of raw tags for staleness checks."""
+        tags = item.get("tags")
+        if isinstance(tags, (list, tuple)):
+            return tuple(tags)
+        if tags:
+            return (tags,) if not isinstance(tags, (dict, list, set)) else (str(tags),)
+        return ()
+
+    def _ensure_item_lower_tags(self, item: Dict[str, Any]) -> frozenset:
+        file_path = item.get("file_path")
+        sig = self._lower_tags_signature(item)
+        has_fp = bool(file_path) and isinstance(file_path, str)
+        if has_fp:
+            cached = self.lower_tags_map.get(file_path)
+            if cached is not None and self._lower_tag_sigs.get(file_path) == sig:
+                return cached
+        raw_tags = item.get("tags")
+        result = frozenset(t.strip().lower() for t in (raw_tags or []) if isinstance(t, str))
+        if has_fp:
+            self.lower_tags_map[file_path] = result
+            self._lower_tag_sigs[file_path] = sig
+        return result
+
+    def get_lower_tags_for_item(self, item: Dict[str, Any]) -> frozenset:
+        """Amortized O(1) lowercased tag-set lookup for tag filtering (never mutates items)."""
+        return self._ensure_item_lower_tags(item)
 
     def refresh_auto_tags(self, item: Dict[str, Any]) -> List[str]:
         """Unconditionally recompute and store precomputed auto_tags for item."""
@@ -539,6 +572,16 @@ class ModelCache:
                     if stale_path not in live_paths:
                         self.auto_tags_map.pop(stale_path, None)
                         self._auto_tag_sigs.pop(stale_path, None)
+            if len(self.lower_tags_map) > len(self.raw_data):
+                live_paths = {
+                    item.get("file_path")
+                    for item in self.raw_data
+                    if isinstance(item, dict)
+                }
+                for stale_path in list(self.lower_tags_map.keys()):
+                    if stale_path not in live_paths:
+                        self.lower_tags_map.pop(stale_path, None)
+                        self._lower_tag_sigs.pop(stale_path, None)
 
     def _sort_data(self, data: List[Dict[str, Any]], sort_key: str, order: str, seed: Optional[str] = None) -> List[Dict[str, Any]]:
         """Sort data by sort_key and order"""

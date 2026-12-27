@@ -297,6 +297,7 @@ class BaseModelService(ABC):
                 )
 
             auto_tags_getter = await self._get_auto_tags_getter() if auto_tags else None
+            lower_tags_getter = await self._get_lower_tags_getter() if tags else None
             if hash_filters:
                 filtered_data = await self._apply_hash_filters(pipeline_data, hash_filters)
             else:
@@ -313,6 +314,7 @@ class BaseModelService(ABC):
                     search_options=search_options,
                     tag_logic=tag_logic,
                     auto_tags_getter=auto_tags_getter,
+                    lower_tags_getter=lower_tags_getter,
                 )
 
                 if search:
@@ -765,6 +767,7 @@ class BaseModelService(ABC):
         search_options: dict[str, Any] | None = None,
         tag_logic: str = "any",
         auto_tags_getter=None,
+        lower_tags_getter=None,
     ) -> List[Dict[str, Any]]:
         """Apply common filters that work across all model types"""
         normalized_options = self.search_strategy.normalize_options(search_options)
@@ -780,6 +783,7 @@ class BaseModelService(ABC):
             search_options=normalized_options,
             tag_logic=tag_logic,
             auto_tags_getter=auto_tags_getter,
+            lower_tags_getter=lower_tags_getter,
         )
         return self.filter_set.apply(data, criteria)
 
@@ -791,6 +795,16 @@ class BaseModelService(ABC):
             return None
         if isinstance(cache, ModelCache):
             return cache.get_auto_tags_for_item
+        return None
+
+    async def _get_lower_tags_getter(self):
+        """Return ModelCache's precomputed lowercase tag-set lookup when available."""
+        try:
+            cache = await self.cache_repository.get_cache()
+        except Exception:
+            return None
+        if isinstance(cache, ModelCache):
+            return cache.get_lower_tags_for_item
         return None
 
     async def _apply_search_filters(

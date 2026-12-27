@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, defineAsyncComponent } from 'vue'
 import { useTriggerFocusRestore } from '@/lib/triggerFocus'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
@@ -36,7 +36,11 @@ import { modelFolderTreeKey } from '@/api/queryKeys'
 import { pageStorageKeys } from '@/lib/storageKeys'
 import { rootLabelText } from '@/features/library/modelLibraryProfile'
 import AppContextMenu from '@/components/AppContextMenu.vue'
-import DeleteFolderDialog from '@/features/library/components/DeleteFolderDialog.vue'
+import { useEverTrue } from '@/lib/useEverTrue'
+
+const DeleteFolderDialog = defineAsyncComponent(
+  () => import('@/features/library/components/DeleteFolderDialog.vue'),
+)
 import {
   buildFolderMenuItems,
   collectFolderPaths,
@@ -566,6 +570,7 @@ async function resolveAbsFolderPath(rel: string): Promise<string> {
 }
 
 const deleteFolderOpen = ref(false)
+const deleteFolderMounted = useEverTrue(deleteFolderOpen)
 const deleteFolderRel = ref('')
 
 function onFolderMenuDeleteFolder(rel: string): void {
@@ -1540,6 +1545,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       @close="closeFolderMenu"
     />
     <DeleteFolderDialog
+      v-if="deleteFolderMounted"
       :open="deleteFolderOpen"
       :folder-rel="deleteFolderRel"
       @close="deleteFolderOpen = false"

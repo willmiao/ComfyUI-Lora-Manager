@@ -52,12 +52,12 @@ import { useFetchReportStore } from '@/stores/fetchReport'
 import { bindFetchReportTaskAction } from './fetchReportTasks'
 import AppContextMenu from '@/components/AppContextMenu.vue'
 import BackToTopButton from '@/components/BackToTopButton.vue'
-import BulkTagsDialog from './components/BulkTagsDialog.vue'
-import MoveModelDialog from './components/MoveModelDialog.vue'
 import BulkBaseModelDialog from './components/BulkBaseModelDialog.vue'
 import ModelConfirmDialog from './components/ModelConfirmDialog.vue'
-import FilterInspector from './components/FilterInspector.vue'
 import LinkSourceDialog from '@/features/detail/components/LinkSourceDialog.vue'
+const FilterInspector = defineAsyncComponent(() => import('./components/FilterInspector.vue'))
+const BulkTagsDialog = defineAsyncComponent(() => import('./components/BulkTagsDialog.vue'))
+const MoveModelDialog = defineAsyncComponent(() => import('./components/MoveModelDialog.vue'))
 const AutoOrganizeDialog = defineAsyncComponent(
   () => import('./components/AutoOrganizeDialog.vue'),
 )
@@ -155,6 +155,7 @@ import { formatCompactCount, formatCount } from '@/lib/format'
 import { filterKey, useLibraryRouteState, type LibraryFilters } from './libraryQuery'
 import { activeFilterCount, EMPTY_WILDCARD_MARKER, filtersToClassicShape } from './filterState'
 import { readStorage, writeStorage } from '@/runtime/theme'
+import { useEverTrue } from '@/lib/useEverTrue'
 import { runtime } from '@/runtime/adapter'
 import type { LinkInputResult } from '@/features/detail/linkSource'
 import {
@@ -205,12 +206,33 @@ const rootLabel = rootLabelText(apiPrefix)
 const isRecipeLibrary = computed(() => apiPrefix === 'recipes')
 const recipeActions = useRecipeActions()
 const recipeCardMenu = ref<{ recipe: RecipeSummary; model: LoraModel; x: number; y: number } | null>(null)
-const recipeLayout = ref<'grid' | 'masonry'>(readStorage('lm-recipes-layout') === 'masonry' ? 'masonry' : 'grid')
-watch(recipeLayout, (val) => writeStorage('lm-recipes-layout', val))
+const storedRecipeLayout = readStorage('lm-recipes-layout')
+const userSetRecipeLayout = ref(false)
+const recipeLayout = ref<'grid' | 'masonry'>(
+  storedRecipeLayout === 'masonry'
+    ? 'masonry'
+    : !storedRecipeLayout && (ui.settings as { recipes_layout?: string }).recipes_layout === 'masonry'
+      ? 'masonry'
+      : 'grid',
+)
 const isRecipeMasonry = computed(() => isRecipeLibrary.value && recipeLayout.value === 'masonry')
 
+watch(
+  () => (ui.settings as { recipes_layout?: string }).recipes_layout,
+  (backendLayout) => {
+    // Until the user explicitly picks a layout (or a saved local preference exists),
+    // follow the backend recipes_layout setting.
+    if (userSetRecipeLayout.value || readStorage('lm-recipes-layout')) return
+    if (backendLayout === 'grid' || backendLayout === 'masonry') recipeLayout.value = backendLayout
+  },
+)
+
 function setRecipeLayout(value: unknown): void {
-  if (value === 'grid' || value === 'masonry') recipeLayout.value = value
+  if (value === 'grid' || value === 'masonry') {
+    userSetRecipeLayout.value = true
+    recipeLayout.value = value
+    writeStorage('lm-recipes-layout', value)
+  }
 }
 
 const rematchAllBusy = ref(false)
@@ -318,7 +340,7 @@ const pageTitle = computed(() =>
 
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
   useLibraryRouteState(profile.pageType)
-const gridWindowRange = ref({ start: 0, end: 120 })
+const gridWindowRange = ref({ start: 0, end: 60 })
 const {
   listQuery: windowListQuery,
   models: windowModels,
@@ -2172,6 +2194,7 @@ const vgrid = useVirtualRows({
   total: windowTotal,
   columns: resolvedGridColumns,
   getItemAt,
+  overscanRows: 3,
   enabled: computed(() => !isRecipeMasonry.value),
 })
 
@@ -2270,7 +2293,7 @@ watch(detailPath, () => {
 // Reset scroll on narrowing/sort change; keep bulk selection across filters (D4).
 watch(narrowKey, () => {
   gridRangeThrottle.cancel()
-  gridWindowRange.value = { start: 0, end: 120 }
+  gridWindowRange.value = { start: 0, end: 60 }
   vgrid.resetScrollToTop()
   if (isRecipeMasonry.value) masonryVirtual.reset()
 })
@@ -2280,7 +2303,7 @@ watch(narrowKey, () => {
 watch(isRecipeMasonry, (masonryMode) => {
   gridRangeThrottle.cancel()
   vgrid.resetScrollToTop()
-  gridWindowRange.value = { start: 0, end: 240 }
+  gridWindowRange.value = { start: 0, end: 60 }
   if (masonryMode) masonryVirtual.reset()
 })
 
@@ -2796,6 +2819,7 @@ async function runBulkLoop(
 
 /* Bulk tags */
 const bulkTagsOpen = ref(false)
+const bulkTagsMounted = useEverTrue(bulkTagsOpen)
 const bulkTagsBusy = ref(false)
 const prioritySuggestions = ref<string[]>([])
 
@@ -2837,6 +2861,7 @@ const moveState = reactive({
   createBusy: false,
   createError: '',
 })
+const moveDialogMounted = useEverTrue(computed(() => moveState.open))
 const moveRoots = ref<string[]>([])
 const moveTree = ref<FolderNode[]>([])
 const moveDataLoaded = ref(false)
@@ -4660,6 +4685,7 @@ function clearFilters(): void {
     />
 
     <BulkTagsDialog
+      v-if="bulkTagsMounted"
       :open="bulkTagsOpen"
       :count="selection.count"
       :suggestions="prioritySuggestions"
@@ -4668,6 +4694,7 @@ function clearFilters(): void {
       @close="bulkTagsOpen = false"
     />
     <MoveModelDialog
+      v-if="moveDialogMounted"
       :open="moveState.open"
       :count="moveState.filePaths.length"
       :busy="moveState.busy"

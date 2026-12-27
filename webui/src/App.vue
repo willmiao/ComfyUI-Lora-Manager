@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useEverTrue } from '@/lib/useEverTrue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
 import AppHeader from '@/app/AppHeader.vue'
@@ -8,12 +9,6 @@ import AppBannerHost from '@/components/AppBannerHost.vue'
 import FolderRail from '@/app/FolderRail.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TaskDock from '@/components/TaskDock.vue'
-import AppSettingsDialog from '@/components/AppSettingsDialog.vue'
-import DoctorPanelDialog from '@/components/settings/DoctorPanelDialog.vue'
-import SupportDialog from '@/components/support/SupportDialog.vue'
-import ExtensionDialog from '@/components/support/ExtensionDialog.vue'
-import AgentEnrichSetupDialog from '@/features/library/components/AgentEnrichSetupDialog.vue'
-import MetadataFetchSummaryModal from '@/features/library/components/MetadataFetchSummaryModal.vue'
 import { useFetchReportStore } from '@/stores/fetchReport'
 import { bindFetchReportTaskAction } from '@/features/library/fetchReportTasks'
 import { normalizeFetchSummary } from '@/features/library/metadataFetchReport'
@@ -44,6 +39,12 @@ const RecipeImportSummaryDialog = defineAsyncComponent(
 const FilenameTemplateDialog = defineAsyncComponent(
   () => import('@/features/library/components/FilenameTemplateDialog.vue'),
 )
+const AppSettingsDialog = defineAsyncComponent(() => import('@/components/AppSettingsDialog.vue'))
+const DoctorPanelDialog = defineAsyncComponent(() => import('@/components/settings/DoctorPanelDialog.vue'))
+const SupportDialog = defineAsyncComponent(() => import('@/components/support/SupportDialog.vue'))
+const ExtensionDialog = defineAsyncComponent(() => import('@/components/support/ExtensionDialog.vue'))
+const AgentEnrichSetupDialog = defineAsyncComponent(() => import('@/features/library/components/AgentEnrichSetupDialog.vue'))
+const MetadataFetchSummaryModal = defineAsyncComponent(() => import('@/features/library/components/MetadataFetchSummaryModal.vue'))
 
 const railTemplateOpen = ref(false)
 const railTemplatePaths = ref<string[]>([])
@@ -67,11 +68,17 @@ import { runtime } from '@/runtime/adapter'
 
 const route = useRoute()
 const ui = useUiStore()
+const settingsDialogMounted = useEverTrue(computed(() => ui.settingsDialogOpen))
+const doctorDialogMounted = useEverTrue(computed(() => ui.doctorDialogOpen))
+const supportDialogMounted = useEverTrue(computed(() => ui.supportDialogOpen))
+const extensionDialogMounted = useEverTrue(computed(() => ui.extensionDialogOpen))
 const banners = useBannersStore()
 const tasks = useTaskStore()
 const queryClient = useQueryClient()
 const agentStore = useAgentEnrichStore()
 const fetchReportStore = useFetchReportStore()
+const agentSetupDialogMounted = useEverTrue(computed(() => agentStore.setupDialogOpen))
+const fetchSummaryModalMounted = useEverTrue(computed(() => fetchReportStore.modalOpen))
 const toast = useToastStore()
 
 function onOrganizerOpenSettings(): void {
@@ -311,15 +318,17 @@ onBeforeUnmount(() => {
     </div>
     <ToastHost />
     <TaskDock />
-    <AppSettingsDialog :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
+    <AppSettingsDialog v-if="settingsDialogMounted" :open="ui.settingsDialogOpen" @close="ui.settingsDialogOpen = false" />
     <DoctorPanelDialog
+      v-if="doctorDialogMounted"
       :open="ui.doctorDialogOpen"
       @close="ui.closeDoctor()"
       @open-settings="onDoctorOpenSettings"
     />
-    <SupportDialog :open="ui.supportDialogOpen" @close="ui.closeSupport()" />
-    <ExtensionDialog :open="ui.extensionDialogOpen" @close="ui.closeExtension()" />
+    <SupportDialog v-if="supportDialogMounted" :open="ui.supportDialogOpen" @close="ui.closeSupport()" />
+    <ExtensionDialog v-if="extensionDialogMounted" :open="ui.extensionDialogOpen" @close="ui.closeExtension()" />
     <AgentEnrichSetupDialog
+      v-if="agentSetupDialogMounted"
       :open="agentStore.setupDialogOpen"
       :busy="agentStore.setupBusy"
       :recheck-failed="agentStore.recheckFailed"
@@ -328,6 +337,7 @@ onBeforeUnmount(() => {
       @recheck="void onAgentSetupRecheck()"
     />
     <MetadataFetchSummaryModal
+      v-if="fetchSummaryModalMounted"
       :open="fetchReportStore.modalOpen"
       :summary="fetchReportStore.activeSummary"
       @close="fetchReportStore.closeModal()"

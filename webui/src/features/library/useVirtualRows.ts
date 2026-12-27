@@ -38,7 +38,7 @@ export function useVirtualRows<T = LoraModel>(options: UseVirtualRowsOptions<T>)
   const rowGapPx = ref(18)
   const viewportHeightPx = ref(1200)
   const domScrollPx = ref(0)
-  const windowRange = ref<{ start: number; end: number }>({ start: 0, end: 240 })
+  const windowRange = ref<{ start: number; end: number }>({ start: 0, end: 60 })
 
   const columnsCount = computed(() => Math.max(1, options.columns.value || 5))
 

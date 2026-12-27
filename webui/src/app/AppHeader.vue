@@ -354,8 +354,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           <button
             type="button"
             class="brand-menu-trigger -ml-2 flex h-9 flex-none items-center gap-2 rounded-lg bg-transparent px-2 select-none outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-            :aria-label="t('header.appTitle', {}, 'LoRA Manager')"
-            :title="t('common.actions.menu', {}, 'Menu')"
+            :aria-label="t('header.appTitle', {})"
+            :title="t('common.actions.menu', {})"
             data-testid="brand-menu-trigger"
           >
             <svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
@@ -447,8 +447,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           <button
             type="button"
             class="mobile-nav-menu h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
-            :aria-label="t('common.actions.menu', {}, 'Menu')"
-            :title="t('common.actions.menu', {}, 'Menu')"
+            :aria-label="t('common.actions.menu', {})"
+            :title="t('common.actions.menu', {})"
             data-testid="mobile-nav-trigger"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>

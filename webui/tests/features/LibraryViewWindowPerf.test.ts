@@ -103,11 +103,11 @@ async function settle(ms = 25): Promise<void> {
   await flushPromises()
 }
 
-async function mountLibrary(path = '/loras', initialQuery = '') {
+async function mountLibrary(path = '/loras', initialQuery = '', settingsPatch: Record<string, unknown> = {}) {
   pinia = createPinia()
   setActivePinia(pinia)
   const ui = useUiStore()
-  Object.assign(ui.settings, { blur_mature_content: false, example_images_path: '/tmp/examples', group_by_model: false })
+  Object.assign(ui.settings, { blur_mature_content: false, example_images_path: '/tmp/examples', group_by_model: false }, settingsPatch)
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const apiPrefix = path.startsWith('/recipes') ? 'recipes' : 'loras'
   router = createRouter({
@@ -308,6 +308,17 @@ describe('LibraryView windowed performance regressions', () => {
 
     expect(listCalls().length).toBeGreaterThan(listBefore)
     expect(updateBadgeCalls()).toBe(badgeBefore)
+  })
+
+  it('recipes layout defaults to backend recipes_layout=masonry unless local preference overrides', async () => {
+    await mountLibrary('/recipes', '', { recipes_layout: 'masonry' })
+    expect(document.querySelector('[data-testid="recipes-masonry-grid"]')).not.toBeNull()
+  })
+
+  it('stored recipe layout preference overrides backend recipes_layout default', async () => {
+    localStorage.setItem('lora_manager_lm-recipes-layout', 'grid')
+    await mountLibrary('/recipes', '', { recipes_layout: 'masonry' })
+    expect(document.querySelector('[data-testid="recipes-masonry-grid"]')).toBeNull()
   })
 
   it('toggles card star aria-pressed optimistically via list cache without refetching list pages', async () => {

@@ -113,6 +113,9 @@ class FilterCriteria:
     auto_tags_getter: Optional[Callable[[Dict[str, Any]], List[str]]] = field(
         default=None, compare=False, repr=False
     )
+    lower_tags_getter: Optional[Callable[[Dict[str, Any]], frozenset]] = field(
+        default=None, compare=False, repr=False
+    )
 
 
 class ModelCacheRepository:
@@ -342,49 +345,48 @@ class ModelFilterSet:
             else:
                 include_tags = {tag.strip().lower() for tag in cast(Iterable[Any], tag_filters) if tag}
 
+            lower_tags_getter = criteria.lower_tags_getter
+
+            def item_norm_tags(item: Dict[str, Any]):
+                if lower_tags_getter is not None:
+                    return lower_tags_getter(item)
+                return {t.strip().lower() for t in (item.get("tags") or []) if isinstance(t, str)}
+
             if include_tags:
                 tag_logic = criteria.tag_logic.lower() if criteria.tag_logic else "any"
 
-                def matches_include(item_tags):
+                def matches_include(item):
+                    item_tags = item.get("tags")
                     if not item_tags and "__no_tags__" in include_tags:
                         return True
                     if tag_logic == "all":
-                        # AND logic: item must have ALL include tags
-                        # Special case: __no_tags__ is handled separately
                         non_special_tags = include_tags - {"__no_tags__"}
                         if "__no_tags__" in include_tags:
-                            # If __no_tags__ is selected along with other tags,
-                            # treat it as "no tags OR (all other tags)"
                             if not item_tags:
                                 return True
-                            # Otherwise, check if all non-special tags match
                             if non_special_tags:
-                                # Case-insensitive: normalize item tags too
-                                normalized_item_tags = {t.strip().lower() for t in (item_tags or []) if isinstance(t, str)}
-                                return all(tag in normalized_item_tags for tag in non_special_tags)
+                                norm = item_norm_tags(item)
+                                return all(tag in norm for tag in non_special_tags)
                             return True
-                        # Normal case: all tags must match (case-insensitive)
-                        normalized_item_tags = {t.strip().lower() for t in (item_tags or []) if isinstance(t, str)}
-                        return all(tag in normalized_item_tags for tag in non_special_tags)
-                    else:
-                        # OR logic (default): item must have ANY include tag (case-insensitive)
-                        normalized_item_tags = {t.strip().lower() for t in (item_tags or []) if isinstance(t, str)}
-                        return bool(normalized_item_tags & include_tags)
+                        norm = item_norm_tags(item)
+                        return all(tag in norm for tag in non_special_tags)
+                    norm = item_norm_tags(item)
+                    return not include_tags.isdisjoint(norm)
 
-                items = [item for item in items if matches_include(item.get("tags"))]
+                items = [item for item in items if matches_include(item)]
 
             if exclude_tags:
+                exclude_no_tags = "__no_tags__" in exclude_tags
 
-                def matches_exclude(item_tags):
-                    if not item_tags and "__no_tags__" in exclude_tags:
+                def matches_exclude(item):
+                    raw_tags = item.get("tags")
+                    if not raw_tags and exclude_no_tags:
                         return True
-                    # Case-insensitive: normalize item tags
-                    normalized_item_tags = {t.strip().lower() for t in (item_tags or []) if isinstance(t, str)}
-                    return bool(normalized_item_tags & exclude_tags)
+                    norm = item_norm_tags(item)
+                    return not exclude_tags.isdisjoint(norm)
 
-                items = [
-                    item for item in items if not matches_exclude(item.get("tags"))
-                ]
+                items = [item for item in items if not matches_exclude(item)]
+
             tags_duration = time.perf_counter() - t0
 
         model_types_duration = 0

@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LibraryView from '@/features/library/LibraryView.vue'
-import StatsView from '@/features/statistics/StatsView.vue'
 import { runtime } from '@/runtime/adapter'
 import { createInitialLibraryQuery } from '@/features/library/libraryQuery'
 
@@ -64,7 +63,7 @@ export const router = createRouter({
       // header omits library search/filter chrome automatically.
       path: '/statistics',
       name: 'statistics',
-      component: StatsView,
+      component: () => import('@/features/statistics/StatsView.vue'),
       meta: { title: 'Statistics' },
     },
     {
