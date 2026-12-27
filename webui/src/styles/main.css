@@ -168,6 +168,9 @@
   --lm-fs-badge: 11px;
   --lm-fs-update: 11px;
   --lm-fs-kbd: 11px;
+  --lm-fs-read: 13px;
+  --lm-lh-read: 1.6;
+  --lm-lh-read-cjk: 1.68;
   --lm-card-meta-h: 18px;
   --lm-card-meta-line: 8px;
   --lm-card-chip-h: 24px;
@@ -195,6 +198,7 @@
     --lm-fs-badge: 11px;
     --lm-fs-update: 11px;
     --lm-fs-kbd: 11px;
+    --lm-fs-read: 13.5px;
     --lm-card-meta-h: 21px;
     --lm-card-meta-line: 9px;
     --lm-card-chip-h: 25px;
@@ -223,6 +227,7 @@
     --lm-fs-badge: 11px;
     --lm-fs-update: 11px;
     --lm-fs-kbd: 11px;
+    --lm-fs-read: 14px;
     --lm-card-meta-h: 22px;
     --lm-card-meta-line: 10px;
     --lm-card-chip-h: 26px;
@@ -297,6 +302,17 @@
   *::before,
   *::after {
     box-sizing: border-box;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
   }
 
   button,
@@ -450,6 +466,10 @@
 .lm-t-badge { font-size: var(--lm-fs-badge); }
 .lm-t-update { font-size: var(--lm-fs-update); }
 .lm-t-kbd { font-size: var(--lm-fs-kbd); }
+.lm-t-read { font-size: var(--lm-fs-read); }
+
+/* Keep a numeric value and its unit on the same line (for example "128 GB"). */
+.lm-num-unit { white-space: nowrap; }
 
 /* Shared status badges (WCAG AA contrast verified in light & dark themes) */
 .lm-badge {

@@ -127,7 +127,7 @@ const pathSegments = computed(() => (props.filePath ? props.filePath.split('/') 
         <p v-if="filePath" class="mt-1 break-words font-mono text-[11.5px] leading-relaxed text-muted" :title="filePath">
           <template v-for="(segment, index) in pathSegments" :key="index"><span v-if="index > 0">/<wbr></span>{{ segment }}</template>
         </p>
-        <p v-if="sizeFreedText" class="mt-1 font-mono text-[11.5px] tabular-nums text-muted">{{ sizeFreedText }}</p>
+        <p v-if="sizeFreedText" class="lm-num-unit mt-1 font-mono text-[11.5px] tabular-nums text-muted">{{ sizeFreedText }}</p>
       </div>
     </div>
   </AppConfirmDialog>

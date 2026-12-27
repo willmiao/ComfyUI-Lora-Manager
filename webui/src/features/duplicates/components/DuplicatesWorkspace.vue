@@ -745,7 +745,7 @@ onBeforeUnmount(() => {
             <div class="mt-2 space-y-0.5">
               <div class="flex items-baseline justify-between gap-2">
                 <span class="truncate text-xs font-medium text-ink" :title="displayFileName(model)">{{ displayFileName(model) }}</span>
-                <span class="flex-none font-mono text-[11px] tabular-nums text-muted">{{ formatFileSize(model.file_size) }}</span>
+                <span class="lm-num-unit flex-none font-mono text-[11px] tabular-nums text-muted">{{ formatFileSize(model.file_size) }}</span>
               </div>
               <div data-testid="dup-candidate-path" class="truncate text-[11px] text-muted" :title="model.file_path">{{ shortPathTail(model.file_path) }}</div>
               <div
@@ -840,7 +840,7 @@ onBeforeUnmount(() => {
                 <div data-testid="dup-confirm-item-name" class="truncate text-xs font-semibold text-ink">{{ item.fileName }}</div>
                 <div data-testid="dup-confirm-item-path" class="mt-0.5 truncate text-[11px] text-muted" :title="item.path">{{ shortPathTail(item.path) }}</div>
               </div>
-              <span data-testid="dup-confirm-item-size" class="flex-none font-mono text-xs tabular-nums text-ink-soft">{{ item.sizeLabel }}</span>
+              <span data-testid="dup-confirm-item-size" class="lm-num-unit flex-none font-mono text-xs tabular-nums text-ink-soft">{{ item.sizeLabel }}</span>
             </li>
           </ul>
 

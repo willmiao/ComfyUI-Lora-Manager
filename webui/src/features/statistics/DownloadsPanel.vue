@@ -356,7 +356,7 @@ function showingRangeForAttention(shown: number, total: number): string {
                   <span v-if="item.status === 'failed'" class="truncate text-muted" :title="errorKindLabel(item.error_kind)">· {{ errorKindLabel(item.error_kind) }}</span>
                 </div>
               </td>
-              <td :class="ST_TD_RIGHT" class="font-mono">{{ item.bytes_downloaded > 0 ? formatFileSize(item.bytes_downloaded) : '—' }}</td>
+              <td :class="ST_TD_RIGHT" class="lm-num-unit font-mono">{{ item.bytes_downloaded > 0 ? formatFileSize(item.bytes_downloaded) : '—' }}</td>
               <td :class="ST_TD_RIGHT" class="text-muted tabular-nums">{{ formatDateTimeShort(item.completed_at) }}</td>
               <td :class="ST_TD_RIGHT">
                 <div class="inline-flex items-center gap-1.5">
@@ -440,7 +440,7 @@ function showingRangeForAttention(shown: number, total: number): string {
               </td>
               <td :class="ST_TD"><span class="block truncate" :title="modelKindLabel(m.model_type)">{{ modelKindLabel(m.model_type) }}</span></td>
               <td :class="ST_TD"><span class="block truncate" :title="m.base_model">{{ m.base_model || '—' }}</span></td>
-              <td :class="ST_TD_RIGHT" class="font-mono">{{ m.size !== null ? formatFileSize(m.size) : '—' }}</td>
+              <td :class="ST_TD_RIGHT" class="lm-num-unit font-mono">{{ m.size !== null ? formatFileSize(m.size) : '—' }}</td>
               <td :class="ST_TD_RIGHT" class="font-mono">{{ m.runs !== null ? formatInt(m.runs) : '—' }}</td>
               <td :class="ST_TD_RIGHT" class="text-muted">{{ formatDateTimeShort(m.downloaded_at) }}</td>
             </tr>

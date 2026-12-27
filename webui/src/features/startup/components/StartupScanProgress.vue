@@ -112,8 +112,8 @@ const featureCards = [
           <div class="flex items-end justify-between gap-4">
             <span class="font-mono text-[32px] font-semibold leading-none tracking-[-0.03em] text-ink-strong">{{ progress === undefined ? '—' : `${progress}%` }}</span>
             <div class="flex flex-col items-end gap-1 text-right">
-              <span v-if="entry?.processed !== undefined && entry?.total !== undefined" class="font-mono text-xs text-ink-soft">{{ formatCount(entry.processed) }} / {{ formatCount(entry.total) }}</span>
-              <span v-if="entry?.bytesDone !== undefined && entry?.bytesTotal" class="font-mono text-[11.5px] text-muted">{{ formatFileSize(entry.bytesDone) }} / {{ formatFileSize(entry.bytesTotal) }}</span>
+              <span v-if="entry?.processed !== undefined && entry?.total !== undefined" class="lm-num-unit font-mono text-xs text-ink-soft">{{ formatCount(entry.processed) }} / {{ formatCount(entry.total) }}</span>
+              <span v-if="entry?.bytesDone !== undefined && entry?.bytesTotal" class="lm-num-unit font-mono text-[11.5px] text-muted">{{ formatFileSize(entry.bytesDone) }} / {{ formatFileSize(entry.bytesTotal) }}</span>
             </div>
           </div>
           <div class="mt-3.5 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">

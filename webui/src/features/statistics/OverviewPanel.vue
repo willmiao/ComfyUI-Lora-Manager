@@ -244,7 +244,7 @@ const miniBars = computed(() => {
               <div>
                 <div class="mb-1.5 flex items-center justify-between lm-t-meta text-muted">
                   <span>{{ t('webui.stats.bySize', {}) }}</span>
-                  <span class="font-mono tabular-nums">{{ formatFileSize(summary!.total_size) }}</span>
+                  <span class="lm-num-unit font-mono tabular-nums">{{ formatFileSize(summary!.total_size) }}</span>
                 </div>
                 <div class="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-surface-2">
                   <div v-for="r in mix.rows" :key="`s-${r.key}`" :style="{ width: `${(r.size / mix.totalSize) * 100}%`, background: r.color, opacity: r.opacity ?? 1 }" />
@@ -259,7 +259,7 @@ const miniBars = computed(() => {
                 </span>
                 <span class="flex items-center gap-4 font-mono lm-t-xs tabular-nums">
                   <span class="w-12 text-right text-muted">{{ formatInt(r.count) }}</span>
-                  <span class="w-20 text-right font-medium text-ink">{{ formatFileSize(r.size) }}</span>
+                  <span class="lm-num-unit w-20 text-right font-medium text-ink">{{ formatFileSize(r.size) }}</span>
                 </span>
               </div>
             </div>
@@ -284,7 +284,7 @@ const miniBars = computed(() => {
                 <div class="h-2 rounded-sm bg-accent" :style="{ width: `${row.runW}%` }" />
                 <div class="h-2 rounded-sm" :style="{ width: `${row.modelW}%`, background: 'var(--lm-ink)', opacity: '0.28' }" />
               </div>
-              <span class="w-24 flex-none text-right font-mono lm-t-meta tabular-nums text-muted">{{ row.runPct }}% / {{ row.modelPct }}%</span>
+              <span class="lm-num-unit w-24 flex-none text-right font-mono lm-t-meta tabular-nums text-muted">{{ row.runPct }}% / {{ row.modelPct }}%</span>
             </div>
           </div>
           <p v-else class="m-0 py-6 text-center lm-t-xs text-muted">{{ t('webui.stats.noData', {}) }}</p>

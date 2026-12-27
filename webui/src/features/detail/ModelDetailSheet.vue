@@ -4889,7 +4889,7 @@ onBeforeUnmount(() => {
                   <div v-if="activeInlineField !== 'file'" class="lm-context-row lm-lowfreq-row">
                     <span class="lm-context-label">{{ t('webui.detail.fileNameLabel', {}) }}</span>
                     <span class="lm-ov-mono-val truncate font-mono text-xs font-medium text-ink" :title="actualDiskFileName" data-testid="detail-meta-file">{{ displayFileStem || '—' }}</span>
-                    <span class="shrink-0 font-mono text-xs tabular-nums text-muted" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
+                    <span class="lm-num-unit shrink-0 font-mono text-xs tabular-nums text-muted" data-testid="detail-meta-size">{{ formatFileSize(detail.fileSize) }}</span>
                     <button type="button" class="lm-field-edit-btn lm-lowfreq-edit-btn" :aria-label="t('webui.detail.renameFile', {})" :title="t('webui.detail.renameFile', {})" data-testid="detail-edit-file-name" @click="startInlineEdit('file', $event.currentTarget)">
                       <Pencil :size="12" :stroke-width="1.8" aria-hidden="true" />
                     </button>
@@ -5868,9 +5868,11 @@ onBeforeUnmount(() => {
 
 /* Sanitized CivitAI descriptions rendered with v-html. */
 .lm-detail-description {
+  --lm-read-leading: var(--lm-lh-read);
   font-family: var(--font-sans);
-  font-size: var(--lm-fs-xs);
-  line-height: 1.65;
+  font-size: var(--lm-fs-read);
+  line-height: var(--lm-read-leading);
+  text-wrap: pretty;
   color: var(--lm-ink-soft);
   overflow-wrap: anywhere;
 }
@@ -5917,16 +5919,16 @@ onBeforeUnmount(() => {
 }
 
 .lm-detail-description :deep(h1) {
-  font-size: var(--lm-fs-h2);
+  font-size: 1.25em;
 }
 
 .lm-detail-description :deep(h2) {
-  font-size: var(--lm-fs-sm);
+  font-size: 1.125em;
 }
 
 .lm-detail-description :deep(h3),
 .lm-detail-description :deep(h4) {
-  font-size: var(--lm-fs-xs);
+  font-size: 1em;
 }
 
 .lm-detail-description :deep(ul),
@@ -5959,7 +5961,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: var(--lm-ground);
   font-family: var(--font-mono);
-  font-size: var(--lm-fs-micro);
+  font-size: 0.9em;
 }
 
 .lm-detail-description :deep(pre) {
@@ -5987,7 +5989,7 @@ onBeforeUnmount(() => {
   margin: 0.6em 0;
   overflow-x: auto;
   border-collapse: collapse;
-  font-size: var(--lm-fs-meta);
+  font-size: 0.9em;
 }
 
 .lm-detail-description :deep(th),
@@ -6102,7 +6104,7 @@ onBeforeUnmount(() => {
 }
 .lm-ov-about-body,
 .lm-ov-desc-details .lm-detail-description {
-  font-size: 13px;
+  font-size: var(--lm-fs-read);
 }
 .lm-ov-desc-details[open] summary svg {
   transform: rotate(180deg);
@@ -6111,7 +6113,7 @@ onBeforeUnmount(() => {
   margin-top: 4px;
 }
 .lm-ov-about-body.is-collapsed {
-  max-height: 88px;
+  max-height: calc(var(--lm-read-leading) * 4em);
   overflow: hidden;
 }
 .lm-ov-about-body :deep(ul),

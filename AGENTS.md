@@ -71,6 +71,14 @@ Place feature worktrees beside the main repository as `../ComfyUI-Lora-Manager-<
   git config --worktree core.hooksPath .githooks
   ```
 
+### UI Typography (Studio Console SPA)
+
+- Use the semantic type utilities (`lm-t-*`) or shared type tokens from `webui/src/styles/main.css`; do not add arbitrary `text-[Npx]` sizes. `webui/tests/typography/typographyGuardrails.test.ts` caps the existing arbitrary-size count, and the budget may only decrease.
+- Reading blocks inside the detail inspector (description, notes, prompt/negative) stay on the UI base size. Do not enlarge prose locally; build hierarchy with weight, color and spacing, and keep section headings on the same scale.
+- Do not impose a prose `max-width` such as `65ch` inside a card or inspector panel; align the whole content column instead. Reserve prose measures for standalone long-form pages.
+- Long-form CJK text uses the reading line-height tokens (`--lm-lh-read` / `--lm-lh-read-cjk`); compact controls keep their own density.
+- Keep numeric value and unit pairs such as `128 GB` together with `.lm-num-unit`; use `tabular-nums` for numeric columns and monospace for hashes, versions, shortcuts and IDs.
+
 ## Data, Routing, and Path Safety
 
 - `.civitai.info` files belong to third-party apps and are read-only. LoRA Manager owns `.metadata.json` sidecars; never write, modify, or delete `.civitai.info` files.

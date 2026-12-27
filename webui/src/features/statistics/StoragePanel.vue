@@ -226,7 +226,7 @@ async function reviewInLibrary(): Promise<void> {
                   </div>
                 </td>
                 <td :class="ST_TD"><span class="block truncate" :title="m.base_model">{{ m.base_model }}</span></td>
-                <td :class="ST_TD_RIGHT" class="font-mono font-medium text-ink">{{ formatFileSize(m.size) }}</td>
+                <td :class="ST_TD_RIGHT" class="lm-num-unit font-mono font-medium text-ink">{{ formatFileSize(m.size) }}</td>
                 <td :class="ST_TD_RIGHT" class="text-muted">{{ formatModifiedDate(m.modified) }}</td>
               </tr>
             </tbody>
@@ -238,7 +238,7 @@ async function reviewInLibrary(): Promise<void> {
               <span class="font-mono text-ink-soft">{{ formatInt(total) }}</span>
               <span>{{ total === 1 ? t('webui.stats.fileOne', {}) : t('webui.stats.fileMany', {}) }}</span>
             <span aria-hidden="true">·</span>
-            <span class="font-mono text-ink-soft">{{ formatFileSize(page?.bytes || 0) }}</span>
+            <span class="lm-num-unit font-mono text-ink-soft">{{ formatFileSize(page?.bytes || 0) }}</span>
           </div>
           <div class="flex items-center gap-2">
             <div v-if="total > PAGE_SIZE" class="flex items-center gap-1.5">
@@ -263,7 +263,7 @@ async function reviewInLibrary(): Promise<void> {
             <div v-for="r in rootRows" :key="r.key">
               <div class="mb-1.5 flex items-baseline justify-between gap-2">
                 <span class="truncate font-mono lm-t-xs text-ink" :title="r.label">{{ r.label }}</span>
-                <span class="flex-none font-mono lm-t-xs font-semibold text-ink tabular-nums">{{ formatFileSize(r.size) }}</span>
+                <span class="lm-num-unit flex-none font-mono lm-t-xs font-semibold text-ink tabular-nums">{{ formatFileSize(r.size) }}</span>
               </div>
               <div class="h-2 w-full overflow-hidden rounded-sm bg-surface-2">
                 <div class="h-full rounded-sm bg-accent" :style="{ width: `${r.width}%` }" />
@@ -284,7 +284,7 @@ async function reviewInLibrary(): Promise<void> {
                 <Folder :size="13" class="flex-none text-muted" aria-hidden="true" />
                 <span class="truncate" :title="f.folder">{{ f.label }}</span>
               </span>
-              <span class="flex-none font-mono font-medium text-ink tabular-nums">{{ formatFileSize(f.size) }}</span>
+              <span class="lm-num-unit flex-none font-mono font-medium text-ink tabular-nums">{{ formatFileSize(f.size) }}</span>
             </div>
             <p v-if="!folderRows.length" class="my-3 text-center lm-t-xs text-muted">{{ dashboardQuery.isPending.value ? '…' : t('webui.stats.noData', {}) }}</p>
           </div>
@@ -306,7 +306,7 @@ async function reviewInLibrary(): Promise<void> {
               <span class="size-2 flex-none rounded-[2px]" :style="b.style" aria-hidden="true" />
               <span class="truncate" :title="b.label">{{ b.label }}</span>
             </div>
-            <p class="mt-0.5 mb-0 font-mono lm-t-meta text-muted tabular-nums">{{ b.size }} · {{ b.pctText }}</p>
+            <p class="lm-num-unit mt-0.5 mb-0 font-mono lm-t-meta text-muted tabular-nums">{{ b.size }} · {{ b.pctText }}</p>
           </div>
         </div>
       </template>

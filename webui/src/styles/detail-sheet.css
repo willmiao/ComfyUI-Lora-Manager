@@ -123,16 +123,27 @@ video.lm-detail-media {
   padding-top: 8px;
 }
 .lm-ov-notes-body {
+  --lm-read-leading: var(--lm-lh-read);
   margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.58;
+  font-family: var(--font-sans);
+  font-size: var(--lm-fs-read);
+  line-height: var(--lm-read-leading);
+  text-wrap: pretty;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--lm-ink-soft);
 }
 .lm-ov-notes-body.is-collapsed {
-  max-height: 88px;
+  max-height: calc(var(--lm-read-leading) * 4em);
   overflow: hidden;
+}
+html[lang^="zh"] .lm-ov-notes-body,
+html[lang^="ja"] .lm-ov-notes-body,
+html[lang^="ko"] .lm-ov-notes-body,
+html[lang^="zh"] .lm-detail-description,
+html[lang^="ja"] .lm-detail-description,
+html[lang^="ko"] .lm-detail-description {
+  --lm-read-leading: var(--lm-lh-read-cjk);
 }
 .lm-fade-host {
   position: relative;

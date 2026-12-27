@@ -1245,7 +1245,7 @@ onBeforeUnmount(() => {
               :data-testid="`card-hl-${tag.toLowerCase()}`"
             >{{ hlLabel(tag) }}</span>
             <template v-if="metaParts.size">
-              <span class="shrink-0 font-mono tabular-nums" data-testid="card-meta-size">{{ metaParts.size }}</span>
+              <span class="lm-num-unit shrink-0 font-mono tabular-nums" data-testid="card-meta-size">{{ metaParts.size }}</span>
             </template>
             <template v-if="showUsageCount">
               <span v-if="metaParts.size" class="shrink-0 opacity-50" aria-hidden="true">·</span>

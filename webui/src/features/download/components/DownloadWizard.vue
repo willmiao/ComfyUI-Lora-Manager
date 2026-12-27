@@ -1380,7 +1380,7 @@ onBeforeUnmount(() => {
                       </span>
                       <div class="min-w-0 flex-1">
                         <div class="break-all text-sm font-medium text-ink-strong">{{ f.filename }}</div>
-                        <div class="mt-1 text-xs text-ink-soft">{{ formatFileSize(f.size) }}</div>
+                        <div class="lm-num-unit mt-1 text-xs text-ink-soft">{{ formatFileSize(f.size) }}</div>
                       </div>
                     </div>
                   </button>
@@ -1440,7 +1440,7 @@ onBeforeUnmount(() => {
                           <span v-if="fileFormatLabel(f)" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileFormatLabel(f) }}</span>
                           <span v-if="f.metadata?.fp" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ f.metadata?.fp }}</span>
                         </div>
-                        <div v-if="f.sizeKB" class="mt-1 font-mono text-[11px] text-muted">{{ formatFileSize(f.sizeKB * 1024) }}</div>
+                        <div v-if="f.sizeKB" class="lm-num-unit mt-1 font-mono text-[11px] text-muted">{{ formatFileSize(f.sizeKB * 1024) }}</div>
                       </div>
                     </div>
                   </button>

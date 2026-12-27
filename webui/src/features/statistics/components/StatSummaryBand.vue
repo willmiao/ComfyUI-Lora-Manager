@@ -24,7 +24,7 @@ withDefaults(defineProps<{ items: SummaryCell[]; cols?: 3 | 4 }>(), { cols: 4 })
         <span class="truncate">{{ item.label }}</span>
         <InfoTip v-if="item.info" :text="item.info" />
       </div>
-      <p class="mt-1 lm-t-stat font-semibold leading-6 text-ink tabular-nums">{{ item.value }}</p>
+      <p class="lm-num-unit mt-1 lm-t-stat font-semibold leading-6 text-ink tabular-nums">{{ item.value }}</p>
       <p
         v-if="item.sub"
         class="mt-1 truncate lm-t-meta leading-4"

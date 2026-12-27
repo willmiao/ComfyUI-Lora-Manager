@@ -931,7 +931,7 @@ watch(() => batchSummaryState.summary, (s) => {
               <p class="mt-1 font-sans text-[11.5px] tabular-nums text-muted">
                 <span>{{ v.baseModel }}</span>
                 <span v-if="formatDate(v.releasedAt)"> · {{ formatDate(v.releasedAt) }}</span>
-                <span v-if="formatSize(v.sizeBytes)"> · {{ formatSize(v.sizeBytes) }}</span>
+                <span v-if="formatSize(v.sizeBytes)" class="lm-num-unit"> · {{ formatSize(v.sizeBytes) }}</span>
                 <span
                   v-if="!v.isInLibrary && eaBuzz(v) > 0"
                   data-testid="version-buzz-price"
