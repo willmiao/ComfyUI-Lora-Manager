@@ -549,11 +549,11 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                 <div v-else class="flex min-w-0 items-center gap-1.5">
                   <span
                     v-if="step === s.key"
-                    class="flex size-5 flex-none items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink"
+                    class="flex size-5 flex-none items-center justify-center rounded-full bg-accent lm-t-micro font-semibold text-accent-ink"
                   >{{ idx + 1 }}</span>
                   <span
                     v-else
-                    class="flex size-5 flex-none items-center justify-center rounded-full bg-surface-3 text-[11px] font-medium text-muted"
+                    class="flex size-5 flex-none items-center justify-center rounded-full bg-surface-3 lm-t-micro font-medium text-muted"
                   >{{ idx + 1 }}</span>
                   <span
                     class="hidden whitespace-nowrap text-xs sm:inline"
@@ -572,7 +572,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
           <div v-if="step === 'source'" class="space-y-4" data-testid="import-source-step">
             <div>
               <div class="mb-2 flex items-center justify-between">
-                <label for="import-source-input" class="lm-t-sm font-medium text-ink">{{ t('webui.recipes.importWizard.sourceLabel', {}) }}</label>
+                <label for="import-source-input" class="lm-t-label font-medium text-ink">{{ t('webui.recipes.importWizard.sourceLabel', {}) }}</label>
                 <span
                   class="inline-flex items-center"
                   :title="t('webui.recipes.importWizard.sourceTip', {})"
@@ -612,7 +612,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
               <span
                 v-for="u in uploaded"
                 :key="u.id"
-                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2 font-mono text-[11px] text-ink"
+                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2 font-mono lm-t-micro text-ink"
               >
                 <span class="max-w-[220px] truncate">{{ u.file.name }}</span>
                 <button type="button" class="text-muted hover:text-ink" :aria-label="t('common.actions.remove', {})" @click="removeUploaded(u.id)">
@@ -685,9 +685,9 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                         :aria-label="t('webui.recipes.titleFieldLabel', {})"
                         :data-testid="`import-title-input-${c.key}`"
                       />
-                      <span v-if="c.duplicate" class="flex-none rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber">{{ t('webui.recipes.duplicateChip', {}) }}</span>
+                      <span v-if="c.duplicate" class="flex-none rounded bg-amber-500/15 px-1.5 py-0.5 lm-t-micro font-medium text-amber">{{ t('webui.recipes.duplicateChip', {}) }}</span>
                       <div class="flex flex-none items-center gap-1.5" :title="t('webui.download.wizard.includeLabel', {})">
-                        <span class="text-[11px] text-muted">{{ t('webui.download.wizard.includeLabel', {}) }}</span>
+                        <span class="lm-t-micro text-muted">{{ t('webui.download.wizard.includeLabel', {}) }}</span>
                         <button
                           type="button"
                           role="switch"
@@ -704,12 +704,12 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                     </div>
                     <p
                       v-if="(c.enabled && !c.title.trim())"
-                      class="m-0 text-[11px] text-danger"
+                      class="m-0 lm-t-micro text-danger"
                       role="alert"
                       :data-testid="`import-title-error-${c.key}`"
                     >{{ t('webui.recipes.importWizard.titleRequired', {}) }}</p>
 
-                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                    <div class="flex flex-wrap items-center gap-1.5 lm-t-micro text-muted">
                       <span class="truncate">{{ c.baseModel || '—' }}</span>
                       <span aria-hidden="true">·</span>
                       <span
@@ -731,7 +731,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
                     <!-- Tag chips -->
                     <div class="flex flex-wrap items-center gap-1">
-                      <span v-for="tag in c.tags" :key="tag" class="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">
+                      <span v-for="tag in c.tags" :key="tag" class="inline-flex items-center gap-1 rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-ink-soft">
                         <span>{{ tag }}</span>
                         <button type="button" class="text-muted hover:text-ink" :aria-label="t('webui.library.removeTagAria', { tag })" @click="c.tags = c.tags.filter((item) => item !== tag)">
                           <X :size="10" aria-hidden="true" />
@@ -740,7 +740,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                       <input
                         v-model="reviewTagDrafts[c.key]"
                         type="text"
-                        class="h-6 min-w-[64px] flex-1 rounded border border-transparent bg-transparent px-1 text-[11px] text-ink outline-none focus:border-line"
+                        class="h-6 min-w-[64px] flex-1 rounded border border-transparent bg-transparent px-1 lm-t-micro text-ink outline-none focus:border-line"
                         :placeholder="t('common.actions.add', {})"
                         :aria-label="t('recipes.controls.import.addTagPlaceholder', {})"
                         @keydown="onReviewTagKeydown($event, c)"
@@ -803,9 +803,9 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
                   />
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="truncate text-[13px] text-ink">{{ row.name }}</span>
-                      <span v-if="row.earlyAccess" class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber">{{ t('recipes.controls.import.earlyAccess', {}) }}</span>
-                      <span v-if="row.deleted" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-muted" :title="t('webui.recipes.importWizard.deletedLoraTip', {})">{{ t('recipes.resources.deleted', {}) }}</span>
+                      <span class="truncate lm-t-base text-ink">{{ row.name }}</span>
+                      <span v-if="row.earlyAccess" class="rounded bg-amber-500/15 px-1.5 py-0.5 lm-t-micro font-medium text-amber">{{ t('recipes.controls.import.earlyAccess', {}) }}</span>
+                      <span v-if="row.deleted" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-muted" :title="t('webui.recipes.importWizard.deletedLoraTip', {})">{{ t('recipes.resources.deleted', {}) }}</span>
                     </div>
                     <p class="m-0 truncate text-xs text-muted">· {{ row.recipeTitles.join(', ') }}</p>
                   </div>
@@ -867,7 +867,7 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
         <!-- Footer -->
         <div class="flex items-center justify-between gap-2 border-t border-line px-5 py-3">
-          <div class="min-w-0 flex-1 font-mono text-[11px] text-muted">
+          <div class="min-w-0 flex-1 font-mono lm-t-micro text-muted">
             <span v-if="step === 'source' && analyzing">{{ t('webui.recipes.importWizard.analyzing', {}) }} {{ analyzedDone }}/{{ analyzeTotal }}</span>
             <span v-else-if="step === 'source' && skippedNoMetadataCount > 0" class="font-sans text-xs">{{ t('webui.recipes.importWizard.skippedNoMetadataCount', { count: skippedNoMetadataCount }) }}</span>
             <span v-else-if="step === 'review'">{{ enabledCandidates.length === 1 ? t('webui.recipes.countOne', { count: 1 }) : t('webui.recipes.countMany', { count: enabledCandidates.length }) }}</span>
@@ -877,12 +877,12 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
           <div class="flex items-center gap-2">
             <!-- Source footer -->
             <template v-if="step === 'source'">
-              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-source-cancel" @click="importWizardState.close()">
+              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-source-cancel" @click="importWizardState.close()">
                 {{ t('common.actions.cancel', {}) }}
               </button>
               <button
                 type="button"
-                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
+                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
                 :disabled="sourceNextDisabled"
                 data-testid="import-source-next"
                 @click="onSourceNext"
@@ -893,12 +893,12 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
             <!-- Review footer -->
             <template v-else-if="step === 'review'">
-              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-review-back" @click="step = 'source'">
+              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-review-back" @click="step = 'source'">
                 {{ backLabel }}
               </button>
               <button
                 type="button"
-                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
+                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
                 :disabled="!enabledCandidates.length || reviewHasEmptyTitle"
                 data-testid="import-review-primary"
                 @click="onReviewPrimary"
@@ -909,12 +909,12 @@ const hairlineBtnClass = 'inline-flex h-9 items-center justify-center gap-2 roun
 
             <!-- Missing LoRAs footer -->
             <template v-else>
-              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-missing-back" @click="step = 'review'">
+              <button type="button" class="inline-flex h-9 items-center rounded-lg border border-line px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink" data-testid="import-missing-back" @click="step = 'review'">
                 {{ backLabel }}
               </button>
               <button
                 type="button"
-                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
+                class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition hover:opacity-90 disabled:opacity-50"
                 :disabled="!enabledCandidates.length || reviewHasEmptyTitle || (showMissingStep && selectedLoraCount === 0)"
                 data-testid="import-missing-submit"
                 @click="submitImport(true)"

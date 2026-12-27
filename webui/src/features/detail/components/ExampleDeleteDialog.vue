@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
         >
           <template v-if="bodySegments"
             ><span>{{ bodySegments.before }}</span
-            ><strong class="break-words font-mono lm-t-xs font-semibold text-ink-soft">{{ bodySegments.name }}</strong
+            ><strong class="break-words font-mono lm-t-label font-semibold text-ink-soft">{{ bodySegments.name }}</strong
             ><span>{{ bodySegments.after }}</span></template
           >
           <template v-else>{{ bodyText }}</template>
@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
         <p
           v-if="error"
           role="alert"
-          class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-2 lm-t-xs leading-relaxed text-danger"
+          class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-2.5 py-2 lm-t-label leading-relaxed text-danger"
           data-testid="example-delete-error"
         >
           {{ error }}
@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
           <button
             ref="cancelButton"
             type="button"
-            class="inline-flex h-9 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="example-delete-cancel"
             @click="onCancel"
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
           <button
             ref="confirmButton"
             type="button"
-            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#b6535c] px-3.5 lm-t-sm font-semibold text-white shadow-[0_2px_8px_rgba(182,83,92,0.28)] transition-colors hover:bg-[#9f414b] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
+            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#b6535c] px-3.5 lm-t-label font-semibold text-white shadow-[0_2px_8px_rgba(182,83,92,0.28)] transition-colors hover:bg-[#9f414b] focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-55"
             :disabled="busy"
             :aria-busy="busy ? 'true' : undefined"
             data-testid="example-delete-confirm"

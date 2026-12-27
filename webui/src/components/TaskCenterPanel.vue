@@ -102,7 +102,7 @@ function openWizardFromTaskCenter(): void {
         <h2 class="text-sm font-semibold text-ink-strong">{{ t('webui.tasks.title', {}) }}</h2>
         <span
           data-testid="task-center-active-count"
-          class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
+          class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono lm-t-micro font-semibold text-accent"
         >
           {{ taskStore.activeCount }}
         </span>
@@ -157,12 +157,12 @@ function openWizardFromTaskCenter(): void {
         >
           <div class="flex items-center justify-between gap-2">
             <span class="truncate text-xs font-medium text-ink-strong">{{ task.title }}</span>
-            <span v-if="hasProgress(task)" class="shrink-0 text-[11px] text-ink-soft">{{ Math.round(task.progress || 0) }}%</span>
+            <span v-if="hasProgress(task)" class="shrink-0 lm-t-micro text-ink-soft">{{ Math.round(task.progress || 0) }}%</span>
           </div>
-          <p v-if="task.detail || task.currentLabel" class="mt-0.5 truncate text-[11px] text-ink-soft">
+          <p v-if="task.detail || task.currentLabel" class="mt-0.5 truncate lm-t-micro text-ink-soft">
             {{ task.detail || task.currentLabel }}
           </p>
-          <p v-if="task.errorText" class="mt-0.5 text-[11px] text-danger">{{ task.errorText }}</p>
+          <p v-if="task.errorText" class="mt-0.5 lm-t-micro text-danger">{{ task.errorText }}</p>
           <div v-if="hasProgress(task)" class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
             <div class="h-full bg-accent" :style="{ width: progressWidth(task) }"></div>
           </div>
@@ -171,7 +171,7 @@ function openWizardFromTaskCenter(): void {
               v-if="task.actionLabel && taskStore.hasActionHandler(task.id, task.actionHistoryKey)"
               type="button"
               data-testid="task-center-action"
-              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+              class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-accent hover:bg-hover"
               @click="taskStore.runActionHandler(task.id, task.actionHistoryKey)"
             >
               {{ task.actionLabel }}
@@ -180,7 +180,7 @@ function openWizardFromTaskCenter(): void {
               v-if="task.canPause"
               type="button"
               data-testid="task-center-pause"
-              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover"
+              class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-ink hover:bg-hover"
               @click="taskStore.togglePauseTask(task.id)"
             >
               {{ task.status === 'paused' ? t('webui.tasks.resume', {}) : t('webui.tasks.pause', {}) }}
@@ -189,7 +189,7 @@ function openWizardFromTaskCenter(): void {
               v-if="task.canCancel"
               type="button"
               data-testid="task-center-cancel"
-              class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-danger hover:bg-hover"
+              class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-danger hover:bg-hover"
               @click="taskStore.cancelTask(task.id)"
             >
               {{ t('common.actions.cancel', {}) }}
@@ -211,24 +211,24 @@ function openWizardFromTaskCenter(): void {
         >
           <div class="flex items-center justify-between gap-2">
             <span class="truncate text-xs font-medium text-ink-strong">{{ entry.title }}</span>
-            <span class="shrink-0 text-[11px]" :class="entry.status === 'rate_limited' ? 'text-amber' : 'text-ink-soft'">{{ historyStatusLabel(entry.status) }}</span>
+            <span class="shrink-0 lm-t-micro" :class="entry.status === 'rate_limited' ? 'text-amber' : 'text-ink-soft'">{{ historyStatusLabel(entry.status) }}</span>
           </div>
           <p
             v-if="entry.errorText || entry.detail"
             data-testid="task-center-history-detail"
-            class="mt-0.5 break-all text-[11px]"
+            class="mt-0.5 break-all lm-t-micro"
             :class="entry.status === 'error' ? 'text-danger' : entry.status === 'cancelled' && entry.errorText ? 'text-amber' : 'text-ink-soft'"
           >
             {{ entry.errorText || entry.detail }}
           </p>
           <div class="mt-1.5 flex items-center justify-between gap-2">
-            <span data-testid="task-center-history-time" class="lm-t-xs text-ink-soft" :title="formatTime(entry.createdAt)">{{ formatRelativeTime(entry.createdAt) }}</span>
+            <span data-testid="task-center-history-time" class="lm-t-label text-ink-soft" :title="formatTime(entry.createdAt)">{{ formatRelativeTime(entry.createdAt) }}</span>
             <div class="flex items-center gap-1.5">
               <button
                 v-if="entry.actionLabel && taskStore.hasActionHandler(entry.id, entry.actionHistoryKey)"
                 type="button"
                 data-testid="task-center-history-action"
-                class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+                class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-accent hover:bg-hover"
                 @click="taskStore.runActionHandler(entry.id, entry.actionHistoryKey)"
               >
                 {{ entry.actionLabel }}
@@ -238,7 +238,7 @@ function openWizardFromTaskCenter(): void {
                 type="button"
                 :disabled="batchSummaryState.running"
                 data-testid="task-center-retry"
-                class="rounded border border-line px-2 py-0.5 text-[11px] font-medium text-accent hover:bg-hover"
+                class="rounded border border-line px-2 py-0.5 lm-t-micro font-medium text-accent hover:bg-hover"
                 @click="void taskStore.retryTask(entry.id, entry)"
               >
                 {{ t('modals.autoOrganizePreview.retry', {}) }}
@@ -250,7 +250,7 @@ function openWizardFromTaskCenter(): void {
     </div>
 
     <!-- Footer -->
-    <div class="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2 text-[11px]">
+    <div class="flex items-center justify-between gap-2 border-t border-line px-3.5 py-2 lm-t-micro">
       <button
         type="button"
         data-testid="task-center-clear-completed"

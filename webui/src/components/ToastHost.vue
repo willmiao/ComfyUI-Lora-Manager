@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
         <div
           v-for="toast in toasts.items"
           :key="toast.id"
-          class="pointer-events-auto relative flex items-center gap-2.5 overflow-hidden rounded-xl border bg-surface px-3.5 pt-2.5 pb-3 lm-t-xs leading-snug text-ink shadow-[var(--lm-menu-shadow)]"
+          class="pointer-events-auto relative flex items-center gap-2.5 overflow-hidden rounded-xl border bg-surface px-3.5 pt-2.5 pb-3 lm-t-label leading-snug text-ink shadow-[var(--lm-menu-shadow)]"
           :class="toneFor[toast.kind]"
           role="status"
           @mouseenter="toasts.pause(toast.id)"
@@ -69,12 +69,12 @@ onBeforeUnmount(() => {
           @focusout="toasts.resume(toast.id)"
         >
           <component :is="iconFor[toast.kind]" :size="15" :stroke-width="1.8" class="flex-none" aria-hidden="true" />
-          <span class="min-w-0 flex-1 lm-t-sm text-ink">{{ toast.message }}</span>
+          <span class="min-w-0 flex-1 lm-t-label text-ink">{{ toast.message }}</span>
           <span class="flex flex-none items-center gap-1.5 self-center">
             <button
               v-if="toast.actionLabel && toast.onAction"
               type="button"
-              class="h-7 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
+              class="h-7 rounded-lg border border-accent-border bg-accent-soft px-2.5 lm-t-label font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-ink"
               :data-testid="`toast-action-${toast.id}`"
               @click="toasts.dismiss(toast.id); void toast.onAction?.()"
             >{{ toast.actionLabel }}</button>

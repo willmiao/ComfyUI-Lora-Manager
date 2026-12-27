@@ -105,7 +105,7 @@ async function onCopyReport(): Promise<void> {
           >
             <div class="min-w-0 flex-1 text-xs">
               <div class="flex items-baseline gap-2 font-medium text-ink">
-                <span class="shrink-0 font-mono text-[11px] text-subtle">#{{ index + 1 }}</span>
+                <span class="shrink-0 font-mono lm-t-micro text-subtle">#{{ index + 1 }}</span>
                 <span class="truncate" :title="match.recipe_id">{{ match.recipe_id }}</span>
                 <span class="truncate text-muted">· {{ match.entry }} → {{ match.file_name }}</span>
               </div>

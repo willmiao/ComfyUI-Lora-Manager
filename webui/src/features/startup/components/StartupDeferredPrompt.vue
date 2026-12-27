@@ -30,7 +30,7 @@ async function onStart(): Promise<void> {
       <p v-if="failed" class="mt-2 text-xs text-danger">{{ gate.startError || t('firstRun.errors.startFailed', {}) }}</p>
       <button
         type="button"
-        class="mt-5 inline-flex h-9 items-center justify-center rounded-lg bg-accent px-5 text-[13px] font-semibold text-accent-ink hover:opacity-95 disabled:opacity-50 max-[640px]:min-h-[44px]"
+        class="mt-5 inline-flex h-9 items-center justify-center rounded-lg bg-accent px-5 lm-t-base font-semibold text-accent-ink hover:opacity-95 disabled:opacity-50 max-[640px]:min-h-[44px]"
         :disabled="busy"
         data-testid="startup-resume-scan"
         @click="onStart"

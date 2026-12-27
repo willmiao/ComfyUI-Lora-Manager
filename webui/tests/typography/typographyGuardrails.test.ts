@@ -5,11 +5,10 @@ import { describe, expect, it } from 'vitest'
 const SRC_DIR = resolve(process.cwd(), 'src')
 const ARBITRARY_FONT_SIZE = /(?<![\w-])text-\[(\d+(?:\.\d+)?)px\]/g
 
-// Baseline measured 2026-12-28 across webui/src/**/*.{vue,ts}: 107 occurrences in 22 files
-// (down from 382 after normalizing the settings dialog, theme preset picker and sub-dialogs).
-// This is a ratchet: migrate to semantic type tokens/lm-t-* classes and lower the budget;
-// never raise it for new code.
-const BUDGET = 107
+// Baseline measured 2026-12-28 across webui/src/**/*.{vue,ts}: 0 occurrences.
+// The remaining UI uses the semantic type tokens (lm-t-micro/label/base/...); never add
+// arbitrary text-[Npx] sizes again.
+const BUDGET = 0
 
 function walkSourceFiles(dir: string): string[] {
   const out: string[] = []
@@ -48,5 +47,15 @@ describe('typography guardrails', () => {
       'Use semantic lm-t-* utilities or shared type tokens instead; only reduce the budget. ' +
       `Top offenders: ${topOffenders}`
     expect(total, message).toBeLessThanOrEqual(BUDGET)
+  })
+
+  it('retired half-step tokens are not referenced in source', () => {
+    const retired = /\blm-t-(?:xs|sm|meta)\b/
+    const offenders: string[] = []
+    for (const file of walkSourceFiles(SRC_DIR)) {
+      const text = readFileSync(file, 'utf-8')
+      if (retired.test(text)) offenders.push(relative(resolve(process.cwd()), file))
+    }
+    expect(offenders).toEqual([])
   })
 })

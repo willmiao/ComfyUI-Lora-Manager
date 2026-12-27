@@ -230,7 +230,7 @@ onBeforeUnmount(() => {
         <div class="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface-2 p-1">
           <button
             type="button"
-            class="rounded-lg border px-3 py-1.5 lm-t-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
+            class="rounded-lg border px-3 py-1.5 lm-t-label font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
             :class="mode === 'append'
               ? 'border-accent-border bg-accent-soft text-accent'
               : 'border-transparent bg-transparent text-muted hover:text-ink'"
@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="rounded-lg border px-3 py-1.5 lm-t-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
+            class="rounded-lg border px-3 py-1.5 lm-t-label font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
             :class="mode === 'replace'
               ? 'border-danger/40 bg-danger/10 text-danger'
               : 'border-transparent bg-transparent text-muted hover:text-ink'"
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
         <p
           v-if="mode === 'replace'"
           role="alert"
-          class="mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-sm leading-relaxed text-danger"
+          class="mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-label leading-relaxed text-danger"
           data-testid="bulk-tags-replace-warning"
         >
           <TriangleAlert :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
         </p>
 
         <div class="mt-4">
-          <label for="bulk-tags-input-el" class="mb-1.5 block lm-t-xs font-medium text-muted">
+          <label for="bulk-tags-input-el" class="mb-1.5 block lm-t-label font-medium text-muted">
             {{ t('webui.library.bulkTagsLabel', {}) }}
           </label>
           <div class="rounded-xl border border-line-strong bg-surface-2 p-2 focus-within:border-accent-border">
@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
               <span
                 v-for="tag in chips"
                 :key="tag"
-                class="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-xs text-accent"
+                class="inline-flex items-center gap-1 rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-label text-accent"
                 data-testid="bulk-tags-chip"
                 :data-tag="tag"
               >
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
               ref="inputEl"
               v-model="draft"
               type="text"
-              class="w-full bg-transparent px-1 py-1 lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
+              class="w-full bg-transparent px-1 py-1 lm-t-label text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
               :placeholder="t('webui.library.bulkTagsPlaceholder', {})"
               :title="t('webui.library.bulkTagsHint', {})"
               :disabled="busy"
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="suggestions.length" class="mt-4" data-testid="bulk-tags-suggestions">
-          <p class="mb-1.5 lm-t-xs font-medium text-muted">
+          <p class="mb-1.5 lm-t-label font-medium text-muted">
             {{ t('webui.library.bulkTagsSuggestions', {}) }}
           </p>
           <div v-if="filteredSuggestions.length" class="flex flex-wrap gap-1.5">
@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
               v-for="suggestion in filteredSuggestions"
               :key="suggestion"
               type="button"
-              class="rounded-md border border-line-strong bg-surface-2 px-2 py-1 lm-t-xs text-ink-soft transition-colors hover:border-accent-border hover:text-accent disabled:cursor-default"
+              class="rounded-md border border-line-strong bg-surface-2 px-2 py-1 lm-t-label text-ink-soft transition-colors hover:border-accent-border hover:text-accent disabled:cursor-default"
               :class="{ 'opacity-40': isAdded(suggestion) }"
               :disabled="busy || isAdded(suggestion)"
               data-testid="bulk-tags-suggestion"
@@ -325,17 +325,17 @@ onBeforeUnmount(() => {
               {{ suggestion }}
             </button>
           </div>
-          <p v-else class="lm-t-xs text-muted">{{ t('webui.library.bulkTagsNoMatch', {}) }}</p>
+          <p v-else class="lm-t-label text-muted">{{ t('webui.library.bulkTagsNoMatch', {}) }}</p>
         </div>
 
         <div class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-3">
-          <span class="lm-t-xs text-muted" data-testid="bulk-tags-summary">
+          <span class="lm-t-label text-muted" data-testid="bulk-tags-summary">
             {{ itemLabel ? t('webui.bulk.tagDialogSummaryItems', { count, type: itemLabel, tags: chips.length }) : (itemKind === 'recipes' ? t('webui.bulk.tagDialogSummaryRecipes', { count, tags: chips.length }) : t('webui.bulk.tagDialogSummary', { count, tags: chips.length })) }}
           </span>
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="inline-flex h-[34px] items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-[34px] items-center rounded-lg border border-line-strong px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
               :disabled="busy"
               data-testid="bulk-tags-cancel"
               @click="onCancel"
@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
               :disabled="!canSubmit"
               :aria-busy="busy ? 'true' : undefined"
               data-testid="bulk-tags-submit"

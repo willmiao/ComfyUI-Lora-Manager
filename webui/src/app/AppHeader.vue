@@ -421,14 +421,14 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               role="menuitemcheckbox"
               aria-checked="true"
               :disabled="uiModeSwitching"
-              class="flex h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-2.5 text-[13px] text-ink outline-none data-[disabled]:cursor-default data-[disabled]:opacity-60 data-[highlighted]:bg-hover"
+              class="flex h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-2.5 lm-t-base text-ink outline-none data-[disabled]:cursor-default data-[disabled]:opacity-60 data-[highlighted]:bg-hover"
               :title="t('settings.webuiUiMode.help', {})"
               data-testid="brand-menu-new-ui-switch"
               @select.prevent="onBrandNewUiSwitchSelect"
             >
               <span class="flex items-center gap-2">
                 <span class="font-medium">{{ t('webui.settings.uiModeNext', {}) }}</span>
-                <span class="inline-flex items-center rounded-[4px] bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent">
+                <span class="inline-flex items-center rounded-[4px] bg-accent-soft px-1.5 py-0.5 lm-t-micro font-semibold leading-none text-accent">
                   {{ t('webui.settings.uiModeBeta', {}) }}
                 </span>
               </span>
@@ -443,7 +443,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             </DropdownMenuItem>
             <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
             <DropdownMenuItem
-              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[13px] text-ink outline-none data-[highlighted]:bg-hover"
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-base text-ink outline-none data-[highlighted]:bg-hover"
               data-testid="brand-menu-settings"
               @select="ui.openSettings('general')"
             >
@@ -482,8 +482,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             :aria-current="item.current ? 'page' : undefined"
             :class="
               item.current
-                ? 'nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-sm font-semibold text-nav-active transition-colors duration-150'
-                : 'nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-sm font-medium text-muted transition-colors hover:bg-hover hover:text-ink'
+                ? 'nav-item nav-item--active flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-soft px-2.5 lm-t-label font-semibold text-nav-active transition-colors duration-150'
+                : 'nav-item flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 lm-t-label font-medium text-muted transition-colors hover:bg-hover hover:text-ink'
             "
           >
             <component :is="item.icon" :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -510,7 +510,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             <DropdownMenuItem
               v-for="item in navItems"
               :key="item.key"
-              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-sm outline-none data-[highlighted]:bg-hover"
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-label outline-none data-[highlighted]:bg-hover"
               :class="item.current ? 'font-semibold text-accent' : 'text-ink-soft'"
               :data-testid="`mobile-nav-${item.key}`"
               @select="onMobileNavSelect(item)"
@@ -520,7 +520,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
             </DropdownMenuItem>
             <div class="my-1 h-px bg-[var(--lm-menu-sep)]" role="separator" aria-hidden="true" />
             <DropdownMenuItem
-              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-sm text-ink-soft outline-none data-[highlighted]:bg-hover"
+              class="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 lm-t-label text-ink-soft outline-none data-[highlighted]:bg-hover"
               data-testid="mobile-nav-support"
               @select="ui.openSupport()"
             >
@@ -594,7 +594,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @close-auto-focus="onSearchOptionsCloseAutoFocus"
             >
               <div class="flex items-center">
-                <span class="lm-t-xs font-medium text-subtle">
+                <span class="lm-t-label font-medium text-subtle">
                   {{ t('webui.search.optionsTitle', {}) }}
                 </span>
               </div>
@@ -603,7 +603,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   v-for="option in visibleSearchOptionItems"
                   :key="option.key"
                   type="button"
-                  class="flex h-8 items-center justify-between gap-2 rounded-md px-2 text-left lm-t-sm transition-colors hover:bg-hover"
+                  class="flex h-8 items-center justify-between gap-2 rounded-md px-2 text-left lm-t-label transition-colors hover:bg-hover"
                   :class="ui.searchOptions[option.key] ? 'text-ink' : 'text-subtle'"
                   :aria-pressed="ui.searchOptions[option.key]"
                   @click="toggleSearchOption(option.key)"
@@ -621,7 +621,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   </span>
                 </button>
               </div>
-              <p class="mt-2 border-t border-line pt-2 lm-t-xs leading-relaxed text-subtle">
+              <p class="mt-2 border-t border-line pt-2 lm-t-label leading-relaxed text-subtle">
                 {{ t('header.search.optionsHint', {}) }}
               </p>
             </PopoverContent>
@@ -694,7 +694,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
                   v-for="option in themeOptions"
                   :key="option.value"
                   :value="option.value"
-                  class="flex h-7 cursor-pointer select-none items-center justify-center gap-1 rounded-[7px] px-1 text-[12px] font-medium outline-none transition-colors data-[state=checked]:bg-accent-soft data-[state=checked]:text-accent data-[state=unchecked]:text-muted data-[highlighted]:bg-[var(--lm-menu-hover)]"
+                  class="flex h-7 cursor-pointer select-none items-center justify-center gap-1 rounded-[7px] px-1 lm-t-label font-medium outline-none transition-colors data-[state=checked]:bg-accent-soft data-[state=checked]:text-accent data-[state=unchecked]:text-muted data-[highlighted]:bg-[var(--lm-menu-hover)]"
                 >
                   <component :is="option.icon" :size="12" :stroke-width="1.8" aria-hidden="true" />
                   <span>{{ t(option.labelKey, {}, option.fallback) }}</span>
@@ -702,8 +702,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               </DropdownMenuRadioGroup>
               <div class="mt-2 border-t border-[var(--lm-menu-sep)] pt-2">
                 <div class="mb-1.5 flex items-center justify-between gap-2 px-0.5">
-                  <span class="lm-t-xs font-medium text-subtle">{{ t('header.theme.presets', {}) }}</span>
-                  <span class="max-w-[112px] truncate text-[11.5px] text-muted" data-testid="theme-current-preset-label">{{ currentPresetLabel }}</span>
+                  <span class="lm-t-label font-medium text-subtle">{{ t('header.theme.presets', {}) }}</span>
+                  <span class="max-w-[112px] truncate lm-t-label text-muted" data-testid="theme-current-preset-label">{{ currentPresetLabel }}</span>
                 </div>
                 <div class="px-0.5">
                   <ThemePresetPicker compact />

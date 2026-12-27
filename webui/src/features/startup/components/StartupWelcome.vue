@@ -163,7 +163,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
           <select
             id="startup-language-select"
             :value="ui.settings.language || 'en'"
-            class="h-[34px] cursor-pointer appearance-none rounded-[9px] border border-line-strong bg-surface pl-3 pr-8 text-[12.5px] font-medium text-ink-soft outline-none"
+            class="h-[34px] cursor-pointer appearance-none rounded-[9px] border border-line-strong bg-surface pl-3 pr-8 lm-t-label font-medium text-ink-soft outline-none"
             data-testid="startup-language-select"
             @change="onLanguageChange"
           >
@@ -186,11 +186,11 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
 
     <main class="flex flex-1 items-center justify-center px-4 py-6 sm:px-10">
       <div class="w-full max-w-[800px]">
-        <h1 class="m-0 text-[26px] font-semibold tracking-[-0.025em] text-ink-strong max-[640px]:text-[22px]">{{ t('firstRun.title', {}) }}</h1>
+        <h1 class="lm-welcome-title m-0 font-semibold tracking-[-0.025em] text-ink-strong">{{ t('firstRun.title', {}) }}</h1>
 
         <section class="mt-5 overflow-hidden rounded-2xl border border-line-strong bg-sheet shadow-[var(--lm-shadow)]">
           <div class="flex items-center justify-between px-4 pt-3.5 pb-3 sm:px-6">
-            <h2 class="m-0 text-[13.5px] font-semibold text-ink">{{ t('sidebar.foldersTitle', {}) }}</h2>
+            <h2 class="m-0 lm-t-base font-semibold text-ink">{{ t('sidebar.foldersTitle', {}) }}</h2>
             <button
               type="button"
               class="flex h-[30px] items-center gap-1.5 rounded-lg border-0 bg-transparent px-2 text-xs font-medium text-accent hover:bg-accent-soft"
@@ -270,10 +270,10 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
               :data-testid="`startup-library-${item.key}`"
             >
               <div class="min-w-0">
-                <div class="text-[13px] font-semibold text-ink">{{ t(libraryLabelKey(item.key), {}) }}</div>
+                <div class="lm-t-base font-semibold text-ink">{{ t(libraryLabelKey(item.key), {}) }}</div>
                 <div class="mt-0.5 flex min-w-0 items-center gap-2">
                   <span
-                    class="truncate font-mono text-[11.5px] text-muted"
+                    class="truncate font-mono lm-t-label text-muted"
                     :title="rootPathsText(item.data)"
                   >{{ item.data.roots.map((r) => r.path).join(', ') || '—' }}<span v-if="item.data.roots.length > 1" class="text-subtle"> ({{ item.data.roots.length }})</span></span>
                   <span
@@ -287,7 +287,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
           </div>
 
           <div class="mt-1 border-t border-line px-4 py-4 sm:px-6 sm:pt-4 sm:pb-5">
-            <h2 class="mb-2.5 text-[13.5px] font-semibold text-ink">{{ t('firstRun.sidecar.title', {}) }}</h2>
+            <h2 class="mb-2.5 lm-t-base font-semibold text-ink">{{ t('firstRun.sidecar.title', {}) }}</h2>
             <div class="flex flex-col gap-2">
               <button
                 type="button"
@@ -298,7 +298,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
                 data-testid="startup-sidecar-alongside"
                 @click="onSidecarModeChange('alongside')"
               >
-                <span class="flex items-center gap-2.5 text-[13px] font-medium text-ink">
+                <span class="flex items-center gap-2.5 lm-t-base font-medium text-ink">
                   <span class="grid size-[17px] flex-none place-items-center rounded-full border-[1.5px]" :class="gate.sidecarMode === 'alongside' ? 'border-accent' : 'border-line-bright'">
                     <span v-if="gate.sidecarMode === 'alongside'" class="size-[9px] rounded-full bg-accent" />
                   </span>
@@ -318,7 +318,7 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
                   data-testid="startup-sidecar-centralized"
                   @click="onSidecarModeChange('centralized')"
                 >
-                  <span class="flex items-center gap-2.5 text-[13px] font-medium text-ink">
+                  <span class="flex items-center gap-2.5 lm-t-base font-medium text-ink">
                     <span class="grid size-[17px] flex-none place-items-center rounded-full border-[1.5px]" :class="gate.sidecarMode === 'centralized' ? 'border-accent' : 'border-line-bright'">
                       <span v-if="gate.sidecarMode === 'centralized'" class="size-[9px] rounded-full bg-accent" />
                     </span>
@@ -371,3 +371,15 @@ function rootPathsText(data: { roots: { path: string }[] }): string {
     </main>
   </div>
 </template>
+
+<style scoped>
+.lm-welcome-title {
+  font-size: var(--lm-fs-h1);
+}
+
+@media (max-width: 640px) {
+  .lm-welcome-title {
+    font-size: var(--lm-fs-detail);
+  }
+}
+</style>

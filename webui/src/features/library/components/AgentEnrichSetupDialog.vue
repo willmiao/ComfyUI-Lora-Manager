@@ -106,12 +106,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         </header>
 
         <div class="space-y-3 px-5 py-4">
-          <p class="m-0 lm-t-sm text-ink-soft">
+          <p class="m-0 lm-t-label text-ink-soft">
             {{ t('toast.agent.llmNotConfigured') }}
           </p>
           <p
             v-if="recheckFailed"
-            class="m-0 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 lm-t-xs text-danger"
+            class="m-0 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 lm-t-label text-danger"
             data-testid="agent-setup-recheck-failed"
           >
             {{ t('webui.agentEnrich.recheckFailed') }}
@@ -121,7 +121,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
         <footer class="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5">
           <button
             type="button"
-            class="h-[34px] rounded-lg border border-line-strong px-3 lm-t-sm text-ink-soft transition-colors hover:bg-hover disabled:opacity-50"
+            class="h-[34px] rounded-lg border border-line-strong px-3 lm-t-label text-ink-soft transition-colors hover:bg-hover disabled:opacity-50"
             :disabled="busy"
             data-testid="agent-setup-cancel"
             @click="emit('close')"
@@ -130,7 +130,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           </button>
           <button
             type="button"
-            class="h-[34px] rounded-lg border border-line-strong px-3 lm-t-sm font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50"
+            class="h-[34px] rounded-lg border border-line-strong px-3 lm-t-label font-medium text-ink transition-colors hover:bg-hover disabled:opacity-50"
             :disabled="busy"
             data-testid="agent-setup-recheck"
             @click="emit('recheck')"
@@ -140,7 +140,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
           <button
             ref="primaryBtnEl"
             type="button"
-            class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+            class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90"
             data-testid="agent-setup-open-settings"
             @click="emit('open-settings')"
           >

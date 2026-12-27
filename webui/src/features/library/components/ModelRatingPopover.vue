@@ -229,8 +229,8 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop
       >
         <div class="px-2.5 pb-1.5 pt-1">
-          <div class="lm-t-sm font-semibold text-ink-strong">{{ displayTitle }}</div>
-          <div v-if="effectiveSubtitle" class="mt-0.5 lm-t-xs text-subtle" data-testid="model-rating-subtitle">
+          <div class="lm-t-label font-semibold text-ink-strong">{{ displayTitle }}</div>
+          <div v-if="effectiveSubtitle" class="mt-0.5 lm-t-label text-subtle" data-testid="model-rating-subtitle">
             {{ effectiveSubtitle }}
           </div>
         </div>

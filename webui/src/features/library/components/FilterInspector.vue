@@ -734,7 +734,7 @@ onBeforeUnmount(() => {
         @focusin="refreshActivePreset"
       >
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-sans lm-t-sm font-semibold text-ink">
+          <h3 class="font-sans lm-t-label font-semibold text-ink">
             {{ t('header.filter.presets', {}) }}
           </h3>
           <span v-if="!presetInputOpen" class="inline-flex" :title="savePresetTooltip">
@@ -850,7 +850,7 @@ onBeforeUnmount(() => {
               data-testid="filter-preset-name-input"
               maxlength="30"
               :placeholder="t('header.filter.presetNamePlaceholder', {})"
-              class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
+              class="min-w-0 flex-1 bg-transparent lm-t-label text-ink outline-none placeholder:text-muted"
               @keydown.enter="submitPresetSave"
               @keydown.esc.stop="closePresetInput"
             />
@@ -868,7 +868,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 data-testid="filter-preset-save-confirm"
-                class="rounded-md bg-accent px-2 py-1 lm-t-sm font-semibold text-accent-ink hover:opacity-90"
+                class="rounded-md bg-accent px-2 py-1 lm-t-label font-semibold text-accent-ink hover:opacity-90"
                 @click="submitPresetSave"
               >
                 {{ t('common.actions.save', {}) }}
@@ -876,7 +876,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 data-testid="filter-preset-save-cancel"
-                class="rounded-md px-2 py-1 lm-t-sm text-ink-soft hover:bg-hover hover:text-ink"
+                class="rounded-md px-2 py-1 lm-t-label text-ink-soft hover:bg-hover hover:text-ink"
                 @click="closePresetInput"
               >
                 {{ t('common.cancel', {}) }}
@@ -889,13 +889,13 @@ onBeforeUnmount(() => {
       <!-- 2. Base model (legacy header.html shows this on all pages) -->
       <section data-testid="filter-base-section" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-sans lm-t-sm font-semibold text-ink">
+          <h3 class="font-sans lm-t-label font-semibold text-ink">
             {{ t('header.filter.baseModel', {}) }}
           </h3>
           <span
             v-if="filters.baseModels.length > 0"
             data-testid="filter-base-selected-count"
-            class="lm-t-xs text-muted tabular-nums"
+            class="lm-t-label text-muted tabular-nums"
           >{{ filters.baseModels.length }}</span>
         </div>
         <div class="flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-ground px-2.5 focus-within:border-accent">
@@ -905,7 +905,7 @@ onBeforeUnmount(() => {
             type="text"
             data-testid="filter-base-search"
             :placeholder="t('header.filter.baseModelSearchPlaceholder', {})"
-            class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
+            class="min-w-0 flex-1 bg-transparent lm-t-label text-ink outline-none placeholder:text-muted"
             @keydown.esc.stop.prevent="baseQuery = ''"
           />
         </div>
@@ -930,7 +930,7 @@ onBeforeUnmount(() => {
             >{{ formatChipCount(item.count) }}</span>
           </button>
         </div>
-        <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 lm-t-sm text-muted">
+        <p v-if="!displayedBaseModels.length" data-testid="filter-base-empty" class="py-1 lm-t-label text-muted">
           {{ t('header.filter.noBaseModelMatches', {}) }}
         </p>
       </section>
@@ -939,13 +939,13 @@ onBeforeUnmount(() => {
       <section data-testid="filter-tags-section" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <h3 class="font-sans lm-t-sm font-semibold text-ink">
+            <h3 class="font-sans lm-t-label font-semibold text-ink">
               {{ isRecipe ? t('webui.recipes.tagsLabel', {}) : t('header.filter.modelTags', {}) }}
             </h3>
             <span
               v-if="tagSummaryText"
               data-testid="filter-tag-summary"
-              class="lm-t-xs text-muted tabular-nums"
+              class="lm-t-label text-muted tabular-nums"
               :title="tagSummaryTooltip"
               :aria-label="tagSummaryTooltip"
             >{{ tagSummaryText }}</span>
@@ -987,7 +987,7 @@ onBeforeUnmount(() => {
             type="text"
             data-testid="filter-tag-search"
             :placeholder="t('header.filter.tagSearchPlaceholder', {})"
-            class="min-w-0 flex-1 bg-transparent lm-t-sm text-ink outline-none placeholder:text-muted"
+            class="min-w-0 flex-1 bg-transparent lm-t-label text-ink outline-none placeholder:text-muted"
             @keydown.esc.stop.prevent="tagQuery = ''"
           />
         </div>
@@ -1031,7 +1031,7 @@ onBeforeUnmount(() => {
         <p
           v-if="tagQuery.trim() && !displayedTags.length"
           data-testid="filter-tag-empty"
-          class="py-1 lm-t-sm text-muted"
+          class="py-1 lm-t-label text-muted"
         >
           {{ t('header.filter.noTagMatches', {}) }}
         </p>
@@ -1042,7 +1042,7 @@ onBeforeUnmount(() => {
            section exists (so embeddings, workflows and wildcards hide both). -->
       <section v-if="showModelTypeFilters" data-testid="filter-model-types-section" class="mt-3 space-y-3 border-t border-line pt-3">
         <div class="space-y-2">
-          <h3 class="font-sans lm-t-sm font-semibold text-ink">
+          <h3 class="font-sans lm-t-label font-semibold text-ink">
             {{ t('header.filter.modelTypes', {}) }}
           </h3>
           <div class="flex min-w-0 flex-wrap gap-1.5">
@@ -1067,7 +1067,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="space-y-2">
-          <h3 class="font-sans lm-t-sm font-semibold text-ink">
+          <h3 class="font-sans lm-t-label font-semibold text-ink">
             {{ t('header.filter.autoTags', {}) }}
           </h3>
           <div class="flex min-w-0 flex-wrap gap-1.5">
@@ -1093,7 +1093,7 @@ onBeforeUnmount(() => {
 
       <!-- Recipe-specific facets: LoRA availability + embedded workflow -->
       <section v-if="isRecipe" class="mt-3 space-y-2 border-t border-line pt-3" data-testid="filter-recipe-avail-section">
-        <h3 class="font-sans lm-t-sm font-semibold text-ink">
+        <h3 class="font-sans lm-t-label font-semibold text-ink">
           {{ t('webui.recipes.availLabel', {}) }}
         </h3>
         <div class="flex min-w-0 flex-wrap gap-1.5">
@@ -1128,7 +1128,7 @@ onBeforeUnmount(() => {
       <!-- 5. License (legacy `current_page != 'recipes'` keeps License on workflows/wildcards too) -->
       <section v-if="!isRecipe" data-testid="filter-license-section" class="mt-3 space-y-2 border-t border-line pt-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-sans lm-t-sm font-semibold text-ink">
+          <h3 class="font-sans lm-t-label font-semibold text-ink">
             {{ t('header.filter.license', {}) }}
           </h3>
           <button
@@ -1191,7 +1191,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         data-testid="filter-done"
-        class="flex h-9 w-full items-center justify-center rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+        class="flex h-9 w-full items-center justify-center rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90"
         @click="emit('close')"
       >
         <span>{{ doneLabel }}</span>

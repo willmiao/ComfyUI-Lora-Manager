@@ -1141,11 +1141,11 @@ onBeforeUnmount(() => {
                 <div v-else class="flex min-w-0 items-center gap-1.5">
                   <span
                     v-if="step === s.key"
-                    class="flex size-5 flex-none items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-ink"
+                    class="flex size-5 flex-none items-center justify-center rounded-full bg-accent lm-t-micro font-semibold text-accent-ink"
                   >{{ idx + 1 }}</span>
                   <span
                     v-else
-                    class="flex size-5 flex-none items-center justify-center rounded-full bg-surface-3 text-[11px] font-medium text-muted"
+                    class="flex size-5 flex-none items-center justify-center rounded-full bg-surface-3 lm-t-micro font-medium text-muted"
                   >{{ idx + 1 }}</span>
                   <span
                     class="hidden whitespace-nowrap text-xs sm:inline"
@@ -1168,7 +1168,7 @@ onBeforeUnmount(() => {
           <div v-if="step === 'urls'" class="space-y-3">
             <div>
               <div class="mb-2 flex items-center justify-between">
-                <label for="dl-url-input" class="lm-t-sm font-medium text-ink">{{ t('webui.download.wizard.urlLabel') }}</label>
+                <label for="dl-url-input" class="lm-t-label font-medium text-ink">{{ t('webui.download.wizard.urlLabel') }}</label>
                 <span class="group relative inline-flex">
                   <button
                     type="button"
@@ -1196,7 +1196,7 @@ onBeforeUnmount(() => {
                 rows="4"
                 :placeholder="t('webui.download.wizard.urlPlaceholder')"
                 :class="[
-                  'w-full rounded-xl border bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-ink outline-none',
+                  'w-full rounded-xl border bg-surface px-3 py-2.5 lm-t-base leading-relaxed text-ink outline-none',
                   urlErrors.length ? 'border-danger/60 focus:border-danger' : 'border-line focus:border-accent-border',
                 ]"
                 @input="urlErrors = []"
@@ -1325,7 +1325,7 @@ onBeforeUnmount(() => {
                     >
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <span class="text-[13px] font-medium text-ink-strong">{{ v.name || String(v.id) }}</span>
+                          <span class="lm-t-base font-medium text-ink-strong">{{ v.name || String(v.id) }}</span>
                           <span v-for="b in versionBadges(v)" :key="b.kind" :data-testid="'dl-badge-' + b.kind" :class="wizardBadgeClass(b.kind)">{{ b.label }}</span>
                         </span>
                         <span class="flex shrink-0 items-center gap-2.5 text-xs text-ink-soft">
@@ -1395,7 +1395,7 @@ onBeforeUnmount(() => {
 
               <template v-else-if="selectedVersionFor(item)">
                 <div v-if="activeGroupShortLabel(item)" class="mb-2 flex items-center justify-between gap-2 text-xs text-muted" data-testid="dl-routing-lock-hint">
-                  <span class="inline-flex items-center rounded bg-surface-2 px-2 py-0.5 text-[11px] text-ink-soft">{{ activeGroupShortLabel(item) }}</span>
+                  <span class="inline-flex items-center rounded bg-surface-2 px-2 py-0.5 lm-t-micro text-ink-soft">{{ activeGroupShortLabel(item) }}</span>
                   <button
                     type="button"
                     class="font-medium text-accent hover:underline"
@@ -1436,22 +1436,22 @@ onBeforeUnmount(() => {
                           <span v-if="isFileAlreadyInLibrary(selectedVersionFor(item)!, f)" class="lm-badge lm-badge-library" data-testid="dl-file-in-library">
                             {{ t('modals.model.versions.badges.inLibrary', {}) }}
                           </span>
-                          <span v-if="fileRoutingGroup(f) === 'diffusion'" data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">
+                          <span v-if="fileRoutingGroup(f) === 'diffusion'" data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 lm-t-micro text-ink-soft">
                             {{ t('webui.download.wizard.groupDiffusion', {}) }}
                           </span>
-                          <span v-else data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 text-[11px] text-ink-soft">
+                          <span v-else data-testid="dl-file-group" class="rounded bg-hover px-1.5 py-0.5 lm-t-micro text-ink-soft">
                             {{ t('settings.aiProvider.model', {}) }}
                           </span>
-                          <span v-if="fileMetaStr(f, 'size')" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileMetaStr(f, 'size') }}</span>
-                          <span v-if="fileFormatLabel(f)" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ fileFormatLabel(f) }}</span>
-                          <span v-if="f.metadata?.fp" class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink-soft">{{ f.metadata?.fp }}</span>
+                          <span v-if="fileMetaStr(f, 'size')" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-ink-soft">{{ fileMetaStr(f, 'size') }}</span>
+                          <span v-if="fileFormatLabel(f)" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-ink-soft">{{ fileFormatLabel(f) }}</span>
+                          <span v-if="f.metadata?.fp" class="rounded bg-surface-2 px-1.5 py-0.5 lm-t-micro text-ink-soft">{{ f.metadata?.fp }}</span>
                         </div>
-                        <div v-if="f.sizeKB" class="lm-num-unit mt-1 font-mono text-[11px] text-muted">{{ formatFileSize(f.sizeKB * 1024) }}</div>
+                        <div v-if="f.sizeKB" class="lm-num-unit mt-1 font-mono lm-t-micro text-muted">{{ formatFileSize(f.sizeKB * 1024) }}</div>
                       </div>
                     </div>
                   </button>
                 </div>
-                <p v-if="nonWeightOmittedCount(item) > 0" class="text-[11px] text-muted" data-testid="dl-omitted-files-note">
+                <p v-if="nonWeightOmittedCount(item) > 0" class="lm-t-micro text-muted" data-testid="dl-omitted-files-note">
                   {{ t('webui.download.wizard.omittedFilesNote', { count: nonWeightOmittedCount(item) }) }}
                 </p>
               </template>
@@ -1481,7 +1481,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-xs font-semibold text-ink" :title="destinationSummaryTitle">{{ destinationSummaryTitle }}</p>
-                <p class="mt-0.5 font-mono text-[11px] text-muted">{{ weightFilesMetaText }}</p>
+                <p class="mt-0.5 font-mono lm-t-micro text-muted">{{ weightFilesMetaText }}</p>
               </div>
               <button
                 type="button"
@@ -1493,11 +1493,11 @@ onBeforeUnmount(() => {
 
             <!-- Root selector: ALWAYS visible & enabled, independent of default-path switch -->
             <div class="flex items-center justify-between gap-3">
-              <label class="lm-t-sm font-medium text-ink" for="dl-root-select">{{ t('webui.download.wizard.rootLabel') }}</label>
+              <label class="lm-t-label font-medium text-ink" for="dl-root-select">{{ t('webui.download.wizard.rootLabel') }}</label>
               <select
                 id="dl-root-select"
                 v-model="destination.rootPath"
-                class="h-[34px] min-w-0 max-w-[65%] flex-1 rounded-lg border border-line bg-surface px-2.5 lm-t-xs text-ink"
+                class="h-[34px] min-w-0 max-w-[65%] flex-1 rounded-lg border border-line bg-surface px-2.5 lm-t-label text-ink"
                 @change="rootTouched = true"
                 data-testid="dl-root-select"
               >
@@ -1508,7 +1508,7 @@ onBeforeUnmount(() => {
 
             <!-- Default-path switch row (no path subtitle) -->
             <div class="flex items-center justify-between gap-3 py-0.5">
-              <span class="lm-t-sm font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel') }}</span>
+              <span class="lm-t-label font-medium text-ink">{{ t('webui.download.wizard.defaultPathLabel') }}</span>
               <button
                 type="button"
                 role="switch"
@@ -1533,10 +1533,10 @@ onBeforeUnmount(() => {
             <!-- Plain folder tree picker (collapses when Use default download path is on) -->
             <div v-show="!destination.useDefaultPath" data-testid="dl-folder-browser">
               <div class="mb-1.5 flex items-center justify-between gap-2">
-                <span class="lm-t-xs font-medium text-ink-soft">{{ t('webui.library.folders') }}</span>
+                <span class="lm-t-label font-medium text-ink-soft">{{ t('webui.library.folders') }}</span>
                 <button
                   type="button"
-                  class="inline-flex h-6 items-center rounded-md px-2 lm-t-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-50"
+                  class="inline-flex h-6 items-center rounded-md px-2 lm-t-label font-medium text-accent transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-50"
                   :disabled="!destination.rootPath"
                   data-testid="dl-new-folder-toggle"
                   @click="toggleWizardNewFolder"
@@ -1563,7 +1563,7 @@ onBeforeUnmount(() => {
                 @cancel-new-row="closeWizardNewFolder"
               />
             </div>
-            <p v-if="createFolderError && !destination.useDefaultPath" class="m-0 lm-t-xs text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
+            <p v-if="createFolderError && !destination.useDefaultPath" class="m-0 lm-t-label text-danger" data-testid="dl-create-folder-error">{{ createFolderError }}</p>
 
             <div class="space-y-1.5">
               <p v-if="routing && routing.disabled" class="m-0 text-xs text-danger" data-testid="dl-routing-disabled">{{ friendlyRoutingReason(routing.reason) }}</p>
@@ -1589,14 +1589,14 @@ onBeforeUnmount(() => {
         <!-- Footer -->
         <div class="flex items-center justify-between gap-2 border-t border-line px-5 py-3">
           <div class="min-w-0 flex-1 text-xs text-muted">
-            <span v-if="step === 'review' || step === 'files'" data-testid="dl-footer-summary" class="font-mono text-[11px] text-muted">{{ footerSummaryText }}</span>
+            <span v-if="step === 'review' || step === 'files'" data-testid="dl-footer-summary" class="font-mono lm-t-micro text-muted">{{ footerSummaryText }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
               v-if="step === 'urls'"
               type="button"
               data-testid="dl-cancel"
-              class="rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
+              class="rounded-lg border border-line h-9 px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink"
               @click="downloadWizardState.close()"
             >
               {{ t('common.actions.cancel') }}
@@ -1606,7 +1606,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dl-back"
               :disabled="backDisabled"
-              class="h-9 rounded-lg border border-line px-3.5 lm-t-sm font-medium text-ink hover:bg-hover disabled:opacity-50"
+              class="h-9 rounded-lg border border-line px-3.5 lm-t-label font-medium text-ink hover:bg-hover disabled:opacity-50"
               @click="handleBack"
             >
               {{ t('common.actions.back', {}) }}
@@ -1616,7 +1616,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dl-next"
               :disabled="nextDisabled"
-              class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+              class="h-9 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               @click="handleNext($event)"
             >
               {{ nextLabel }}
@@ -1626,7 +1626,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dl-start-downloads"
               :disabled="!finalJobs.length || batchSummaryState.running"
-              class="rounded-lg bg-accent h-9 px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+              class="rounded-lg bg-accent h-9 px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
               @click="startDownloads"
             >
               {{ startButtonLabel }}

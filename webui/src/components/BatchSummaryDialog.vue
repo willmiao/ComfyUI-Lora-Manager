@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
             </span>
             <div class="min-w-0">
               <h2 class="m-0 lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong">{{ title }}</h2>
-              <p v-if="subtitle" class="mt-1 lm-t-xs leading-relaxed text-muted" :data-testid="`${testIdPrefix}-subtitle`">{{ subtitle }}</p>
+              <p v-if="subtitle" class="mt-1 lm-t-label leading-relaxed text-muted" :data-testid="`${testIdPrefix}-subtitle`">{{ subtitle }}</p>
             </div>
           </div>
           <button
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
             v-if="showFooterClose"
             ref="closeBtnRef"
             type="button"
-            class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+            class="h-9 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
             :data-testid="`${testIdPrefix}-close`"
             @click="emit('close')"
           >

@@ -212,9 +212,9 @@ onBeforeUnmount(() => {
       >
         <div class="px-2 pb-1.5 pt-1">
           <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-[13px] font-semibold text-ink" data-testid="node-selector-title">{{ headerTitle }}</span>
+            <span class="truncate lm-t-base font-semibold text-ink" data-testid="node-selector-title">{{ headerTitle }}</span>
             <span
-              class="flex-none rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-accent"
+              class="flex-none rounded bg-accent-soft px-1.5 py-0.5 lm-t-micro font-semibold text-accent"
               data-testid="node-selector-mode-badge"
             >{{ modeLabel }}</span>
           </div>
@@ -242,10 +242,10 @@ onBeforeUnmount(() => {
               />
               <span class="min-w-0 flex-1">
                 <span class="flex items-center gap-1.5">
-                  <span class="flex-none font-mono text-[10.5px] text-muted">#{{ node.id }}</span>
+                  <span class="flex-none font-mono lm-t-micro text-muted">#{{ node.id }}</span>
                   <span class="truncate text-xs font-medium text-ink">{{ node.title }}</span>
                 </span>
-                <span class="mt-0.5 block truncate font-mono lm-t-xs text-muted">{{ nodeMetaLine(node) }}</span>
+                <span class="mt-0.5 block truncate font-mono lm-t-label text-muted">{{ nodeMetaLine(node) }}</span>
               </span>
             </button>
 
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div v-if="!nodes.length" class="px-2 py-3 text-center lm-t-xs text-subtle">
+          <div v-if="!nodes.length" class="px-2 py-3 text-center lm-t-label text-subtle">
             {{ t('webui.workflow.noTargetNodes', {}) }}
           </div>
         </div>

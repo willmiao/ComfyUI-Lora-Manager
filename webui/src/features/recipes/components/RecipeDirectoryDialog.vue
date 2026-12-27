@@ -125,7 +125,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
             <span>{{ t('recipes.batchImport.recursive', {}) }}</span>
           </label>
           <div class="flex items-center gap-2">
-            <span class="flex items-center gap-1 font-mono text-[11px] text-muted">
+            <span class="flex items-center gap-1 font-mono lm-t-micro text-muted">
               <HardDrive :size="11" aria-hidden="true" />
               {{ imageCount }}
             </span>

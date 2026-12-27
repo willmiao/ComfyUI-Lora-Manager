@@ -136,7 +136,7 @@ async function onFetch(): Promise<void> {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
       </span>
       <div class="min-w-0">
-        <h2 class="m-0 text-[13.5px] font-semibold text-ink-strong">{{ t('banners.bulkFetchPrompt.title', {}) }}</h2>
+        <h2 class="m-0 lm-t-base font-semibold text-ink-strong">{{ t('banners.bulkFetchPrompt.title', {}) }}</h2>
         <p class="mt-0.5 mb-0 text-xs text-muted">{{ t('banners.bulkFetchPrompt.content', { count: formatCount(candidateCount) }) }}</p>
         <p v-if="startFailed" class="mt-1 mb-0 text-xs text-danger" role="alert" data-testid="startup-metadata-error">{{ t('webui.fetchAll.failed', {}) }}</p>
       </div>

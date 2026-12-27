@@ -574,7 +574,7 @@ async function runConfirm(): Promise<void> {
 
           <!-- Multi-root copy picker -->
           <div v-if="!loading && multiRoot" class="space-y-2" data-testid="delete-folder-roots">
-            <p class="lm-t-xs text-muted">{{ t('sidebar.folderRoot.rootsHint', {}) }}</p>
+            <p class="lm-t-label text-muted">{{ t('sidebar.folderRoot.rootsHint', {}) }}</p>
             <div class="space-y-1.5">
               <label
                 v-for="row in rootRows"
@@ -593,13 +593,13 @@ async function runConfirm(): Promise<void> {
                 />
                 <div class="min-w-0 flex-1">
                   <div class="break-all font-mono text-xs text-ink">{{ row.folder_path }}</div>
-                  <div class="mt-0.5 lm-t-xs text-muted" data-testid="delete-folder-root-status">
+                  <div class="mt-0.5 lm-t-label text-muted" data-testid="delete-folder-root-status">
                     {{ rootRowStatusText(row) }}
                   </div>
                 </div>
               </label>
             </div>
-            <p v-if="uncheckedDeletableCount > 0" class="lm-t-xs text-subtle" data-testid="delete-folder-kept-note">
+            <p v-if="uncheckedDeletableCount > 0" class="lm-t-label text-subtle" data-testid="delete-folder-kept-note">
               {{ t('sidebar.deleteFolderModal.keptNote', {}) }}
             </p>
           </div>

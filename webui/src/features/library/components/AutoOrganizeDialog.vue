@@ -707,7 +707,7 @@ async function onCopyReport(): Promise<void> {
               data-testid="auto-organize-global-exclusions"
             >
               <span class="flex-none">{{ t('settings.autoOrganizeExclusions.label', {}) }}:</span>
-              <span class="min-w-0 truncate font-mono text-[11.5px]">{{ globalExclusions.join(', ') }}</span>
+              <span class="min-w-0 truncate font-mono lm-t-label">{{ globalExclusions.join(', ') }}</span>
             </p>
 
             <section class="space-y-3" data-testid="auto-organize-preview-section">
@@ -809,9 +809,9 @@ async function onCopyReport(): Promise<void> {
               <div v-if="filterTab === 'moves'" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-muted">
                 <div class="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="auto-organize-rule">
                   <span>{{ tAo('organizingWith', {}) }}</span>
-                  <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink">{{ rawTemplateLabel }}</code>
+                  <code class="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono lm-t-label text-ink">{{ rawTemplateLabel }}</code>
                 </div>
-                <div class="flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px]" :title="baseDirLabel" data-testid="auto-organize-base-dir">
+                <div class="flex min-w-0 max-w-full items-center gap-1.5 lm-t-label" :title="baseDirLabel" data-testid="auto-organize-base-dir">
                   <FolderOpen :size="13" class="flex-none text-muted" aria-hidden="true" />
                   <span class="truncate font-mono">{{ baseDirLabel }}</span>
                 </div>
@@ -844,7 +844,7 @@ async function onCopyReport(): Promise<void> {
                       <div class="break-words text-xs font-semibold leading-snug text-ink" :title="r.fullFrom">
                         <template v-for="(tok, ti) in filenameTokens(r.fileName)" :key="ti"><span>{{ tok }}</span><wbr v-if="ti < filenameTokens(r.fileName).length - 1"></template>
                       </div>
-                      <p v-if="r.modelSubtitle" class="mb-0 mt-0.5 truncate text-[11.5px] leading-snug text-muted" :title="r.modelSubtitle">{{ r.modelSubtitle }}</p>
+                      <p v-if="r.modelSubtitle" class="mb-0 mt-0.5 truncate lm-t-label leading-snug text-muted" :title="r.modelSubtitle">{{ r.modelSubtitle }}</p>
                     </div>
                     <div class="min-w-0 text-xs leading-relaxed" :title="dirOf(r.fullFrom)" data-testid="auto-organize-move-from">
                       <span class="inline-flex flex-wrap items-center">
@@ -865,9 +865,9 @@ async function onCopyReport(): Promise<void> {
                 <li v-for="r in visibleSkipped.slice(0, 300)" :key="'s-' + r.key" data-testid="auto-organize-skipped-row" class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
                   <div class="min-w-0">
                     <div class="font-medium text-ink">{{ r.model }}</div>
-                    <div v-if="r.from" class="mt-0.5 break-words font-mono text-[11px] text-muted">{{ r.from }}</div>
+                    <div v-if="r.from" class="mt-0.5 break-words font-mono lm-t-micro text-muted">{{ r.from }}</div>
                   </div>
-                  <span class="flex-none rounded-md bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">{{ r.reasonLabel }}</span>
+                  <span class="flex-none rounded-md bg-surface-2 px-2 py-0.5 lm-t-micro font-medium text-muted">{{ r.reasonLabel }}</span>
                 </li>
               </ul>
 
@@ -881,7 +881,7 @@ async function onCopyReport(): Promise<void> {
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-ink">
                     <span class="break-words">{{ r.model }}</span>
-                    <span class="rounded-full bg-amber/15 px-2 py-0.5 text-[11px] font-medium text-amber">{{ r.reasonLabel }}</span>
+                    <span class="rounded-full bg-amber/15 px-2 py-0.5 lm-t-micro font-medium text-amber">{{ r.reasonLabel }}</span>
                   </div>
                   <div
                     v-if="r.file"
@@ -890,10 +890,10 @@ async function onCopyReport(): Promise<void> {
                     data-testid="auto-organize-issue-file"
                   >{{ r.file }}</div>
                   <p v-if="r.message && r.reason !== 'already_organized'" class="m-0 break-words text-xs text-ink-soft">{{ r.message }}</p>
-                  <div v-if="r.from && r.from !== r.filePath" class="break-words font-mono text-[11px] text-muted" :title="r.from">{{ r.from }}</div>
+                  <div v-if="r.from && r.from !== r.filePath" class="break-words font-mono lm-t-micro text-muted" :title="r.from">{{ r.from }}</div>
                   <p
                     v-if="r.candidatePaths?.length"
-                    class="m-0 break-words font-mono text-[11px] text-muted"
+                    class="m-0 break-words font-mono lm-t-micro text-muted"
                     data-testid="auto-organize-issue-candidates"
                   >{{ r.candidatePaths.join(' · ') }}</p>
                 </li>

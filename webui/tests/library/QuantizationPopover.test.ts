@@ -199,11 +199,11 @@ describe('QuantizationPopover', () => {
     expect(q('quantization-popover').className).toContain('max-h-[calc(100vh-16px)]')
     expect(q('quantization-popover').className).toContain('overflow-y-auto')
     const preset = document.body.querySelector<HTMLElement>('[data-testid="quant-preset"]')!
-    expect(preset.className).toContain('lm-t-xs')
+    expect(preset.className).toContain('lm-t-label')
     expect(preset.className).not.toContain('lm-t-micro')
     for (const id of ['quant-save', 'quant-cancel', 'quant-reset-auto']) {
       expect(q(id).className).toContain('h-8')
-      expect(q(id).className).toContain('lm-t-sm')
+      expect(q(id).className).toContain('lm-t-label')
     }
   })
 

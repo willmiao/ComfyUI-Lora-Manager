@@ -266,7 +266,7 @@ describe('MoveModelDialog', () => {
     expect(preview.tagName.toLowerCase()).toBe('code')
     expect(preview.classList.contains('block')).toBe(true)
     expect(preview.classList.contains('break-words')).toBe(true)
-    expect(preview.classList.contains('lm-t-xs')).toBe(true)
+    expect(preview.classList.contains('lm-t-label')).toBe(true)
     expect(preview.classList.contains('leading-relaxed')).toBe(true)
     expect(preview.classList.contains('break-all')).toBe(false)
     expect(preview.textContent?.trim()).toBe(`${longRoot}/anime/style`)

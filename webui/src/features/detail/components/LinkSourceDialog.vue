@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
             <h2 id="link-source-dialog-title" class="lm-t-h2 font-semibold text-ink">
               {{ titleText }}
             </h2>
-            <p v-if="modelName" class="mt-0.5 truncate lm-t-xs text-muted">{{ modelName }}</p>
+            <p v-if="modelName" class="mt-0.5 truncate lm-t-label text-muted">{{ modelName }}</p>
           </div>
           <button
             type="button"
@@ -253,7 +253,7 @@ onBeforeUnmount(() => {
           <div
             v-if="mode === 'civitai'"
             data-testid="link-relink-warning"
-            class="flex items-start gap-2.5 rounded-[10px] border border-amber/40 bg-amber/10 px-3 py-2.5 lm-t-xs leading-relaxed text-ink"
+            class="flex items-start gap-2.5 rounded-[10px] border border-amber/40 bg-amber/10 px-3 py-2.5 lm-t-label leading-relaxed text-ink"
           >
             <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber" aria-hidden="true" />
             <div class="min-w-0">
@@ -274,13 +274,13 @@ onBeforeUnmount(() => {
 
           <div>
             <div class="flex items-center justify-between gap-2">
-              <label for="link-source-url-input" class="block lm-t-xs font-medium text-ink-soft">
+              <label for="link-source-url-input" class="block lm-t-label font-medium text-ink-soft">
                 {{ mode === 'civitai' ? t('webui.detail.linkUrlCivitaiLabel', {}) : t('webui.detail.linkUrlSourceLabel', {}) }}
               </label>
               <span
                 v-if="detectedPlatformLabel"
                 data-testid="link-source-detected-platform"
-                class="lm-t-xs text-muted"
+                class="lm-t-label text-muted"
               >{{ detectedPlatformLabel }}</span>
             </div>
             <input
@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
               type="url"
               data-testid="link-source-url-input"
               :placeholder="placeholderText"
-              class="mt-1.5 w-full rounded-[8px] border border-line-strong bg-ground px-3 py-2 font-mono lm-t-xs text-ink placeholder:font-sans placeholder:text-subtle/70 focus:border-accent focus:outline-none"
+              class="mt-1.5 w-full rounded-[8px] border border-line-strong bg-ground px-3 py-2 font-mono lm-t-label text-ink placeholder:font-sans placeholder:text-subtle/70 focus:border-accent focus:outline-none"
               @input="onUrlInput"
               @keydown.enter.prevent="onSubmit"
             />
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
           <p
             v-if="parsedPreviewText"
             data-testid="link-source-parsed"
-            class="font-mono lm-t-xs text-success"
+            class="font-mono lm-t-label text-success"
           >
             {{ parsedPreviewText }}
           </p>
@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
             v-if="displayError"
             data-testid="link-source-error"
             role="alert"
-            class="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 lm-t-xs text-danger"
+            class="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 lm-t-label text-danger"
           >
             {{ displayError }}
           </p>
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
             type="button"
             data-testid="link-source-cancel"
             :disabled="busy"
-            class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            class="h-9 rounded-lg border border-line-strong px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             @click="requestClose"
           >
             {{ t('common.actions.cancel', {}) }}
@@ -328,7 +328,7 @@ onBeforeUnmount(() => {
             type="button"
             data-testid="link-source-submit"
             :disabled="busy || !urlDraft.trim() || !preview.valid"
-            class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            class="h-9 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             @click="onSubmit"
           >
             {{ submitText }}

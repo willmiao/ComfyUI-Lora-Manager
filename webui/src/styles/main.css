@@ -148,9 +148,6 @@
 --------------------------------------------------------------------------- */
 :root {
   --lm-fs-micro: 11px;
-  --lm-fs-meta: 11px;
-  --lm-fs-xs: 11.5px;
-  --lm-fs-sm: 12.5px;
   --lm-fs-section: 13.5px;
   --lm-fs-label: 12px;
   --lm-fs-menu: 13px;
@@ -171,6 +168,7 @@
   --lm-fs-read: 13px;
   --lm-fs-note: 14px;
   --lm-fs-note-italic: 14.5px;
+  --lm-fs-display: 32px;
   --lm-lh-read: 1.6;
   --lm-lh-read-cjk: 1.68;
   --lm-card-meta-h: 18px;
@@ -184,9 +182,6 @@
 @media (min-width: 1600px) {
   :root {
     --lm-fs-micro: 11px;
-    --lm-fs-meta: 11px;
-    --lm-fs-xs: 12.5px;
-    --lm-fs-sm: 13px;
     --lm-fs-base: 13.5px;
     --lm-fs-h1: 27px;
     --lm-fs-h2: 18px;
@@ -213,9 +208,6 @@
 @media (min-width: 2200px) {
   :root {
     --lm-fs-micro: 11px;
-    --lm-fs-meta: 11.5px;
-    --lm-fs-xs: 12.5px;
-    --lm-fs-sm: 13.5px;
     --lm-fs-base: 14px;
     --lm-fs-h1: 28px;
     --lm-fs-h2: 18px;
@@ -448,9 +440,6 @@
 
 /* Semantic type utilities: use these instead of arbitrary text-[Npx] values. */
 .lm-t-micro { font-size: var(--lm-fs-micro); }
-.lm-t-meta { font-size: var(--lm-fs-meta); }
-.lm-t-xs { font-size: var(--lm-fs-xs); }
-.lm-t-sm { font-size: var(--lm-fs-sm); }
 .lm-t-section { font-size: var(--lm-fs-section); }
 .lm-t-label { font-size: var(--lm-fs-label); }
 .lm-t-menu { font-size: var(--lm-fs-menu); }
@@ -469,6 +458,7 @@
 .lm-t-update { font-size: var(--lm-fs-update); }
 .lm-t-kbd { font-size: var(--lm-fs-kbd); }
 .lm-t-read { font-size: var(--lm-fs-read); }
+.lm-t-display { font-size: var(--lm-fs-display); }
 .lm-t-note { font-size: var(--lm-fs-note); }
 .lm-t-note-italic { font-size: var(--lm-fs-note-italic); }
 
@@ -495,7 +485,7 @@ html[lang^="ko"] .lm-prose {
   gap: 3px;
   border-radius: 5px;
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: var(--lm-fs-micro);
   line-height: 15px;
   font-weight: 600;
   border: 1px solid transparent;

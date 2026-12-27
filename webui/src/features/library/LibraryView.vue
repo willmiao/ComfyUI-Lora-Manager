@@ -4041,7 +4041,7 @@ function clearFilters(): void {
                     type="button"
                     @keydown="onModelTypeMenuTriggerKeydown"
                     @pointerdown="onModelTypeMenuTriggerPointerdown"
-                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
+                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-label transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover disabled:opacity-50"
                     :class="filters.modelTypes.length ? 'bg-accent-soft text-ink-strong' : 'text-ink-soft hover:bg-hover hover:text-ink'"
                     data-testid="toolbar-model-type"
                   >
@@ -4051,7 +4051,7 @@ function clearFilters(): void {
                 </DropdownMenuTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}) }}</DropdownMenuLabel>
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">{{ t('header.filter.modelTypes', {}) }}</DropdownMenuLabel>
                     <DropdownMenuItem
                       class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
                       data-testid="model-type-option-all"
@@ -4080,7 +4080,7 @@ function clearFilters(): void {
                     type="button"
                     @keydown="onSortMenuTriggerKeydown"
                     @pointerdown="onSortMenuTriggerPointerdown"
-                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
+                    class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-label text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
                     :aria-label="t('loras.controls.sort.title', {})"
                     :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}) : undefined"
                     :disabled="Boolean(filters.vlmModelId)"
@@ -4098,13 +4098,13 @@ function clearFilters(): void {
                     class="z-[70] max-h-[min(72vh,480px)] w-[236px] overflow-y-auto rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
                     @close-auto-focus="onSortMenuCloseAutoFocus"
                   >
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">
                       {{ t('webui.library.sortBy', {}) }}
                     </DropdownMenuLabel>
                     <DropdownMenuRadioGroup :model-value="String(filters.sort).startsWith('random') ? 'random' : filters.sort" @update:model-value="onSortSelect">
                       <template v-for="(group, index) in activeSortGroups" :key="group.titleKey">
                         <div v-if="index > 0" class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" aria-hidden="true" />
-                        <div class="px-2 pb-0.5 pt-1.5 lm-t-xs font-medium text-muted">
+                        <div class="px-2 pb-0.5 pt-1.5 lm-t-label font-medium text-muted">
                           {{ t(group.titleKey, {}, group.fallback) }}
                         </div>
                         <DropdownMenuRadioItem
@@ -4126,7 +4126,7 @@ function clearFilters(): void {
 
               <button
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm transition-colors"
+                class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-label transition-colors"
                 :class="
                   filters.favoritesOnly
                     ? 'bg-accent-soft text-ink-strong'
@@ -4149,7 +4149,7 @@ function clearFilters(): void {
               <div v-if="!isRecipeLibrary" class="flex items-center">
                 <button
                   type="button"
-                  class="flex h-8 items-center gap-1.5 rounded-l-lg px-2.5 lm-t-sm transition-colors"
+                  class="flex h-8 items-center gap-1.5 rounded-l-lg px-2.5 lm-t-label transition-colors"
                   :class="
                     filters.updatesOnly
                       ? 'bg-accent-soft text-ink-strong'
@@ -4163,7 +4163,7 @@ function clearFilters(): void {
                   <span>{{ t('loras.controls.updates.action', {}) }}</span>
                   <span
                     v-if="updatesCount > 0"
-                    class="font-mono lm-t-xs tabular-nums text-subtle"
+                    class="font-mono lm-t-label tabular-nums text-subtle"
                   >{{ formatCompactCountLocalized(updatesCount) }}</span>
                 </button>
                 <DropdownMenuRoot>
@@ -4207,14 +4207,14 @@ function clearFilters(): void {
             </div>
 
             <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
-              <span class="flex flex-wrap items-center gap-x-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
+              <span class="flex flex-wrap items-center gap-x-1.5 lm-t-label font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
                 <span class="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" />
                 <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }) }}</span>
-                <span v-if="hiddenSelectedCount > 0" class="lm-t-xs font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }) }}</span>
+                <span v-if="hiddenSelectedCount > 0" class="lm-t-label font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }) }}</span>
               </span>
               <button
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 :aria-label="t('webui.bulk.actionsMenu', {})"
                 aria-haspopup="menu"
                 :aria-expanded="bulkMenu ? 'true' : 'false'"
@@ -4226,7 +4226,7 @@ function clearFilters(): void {
               </button>
               <button
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-label text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                 :disabled="displayModels.length === 0 || allLoadedSelected"
                 :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
                 data-testid="bulk-select-all"
@@ -4238,7 +4238,7 @@ function clearFilters(): void {
               <button
                 v-if="selection.count > 0"
                 type="button"
-                class="flex h-8 items-center rounded-lg px-2.5 lm-t-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-8 items-center rounded-lg px-2.5 lm-t-label text-muted transition-colors hover:bg-hover hover:text-ink"
                 data-testid="bulk-clear-selection-top"
                 @click="selection.clear()"
               >
@@ -4272,7 +4272,7 @@ function clearFilters(): void {
               <div class="flex items-center">
                 <button
                   type="button"
-                  class="flex h-8 items-center gap-1.5 rounded-l-lg border border-r-0 border-line-strong bg-transparent px-2.5 max-[1400px]:px-2 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                  class="flex h-8 items-center gap-1.5 rounded-l-lg border border-r-0 border-line-strong bg-transparent px-2.5 max-[1400px]:px-2 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
                   :disabled="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value"
                   :title="`${t('loras.controls.refresh.title', {})} (R)`"
                   @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
@@ -4307,7 +4307,7 @@ function clearFilters(): void {
                       class="z-[70] min-w-[228px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]"
                       @close-auto-focus="onRefreshMenuCloseAutoFocus"
                     >
-                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">
                         {{ t('loras.controls.refresh.title', {}) }}
                       </DropdownMenuLabel>
                       <DropdownMenuItem
@@ -4328,7 +4328,7 @@ function clearFilters(): void {
                       </DropdownMenuItem>
                       <template v-if="loraRootOptions.length && !isRecipeLibrary">
                         <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                        <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
+                        <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">
                           {{ t('webui.library.scanRoots', {}) }}
                         </DropdownMenuLabel>
                         <DropdownMenuItem
@@ -4351,7 +4351,7 @@ function clearFilters(): void {
               <button
                 v-if="!isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
+                class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-transparent px-2.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
                 :disabled="fetchAllBusy"
                 :title="t('loras.controls.fetch.title', {})"
                 data-testid="toolbar-fetch-metadata"
@@ -4365,7 +4365,7 @@ function clearFilters(): void {
               <button
                 v-if="isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
+                class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-label font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
                 :title="t('webui.recipes.importWizard.title', {})"
                 data-testid="toolbar-import"
                 @click="importWizardState.openWithSource('')"
@@ -4377,7 +4377,7 @@ function clearFilters(): void {
               <button
                 v-if="!isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
-                class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
+                class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-label font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
                 :title="`${t('loras.controls.download.title', {})} (D)`"
                 data-testid="toolbar-download"
                 @click="openDownloadWizard"
@@ -4436,7 +4436,7 @@ function clearFilters(): void {
                         <span class="flex-1">{{ t('webui.recipes.rematchShort', {}) }}</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
-                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('webui.recipes.layout', {}) }}</DropdownMenuLabel>
+                      <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-label font-medium text-subtle">{{ t('webui.recipes.layout', {}) }}</DropdownMenuLabel>
                       <DropdownMenuRadioGroup :model-value="recipeLayout" @update:model-value="setRecipeLayout">
                         <DropdownMenuRadioItem value="grid" :class="moreItemClass" data-testid="recipes-layout-grid">
                           <span class="flex-1">{{ t('webui.recipes.layoutGrid', {}) }}</span>
@@ -4562,7 +4562,7 @@ function clearFilters(): void {
             <span
               v-for="chip in filterChips"
               :key="chip.key"
-              class="inline-flex h-7 max-w-full flex-none items-center gap-1 rounded-[7px] border border-line-strong bg-surface px-2 lm-t-xs text-ink-soft"
+              class="inline-flex h-7 max-w-full flex-none items-center gap-1 rounded-[7px] border border-line-strong bg-surface px-2 lm-t-label text-ink-soft"
               :class="chip.tone === 'exclude' ? 'border-danger/40 bg-danger/10 text-danger' : chip.tone === 'include' ? 'border-accent-border bg-accent-soft text-ink-strong' : ''"
               :data-chip-key="chip.key"
               data-testid="active-filter-chip"
@@ -4580,7 +4580,7 @@ function clearFilters(): void {
           </div>
           <button
             type="button"
-            class="h-7 flex-none rounded-md px-2 lm-t-xs text-subtle transition-colors hover:bg-hover hover:text-ink"
+            class="h-7 flex-none rounded-md px-2 lm-t-label text-subtle transition-colors hover:bg-hover hover:text-ink"
             data-testid="active-filter-clear-all"
             @click="clearFacetFilters"
           >
@@ -4591,7 +4591,7 @@ function clearFilters(): void {
         <!-- Error while previous results remain -->
         <div
           v-if="isError && (displayModels.length > 0 || total > 0)"
-          class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/35 bg-surface px-3.5 py-2.5 lm-t-sm text-ink-soft"
+          class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/35 bg-surface px-3.5 py-2.5 lm-t-label text-ink-soft"
           role="alert"
         >
           <span class="flex items-center gap-2">
@@ -4600,7 +4600,7 @@ function clearFilters(): void {
           </span>
           <button
             type="button"
-            class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-line-strong px-2.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+            class="flex h-8 flex-none items-center gap-1.5 rounded-lg border border-line-strong px-2.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
             @click="onRetry"
           >
             <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
@@ -4697,11 +4697,11 @@ function clearFilters(): void {
             <FolderOpen :size="20" :stroke-width="1.7" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">{{ featureBannerCopy.title }}</h2>
-          <p class="mt-2 max-w-[560px] lm-t-sm leading-relaxed text-muted">{{ featureBannerCopy.description }}</p>
+          <p class="mt-2 max-w-[560px] lm-t-label leading-relaxed text-muted">{{ featureBannerCopy.description }}</p>
           <p v-if="featureBannerCopy.hint" class="mt-1.5 max-w-[520px] text-xs leading-relaxed text-subtle">{{ featureBannerCopy.hint }}</p>
           <button
             type="button"
-            class="mt-5 flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-60"
+            class="mt-5 flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:opacity-60"
             :disabled="enablingFeature"
             data-testid="feature-onboarding-action"
             @click="onFeatureBannerAction"
@@ -4734,13 +4734,13 @@ function clearFilters(): void {
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
             {{ t('webui.library.loadErrorTitle', {}) }}
           </h2>
-          <p class="mt-1 max-w-[480px] lm-t-xs leading-relaxed text-muted">
+          <p class="mt-1 max-w-[480px] lm-t-label leading-relaxed text-muted">
             {{ listError?.message || t('webui.library.loadErrorBody', {}) }}
           </p>
           <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
-              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
               @click="onRetry"
             >
               <RefreshCw :size="12" :stroke-width="1.9" aria-hidden="true" />
@@ -4748,7 +4748,7 @@ function clearFilters(): void {
             </button>
             <button
               type="button"
-              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               data-testid="library-error-doctor"
               @click="ui.openDoctor()"
             >
@@ -4771,7 +4771,7 @@ function clearFilters(): void {
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
             {{ isRecipeLibrary ? (filters.search.trim() ? t('webui.recipes.emptyFilterTitle', {}) : t('webui.recipes.emptyLibraryTitle', {})) : (filters.search.trim() ? t('webui.library.noResultsTitle', {}) : t('webui.library.emptyTitle', {})) }}
           </h2>
-          <p class="mt-1 max-w-[500px] lm-t-xs leading-relaxed text-muted">
+          <p class="mt-1 max-w-[500px] lm-t-label leading-relaxed text-muted">
             <template v-if="hasNarrowingFilter">
               {{ t('webui.library.noResultsBody', {}) }}
             </template>
@@ -4786,7 +4786,7 @@ function clearFilters(): void {
             <button
               v-if="hasNarrowingFilter"
               type="button"
-              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+              class="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
               @click="clearFilters"
             >
               <X :size="12" :stroke-width="2" aria-hidden="true" />
@@ -4795,7 +4795,7 @@ function clearFilters(): void {
             <button
               v-if="filters.folder"
               type="button"
-              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               @click="selectFolder('')"
             >
               <House :size="12" :stroke-width="1.8" aria-hidden="true" />
@@ -4891,7 +4891,7 @@ function clearFilters(): void {
           </section>
 
           <!-- Bottom window status / manual load-more (fixed height so fetch state never changes scrollHeight) -->
-          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex h-20 flex-col items-center justify-center gap-2 lm-t-xs text-subtle">
+          <div ref="sentinelEl" v-show="!excludedMode && !duplicatesMode" class="mt-5 flex h-20 flex-col items-center justify-center gap-2 lm-t-label text-subtle">
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
@@ -4901,17 +4901,17 @@ function clearFilters(): void {
             <template v-else-if="hasNextPage">
               <button
                 type="button"
-                class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 @click="loadMore"
               >
                 {{ t('webui.library.loadMore', {}) }}
               </button>
-              <span class="lm-t-xs tabular-nums text-subtle">
+              <span class="lm-t-label tabular-nums text-subtle">
                 {{ formatCountLocalized(loadedCount) }} / {{ formatCountLocalized(total) }}
               </span>
             </template>
             <template v-else>
-              <span class="lm-t-xs text-subtle">
+              <span class="lm-t-label text-subtle">
                 {{ isRecipeLibrary ? t('webui.recipes.allLoaded', { count: formatCountLocalized(total) }) : t('webui.library.allLoaded', { count: formatCountLocalized(total) }) }}
               </span>
             </template>
@@ -5111,7 +5111,7 @@ function clearFilters(): void {
               </span>
               <span class="min-w-0">
                 <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.downloadOption.title', {}) }}</span>
-                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.downloadOption.description', {}) }}</span>
+                <span class="mt-0.5 block lm-t-label leading-snug text-muted">{{ t('modals.exampleAccess.downloadOption.description', {}) }}</span>
               </span>
             </button>
             <button
@@ -5126,14 +5126,14 @@ function clearFilters(): void {
               </span>
               <span class="min-w-0">
                 <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.importOption.title', {}) }}</span>
-                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.importOption.description', {}) }}</span>
+                <span class="mt-0.5 block lm-t-label leading-snug text-muted">{{ t('modals.exampleAccess.importOption.description', {}) }}</span>
               </span>
             </button>
           </div>
           <div class="mt-4 flex justify-end">
             <button
               type="button"
-              class="h-[34px] rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover"
+              class="h-[34px] rounded-lg border border-line px-3.5 lm-t-label text-ink-soft hover:bg-hover"
               data-testid="example-access-cancel"
               @click="footerChoice.open = false"
             >{{ t('common.cancel', {}) }}</button>

@@ -139,7 +139,7 @@ async function copyReport(): Promise<void> {
             <div class="flex flex-wrap items-center gap-2">
               <span class="min-w-0 flex-1 break-words text-xs font-semibold" :class="r.cancelled ? 'text-ink-soft' : 'text-ink'">{{ r.label }}</span>
               <div class="ml-auto flex flex-wrap items-center gap-2">
-                <span class="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[11px] text-ink-soft">{{ statusLabel(r) }}</span>
+                <span class="shrink-0 rounded bg-surface px-1.5 py-0.5 lm-t-micro text-ink-soft">{{ statusLabel(r) }}</span>
                 <a
                   v-if="r.earlyAccess"
                   :href="eaLinkHref(r)"
@@ -174,7 +174,7 @@ async function copyReport(): Promise<void> {
       <button
         type="button"
         data-testid="batch-summary-copy"
-        class="mr-auto rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
+        class="mr-auto rounded-lg border border-line h-9 px-3.5 lm-t-label font-medium text-ink-soft hover:bg-hover hover:text-ink"
         @click="void copyReport()"
       >
         {{ t('modals.downloadBatchSummary.copyReport', {}) }}
@@ -183,7 +183,7 @@ async function copyReport(): Promise<void> {
         type="button"
         data-testid="dl-summary-retry-failed"
         :disabled="!retryTargets.length || batchSummaryState.running"
-        class="rounded-lg bg-accent h-9 px-3.5 lm-t-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
+        class="rounded-lg bg-accent h-9 px-3.5 lm-t-label font-semibold text-accent-ink hover:opacity-90 disabled:opacity-50"
         @click="retryFailed"
       >
         {{ retryLabel }}

@@ -651,7 +651,7 @@ onBeforeUnmount(() => {
 
     <div v-else-if="!displayedGroups.length" data-testid="dup-empty" class="rounded-xl border border-line bg-surface p-8 text-center text-xs text-muted">
       <p>{{ t('webui.duplicates.empty', {}) }}</p>
-      <p v-if="ignoredInCurrentCount > 0 && !showIgnored" class="mt-1 text-[11px] text-subtle">
+      <p v-if="ignoredInCurrentCount > 0 && !showIgnored" class="mt-1 lm-t-micro text-subtle">
         {{ t('webui.duplicates.ignoredHidden', { count: ignoredInCurrentCount }) }}
       </p>
     </div>
@@ -671,14 +671,14 @@ onBeforeUnmount(() => {
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span data-testid="dup-group-hash" class="font-mono text-xs text-muted" :title="group.hash">{{ group.hash.slice(0, 8) }}</span>
             <span class="text-xs font-semibold text-ink">{{ t('webui.duplicates.copiesCount', { count: group.models.length }) }}</span>
-            <span data-testid="dup-group-marked-size" class="text-[11px] text-muted">{{ t('webui.duplicates.groupMarkedLabel', { size: formatReclaimBytes(groupMarkedSize(group)) }) }}</span>
+            <span data-testid="dup-group-marked-size" class="lm-t-micro text-muted">{{ t('webui.duplicates.groupMarkedLabel', { size: formatReclaimBytes(groupMarkedSize(group)) }) }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
               type="button"
               data-testid="dup-keep-all"
               :data-hash="group.hash"
-              class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-[11px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 lm-t-micro font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               @click="toggleKeepAllForGroup(group)"
             >
               {{ isKeepAll(group) ? t('webui.duplicates.defaultKeep', {}) : t('webui.duplicates.keepAll', {}) }}
@@ -687,7 +687,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dup-ignore-group"
               :data-hash="group.hash"
-              class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 text-[11px] font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+              class="inline-flex h-7 items-center rounded-md border border-line bg-surface px-2.5 lm-t-micro font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
               @click="toggleIgnore(group.hash)"
             >
               {{ ignoredHashes.includes(group.hash) ? t('modals.model.versions.actions.unignore', {}) : t('webui.duplicates.ignoreGroup', {}) }}
@@ -725,7 +725,7 @@ onBeforeUnmount(() => {
               <ModelPreviewFallback v-else data-testid="dup-candidate-fallback" />
               <span
                 v-if="Number(model.preview_nsfw_level || 0) >= 4"
-                class="absolute right-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                class="absolute right-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 lm-t-micro font-semibold text-white"
               >NSFW</span>
               <span
                 v-if="isKeptCandidate(group, model)"
@@ -738,20 +738,20 @@ onBeforeUnmount(() => {
               <span
                 v-else
                 data-testid="dup-keep-hint"
-                class="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                class="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-surface/90 px-2 py-0.5 lm-t-micro font-medium text-ink opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
               >{{ t('webui.duplicates.keepBadge', {}) }}</span>
             </div>
 
             <div class="mt-2 space-y-0.5">
               <div class="flex items-baseline justify-between gap-2">
                 <span class="truncate text-xs font-medium text-ink" :title="displayFileName(model)">{{ displayFileName(model) }}</span>
-                <span class="lm-num-unit flex-none font-mono text-[11px] tabular-nums text-muted">{{ formatFileSize(model.file_size) }}</span>
+                <span class="lm-num-unit flex-none font-mono lm-t-micro tabular-nums text-muted">{{ formatFileSize(model.file_size) }}</span>
               </div>
-              <div data-testid="dup-candidate-path" class="truncate text-[11px] text-muted" :title="model.file_path">{{ shortPathTail(model.file_path) }}</div>
+              <div data-testid="dup-candidate-path" class="truncate lm-t-micro text-muted" :title="model.file_path">{{ shortPathTail(model.file_path) }}</div>
               <div
                 v-if="candidateMetaLine(model)"
                 data-testid="dup-candidate-meta"
-                class="truncate text-[11px] text-muted"
+                class="truncate lm-t-micro text-muted"
                 :title="candidateMetaLine(model)"
               >{{ candidateMetaLine(model) }}</div>
             </div>
@@ -801,7 +801,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="min-w-0">
                 <h3 class="lm-t-h2 font-semibold text-ink">{{ t('webui.duplicates.confirmTitle', {}) }}</h3>
-                <p data-testid="dup-confirm-subtitle" class="mt-1 lm-t-sm text-ink-soft">
+                <p data-testid="dup-confirm-subtitle" class="mt-1 lm-t-label text-ink-soft">
                   {{ t('webui.duplicates.confirmSubtitle', {}) }}
                 </p>
               </div>
@@ -838,7 +838,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="min-w-0 flex-1">
                 <div data-testid="dup-confirm-item-name" class="truncate text-xs font-semibold text-ink">{{ item.fileName }}</div>
-                <div data-testid="dup-confirm-item-path" class="mt-0.5 truncate text-[11px] text-muted" :title="item.path">{{ shortPathTail(item.path) }}</div>
+                <div data-testid="dup-confirm-item-path" class="mt-0.5 truncate lm-t-micro text-muted" :title="item.path">{{ shortPathTail(item.path) }}</div>
               </div>
               <span data-testid="dup-confirm-item-size" class="lm-num-unit flex-none font-mono text-xs tabular-nums text-ink-soft">{{ item.sizeLabel }}</span>
             </li>
@@ -851,7 +851,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dup-confirm-cancel"
               :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3.5 lm-t-sm font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
+              class="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3.5 lm-t-label font-medium text-ink transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50"
               @click="closeConfirm()"
             >
               {{ t('common.actions.cancel', {}) }}
@@ -860,7 +860,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="dup-confirm-accept"
               :disabled="cleanupBusy"
-              class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+              class="inline-flex h-9 items-center rounded-lg bg-accent px-4 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
               @click="onConfirmDelete()"
             >
               {{ cleanupBusy ? t('webui.duplicates.cleaningUp', {}) : cleanupSummary.markedCount === 1 ? t('webui.duplicates.confirmDeleteOne', {}) : t('webui.duplicates.confirmDelete', { count: cleanupSummary.markedCount }) }}

@@ -188,14 +188,14 @@ onBeforeUnmount(() => {
         </div>
 
         <p v-if="body" :id="bodyId" class="lm-t-base mt-4 leading-[1.6] text-ink-soft" :data-testid="testids?.body || `${testIdPrefix}-body`">{{ body }}</p>
-        <p v-if="note" class="mt-2 lm-t-xs leading-[1.55] text-muted">{{ note }}</p>
+        <p v-if="note" class="mt-2 lm-t-label leading-[1.55] text-muted">{{ note }}</p>
 
         <slot />
 
         <p
           v-if="error"
           role="alert"
-          class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-xs leading-relaxed text-danger"
+          class="mt-3 break-words rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 lm-t-label leading-relaxed text-danger"
           :data-testid="testids?.error || `${testIdPrefix}-error`"
         >
           {{ error }}
@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
             v-if="showCancel"
             ref="cancelButton"
             type="button"
-            class="inline-flex h-[34px] items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-[34px] items-center justify-center rounded-lg border border-line-strong bg-transparent px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             :data-testid="testids?.cancel || `${testIdPrefix}-cancel`"
             @click="onCancel"
@@ -216,7 +216,7 @@ onBeforeUnmount(() => {
           <button
             ref="acceptButton"
             type="button"
-            class="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
+            class="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-lg px-3.5 lm-t-label font-semibold transition-colors disabled:pointer-events-none disabled:opacity-55"
             :class="
               (acceptTone || (danger ? 'danger' : 'accent')) === 'danger'
                 ? 'bg-danger-solid text-danger-solid-ink shadow-[0_2px_8px_rgba(169,71,82,0.28)] hover:bg-danger-solid/90'

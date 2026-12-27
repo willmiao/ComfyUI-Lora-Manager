@@ -703,7 +703,7 @@ function openSettings(): void {
                 data-testid="filename-template-skipped-row"
               >
                 <div class="break-words text-xs font-medium text-ink">{{ row.model }}</div>
-                <div v-if="row.from" class="break-words font-mono text-[11px] text-muted">{{ row.from }}</div>
+                <div v-if="row.from" class="break-words font-mono lm-t-micro text-muted">{{ row.from }}</div>
                 <p v-if="row.message" class="m-0 break-words text-xs text-muted">{{ row.message }}</p>
               </li>
             </ul>

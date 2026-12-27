@@ -229,7 +229,7 @@ watch(
     <button
       v-if="rootLabel"
       type="button"
-      class="sticky top-0 z-10 flex h-[29px] w-full items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-xs transition-colors disabled:pointer-events-none"
+      class="sticky top-0 z-10 flex h-[29px] w-full items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-label transition-colors disabled:pointer-events-none"
       :class="selectedPath === '' ? 'bg-accent-soft text-accent ring-1 ring-accent-border' : 'bg-surface-2 text-ink-soft hover:bg-hover'"
       :disabled="disabled"
       :aria-pressed="selectedPath === '' ? 'true' : 'false'"
@@ -266,7 +266,7 @@ watch(
 
         <button
           type="button"
-          class="flex h-[29px] min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-xs transition-colors disabled:pointer-events-none"
+          class="flex h-[29px] min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left font-sans lm-t-label transition-colors disabled:pointer-events-none"
           :class="selectedPath === entry.node.path ? 'bg-accent-soft text-accent ring-1 ring-accent-border' : 'text-ink-soft hover:bg-hover'"
           :disabled="disabled"
           :title="entry.node.path"
@@ -278,7 +278,7 @@ watch(
         >
           <Folder :size="13" class="shrink-0" aria-hidden="true" />
           <span class="truncate">{{ entry.node.name }}</span>
-          <span v-if="showCounts && entry.node.count > 0" class="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-muted">{{ entry.node.count }}</span>
+          <span v-if="showCounts && entry.node.count > 0" class="ml-auto shrink-0 font-mono lm-t-micro tabular-nums text-muted">{{ entry.node.count }}</span>
         </button>
       </div>
 
@@ -323,7 +323,7 @@ watch(
       </div>
     </template>
 
-    <p v-if="!flatNodeRows.length && !newRowOpen" class="px-2 py-2 lm-t-xs text-muted">
+    <p v-if="!flatNodeRows.length && !newRowOpen" class="px-2 py-2 lm-t-label text-muted">
       {{ emptyLabel || t('webui.library.moveNoSubfolders', {}) }}
     </p>
   </div>

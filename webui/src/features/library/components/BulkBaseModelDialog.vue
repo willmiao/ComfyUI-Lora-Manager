@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
             <h2 id="base-model-title" class="lm-t-h2 font-semibold text-ink-strong">
               {{ t('webui.library.baseModelTitle', {}) }}
             </h2>
-            <p class="lm-t-xs text-muted">
+            <p class="lm-t-label text-muted">
               {{ t('webui.library.baseModelSubtitle', { count }) }}
             </p>
           </div>
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
             ref="searchEl"
             v-model="query"
             type="text"
-            class="w-full bg-transparent lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
+            class="w-full bg-transparent lm-t-label text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
             :placeholder="t('webui.library.baseModelSearchPlaceholder', {})"
             :disabled="busy"
             data-testid="base-model-search"
@@ -178,7 +178,7 @@ onBeforeUnmount(() => {
             v-for="model in filteredOptions"
             :key="model.name"
             type="button"
-            class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left lm-t-xs text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left lm-t-label text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :class="{ 'bg-accent-soft text-accent': query === model.name }"
             :disabled="busy"
             data-testid="base-model-option"
@@ -186,9 +186,9 @@ onBeforeUnmount(() => {
             @click="pickOption(model.name)"
           >
             <span class="truncate">{{ model.name }}</span>
-            <span v-if="model.count !== undefined" class="shrink-0 font-mono text-[11px] text-muted">{{ model.count }}</span>
+            <span v-if="model.count !== undefined" class="shrink-0 font-mono lm-t-micro text-muted">{{ model.count }}</span>
           </button>
-          <p v-if="!filteredOptions.length" class="px-3 py-3 lm-t-xs text-muted">
+          <p v-if="!filteredOptions.length" class="px-3 py-3 lm-t-label text-muted">
             {{ t('webui.library.baseModelNoMatch', {}) }}
           </p>
         </div>
@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
         <div class="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
-            class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="base-model-cancel"
             @click="onCancel"
@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy || !query.trim()"
             data-testid="base-model-submit"
             @click="onSubmit"

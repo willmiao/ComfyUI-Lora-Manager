@@ -260,7 +260,7 @@ onBeforeUnmount(() => {
           </span>
           <button
             type="button"
-            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 lm-t-xs font-semibold text-accent-ink shadow-lg transition-colors hover:bg-accent-strong"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 lm-t-label font-semibold text-accent-ink shadow-lg transition-colors hover:bg-accent-strong"
             data-testid="detail-lightbox-show"
             @click="emit('reveal', activeItem.key)"
           >

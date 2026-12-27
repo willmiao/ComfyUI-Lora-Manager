@@ -52,7 +52,7 @@ const iconToneClass = computed(() => {
 
 function actionClasses(action: BannerViewAction): string {
   const base =
-    'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition-colors disabled:cursor-default disabled:opacity-60'
+    'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 lm-t-label font-medium transition-colors disabled:cursor-default disabled:opacity-60'
   if (action.style === 'primary') {
     return `${base} bg-accent text-accent-ink font-semibold hover:opacity-90`
   }
@@ -73,7 +73,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
 <template>
   <div
     v-if="current"
-    class="shrink-0 border-b px-4 py-2 text-[12.5px] text-ink"
+    class="shrink-0 border-b px-4 py-2 lm-t-label text-ink"
     :class="rootToneClass"
     :role="current.tone === 'critical' ? 'alert' : 'status'"
     :aria-live="current.tone === 'critical' ? undefined : 'polite'"
@@ -128,7 +128,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
         >
           <ChevronLeft :size="14" aria-hidden="true" />
         </button>
-        <span class="min-w-[2.8em] text-center font-mono text-[11.5px] tabular-nums" :aria-label="positionLabel">
+        <span class="min-w-[2.8em] text-center font-mono lm-t-label tabular-nums" :aria-label="positionLabel">
           {{ store.displayPosition }} / {{ store.activeBanners.length }}
         </span>
         <button
@@ -158,7 +158,7 @@ const positionLabel = computed(() => t('banners.pager.position', positionParams.
 
     <p
       v-if="store.errorByBanner[current.id]"
-      class="mx-auto mt-1 max-w-[1600px] text-[11.5px] text-danger"
+      class="mx-auto mt-1 max-w-[1600px] lm-t-label text-danger"
       role="alert"
       data-testid="app-banner-error"
     >

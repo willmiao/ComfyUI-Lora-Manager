@@ -115,7 +115,7 @@ function onDownloadCsv(): void {
           data-testid="fetch-failure-row"
         >
           <div class="flex items-baseline gap-2 text-xs font-medium text-ink">
-            <span class="shrink-0 font-mono text-[11px] text-subtle">#{{ index + 1 }}</span>
+            <span class="shrink-0 font-mono lm-t-micro text-subtle">#{{ index + 1 }}</span>
             <span class="truncate font-medium" :title="failure.name">{{ failure.name }}</span>
           </div>
           <div class="break-words text-xs text-danger/90" :title="failure.error">{{ failure.error }}</div>

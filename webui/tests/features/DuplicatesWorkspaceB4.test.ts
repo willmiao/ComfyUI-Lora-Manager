@@ -277,13 +277,13 @@ describe('DuplicatesWorkspace Batch 4', () => {
     expect(img.className).toContain('opacity-85')
 
     const meta = card.querySelector('[data-testid="dup-candidate-meta"]')!
-    expect(meta.className).toContain('text-[11px]')
-    expect(meta.className).not.toContain('text-[10px]')
+    expect(meta.className).toContain('lm-t-micro')
+    expect(meta.className).not.toContain('lm-t-label')
     const pathLabel = card.querySelector<HTMLElement>('[data-testid="dup-candidate-path"]')!
-    expect(pathLabel.className).toContain('text-[11px]')
-    expect(pathLabel.className).not.toContain('text-[10px]')
+    expect(pathLabel.className).toContain('lm-t-micro')
+    expect(pathLabel.className).not.toContain('lm-t-label')
     expect(pathLabel.className).not.toContain('font-mono')
-    expect(card.querySelector('[title="' + G1_PATHS[1] + '"]:not(img)')!.className).toContain('text-[11px]')
+    expect(card.querySelector('[title="' + G1_PATHS[1] + '"]:not(img)')!.className).toContain('lm-t-micro')
     expect(card.querySelector('[data-testid="dup-copy-label"]')).toBeNull()
     expect(card.querySelector('[data-testid="dup-original-label"]')).toBeNull()
     expect(card.querySelector('[data-testid="dup-keep-candidate"]')).toBeNull()

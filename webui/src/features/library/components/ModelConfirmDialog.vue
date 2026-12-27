@@ -123,11 +123,11 @@ const pathSegments = computed(() => (props.filePath ? props.filePath.split('/') 
         class="h-16 w-[52px] shrink-0 rounded-lg border border-line object-cover object-top"
       >
       <div class="min-w-0 flex-1">
-        <p v-if="modelName" class="break-words lm-t-sm font-semibold text-ink">{{ modelName }}</p>
-        <p v-if="filePath" class="mt-1 break-words font-mono text-[11.5px] leading-relaxed text-muted" :title="filePath">
+        <p v-if="modelName" class="break-words lm-t-label font-semibold text-ink">{{ modelName }}</p>
+        <p v-if="filePath" class="mt-1 break-words font-mono lm-t-label leading-relaxed text-muted" :title="filePath">
           <template v-for="(segment, index) in pathSegments" :key="index"><span v-if="index > 0">/<wbr></span>{{ segment }}</template>
         </p>
-        <p v-if="sizeFreedText" class="lm-num-unit mt-1 font-mono text-[11.5px] tabular-nums text-muted">{{ sizeFreedText }}</p>
+        <p v-if="sizeFreedText" class="lm-num-unit mt-1 font-mono lm-t-label tabular-nums text-muted">{{ sizeFreedText }}</p>
       </div>
     </div>
   </AppConfirmDialog>

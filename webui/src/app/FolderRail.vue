@@ -1195,7 +1195,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
     @drop="onRailDrop"
   >
     <div class="flex flex-none items-center justify-between px-1.5 pb-3">
-      <span class="lm-t-xs font-medium text-subtle">
+      <span class="lm-t-label font-medium text-subtle">
         {{ t('sidebar.foldersTitle', {}) }}
       </span>
       <div class="flex items-center gap-1">
@@ -1340,13 +1340,13 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       </div>
 
       <div v-else-if="folderQuery.isError.value" class="mx-1 mt-1 rounded-lg border border-line px-3 py-3">
-        <div class="flex items-center gap-1.5 lm-t-xs text-danger">
+        <div class="flex items-center gap-1.5 lm-t-label text-danger">
           <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
           {{ t('sidebar.foldersFailed', {}) }}
         </div>
         <button :disabled="folderQuery.isFetching.value"
           type="button"
-          class="mt-2 flex items-center gap-1.5 lm-t-sm font-medium text-accent hover:text-accent-strong"
+          class="mt-2 flex items-center gap-1.5 lm-t-label font-medium text-accent hover:text-accent-strong"
           @click="folderQuery.refetch()"
         >
           <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
@@ -1354,11 +1354,11 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
         </button>
       </div>
 
-      <div v-else-if="railRows.length === 0" class="flex flex-col items-start gap-2.5 px-2 pt-2 lm-t-xs leading-relaxed text-subtle">
+      <div v-else-if="railRows.length === 0" class="flex flex-col items-start gap-2.5 px-2 pt-2 lm-t-label leading-relaxed text-subtle">
         <span>{{ t('sidebar.noFolders', {}) }}</span>
         <button
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 lm-t-xs font-medium text-accent hover:bg-accent-soft"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 lm-t-label font-medium text-accent hover:bg-accent-soft"
           data-testid="folder-empty-new-button"
           @click="openNewFolderInline('')"
         >
@@ -1392,7 +1392,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               <input
                 v-model="folderInline.value"
                 type="text"
-                class="h-7 min-w-0 flex-1 rounded-md border bg-ground px-2 lm-t-sm text-ink outline-none placeholder:text-subtle disabled:opacity-60"
+                class="h-7 min-w-0 flex-1 rounded-md border bg-ground px-2 lm-t-label text-ink outline-none placeholder:text-subtle disabled:opacity-60"
                 :class="folderInline.error ? 'border-danger' : 'border-accent'"
                 data-testid="folder-inline-input"
                 :aria-label="folderInline.mode === 'rename' ? t('sidebar.renameFolder', {}) : t('sidebar.createFolder', {})"
@@ -1432,7 +1432,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
             >
               <select
                 v-model="folderInline.selectedCandidatePath"
-                class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-ground px-1.5 lm-t-xs font-mono text-ink outline-none focus:border-accent disabled:opacity-60"
+                class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-ground px-1.5 lm-t-label font-mono text-ink outline-none focus:border-accent disabled:opacity-60"
                 data-testid="folder-inline-root-select"
                 :aria-label="t('sidebar.folderRoot.chooseTitle', {})"
                 :title="t('sidebar.folderRoot.chooseTitle', {})"
@@ -1450,7 +1450,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
             </div>
             <p
               v-if="folderInline.error"
-              class="mt-1 break-words pl-[46px] pr-1 lm-t-xs leading-snug text-danger"
+              class="mt-1 break-words pl-[46px] pr-1 lm-t-label leading-snug text-danger"
               data-testid="folder-inline-error"
             >{{ folderInline.error }}</p>
 
@@ -1522,7 +1522,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
 
     <div
       v-if="cardDragSession.active"
-      class="mt-2 flex flex-none items-center gap-1.5 rounded-lg border border-accent-border bg-surface px-2 py-1.5 lm-t-xs font-medium text-accent shadow-sm"
+      class="mt-2 flex flex-none items-center gap-1.5 rounded-lg border border-accent-border bg-surface px-2 py-1.5 lm-t-label font-medium text-accent shadow-sm"
       data-testid="folder-drag-hint"
     >
       <FolderInput :size="13" :stroke-width="1.9" class="flex-none" aria-hidden="true" />

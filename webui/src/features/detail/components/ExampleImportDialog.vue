@@ -623,13 +623,13 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
           <div class="min-w-0 flex-1">
-            <h3 class="lm-t-sm font-semibold text-ink-strong">{{ blockedTitle }}</h3>
-            <p class="mt-1 lm-t-sm leading-relaxed text-muted">{{ blockedBody }}</p>
+            <h3 class="lm-t-label font-semibold text-ink-strong">{{ blockedTitle }}</h3>
+            <p class="mt-1 lm-t-label leading-relaxed text-muted">{{ blockedBody }}</p>
             <div class="mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-testid="example-import-cancel"
-                class="inline-flex h-9 items-center rounded-[8px] border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                class="inline-flex h-9 items-center rounded-[8px] border border-line-strong bg-transparent px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 @click="requestClose"
               >
                 {{ blockedCancelLabel }}
@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
                 v-if="blockedReason === 'destination'"
                 type="button"
                 data-testid="example-import-settings"
-                class="inline-flex h-9 items-center rounded-[8px] bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
+                class="inline-flex h-9 items-center rounded-[8px] bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
                 @click="openSettings"
               >
                 {{ openSettingsLabel }}
@@ -670,14 +670,14 @@ onBeforeUnmount(() => {
             >
               <Upload :size="16" :stroke-width="1.8" />
             </span>
-            <div class="mt-1.5 lm-t-xs font-semibold text-ink">{{ dropTitleLabel }}</div>
-            <div class="mt-0.5 lm-t-xs text-subtle">{{ dropOrLabel }}</div>
+            <div class="mt-1.5 lm-t-label font-semibold text-ink">{{ dropTitleLabel }}</div>
+            <div class="mt-0.5 lm-t-label text-subtle">{{ dropOrLabel }}</div>
             <button
               ref="browseButton"
               type="button"
               data-testid="example-import-browse"
               :disabled="busy"
-              class="mt-1.5 inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 lm-t-xs font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-ink-soft"
+              class="mt-1.5 inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 lm-t-label font-medium text-ink-soft transition-colors hover:border-line-bright hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-ink-soft"
               @click="browse"
             >
               {{ browseLabel }}
@@ -694,7 +694,7 @@ onBeforeUnmount(() => {
               @change="onInputChange"
             />
             <div
-              class="mt-2 font-sans lm-t-xs text-subtle"
+              class="mt-2 font-sans lm-t-label text-subtle"
             >
               {{ formatsLabel }}
             </div>
@@ -704,7 +704,7 @@ onBeforeUnmount(() => {
             v-if="skippedMessage"
             data-testid="example-import-skipped"
             role="status"
-            class="mt-2 lm-t-xs text-amber"
+            class="mt-2 lm-t-label text-amber"
           >
             {{ skippedMessage }}
           </p>
@@ -716,7 +716,7 @@ onBeforeUnmount(() => {
                 type="button"
                 data-testid="example-import-clear"
                 :disabled="busy"
-                class="rounded-md px-1.5 py-0.5 lm-t-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle"
+                class="rounded-md px-1.5 py-0.5 lm-t-label font-medium text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle"
                 @click="clearAll"
               >
                 {{ t('webui.detail.importClearAll', {}) }}
@@ -741,17 +741,17 @@ onBeforeUnmount(() => {
                   <ImageIcon v-else :size="14" :stroke-width="1.7" />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <div class="truncate lm-t-xs font-medium text-ink" :title="row.name">
+                  <div class="truncate lm-t-label font-medium text-ink" :title="row.name">
                     {{ row.name }}
                   </div>
                   <div
-                    class="mt-0.5 truncate font-sans lm-t-xs text-subtle"
+                    class="mt-0.5 truncate font-sans lm-t-label text-subtle"
                   >
                     {{ rowMeta(row) }}
                   </div>
                 </div>
                 <span
-                  class="inline-flex max-w-[220px] shrink-0 items-center gap-1 lm-t-xs font-medium"
+                  class="inline-flex max-w-[220px] shrink-0 items-center gap-1 lm-t-label font-medium"
                   :class="rowStatusClass(row)"
                   :title="rowStatusLabel(row)"
                 >
@@ -799,7 +799,7 @@ onBeforeUnmount(() => {
               aria-hidden="true"
             />
             <div class="min-w-0 flex-1">
-              <p class="lm-t-xs font-medium text-ink">{{ errorSummaryHeading }}</p>
+              <p class="lm-t-label font-medium text-ink">{{ errorSummaryHeading }}</p>
             </div>
           </div>
 
@@ -811,11 +811,11 @@ onBeforeUnmount(() => {
             <Folder :size="15" :stroke-width="1.7" class="shrink-0 text-subtle" aria-hidden="true" />
             <div class="min-w-0 flex-1">
               <div
-                class="font-sans lm-t-xs font-medium text-subtle"
+                class="font-sans lm-t-label font-medium text-subtle"
               >
                 {{ destinationLabel }}
               </div>
-              <div class="mt-0.5 truncate lm-t-xs text-ink-soft" :title="destination">
+              <div class="mt-0.5 truncate lm-t-label text-ink-soft" :title="destination">
                 {{ destination }}
               </div>
             </div>
@@ -823,7 +823,7 @@ onBeforeUnmount(() => {
               type="button"
               data-testid="example-import-settings"
               :disabled="busy"
-              class="shrink-0 rounded-md px-1 py-0.5 lm-t-xs font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:text-accent"
+              class="shrink-0 rounded-md px-1 py-0.5 lm-t-label font-medium text-accent transition-colors hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:text-accent"
               @click="openSettings"
             >
               {{ changeSettingsLabel }}
@@ -833,7 +833,7 @@ onBeforeUnmount(() => {
           <!-- Footer -->
           <footer class="mt-4 flex items-center justify-between gap-3">
             <span
-              class="min-w-0 truncate font-sans lm-t-xs text-subtle"
+              class="min-w-0 truncate font-sans lm-t-label text-subtle"
             >
               {{ summaryLabel }}
             </span>
@@ -842,7 +842,7 @@ onBeforeUnmount(() => {
                 type="button"
                 data-testid="example-import-cancel"
                 :disabled="busy"
-                class="inline-flex h-9 items-center rounded-[9px] border border-line-strong bg-transparent px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+                class="inline-flex h-9 items-center rounded-[9px] border border-line-strong bg-transparent px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
                 @click="requestClose"
               >
                 {{ cancelLabel }}
@@ -852,7 +852,7 @@ onBeforeUnmount(() => {
                 data-testid="example-import-submit"
                 :disabled="!canSubmit"
                 :aria-busy="busy ? 'true' : undefined"
-                class="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-accent"
+                class="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-accent"
                 @click="startImport"
               >
                 <LoaderCircle

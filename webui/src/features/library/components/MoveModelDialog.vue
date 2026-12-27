@@ -383,10 +383,10 @@ onBeforeUnmount(() => {
 
         <div v-if="apiPrefix !== 'recipes'" class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5">
           <div>
-            <p class="lm-t-xs font-medium text-ink-strong">
+            <p class="lm-t-label font-medium text-ink-strong">
               {{ t('modals.download.useDefaultPath', {}) }}
             </p>
-            <p class="lm-t-xs text-muted">
+            <p class="lm-t-label text-muted">
               {{ t('webui.library.moveUseDefaultPathHint', {}) }}
             </p>
           </div>
@@ -408,14 +408,14 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-4">
-          <label for="move-root-select-el" class="mb-1.5 block lm-t-xs font-medium text-muted">
+          <label for="move-root-select-el" class="mb-1.5 block lm-t-label font-medium text-muted">
             {{ t('webui.library.moveRootLabel', {}) }}
           </label>
           <select
             id="move-root-select-el"
             ref="rootSelectEl"
             v-model="selectedRoot"
-            class="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-xs text-ink disabled:opacity-50"
+            class="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-2.5 lm-t-label text-ink disabled:opacity-50"
             :disabled="busy"
             data-testid="move-root-select"
           >
@@ -425,12 +425,12 @@ onBeforeUnmount(() => {
 
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between">
-            <span class="lm-t-xs font-medium text-muted">
+            <span class="lm-t-label font-medium text-muted">
               {{ t('webui.library.moveFolderLabel', {}) }}
             </span>
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 lm-t-xs text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
+              class="inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 lm-t-label text-ink-soft transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-45"
               :disabled="useDefaultPath || busy || !selectedRoot"
               data-testid="move-new-folder-toggle"
               @click="toggleNewFolder"
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
           <p
             v-if="newFolderError"
             role="alert"
-            class="mt-1.5 lm-t-xs text-danger"
+            class="mt-1.5 lm-t-label text-danger"
             data-testid="move-new-folder-error"
           >
             {{ newFolderError }}
@@ -476,14 +476,14 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-4 rounded-lg bg-surface-2 px-3 py-2">
-          <span class="mb-0.5 block lm-t-xs text-muted">{{ t('webui.library.moveTarget', {}) }}</span>
-          <code class="block break-words font-mono lm-t-xs leading-relaxed text-ink-soft" data-testid="move-target-preview"><template v-for="(seg, i) in destPathSegments" :key="i"><span v-if="i > 0">/<wbr></span>{{ seg }}</template></code>
+          <span class="mb-0.5 block lm-t-label text-muted">{{ t('webui.library.moveTarget', {}) }}</span>
+          <code class="block break-words font-mono lm-t-label leading-relaxed text-ink-soft" data-testid="move-target-preview"><template v-for="(seg, i) in destPathSegments" :key="i"><span v-if="i > 0">/<wbr></span>{{ seg }}</template></code>
         </div>
 
         <div class="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
-            class="inline-flex h-[34px] items-center rounded-lg border border-line-strong px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-[34px] items-center rounded-lg border border-line-strong px-3.5 lm-t-label font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy"
             data-testid="move-cancel"
             @click="onCancel"
@@ -492,7 +492,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
+            class="inline-flex h-[34px] items-center gap-1.5 rounded-lg bg-accent px-3.5 lm-t-label font-semibold text-accent-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45"
             :disabled="busy || resolvingTarget || !targetPath"
             data-testid="move-submit"
             @click="onSubmit"

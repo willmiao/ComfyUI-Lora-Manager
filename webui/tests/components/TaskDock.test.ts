@@ -297,7 +297,7 @@ describe('TaskDock rate limit status', () => {
 })
 
 describe('TaskDock Batch 3 hierarchy and Bell mutual exclusion', () => {
-  it('renders Running/Paused labels in Inter (non-mono) and raises card action buttons to lm-t-sm', async () => {
+  it('renders Running/Paused labels in Inter (non-mono) and raises card action buttons to lm-t-label', async () => {
     const { useUiStore } = await import('@/stores/ui')
     const store = useTaskStore(pinia)
     useUiStore(pinia)
@@ -320,7 +320,7 @@ describe('TaskDock Batch 3 hierarchy and Bell mutual exclusion', () => {
 
     for (const testId of ['task-pause', 'task-cancel', 'task-retry', 'task-action']) {
       const btn = q(testId)
-      expect(btn.classList.contains('lm-t-sm')).toBe(true)
+      expect(btn.classList.contains('lm-t-label')).toBe(true)
       expect(btn.classList.contains('lm-t-meta')).toBe(false)
     }
 

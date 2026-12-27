@@ -122,7 +122,7 @@ describe('ExampleDeleteDialog — rendering', () => {
     const name = body.querySelector<HTMLElement>('strong.font-mono')
     expect(name?.textContent).toBe('crimson_oracle_v2.webp')
     expect(name?.className).toContain('text-ink-soft')
-    expect(name?.className).toContain('lm-t-xs')
+    expect(name?.className).toContain('lm-t-label')
     expect(name?.className).toContain('break-words')
     expect(name?.className).not.toContain('break-all')
     expect(body.querySelectorAll('.font-mono')).toHaveLength(1)
@@ -133,10 +133,10 @@ describe('ExampleDeleteDialog — rendering', () => {
     expect(q<HTMLButtonElement>('example-delete-confirm').disabled).toBe(false)
     expect(q('example-delete-cancel').className).toContain('border-line-strong')
     expect(q('example-delete-cancel').className).toContain('h-9')
-    expect(q('example-delete-cancel').className).toContain('lm-t-sm')
+    expect(q('example-delete-cancel').className).toContain('lm-t-label')
     expect(q('example-delete-confirm').className).toContain('bg-[#b6535c]')
     expect(q('example-delete-confirm').className).toContain('h-9')
-    expect(q('example-delete-confirm').className).toContain('lm-t-sm')
+    expect(q('example-delete-confirm').className).toContain('lm-t-label')
     expect(qExists('example-delete-error')).toBe(false)
 
     // The danger icon tile uses the semantic danger tokens.

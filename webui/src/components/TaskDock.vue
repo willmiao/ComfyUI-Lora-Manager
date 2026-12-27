@@ -60,7 +60,7 @@ function hasCounters(task: TaskEntry): boolean {
       <button
         v-if="store.collapsed || !expandedItems.length"
         type="button"
-        class="pointer-events-auto ml-auto flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 lm-t-xs font-medium text-ink-soft shadow-[var(--lm-shadow)] transition-colors hover:bg-hover hover:text-ink"
+        class="pointer-events-auto ml-auto flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 lm-t-label font-medium text-ink-soft shadow-[var(--lm-shadow)] transition-colors hover:bg-hover hover:text-ink"
         data-testid="task-dock-collapsed"
         @click="store.setCollapsed(false)"
       >
@@ -88,11 +88,11 @@ function hasCounters(task: TaskEntry): boolean {
         data-testid="task-dock"
       >
         <div class="flex items-center gap-2 border-b border-line px-3 py-2">
-          <h2 class="lm-t-xs font-semibold text-ink-strong">
+          <h2 class="lm-t-label font-semibold text-ink-strong">
             {{ t('webui.tasks.title', {}) }}
           </h2>
           <span
-            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[10px] font-semibold text-accent"
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-soft px-1 font-mono lm-t-micro font-semibold text-accent"
             data-testid="task-dock-active-count"
           >
             {{ expandedActiveCount }}
@@ -100,7 +100,7 @@ function hasCounters(task: TaskEntry): boolean {
           <div class="ml-auto flex items-center gap-1">
             <button
               type="button"
-              class="rounded-md px-1.5 py-0.5 lm-t-xs text-muted transition-colors hover:bg-hover hover:text-ink"
+              class="rounded-md px-1.5 py-0.5 lm-t-label text-muted transition-colors hover:bg-hover hover:text-ink"
               data-testid="task-dock-clear"
               @click="store.clearCompleted()"
             >
@@ -128,12 +128,12 @@ function hasCounters(task: TaskEntry): boolean {
             :data-status="task.status"
           >
             <div class="flex items-start justify-between gap-2">
-              <p class="min-w-0 break-words lm-t-xs font-medium text-ink-strong">{{ task.title }}</p>
+              <p class="min-w-0 break-words lm-t-label font-medium text-ink-strong">{{ task.title }}</p>
               <div class="flex shrink-0 items-center gap-1">
                 <button
                   v-if="task.canPause"
                   type="button"
-                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-label text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                   data-testid="task-pause"
                   @click="store.togglePauseTask(task.id)"
                 >
@@ -142,7 +142,7 @@ function hasCounters(task: TaskEntry): boolean {
                 <button
                   v-if="task.status === 'error' && store.hasRetryHandler(task.id)"
                   type="button"
-                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-sm font-medium text-accent transition-colors hover:bg-hover"
+                  class="rounded-md border border-line px-1.5 py-0.5 lm-t-label font-medium text-accent transition-colors hover:bg-hover"
                   data-testid="task-retry"
                   @click="void store.retryTask(task.id, task)"
                 >
@@ -151,7 +151,7 @@ function hasCounters(task: TaskEntry): boolean {
                 <button
                   v-if="task.actionLabel && store.hasActionHandler(task.id)"
                   type="button"
-                  class="rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-sm font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink"
+                  class="rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 lm-t-label font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink"
                   data-testid="task-action"
                   @click="store.runActionHandler(task.id)"
                 >
@@ -160,7 +160,7 @@ function hasCounters(task: TaskEntry): boolean {
                 <button
                   v-if="task.canCancel"
                   type="button"
-                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink"
+                  class="rounded-md border border-line-strong px-1.5 py-0.5 lm-t-label text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                   data-testid="task-cancel"
                   @click="store.cancelTask(task.id)"
                 >
@@ -180,7 +180,7 @@ function hasCounters(task: TaskEntry): boolean {
             </div>
 
             <div v-if="task.status === 'running' || task.status === 'paused'" class="mt-1.5">
-              <div class="flex items-center justify-between text-[11px] text-muted">
+              <div class="flex items-center justify-between lm-t-micro text-muted">
                 <span class="font-sans" data-testid="task-status-label">{{ task.status === 'paused' ? t('webui.tasks.paused', {}) : t('webui.tasks.running', {}) }}</span>
                 <span v-if="hasProgress(task)" class="font-mono tabular-nums" data-testid="task-progress-text">{{ Math.round(task.progress ?? 0) }}%</span>
               </div>
@@ -198,15 +198,15 @@ function hasCounters(task: TaskEntry): boolean {
               {{ task.status === 'completed' ? t('settings.metadataArchive.completed') : task.status === 'error' ? t('modals.downloadBatchSummary.statFailed') : task.status === 'rate_limited' ? t('webui.tasks.rateLimited') : t('webui.tasks.statusCancelled') }}
             </div>
 
-            <p v-if="task.currentLabel" class="mt-1 truncate lm-t-xs text-muted" :title="task.currentLabel">
+            <p v-if="task.currentLabel" class="mt-1 truncate lm-t-label text-muted" :title="task.currentLabel">
               {{ task.currentLabel }}
             </p>
-            <p v-if="task.detail && task.detail !== task.errorText" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.detail }}</p>
-            <p v-if="hasCounters(task)" class="mt-0.5 font-mono text-[11px] text-muted">
+            <p v-if="task.detail && task.detail !== task.errorText" class="mt-0.5 font-mono lm-t-micro text-muted">{{ task.detail }}</p>
+            <p v-if="hasCounters(task)" class="mt-0.5 font-mono lm-t-micro text-muted">
               {{ t('webui.tasks.okShort', {}) }} {{ task.counters?.ok ?? 0 }} · {{ t('webui.tasks.failShort', {}) }} {{ task.counters?.fail ?? 0 }}<template v-if="task.counters?.skip !== undefined"> · {{ t('webui.tasks.skipShort', {}) }} {{ task.counters.skip }}</template>
             </p>
-            <p v-if="task.bytesLabel" class="mt-0.5 font-mono text-[11px] text-muted">{{ task.bytesLabel }}</p>
-            <p v-if="task.errorText" class="mt-1 break-words lm-t-xs text-danger">{{ task.errorText }}</p>
+            <p v-if="task.bytesLabel" class="mt-0.5 font-mono lm-t-micro text-muted">{{ task.bytesLabel }}</p>
+            <p v-if="task.errorText" class="mt-1 break-words lm-t-label text-danger">{{ task.errorText }}</p>
           </div>
         </div>
       </div>

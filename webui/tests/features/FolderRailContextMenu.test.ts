@@ -184,7 +184,7 @@ describe('FolderRail context menu and View options (Batch 3)', () => {
     expect(items.length).toBe(4)
     for (const item of items) {
       expect(item.className).toContain('lm-t-menu')
-      expect(item.className).not.toContain('lm-t-xs')
+      expect(item.className).not.toContain('lm-t-label')
     }
     // Reused classic locale key (translated in non-en locales).
     expect(bq('view-mode-list').textContent).toContain('List view')

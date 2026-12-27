@@ -77,19 +77,19 @@ const featureCards = [
   <div class="flex-1 overflow-y-auto bg-ground px-4 py-6 sm:px-8 sm:py-7" :data-testid="`startup-progress-${pageType}`">
     <div class="mx-auto w-full max-w-[880px]">
       <div class="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 class="m-0 text-[24px] font-semibold tracking-[-0.025em] text-ink-strong max-[640px]:text-[21px]">{{ t(moduleInitTitleKey(pageType), {}) }}</h1>
-        <span v-if="!isError" class="text-xs font-medium text-muted sm:text-[13px]">{{ etaText }}</span>
+        <h1 class="lm-startup-title m-0 font-semibold tracking-[-0.025em] text-ink-strong">{{ t(moduleInitTitleKey(pageType), {}) }}</h1>
+        <span v-if="!isError" class="lm-t-label font-medium text-muted">{{ etaText }}</span>
       </div>
 
       <!-- 4-stage stepper (hidden on narrow phones where the compact label below replaces it) -->
-      <div class="mt-3.5 hidden flex-wrap items-center gap-x-2.5 gap-y-2 text-[12.5px] sm:flex" aria-hidden="true">
+      <div class="mt-3.5 hidden flex-wrap items-center gap-x-2.5 gap-y-2 lm-t-label sm:flex" aria-hidden="true">
         <template v-for="idx in [0, 1, 2, 3]" :key="idx">
           <span
             class="flex items-center gap-1.5"
             :class="isError ? 'text-muted' : idx < activeStep ? 'text-ink-soft' : idx === activeStep ? 'font-semibold text-accent' : 'text-muted'"
           >
             <span
-              class="grid size-[19px] place-items-center rounded-full text-[11px]"
+              class="grid size-[19px] place-items-center rounded-full lm-t-micro"
               :class="!isError && idx < activeStep ? 'bg-success/15 text-success' : !isError && idx === activeStep ? 'bg-accent text-accent-ink' : 'border border-line-bright text-muted'"
             >
               <Check v-if="!isError && idx < activeStep" :size="11" :stroke-width="2.6" />
@@ -103,17 +103,17 @@ const featureCards = [
 
       <!-- Compact single-line stage label on mobile -->
       <div class="mt-3 flex items-center gap-2 text-xs font-medium text-accent sm:hidden">
-        <span class="grid size-[18px] place-items-center rounded-full bg-accent text-[11px] text-accent-ink">{{ activeStep + 1 }}</span>
+        <span class="grid size-[18px] place-items-center rounded-full bg-accent lm-t-micro text-accent-ink">{{ activeStep + 1 }}</span>
         <span>{{ currentStageLabel(entry?.stage, entry?.total) }}</span>
       </div>
 
       <section class="mt-4 rounded-2xl border border-line-strong bg-sheet px-4 pt-5 pb-2 sm:px-6" :aria-busy="!isError">
         <template v-if="!isError">
           <div class="flex items-end justify-between gap-4">
-            <span class="font-mono text-[32px] font-semibold leading-none tracking-[-0.03em] text-ink-strong">{{ progress === undefined ? '—' : `${progress}%` }}</span>
+            <span class="lm-t-display font-mono font-semibold leading-none tracking-[-0.03em] text-ink-strong">{{ progress === undefined ? '—' : `${progress}%` }}</span>
             <div class="flex flex-col items-end gap-1 text-right">
               <span v-if="entry?.processed !== undefined && entry?.total !== undefined" class="lm-num-unit font-mono text-xs text-ink-soft">{{ formatCount(entry.processed) }} / {{ formatCount(entry.total) }}</span>
-              <span v-if="entry?.bytesDone !== undefined && entry?.bytesTotal" class="lm-num-unit font-mono text-[11.5px] text-muted">{{ formatFileSize(entry.bytesDone) }} / {{ formatFileSize(entry.bytesTotal) }}</span>
+              <span v-if="entry?.bytesDone !== undefined && entry?.bytesTotal" class="lm-num-unit font-mono lm-t-label text-muted">{{ formatFileSize(entry.bytesDone) }} / {{ formatFileSize(entry.bytesTotal) }}</span>
             </div>
           </div>
           <div class="mt-3.5 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
@@ -146,7 +146,7 @@ const featureCards = [
             class="flex min-h-[46px] items-center justify-between gap-3 border-b border-line py-2 last:border-b-0"
             :data-testid="`startup-scanner-row-${row.pageType}`"
           >
-            <span class="truncate text-[13px]" :class="row.pageType === pageType ? 'font-semibold text-ink' : 'font-medium text-ink'">{{ t(libraryLabelKey(row.pageType), {}) }}</span>
+            <span class="truncate lm-t-base" :class="row.pageType === pageType ? 'font-semibold text-ink' : 'font-medium text-ink'">{{ t(libraryLabelKey(row.pageType), {}) }}</span>
             <span class="flex flex-none items-center gap-3">
               <span
                 class="flex w-[104px] items-center gap-1.5 text-xs"
@@ -163,7 +163,7 @@ const featureCards = [
                   :style="{ width: `${row.state === 'ready' ? 100 : row.state === 'initializing' ? (row.progress ?? 0) : 0}%` }"
                 />
               </span>
-              <span class="w-16 text-right font-mono text-[11.5px] text-muted">
+              <span class="w-16 text-right font-mono lm-t-label text-muted">
                 {{ row.state === 'initializing' && row.progress !== undefined ? `${Math.round(row.progress)}%` : row.state === 'ready' ? '100%' : '—' }}
               </span>
             </span>
@@ -206,7 +206,7 @@ const featureCards = [
             </div>
           </div>
           <div class="min-w-0">
-            <div class="text-[13px] font-semibold text-ink">{{ t(card.titleKey, {}) }}</div>
+            <div class="lm-t-base font-semibold text-ink">{{ t(card.titleKey, {}) }}</div>
             <p class="mt-1 mb-0 text-xs leading-relaxed text-muted">{{ t(card.bodyKey, {}) }}</p>
           </div>
         </div>
@@ -214,3 +214,15 @@ const featureCards = [
     </div>
   </div>
 </template>
+
+<style scoped>
+.lm-startup-title {
+  font-size: var(--lm-fs-h1);
+}
+
+@media (max-width: 640px) {
+  .lm-startup-title {
+    font-size: var(--lm-fs-detail);
+  }
+}
+</style>

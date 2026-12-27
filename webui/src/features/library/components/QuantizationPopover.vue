@@ -143,12 +143,12 @@ onBeforeUnmount(() => {
         @contextmenu.prevent.stop
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="lm-t-sm font-semibold text-ink-strong">
+          <span class="lm-t-label font-semibold text-ink-strong">
             {{ t('modals.model.metadata.precision', {}) }}
           </span>
           <span
             v-if="isManual"
-            class="rounded-md bg-amber/15 px-1.5 py-0.5 lm-t-xs font-semibold text-amber"
+            class="rounded-md bg-amber/15 px-1.5 py-0.5 lm-t-label font-semibold text-amber"
             :title="t('webui.quantization.manualHint', {})"
             data-testid="quant-manual-badge"
           >
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
             type="text"
             maxlength="32"
             placeholder="FP8, NVFP4, INT8…"
-            class="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-2.5 font-mono lm-t-sm text-ink-strong outline-none transition-colors placeholder:text-subtle focus:border-accent"
+            class="h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-2.5 font-mono lm-t-label text-ink-strong outline-none transition-colors placeholder:text-subtle focus:border-accent"
             data-testid="quant-input"
             :disabled="busy"
             @keydown.enter.prevent="onSave"
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
             v-for="preset in PRESETS"
             :key="preset"
             type="button"
-            class="rounded-md border px-2 py-1 font-mono lm-t-xs transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
+            class="rounded-md border px-2 py-1 font-mono lm-t-label transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
             :class="
               draft.trim().toUpperCase() === preset
                 ? 'border-accent-border bg-accent-soft text-accent'
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
           <button
               v-if="isManual || Boolean(model?.quantization)"
             type="button"
-            class="h-8 rounded-lg px-3 lm-t-sm text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
+            class="h-8 rounded-lg px-3 lm-t-label text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover disabled:pointer-events-none disabled:opacity-40"
             data-testid="quant-reset-auto"
             :disabled="busy || (!isManual && !model?.quantization)"
             @click="onResetAuto"
@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
           <div class="ml-auto flex items-center gap-1.5">
             <button
               type="button"
-              class="h-8 rounded-lg px-3 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
+              class="h-8 rounded-lg px-3 lm-t-label text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
               data-testid="quant-cancel"
               @click="emit('close')"
             >
@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="h-8 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
+              class="h-8 rounded-lg bg-accent px-3 lm-t-label font-semibold text-accent-ink transition-opacity outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40"
               data-testid="quant-save"
               :disabled="busy || !isDirty"
               @click="onSave"

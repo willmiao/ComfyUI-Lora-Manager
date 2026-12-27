@@ -225,7 +225,7 @@ defineExpose({ handleEscape, closeListbox, openListbox })
       :data-testid="listTestid"
     >
       <template v-for="row in menuRows" :key="row.key">
-        <li v-if="'header' in row" class="px-2 pb-0.5 pt-1.5 lm-t-xs font-semibold text-subtle" role="presentation">{{ row.header }}</li>
+        <li v-if="'header' in row" class="px-2 pb-0.5 pt-1.5 lm-t-label font-semibold text-subtle" role="presentation">{{ row.header }}</li>
         <li
           v-else
           :id="optionId(row.index)"
