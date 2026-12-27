@@ -27,16 +27,16 @@ const retryTargets = computed(() =>
 const retryLabel = computed(() => {
   const count = retryTargets.value.length
   if ((batchSummaryState.summary?.cancelled || 0) > 0) {
-    return t('webui.download.summary.retryUnfinished', { count }, 'Retry unfinished ({count})')
+    return t('webui.download.summary.retryUnfinished', { count })
   }
-  return t('modals.downloadBatchSummary.retryFailed', { count }, 'Retry Failed ({count})')
+  return t('modals.downloadBatchSummary.retryFailed', { count })
 })
 
 function statusLabel(r: BatchDownloadResultItem): string {
-  if (r.skipped) return t('recipes.batchImport.skipped', {}, 'Skipped')
-  if (r.cancelled) return t('webui.tasks.statusCancelled', {}, 'Cancelled')
-  if (r.ok) return t('webui.download.summary.statusDone', {}, 'Done')
-  return t('modals.downloadBatchSummary.statFailed', {}, 'Failed')
+  if (r.skipped) return t('recipes.batchImport.skipped', {})
+  if (r.cancelled) return t('webui.tasks.statusCancelled', {})
+  if (r.ok) return t('webui.download.summary.statusDone', {})
+  return t('modals.downloadBatchSummary.statFailed', {})
 }
 
 function retryFailed(): void {
@@ -107,9 +107,9 @@ async function copyReport(): Promise<void> {
       document.body.removeChild(ta)
       if (!copied) throw new Error('copy failed')
     }
-    toast.success(t('uiHelpers.clipboard.copied', {}, 'Copied to clipboard'))
+    toast.success(t('uiHelpers.clipboard.copied', {}))
   } catch {
-    toast.error(t('uiHelpers.clipboard.copyFailed', {}, 'Copy failed'))
+    toast.error(t('uiHelpers.clipboard.copyFailed', {}))
   }
 }
 
@@ -160,12 +160,12 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 class="lm-t-h2 font-semibold text-ink-strong">
-            {{ t('webui.download.summary.title', {}, 'Download summary') }}
+            {{ t('webui.download.summary.title', {}) }}
           </h2>
           <button
             type="button"
             class="rounded-md p-1 text-ink-soft hover:bg-hover hover:text-ink"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             data-testid="dl-summary-close"
             @click="batchSummaryState.close()"
           >
@@ -176,19 +176,19 @@ onBeforeUnmount(() => {
         <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
             <span data-testid="dl-summary-succeeded" class="font-semibold text-success">
-              {{ t('webui.download.summary.succeededCount', { count: batchSummaryState.summary.succeeded }, '{count} succeeded') }}
+              {{ t('webui.download.summary.succeededCount', { count: batchSummaryState.summary.succeeded }) }}
             </span>
             <span data-testid="dl-summary-failed" class="font-semibold text-danger">
-              {{ t('webui.download.summary.failedCount', { count: batchSummaryState.summary.failed }, '{count} failed') }}
+              {{ t('webui.download.summary.failedCount', { count: batchSummaryState.summary.failed }) }}
             </span>
             <span data-testid="dl-summary-skipped" class="text-amber">
-              {{ t('webui.download.summary.skippedCount', { count: batchSummaryState.summary.skipped ?? 0 }, '{count} skipped') }}
+              {{ t('webui.download.summary.skippedCount', { count: batchSummaryState.summary.skipped ?? 0 }) }}
             </span>
             <span v-if="(batchSummaryState.summary.cancelled || 0) > 0" data-testid="dl-summary-cancelled" class="text-ink-soft">
-              {{ t('webui.download.summary.cancelledCount', { count: batchSummaryState.summary.cancelled }, '{count} cancelled') }}
+              {{ t('webui.download.summary.cancelledCount', { count: batchSummaryState.summary.cancelled }) }}
             </span>
             <span data-testid="dl-summary-total" class="ml-auto text-muted">
-              {{ t('webui.download.summary.totalCount', { count: batchSummaryState.summary.total }, '{count} total') }}
+              {{ t('webui.download.summary.totalCount', { count: batchSummaryState.summary.total }) }}
             </span>
           </div>
 
@@ -216,7 +216,7 @@ onBeforeUnmount(() => {
                       data-testid="dl-summary-ea-link"
                       class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                     >
-                      <span>{{ t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') }}</span>
+                      <span>{{ t('webui.download.summary.buyOrUnlock', {}) }}</span>
                       <span aria-hidden="true">↗</span>
                     </a>
                     <a
@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
                       data-testid="batch-summary-source-link"
                       class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                     >
-                      <span>{{ r.earlyAccess ? t('webui.download.summary.buyOrUnlock', {}, 'Buy or unlock on CivitAI') : t('webui.download.summary.openSource', {}, 'Open source') }}</span>
+                      <span>{{ r.earlyAccess ? t('webui.download.summary.buyOrUnlock', {}) : t('webui.download.summary.openSource', {}) }}</span>
                       <span aria-hidden="true">↗</span>
                     </a>
                   </div>
@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
             class="mr-auto rounded-lg border border-line h-9 px-3.5 lm-t-sm font-medium text-ink-soft hover:bg-hover hover:text-ink"
             @click="void copyReport()"
           >
-            {{ t('modals.downloadBatchSummary.copyReport', {}, 'Copy Report') }}
+            {{ t('modals.downloadBatchSummary.copyReport', {}) }}
           </button>
           <button
             type="button"

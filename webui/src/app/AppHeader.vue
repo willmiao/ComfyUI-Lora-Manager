@@ -531,7 +531,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           v-if="ui.excludedModeActive ? ui.excludedSearchDraft : queryText"
           type="button"
           class="ml-auto grid h-6 w-7 flex-none place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="t('settings.search.clear', {}, 'Clear search')"
+          :aria-label="t('settings.search.clear', {})"
           @click="clearSearch"
         >
           <X :size="13" :stroke-width="1.9" aria-hidden="true" />
@@ -626,8 +626,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
         <button
           type="button"
           class="grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink"
-          :aria-label="t('common.actions.settings', {}, 'Settings')"
-          :title="t('common.actions.settings', {}, 'Settings')"
+          :aria-label="t('common.actions.settings', {})"
+          :title="t('common.actions.settings', {})"
           data-testid="header-settings-trigger"
           @click="ui.openSettings('general')"
         >
@@ -641,8 +641,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               @keydown="onThemeMenuTriggerKeydown"
               @pointerdown="onThemeMenuTriggerPointerdown"
               class="theme-menu-btn grid size-[30px] place-items-center rounded-lg text-muted transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
-              :aria-label="t('header.theme.toggle', {}, 'Toggle theme')"
-              :title="t('header.theme.toggle', {}, 'Appearance')"
+              :aria-label="t('header.theme.toggle', {})"
+              :title="t('header.theme.toggle', {})"
             >
               <component :is="themeButtonIcon" :size="17" :stroke-width="1.6" aria-hidden="true" />
             </button>
@@ -658,7 +658,7 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
               <DropdownMenuRadioGroup
                 :model-value="ui.themeMode"
                 role="radiogroup"
-                :aria-label="t('header.theme.appearance', {}, 'Appearance')"
+                :aria-label="t('header.theme.appearance', {})"
                 class="grid grid-cols-3 gap-0.5 rounded-[9px] border border-line-strong bg-[var(--lm-input)] p-0.5"
                 @update:model-value="onThemeSelect"
               >
@@ -689,8 +689,8 @@ function onMobileNavSelect(item: (typeof navItems.value)[number]): void {
           <button
             type="button"
             class="header-action-secondary relative grid size-[30px] place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
-            :aria-label="t('header.actions.tasks', {}, 'Tasks and downloads')"
-            :title="t('header.actions.tasks', {}, 'Tasks and downloads')"
+            :aria-label="t('header.actions.tasks', {})"
+            :title="t('header.actions.tasks', {})"
             :aria-expanded="taskCenterOpen ? 'true' : 'false'"
             data-testid="header-task-center-trigger"
             @click.stop="taskCenterOpen = !taskCenterOpen"

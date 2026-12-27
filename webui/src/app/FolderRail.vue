@@ -487,20 +487,20 @@ async function loadRenameCandidates(oldRel: string): Promise<void> {
     const cands = (Array.isArray(res?.candidates) ? res.candidates : []).filter((c) => Boolean(c?.folder_path))
     if (!cands.length) {
       closeFolderInline(true)
-      toast.warning(t('sidebar.renameFolderResult.missing', {}, 'This folder no longer exists on disk.'))
+      toast.warning(t('sidebar.renameFolderResult.missing', {}))
       return
     }
     const pref = preferredCandidate(cands)
     if (!pref) {
       closeFolderInline(true)
-      toast.warning(t('sidebar.renameFolderResult.symlink', {}, 'This folder is a symbolic link; it cannot be renamed from the sidebar.'))
+      toast.warning(t('sidebar.renameFolderResult.symlink', {}))
       return
     }
     folderInline.candidates = cands
     folderInline.selectedCandidatePath = pref.folder_path
   } catch {
     if (seq === inlineCandidatesSeq && folderInline.open) {
-      folderInline.error = t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.')
+      folderInline.error = t('sidebar.folderResult.unresolved', {})
     }
   } finally {
     if (seq === inlineCandidatesSeq && folderInline.open) folderInline.loadingCandidates = false
@@ -666,20 +666,20 @@ async function submitFolderInline(): Promise<void> {
         if (prefParent) {
           absParent = prefParent.folder_path.replace(/[\\/]+$/, '')
         } else if (candidates.length > 0) {
-          folderInline.error = t('webui.folder.symlinkParentError', {}, 'Subfolders cannot be created inside a symbolic link folder')
+          folderInline.error = t('webui.folder.symlinkParentError', {})
           return
         }
       }
       if (!absParent) {
         const rootsRes = await modelApi.roots().catch(() => ({ roots: [] as string[] }))
         const root = resolveDefaultRootFromRoots(Array.isArray(rootsRes?.roots) ? rootsRes.roots : [])
-        if (!root) throw new Error(t('sidebar.createFolderResult.noRoot', {}, 'No model root is configured'))
+        if (!root) throw new Error(t('sidebar.createFolderResult.noRoot', {}))
         absParent = parentRel ? combineRootAndRelativePath(root, parentRel) : root
       }
       const absTarget = combineRootAndRelativePath(absParent, leaf)
       const created = await modelApi.createFolder(absTarget)
       if (created && created.created === false) {
-        folderInline.error = t('settings.directoryPicker.alreadyExists', {}, 'A folder with this name already exists here')
+        folderInline.error = t('settings.directoryPicker.alreadyExists', {})
         return
       }
       const newRel = joinRelativeSubfolder(parentRel, leaf)
@@ -692,7 +692,7 @@ async function submitFolderInline(): Promise<void> {
       ])
       expandAncestors(newRel)
       closeFolderInline(false)
-      toast.success(t('webui.folder.created', {}, 'Folder created'))
+      toast.success(t('webui.folder.created', {}))
       // Keep current selection/grid so the user can drag models into the new folder.
     } else {
       const oldRel = folderInline.oldRel
@@ -703,7 +703,7 @@ async function submitFolderInline(): Promise<void> {
       if (!absOld) {
         const resolved = await modelApi.resolveFolder(oldRel).catch(() => null)
         const cand = preferredCandidate(resolved?.candidates || [])
-        if (!cand?.folder_path) throw new Error(t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.'))
+        if (!cand?.folder_path) throw new Error(t('sidebar.folderResult.unresolved', {}))
         absOld = cand.folder_path
       }
       const res = await modelApi.renameFolder(absOld, leaf)
@@ -730,19 +730,19 @@ async function submitFolderInline(): Promise<void> {
         update({ folder: nextFolder }, { push: true })
       }
       closeFolderInline(false)
-      toast.success(t('webui.folder.renamed', {}, 'Folder renamed'))
+      toast.success(t('webui.folder.renamed', {}))
     }
   } catch (error) {
     const err = error as { message?: string; code?: string; body?: { code?: string } }
     const code = err?.code || err?.body?.code || ''
     if (code === 'target_exists') {
-      folderInline.error = t('sidebar.renameFolderResult.targetExists', {}, 'A folder with that name already exists here')
+      folderInline.error = t('sidebar.renameFolderResult.targetExists', {})
     } else if (code === 'busy') {
-      folderInline.error = t('sidebar.renameFolderResult.busy', {}, 'A deletion is still pending inside this folder. Wait for the undo window to expire.')
+      folderInline.error = t('sidebar.renameFolderResult.busy', {})
     } else if (code === 'missing') {
-      folderInline.error = t('sidebar.renameFolderResult.missing', {}, 'This folder no longer exists on disk. Refresh the sidebar and try again.')
+      folderInline.error = t('sidebar.renameFolderResult.missing', {})
     } else if (code === 'unresolved') {
-      folderInline.error = t('sidebar.folderResult.unresolved', {}, 'Could not determine which model root holds this folder. Refresh the sidebar and try again.')
+      folderInline.error = t('sidebar.folderResult.unresolved', {})
     } else {
       // Keep inline row open and preserve typed input so user can retry.
       folderInline.error = err?.message || t('webui.folder.operationFailed', {})
@@ -761,7 +761,7 @@ async function runFolderScan(rel: string): Promise<void> {
       const resolved = await modelApi.resolveFolder(rel)
       const cands = Array.isArray(resolved?.candidates) ? resolved.candidates.filter((c) => c?.folder_path) : []
       if (!resolved.success || cands.length === 0) {
-        toast.warning(t('sidebar.scanFolderResult.missing', {}, 'This folder no longer exists on disk. Refresh the sidebar and try again.'))
+        toast.warning(t('sidebar.scanFolderResult.missing', {}))
         return
       }
     } catch {
@@ -817,7 +817,7 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
   tasks.upsert({
     id: taskId,
     kind: 'updates',
-    title: t('sidebar.folderUpdateCheck.label', {}, 'Check for updates in this folder'),
+    title: t('sidebar.folderUpdateCheck.label', {}),
     detail: rel,
     status: 'running',
     canCancel: true,
@@ -841,7 +841,7 @@ async function runFolderCheckUpdates(rel: string): Promise<void> {
     const gateSummary = summarizeGateEvents(res.events)
     if (gateSummary.total > 0 || gateText) {
       toast.info(gateText || t('webui.updates.checkDone', { count: gateSummary.total }), {
-        actionLabel: t('webui.updates.showUpdates', {}, 'Show updates'),
+        actionLabel: t('webui.updates.showUpdates', {}),
         onAction: () => { void update({ updatesOnly: true }, { push: true }) },
       })
     } else {
@@ -1112,14 +1112,14 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
 
     const destination = resolveDropDestinationAbs(targetRel, paths[0]!, roots, candidates)
     if (!destination) {
-      toast.error(t('sidebar.dragDrop.unableToResolveRoot', {}, 'Unable to determine destination path for move.'))
+      toast.error(t('sidebar.dragDrop.unableToResolveRoot', {}))
       return
     }
 
     const { toMove } = partitionPathsForTargetDir(paths, destination)
     if (!toMove.length) {
       toast.info(
-        t('toast.api.allAlreadyInFolder', { type: librarySingularNoun(apiPrefix) }, 'All selected models are already in the target folder'),
+        t('toast.api.allAlreadyInFolder', { type: librarySingularNoun(apiPrefix) }),
       )
       return
     }
@@ -1164,18 +1164,14 @@ async function performFolderDrop(targetRel: string, paths: string[], fromBulk: b
     } else if (movedPairs.length > 0 && failedItems.length > 0) {
       const firstName = failedItems[0]!.path.split('/').pop() || ''
       toast.warning(
-        t(
-          'webui.bulk.movePartial',
-          { ok: movedPairs.length, fail: failedItems.length, name: firstName },
-          `${movedPairs.length} moved, ${failedItems.length} failed (${firstName})`,
-        ),
+        t('webui.bulk.movePartial', { ok: movedPairs.length, fail: failedItems.length, name: firstName }),
       )
     } else {
       const reason = failedItems[0]?.message
-      toast.error(reason || t('modals.autoOrganizePreview.reasons.move_failed', {}, 'Move failed'))
+      toast.error(reason || t('modals.autoOrganizePreview.reasons.move_failed', {}))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('modals.autoOrganizePreview.reasons.move_failed', {}, 'Move failed'))
+    toast.error((error as Error)?.message || t('modals.autoOrganizePreview.reasons.move_failed', {}))
   } finally {
     folderMoveBusy.value = false
   }
@@ -1191,7 +1187,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
     ref="railRootEl"
     class="folder-rail flex h-full min-h-0 w-[var(--folder-rail-w,232px)] flex-none flex-col border-r border-line bg-rail px-3 pb-4 pt-[18px]"
     :class="{ 'is-card-drag-active': cardDragSession.active }"
-    :aria-label="t('webui.library.folders', {}, 'Folders')"
+    :aria-label="t('webui.library.folders', {})"
     data-testid="folder-rail"
     @dragenter="onRailDragEnter"
     @dragover="onRailDragOver"
@@ -1206,8 +1202,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
         <button
           type="button"
           class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="t('sidebar.createFolder', {}, 'New folder')"
-          :title="t('sidebar.createFolder', {}, 'New folder')"
+          :aria-label="t('sidebar.createFolder', {})"
+          :title="t('sidebar.createFolder', {})"
           data-testid="folder-new-root"
           @click="openNewFolderInline()"
         >
@@ -1220,8 +1216,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               type="button"
               class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink"
               :class="viewOptionsOpen ? 'bg-hover text-ink' : ''"
-              :aria-label="t('sidebar.viewOptions', {}, 'View options')"
-              :title="t('sidebar.viewOptions', {}, 'View options')"
+              :aria-label="t('sidebar.viewOptions', {})"
+              :title="t('sidebar.viewOptions', {})"
               data-testid="sidebar-view-options"
               @keydown="onViewOptionsTriggerKeydown"
               @pointerdown="onViewOptionsTriggerPointerdown"
@@ -1247,7 +1243,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 >
                   <Check v-if="viewMode === 'tree'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
                   <span v-else class="w-3.5 flex-none" aria-hidden="true" />
-                  {{ t('sidebar.treeView', {}, 'Tree view') }}
+                  {{ t('sidebar.treeView', {}) }}
                 </DropdownMenuRadioItem>
                 <DropdownMenuRadioItem
                   value="list"
@@ -1257,7 +1253,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 >
                   <Check v-if="viewMode === 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
                   <span v-else class="w-3.5 flex-none" aria-hidden="true" />
-                  {{ t('sidebar.listView', {}, 'List view') }}
+                  {{ t('sidebar.listView', {}) }}
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator class="my-1 h-px bg-[var(--lm-menu-sep)]" />
@@ -1271,7 +1267,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               >
                 <Check v-if="filters.recursive && viewMode !== 'list'" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
                 <span v-else class="w-3.5 flex-none" aria-hidden="true" />
-                {{ t('sidebar.recursiveOn', {}, 'Include subfolders') }}
+                {{ t('sidebar.recursiveOn', {}) }}
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 :model-value="showEmptyFolders"
@@ -1282,7 +1278,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               >
                 <Check v-if="showEmptyFolders" :size="13" :stroke-width="2.2" class="w-3.5 flex-none text-accent" aria-hidden="true" />
                 <span v-else class="w-3.5 flex-none" aria-hidden="true" />
-                {{ t('sidebar.showEmptyFolders', {}, 'Show empty folders') }}
+                {{ t('sidebar.showEmptyFolders', {}) }}
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenuPortal>
@@ -1291,8 +1287,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
           type="button"
           class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
           :disabled="expanded.size === 0 || viewMode === 'list'"
-          :aria-label="t('sidebar.collapseAll', {}, 'Collapse all folders')"
-          :title="t('sidebar.collapseAll', {}, 'Collapse all folders')"
+          :aria-label="t('sidebar.collapseAll', {})"
+          :title="t('sidebar.collapseAll', {})"
           @click="collapseAll"
         >
           <ChevronsDownUp :size="14" :stroke-width="1.8" aria-hidden="true" />
@@ -1300,8 +1296,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
         <button
           type="button"
           class="grid size-[26px] place-items-center rounded-md text-subtle transition-colors hover:bg-hover hover:text-ink"
-          :aria-label="sidebar.isNarrow ? t('common.actions.close', {}, 'Close') : t('sidebar.hideOnThisPage', {}, 'Hide sidebar on this page')"
-          :title="sidebar.isNarrow ? t('common.actions.close', {}, 'Close') : t('sidebar.hideOnThisPage', {}, 'Hide sidebar on this page')"
+          :aria-label="sidebar.isNarrow ? t('common.actions.close', {}) : t('sidebar.hideOnThisPage', {})"
+          :title="sidebar.isNarrow ? t('common.actions.close', {}) : t('sidebar.hideOnThisPage', {})"
           data-testid="sidebar-hide-toggle"
           @click="sidebar.isNarrow ? sidebar.closeDrawer() : sidebar.setHidden(true)"
         >
@@ -1346,7 +1342,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
       <div v-else-if="folderQuery.isError.value" class="mx-1 mt-1 rounded-lg border border-line px-3 py-3">
         <div class="flex items-center gap-1.5 lm-t-xs text-danger">
           <TriangleAlert :size="12" :stroke-width="1.8" aria-hidden="true" />
-          {{ t('sidebar.foldersFailed', {}, 'Folders unavailable') }}
+          {{ t('sidebar.foldersFailed', {}) }}
         </div>
         <button :disabled="folderQuery.isFetching.value"
           type="button"
@@ -1354,12 +1350,12 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
           @click="folderQuery.refetch()"
         >
           <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
-          {{ t('common.actions.retry', {}, 'Retry') }}
+          {{ t('common.actions.retry', {}) }}
         </button>
       </div>
 
       <div v-else-if="railRows.length === 0" class="flex flex-col items-start gap-2.5 px-2 pt-2 lm-t-xs leading-relaxed text-subtle">
-        <span>{{ t('sidebar.noFolders', {}, 'No subfolders yet.') }}</span>
+        <span>{{ t('sidebar.noFolders', {}) }}</span>
         <button
           type="button"
           class="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 lm-t-xs font-medium text-accent hover:bg-accent-soft"
@@ -1367,11 +1363,11 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
           @click="openNewFolderInline('')"
         >
           <FolderPlus :size="12" :stroke-width="1.8" aria-hidden="true" />
-          {{ t('sidebar.createFolder', {}, 'New folder') }}
+          {{ t('sidebar.createFolder', {}) }}
         </button>
       </div>
 
-      <div v-else class="flex flex-col gap-px" role="group" :aria-label="t('webui.library.folders', {}, 'Folders')" data-testid="folder-tree-list">
+      <div v-else class="flex flex-col gap-px" role="group" :aria-label="t('webui.library.folders', {})" data-testid="folder-tree-list">
         <template v-for="row in railRows" :key="row.kind === 'edit' ? '__folder_inline_edit__' : row.node.path">
           <div
             v-if="row.kind === 'edit'"
@@ -1399,8 +1395,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 class="h-7 min-w-0 flex-1 rounded-md border bg-ground px-2 lm-t-sm text-ink outline-none placeholder:text-subtle disabled:opacity-60"
                 :class="folderInline.error ? 'border-danger' : 'border-accent'"
                 data-testid="folder-inline-input"
-                :aria-label="folderInline.mode === 'rename' ? t('sidebar.renameFolder', {}, 'Rename folder') : t('sidebar.createFolder', {}, 'New folder')"
-                :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
+                :aria-label="folderInline.mode === 'rename' ? t('sidebar.renameFolder', {}) : t('sidebar.createFolder', {})"
+                :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {})"
                 :disabled="folderInline.busy"
                 autocomplete="off"
                 spellcheck="false"
@@ -1438,8 +1434,8 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                 v-model="folderInline.selectedCandidatePath"
                 class="h-7 w-full min-w-0 rounded-md border border-line-strong bg-ground px-1.5 lm-t-xs font-mono text-ink outline-none focus:border-accent disabled:opacity-60"
                 data-testid="folder-inline-root-select"
-                :aria-label="t('sidebar.folderRoot.chooseTitle', {}, 'This folder exists in more than one model root')"
-                :title="t('sidebar.folderRoot.chooseTitle', {}, 'This folder exists in more than one model root')"
+                :aria-label="t('sidebar.folderRoot.chooseTitle', {})"
+                :title="t('sidebar.folderRoot.chooseTitle', {})"
                 :disabled="folderInline.busy"
                 @keydown.escape.stop.prevent="cancelInlineFromKeyboard"
                 @keydown.enter.stop
@@ -1449,7 +1445,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
                   :key="c.folder_path"
                   :value="c.folder_path"
                   :disabled="Boolean(c.is_symlink)"
-                >{{ c.folder_path }}{{ c.is_symlink ? ` (${t('sidebar.folderRoot.symlinkOption', {}, 'symbolic link')})` : '' }}</option>
+                >{{ c.folder_path }}{{ c.is_symlink ? ` (${t('sidebar.folderRoot.symlinkOption', {})})` : '' }}</option>
               </select>
             </div>
             <p
@@ -1480,7 +1476,7 @@ const formatCompactCountLocalized = (value: number) => formatCompactCount(value,
               type="button"
               tabindex="-1"
               class="grid size-5 flex-none place-items-center rounded text-subtle transition-colors hover:bg-active hover:text-ink"
-              :aria-label="row.isExpanded ? t('webui.folder.collapseAria', { name: row.node.name }, `Collapse ${row.node.name}`) : t('webui.folder.expandAria', { name: row.node.name }, `Expand ${row.node.name}`)"
+              :aria-label="row.isExpanded ? t('webui.folder.collapseAria', { name: row.node.name }) : t('webui.folder.expandAria', { name: row.node.name })"
               @click.stop="toggleExpanded(row.node.path)"
             >
               <component :is="row.isExpanded ? ChevronDown : ChevronRight" :size="12" :stroke-width="2" aria-hidden="true" />

@@ -85,7 +85,7 @@ export function patchModelItemsInListCache(
 }
 
 function retryLabel(): string {
-  return t('common.actions.retry', {}, 'Retry')
+  return t('common.actions.retry', {})
 }
 
 function attachRetry(taskId: string, paths: string[], deps: AgentRunDeps): void {
@@ -166,12 +166,12 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         status: 'cancelled',
         canCancel: false,
         progress: total > 0 ? clampPercent((processed / total) * 100) : null,
-        detail: summary || t('webui.fetchAll.cancelledInfo', {}, 'Cancelled'),
+        detail: summary || t('webui.fetchAll.cancelledInfo', {}),
         counters: { ok: doneOk, skip: skipCount, ...(failCount ? { fail: failCount } : {}) },
         actionLabel: retryLabel(),
       })
       attachRetry(taskId, paths, deps)
-      deps.toasts.info(summary || t('webui.agentEnrich.cancelledToast', {}, 'AI metadata enrichment cancelled'))
+      deps.toasts.info(summary || t('webui.agentEnrich.cancelledToast', {}))
     } else if (rawStatus === 'error' || (failCount > 0 && doneOk === 0)) {
       const reason = errText || errorsList[0] || summary || 'Agent error'
       deps.tasks.patch(taskId, {
@@ -183,7 +183,7 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         actionLabel: retryLabel(),
       })
       attachRetry(taskId, paths, deps)
-      deps.toasts.error(t('toast.agent.enrichFailed', { error: reason }, `Metadata enrichment failed: ${reason}`))
+      deps.toasts.error(t('toast.agent.enrichFailed', { error: reason }))
       if (/not configured/i.test(reason)) {
         useAgentEnrichStore().openSetup(paths)
       }
@@ -196,7 +196,7 @@ export function handleAgentProgressMessage(msg: unknown, deps: AgentRunDeps): bo
         counters: { ok: doneOk, fail: failCount, ...(skipCount !== undefined ? { skip: skipCount } : {}) },
         actionLabel: undefined,
       })
-      const msgText = t('toast.agent.enrichComplete', { summary }, `Metadata enrichment complete: ${summary}`)
+      const msgText = t('toast.agent.enrichComplete', { summary })
       if (failCount > 0) deps.toasts.warning(msgText)
       else deps.toasts.success(msgText)
     }
@@ -217,7 +217,7 @@ export async function startAgentEnrichRun(paths: string[], deps: AgentRunDeps): 
   deps.tasks.upsert({
     id: taskId,
     kind: 'agent',
-    title: t('loras.contextMenu.enrichHfAgent', {}, 'Enrich Metadata with AI'),
+    title: t('loras.contextMenu.enrichHfAgent', {}),
     status: 'running',
     progress: 0,
     canCancel: true,
@@ -229,7 +229,7 @@ export async function startAgentEnrichRun(paths: string[], deps: AgentRunDeps): 
       await cancelAgentSkill(SKILL_NAME)
       deps.tasks.patch(taskId, {
         canCancel: false,
-        detail: t('common.status.cancelling', {}, 'Cancelling…'),
+        detail: t('common.status.cancelling', {}),
       })
     } catch (error) {
       deps.tasks.patch(taskId, { canCancel: true })
@@ -280,11 +280,11 @@ export async function requestEnrichModels(
       const first = resolveEnrichSource(models[0], sources)
       if (!first) {
         deps.toasts.warning(
-          t('toast.contextMenu.enrichNeedsSource', {}, 'Link this model to a model source first (Link Model → Link to Model Source)'),
+          t('toast.contextMenu.enrichNeedsSource', {}),
         )
       } else {
         deps.toasts.warning(
-          t('toast.contextMenu.enrichUnsupportedSource', { source: first.label }, `AI enrichment is not available for ${first.label} models`),
+          t('toast.contextMenu.enrichUnsupportedSource', { source: first.label }),
         )
       }
     }

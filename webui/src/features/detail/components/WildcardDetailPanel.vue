@@ -137,7 +137,7 @@ async function onCopyReference(): Promise<void> {
     await copyText(code)
     toast.success(t('wildcards.details.copied', {}))
   } catch {
-    toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+    toast.error(t('webui.library.clipboardFailed', {}))
   }
 }
 

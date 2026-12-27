@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
@@ -43,7 +44,7 @@ function bq(testId: string): HTMLElement {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   api.fetchFolderIndex.mockReset().mockResolvedValue({

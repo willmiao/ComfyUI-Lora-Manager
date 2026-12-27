@@ -129,11 +129,11 @@ const effectiveRootLabel = computed(
 )
 const subtitle = computed(() => {
   if (isRestorable.value || isMultiRestorable.value) {
-    return t('webui.folderOps.deleteFolder.subtitleRestorable', {}, 'Empty folder · Undo available in toast for 20 seconds')
+    return t('webui.folderOps.deleteFolder.subtitleRestorable', {})
   }
   return effectiveRootLabel.value
-    ? t('webui.folderOps.deleteFolder.subtitleWithRoot', { root: effectiveRootLabel.value }, 'Model root: {root} · this action cannot be undone')
-    : t('webui.folderOps.deleteFolder.subtitle', {}, 'Review folder contents · this action cannot be undone')
+    ? t('webui.folderOps.deleteFolder.subtitleWithRoot', { root: effectiveRootLabel.value })
+    : t('webui.folderOps.deleteFolder.subtitle', {})
 })
 
 const canConfirm = computed(() => {
@@ -152,18 +152,14 @@ const showConfirm = computed(() => {
 const confirmLabel = computed(() => {
   if (viewState.value === 'missing') {
     return busy.value
-      ? t('webui.folderOps.deleteFolder.removingShort', {}, 'Removing…')
-      : t('sidebar.deleteFolderModal.removeFromList', {}, 'Remove from list')
+      ? t('webui.folderOps.deleteFolder.removingShort', {})
+      : t('sidebar.deleteFolderModal.removeFromList', {})
   }
-  if (busy.value) return t('sidebar.deleteFolderModal.deleting', {}, 'Deleting…')
+  if (busy.value) return t('sidebar.deleteFolderModal.deleting', {})
   if (viewState.value === 'multi' && selectedRootRows.value.length > 1) {
-    return t(
-      'sidebar.deleteFolderModal.confirmMulti',
-      { count: selectedRootRows.value.length },
-      `Delete ${selectedRootRows.value.length} folders`,
-    )
+    return t('sidebar.deleteFolderModal.confirmMulti', { count: selectedRootRows.value.length })
   }
-  return t('sidebar.deleteFolderModal.confirm', {}, 'Delete folder')
+  return t('sidebar.deleteFolderModal.confirm', {})
 })
 
 function restoreFocus(): void {
@@ -275,7 +271,7 @@ async function fetchManifest(): Promise<void> {
     const resolved = await modelApi.resolveFolder(rel)
     if (seq !== requestSeq || !props.open) return
     if (!resolved || resolved.success === false) {
-      loadError.value = resolved?.error || t('webui.folderOps.deleteFolder.loadError', {}, 'Could not inspect folder contents')
+      loadError.value = resolved?.error || t('webui.folderOps.deleteFolder.loadError', {})
       return
     }
     const cands = (Array.isArray(resolved.candidates) ? resolved.candidates : []).filter(
@@ -309,7 +305,7 @@ async function fetchManifest(): Promise<void> {
     if (seq !== requestSeq) return
     loadError.value =
       (error instanceof Error ? error.message : String(error)) ||
-      t('webui.folderOps.deleteFolder.loadError', {}, 'Could not inspect folder contents')
+      t('webui.folderOps.deleteFolder.loadError', {})
   } finally {
     if (seq === requestSeq) loading.value = false
   }
@@ -325,13 +321,13 @@ function onRootRowToggle(row: RootCandidateRow, event: Event): void {
 }
 
 function rootRowStatusText(row: RootCandidateRow): string {
-  if (row.probing) return t('sidebar.folderRoot.checkingStatus', {}, 'checking...')
-  if (row.is_symlink) return t('sidebar.folderRoot.symlinkStatus', {}, 'symbolic link — cannot be deleted here')
+  if (row.probing) return t('sidebar.folderRoot.checkingStatus', {})
+  if (row.is_symlink) return t('sidebar.folderRoot.symlinkStatus', {})
   const r = row.result
-  if (!r) return t('sidebar.folderRoot.unknownStatus', {}, 'could not be checked')
+  if (!r) return t('sidebar.folderRoot.unknownStatus', {})
   if (r.success === true) {
     const m = typeof r.model_count === 'number' ? r.model_count : 0
-    return m === 0 ? t('sidebar.folderRoot.okStatus', {}, 'no models') : r.error || ''
+    return m === 0 ? t('sidebar.folderRoot.okStatus', {}) : r.error || ''
   }
   if (r.code === 'not_empty') {
     const nested = r.manifest && typeof r.manifest === 'object' ? (r.manifest as Record<string, unknown>) : {}
@@ -341,10 +337,10 @@ function rootRowStatusText(row: RootCandidateRow): string {
       ? t('webui.folderOps.deleteFolder.rootNotEmptyExcluded', { count, excluded })
       : t('webui.folderOps.deleteFolder.rootNotEmpty', { count })
   }
-  if (r.code === 'busy') return t('sidebar.folderRoot.busyStatus', {}, 'a deletion is still pending')
-  if (r.code === 'missing') return t('sidebar.folderRoot.missingStatus', {}, 'no longer exists on disk')
-  if (r.code === 'protected') return t('sidebar.folderRoot.protectedStatus', {}, 'holds the recipe library — cannot be deleted here')
-  return r.error || t('sidebar.folderRoot.unknownStatus', {}, 'could not be checked')
+  if (r.code === 'busy') return t('sidebar.folderRoot.busyStatus', {})
+  if (r.code === 'missing') return t('sidebar.folderRoot.missingStatus', {})
+  if (r.code === 'protected') return t('sidebar.folderRoot.protectedStatus', {})
+  return r.error || t('sidebar.folderRoot.unknownStatus', {})
 }
 
 async function invalidateAfterDelete(): Promise<void> {
@@ -360,11 +356,11 @@ function makeUndoAction(absPaths: string[]) {
     try {
       for (const p of absPaths) await modelApi.createFolder(p)
       await invalidateAfterDelete()
-      toast.success(t('sidebar.deleteFolderResult.restored', {}, 'Folder restored'))
+      toast.success(t('sidebar.deleteFolderResult.restored', {}))
     } catch (error) {
       undone = false
       toast.error(
-        t('toast.undo.failed', { error: (error as Error)?.message || '' }, `Undo failed: ${(error as Error)?.message || ''}`),
+        t('toast.undo.failed', { error: (error as Error)?.message || '' }),
       )
     }
   }
@@ -376,12 +372,12 @@ function notifyDeleted(items: Array<{ path: string; result: DeleteFolderResultDt
     const count = items.length
     toast.success(
       count > 1
-        ? t('sidebar.deleteFolderResult.successMulti', { name: props.folderRel, count }, `Folder "${props.folderRel}" deleted from ${count} model roots`)
-        : t('sidebar.deleteFolderResult.success', { name: props.folderRel }, `Folder "${props.folderRel}" deleted`),
+        ? t('sidebar.deleteFolderResult.successMulti', { name: props.folderRel, count })
+        : t('sidebar.deleteFolderResult.success', { name: props.folderRel }),
       {
         duration: 20000,
         fixedDeadline: true,
-        actionLabel: t('toast.undo.action', {}, 'Undo'),
+        actionLabel: t('toast.undo.action', {}),
         onAction: makeUndoAction(items.map((d) => d.path)),
       },
     )
@@ -397,7 +393,7 @@ function notifyDeleted(items: Array<{ path: string; result: DeleteFolderResultDt
     )
     return
   }
-  toast.success(t('webui.folderOps.deleteFolder.deletedToast', {}, 'Folder deleted permanently'))
+  toast.success(t('webui.folderOps.deleteFolder.deletedToast', {}))
 }
 
 function openExcludedFromDialog(): void {
@@ -418,11 +414,11 @@ async function runConfirm(): Promise<void> {
         await invalidateAfterDelete()
         emit('deleted', rel, true)
         emit('close')
-        toast.success(t('webui.folderOps.deleteFolder.removedToast', {}, 'Folder removed from library list'))
+        toast.success(t('webui.folderOps.deleteFolder.removedToast', {}))
       } else if (res?.code === 'exists') {
-        actionError.value = t('sidebar.deleteFolderResult.exists', {}, 'The folder is back on disk. Delete it instead.')
+        actionError.value = t('sidebar.deleteFolderResult.exists', {})
       } else {
-        actionError.value = res?.error || t('webui.folderOps.deleteFolder.deleteFailed', {}, 'Folder could not be deleted. It may have changed on disk.')
+        actionError.value = res?.error || t('webui.folderOps.deleteFolder.deleteFailed', {})
       }
       return
     }
@@ -442,7 +438,7 @@ async function runConfirm(): Promise<void> {
         }
       }
       if (!succeeded.length) {
-        const msg = failed[0]?.error || t('webui.folderOps.deleteFolder.deleteFailed', {}, 'Folder could not be deleted. It may have changed on disk.')
+        const msg = failed[0]?.error || t('webui.folderOps.deleteFolder.deleteFailed', {})
         actionError.value = msg
         toast.error(msg)
         return
@@ -453,7 +449,7 @@ async function runConfirm(): Promise<void> {
       emit('close')
       if (failed.length > 0) {
         toast.warning(
-          t('sidebar.deleteFolderResult.partial', { count: succeeded.length, total: targets.length, failed: failed.length }, `Deleted ${succeeded.length} of ${targets.length} copies — ${failed.length} could not be deleted.`),
+          t('sidebar.deleteFolderResult.partial', { count: succeeded.length, total: targets.length, failed: failed.length }),
         )
       } else {
         notifyDeleted(succeeded)
@@ -468,17 +464,13 @@ async function runConfirm(): Promise<void> {
       emit('deleted', rel, true)
       emit('close')
       if (res.code === 'missing' || res.already_missing) {
-        toast.success(t('webui.folderOps.deleteFolder.removedToast', {}, 'Folder removed from library list'))
+        toast.success(t('webui.folderOps.deleteFolder.removedToast', {}))
       } else {
         notifyDeleted([{ path: targetAbs, result: res }])
       }
     } else {
       if (res.code) manifest.value = res
-      const fallbackMsg = t(
-        'webui.folderOps.deleteFolder.deleteFailed',
-        {},
-        'Folder could not be deleted. It may have changed on disk.',
-      )
+      const fallbackMsg = t('webui.folderOps.deleteFolder.deleteFailed', {})
       actionError.value =
         (typeof res.error === 'string' && res.error) ||
         (typeof res.message === 'string' && res.message) ||
@@ -486,7 +478,7 @@ async function runConfirm(): Promise<void> {
     }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
-    actionError.value = msg || t('webui.folderOps.deleteFolder.deleteFailedNetwork', {}, 'Network error while deleting folder')
+    actionError.value = msg || t('webui.folderOps.deleteFolder.deleteFailedNetwork', {})
     toast.error(actionError.value)
   } finally {
     busy.value = false
@@ -518,7 +510,7 @@ async function runConfirm(): Promise<void> {
             <div class="flex items-center gap-2">
               <Trash2 :size="16" class="flex-none text-danger" aria-hidden="true" />
               <h2 :id="titleId" class="lm-t-h2 font-semibold text-ink">
-                {{ viewState === 'symlink' ? t('sidebar.deleteFolderModal.symlinkTitle', {}, 'Folder is a symbolic link') : t('sidebar.deleteFolder', {}, 'Delete folder') }}
+                {{ viewState === 'symlink' ? t('sidebar.deleteFolderModal.symlinkTitle', {}) : t('sidebar.deleteFolder', {}) }}
               </h2>
             </div>
             <p :id="descId" class="text-xs text-muted">
@@ -528,7 +520,7 @@ async function runConfirm(): Promise<void> {
           <button
             type="button"
             class="grid size-8 flex-none place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-45"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             :disabled="busy"
             data-testid="delete-folder-close"
             @click="closeDialog"
@@ -567,7 +559,7 @@ async function runConfirm(): Promise<void> {
               data-testid="delete-folder-retry"
               @click="fetchManifest"
             >
-              {{ t('common.actions.retry', {}, 'Retry') }}
+              {{ t('common.actions.retry', {}) }}
             </button>
           </div>
 
@@ -582,7 +574,7 @@ async function runConfirm(): Promise<void> {
 
           <!-- Multi-root copy picker -->
           <div v-if="!loading && multiRoot" class="space-y-2" data-testid="delete-folder-roots">
-            <p class="lm-t-xs text-muted">{{ t('sidebar.folderRoot.rootsHint', {}, 'Select the model roots to delete this folder from:') }}</p>
+            <p class="lm-t-xs text-muted">{{ t('sidebar.folderRoot.rootsHint', {}) }}</p>
             <div class="space-y-1.5">
               <label
                 v-for="row in rootRows"
@@ -608,7 +600,7 @@ async function runConfirm(): Promise<void> {
               </label>
             </div>
             <p v-if="uncheckedDeletableCount > 0" class="lm-t-xs text-subtle" data-testid="delete-folder-kept-note">
-              {{ t('sidebar.deleteFolderModal.keptNote', {}, 'Unchecked copies keep this folder in the sidebar.') }}
+              {{ t('sidebar.deleteFolderModal.keptNote', {}) }}
             </p>
           </div>
 
@@ -618,21 +610,21 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-manifest"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.modelsRow', {}, 'Model files') }}</span>
+              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.modelsRow', {}) }}</span>
               <span class="font-mono font-semibold text-ink" data-testid="delete-folder-model-count">{{ modelCount }}</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.nonModelRow', {}, 'Other (non-model) files') }}</span>
+              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.nonModelRow', {}) }}</span>
               <span class="font-mono font-semibold" :class="fileCount > 0 ? 'text-amber' : 'text-ink'" data-testid="delete-folder-file-count">
                 {{ fileCount }}
               </span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.subfoldersRow', {}, 'Subfolders') }}</span>
+              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.subfoldersRow', {}) }}</span>
               <span class="font-mono font-semibold text-ink" data-testid="delete-folder-dir-count">{{ dirCount }}</span>
             </div>
             <div v-if="symlinkCount > 0" class="flex items-center justify-between gap-2">
-              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.symlinksRow', {}, 'Symlinks (links removed, targets kept)') }}</span>
+              <span class="text-ink-soft">{{ t('webui.folderOps.deleteFolder.symlinksRow', {}) }}</span>
               <span class="font-mono font-semibold text-ink" data-testid="delete-folder-symlink-count">{{ symlinkCount }}</span>
             </div>
             <p v-if="excludedModelCount > 0" class="pt-1 text-amber" data-testid="delete-folder-excluded-warning">
@@ -646,7 +638,7 @@ async function runConfirm(): Promise<void> {
             class="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-xs leading-relaxed text-ink-soft"
             data-testid="delete-folder-restorable-note"
           >
-            {{ t('webui.folderOps.deleteFolder.restorableBody', {}, 'This folder is completely empty. You can recreate it from the toast Undo action within 20 seconds.') }}
+            {{ t('webui.folderOps.deleteFolder.restorableBody', {}) }}
           </div>
 
           <!-- Permanent removal warning for folders containing stray non-model files -->
@@ -657,10 +649,10 @@ async function runConfirm(): Promise<void> {
           >
             <div class="flex items-start gap-2 font-semibold">
               <TriangleAlert :size="15" class="mt-0.5 flex-none" aria-hidden="true" />
-              <span>{{ t('webui.folderOps.deleteFolder.permanentTitle', {}, 'This permanently deletes the folder and all files inside') }}</span>
+              <span>{{ t('webui.folderOps.deleteFolder.permanentTitle', {}) }}</span>
             </div>
             <p class="leading-relaxed">
-              {{ t('webui.folderOps.deleteFolder.permanentBody', {}, 'Everything on disk in this folder — including non-model files, previews and metadata sidecars — is deleted immediately with no Undo.') }}
+              {{ t('webui.folderOps.deleteFolder.permanentBody', {}) }}
             </p>
           </div>
 
@@ -674,7 +666,7 @@ async function runConfirm(): Promise<void> {
               {{ t('webui.folderOps.deleteFolder.notEmptyTitle', { count: modelCount }) }}
             </p>
             <p class="leading-relaxed">
-              {{ t('webui.folderOps.deleteFolder.notEmptyBody', {}, 'Move or delete the model files first. Only folders without model weights can be deleted.') }}
+              {{ t('webui.folderOps.deleteFolder.notEmptyBody', {}) }}
             </p>
             <div v-if="excludedModelCount > 0" class="space-y-1.5 leading-relaxed">
               <p>
@@ -688,7 +680,7 @@ async function runConfirm(): Promise<void> {
                 data-testid="delete-folder-manage-excluded"
                 @click="openExcludedFromDialog"
               >
-                {{ t('globalContextMenu.manageExcludedModels.label', {}, 'Manage Excluded Models') }}
+                {{ t('globalContextMenu.manageExcludedModels.label', {}) }}
               </button>
             </div>
           </div>
@@ -699,7 +691,7 @@ async function runConfirm(): Promise<void> {
             class="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-xs text-ink-soft"
             data-testid="delete-folder-missing-notice"
           >
-            {{ t('webui.folderOps.deleteFolder.missingNotice', {}, 'Folder no longer exists on disk — remove from library list') }}
+            {{ t('webui.folderOps.deleteFolder.missingNotice', {}) }}
           </div>
 
           <!-- Symbolic link folder -->
@@ -708,7 +700,7 @@ async function runConfirm(): Promise<void> {
             class="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-xs leading-relaxed text-ink-soft"
             data-testid="delete-folder-symlink-notice"
           >
-            {{ t('sidebar.deleteFolderModal.symlinkMessage', {}, 'Every copy of this folder is a symbolic link; remove the link or its target outside LoRA Manager.') }}
+            {{ t('sidebar.deleteFolderModal.symlinkMessage', {}) }}
           </div>
 
           <!-- Protected / busy / other refusal -->
@@ -722,13 +714,13 @@ async function runConfirm(): Promise<void> {
             <p class="font-semibold">
               {{
                 viewState === 'protected'
-                  ? t('webui.folderOps.deleteFolder.protectedTitle', {}, 'Protected folder')
+                  ? t('webui.folderOps.deleteFolder.protectedTitle', {})
                   : viewState === 'busy'
-                    ? t('webui.folderOps.deleteFolder.busyTitle', {}, 'Folder operation in progress')
-                    : t('webui.folderOps.deleteFolder.refusedTitle', {}, 'This folder cannot be deleted')
+                    ? t('webui.folderOps.deleteFolder.busyTitle', {})
+                    : t('webui.folderOps.deleteFolder.refusedTitle', {})
               }}
             </p>
-            <p class="break-words leading-relaxed">{{ serverMessage || t('webui.folderOps.deleteFolder.refusedFallback', {}, 'The server refused to delete this folder.') }}</p>
+            <p class="break-words leading-relaxed">{{ serverMessage || t('webui.folderOps.deleteFolder.refusedFallback', {}) }}</p>
           </div>
         </div>
 
@@ -741,7 +733,7 @@ async function runConfirm(): Promise<void> {
             data-testid="delete-folder-cancel"
             @click="closeDialog"
           >
-            {{ t('common.actions.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}) }}
           </button>
 
           <button

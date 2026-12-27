@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import MoveModelDialog from '@/features/library/components/MoveModelDialog.vue'
@@ -66,7 +67,7 @@ function nodeButton(path: string): HTMLButtonElement {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   resolveFolderMock.mockReset().mockImplementation(async () => ({ success: true, candidates: [] }))
 })
 

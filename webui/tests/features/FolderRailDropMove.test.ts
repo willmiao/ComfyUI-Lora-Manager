@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
@@ -48,7 +49,7 @@ function dragEventOn(el: HTMLElement, type: string, clientY = 200): { event: Eve
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   endCardDragSession()
   document.body.innerHTML = ''

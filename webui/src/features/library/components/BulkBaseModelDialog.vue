@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
           </span>
           <div>
             <h2 id="base-model-title" class="lm-t-h2 font-semibold text-ink-strong">
-              {{ t('webui.library.baseModelTitle', {}, 'Set base model') }}
+              {{ t('webui.library.baseModelTitle', {}) }}
             </h2>
             <p class="lm-t-xs text-muted">
               {{ t('webui.library.baseModelSubtitle', { count }) }}
@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
             v-model="query"
             type="text"
             class="w-full bg-transparent lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
-            :placeholder="t('webui.library.baseModelSearchPlaceholder', {}, 'Search or enter base model…')"
+            :placeholder="t('webui.library.baseModelSearchPlaceholder', {})"
             :disabled="busy"
             data-testid="base-model-search"
             @keydown.enter.prevent="onSubmit"
@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
             data-testid="base-model-cancel"
             @click="onCancel"
           >
-            {{ t('common.actions.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}) }}
           </button>
           <button
             type="button"
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
             @click="onSubmit"
           >
             <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
-            {{ busy ? t('webui.library.confirmWorking', {}, 'Working…') : t('common.actions.save', {}, 'Save') }}
+            {{ busy ? t('webui.library.confirmWorking', {}) : t('common.actions.save', {}) }}
           </button>
         </div>
       </div>

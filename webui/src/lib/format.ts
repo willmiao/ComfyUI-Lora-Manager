@@ -63,7 +63,7 @@ export function formatCountTitle(
   locale = 'en-US',
 ): string {
   const exact = formatCount(value, locale)
-  return t('header.filter.countTitle', { name, count: exact }, `${name} — ${exact} models`)
+  return t('header.filter.countTitle', { name, count: exact })
 }
 
 export function formatDate(timestamp: number | null | undefined): string {

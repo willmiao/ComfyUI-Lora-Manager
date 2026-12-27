@@ -25,7 +25,7 @@ export function bindFetchReportTaskAction(
   )
   if (tasks.items.some((task) => task.id === 'ws-metadata')) {
     tasks.patch('ws-metadata', {
-      actionLabel: t('webui.fetchAll.viewReport', {}, 'View report'),
+      actionLabel: t('webui.fetchAll.viewReport', {}),
       actionHistoryKey: reportKey,
       canCancel: false,
     })

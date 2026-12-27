@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { nextTick } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ExampleDeleteDialog from '@/features/detail/components/ExampleDeleteDialog.vue'
@@ -77,12 +78,12 @@ function pointerDown(element: Element): MouseEvent {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
 })
 
 afterEach(() => {
   cleanup()
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   vi.restoreAllMocks()
 })
 

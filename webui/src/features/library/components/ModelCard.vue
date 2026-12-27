@@ -146,18 +146,18 @@ const cardTypeBadge = computed(() => getCardSubtypeBadge(props.model.sub_type, p
 const isFavorite = computed(() => props.model.favorite === true)
 const favoriteLabel = computed(() =>
   isFavorite.value
-    ? t('modelCard.actions.removeFromFavorites', {}, 'Remove from favorites')
-    : t('modelCard.actions.addToFavorites', {}, 'Add to favorites'),
+    ? t('modelCard.actions.removeFromFavorites', {})
+    : t('modelCard.actions.addToFavorites', {}),
 )
 
 const sourceTarget = computed(() => getCivitaiTarget(props.model))
 const sourceAvailable = computed(() => Boolean(sourceTarget.value?.url))
 const sourceLabel = computed(() => {
   const target = sourceTarget.value
-  if (!target) return t('modelCard.actions.notAvailableFromCivitai', {}, 'Not available from CivitAI')
-  if (target.label === 'CivitAI') return t('modelCard.actions.viewOnCivitai', {}, 'View on CivitAI')
-  if (target.label === 'Hugging Face') return t('modelCard.actions.viewOnHuggingFace', {}, 'View on Hugging Face')
-  return t('modelCard.actions.viewOnSource', { source: target.label }, `View on ${target.label}`)
+  if (!target) return t('modelCard.actions.notAvailableFromCivitai', {})
+  if (target.label === 'CivitAI') return t('modelCard.actions.viewOnCivitai', {})
+  if (target.label === 'Hugging Face') return t('modelCard.actions.viewOnHuggingFace', {})
+  return t('modelCard.actions.viewOnSource', { source: target.label })
 })
 
 const showSendButton = computed(
@@ -169,24 +169,24 @@ const showSendButton = computed(
 const showCopyButton = computed(() => props.copyKind !== 'none' && !props.wildcardActivation)
 const wildcardToggleLabel = computed(() =>
   props.model.active
-    ? t('wildcards.actions.deactivate', {}, 'Deactivate')
-    : t('wildcards.actions.activate', {}, 'Activate'),
+    ? t('wildcards.actions.deactivate', {})
+    : t('wildcards.actions.activate', {}),
 )
 const copyLabel = computed(() => {
   const badge = subtype.value.badge
-  if (badge === 'CHECKPOINT') return t('modelCard.actions.copyCheckpointName', {}, 'Copy checkpoint name')
-  if (badge === 'EMBEDDING') return t('modelCard.actions.copyEmbeddingName', {}, 'Copy embedding name')
-  if (props.copyKind === 'workflow-json') return t('modelCard.actions.copyWorkflowToClipboard', {}, 'Copy workflow to clipboard')
-  if (props.copyKind === 'filename') return t('loras.contextMenu.copyFilename', {}, 'Copy model filename')
-  return t('modelCard.actions.copyLoRASyntax', {}, 'Copy LoRA Syntax')
+  if (badge === 'CHECKPOINT') return t('modelCard.actions.copyCheckpointName', {})
+  if (badge === 'EMBEDDING') return t('modelCard.actions.copyEmbeddingName', {})
+  if (props.copyKind === 'workflow-json') return t('modelCard.actions.copyWorkflowToClipboard', {})
+  if (props.copyKind === 'filename') return t('loras.contextMenu.copyFilename', {})
+  return t('modelCard.actions.copyLoRASyntax', {})
 })
 
 const sendLabel = computed(() => {
   if (props.sendKind === 'workflow-open') {
-    return t('modelCard.actions.openInComfyUI', {}, 'Open in ComfyUI')
+    return t('modelCard.actions.openInComfyUI', {})
   }
   if (props.settings?.standalone_mode) {
-    return t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax')
+    return t('webui.workflow.unavailableStandalone', {})
   }
   if (props.sendKind === 'model-widget') {
     return t('modelCard.actions.sendCheckpointToWorkflow', {})
@@ -194,24 +194,24 @@ const sendLabel = computed(() => {
   if (props.sendKind === 'prompt-append') {
     return t('modelCard.actions.sendEmbeddingToWorkflow', {})
   }
-  return t('modelCard.actions.sendToWorkflow', {}, 'Send to ComfyUI (Click: Append, Shift+Click: Replace)')
+  return t('modelCard.actions.sendToWorkflow', {})
 })
 const sendDisabled = computed(() => Boolean(props.settings?.standalone_mode))
-const reblurLabel = computed(() => t('webui.card.reblur', {}, 'Hide sensitive content again'))
-const quantLabel = computed(() => t('webui.card.editQuantization', {}, 'Edit precision / quantization'))
-const showLabel = computed(() => t('modelCard.actions.show', {}, 'Show'))
-const updateLabel = computed(() => t('modelCard.badges.update', {}, 'Update'))
-const updateTitle = computed(() => t('modelCard.badges.updateAvailable', {}, 'Update available'))
+const reblurLabel = computed(() => t('webui.card.reblur', {}))
+const quantLabel = computed(() => t('webui.card.editQuantization', {}))
+const showLabel = computed(() => t('modelCard.actions.show', {}))
+const updateLabel = computed(() => t('modelCard.badges.update', {}))
+const updateTitle = computed(() => t('modelCard.badges.updateAvailable', {}))
 
 const checkboxLabel = computed(() =>
   props.selected
-    ? t('webui.card.deselect', { name: title.value }, `Deselect ${title.value}`)
-    : t('webui.card.select', { name: title.value }, `Select ${title.value}`),
+    ? t('webui.card.deselect', { name: title.value })
+    : t('webui.card.select', { name: title.value }),
 )
 
 const cardAriaLabel = computed(() => {
   if (props.bulkMode) return checkboxLabel.value
-  return t('webui.card.openDetails', { name: title.value }, `${title.value} — open details`)
+  return t('webui.card.openDetails', { name: title.value })
 })
 
 /* ---------------------------------------------------------------------------
@@ -230,7 +230,7 @@ const imageSrc = computed(() => (usingFallback.value ? fallbackSrc : previewSrc.
 const autoplayVideo = computed(() => Boolean(props.settings?.autoplay_video_previews))
 
 const previewAlt = computed(() =>
-  t('webui.card.previewAlt', { name: title.value }, `${title.value} preview`),
+  t('webui.card.previewAlt', { name: title.value }),
 )
 
 const nsfwBlurred = computed(() => shouldBlurPreview(props.model.preview_nsfw_level, props.settings))
@@ -243,13 +243,13 @@ const blurVars = computed(() =>
 const nsfwLabel = computed(() => {
   switch (nsfwLabelKind(props.model.preview_nsfw_level)) {
     case 'xxx':
-      return t('modelCard.nsfw.xxxRated', {}, 'XXX-rated Content')
+      return t('modelCard.nsfw.xxxRated', {})
     case 'x':
-      return t('modelCard.nsfw.xRated', {}, 'X-rated Content')
+      return t('modelCard.nsfw.xRated', {})
     case 'r':
-      return t('modelCard.nsfw.rRated', {}, 'R-rated Content')
+      return t('modelCard.nsfw.rRated', {})
     default:
-      return t('modelCard.nsfw.matureContent', {}, 'Mature Content')
+      return t('modelCard.nsfw.matureContent', {})
   }
 })
 
@@ -514,9 +514,9 @@ const showVersionsLink = computed(
 )
 const versionsLinkLabel = computed(() => {
   const count = Number(props.model.version_count || 0)
-  return t('modelCard.footer.versionCount', { count }, `${count} versions`)
+  return t('modelCard.footer.versionCount', { count })
 })
-const versionsLinkTitle = computed(() => t('modelCard.footer.viewAllVersions', {}, 'View all local versions'))
+const versionsLinkTitle = computed(() => t('modelCard.footer.viewAllVersions', {}))
 
 const showQuantChip = computed(
   () => Boolean(props.model.quantization) && props.settings?.show_quantization_on_card !== false && !showVersionsLink.value,
@@ -543,8 +543,8 @@ const hasMiddleSlot = computed(
 const showUsageCount = computed(
   () => props.usageSort && typeof props.model.usage_count === 'number' && Number.isFinite(props.model.usage_count),
 )
-const usageTitle = computed(() => t('modelCard.usage.timesUsed', {}, 'Times used'))
-const skipRefreshTitle = computed(() => t('modelCard.badges.skipRefresh', {}, 'Metadata refresh skipped'))
+const usageTitle = computed(() => t('modelCard.usage.timesUsed', {}))
+const skipRefreshTitle = computed(() => t('modelCard.badges.skipRefresh', {}))
 const metaRowTitle = computed(() => {
   const parts = [metaParts.value.baseFull]
   if (showVersionsLink.value) parts.push(versionsLinkLabel.value)
@@ -984,7 +984,7 @@ onBeforeUnmount(() => {
         data-testid="card-preview-dropzone"
       >
         <span class="rounded-full bg-[var(--lm-glass)] px-2.5 py-1 text-center font-mono lm-t-micro font-semibold uppercase tracking-[0.06em] text-[var(--lm-on-art)]">
-          {{ t('webui.card.dropPreview', {}, 'Drop to replace preview') }}
+          {{ t('webui.card.dropPreview', {}) }}
         </span>
       </div>
 

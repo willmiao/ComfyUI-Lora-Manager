@@ -47,20 +47,20 @@ let returnFocusVisible = false
 
 const modeLabel = computed(() =>
   props.mode === 'append'
-    ? t('uiHelpers.nodeSelector.append', {}, 'Append')
-    : t('uiHelpers.nodeSelector.replace', {}, 'Replace'),
+    ? t('uiHelpers.nodeSelector.append', {})
+    : t('uiHelpers.nodeSelector.replace', {}),
 )
 
-const headerTitle = computed(() => props.actionLabel || t('modals.model.actions.sendToWorkflow', {}, 'Send to ComfyUI'))
+const headerTitle = computed(() => props.actionLabel || t('modals.model.actions.sendToWorkflow', {}))
 
 function nodeMetaLine(node: NodeSelectorItem): string {
-  return [node.graphName || node.graph_id || t('webui.detail.mainGraph', {}, 'Main graph'), node.comfyClass]
+  return [node.graphName || node.graph_id || t('webui.detail.mainGraph', {}), node.comfyClass]
     .filter(Boolean)
     .join(' · ')
 }
 
 const excludeLabel = computed(() =>
-  t('uiHelpers.nodeSelector.excludeNodeType', {}, 'Never suggest this node type'),
+  t('uiHelpers.nodeSelector.excludeNodeType', {}),
 )
 
 function excludeLabelFor(node: NodeSelectorItem): string {
@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-if="!nodes.length" class="px-2 py-3 text-center lm-t-xs text-subtle">
-            {{ t('webui.workflow.noTargetNodes', {}, 'No matching nodes on canvas') }}
+            {{ t('webui.workflow.noTargetNodes', {}) }}
           </div>
         </div>
 

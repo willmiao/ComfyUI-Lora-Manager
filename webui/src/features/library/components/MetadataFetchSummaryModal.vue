@@ -128,7 +128,7 @@ function onDownloadCsv(): void {
         data-testid="fetch-summary-empty"
       >
         {{ summary.succeeded > 0
-          ? t('webui.fetchAll.allSucceeded', { count: summary.succeeded }, `All ${summary.succeeded} items updated successfully`)
+          ? t('webui.fetchAll.allSucceeded', { count: summary.succeeded })
           : t('webui.fetchAll.noFailures', {}) }}
       </div>
     </template>

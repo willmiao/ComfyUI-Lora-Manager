@@ -9,15 +9,15 @@ export function formatRelativeTime(ts: number, nowMs = Date.now()): string {
   if (diffMs < 60_000) return t('webui.tasks.justNow', {})
   if (diffMs < 3_600_000) {
     const minutes = Math.max(1, Math.floor(diffMs / 60_000))
-    return t('webui.tasks.minutesAgo', { count: minutes }, `${minutes}m ago`)
+    return t('webui.tasks.minutesAgo', { count: minutes })
   }
   if (diffMs < 86_400_000) {
     const hours = Math.floor(diffMs / 3_600_000)
-    return t('webui.tasks.hoursAgo', { count: hours }, `${hours}h ago`)
+    return t('webui.tasks.hoursAgo', { count: hours })
   }
   if (diffMs < 7 * 86_400_000) {
     const days = Math.floor(diffMs / 86_400_000)
-    return t('webui.tasks.daysAgo', { count: days }, `${days}d ago`)
+    return t('webui.tasks.daysAgo', { count: days })
   }
   return date.toLocaleDateString()
 }

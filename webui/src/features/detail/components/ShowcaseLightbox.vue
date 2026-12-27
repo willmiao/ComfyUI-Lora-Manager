@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
       class="lm-lightbox fixed inset-0 z-[130] flex flex-col bg-[rgba(4,6,9,0.94)] text-white backdrop-blur-md"
       role="dialog"
       aria-modal="true"
-      :aria-label="t('webui.detail.viewerLabel', {}, 'Media viewer')"
+      :aria-label="t('webui.detail.viewerLabel', {})"
       data-testid="detail-lightbox"
     >
       <header class="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -186,13 +186,13 @@ onBeforeUnmount(() => {
             v-if="canSendToWorkflow && activeItem && !activeItem.isVideo"
             type="button"
             class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 lm-t-micro text-white/85 transition-colors hover:bg-white/10"
-            :title="t('modals.model.showcase.sendImage', {}, 'Send image to workflow')"
+            :title="t('modals.model.showcase.sendImage', {})"
             data-testid="lightbox-send-image"
             :disabled="sendImageBusy"
             @click.stop="emit('send-image', activeItem.key)"
           >
             <Send :size="13" :stroke-width="1.8" aria-hidden="true" />
-            <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}, 'Sending…') : t('loras.bulkOperations.sendToWorkflow', {}, 'Send to workflow') }}</span>
+            <span class="hidden sm:inline">{{ sendImageBusy ? t('webui.workflow.sendingImage', {}) : t('loras.bulkOperations.sendToWorkflow', {}) }}</span>
           </button>
           <a
             v-if="activeItem?.originalHref"
@@ -202,14 +202,14 @@ onBeforeUnmount(() => {
             class="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 px-3 lm-t-micro text-white/85 transition-colors hover:bg-white/10"
             data-testid="detail-lightbox-original"
           >
-            <span class="hidden sm:inline">{{ t('webui.detail.openOriginal', {}, 'Open original') }}</span>
+            <span class="hidden sm:inline">{{ t('webui.detail.openOriginal', {}) }}</span>
             <ExternalLink :size="13" :stroke-width="1.8" aria-hidden="true" />
           </a>
           <button
             ref="closeButton"
             type="button"
             class="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            :aria-label="t('help.shortcuts.entries.closeViewer', {}, 'Close viewer')"
+            :aria-label="t('help.shortcuts.entries.closeViewer', {})"
             data-testid="detail-lightbox-close"
             @click="emit('close')"
           >
@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
             @click="emit('reveal', activeItem.key)"
           >
             <Eye :size="14" :stroke-width="1.8" aria-hidden="true" />
-            {{ t('modelCard.actions.show', {}, 'Show') }}
+            {{ t('modelCard.actions.show', {}) }}
           </button>
         </div>
 
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
           type="button"
           class="absolute left-3 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/70 disabled:opacity-30 sm:left-5 sm:h-11 sm:w-11"
           :disabled="items.length < 2"
-          :aria-label="t('webui.detail.previousExample', {}, 'Previous example')"
+          :aria-label="t('webui.detail.previousExample', {})"
           data-testid="detail-lightbox-prev"
           @click="step(-1)"
         >
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
           type="button"
           class="absolute right-3 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/70 disabled:opacity-30 sm:right-5 sm:h-11 sm:w-11"
           :disabled="items.length < 2"
-          :aria-label="t('webui.detail.nextExample', {}, 'Next example')"
+          :aria-label="t('webui.detail.nextExample', {})"
           data-testid="detail-lightbox-next"
           @click="step(1)"
         >

@@ -101,8 +101,8 @@ function rightHint(item: ContextMenuActionItem): string {
   if (item.disabled && item.disabledReason) {
     if (item.disabledReason.length <= 20) return item.disabledReason
     return /standalone/i.test(item.disabledReason)
-      ? t('webui.menu.standaloneShort', {}, 'Standalone')
-      : t('settings.about.unavailable', {}, 'Unavailable')
+      ? t('webui.menu.standaloneShort', {})
+      : t('settings.about.unavailable', {})
   }
   return item.hint || ''
 }
@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
       <div
         ref="menuEl"
         role="menu"
-        :aria-label="title || t('webui.menu.title', {}, 'Context menu')"
+        :aria-label="title || t('webui.menu.title', {})"
         class="ctx-menu-panel fixed z-[150] max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         :data-testid="menuTestId || 'context-menu'"

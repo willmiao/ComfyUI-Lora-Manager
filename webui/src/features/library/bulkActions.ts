@@ -54,7 +54,7 @@ export interface BulkMenuState {
  * toolbar's "Bulk Operations" dropdown. Group order mirrors classic habits:
  * Metadata -> Workflow -> Attributes -> Download -> Organize -> Selection -> Delete.
  */
-export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params: Record<string, unknown> | undefined, fallback: string) => string = (_k, _p, fb) => fb): ContextMenuActionItem[] {
+export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params?: Record<string, unknown>, fallback?: string) => string = (key, params) => translateMenu(key, params)): ContextMenuActionItem[] {
   const disabled = state.count <= 0
   const item = (
     id: string,
@@ -97,11 +97,11 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   if (state.wildcardBulk) {
     items.push(
       item('bulk-wildcard-activate', 'wildcards.actions.activate', 'Activate', 1, Zap, {
-        label: t('wildcards.actions.activate', undefined, 'Activate'),
+        label: t('wildcards.actions.activate', undefined),
         testid: 'bulk-menu-wildcard-activate',
       }),
       item('bulk-wildcard-deactivate', 'wildcards.actions.deactivate', 'Deactivate', 1, Zap, {
-        label: t('wildcards.actions.deactivate', undefined, 'Deactivate'),
+        label: t('wildcards.actions.deactivate', undefined),
         testid: 'bulk-menu-wildcard-deactivate',
       }),
     )
@@ -112,8 +112,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
       item('bulk-send-append', 'checkpoints.contextMenu.sendToWorkflow', 'Send to Workflow', 1, Send, {
         label:
           state.sendKind === 'prompt-append'
-            ? t('modelCard.actions.sendEmbeddingToWorkflow', undefined, 'Send to ComfyUI')
-            : t('checkpoints.contextMenu.sendToWorkflow', undefined, 'Send to Workflow'),
+            ? t('modelCard.actions.sendEmbeddingToWorkflow', undefined)
+            : t('checkpoints.contextMenu.sendToWorkflow', undefined),
         testid: 'bulk-menu-send-workflow-direct',
         disabled: disabled || state.standalone,
         disabledReason: state.standalone
@@ -132,7 +132,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
           label:
             state.libraryKind === 'embeddings' || state.sendKind === 'prompt-append'
               ? translateMenu('webui.library.copyEmbeddingSyntaxLabel', {})
-              : t('loras.contextMenu.copyFilename', undefined, 'Copy model filename'),
+              : t('loras.contextMenu.copyFilename', undefined),
           testid: 'bulk-menu-copy-all',
           disabled,
         },
@@ -153,7 +153,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
     items.push(
       {
         id: 'bulk-send',
-        label: t('loras.bulkOperations.sendToWorkflow', undefined, 'Send to Workflow'),
+        label: t('loras.bulkOperations.sendToWorkflow', undefined),
         group: 1,
         icon: Send,
         testid: 'bulk-menu-bulk-send',
@@ -181,7 +181,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   }
 
   // 2. Attributes
-  const favoriteLabel = state.favoriteLabel || t('loras.bulkOperations.setFavorite', undefined, 'Set as Favorite')
+  const favoriteLabel = state.favoriteLabel || t('loras.bulkOperations.setFavorite', undefined)
   if (state.recipeBulk) {
     const deleteLabel =
       state.count === 1
@@ -222,7 +222,7 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
   if (state.supportsExamples !== false) {
     items.push({
       id: 'bulk-examples',
-      label: t('loras.contextMenu.downloadExamples', undefined, 'Download Example Images'),
+      label: t('loras.contextMenu.downloadExamples', undefined),
       group: 3,
       icon: Images,
       testid: 'bulk-menu-bulk-examples',
@@ -266,8 +266,8 @@ export function buildBulkMenuItems(state: BulkMenuState, t: (key: string, params
         customNounDeleteLabel !== null
           ? customNounDeleteLabel
           : state.count === 1
-            ? t('webui.bulk.deleteOne', { count: 1 }, 'Delete 1 model…')
-            : t('webui.bulk.deleteCount', { count: state.count }, `Delete ${state.count} models…`),
+            ? t('webui.bulk.deleteOne', { count: 1 })
+            : t('webui.bulk.deleteCount', { count: state.count }),
       danger: true,
       testid: 'bulk-menu-bulk-delete',
     }),

@@ -55,11 +55,7 @@ export function openResultForTask(taskId: string): boolean {
   const dto = resultsByTaskId.get(taskId)
   if (!dto) {
     useToastStore().info(
-      t(
-        'webui.autoOrganize.resultsExpired',
-        {},
-        'Detailed results for this run are no longer in memory — run Auto-organize preview again for a fresh summary',
-      ),
+      t('webui.autoOrganize.resultsExpired', {}),
     )
     return false
   }
@@ -96,7 +92,7 @@ export function runAutoOrganizeApply(
 ): Promise<AutoOrganizeResultDto | null> {
   if (activeRun) {
     useToastStore().warning(
-      t('webui.library.autoOrganize.alreadyRunning', {}, 'An organize run is already in progress'),
+      t('webui.library.autoOrganize.alreadyRunning', {}),
     )
     return Promise.resolve(null)
   }
@@ -111,10 +107,10 @@ export function runAutoOrganizeApply(
   taskStore.upsert({
     id: taskId,
     kind: 'bulk',
-    title: t('webui.library.autoOrganize.taskTitle', {}, 'Auto-organize library'),
+    title: t('webui.library.autoOrganize.taskTitle', {}),
     status: 'running',
     progress: 0,
-    detail: t('webui.library.autoOrganize.taskMoving', {}, 'Moving files on disk…'),
+    detail: t('webui.library.autoOrganize.taskMoving', {}),
     counters: { ok: 0, fail: 0, skip: 0 },
     canCancel: true,
     createdAt: Date.now(),
@@ -139,11 +135,7 @@ export function runAutoOrganizeApply(
       if (Number.isFinite(processed) && Number.isFinite(total) && total > 0) {
         const done = Math.max(0, Math.min(total, Math.round(processed)))
         patchValue.progress = Math.min(100, Math.max(0, Math.round((done / total) * 100)))
-        patchValue.detail = t(
-          'webui.library.autoOrganize.progressDetail',
-          { processed: done, total },
-          `Processed ${done} of ${total}`,
-        )
+        patchValue.detail = t('webui.library.autoOrganize.progressDetail', { processed: done, total })
       } else if (Number.isFinite(Number(msg.progress))) {
         patchValue.progress = Math.min(100, Math.max(0, Number(msg.progress)))
       }
@@ -171,8 +163,8 @@ export function runAutoOrganizeApply(
             : 'completed'
       const actionLabel =
         status === 'error'
-          ? t('webui.library.autoOrganize.reviewFailuresAction', {}, 'Review failures')
-          : t('webui.library.autoOrganize.summaryAction', {}, 'Summary')
+          ? t('webui.library.autoOrganize.reviewFailuresAction', {})
+          : t('webui.library.autoOrganize.summaryAction', {})
       taskStore.registerActionHandler(taskId, () => {
         openResultForTask(taskId)
       })

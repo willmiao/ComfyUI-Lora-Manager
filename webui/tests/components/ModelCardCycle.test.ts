@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { flushPromises, mount } from '@vue/test-utils'
 import ModelCard from '@/features/library/components/ModelCard.vue'
 import { makeSettings } from './fixtures'
@@ -27,7 +28,7 @@ function makeCardModel(overrides: Partial<LoraModel> = {}): LoraModel {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   vi.useFakeTimers()
   apiMock.fetchExampleImageFiles.mockReset()
   apiMock.fetchLoraMetadata.mockReset().mockResolvedValue({ success: true, metadata: { images: [{ url: 'https://image.civitai.com/0.jpg', type: 'image', nsfwLevel: 1 }, { url: 'https://image.civitai.com/1.jpg', type: 'image', nsfwLevel: 1 }] } })

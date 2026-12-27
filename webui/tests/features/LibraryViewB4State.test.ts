@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
@@ -90,7 +91,7 @@ async function settle(ms = 20): Promise<void> {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   for (const fn of Object.values(api)) fn.mockReset()
@@ -173,7 +174,7 @@ describe('Batch 4 LibraryView filter/Excluded/Duplicates state', () => {
     const text = document.body.textContent || ''
     expect(text).toContain('− No tags')
     expect(text).not.toContain('__no_tags__')
-    expect(text).toContain('License: Generation services')
+    expect(text).toContain('License: Generation Services')
     expect(text).not.toContain('gen services')
 
     q('active-filter-clear-all').click()

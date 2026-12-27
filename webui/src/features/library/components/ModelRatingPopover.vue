@@ -33,14 +33,14 @@ let returnFocus: HTMLElement | null = null
 let staleClickCleanup: (() => void) | null = null
 
 const options = computed(() => [
-  { level: 1, label: t('modals.contentRating.levels.pg', {}, 'PG') },
-  { level: 2, label: t('modals.contentRating.levels.pg13', {}, 'PG-13') },
-  { level: 4, label: t('modals.contentRating.levels.r', {}, 'R') },
-  { level: 8, label: t('modals.contentRating.levels.x', {}, 'X') },
-  { level: 16, label: t('modals.contentRating.levels.xxx', {}, 'XXX') },
+  { level: 1, label: t('modals.contentRating.levels.pg', {}) },
+  { level: 2, label: t('modals.contentRating.levels.pg13', {}) },
+  { level: 4, label: t('modals.contentRating.levels.r', {}) },
+  { level: 8, label: t('modals.contentRating.levels.x', {}) },
+  { level: 16, label: t('modals.contentRating.levels.xxx', {}) },
 ])
 
-const unratedLabel = computed(() => t('webui.rating.unrated', {}, 'Unrated'))
+const unratedLabel = computed(() => t('webui.rating.unrated', {}))
 
 function normalizeRatingValue(value: unknown): number {
   const num = Number(value ?? 0)
@@ -76,7 +76,7 @@ const displayTitle = computed(() => props.title || t('webui.rating.title', {}))
 
 const effectiveSubtitle = computed(() => {
   if (props.ratings) {
-    return isMixed.value ? t('modals.contentRating.multiple', {}, 'Multiple values') : ''
+    return isMixed.value ? t('modals.contentRating.multiple', {}) : ''
   }
   return props.subtitle
 })

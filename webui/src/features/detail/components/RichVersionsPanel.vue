@@ -405,18 +405,14 @@ function buzzTooltip(v: UpdateVersionItem): string {
   const dateLabel = formatDate(v.earlyAccessEndsAt)
   const base = v.isEarlyAccess
     ? dateLabel
-      ? t(
-          'modals.model.versions.badges.earlyAccessTooltipUntil',
-          { date: dateLabel },
-          'Early access until {date}, free to download after that',
-        )
+      ? t('modals.model.versions.badges.earlyAccessTooltipUntil', { date: dateLabel })
       : t('modals.model.versions.badges.earlyAccessTooltip', {})
     : t('modals.model.versions.badges.paidTooltip', {})
   const parts = [base]
   const listPrice = Number((v as UpdateVersionItem & { listPriceBuzz?: number }).listPriceBuzz)
   if (Number.isFinite(listPrice) && listPrice > eaBuzz(v)) {
     parts.push(
-      t('modals.model.versions.badges.priceSaleTooltip', { list: listPrice.toLocaleString() }, `On sale, normally ${listPrice.toLocaleString()} Buzz`),
+      t('modals.model.versions.badges.priceSaleTooltip', { list: listPrice.toLocaleString() }),
     )
   }
   if ((v as UpdateVersionItem & { acceptsBlueBuzz?: boolean }).acceptsBlueBuzz) {
@@ -432,11 +428,7 @@ function isRowSelectableForBatch(v: UpdateVersionItem): boolean {
 function selectDisabledReason(v: UpdateVersionItem): string {
   if (isRowSelectableForBatch(v)) return ''
   if (isOnSiteOnly(v)) {
-    return t(
-      'modals.model.versions.actions.downloadNotAllowedTooltip',
-      {},
-      'This version is only available for on-site generation on CivitAI',
-    )
+    return t('modals.model.versions.actions.downloadNotAllowedTooltip', {})
   }
   return t('modals.download.alreadyInLibrary', {})
 }

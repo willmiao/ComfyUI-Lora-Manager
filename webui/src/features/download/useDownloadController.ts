@@ -42,7 +42,7 @@ export async function runBatchDownloadJobs(
       onRetryable: (taskId, job) => {
         taskStore.registerRetryHandler(taskId, async () => {
           if (batchSummaryState.running) {
-            toast.info(t('webui.download.batchAlreadyRunning', {}, 'A download batch is already running — retry once it finishes.'))
+            toast.info(t('webui.download.batchAlreadyRunning', {}))
             return
           }
           await runBatchDownloadJobs([job])
@@ -62,11 +62,11 @@ export async function runBatchDownloadJobs(
     } else {
       batchSummaryState.close()
       if (summary.cancelled > 0) {
-        toast.info(t('webui.download.batchStoppedSummary', { succeeded: summary.succeeded, cancelled: summary.cancelled }, `Download stopped: ${summary.succeeded} completed, ${summary.cancelled} cancelled`))
+        toast.info(t('webui.download.batchStoppedSummary', { succeeded: summary.succeeded, cancelled: summary.cancelled }))
       } else if (skippedCount > 0) {
-        toast.info(t('webui.download.batchFinishedSkippedSummary', { succeeded: summary.succeeded, skipped: skippedCount }, `Downloads finished: ${summary.succeeded} downloaded, ${skippedCount} skipped`))
+        toast.info(t('webui.download.batchFinishedSkippedSummary', { succeeded: summary.succeeded, skipped: skippedCount }))
       } else {
-        toast.success(t('modals.downloadBatchSummary.successMessage', { count: summary.succeeded }, 'All {count} models downloaded successfully'))
+        toast.success(t('modals.downloadBatchSummary.successMessage', { count: summary.succeeded }))
       }
     }
     return summary

@@ -61,8 +61,8 @@ const cleanQuery = computed(() => normalizeCreatorName(query.value))
 
 const dialogLabel = computed(() =>
   props.creator?.username
-    ? t('modals.model.metadata.creatorEdit', {}, 'Edit creator')
-    : t('modals.model.metadata.creatorAdd', {}, 'Add creator'),
+    ? t('modals.model.metadata.creatorEdit', {})
+    : t('modals.model.metadata.creatorAdd', {}),
 )
 
 const hasExactMatch = computed(() => {
@@ -87,42 +87,38 @@ const activeDescendant = computed(() => {
 })
 
 const currentSplit = computed(() =>
-  t('modals.model.metadata.creatorCurrent', { name: '\u0000' }, 'Current: \u0000').split('\u0000'),
+  t('modals.model.metadata.creatorCurrent', { name: '\u0000' }).split('\u0000'),
 )
 
 function createLabelParts(name: string): [string, string] {
-  const parts = t('modals.model.metadata.creatorCreate', { name: '\u0000' }, 'Create “\u0000”').split('\u0000')
+  const parts = t('modals.model.metadata.creatorCreate', { name: '\u0000' }).split('\u0000')
   return [parts[0] || '', parts[1] || '']
 }
 
 function modelCountLabel(count: number): string {
   return count === 1
-    ? t('modals.model.metadata.creatorModelCountOne', { count }, '{count} model')
-    : t('modals.model.metadata.creatorModelCount', { count }, '{count} models')
+    ? t('modals.model.metadata.creatorModelCountOne', { count })
+    : t('modals.model.metadata.creatorModelCount', { count })
 }
 
 function matchCountLabel(count: number): string {
   return count === 1
-    ? t('modals.model.metadata.creatorMatchCountOne', { count }, '{count} match')
-    : t('modals.model.metadata.creatorMatchCount', { count }, '{count} matches')
+    ? t('modals.model.metadata.creatorMatchCountOne', { count })
+    : t('modals.model.metadata.creatorMatchCount', { count })
 }
 
 const countLabel = computed(() => {
   if (total.value > creators.value.length) {
-    return t(
-      'modals.model.metadata.creatorShowing',
-      { shown: creators.value.length, total: total.value },
-      `Showing ${creators.value.length} of ${total.value} — keep typing`,
-    )
+    return t('modals.model.metadata.creatorShowing', { shown: creators.value.length, total: total.value })
   }
   if (cleanQuery.value) return matchCountLabel(total.value)
-  return t('modals.model.metadata.creatorLibraryCount', { count: total.value }, `${total.value} in library`)
+  return t('modals.model.metadata.creatorLibraryCount', { count: total.value })
 })
 
 const liveText = computed(() => {
   const base = `${matchCountLabel(total.value)}.`
   if (cleanQuery.value && !hasExactMatch.value) {
-    return `${base} ${t('modals.model.metadata.creatorCreateAnnounce', { name: cleanQuery.value }, `Press Enter to create ${cleanQuery.value}.`)}`
+    return `${base} ${t('modals.model.metadata.creatorCreateAnnounce', { name: cleanQuery.value })}`
   }
   return base
 })
@@ -321,11 +317,7 @@ function commitName(raw: string): void {
     return
   }
   if (name.length > CREATOR_USERNAME_MAX_LENGTH) {
-    saveError.value = t(
-      'modals.model.metadata.creatorTooLong',
-      {},
-      'Creator name is too long (max 64 characters)',
-    )
+    saveError.value = t('modals.model.metadata.creatorTooLong', {})
     return
   }
   const known = creators.value.find((item) => String(item.username).toLowerCase() === name.toLowerCase())
@@ -362,16 +354,16 @@ async function persistCreator(next: CreatorSelection | null): Promise<void> {
     }
 
     if (next) {
-      toast.success(t('modals.model.metadata.creatorSaved', {}, 'Creator updated'))
+      toast.success(t('modals.model.metadata.creatorSaved', {}))
     } else {
-      toast.info(t('modals.model.metadata.creatorRemoved', {}, 'Creator removed'))
+      toast.info(t('modals.model.metadata.creatorRemoved', {}))
     }
     emit('saved', next)
     closePicker()
   } catch (error) {
     const message = (error as Error)?.message?.trim()
     saveError.value =
-      message || t('modals.model.metadata.creatorSaveFailed', {}, "Couldn't update creator. Try again.")
+      message || t('modals.model.metadata.creatorSaveFailed', {})
   } finally {
     saving.value = false
   }
@@ -461,9 +453,9 @@ onBeforeUnmount(() => {
         :aria-expanded="open"
         :aria-controls="listboxId"
         :aria-activedescendant="activeDescendant"
-        :aria-label="t('modals.model.metadata.creator', {}, 'Creator')"
-        :placeholder="t('modals.model.metadata.creatorSearchPlaceholder', {}, 'Search creators or type a new name...')"
-        :title="t('modals.model.metadata.creatorKeyboardHint', {}, '↑↓ navigate · ↵ select · esc cancel')"
+        :aria-label="t('modals.model.metadata.creator', {})"
+        :placeholder="t('modals.model.metadata.creatorSearchPlaceholder', {})"
+        :title="t('modals.model.metadata.creatorKeyboardHint', {})"
         :disabled="saving"
         class="lm-creator-input"
         data-testid="creator-picker-input"
@@ -492,16 +484,16 @@ onBeforeUnmount(() => {
     <div class="lm-creator-list-header">
       <span class="lm-creator-list-title">
         {{ cleanQuery
-          ? t('modals.model.metadata.creatorMatchingHeader', {}, 'Matching creators')
-          : t('modals.model.metadata.creatorLibraryHeader', {}, 'Creators in your library') }}
+          ? t('modals.model.metadata.creatorMatchingHeader', {})
+          : t('modals.model.metadata.creatorLibraryHeader', {}) }}
       </span>
       <span v-if="creator?.username" class="lm-creator-current">
         <span class="lm-creator-current-label">{{ currentSplit[0] }}<strong :title="creator.username">{{ creator.username }}</strong>{{ currentSplit[1] || '' }}</span>
         <button
           type="button"
           class="lm-creator-remove-btn"
-          :title="t('modals.model.metadata.creatorRemove', {}, 'Remove creator')"
-          :aria-label="t('modals.model.metadata.creatorRemove', {}, 'Remove creator')"
+          :title="t('modals.model.metadata.creatorRemove', {})"
+          :aria-label="t('modals.model.metadata.creatorRemove', {})"
           :disabled="saving"
           data-testid="detail-creator-remove"
           @click.stop="removeCreator"
@@ -511,7 +503,7 @@ onBeforeUnmount(() => {
       </span>
     </div>
 
-    <div :id="listboxId" role="listbox" :aria-label="t('modals.model.metadata.creatorLibraryHeader', {}, 'Creators in your library')" class="lm-creator-listbox">
+    <div :id="listboxId" role="listbox" :aria-label="t('modals.model.metadata.creatorLibraryHeader', {})" class="lm-creator-listbox">
       <template v-for="(option, index) in options" :key="option.type === 'create' ? `create-${option.name}` : `creator-${option.creator.username}`">
         <div
           v-if="option.type === 'create'"
@@ -564,17 +556,17 @@ onBeforeUnmount(() => {
 
       <div v-if="loading && !creators.length" class="lm-creator-empty" role="presentation" data-testid="creator-picker-loading">
         <LoaderCircle :size="14" class="lm-creator-spinner" aria-hidden="true" />
-        <span>{{ t('modals.model.metadata.creatorLoading', {}, 'Loading creators...') }}</span>
+        <span>{{ t('modals.model.metadata.creatorLoading', {}) }}</span>
       </div>
       <div v-else-if="!creators.length && loadError" class="lm-creator-empty" role="presentation" data-testid="creator-picker-load-error">
         <TriangleAlert :size="14" aria-hidden="true" />
-        <span>{{ t('modals.model.metadata.creatorLoadFailed', {}, "Couldn't load creators. You can still type a new name.") }}</span>
+        <span>{{ t('modals.model.metadata.creatorLoadFailed', {}) }}</span>
       </div>
       <div v-else-if="!creators.length && cleanQuery" class="lm-creator-empty" role="presentation" data-testid="creator-picker-no-match">
-        <span>{{ t('modals.model.metadata.creatorNoMatch', { name: cleanQuery }, `No existing creator matches “${cleanQuery}”`) }}</span>
+        <span>{{ t('modals.model.metadata.creatorNoMatch', { name: cleanQuery }) }}</span>
       </div>
       <div v-else-if="!creators.length" class="lm-creator-empty" role="presentation" data-testid="creator-picker-empty">
-        <span>{{ t('modals.model.metadata.creatorEmptyLibrary', {}, 'No creators in your library yet. Type a name to add the first one.') }}</span>
+        <span>{{ t('modals.model.metadata.creatorEmptyLibrary', {}) }}</span>
       </div>
     </div>
 

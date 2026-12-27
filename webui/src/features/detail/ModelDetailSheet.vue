@@ -434,7 +434,7 @@ const updatedLabel = computed(() => {
   if (!current) return ''
   const date = formatDate(current.modifiedAt) || formatIsoDate(current.updatedAt)
   if (!date) return ''
-  return t('webui.detail.updated', { date }, `Updated ${date}`)
+  return t('webui.detail.updated', { date })
 })
 
 const hasCreatorRow = computed(() => Boolean(detail.value))
@@ -459,7 +459,7 @@ const sourceHeaderLink = computed(() => {
   const text =
     label === 'Hugging Face'
       ? t('modelCard.actions.viewOnHuggingFace', {})
-      : t('modelCard.actions.viewOnSource', { source: label }, `View on ${label}`)
+      : t('modelCard.actions.viewOnSource', { source: label })
   return { href: current.sourcePageUrl, label: text }
 })
 
@@ -692,7 +692,7 @@ const heroSrc = computed(() => (usingFallback.value ? fallbackSrc : previewSrc.v
 const autoplayVideo = computed(() => Boolean(props.settings?.autoplay_video_previews))
 const heroAlt = computed(() => {
   const name = detail.value?.title || ''
-  return t('webui.card.previewAlt', { name }, `${name} preview`)
+  return t('webui.card.previewAlt', { name })
 })
 
 const blurPx = computed(() => Math.max(1, blurAmount(props.settings)))
@@ -961,7 +961,7 @@ function exampleOrdinal(example: ModelDetailExample | null | undefined): string 
 function exampleAltFor(example: ModelDetailExample): string {
   const name = detail.value?.title || ''
   const index = Number(exampleOrdinal(example))
-  return t('webui.detail.exampleAlt', { name, index }, `${name} example ${index}`)
+  return t('webui.detail.exampleAlt', { name, index })
 }
 
 function ratingLabel(level: number | null | undefined): string {
@@ -1403,12 +1403,12 @@ async function updateExampleRating(example: ModelDetailExample, level: number): 
     revealedExamples.value = nextRevealed
     }
     toast.success(
-      t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`),
+      t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }),
     )
   } catch (error) {
     const message = (error as Error)?.message || String(error)
     toast.error(
-      t('toast.contextMenu.contentRatingFailed', { message }, `Failed to set content rating: ${message}`),
+      t('toast.contextMenu.contentRatingFailed', { message }),
     )
   } finally {
     if (ratingBusyKey.value === example.key) ratingBusyKey.value = ''
@@ -1472,7 +1472,7 @@ async function setPreviewFromExample(example: ModelDetailExample): Promise<void>
   } catch (error) {
     const message = (error as Error)?.message || String(error)
     toast.error(
-      t('webui.detail.setPreviewFailed', { message }, `Failed to set preview: ${message}`),
+      t('webui.detail.setPreviewFailed', { message }),
     )
   } finally {
     if (previewBusyKey.value === example.key) previewBusyKey.value = ''
@@ -1748,7 +1748,7 @@ function clearTriggerCopyTimers(): void {
 }
 
 async function onCopyTriggerWord(word: string): Promise<void> {
-  await copyValue(word, t('webui.detail.triggerWordCopied', { word }, `${word} copied`))
+  await copyValue(word, t('webui.detail.triggerWordCopied', { word }))
 }
 
 function scheduleTriggerWordCopy(word: string): void {
@@ -1791,10 +1791,10 @@ async function updatePreviewRating(level: number): Promise<void> {
       )
       void queryClient.invalidateQueries({ queryKey: [apiPrefix.value, 'list'] })
     }
-    toast.success(t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }, `Content rating set to ${ratingLabel(level)}`))
+    toast.success(t('toast.contextMenu.contentRatingSet', { level: ratingLabel(level) }))
   } catch (error) {
     const message = (error as Error)?.message || String(error)
-    toast.error(t('toast.contextMenu.contentRatingFailed', { message }, `Failed to set content rating: ${message}`))
+    toast.error(t('toast.contextMenu.contentRatingFailed', { message }))
   } finally {
     previewRatingBusy.value = false
   }
@@ -2320,9 +2320,9 @@ function triggerValidationMessages() {
     tooMany: () => t('toast.triggerWords.tooMany', {}),
     tooLong: () => t('toast.triggerWords.tooLong', {}),
     empty: (index: number) =>
-      t('webui.detail.triggerEmptyPhrase', { index }, `Trigger phrase #${index} is empty. Remove the chip or enter text.`),
+      t('webui.detail.triggerEmptyPhrase', { index }),
     duplicate: (word: string) =>
-      t('webui.detail.triggerDuplicatePhrase', { word }, `Duplicate trigger phrase: "${word}".`),
+      t('webui.detail.triggerDuplicatePhrase', { word }),
   }
 }
 
@@ -2457,8 +2457,8 @@ async function saveInlineEdit(): Promise<void> {
         min: t('modals.model.usageTips.strengthMin', {}),
         max: t('modals.model.usageTips.strengthMax', {}),
       },
-      number: (label) => t('webui.detail.usageNumberInvalid', { label }, `${label} must be a number.`),
-      integer: (label) => t('webui.detail.usageIntegerInvalid', { label }, `${label} must be a whole number.`),
+      number: (label) => t('webui.detail.usageNumberInvalid', { label }),
+      integer: (label) => t('webui.detail.usageIntegerInvalid', { label }),
       rangeOrder: () => t('webui.detail.usageRangeOrderInvalid', {}),
     })
     if (result.error || !result.tips) {
@@ -2629,7 +2629,7 @@ async function confirmModelDelete(): Promise<void> {
     void queryClient.invalidateQueries({ queryKey: modelFolderTreeKey(apiPrefix.value) })
     emit('close')
     if (batchIds.length) {
-      toast.info(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`), {
+      toast.info(t('toast.undo.deleted', { name: deletedName }), {
         duration: 20000,
         actionLabel: t('toast.undo.action', {}),
         onAction: async () => {
@@ -2640,12 +2640,12 @@ async function confirmModelDelete(): Promise<void> {
             toast.success(t('toast.undo.restored', {}))
           } catch (error) {
             const message = (error as Error)?.message || ''
-            toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
+            toast.error(t('toast.undo.failed', { error: message }))
           }
         },
       })
     } else {
-      toast.success(t('toast.undo.deleted', { name: deletedName }, `Deleted ${deletedName}`))
+      toast.success(t('toast.undo.deleted', { name: deletedName }))
     }
   } catch (error) {
     modelDelete.error = (error as Error)?.message || String(error)
@@ -2933,7 +2933,7 @@ async function onModelNodeExclude(comfyClass: string): Promise<void> {
     const updated = await addNodeClassExclusion(comfyClass, ui.settings)
     ui.settings.send_to_workflow_exclusions = updated
     modelSendSelector.nodes = modelSendSelector.nodes.filter((node) => node.comfyClass !== comfyClass)
-    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }))
     if (!modelSendSelector.nodes.length) modelSendSelector.open = false
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not save node exclusion')
@@ -3006,7 +3006,7 @@ async function performImageSend(source: ImageSourceInput, nodeIds: NodeReference
     const result = await sendImageToWorkflow(source, nodeIds)
     if (result.partialFailure) {
       toast.warning(
-        t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }, `Partially sent (${result.succeededCount ?? 0} ok, ${result.failedCount ?? 0} failed)`),
+        t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }),
       )
     } else {
       toast.success(t('uiHelpers.workflow.imageSent', {}))
@@ -3041,11 +3041,7 @@ async function onLightboxSendImage(key: string): Promise<void> {
     }
     if (resolved.markerIgnored) {
       toast.warning(
-        t(
-          'uiHelpers.workflow.imageMarkerIgnored',
-          { title: resolved.warningTitle || '' },
-          resolved.warning || 'Ignored the Send Image Target marker on this node; sending to another image node instead.',
-        ),
+        t('uiHelpers.workflow.imageMarkerIgnored', { title: resolved.warningTitle || '' }),
       )
     }
     imageRegistryNodes.value = nodesMap || {}
@@ -3110,7 +3106,7 @@ async function onImageNodeExclude(comfyClass: string): Promise<void> {
       const node = imageRegistryNodes.value[key]
       return (node?.comfy_class || node?.type || '') !== comfyClass
     })
-    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }))
     if (!imageSendSelector.keys.length) imageSendSelector.open = false
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not save node exclusion')
@@ -3191,7 +3187,7 @@ async function performPromptInject(text: string, keys: string[]): Promise<void> 
     const result = await injectPromptTextToNodes(text, refs, 'replace')
     if (result.partialFailure) {
       toast.warning(
-        t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }, `Partially sent (${result.succeededCount ?? 0} ok, ${result.failedCount ?? 0} failed)`),
+        t('webui.detail.workflowPartialSend', { sent: result.succeededCount ?? 0, failed: result.failedCount ?? 0 }),
       )
     } else {
       toast.success(t('uiHelpers.workflow.promptSent', {}))
@@ -3280,7 +3276,7 @@ async function performGenParamsSend(params: Record<string, unknown>, keys: strin
       toast.success(t('webui.detail.genParamsSent', {}))
     } else if (sentCount > 0) {
       toast.warning(
-        t('webui.detail.genParamsPartial', { sent: sentCount, failed: failedCount }, `Partially updated (${sentCount} ok, ${failedCount} failed)`),
+        t('webui.detail.genParamsPartial', { sent: sentCount, failed: failedCount }),
       )
     } else {
       toast.error(t('webui.detail.genParamsSendFailed', {}))
@@ -3344,7 +3340,7 @@ async function onWorkflowTextParamExclude(comfyClass: string): Promise<void> {
       const node = workflowTextNodesMap.value[key]
       return (node?.comfy_class || node?.type || '') !== comfyClass
     })
-    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }))
     if (!workflowTextParamSelector.keys.length) workflowTextParamSelector.open = false
   } catch (error) {
     toast.error((error as Error)?.message || 'Could not save node exclusion')
@@ -4415,11 +4411,7 @@ onBeforeUnmount(() => {
                     </h2>
                     <p class="mt-1 lm-t-xs leading-relaxed text-muted">
                       {{
-                        t(
-                          'webui.detail.loadErrorBody',
-                          {},
-                          'The model details could not be loaded right now. Try again or open the classic UI.',
-                        )
+                        t('webui.detail.loadErrorBody', {})
                       }}
                     </p>
                     <p
@@ -4526,7 +4518,7 @@ onBeforeUnmount(() => {
                           class="ml-1 inline-flex h-4 items-center rounded border border-line px-1 lm-t-micro text-subtle"
                           :title="creatorManualHint"
                           data-testid="detail-creator-manual"
-                        >{{ t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}, t('modals.model.metadata.creatorManual', {}))) }}</span>
+                        >{{ t('modals.model.metadata.creatorManual', {}) }}</span>
                         <button
                           type="button"
                           class="lm-field-edit-btn lm-lowfreq-edit-btn"
@@ -4633,7 +4625,7 @@ onBeforeUnmount(() => {
                             <GripVertical :size="11" :stroke-width="1.7" aria-hidden="true" />
                           </span>
                           <span class="max-w-[180px] truncate" data-testid="detail-tag-draft-chip">{{ tagDrafts[slot.sourceIndex] }}</span>
-                          <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tagDrafts[slot.sourceIndex] }, `Remove ${tagDrafts[slot.sourceIndex]}`)" data-testid="detail-tag-draft-remove" :data-tag="tagDrafts[slot.sourceIndex]" @click="removeTagDraft(tagDrafts[slot.sourceIndex]!)">
+                          <button type="button" class="grid size-5 shrink-0 place-items-center rounded text-subtle hover:text-danger" :aria-label="t('webui.detail.importRemove', { name: tagDrafts[slot.sourceIndex] })" data-testid="detail-tag-draft-remove" :data-tag="tagDrafts[slot.sourceIndex]" @click="removeTagDraft(tagDrafts[slot.sourceIndex]!)">
                             <X :size="12" aria-hidden="true" />
                           </button>
                         </div>
@@ -4951,7 +4943,7 @@ onBeforeUnmount(() => {
                   </div>
 
                   <div class="lm-context-row lm-context-row--two" data-testid="detail-type-row">
-                    <span class="lm-context-label">{{ t('webui.detail.typeLabel', {}, 'Type') }}</span>
+                    <span class="lm-context-label">{{ t('webui.detail.typeLabel', {}) }}</span>
                     <span class="truncate text-xs font-medium text-ink" :title="modelTypeLabel" data-testid="detail-model-type">{{ modelTypeLabel }}</span>
                   </div>
                 </section>
@@ -5107,7 +5099,7 @@ onBeforeUnmount(() => {
                           >{{
                             showAllTriggerSuggestions
                               ? t('webui.detail.collapse', {})
-                              : t('webui.detail.showAllSuggestions', { count: triggerSuggestionsRaw.length }, `Show all (${triggerSuggestionsRaw.length})`)
+                              : t('webui.detail.showAllSuggestions', { count: triggerSuggestionsRaw.length })
                           }}</button>
                         </div>
                         <div class="mt-1.5 flex max-h-[120px] flex-wrap items-center gap-1.5 overflow-y-auto">
@@ -5374,7 +5366,7 @@ onBeforeUnmount(() => {
                   data-testid="detail-sfw-hidden-notice"
                 >
                   <EyeOff :size="12" :stroke-width="1.8" class="shrink-0 text-subtle" aria-hidden="true" />
-                  <span>{{ t('modals.model.showcase.hiddenBySfw', { count: detail.hiddenExampleCount }, `${detail.hiddenExampleCount} hidden by SFW-only setting`) }}</span>
+                  <span>{{ t('modals.model.showcase.hiddenBySfw', { count: detail.hiddenExampleCount }) }}</span>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('webui.detail.filterExamples', {})">
@@ -5516,7 +5508,7 @@ onBeforeUnmount(() => {
                       <button
                         type="button"
                         class="block h-full w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        :aria-label="t('webui.detail.selectExample', { index: exampleOrdinal(example) }, `View example ${exampleOrdinal(example)}`)"
+                        :aria-label="t('webui.detail.selectExample', { index: exampleOrdinal(example) })"
                         :aria-pressed="activeGridKey === example.key ? 'true' : 'false'"
                         data-testid="detail-example-tile"
                         @click="selectExampleFromGrid(example)"

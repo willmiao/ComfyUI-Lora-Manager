@@ -253,7 +253,7 @@ watch(
           type="button"
           class="grid size-5 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
           :disabled="disabled"
-          :aria-label="entry.isExpanded ? t('webui.library.moveCollapseFolder', {}, 'Collapse folder') : t('webui.library.moveExpandFolder', {}, 'Expand folder')"
+          :aria-label="entry.isExpanded ? t('webui.library.moveCollapseFolder', {}) : t('webui.library.moveExpandFolder', {})"
           :aria-expanded="entry.isExpanded ? 'true' : 'false'"
           :data-testid="expandTestId"
           :data-path="entry.node.path"
@@ -294,7 +294,7 @@ watch(
           data-folder-tree-new-input
           type="text"
           class="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-2 font-sans lm-t-label text-ink focus:border-accent-border focus:outline-none disabled:opacity-60"
-          :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {}, 'Folder name')"
+          :placeholder="t('settings.directoryPicker.newFolderPlaceholder', {})"
           :disabled="disabled || newRowBusy"
           :data-testid="newRowInputTestId"
           @input="emit('update:newRowValue', ($event.target as HTMLInputElement).value)"
@@ -309,12 +309,12 @@ watch(
           @click="emit('submit-new-row')"
         >
           <LoaderCircle v-if="newRowBusy" :size="12" class="animate-spin" aria-hidden="true" />
-          {{ t('settings.directoryPicker.create', {}, 'Create') }}
+          {{ t('settings.directoryPicker.create', {}) }}
         </button>
         <button
           type="button"
           class="grid size-6 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink"
-          :aria-label="t('common.actions.cancel', {}, 'Cancel')"
+          :aria-label="t('common.actions.cancel', {})"
           data-testid="folder-tree-new-cancel"
           @click="emit('cancel-new-row')"
         >
@@ -324,7 +324,7 @@ watch(
     </template>
 
     <p v-if="!flatNodeRows.length && !newRowOpen" class="px-2 py-2 lm-t-xs text-muted">
-      {{ emptyLabel || t('webui.library.moveNoSubfolders', {}, 'No subfolders yet') }}
+      {{ emptyLabel || t('webui.library.moveNoSubfolders', {}) }}
     </p>
   </div>
 </template>

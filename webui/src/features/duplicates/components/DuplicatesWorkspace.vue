@@ -341,11 +341,7 @@ async function onVerify(): Promise<void> {
     if (mismatched.size > 0) {
       await loadGroups({ preserveKeep: true })
       toast.warning(
-        t(
-          'webui.duplicates.verifyMismatch',
-          { count: mismatched.size },
-          'Mismatched files: {count} — reloaded',
-        ),
+        t('webui.duplicates.verifyMismatch', { count: mismatched.size }),
       )
     } else if (allVerified && failedGroups === 0) {
       toast.success(
@@ -355,11 +351,7 @@ async function onVerify(): Promise<void> {
 
     if (failedGroups > 0) {
       toast.error(
-        t(
-          'webui.duplicates.verifyFailedGroups',
-          { count: failedGroups },
-          'Failed hash checks: {count}',
-        ),
+        t('webui.duplicates.verifyFailedGroups', { count: failedGroups }),
       )
     }
   } finally {
@@ -434,11 +426,7 @@ async function onConfirmDelete(): Promise<void> {
       const nextOverrides = new Set(unmarkedOverrides.value)
       for (const p of deletedPaths) nextOverrides.add(p)
       unmarkedOverrides.value = nextOverrides
-      const partialMsg = t(
-        'webui.duplicates.deletePartial',
-        { deleted: deletedCount, failed: failedCount },
-        `${deletedCount} staged, ${failedCount} failed — review failures`,
-      )
+      const partialMsg = t('webui.duplicates.deletePartial', { deleted: deletedCount, failed: failedCount })
       confirmError.value = failedResults[0]?.error
         ? `${partialMsg} (${failedResults[0].error})`
         : partialMsg
@@ -450,7 +438,7 @@ async function onConfirmDelete(): Promise<void> {
     const stagedMessage =
       deletedCount === 1
         ? t('webui.duplicates.stagedToastOne', {})
-        : t('webui.duplicates.stagedToastMany', { count: deletedCount }, `${deletedCount} duplicate files staged for deletion`)
+        : t('webui.duplicates.stagedToastMany', { count: deletedCount })
     // Backend Undo TTL is fixed (~20s): never pause or extend countdown on hover.
     const resRecord = res as Record<string, unknown>
     const rawWindow =
@@ -489,20 +477,12 @@ async function onConfirmDelete(): Promise<void> {
     }
     if (partial) {
       toast.warning(
-        t(
-          'webui.duplicates.deletePartial',
-          { deleted: deletedCount, failed: failedCount },
-          `${deletedCount} staged, ${failedCount} failed — review failures`,
-        ),
+        t('webui.duplicates.deletePartial', { deleted: deletedCount, failed: failedCount }),
       )
     }
     if (cacheStale) {
       toast.warning(
-        t(
-          'webui.duplicates.cacheUpdateFailed',
-          {},
-          'Files moved to trash, but the library cache could not be updated — run Rebuild Cache to refresh the list.',
-        ),
+        t('webui.duplicates.cacheUpdateFailed', {}),
       )
     }
   } catch (e) {
@@ -691,7 +671,7 @@ onBeforeUnmount(() => {
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span data-testid="dup-group-hash" class="font-mono text-xs text-muted" :title="group.hash">{{ group.hash.slice(0, 8) }}</span>
             <span class="text-xs font-semibold text-ink">{{ t('webui.duplicates.copiesCount', { count: group.models.length }) }}</span>
-            <span data-testid="dup-group-marked-size" class="text-[11px] text-muted">{{ t('webui.duplicates.groupMarkedLabel', { size: formatReclaimBytes(groupMarkedSize(group)) }, `Marked ${formatReclaimBytes(groupMarkedSize(group))}`) }}</span>
+            <span data-testid="dup-group-marked-size" class="text-[11px] text-muted">{{ t('webui.duplicates.groupMarkedLabel', { size: formatReclaimBytes(groupMarkedSize(group)) }) }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -786,7 +766,7 @@ onBeforeUnmount(() => {
       data-testid="dup-cleanup-bar"
     >
       <div data-testid="dup-marked-summary" class="min-w-0 font-mono text-xs font-medium text-ink">
-        {{ t('webui.duplicates.markedSummary', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }, '{count} marked · {bytes}') }}
+        {{ t('webui.duplicates.markedSummary', { count: cleanupSummary.markedCount, bytes: formatReclaimBytes(cleanupSummary.markedBytes) }) }}
       </div>
       <button
         type="button"

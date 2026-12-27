@@ -224,7 +224,7 @@ const skippedTabCount = computed(() => Math.max(summaryCounts.value.skipped, ski
 /** Split localized "Issues ({count})" so only the numeric count is tinted amber. */
 const issuesTabParts = computed(() => {
   const countStr = String(issuesTabCount.value)
-  const label = t('modals.autoOrganizePreview.issuesTab', { count: issuesTabCount.value }, `Issues (${countStr})`)
+  const label = t('modals.autoOrganizePreview.issuesTab', { count: issuesTabCount.value })
   const idx = label.indexOf(countStr)
   if (idx < 0) return { before: label, count: '', after: '' }
   return { before: label.slice(0, idx), count: countStr, after: label.slice(idx + countStr.length) }
@@ -626,7 +626,7 @@ function openSettings(): void {
                   data-testid="filename-template-tab-moves"
                   @click="activeTab = 'moves'"
                 >
-                  {{ t('modals.autoOrganizePreview.movesTab', { count: plannedMoves.length }, `Moves (${plannedMoves.length})`) }}
+                  {{ t('modals.autoOrganizePreview.movesTab', { count: plannedMoves.length }) }}
                 </button>
                 <button
                   type="button"
@@ -637,7 +637,7 @@ function openSettings(): void {
                   data-testid="filename-template-tab-skipped"
                   @click="activeTab = 'skipped'"
                 >
-                  {{ t('modals.autoOrganizePreview.skippedTab', { count: skippedTabCount }, `Skipped (${skippedTabCount})`) }}
+                  {{ t('modals.autoOrganizePreview.skippedTab', { count: skippedTabCount }) }}
                 </button>
                 <button
                   type="button"

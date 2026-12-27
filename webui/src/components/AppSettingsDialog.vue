@@ -1844,7 +1844,7 @@ async function onOpenSettingsLocation(): Promise<void> {
     } else if (path) {
       railLocationError.value = !copied
       railLocationFeedback.value = copied
-        ? t('webui.recipes.pathCopiedToast', {}, 'Path copied')
+        ? t('webui.recipes.pathCopiedToast', {})
         : t('settings.openSettingsFileLocation.clipboardFallback', { path })
     }
   } catch (error) {

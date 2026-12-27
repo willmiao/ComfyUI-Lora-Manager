@@ -226,11 +226,7 @@ const tagSummaryText = computed(() => {
 })
 
 const tagSummaryTooltip = computed(() =>
-  t(
-    'webui.filter.tagCountsTooltip',
-    { include: filters.value.tagInclude.length, exclude: filters.value.tagExclude.length },
-    'Included: {include} · Excluded: {exclude}',
-  ),
+  t('webui.filter.tagCountsTooltip', { include: filters.value.tagInclude.length, exclude: filters.value.tagExclude.length }),
 )
 
 const doneLabel = computed(() =>
@@ -558,7 +554,7 @@ async function submitPresetSave(): Promise<void> {
     activePreset.value = name
     writeStorage(activePresetStorageKey, name)
     recordPresetUsed(name)
-    toast.success(t('toast.presets.created', { name }, `Preset "${name}" created`))
+    toast.success(t('toast.presets.created', { name }))
   } catch (error) {
     toast.error(t('toast.presets.saveFailed', {}))
   }
@@ -606,7 +602,7 @@ async function deletePreset(name: string): Promise<void> {
     if (activePreset.value === name) clearActivePreset()
     forgetPresetUsed(name)
     deleteConfirmName.value = ''
-    toast.success(t('toast.presets.deleted', { name }, `Preset "${name}" deleted`))
+    toast.success(t('toast.presets.deleted', { name }))
   } catch {
     toast.error(t('toast.presets.deleteFailed', {}))
   }

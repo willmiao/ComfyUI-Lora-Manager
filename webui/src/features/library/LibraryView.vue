@@ -360,7 +360,7 @@ function onRecipeDetailDeleted(): void {
 }
 const detailResourceKind = apiPrefix as DetailResourceKind
 const pageTitle = computed(() =>
-  apiPrefix === 'loras' ? t('webui.library.title', {}, 'LoRA Library') : (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback),
+  apiPrefix === 'loras' ? t('webui.library.title', {}) : (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback),
 )
 
 const { filters, update, setFolder, setSort, setFavoritesOnly, setUpdatesOnly, setRecursive, setBaseModels } =
@@ -691,23 +691,23 @@ const globalMenuItems = computed<ContextMenuActionItem[]>(() => {
   const allItems: ContextMenuActionItem[] = [
     {
       id: 'global-examples',
-      label: t('loras.contextMenu.downloadExamples', {}, 'Download Example Images'),
+      label: t('loras.contextMenu.downloadExamples', {}),
       group: 0,
       icon: Download,
       children: [
-        { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}, 'Download Missing'), group: 0, testid: 'global-menu-global-examples-missing' },
-        { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}, 'Re-process All'), group: 0, testid: 'global-menu-global-examples-force' },
+        { id: 'global-examples-missing', label: t('loras.contextMenu.downloadMissingExamples', {}), group: 0, testid: 'global-menu-global-examples-missing' },
+        { id: 'global-examples-force', label: t('loras.contextMenu.reprocessExamples', {}), group: 0, testid: 'global-menu-global-examples-force' },
       ],
     },
-    { id: 'global-check-updates', label: t('webui.updates.checkAll', {}, 'Check updates for all'), group: 0, icon: Shield },
-    { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}, 'Apply filename template to all'), group: 0, icon: FileText },
-    { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata'), group: 0, icon: Shield },
-    { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders'), group: 0, icon: FolderOpen },
-    { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}, 'Fetch all CivitAI metadata'), group: 0, icon: Download },
-    { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}, 'Auto-organize…'), group: 1, icon: FolderTree },
-    { id: 'global-excluded', label: t('webui.excluded.menuItem', {}, 'Excluded models'), group: 1, icon: EyeOff },
-    { id: 'global-duplicates', label: t('loras.controls.duplicates.title', {}, 'Find duplicates'), group: 1, icon: Files },
-    { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}, 'Group by model'), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
+    { id: 'global-check-updates', label: t('webui.updates.checkAll', {}), group: 0, icon: Shield },
+    { id: 'global-apply-template', label: t('globalContextMenu.applyFilenameTemplate', {}), group: 0, icon: FileText },
+    { id: 'global-fetch-licenses', label: t('globalContextMenu.fetchMissingLicenses.label', {}), group: 0, icon: Shield },
+    { id: 'global-cleanup-folders', label: t('webui.cleanupExamples.menuItem', {}), group: 0, icon: FolderOpen },
+    { id: 'global-fetch-all', label: t('webui.fetchAll.menuItem', {}), group: 0, icon: Download },
+    { id: 'global-auto-organize', label: t('webui.autoOrganize.title', {}), group: 1, icon: FolderTree },
+    { id: 'global-excluded', label: t('webui.excluded.menuItem', {}), group: 1, icon: EyeOff },
+    { id: 'global-duplicates', label: t('loras.controls.duplicates.title', {}), group: 1, icon: Files },
+    { id: 'global-group-by-model', label: t('globalContextMenu.groupByModel.label', {}), group: 2, icon: Layers, checked: Boolean(ui.settings.group_by_model) },
   ]
   return allItems.filter((item) => {
     if (item.id === 'global-apply-template' && !profile.supportsFilenameTemplate) return false
@@ -725,13 +725,13 @@ async function onFetchMissingLicenses(): Promise<void> {
     const res = await modelApi.fetchMissingLicenses()
     const count = Array.isArray(res.updated) ? res.updated.length : 0
     if (count > 0) {
-      toast.success(t('globalContextMenu.fetchMissingLicenses.success', { count, typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }, `Updated license metadata for ${count} LoRAs`))
+      toast.success(t('globalContextMenu.fetchMissingLicenses.success', { count, typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }))
       void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     } else {
-      toast.info(t('globalContextMenu.fetchMissingLicenses.none', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }, 'All LoRAs already have license metadata'))
+      toast.info(t('globalContextMenu.fetchMissingLicenses.none', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback) }))
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('globalContextMenu.fetchMissingLicenses.error', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback), message: '' }, 'Failed to refresh license metadata'))
+    toast.error((error as Error)?.message || t('globalContextMenu.fetchMissingLicenses.error', { typePlural: (profile.pluralNounKey ? t(profile.pluralNounKey, {}) : profile.pluralNounFallback), message: '' }))
   } finally {
     fetchLicensesBusy.value = false
   }
@@ -776,7 +776,7 @@ const cardMenuEnrichState = computed(() => {
   const base = enrichSourceMenuState(cardMenuModel.value, modelSourcesQuery.data.value, t)
   if (base.disabled) return base
   return ui.settings.llm_configured === false
-    ? { disabled: false, hint: t('webui.agentEnrich.setupHint', {}, 'Setup…') }
+    ? { disabled: false, hint: t('webui.agentEnrich.setupHint', {}) }
     : {}
 })
 
@@ -873,7 +873,7 @@ async function copyWithToast(value: string, message: string): Promise<void> {
     await copyText(value)
     toast.success(message)
   } catch {
-    toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+    toast.error(t('webui.library.clipboardFailed', {}))
   }
 }
 
@@ -1032,7 +1032,7 @@ async function uploadCardPreview(model: LoraModel, file: File): Promise<void> {
   const isAllowed = file.type.startsWith('image/') || file.type === 'video/mp4'
   if (!isAllowed) {
     toast.error(
-      t('toast.api.previewDropInvalid', { name: file.name }, `Only images or MP4 videos can be used as a preview (${file.name}).`),
+      t('toast.api.previewDropInvalid', { name: file.name }),
     )
     return
   }
@@ -1050,14 +1050,10 @@ async function uploadCardPreview(model: LoraModel, file: File): Promise<void> {
       : undefined
     if (cacheBusted) patchModelInListCache(model.file_path, { preview_url: cacheBusted })
     void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
-    toast.success(t('toast.api.previewUpdated', {}, 'Preview updated successfully'))
+    toast.success(t('toast.api.previewUpdated', {}))
   } catch (error) {
     toast.error(
-      t(
-        'webui.detail.setPreviewFailed',
-        { message: (error as Error)?.message || '' },
-        `Failed to set preview: ${(error as Error)?.message || ''}`,
-      ),
+      t('webui.detail.setPreviewFailed', { message: (error as Error)?.message || '' }),
     )
   } finally {
     previewUploadBusy.value = false
@@ -1070,26 +1066,26 @@ function onDropPreview(model: LoraModel, file: File): void {
 
 async function onOpenExampleImagesFolder(model: LoraModel): Promise<void> {
   if (!model.sha256) {
-    toast.warning(t('webui.detail.ratingNeedsHash', {}, 'Model hash is not ready yet.'))
+    toast.warning(t('webui.detail.ratingNeedsHash', {}))
     return
   }
   try {
     const result = await openExampleImagesFolder(model.sha256)
     if (result.mode === 'clipboard' && result.path) {
-      await copyWithToast(result.path, t('uiHelpers.exampleImages.copiedPath', { path: result.path }, 'Path copied to clipboard: {{path}}'))
+      await copyWithToast(result.path, t('uiHelpers.exampleImages.copiedPath', { path: result.path }))
       return
     }
     if (result.mode === 'uri' && result.uri) {
       if (result.uri.startsWith('http://') || result.uri.startsWith('https://')) {
         window.open(result.uri, '_blank', 'noopener,noreferrer')
       } else {
-        await copyWithToast(result.uri, t('uiHelpers.exampleImages.copiedUri', { uri: result.uri }, 'Link copied to clipboard: {{uri}}'))
+        await copyWithToast(result.uri, t('uiHelpers.exampleImages.copiedUri', { uri: result.uri }))
       }
       return
     }
-    toast.success(t('uiHelpers.exampleImages.opened', {}, 'Opened example images folder'))
+    toast.success(t('uiHelpers.exampleImages.opened', {}))
   } catch (error) {
-    toast.error((error as Error)?.message || t('uiHelpers.exampleImages.failedToOpen', {}, 'Could not open example images folder'))
+    toast.error((error as Error)?.message || t('uiHelpers.exampleImages.failedToOpen', {}))
   }
 }
 
@@ -1126,9 +1122,9 @@ async function onQuantSave(value: string | null): Promise<void> {
     patchModelInListCache(model.file_path, { quantization: nextQuant, quantization_source: nextSource })
     void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
     quantPop.open = false
-    toast.success(t('webui.card.quantSaved', {}, 'Precision updated'))
+    toast.success(t('webui.card.quantSaved', {}))
   } catch (error) {
-    toast.error((error as Error)?.message || t('modelCard.favorites.updateFailed', {}, 'Could not save change'))
+    toast.error((error as Error)?.message || t('modelCard.favorites.updateFailed', {}))
   } finally {
     quantPop.busy = false
   }
@@ -1159,9 +1155,9 @@ async function onModelRatingSelect(level: number): Promise<void> {
     await modelApi.saveMetadata(model.file_path, { preview_nsfw_level: level })
     patchModelInListCache(model.file_path, { preview_nsfw_level: level })
     void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
-    toast.success(t('toast.contextMenu.contentRatingSet', { level: String(level) }, 'Content rating updated'))
+    toast.success(t('toast.contextMenu.contentRatingSet', { level: String(level) }))
   } catch (error) {
-    toast.error((error as Error)?.message || t('toast.contextMenu.contentRatingFailed', { message: '' }, 'Failed to set content rating'))
+    toast.error((error as Error)?.message || t('toast.contextMenu.contentRatingFailed', { message: '' }))
   } finally {
     ratingPop.busy = false
   }
@@ -1172,9 +1168,9 @@ async function onRefreshModelMetadata(model: LoraModel): Promise<void> {
     await modelApi.fetchMetadataRefresh(model.file_path)
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
-    toast.success(t('webui.menu.metadataRefreshed', {}, 'Metadata refreshed from CivitAI'))
+    toast.success(t('webui.menu.metadataRefreshed', {}))
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}, 'Could not refresh metadata'))
+    toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}))
   }
 }
 
@@ -1215,7 +1211,7 @@ async function sendModelsToWorkflow(
 ): Promise<void> {
   if (!models.length) return
   if (ui.settings.standalone_mode) {
-    toast.warning(t('webui.workflow.unavailableStandalone', {}, 'Unavailable in standalone mode — use Copy syntax'))
+    toast.warning(t('webui.workflow.unavailableStandalone', {}))
     return
   }
   if (profile.sendKind !== 'lora') {
@@ -1226,7 +1222,7 @@ async function sendModelsToWorkflow(
     const nodesMap = await fetchWorkflowRegistry()
     const targets = filterLoraTargetNodes(nodesMap, ui.settings)
     if (!targets.length) {
-      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
+      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}))
       return
     }
     if (targets.length === 1) {
@@ -1243,11 +1239,11 @@ async function sendModelsToWorkflow(
     sendSuccessCallback.value = onSuccess || null
   } catch (error) {
     if (isStandaloneRegistryError(error)) {
-      toast.warning(t('toast.general.cannotInteractStandalone', {}, 'Workflow actions are unavailable in standalone mode.'))
+      toast.warning(t('toast.general.cannotInteractStandalone', {}))
     } else if (error instanceof WorkflowBridgeError && error.kind === 'empty') {
-      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
+      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}))
     } else {
-      toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}, 'Could not reach ComfyUI workflow registry.'))
+      toast.error((error as Error)?.message || t('uiHelpers.workflow.communicationFailed', {}))
     }
   }
 }
@@ -1333,12 +1329,12 @@ async function performLoraSend(
     await updateLoraCode({ lora_code: syntax, mode, node_ids: selectedRefs })
     toast.success(
       mode === 'replace'
-        ? t('uiHelpers.workflow.loraReplaced', {}, 'LoRA replaced in workflow')
-        : t('uiHelpers.workflow.loraAdded', {}, 'LoRA added to workflow'),
+        ? t('uiHelpers.workflow.loraReplaced', {})
+        : t('uiHelpers.workflow.loraAdded', {}),
     )
     return true
   } catch (error) {
-    toast.error((error as Error)?.message || t('uiHelpers.workflow.loraFailedToSend', {}, 'Failed to send LoRA to workflow'))
+    toast.error((error as Error)?.message || t('uiHelpers.workflow.loraFailedToSend', {}))
     return false
   }
 }
@@ -1369,10 +1365,10 @@ async function onNodeSelectorExclude(comfyClass: string): Promise<void> {
     const updated = await addNodeClassExclusion(comfyClass, ui.settings)
     ui.settings.send_to_workflow_exclusions = updated
     sendSelector.nodes = sendSelector.nodes.filter((node) => node.comfyClass !== comfyClass)
-    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }, `${comfyClass} will not be suggested`))
+    toast.success(t('uiHelpers.workflow.nodeTypeExcluded', { type: comfyClass }))
     if (!sendSelector.nodes.length) {
       sendSelector.open = false
-      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}, 'No LoRA-compatible nodes found in the current workflow.'))
+      toast.warning(t('uiHelpers.workflow.noSupportedNodes', {}))
     }
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.library.saveNodeExclusionFailed', {}))
@@ -1414,11 +1410,11 @@ const subtypeQuickOptions = computed(() => {
 })
 const modelTypeQuickLabel = computed(() => {
   const selected = filters.value.modelTypes
-  if (!selected.length) return t('loras.controls.modelType.all', {}, 'All types')
+  if (!selected.length) return t('loras.controls.modelType.all', {})
   if (selected.length === 1) {
     return subtypeQuickOptions.value.find((o) => o.value === selected[0])?.label || selected[0]
   }
-  return t('loras.controls.modelType.multiple', { count: selected.length }, `${selected.length} types`)
+  return t('loras.controls.modelType.multiple', { count: selected.length })
 })
 
 function toggleQuickModelType(type: string): void {
@@ -1457,7 +1453,7 @@ async function toggleGroupByModel(): Promise<void> {
     ui.settings.group_by_model = next
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.library.groupToggleFailed', {}, 'Could not update grouping setting'))
+    toast.error((error as Error)?.message || t('webui.library.groupToggleFailed', {}))
   }
 }
 
@@ -1499,7 +1495,7 @@ async function onOpenExampleImagesSmart(model: LoraModel): Promise<void> {
 
 async function onCardDownloadExamples(model: LoraModel, force: boolean): Promise<void> {
   if (!model.sha256) {
-    toast.warning(t('webui.bulk.noExampleHashes', {}, 'Selected models have no hashes available for example download'))
+    toast.warning(t('webui.bulk.noExampleHashes', {}))
     return
   }
   if (!String(ui.settings.example_images_path || '').trim()) {
@@ -1523,7 +1519,7 @@ async function onFooterDownloadExamples(): Promise<void> {
     return
   }
   if (!model.sha256) {
-    toast.warning(t('webui.bulk.noExampleHashes', {}, 'Selected models have no hashes available for example download'))
+    toast.warning(t('webui.bulk.noExampleHashes', {}))
     return
   }
   footerChoice.busy = true
@@ -1579,15 +1575,15 @@ async function onCardLinkSubmit(result: LinkInputResult): Promise<void> {
         modelVersionId: result.modelVersionId,
         source: result.source,
       })
-      toast.success(t('webui.metadata.relinked', {}, 'Model relinked to CivitAI'))
+      toast.success(t('webui.metadata.relinked', {}))
     } else {
       await setModelSourceUrl(cardLinkDialog.filePath, result.sourceUrl)
-      toast.success(t('webui.metadata.sourceLinked', {}, 'Model source URL linked'))
+      toast.success(t('webui.metadata.sourceLinked', {}))
     }
     cardLinkDialog.open = false
     await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   } catch (error) {
-    cardLinkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {}, 'Could not link model source')
+    cardLinkDialog.error = (error as Error)?.message || t('webui.metadata.linkFailed', {})
   } finally {
     cardLinkDialog.busy = false
   }
@@ -1717,16 +1713,16 @@ async function restoreExcludedModel(model: LoraModel): Promise<void> {
     void queryClient.invalidateQueries({ queryKey: [apiPrefix, 'excluded-list'] })
     void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
     void queryClient.invalidateQueries({ queryKey: folderTreeKey })
-    toast.info(t('webui.excluded.restoredToast', {}, 'Restored to library'), {
+    toast.info(t('webui.excluded.restoredToast', {}), {
       duration: 20000,
-      actionLabel: t('toast.undo.action', {}, 'Undo'),
+      actionLabel: t('toast.undo.action', {}),
       onAction: async () => {
         try {
           await modelApi.setExcluded(filePath, true)
           await queryClient.invalidateQueries({ queryKey: [apiPrefix, 'excluded-list'] })
           void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
           void queryClient.invalidateQueries({ queryKey: folderTreeKey })
-          toast.success(t('webui.excluded.reExcludedToast', {}, 'Excluded again'))
+          toast.success(t('webui.excluded.reExcludedToast', {}))
         } catch (err) {
           toast.error((err as Error)?.message || t('webui.excluded.undoRestoreFailed', {}))
         }
@@ -1774,14 +1770,14 @@ async function runCheckUpdatesAll(skipConfirm = false): Promise<void> {
     if (gateSummary.total > 0) {
       toast.info(gateText, {
         duration: 15000,
-        actionLabel: t('webui.updates.showUpdates', {}, 'Show updates'),
+        actionLabel: t('webui.updates.showUpdates', {}),
         onAction: () => { void update({ updatesOnly: true }, { push: true }) },
       })
     } else {
       toast[recordsCount ? 'success' : 'info'](
         t('webui.updates.checkDone', { count: recordsCount }),
         {
-          actionLabel: recordsCount ? t('webui.updates.showUpdates', {}, 'Show updates') : undefined,
+          actionLabel: recordsCount ? t('webui.updates.showUpdates', {}) : undefined,
           onAction: recordsCount ? () => { void update({ updatesOnly: true }, { push: true }) } : undefined,
         },
       )
@@ -1902,11 +1898,11 @@ async function onFetchAllMetadata(): Promise<void> {
   } catch (error) {
     const msg = (error as Error)?.message || ''
     if (/already running/i.test(msg)) {
-      toast.info(t('webui.fetchAll.alreadyRunning', {}, 'Bulk metadata fetch is already running'))
+      toast.info(t('webui.fetchAll.alreadyRunning', {}))
     } else if (/abort|timeout|timed out/i.test(msg)) {
       toast.info(t('webui.fetchAll.continuesInTasks', {}))
     } else {
-      toast.error(msg || t('webui.fetchAll.failed', {}, 'Could not fetch metadata from CivitAI'))
+      toast.error(msg || t('webui.fetchAll.failed', {}))
     }
   } finally {
     fetchAllBusy.value = false
@@ -1924,13 +1920,13 @@ async function onCleanupExampleFolders(): Promise<void> {
       if (moved > 0) {
         toast.success(t('webui.cleanupExamples.done', { count: moved }))
       } else {
-        toast.info(t('webui.cleanupExamples.none', {}, 'No orphaned example image folders to clean'))
+        toast.info(t('webui.cleanupExamples.none', {}))
       }
       if (r.partial_success) {
         toast.warning(t('webui.cleanupExamples.partial', { count: failures }))
       }
     } else {
-      toast.error(String(r.error || t('webui.cleanupExamples.error', {}, 'Could not clean example image folders')))
+      toast.error(String(r.error || t('webui.cleanupExamples.error', {})))
     }
   } catch (error) {
     toast.error((error as Error)?.message || t('webui.cleanupExamples.error', {}))
@@ -1968,7 +1964,7 @@ function onOpenVersions(model: LoraModel): void {
   const info = (model.civitai || {}) as { modelId?: unknown; model_id?: unknown }
   const rawId = info.modelId ?? info.model_id
   if (rawId === undefined || rawId === null || rawId === '') {
-    toast.info(t('webui.library.noCivitaiModelId', {}, 'This model has no CivitAI model ID.'))
+    toast.info(t('webui.library.noCivitaiModelId', {}))
     return
   }
   void update(
@@ -1999,15 +1995,15 @@ function loraAvailabilityChipLabel(status: string): string {
 
 function licenseChipLabel(key: string): string {
   const map: Record<string, string> = {
-    noCredit: t('header.filter.noCreditRequired', {}, 'No credit required'),
-    noCreditRequired: t('header.filter.noCreditRequired', {}, 'No credit required'),
-    allowSelling: t('header.filter.allowSellingGeneratedContent', {}, 'Allow selling'),
-    allowSellingGeneratedContent: t('header.filter.allowSellingGeneratedContent', {}, 'Allow selling'),
-    sellModel: t('header.filter.sellModel', {}, 'Sell model'),
-    mergeRelicense: t('header.filter.mergeRelicense', {}, 'Different merge permissions'),
-    genServices: t('header.filter.generationServices', {}, 'Generation services'),
-    merges: t('header.filter.merges', {}, 'Merges'),
-    mergePermission: t('header.filter.merges', {}, 'Merges'),
+    noCredit: t('header.filter.noCreditRequired', {}),
+    noCreditRequired: t('header.filter.noCreditRequired', {}),
+    allowSelling: t('header.filter.allowSellingGeneratedContent', {}),
+    allowSellingGeneratedContent: t('header.filter.allowSellingGeneratedContent', {}),
+    sellModel: t('header.filter.sellModel', {}),
+    mergeRelicense: t('header.filter.mergeRelicense', {}),
+    genServices: t('header.filter.generationServices', {}),
+    merges: t('header.filter.merges', {}),
+    mergePermission: t('header.filter.merges', {}),
   }
   if (map[key]) return map[key]
   const spaced = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
@@ -2015,7 +2011,7 @@ function licenseChipLabel(key: string): string {
 }
 
 function tagChipDisplay(tag: string): string {
-  return tag === '__no_tags__' ? t('header.filter.noTags', {}, 'No tags') : tag
+  return tag === '__no_tags__' ? t('header.filter.noTags', {}) : tag
 }
 
 function clearFacetChip(patch: Partial<LibraryFilters>): void {
@@ -2033,8 +2029,8 @@ const filterChips = computed<FilterChipItem[]>(() => {
     chips.push({
       key: 'recursive-off',
       label: filters.value.folder === ''
-        ? t('webui.library.rootFilesOnly', {}, 'Root files only')
-        : t('webui.library.directFilesOnly', {}, 'Direct files only'),
+        ? t('webui.library.rootFilesOnly', {})
+        : t('webui.library.directFilesOnly', {}),
       clear: () => void setRecursive(true),
       tone: 'include',
     })
@@ -2044,7 +2040,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
       key: 'vlm',
       label: filters.value.vlmBaseModel
         ? `${filters.value.vlmLabel || filters.value.vlmModelId} · ${filters.value.vlmBaseModel}`
-        : t('webui.library.allVersionsChip', { name: filters.value.vlmLabel || filters.value.vlmModelId }, `All versions: ${filters.value.vlmLabel || filters.value.vlmModelId}`),
+        : t('webui.library.allVersionsChip', { name: filters.value.vlmLabel || filters.value.vlmModelId }),
       clear: () => void update({ vlmModelId: '', vlmBaseModel: '', vlmLabel: '' }, { push: true }),
       tone: 'include',
     })
@@ -2052,7 +2048,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
   if (filters.value.search.trim()) {
     chips.push({
       key: 'search',
-      label: `${t('header.search.label', {}, 'Search')}: ${filters.value.search.trim()}`,
+      label: `${t('header.search.label', {})}: ${filters.value.search.trim()}`,
       clear: () => void setSearchOnly(''),
       tone: 'include',
     })
@@ -2062,8 +2058,8 @@ const filterChips = computed<FilterChipItem[]>(() => {
       key: `base:${baseModel}`,
       label:
         baseModel === EMPTY_WILDCARD_MARKER
-          ? t('webui.filters.noBaseMatches', {}, 'Base: No preset matches')
-          : `${t('webui.library.baseModelChip', {}, 'Base')}: ${baseModel}`,
+          ? t('webui.filters.noBaseMatches', {})
+          : `${t('webui.library.baseModelChip', {})}: ${baseModel}`,
       clear: () => clearFacetChip({ baseModels: filters.value.baseModels.filter((item) => item !== baseModel) }),
       tone: 'include',
     })
@@ -2087,7 +2083,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
   for (const type of filters.value.modelTypes) {
     chips.push({
       key: `type:${type}`,
-      label: `${t('webui.library.typeChip', {}, 'Type')}: ${modelTypeChipLabel(type)}`,
+      label: `${t('webui.library.typeChip', {})}: ${modelTypeChipLabel(type)}`,
       clear: () => clearFacetChip({ modelTypes: filters.value.modelTypes.filter((t) => t !== type) }),
       tone: 'include',
     })
@@ -2128,7 +2124,7 @@ const filterChips = computed<FilterChipItem[]>(() => {
   for (const [key, state] of Object.entries(filters.value.license || {})) {
     chips.push({
       key: `lic:${key}`,
-      label: `${state === 'exclude' ? '−' : '+'} ${t('header.filter.license', {}, 'License')}: ${licenseChipLabel(key)}`,
+      label: `${state === 'exclude' ? '−' : '+'} ${t('header.filter.license', {})}: ${licenseChipLabel(key)}`,
       clear: () => {
         const nextLicense = { ...filters.value.license }
         delete nextLicense[key]
@@ -2408,11 +2404,11 @@ const refreshMutation = useMutation({
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
       queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
-    toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
+    toast.success(t('webui.library.refreshed', {}))
   },
   onError: (error: unknown) => {
     toast.error(
-      t('webui.library.refreshFailed', { message: (error as Error)?.message || '' }, 'Could not refresh the library.'),
+      t('webui.library.refreshFailed', { message: (error as Error)?.message || '' }),
     )
   },
 })
@@ -2437,10 +2433,10 @@ const scanRootMutation = useMutation({
       queryClient.invalidateQueries({ queryKey: ['stats'] }),
       queryClient.invalidateQueries({ queryKey: folderTreeKey }),
     ])
-    toast.success(t('webui.library.refreshed', {}, 'Library refreshed.'))
+    toast.success(t('webui.library.refreshed', {}))
   },
   onError: () => {
-    toast.error(t('webui.library.refreshFailed', {}, 'Could not refresh the library.'))
+    toast.error(t('webui.library.refreshFailed', {}))
   },
 })
 function scanSingleRoot(root: string): void {
@@ -2543,7 +2539,7 @@ async function onCopySyntax(model: LoraModel): Promise<void> {
       await copyText(model.file_name)
       toast.success(t('modelCard.actions.modelNameCopied', {}))
     } catch {
-      toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+      toast.error(t('webui.library.clipboardFailed', {}))
     }
     return
   }
@@ -2552,14 +2548,14 @@ async function onCopySyntax(model: LoraModel): Promise<void> {
     await copyText(copy.text)
     toast.success(t(copy.messageKey, {}, copy.fallbackMessage))
   } catch {
-    toast.error(t('webui.library.clipboardFailed', {}, 'Could not copy to clipboard.'))
+    toast.error(t('webui.library.clipboardFailed', {}))
   }
 }
 
 function onOpenSource(model: LoraModel): void {
   const target = getCivitaiTarget(model)
   if (!target) {
-    toast.warning(t('modelCard.actions.notAvailableFromCivitai', {}, 'Not available from CivitAI'))
+    toast.warning(t('modelCard.actions.notAvailableFromCivitai', {}))
     return
   }
   window.open(target.url, '_blank', 'noopener,noreferrer')
@@ -2595,8 +2591,8 @@ const favoriteMutation = useMutation({
   onSuccess: async (_data, { next }) => {
     toast.success(
       next
-        ? t('modelCard.favorites.added', {}, 'Added to favorites')
-        : t('modelCard.favorites.removed', {}, 'Removed from favorites'),
+        ? t('modelCard.favorites.added', {})
+        : t('modelCard.favorites.removed', {}),
     )
     // In the Favorites-only view an unstarred card should leave the list.
     if (next === false && filters.value.favoritesOnly) {
@@ -2607,7 +2603,7 @@ const favoriteMutation = useMutation({
     const prev = favoriteCacheRollback.get(model.file_path)
     if (prev !== undefined) patchModelInListCache(model.file_path, { favorite: prev })
     delete favoriteOverrides[model.file_path]
-    toast.error(t('modelCard.favorites.updateFailed', {}, 'Failed to update favorite status'))
+    toast.error(t('modelCard.favorites.updateFailed', {}))
   },
   onSettled: (_data, _error, { model }) => {
     favoriteCacheRollback.delete(model.file_path)
@@ -2681,7 +2677,7 @@ async function onBulkFavorite(): Promise<void> {
   if (!summary.cancelled) {
     toast[summary.failed > 0 ? 'warning' : 'success'](
       summary.failed > 0
-        ? t('webui.bulk.partialResult', { ok: summary.succeeded, fail: summary.failed }, `${summary.succeeded} updated, ${summary.failed} failed`)
+        ? t('webui.bulk.partialResult', { ok: summary.succeeded, fail: summary.failed })
         : next
           ? t('webui.bulk.favoriteDone', { count: summary.succeeded })
           : t('webui.bulk.unfavoriteDone', { count: summary.succeeded }),
@@ -2914,9 +2910,9 @@ async function runBulkLoop(
   const failHint = firstFail ? ` (${firstFail.split('/').pop()})` : ''
   toast[summary.failed > 0 || summary.cancelled ? 'warning' : 'success'](
     summary.cancelled
-      ? t('webui.bulk.cancelledSummary', { ok: summary.succeeded }, `Cancelled after ${summary.succeeded} updated`)
+      ? t('webui.bulk.cancelledSummary', { ok: summary.succeeded })
       : summary.failed > 0
-        ? t('webui.bulk.partialResultFail', { ok: summary.succeeded, fail: summary.failed, name: failHint }, `${summary.succeeded} updated, ${summary.failed} failed${failHint}`)
+        ? t('webui.bulk.partialResultFail', { ok: summary.succeeded, fail: summary.failed, name: failHint })
         : bulkDoneSummaryText(apiPrefix, summary.succeeded),
   )
   // D11: auto-exit bulk on completed run (not user cancellation).
@@ -3107,7 +3103,7 @@ async function loadMoveData(force = false): Promise<void> {
     moveTree.value = tree
     moveDataLoaded.value = true
   } catch (error) {
-    toast.error((error as Error)?.message || t('webui.bulk.moveLoadFailed', {}, 'Could not load destination folders'))
+    toast.error((error as Error)?.message || t('webui.bulk.moveLoadFailed', {}))
   }
 }
 
@@ -3168,9 +3164,9 @@ async function onMoveCreateFolder(absPath: string): Promise<void> {
     await modelApi.createFolder(absPath)
     await loadMoveData(true)
     void queryClient.invalidateQueries({ queryKey: folderTreeKey })
-    toast.success(t('webui.folder.created', {}, 'Folder created'))
+    toast.success(t('webui.folder.created', {}))
   } catch (error) {
-    moveState.createError = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {}, 'Could not create folder')
+    moveState.createError = (error as Error)?.message || t('webui.bulk.moveCreateFolderFailed', {})
   } finally {
     moveState.createBusy = false
   }
@@ -3200,7 +3196,7 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
         const reason = String(failedItems[0]?.message || '').trim()
         const details = `${names}${more}${reason ? ` — ${reason}` : ''}`
         toast.warning(
-          t('webui.bulk.movePartialDetail', { ok: summary.success_count, fail: summary.failure_count, details }, `${summary.success_count} moved, ${summary.failure_count} failed: ${details}`),
+          t('webui.bulk.movePartialDetail', { ok: summary.success_count, fail: summary.failure_count, details }),
           { duration: 9000, fixedDeadline: true },
         )
         // Keep failed items selected and the dialog open so the user can retry them immediately.
@@ -3213,7 +3209,7 @@ async function onMoveSubmit(payload: { targetPath: string; useDefaultPaths: bool
       }
     }
   } catch (error) {
-    toast.error((error as Error)?.message || t('modals.autoOrganizePreview.reasons.move_failed', {}, 'Move failed'))
+    toast.error((error as Error)?.message || t('modals.autoOrganizePreview.reasons.move_failed', {}))
   } finally {
     moveState.busy = false
   }
@@ -3267,7 +3263,7 @@ async function onBulkCheckUpdates(): Promise<void> {
     .map((m) => m.civitai?.modelId || m.civitai?.model_id || (typeof m.civitai?.id === 'number' ? undefined : undefined))
     .filter((id): id is number => typeof id === 'number' && id > 0)
   if (!ids.length) {
-    toast.warning(t('webui.bulk.noCivitaiIds', {}, 'Selected models have no CivitAI model IDs.'))
+    toast.warning(t('webui.bulk.noCivitaiIds', {}))
     return
   }
   try {
@@ -3286,7 +3282,7 @@ async function onSingleCardCheckUpdates(model: LoraModel): Promise<void> {
   const raw = model.civitai?.modelId || model.civitai?.model_id || (model as unknown as { model_id?: number }).model_id
   const id = typeof raw === 'number' ? raw : Number(raw)
   if (!Number.isFinite(id) || id <= 0) {
-    toast.warning(t('webui.bulk.noCivitaiIds', {}, 'This model has no CivitAI model ID.'))
+    toast.warning(t('webui.bulk.noCivitaiIds', {}))
     return
   }
   try {
@@ -3309,16 +3305,12 @@ async function onBulkDownloadExamples(force = false): Promise<void> {
     .map((m) => m.sha256 || '')
     .filter(Boolean)
   if (!hashes.length) {
-    toast.warning(t('webui.bulk.noExampleHashes', {}, 'Selected models have no hashes available for example download'))
+    toast.warning(t('webui.bulk.noExampleHashes', {}))
     return
   }
   if (hashes.length < selection.count) {
     toast.warning(
-      t(
-        'webui.bulk.examplePartialHashes',
-        { count: hashes.length },
-        `Only ${hashes.length} selected models have known hashes; downloading examples for those`,
-      ),
+      t('webui.bulk.examplePartialHashes', { count: hashes.length }),
     )
   }
   try {
@@ -3384,7 +3376,7 @@ async function onConfirmAction(): Promise<void> {
       confirmState.open = false
       void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
       void queryClient.invalidateQueries({ queryKey: folderTreeKey })
-      toast.success(t('webui.bulk.excludedOk', {}, 'Model excluded from library'))
+      toast.success(t('webui.bulk.excludedOk', {}))
       return
     }
     const res = kind === 'bulk-delete' ? await modelApi.bulkDelete(paths) : await modelApi.deleteModel(paths[0]!)
@@ -3431,7 +3423,7 @@ async function onConfirmAction(): Promise<void> {
       pushToast(message, {
         duration: undoDurationMs,
         fixedDeadline: true,
-        actionLabel: t('toast.undo.action', {}, 'Undo'),
+        actionLabel: t('toast.undo.action', {}),
         onAction: async () => {
           if (undoUsed) return
           undoUsed = true
@@ -3439,11 +3431,11 @@ async function onConfirmAction(): Promise<void> {
             for (const batchId of batchIds) await undoDeleteBatch(batchId)
             await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
             await queryClient.invalidateQueries({ queryKey: folderTreeKey })
-            toast.success(t('toast.undo.restored', {}, 'Item restored'))
+            toast.success(t('toast.undo.restored', {}))
           } catch (error) {
             undoUsed = false
             const message = (error as Error)?.message || ''
-            toast.error(t('toast.undo.failed', { error: message }, `Undo failed: ${message}`))
+            toast.error(t('toast.undo.failed', { error: message }))
           }
         },
       })
@@ -3679,7 +3671,7 @@ const activeSortGroups = computed<SortGroup[]>(() => (isRecipeLibrary.value ? re
 
 const currentSortLabel = computed(() => {
   if (String(filters.value.sort).startsWith('random') && !isRecipeLibrary.value) {
-    return t('loras.controls.sort.random', {}, 'Random')
+    return t('loras.controls.sort.random', {})
   }
   const allOptions = activeSortGroups.value.flatMap((group) => group.options)
   const found = allOptions.find((option) => option.value === filters.value.sort)
@@ -3874,15 +3866,15 @@ function clearFilters(): void {
               type="button"
               class="grid size-7 flex-none place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink"
               :data-testid="sidebar.isNarrow ? 'sidebar-drawer-trigger' : 'sidebar-restore-button'"
-              :aria-label="t('sidebar.showSidebar', {}, 'Show sidebar')"
-              :title="t('sidebar.showSidebar', {}, 'Show sidebar')"
+              :aria-label="t('sidebar.showSidebar', {})"
+              :title="t('sidebar.showSidebar', {})"
               @click="sidebar.isNarrow ? sidebar.openDrawer() : sidebar.setHidden(false)"
             >
               <PanelLeft :size="14" :stroke-width="1.7" aria-hidden="true" />
             </button>
 
             <template v-if="excludedMode">
-              <h1 class="m-0 text-[15.5px] font-semibold leading-none text-ink-strong">{{ t('webui.excluded.bannerTitle', {}, 'Excluded models') }}</h1>
+              <h1 class="m-0 text-[15.5px] font-semibold leading-none text-ink-strong">{{ t('webui.excluded.bannerTitle', {}) }}</h1>
               <span
                 class="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-accent"
                 data-testid="excluded-count-badge"
@@ -3906,7 +3898,7 @@ function clearFilters(): void {
                     <button
                       type="button"
                       class="grid size-5 place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
-                      :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
+                      :aria-label="t('webui.folder.switchFolderAria', {})"
                       data-testid="crumb-menu-root"
                     >
                       <ChevronDown :size="11" aria-hidden="true" />
@@ -3947,7 +3939,7 @@ function clearFilters(): void {
                       <button
                         type="button"
                         class="grid size-5 flex-none place-items-center rounded text-subtle hover:bg-hover hover:text-ink"
-                        :aria-label="t('webui.folder.switchFolderAria', {}, 'Switch folder')"
+                        :aria-label="t('webui.folder.switchFolderAria', {})"
                         :data-testid="`crumb-menu-${crumb.path}`"
                       >
                         <ChevronDown :size="11" aria-hidden="true" />
@@ -3977,8 +3969,8 @@ function clearFilters(): void {
               v-if="hasNarrowingFilter"
               role="img"
               class="-ml-2 inline-flex size-3 flex-none items-center justify-center"
-              :aria-label="t('header.filter.title', {}, 'Filters')"
-              :title="t('header.filter.title', {}, 'Filters')"
+              :aria-label="t('header.filter.title', {})"
+              :title="t('header.filter.title', {})"
               data-testid="location-filter-active-dot"
             ><span class="size-1.5 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" /></span>
             </template>
@@ -4004,13 +3996,13 @@ function clearFilters(): void {
                 </DropdownMenuTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuContent align="end" :side-offset="8" class="z-[70] min-w-[184px] rounded-xl border-[var(--lm-menu-border)] bg-[var(--lm-menu-bg)] p-1.5 shadow-[var(--lm-menu-shadow)]" @close-auto-focus="onModelTypeMenuCloseAutoFocus">
-                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}, 'Model Types') }}</DropdownMenuLabel>
+                    <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">{{ t('header.filter.modelTypes', {}) }}</DropdownMenuLabel>
                     <DropdownMenuItem
                       class="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none data-[highlighted]:bg-[var(--lm-menu-hover)]"
                       data-testid="model-type-option-all"
                       @select="clearQuickModelTypes"
                     >
-                      <span>{{ t('loras.controls.modelType.all', {}, 'All Types') }}</span>
+                      <span>{{ t('loras.controls.modelType.all', {}) }}</span>
                       <Check v-if="!filters.modelTypes.length" :size="13" class="text-accent" aria-hidden="true" />
                     </DropdownMenuItem>
                     <DropdownMenuItem
@@ -4034,8 +4026,8 @@ function clearFilters(): void {
                     @keydown="onSortMenuTriggerKeydown"
                     @pointerdown="onSortMenuTriggerPointerdown"
                     class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 lm-t-sm text-ink-soft transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                    :aria-label="t('loras.controls.sort.title', {}, 'Sort models by...')"
-                    :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}, 'Sorting is fixed to version order while viewing local versions') : undefined"
+                    :aria-label="t('loras.controls.sort.title', {})"
+                    :title="filters.vlmModelId ? t('webui.sort.vlmDisabledHint', {}) : undefined"
                     :disabled="Boolean(filters.vlmModelId)"
                   >
                     <ArrowUpDown :size="13" :stroke-width="1.7" class="text-muted" aria-hidden="true" />
@@ -4086,7 +4078,7 @@ function clearFilters(): void {
                     : 'text-muted hover:bg-hover hover:text-ink'
                 "
                 :aria-pressed="filters.favoritesOnly"
-                :title="t('loras.controls.favorites.title', {}, 'Show Favorites Only')"
+                :title="t('loras.controls.favorites.title', {})"
                 @click="setFavoritesOnly(!filters.favoritesOnly)"
               >
                 <Star
@@ -4096,7 +4088,7 @@ function clearFilters(): void {
                   :class="filters.favoritesOnly ? 'text-gold' : ''"
                   aria-hidden="true"
                 />
-                <span>{{ t('loras.controls.favorites.action', {}, 'Favorites') }}</span>
+                <span>{{ t('loras.controls.favorites.action', {}) }}</span>
               </button>
 
               <div v-if="!isRecipeLibrary" class="flex items-center">
@@ -4109,11 +4101,11 @@ function clearFilters(): void {
                       : 'text-muted hover:bg-hover hover:text-ink'
                   "
                   :aria-pressed="filters.updatesOnly"
-                  :title="t('loras.controls.updates.title', {}, 'Show models with updates available')"
+                  :title="t('loras.controls.updates.title', {})"
                   @click="setUpdatesOnly(!filters.updatesOnly)"
                 >
                   <span class="size-[5px] rounded-full bg-amber" aria-hidden="true" />
-                  <span>{{ t('loras.controls.updates.action', {}, 'Updates') }}</span>
+                  <span>{{ t('loras.controls.updates.action', {}) }}</span>
                   <span
                     v-if="updatesCount > 0"
                     class="font-mono lm-t-xs tabular-nums text-subtle"
@@ -4129,7 +4121,7 @@ function clearFilters(): void {
                           ? 'bg-accent-soft text-ink-strong hover:bg-accent-soft'
                           : 'text-subtle hover:bg-hover hover:text-ink'
                       "
-                      :aria-label="t('webui.updates.moreActions', {}, 'More update actions')"
+                      :aria-label="t('webui.updates.moreActions', {})"
                       data-testid="updates-menu-trigger"
                     >
                       <ChevronDown :size="11" :stroke-width="2" aria-hidden="true" />
@@ -4142,7 +4134,7 @@ function clearFilters(): void {
                         data-testid="updates-menu-only"
                         @select="setUpdatesOnly(!filters.updatesOnly)"
                       >
-                        <span>{{ t('webui.updates.onlyShow', {}, 'Only show updates') }}</span>
+                        <span>{{ t('webui.updates.onlyShow', {}) }}</span>
                         <Check v-if="filters.updatesOnly" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -4150,7 +4142,7 @@ function clearFilters(): void {
                         data-testid="updates-menu-check-all"
                         @select="runCheckUpdatesAll()"
                       >
-                        <span>{{ t('webui.updates.checkAllShort', {}, 'Check for updates…') }}</span>
+                        <span>{{ t('webui.updates.checkAllShort', {}) }}</span>
                         <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -4162,8 +4154,8 @@ function clearFilters(): void {
             <div v-else class="flex flex-wrap items-center gap-2 text-subtle" data-testid="bulk-toolbar-strip">
               <span class="flex flex-wrap items-center gap-x-1.5 lm-t-sm font-semibold text-ink" aria-live="polite" data-testid="bulk-selected-count">
                 <span class="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--lm-accent-soft)]" aria-hidden="true" />
-                <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }, `${selection.count} selected`) }}</span>
-                <span v-if="hiddenSelectedCount > 0" class="lm-t-xs font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }, `(${hiddenSelectedCount} outside filter)`) }}</span>
+                <span class="tabular-nums">{{ t('loras.bulkOperations.selected', { count: selection.count }) }}</span>
+                <span v-if="hiddenSelectedCount > 0" class="lm-t-xs font-normal text-muted" data-testid="bulk-outside-filter-count">{{ t('webui.bulk.outsideFilter', { count: hiddenSelectedCount }) }}</span>
               </span>
               <button
                 type="button"
@@ -4181,7 +4173,7 @@ function clearFilters(): void {
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 lm-t-sm text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
                 :disabled="displayModels.length === 0 || allLoadedSelected"
-                :title="allLoadedSelected ? t('webui.bulk.allSelected', {}, 'All loaded selected') : t('webui.bulk.selectAllLoaded', { count: loadedCount }, `Select all ${loadedCount} loaded`)"
+                :title="allLoadedSelected ? t('webui.bulk.allSelected', {}) : t('webui.bulk.selectAllLoaded', { count: loadedCount })"
                 data-testid="bulk-select-all"
                 @click="selectAllLoaded"
               >
@@ -4227,12 +4219,12 @@ function clearFilters(): void {
                   type="button"
                   class="flex h-8 items-center gap-1.5 rounded-l-lg border border-r-0 border-line-strong bg-transparent px-2.5 max-[1400px]:px-2 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-55"
                   :disabled="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value"
-                  :title="`${t('loras.controls.refresh.title', {}, 'Refresh model list')} (R)`"
+                  :title="`${t('loras.controls.refresh.title', {})} (R)`"
                   @click="excludedMode ? excludedQuery.refetch() : refresh(false)"
                 >
                   <LoaderCircle v-if="excludedMode ? excludedQuery.isFetching.value : refreshMutation.isPending.value" :size="14" :stroke-width="1.7" class="animate-spin" aria-hidden="true" />
                   <RefreshCw v-else :size="14" :stroke-width="1.7" aria-hidden="true" />
-                  <span class="max-[1400px]:hidden">{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
+                  <span class="max-[1400px]:hidden">{{ t('common.actions.refresh', {}) }}</span>
                   <kbd
                     class="action-kbd rounded border border-[var(--lm-line-bright)] bg-surface-2 px-1 py-px font-mono lm-t-kbd text-subtle max-[1400px]:hidden"
                   >R</kbd>
@@ -4246,8 +4238,8 @@ function clearFilters(): void {
                       @pointerdown="onRefreshMenuTriggerPointerdown"
                       class="grid h-8 w-7 place-items-center rounded-r-lg border border-line-strong bg-transparent text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-hover"
                       :disabled="refreshMutation.isPending.value"
-                      :aria-label="t('webui.library.refreshOptions', {}, 'Refresh options')"
-                      :title="t('webui.library.refreshOptions', {}, 'Refresh options')"
+                      :aria-label="t('webui.library.refreshOptions', {})"
+                      :title="t('webui.library.refreshOptions', {})"
                     >
                       <ChevronDown :size="12" :stroke-width="2" aria-hidden="true" />
                     </button>
@@ -4261,28 +4253,28 @@ function clearFilters(): void {
                       @close-auto-focus="onRefreshMenuCloseAutoFocus"
                     >
                       <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                        {{ t('loras.controls.refresh.title', {}, 'Refresh model list') }}
+                        {{ t('loras.controls.refresh.title', {}) }}
                       </DropdownMenuLabel>
                       <DropdownMenuItem
                         class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
                         @select="refresh(false)"
                       >
                         <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                        <span class="flex-1">{{ t('common.actions.refresh', {}, 'Refresh') }}</span>
+                        <span class="flex-1">{{ t('common.actions.refresh', {}) }}</span>
                         <kbd class="font-mono lm-t-kbd text-faint">R</kbd>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         class="flex h-8 cursor-pointer items-center gap-2 rounded-[7px] px-[9px] lm-t-menu text-ink outline-none transition-colors data-[highlighted]:bg-[var(--lm-menu-hover)] data-[highlighted]:text-ink"
-                        :title="t('loras.controls.refresh.fullTooltip', {}, 'Reload all model details from metadata files—use if the library looks out of date or after manual edits.')"
+                        :title="t('loras.controls.refresh.fullTooltip', {})"
                         @select="refresh(true)"
                       >
                         <RefreshCw :size="13" :stroke-width="1.8" class="text-subtle" aria-hidden="true" />
-                        <span class="flex-1">{{ t('loras.controls.refresh.full', {}, 'Rebuild Cache') }}</span>
+                        <span class="flex-1">{{ t('loras.controls.refresh.full', {}) }}</span>
                       </DropdownMenuItem>
                       <template v-if="loraRootOptions.length && !isRecipeLibrary">
                         <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
                         <DropdownMenuLabel class="px-2 pb-1 pt-1.5 lm-t-xs font-medium text-subtle">
-                          {{ t('webui.library.scanRoots', {}, 'Scan individual root') }}
+                          {{ t('webui.library.scanRoots', {}) }}
                         </DropdownMenuLabel>
                         <DropdownMenuItem
                           v-for="root in loraRootOptions"
@@ -4331,12 +4323,12 @@ function clearFilters(): void {
                 v-if="!isRecipeLibrary && !excludedMode && !duplicatesMode"
                 type="button"
                 class="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 lm-t-sm font-semibold text-accent-ink shadow-[0_0_0_1px_rgba(255,255,255,.08)_inset] transition-colors hover:bg-accent-strong"
-                :title="`${t('loras.controls.download.title', {}, 'Download from URL')} (D)`"
+                :title="`${t('loras.controls.download.title', {})} (D)`"
                 data-testid="toolbar-download"
                 @click="openDownloadWizard"
               >
                 <Download :size="14" :stroke-width="2" aria-hidden="true" />
-                <span>{{ t('loras.controls.download.action', {}, 'Download') }}</span>
+                <span>{{ t('loras.controls.download.action', {}) }}</span>
               </button>
 
               <button
@@ -4361,8 +4353,8 @@ function clearFilters(): void {
                     @keydown="onMoreMenuTriggerKeydown"
                     @pointerdown="onMoreMenuTriggerPointerdown"
                     class="grid size-8 place-items-center rounded-lg border border-line-strong bg-transparent text-muted transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-hover"
-                    :aria-label="t('webui.library.moreActions', {}, 'More actions')"
-                    :title="t('webui.library.moreActions', {}, 'More actions')"
+                    :aria-label="t('webui.library.moreActions', {})"
+                    :title="t('webui.library.moreActions', {})"
                   >
                     <Ellipsis :size="16" :stroke-width="1.8" aria-hidden="true" />
                   </button>
@@ -4409,7 +4401,7 @@ function clearFilters(): void {
                       @select="toggleGroupByModel"
                     >
                       <Layers :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}, 'Group by model') }}</span>
+                      <span class="flex-1">{{ t('globalContextMenu.groupByModel.label', {}) }}</span>
                       <Check v-if="ui.settings.group_by_model" :size="13" :stroke-width="2" class="text-accent" aria-hidden="true" />
                     </DropdownMenuItem>
 
@@ -4420,7 +4412,7 @@ function clearFilters(): void {
                       @select="openAutoOrganizeModal([])"
                     >
                       <FolderTree :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.autoOrganize.title', {}, 'Auto-organize…') }}</span>
+                      <span class="flex-1">{{ t('webui.autoOrganize.title', {}) }}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -4429,7 +4421,7 @@ function clearFilters(): void {
                       @select="onCleanupExampleFolders"
                     >
                       <FolderOpen :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}, 'Cleaning example folders…') : t('webui.cleanupExamples.menuItem', {}, 'Clean up example folders') }}</span>
+                      <span class="flex-1 truncate">{{ cleanupFoldersBusy ? t('webui.cleanupExamples.busy', {}) : t('webui.cleanupExamples.menuItem', {}) }}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -4437,7 +4429,7 @@ function clearFilters(): void {
                       @select="onGlobalExampleSync(false)"
                     >
                       <Download :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}, 'Download missing examples (all)') }}</span>
+                      <span class="flex-1">{{ t('webui.examples.downloadMissingAll', {}) }}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -4445,7 +4437,7 @@ function clearFilters(): void {
                       @select="onGlobalExampleSync(true)"
                     >
                       <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.examples.forceRedownload', {}, 'Force re-download examples') }}</span>
+                      <span class="flex-1">{{ t('webui.examples.forceRedownload', {}) }}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -4453,7 +4445,7 @@ function clearFilters(): void {
                       @select="onFetchMissingLicenses"
                     >
                       <Shield :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}, 'Refresh license metadata') }}</span>
+                      <span class="flex-1">{{ t('globalContextMenu.fetchMissingLicenses.label', {}) }}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -4461,7 +4453,7 @@ function clearFilters(): void {
                       @select="runCheckUpdatesAll()"
                     >
                       <RefreshCw :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.updates.checkAll', {}, 'Check updates for all') }}</span>
+                      <span class="flex-1">{{ t('webui.updates.checkAll', {}) }}</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
@@ -4472,7 +4464,7 @@ function clearFilters(): void {
                       @select="enterExcludedView"
                     >
                       <EyeOff :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('webui.excluded.menuItem', {}, 'Excluded models') }}</span>
+                      <span class="flex-1">{{ t('webui.excluded.menuItem', {}) }}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       :class="moreItemClass"
@@ -4480,7 +4472,7 @@ function clearFilters(): void {
                       @select="enterDuplicatesMode"
                     >
                       <Files :size="14" :stroke-width="1.8" class="flex-none text-subtle" aria-hidden="true" />
-                      <span class="flex-1">{{ t('loras.controls.duplicates.title', {}, 'Find duplicates') }}</span>
+                      <span class="flex-1">{{ t('loras.controls.duplicates.title', {}) }}</span>
                     </DropdownMenuItem>
                     </template>
                     <DropdownMenuSeparator class="mx-1 my-1.5 h-px bg-[var(--lm-menu-sep)]" />
@@ -4524,7 +4516,7 @@ function clearFilters(): void {
               <button
                 type="button"
                 class="grid size-6 flex-none place-items-center rounded-[5px] text-subtle hover:bg-hover hover:text-ink"
-                :aria-label="t('webui.library.removeFilterChip', { label: chip.label }, `Remove filter: ${chip.label}`)"
+                :aria-label="t('webui.library.removeFilterChip', { label: chip.label })"
                 @click="chip.clear()"
               >
                 <X :size="11" :stroke-width="2" aria-hidden="true" />
@@ -4537,7 +4529,7 @@ function clearFilters(): void {
             data-testid="active-filter-clear-all"
             @click="clearFacetFilters"
           >
-            {{ t('webui.library.clearFilters', {}, 'Clear all') }}
+            {{ t('webui.library.clearFilters', {}) }}
           </button>
         </div>
 
@@ -4549,7 +4541,7 @@ function clearFilters(): void {
         >
           <span class="flex items-center gap-2">
             <TriangleAlert :size="14" :stroke-width="1.8" class="flex-none text-danger" aria-hidden="true" />
-            {{ t('webui.library.refreshError', {}, 'Could not refresh the list; showing the last loaded results.') }}
+            {{ t('webui.library.refreshError', {}) }}
           </span>
           <button
             type="button"
@@ -4557,7 +4549,7 @@ function clearFilters(): void {
             @click="onRetry"
           >
             <RefreshCw :size="11" :stroke-width="1.8" aria-hidden="true" />
-            {{ t('common.actions.retry', {}, 'Retry') }}
+            {{ t('common.actions.retry', {}) }}
           </button>
         </div>
 
@@ -4573,7 +4565,7 @@ function clearFilters(): void {
         <!-- Excluded models view: full classic parity on normal ModelCard + search/sort/context menu (board 27) -->
         <div v-if="excludedMode" class="mt-4" data-testid="excluded-view">
           <!-- F07 M6 + user-approved P1: Excluded uses clean H1 row + top-bar search, no blue banner or duplicate search row. -->
-          <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">{{ t('common.status.loading', {}, 'Loading...') }}</div>
+          <div v-if="excludedQuery.isPending.value && !excludedItems.length" class="py-12 text-center text-xs text-muted" data-testid="excluded-loading">{{ t('common.status.loading', {}) }}</div>
           <div v-else-if="!excludedItems.length" class="rounded-xl border border-dashed border-line-strong py-12 text-center text-xs text-muted" data-testid="excluded-empty">
             {{ excludedSearch.trim() ? t('webui.excluded.emptyMatch') : t('webui.excluded.empty') }}
           </div>
@@ -4616,7 +4608,7 @@ function clearFilters(): void {
                   :disabled="Boolean(restoringExcludedPath)"
                   data-testid="excluded-restore"
                   @click.stop="restoreExcludedModel(model)"
-                >{{ t('loras.contextMenu.restoreModel', {}, 'Restore model') }}</button>
+                >{{ t('loras.contextMenu.restoreModel', {}) }}</button>
               </div>
             </section>
             <div v-if="excludedTotalPages > 1" class="mt-6 flex items-center justify-center gap-3 text-xs text-muted" data-testid="excluded-pager">
@@ -4626,7 +4618,7 @@ function clearFilters(): void {
                 :disabled="excludedPage <= 1 || excludedQuery.isFetching.value"
                 data-testid="excluded-prev"
                 @click="excludedPage = Math.max(1, excludedPage - 1)"
-              >← {{ t('common.actions.previous', {}, 'Previous') }}</button>
+              >← {{ t('common.actions.previous', {}) }}</button>
               <span class="font-mono text-xs tabular-nums">{{ excludedPage }} / {{ excludedTotalPages }}</span>
               <button
                 type="button"
@@ -4634,7 +4626,7 @@ function clearFilters(): void {
                 :disabled="excludedPage >= excludedTotalPages || excludedQuery.isFetching.value"
                 data-testid="excluded-next"
                 @click="excludedPage = Math.min(excludedTotalPages, excludedPage + 1)"
-              >{{ t('common.actions.next', {}, 'Next') }} →</button>
+              >{{ t('common.actions.next', {}) }} →</button>
             </div>
           </template>
         </div>
@@ -4685,10 +4677,10 @@ function clearFilters(): void {
             <WifiOff :size="20" :stroke-width="1.7" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-            {{ t('webui.library.loadErrorTitle', {}, 'Could not load the library') }}
+            {{ t('webui.library.loadErrorTitle', {}) }}
           </h2>
           <p class="mt-1 max-w-[480px] lm-t-xs leading-relaxed text-muted">
-            {{ listError?.message || t('webui.library.loadErrorBody', {}, 'The LoRA Manager API did not respond. Check that ComfyUI or the standalone server is running, then try again.') }}
+            {{ listError?.message || t('webui.library.loadErrorBody', {}) }}
           </p>
           <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
@@ -4697,7 +4689,7 @@ function clearFilters(): void {
               @click="onRetry"
             >
               <RefreshCw :size="12" :stroke-width="1.9" aria-hidden="true" />
-              {{ t('common.actions.retry', {}, 'Retry') }}
+              {{ t('common.actions.retry', {}) }}
             </button>
             <button
               type="button"
@@ -4722,14 +4714,14 @@ function clearFilters(): void {
             <SearchX :size="20" :stroke-width="1.7" aria-hidden="true" />
           </span>
           <h2 class="mt-3 lm-t-h2 font-semibold tracking-[-0.01em] text-ink">
-            {{ isRecipeLibrary ? (filters.search.trim() ? t('webui.recipes.emptyFilterTitle', {}) : t('webui.recipes.emptyLibraryTitle', {})) : (filters.search.trim() ? t('webui.library.noResultsTitle', {}, 'No LoRAs match this search') : t('webui.library.emptyTitle', {}, 'No LoRAs here yet')) }}
+            {{ isRecipeLibrary ? (filters.search.trim() ? t('webui.recipes.emptyFilterTitle', {}) : t('webui.recipes.emptyLibraryTitle', {})) : (filters.search.trim() ? t('webui.library.noResultsTitle', {}) : t('webui.library.emptyTitle', {})) }}
           </h2>
           <p class="mt-1 max-w-[500px] lm-t-xs leading-relaxed text-muted">
             <template v-if="hasNarrowingFilter">
               {{ t('webui.library.noResultsBody', {}) }}
             </template>
             <template v-else-if="filters.folder">
-              {{ t('webui.library.folderEmptyBody', {}, 'This folder has no LoRAs in it. Pick another folder or return to the library root.') }}
+              {{ t('webui.library.folderEmptyBody', {}) }}
             </template>
             <template v-else>
               {{ t('webui.library.emptyBody', {}) }}
@@ -4743,7 +4735,7 @@ function clearFilters(): void {
               @click="clearFilters"
             >
               <X :size="12" :stroke-width="2" aria-hidden="true" />
-              {{ t('webui.library.clearFilters', {}, 'Clear all') }}
+              {{ t('webui.library.clearFilters', {}) }}
             </button>
             <button
               v-if="filters.folder"
@@ -4752,7 +4744,7 @@ function clearFilters(): void {
               @click="selectFolder('')"
             >
               <House :size="12" :stroke-width="1.8" aria-hidden="true" />
-              {{ t('webui.library.backToRoot', {}, 'Back to LoRA root') }}
+              {{ t('webui.library.backToRoot', {}) }}
             </button>
           </div>
         </div>
@@ -4848,7 +4840,7 @@ function clearFilters(): void {
             <template v-if="isFetchingNextPage">
               <span class="flex items-center gap-2">
                 <LoaderCircle :size="13" :stroke-width="1.8" class="animate-spin" aria-hidden="true" />
-                {{ t('webui.library.loadingMore', {}, 'Loading more…') }}
+                {{ t('webui.library.loadingMore', {}) }}
               </span>
             </template>
             <template v-else-if="hasNextPage">
@@ -4857,7 +4849,7 @@ function clearFilters(): void {
                 class="flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 lm-t-sm font-medium text-ink-soft transition-colors hover:bg-hover hover:text-ink"
                 @click="loadMore"
               >
-                {{ t('webui.library.loadMore', {}, 'Load more') }}
+                {{ t('webui.library.loadMore', {}) }}
               </button>
               <span class="lm-t-xs tabular-nums text-subtle">
                 {{ formatCountLocalized(loadedCount) }} / {{ formatCountLocalized(total) }}
@@ -4865,7 +4857,7 @@ function clearFilters(): void {
             </template>
             <template v-else>
               <span class="lm-t-xs text-subtle">
-                {{ isRecipeLibrary ? t('webui.recipes.allLoaded', { count: formatCountLocalized(total) }) : t('webui.library.allLoaded', { count: formatCountLocalized(total) }, `All ${formatCountLocalized(total)} models loaded`) }}
+                {{ isRecipeLibrary ? t('webui.recipes.allLoaded', { count: formatCountLocalized(total) }) : t('webui.library.allLoaded', { count: formatCountLocalized(total) }) }}
               </span>
             </template>
           </div>
@@ -5064,7 +5056,7 @@ function clearFilters(): void {
               </span>
               <span class="min-w-0">
                 <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.downloadOption.title', {}) }}</span>
-                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.downloadOption.description', {}, 'Save remote examples locally for offline use and faster loading') }}</span>
+                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.downloadOption.description', {}) }}</span>
               </span>
             </button>
             <button
@@ -5079,7 +5071,7 @@ function clearFilters(): void {
               </span>
               <span class="min-w-0">
                 <span class="block lm-t-base font-semibold text-ink">{{ t('modals.exampleAccess.importOption.title', {}) }}</span>
-                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.importOption.description', {}, 'Add your own custom examples for this model') }}</span>
+                <span class="mt-0.5 block lm-t-xs leading-snug text-muted">{{ t('modals.exampleAccess.importOption.description', {}) }}</span>
               </span>
             </button>
           </div>
@@ -5089,7 +5081,7 @@ function clearFilters(): void {
               class="h-[34px] rounded-lg border border-line px-3.5 lm-t-sm text-ink-soft hover:bg-hover"
               data-testid="example-access-cancel"
               @click="footerChoice.open = false"
-            >{{ t('common.cancel', {}, 'Cancel') }}</button>
+            >{{ t('common.cancel', {}) }}</button>
           </div>
         </div>
       </div>

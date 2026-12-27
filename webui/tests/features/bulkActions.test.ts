@@ -4,20 +4,7 @@ import { setI18nMessagesForTests } from '@/i18n'
 import enCatalog from '../../../locales/en.json'
 
 function withLibraryKeys(): Record<string, unknown> {
-  return {
-    ...(enCatalog as Record<string, unknown>),
-    webui: {
-      ...((enCatalog as Record<string, Record<string, unknown>>).webui || {}),
-      library: {
-        copyEmbeddingSyntaxLabel: 'Copy embedding syntax',
-        bulkDeleteNounLabel: 'Delete {count} {type}…',
-        nouns: {
-          singular: { checkpoint: 'checkpoint', embedding: 'embedding' },
-          plural: { checkpoint: 'checkpoints', embedding: 'embeddings' },
-        },
-      },
-    },
-  }
+  return enCatalog as Record<string, unknown>
 }
 
 describe('bulk menu items', () => {
@@ -40,10 +27,10 @@ describe('bulk menu items', () => {
     expect(byId('bulk-auto-organize').group).toBe(byId('bulk-move').group)
     expect(byId('bulk-clear-selection').group!).toBeLessThan(byId('bulk-delete').group!)
     for (const item of items) expect(item.icon).toBeTruthy()
-    expect(byId('bulk-move').label).toBe('Move to folder…')
+    expect(byId('bulk-move').label).toBe('Move to folder')
     const examples = byId('bulk-examples')
     expect(examples.children?.map((c) => c.id)).toEqual(['bulk-examples-missing', 'bulk-examples-force'])
-    expect(examples.children?.map((c) => c.label)).toEqual(['Download Missing', 'Re-process All'])
+    expect(examples.children?.map((c) => c.label)).toEqual(['Download missing', 'Re-process all'])
   })
 
   it('adapts skip/resume visibility to selected skip flags', () => {

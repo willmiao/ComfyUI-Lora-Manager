@@ -135,7 +135,7 @@ onBeforeUnmount(() => {
         ref="popoverEl"
         role="dialog"
         aria-modal="false"
-        :aria-label="t('webui.quantization.label', {}, 'Precision / Quantization')"
+        :aria-label="t('webui.quantization.label', {})"
         class="fixed z-[95] max-h-[calc(100vh-16px)] w-[320px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-line-strong bg-surface p-3 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         data-testid="quantization-popover"
@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="lm-t-sm font-semibold text-ink-strong">
-            {{ t('modals.model.metadata.precision', {}, 'Precision') }}
+            {{ t('modals.model.metadata.precision', {}) }}
           </span>
           <span
             v-if="isManual"
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
         </div>
 
         <label class="mt-3 block">
-          <span class="sr-only">{{ t('modals.model.metadata.precision', {}, 'Precision') }}</span>
+          <span class="sr-only">{{ t('modals.model.metadata.precision', {}) }}</span>
           <input
             ref="inputEl"
             v-model="draft"
@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
             :disabled="busy || (!isManual && !model?.quantization)"
             @click="onResetAuto"
           >
-            {{ t('modelCard.footer.quantResetAuto', {}, 'Reset to Auto') }}
+            {{ t('modelCard.footer.quantResetAuto', {}) }}
           </button>
 
           <div class="ml-auto flex items-center gap-1.5">
@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
               data-testid="quant-cancel"
               @click="emit('close')"
             >
-              {{ t('common.actions.cancel', {}, 'Cancel') }}
+              {{ t('common.actions.cancel', {}) }}
             </button>
             <button
               type="button"
@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
               :disabled="busy || !isDirty"
               @click="onSave"
             >
-              {{ busy ? t('webui.quantization.setting', {}, 'Setting…') : t('common.actions.save', {}, 'Save') }}
+              {{ busy ? t('webui.quantization.setting', {}) : t('common.actions.save', {}) }}
             </button>
           </div>
         </div>

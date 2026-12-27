@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import enCatalog from '../../../locales/en.json'
 import { setI18nMessagesForTests } from '@/i18n'
 import {
   activeFilterCount,
@@ -71,7 +72,7 @@ describe('tri-state & filter state helpers', () => {
   })
 
   it('validates preset names per classic rules and upserts/removes', () => {
-    setI18nMessagesForTests('en', {}, {})
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     expect(validatePresetName('Flux dark')).toBe('')
     expect(validatePresetName('')).toBe('Preset name cannot be empty')
     expect(validatePresetName('a'.repeat(31))).toBe('Preset name must be 30 characters or less')
@@ -93,7 +94,7 @@ describe('tri-state & filter state helpers', () => {
       expect(validatePresetName('a<b')).toBe('预设名称包含无效字符')
       expect(validatePresetName('合法名称')).toBe('')
     } finally {
-      setI18nMessagesForTests('en', {}, {})
+      setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
     }
 
     const p1 = { name: 'One', filters: filtersToClassicShape(base) }

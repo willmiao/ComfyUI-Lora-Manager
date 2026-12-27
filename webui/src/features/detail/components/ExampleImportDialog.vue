@@ -116,42 +116,38 @@ const blockedReason = computed<BlockedReason | null>(() => {
   return null
 })
 
-const titleLabel = computed(() => t('webui.detail.importTitle', {}, 'Import custom examples'))
-const closeLabel = computed(() => t('webui.detail.importClose', {}, 'Close import dialog'))
-const browseLabel = computed(() => t('webui.detail.importBrowse', {}, 'Browse files'))
+const titleLabel = computed(() => t('webui.detail.importTitle', {}))
+const closeLabel = computed(() => t('webui.detail.importClose', {}))
+const browseLabel = computed(() => t('webui.detail.importBrowse', {}))
 const dropTitleLabel = computed(() =>
-  t('webui.detail.importDropTitle', {}, 'Drop images or videos here'),
+  t('webui.detail.importDropTitle', {}),
 )
-const dropOrLabel = computed(() => t('modals.model.showcase.or', {}, 'or'))
+const dropOrLabel = computed(() => t('modals.model.showcase.or', {}))
 const formatsLabel = computed(() =>
-  t('webui.detail.importFormats', {}, 'JPG · PNG · WEBP · GIF · WEBM · MP4'),
+  t('webui.detail.importFormats', {}),
 )
-const cancelLabel = computed(() => t('common.actions.cancel', {}, 'Cancel'))
-const destinationLabel = computed(() => t('webui.detail.importDestination', {}, 'Destination'))
+const cancelLabel = computed(() => t('common.actions.cancel', {}))
+const destinationLabel = computed(() => t('webui.detail.importDestination', {}))
 const changeSettingsLabel = computed(() =>
-  t('webui.detail.importChangeSettings', {}, 'Change in Settings'),
+  t('webui.detail.importChangeSettings', {}),
 )
 const openSettingsLabel = computed(() =>
-  t('settings.civitaiHostBanner.openSettings', {}, 'Open Settings'),
+  t('settings.civitaiHostBanner.openSettings', {}),
 )
 const blockedTitle = computed(() =>
   blockedReason.value === 'model'
-    ? t('webui.detail.importNotReady', {}, 'Model is not ready to import yet')
-    : t('webui.detail.importBlockedTitle', {}, 'Example images folder not set'),
+    ? t('webui.detail.importNotReady', {})
+    : t('webui.detail.importBlockedTitle', {}),
 )
 const blockedBody = computed(() =>
   blockedReason.value === 'model'
-    ? t(
-        'webui.detail.importNotReadyBody',
-        {},
-        'This model needs a file hash or file path before custom examples can be imported.',
-      )
+    ? t('webui.detail.importNotReadyBody', {})
     : t('webui.detail.importBlockedBody'),
 )
 const blockedCancelLabel = computed(() =>
   blockedReason.value === 'model'
-    ? t('common.actions.close', {}, 'Close')
-    : t('webui.detail.importBlockedCancel', {}, 'Not now'),
+    ? t('common.actions.close', {})
+    : t('webui.detail.importBlockedCancel', {}),
 )
 
 const importableRows = computed(() =>
@@ -191,14 +187,14 @@ const errorSummaryHeading = computed(() => {
     : t('webui.detail.importErrorSummary', { count })
 })
 const submitLabel = computed(() => {
-  if (busy.value) return t('webui.detail.importImporting', {}, 'Importing…')
+  if (busy.value) return t('webui.detail.importImporting', {})
   if (failedOnly.value) {
     const count = rows.value.length
-    return t('webui.detail.importRetryFailed', { count }, `Retry ${count} failed`)
+    return t('webui.detail.importRetryFailed', { count })
   }
   const count = importableCount.value
-  if (count === 1) return t('webui.detail.importSubmit', { count }, `Import ${count} file`)
-  return t('webui.detail.importSubmitMany', { count }, `Import ${count} files`)
+  if (count === 1) return t('webui.detail.importSubmit', { count })
+  return t('webui.detail.importSubmitMany', { count })
 })
 const canSubmit = computed(
   () => !busy.value && !blockedReason.value && importableCount.value > 0,
@@ -313,11 +309,11 @@ function rowMeta(row: QueueRow): string {
 function rowStatusLabel(row: QueueRow): string {
   switch (row.status) {
     case 'uploading':
-      return t('webui.detail.importUploading', {}, 'Uploading…')
+      return t('webui.detail.importUploading', {})
     case 'done':
-      return t('webui.detail.importImported', {}, 'Imported')
+      return t('webui.detail.importImported', {})
     case 'error':
-      return row.error || t('webui.detail.importRowFailed', {}, 'Could not import this file.')
+      return row.error || t('webui.detail.importRowFailed', {})
     default:
       return ''
   }
@@ -330,7 +326,7 @@ function rowStatusClass(row: QueueRow): string {
 }
 
 function removeLabel(row: QueueRow): string {
-  return t('webui.detail.importRemove', { name: row.name }, `Remove ${row.name}`)
+  return t('webui.detail.importRemove', { name: row.name })
 }
 
 /* ---------------------------------------------------------------------------
@@ -344,13 +340,13 @@ function readableError(error: unknown): string {
     const message = (error as { message?: unknown }).message
     if (typeof message === 'string' && message.trim()) return message.trim()
   }
-  return t('webui.detail.importRowFailed', {}, 'Could not import this file.')
+  return t('webui.detail.importRowFailed', {})
 }
 
 function failedMessage(result: { error?: unknown; message?: unknown } | null | undefined): string {
   const detail = result?.error || result?.message
   if (typeof detail === 'string' && detail.trim()) return detail.trim()
-  return t('webui.detail.importRowFailed', {}, 'Could not import this file.')
+  return t('webui.detail.importRowFailed', {})
 }
 
 async function startImport(): Promise<void> {
@@ -723,7 +719,7 @@ onBeforeUnmount(() => {
                 class="rounded-md px-1.5 py-0.5 lm-t-xs font-medium text-subtle transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle"
                 @click="clearAll"
               >
-                {{ t('webui.detail.importClearAll', {}, 'Clear all') }}
+                {{ t('webui.detail.importClearAll', {}) }}
               </button>
             </div>
             <div

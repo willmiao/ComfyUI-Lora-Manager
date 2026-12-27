@@ -212,13 +212,13 @@ onBeforeUnmount(() => {
               <Tags :size="16" :stroke-width="1.8" />
             </span>
             <h2 id="bulk-tags-title" class="lm-t-h2 font-semibold text-ink-strong">
-              {{ t('webui.library.bulkTagsTitle', {}, 'Edit tags') }}
+              {{ t('webui.library.bulkTagsTitle', {}) }}
             </h2>
           </div>
           <button
             type="button"
             class="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45"
-            :aria-label="t('common.actions.close', {}, 'Close')"
+            :aria-label="t('common.actions.close', {})"
             :disabled="busy"
             data-testid="bulk-tags-close"
             @click="onCancel"
@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
             data-testid="bulk-tags-mode-append"
             @click="mode = 'append'"
           >
-            {{ t('modals.bulkAddTags.appendTags', {}, 'Append tags') }}
+            {{ t('modals.bulkAddTags.appendTags', {}) }}
           </button>
           <button
             type="button"
@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
             data-testid="bulk-tags-mode-replace"
             @click="mode = 'replace'"
           >
-            {{ t('modals.bulkAddTags.replaceTags', {}, 'Replace tags') }}
+            {{ t('modals.bulkAddTags.replaceTags', {}) }}
           </button>
         </div>
 
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
           data-testid="bulk-tags-replace-warning"
         >
           <TriangleAlert :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
-          <span>{{ t('webui.library.bulkTagsReplaceWarning', { count }, `Replaces all existing tags on ${count} selected models`) }}</span>
+          <span>{{ t('webui.library.bulkTagsReplaceWarning', { count }) }}</span>
         </p>
 
         <div class="mt-4">
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
               v-model="draft"
               type="text"
               class="w-full bg-transparent px-1 py-1 lm-t-sm text-ink placeholder:text-muted focus:outline-none disabled:opacity-60"
-              :placeholder="t('webui.library.bulkTagsPlaceholder', {}, 'Add tag…')"
+              :placeholder="t('webui.library.bulkTagsPlaceholder', {})"
               :title="t('webui.library.bulkTagsHint', {})"
               :disabled="busy"
               data-testid="bulk-tags-input"
@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
 
         <div v-if="suggestions.length" class="mt-4" data-testid="bulk-tags-suggestions">
           <p class="mb-1.5 lm-t-xs font-medium text-muted">
-            {{ t('webui.library.bulkTagsSuggestions', {}, 'Suggestions') }}
+            {{ t('webui.library.bulkTagsSuggestions', {}) }}
           </p>
           <div v-if="filteredSuggestions.length" class="flex flex-wrap gap-1.5">
             <button
@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
               {{ suggestion }}
             </button>
           </div>
-          <p v-else class="lm-t-xs text-muted">{{ t('webui.library.bulkTagsNoMatch', {}, 'No matching suggestions') }}</p>
+          <p v-else class="lm-t-xs text-muted">{{ t('webui.library.bulkTagsNoMatch', {}) }}</p>
         </div>
 
         <div class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-3">
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
               data-testid="bulk-tags-cancel"
               @click="onCancel"
             >
-              {{ t('common.actions.cancel', {}, 'Cancel') }}
+              {{ t('common.actions.cancel', {}) }}
             </button>
             <button
               type="button"
@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
               @click="onSubmit"
             >
               <LoaderCircle v-if="busy" :size="13" class="animate-spin" aria-hidden="true" />
-              {{ busy ? t('webui.library.bulkTagsApplying', {}, 'Applying…') : t('webui.library.bulkTagsApply', {}, 'Apply tags') }}
+              {{ busy ? t('webui.library.bulkTagsApplying', {}) : t('webui.library.bulkTagsApply', {}) }}
             </button>
           </div>
         </div>

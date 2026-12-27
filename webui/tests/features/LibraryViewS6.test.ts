@@ -105,7 +105,7 @@ async function clickFetchToolbar(): Promise<void> {
 }
 
 beforeEach(() => {
-  setI18nMessagesForTests('en', {})
+  setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
   localStorage.clear()
   document.body.innerHTML = ''
   api.fetchLoras.mockReset().mockResolvedValue({ items: [MODEL], total: 1, page: 1, page_size: 60, total_pages: 1 })

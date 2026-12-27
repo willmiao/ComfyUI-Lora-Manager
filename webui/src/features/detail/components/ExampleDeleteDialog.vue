@@ -46,7 +46,7 @@ let overlayDismissed = false
 const displayName = computed(() => (props.exampleName || '').trim())
 
 /** Translated sentence with the `{name}` placeholder left intact. */
-const bodyTemplate = computed(() => t('webui.detail.deleteBody', {}, FALLBACK_BODY))
+const bodyTemplate = computed(() => t('webui.detail.deleteBody', {}))
 
 /**
  * Split the body around `{name}` so the file name can be rendered in mono
@@ -67,9 +67,9 @@ const bodySegments = computed(() => {
 const bodyText = computed(() => {
   if (bodySegments.value) return ''
   if (displayName.value) {
-    return t('webui.detail.deleteBody', { name: displayName.value }, FALLBACK_BODY)
+    return t('webui.detail.deleteBody', { name: displayName.value })
   }
-  return t('webui.detail.deleteBodyGeneric', {}, FALLBACK_BODY_GENERIC)
+  return t('webui.detail.deleteBodyGeneric', {})
 })
 
 function focusCancel(): void {
@@ -210,7 +210,7 @@ onBeforeUnmount(() => {
             class="lm-t-h2 font-semibold tracking-[-0.01em] text-ink-strong"
             data-testid="example-delete-title"
           >
-            {{ t('webui.detail.deleteTitle', {}, 'Delete this custom example?') }}
+            {{ t('webui.detail.deleteTitle', {}) }}
           </h2>
         </div>
         <p
@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
             data-testid="example-delete-cancel"
             @click="onCancel"
           >
-            {{ t('common.actions.cancel', {}, 'Cancel') }}
+            {{ t('common.actions.cancel', {}) }}
           </button>
           <button
             ref="confirmButton"
@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
               class="animate-spin"
               aria-hidden="true"
             />
-            {{ t('webui.detail.deleteConfirm', {}, 'Delete example') }}
+            {{ t('webui.detail.deleteConfirm', {}) }}
           </button>
         </div>
       </div>

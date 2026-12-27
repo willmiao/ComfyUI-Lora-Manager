@@ -259,21 +259,13 @@ onBeforeUnmount(() => {
             <div class="min-w-0">
               <p class="font-semibold text-amber">
                 {{
-                  t(
-                    'webui.detail.relinkWarning',
-                    {},
-                    'Overwrites CivitAI metadata and may change hash',
-                  )
+                  t('webui.detail.relinkWarning', {})
                 }}
               </p>
               <ul class="mt-1 list-disc space-y-0.5 pl-4 text-ink-soft">
                 <li>
                   {{
-                    t(
-                      'webui.detail.relinkWarningTriggersTags',
-                      {},
-                      'Overwrite trigger words and tags with values from the new source',
-                    )
+                    t('webui.detail.relinkWarningTriggersTags', {})
                   }}
                 </li>
               </ul>

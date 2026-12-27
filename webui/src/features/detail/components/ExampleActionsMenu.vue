@@ -111,14 +111,14 @@ const currentLevel = computed(() =>
 
 const currentRatingLabel = computed(() => {
   const match = ratingOptions.value.find((option) => option.level === currentLevel.value)
-  return match ? match.label : t('webui.rating.unrated', {}, 'Unrated')
+  return match ? match.label : t('webui.rating.unrated', {})
 })
 
 const previewDisabled = computed(() => props.isPreviewSource || !props.example)
 const previewLabel = computed(() =>
   props.isPreviewSource
-    ? t('webui.detail.currentPreview', {}, 'Current preview')
-    : t('webui.detail.setAsPreview', {}, 'Set as preview'),
+    ? t('webui.detail.currentPreview', {})
+    : t('webui.detail.setAsPreview', {}),
 )
 const copyDisabled = computed(() => !props.example?.meta?.prompt)
 const ratingDisabled = computed(() => !props.canManage)
@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
       <div
         ref="menuEl"
         role="menu"
-        :aria-label="ratingOnly ? t('webui.detail.contentRating', {}, 'Content rating') : t('webui.detail.exampleActions', {}, 'Example actions')"
+        :aria-label="ratingOnly ? t('webui.detail.contentRating', {}) : t('webui.detail.exampleActions', {})"
         class="fixed z-[96] max-h-[calc(100vh-16px)] w-[224px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-1.5 shadow-[var(--lm-menu-shadow)]"
         :style="position"
         data-testid="example-actions-menu"
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
           >
             <Send :size="14" :stroke-width="1.7" class="flex-none text-accent" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
-              {{ t('modals.model.showcase.sendImage', {}, 'Send image to workflow') }}
+              {{ t('modals.model.showcase.sendImage', {}) }}
             </span>
           </button>
 
@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
             @click="onCopyPrompt"
           >
             <Copy :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.copyPrompt', {}, 'Copy prompt') }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.copyPrompt', {}) }}</span>
           </button>
 
           <button
@@ -476,7 +476,7 @@ onBeforeUnmount(() => {
           >
             <Shield :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">
-              {{ t('webui.detail.contentRating', {}, 'Content rating') }}
+              {{ t('webui.detail.contentRating', {}) }}
             </span>{{ ' ' }}<span class="ml-auto flex shrink-0 items-center gap-0.5 text-xs text-subtle">
               {{ currentRatingLabel }}
               <ChevronRight :size="11" :stroke-width="1.9" aria-hidden="true" />
@@ -495,7 +495,7 @@ onBeforeUnmount(() => {
             @click="onOpenOriginal"
           >
             <ExternalLink :size="14" :stroke-width="1.7" class="flex-none text-subtle" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.openOriginal', {}, 'Open original') }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.openOriginal', {}) }}</span>
           </button>
 
           <button
@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
             @click="onDelete"
           >
             <Trash2 :size="14" :stroke-width="1.7" class="flex-none" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.deleteExample', {}, 'Delete example') }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ t('webui.detail.deleteExample', {}) }}</span>
           </button>
         </template>
 
@@ -520,7 +520,7 @@ onBeforeUnmount(() => {
               v-if="fromActions && !ratingOnly"
               type="button"
               class="grid size-7 shrink-0 place-items-center rounded-md text-subtle transition-colors outline-none hover:bg-hover hover:text-ink focus-visible:bg-hover"
-              :aria-label="t('common.actions.back', {}, 'Back')"
+              :aria-label="t('common.actions.back', {})"
               data-testid="example-menu-back"
               @click="onBack"
             >
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
             <span
               class="min-w-0 flex-1 truncate px-1 text-xs font-semibold text-ink-soft"
               data-testid="example-actions-title"
-            >{{ t('webui.detail.contentRating', {}, 'Content rating') }}</span>
+            >{{ t('webui.detail.contentRating', {}) }}</span>
           </div>
 
           <button
