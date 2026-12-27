@@ -9,7 +9,8 @@ import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
 import { buildBulkMenuItems } from '@/features/library/bulkActions'
 import { buildFolderMenuItems } from '@/features/library/folderActions'
 import { buildCardMenuItems } from '@/features/library/modelActions'
-import RecipeContextMenu from '@/features/recipes/components/RecipeContextMenu.vue'
+import ModelContextMenu from '@/features/library/components/ModelContextMenu.vue'
+import { recipeToLoraModel } from '@/api/recipeModelApi'
 import BatchSummaryDialog from '@/components/BatchSummaryDialog.vue'
 import type { RecipeSummary } from '@/features/recipes/recipeTypes'
 
@@ -109,13 +110,23 @@ describe('P0 RecipeContextMenu and shared dialog polish', () => {
   } as unknown as RecipeSummary
 
   it('disables send submenu in standalone and labels view action as recipe details', async () => {
-    const w = mount(RecipeContextMenu, {
-      props: { open: true, x: 10, y: 10, recipe, standalone: true },
+    const w = mount(ModelContextMenu, {
+      props: {
+        open: true,
+        x: 10,
+        y: 10,
+        model: recipeToLoraModel(recipe),
+        favorite: false,
+        libraryKind: 'recipes',
+        menuTestId: 'recipe-context-menu',
+        standalone: true,
+      },
       attachTo: document.body,
     })
     await flushPromises()
     await nextTick()
 
+    expect(document.body.querySelector('[data-testid="recipe-context-menu"]')).toBeTruthy()
     const viewBtn = document.body.querySelector<HTMLElement>('[data-testid="recipe-menu-view-recipe"]')!
     expect(viewBtn).toBeTruthy()
     expect(viewBtn.textContent).toContain('View recipe details')

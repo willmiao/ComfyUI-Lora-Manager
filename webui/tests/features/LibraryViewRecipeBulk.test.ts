@@ -32,6 +32,7 @@ const loraMocks = vi.hoisted(() => ({
 
 const recipeApiMocks = vi.hoisted(() => ({
   startRematchAllRecipes: vi.fn().mockResolvedValue(undefined),
+  cancelRematchAllRecipes: vi.fn().mockResolvedValue(undefined),
   fetchRematchProgress: vi.fn().mockResolvedValue({ is_running: false }),
   rematchRecipesBulk: vi.fn(),
   restoreRematchMatch: vi.fn().mockResolvedValue(undefined),
@@ -347,11 +348,39 @@ describe('LibraryView recipe bulk context menu parity', () => {
     // Non-bulk right-click on a card shows accurate label (opens detail, not "View all LoRAs").
     rightClick(document.body.querySelector('[data-file-path="r1"]')!)
     await settle(10)
+    expect(q('recipe-context-menu')).not.toBeNull()
+    expect(q('card-context-menu')).toBeNull()
+    expect(q('bulk-context-menu')).toBeNull()
     const viewItem = q('recipe-menu-view-recipe')!
     expect(viewItem).not.toBeNull()
     expect(viewItem.textContent).toContain('View recipe details')
     viewItem.click()
     await settle(20)
     expect(router.currentRoute.value.query.model).toBe('r1')
+  })
+
+  it('tracks Rematch All progress in Task Dock and cancels via backend cancel endpoint', async () => {
+    recipeApiMocks.fetchRematchProgress.mockReset()
+    recipeApiMocks.fetchRematchProgress
+      .mockResolvedValueOnce({ status: 'processing', progress: 40, processed: 2, total: 5 })
+      .mockResolvedValue({ status: 'processing', progress: 40, processed: 2, total: 5 })
+
+    await mountRecipes()
+    const scrollArea = q('library-scroll-area')!
+    rightClick(scrollArea)
+    await settle(10)
+    q('global-menu-global-rematch-recipes')!.click()
+    await settle(10)
+
+    const taskStore = (await import('@/stores/tasks')).useTaskStore()
+    const card = taskStore.items.find((item) => item.id === 'recipe-rematch-all')
+    expect(card?.status).toBe('running')
+    expect(card?.canCancel).toBe(true)
+
+    // Cancel through registered handler -> hits cancel endpoint and marks task cancelled.
+    taskStore.cancelTask('recipe-rematch-all')
+    await settle(20)
+    expect(recipeApiMocks.cancelRematchAllRecipes).toHaveBeenCalled()
+    expect(taskStore.items.find((item) => item.id === 'recipe-rematch-all')?.status).toBe('cancelled')
   })
 })

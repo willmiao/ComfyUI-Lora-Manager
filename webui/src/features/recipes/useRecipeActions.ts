@@ -18,6 +18,7 @@ import { batchSummaryState } from '@/features/download/downloadUiState'
 import { runBatchDownloadJobs } from '@/features/download/useDownloadController'
 import { getModelLibraryProfile } from '@/features/library/modelLibraryProfile'
 import { civitaiHostFromSettings } from '@/lib/civitaiUrl'
+import { copyText as writeClipboard } from '@/lib/clipboard'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 import { useTaskStore } from '@/stores/tasks'
@@ -149,7 +150,7 @@ export function useRecipeActions() {
   async function copySyntax(id: string, index?: number): Promise<void> {
     try {
       const syntax = await fetchRecipeSyntax(id, index)
-      await navigator.clipboard.writeText(syntax)
+      await writeClipboard(syntax)
       toast.success(index !== undefined ? t('webui.recipes.loraSyntaxCopied', {}) : t('webui.recipes.syntaxCopied', {}))
     } catch {
       toast.error(t('webui.recipes.copyFailed', {}))

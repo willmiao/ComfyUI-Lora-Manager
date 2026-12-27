@@ -32,6 +32,12 @@ export type CardMenuActionId =
   | 'exclude'
   | 'restore'
   | 'delete'
+  | 'rematch-metadata'
+  | 'reimport-metadata'
+  | 'share-recipe'
+  | 'send-image'
+  | 'view-recipe'
+  | 'download-missing'
 
 export type CardMenuIcon =
   | 'copy'
@@ -43,19 +49,24 @@ export type CardMenuIcon =
   | 'edit'
   | 'external'
   | 'folder'
+  | 'folderInput'
   | 'send'
   | 'image'
   | 'shield'
+  | 'tag'
   | 'refresh'
   | 'download'
   | 'updates'
   | 'gauge'
   | 'trash'
+  | 'eye'
   | 'eyeOff'
   | 'link'
   | 'wand'
   | 'zap'
   | 'restore'
+  | 'share'
+  | 'upload'
 
 export interface CardMenuItem {
   id: string
@@ -88,9 +99,15 @@ export interface CardMenuContext {
   sendKind?: CardSendKind
   /** Checkpoint `move-other` target sub-type label (e.g. `Diffusion Model`). */
   moveOtherLabel?: string
-  /** Library kind used to tailor card menu for other/workflows/wildcards. */
+  /** Library kind used to tailor card menu for recipes/other/workflows/wildcards. */
   libraryKind?: string
   wildcardActive?: boolean
+  /** Non-excluded LoRA count for recipes (disables Send when zero). */
+  recipeNonExcluded?: number
+  /** Downloadable missing LoRA count for recipes (gates Download missing LoRAs). */
+  recipeDownloadableMissing?: number
+  /** Video preview flag for recipes (hides Send image to workflow). */
+  recipeIsVideo?: boolean
 }
 
 export function cardMenuContext(
@@ -123,6 +140,125 @@ function leaf(partial: Omit<CardMenuItem, 'group'> & { group: number }): CardMen
  * 3 Attributes (rating, favorite) -> 4 Organize (move, copy file info) -> 5 Exclude/Restore + Delete.
  */
 export function buildCardMenuItems(ctx: CardMenuContext): CardMenuItem[] {
+  if (ctx.libraryKind === 'recipes') {
+    const sendDisabled = ctx.standalone || ctx.recipeNonExcluded === 0
+    const recipeItems: CardMenuItem[] = [
+      leaf({
+        id: 'rematch-metadata',
+        group: 1,
+        labelKey: 'webui.recipes.menu.rematch',
+        icon: 'link',
+        testid: 'recipe-menu-rematch',
+      }),
+      leaf({
+        id: 'reimport-metadata',
+        group: 1,
+        labelKey: 'webui.recipes.menu.reimport',
+        icon: 'restore',
+        testid: 'recipe-menu-reimport',
+      }),
+      leaf({
+        id: 'share-recipe',
+        group: 2,
+        labelKey: 'webui.recipes.menu.share',
+        icon: 'share',
+        testid: 'recipe-menu-share',
+      }),
+      leaf({
+        id: 'copy-syntax',
+        group: 2,
+        labelKey: 'webui.recipes.menu.copySyntax',
+        icon: 'copy',
+        testid: 'recipe-menu-copy-syntax',
+      }),
+      {
+        id: 'send-workflow',
+        group: 2,
+        labelKey: 'webui.recipes.menu.sendToWorkflow',
+        icon: 'send',
+        disabled: sendDisabled,
+        disabledReason: ctx.standalone ? t('webui.workflow.unavailableStandalone', {}) : undefined,
+        testid: 'recipe-menu-send-workflow',
+        children: [
+          leaf({
+            id: 'send-append',
+            group: 2,
+            labelKey: 'uiHelpers.nodeSelector.append',
+            icon: 'send',
+            disabled: sendDisabled,
+            hint: '',
+            testid: 'recipe-menu-send-append',
+          }),
+          leaf({
+            id: 'send-replace',
+            group: 2,
+            labelKey: 'uiHelpers.nodeSelector.replace',
+            icon: 'send',
+            disabled: sendDisabled,
+            hint: '',
+            testid: 'recipe-menu-send-replace',
+          }),
+        ],
+      },
+    ]
+    if (!ctx.standalone && !ctx.recipeIsVideo) {
+      recipeItems.push(
+        leaf({
+          id: 'send-image',
+          group: 2,
+          labelKey: 'webui.recipes.menu.sendImage',
+          icon: 'upload',
+          testid: 'recipe-menu-send-image',
+        }),
+      )
+    }
+    recipeItems.push(
+      leaf({
+        id: 'view-recipe',
+        group: 3,
+        labelKey: 'webui.recipes.menu.viewDetails',
+        icon: 'eye',
+        testid: 'recipe-menu-view-recipe',
+      }),
+    )
+    if ((ctx.recipeDownloadableMissing ?? 0) > 0) {
+      recipeItems.push(
+        leaf({
+          id: 'download-missing',
+          group: 3,
+          labelKey: 'webui.recipes.downloadMissingLoRAs',
+          icon: 'download',
+          testid: 'recipe-menu-download-missing',
+        }),
+      )
+    }
+    recipeItems.push(
+      leaf({
+        id: 'set-rating',
+        group: 4,
+        labelKey: 'webui.recipes.menu.contentRating',
+        icon: 'tag',
+        testid: 'recipe-menu-rating',
+      }),
+      leaf({
+        id: 'move-model',
+        group: 5,
+        labelKey: 'webui.recipes.menu.move',
+        icon: 'folderInput',
+        testid: 'recipe-menu-move',
+      }),
+      leaf({
+        id: 'delete',
+        group: 6,
+        labelKey: 'webui.recipes.menu.delete',
+        icon: 'trash',
+        danger: true,
+        testid: 'recipe-menu-delete',
+      }),
+    )
+    return recipeItems
+  }
+
   const sendDisabled = ctx.standalone
   const linkChildren: CardMenuItem[] = [
     leaf({ id: 'link-civitai', group: 0, labelKey: 'loras.contextMenu.linkCivitai', icon: 'external' }),

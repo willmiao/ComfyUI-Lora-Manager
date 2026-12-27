@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -52,13 +52,22 @@ describe('Recipes feature static contracts', () => {
   })
 
   it('context menu excludes Edit metadata / Open details and keeps flyout & Delete group', () => {
-    const src = readFileSync(resolve(RECIPES_DIR, 'components/RecipeContextMenu.vue'), 'utf-8')
-    expect(src).not.toContain('Edit metadata')
-    expect(src).not.toContain('Open details')
-    expect(src).toContain('danger: true')
-    expect(src).toContain('children:')
-    expect(src).toContain('send-append')
-    expect(src).toContain('send-replace')
+    expect(existsSync(resolve(RECIPES_DIR, 'components/RecipeContextMenu.vue'))).toBe(false)
+    const modelActionsSrc = readFileSync(resolve(process.cwd(), 'src/features/library/modelActions.ts'), 'utf-8')
+    const viewSrc = readFileSync(resolve(process.cwd(), 'src/features/library/LibraryView.vue'), 'utf-8')
+    expect(modelActionsSrc).toContain("if (ctx.libraryKind === 'recipes')")
+    expect(modelActionsSrc).not.toContain('Edit metadata')
+    expect(modelActionsSrc).not.toContain('Open details')
+    expect(modelActionsSrc).toContain('danger: true')
+    expect(modelActionsSrc).toContain('children:')
+    expect(modelActionsSrc).toContain('send-append')
+    expect(modelActionsSrc).toContain('send-replace')
+    expect(modelActionsSrc).toContain("testid: 'recipe-menu-move'")
+    expect(modelActionsSrc).toContain("testid: 'recipe-menu-delete'")
+    expect(modelActionsSrc).toContain("testid: 'recipe-menu-send-workflow'")
+    expect(viewSrc).toContain('<ModelContextMenu')
+    expect(viewSrc).not.toContain('RecipeContextMenu')
+    expect(viewSrc).not.toContain('onRecipeMenuSelect')
   })
 
   it('uses real buttons and switches (no emoji labels in Recipes components)', () => {

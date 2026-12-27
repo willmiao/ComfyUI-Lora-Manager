@@ -166,4 +166,38 @@ describe('ModelContextMenu (grouped with submenus)', () => {
     mountMenu({ open: false })
     expect(byTestId('card-context-menu')).toBeNull()
   })
+
+  it('renders unified recipe menu items and emits set-rating without a numeric submenu', async () => {
+    const recipeModel: LoraModel = {
+      file_path: 'r1',
+      model_name: 'Recipe 1',
+      file_name: 'Recipe 1',
+      recipe_data: {
+        id: 'r1',
+        title: 'Recipe 1',
+        loras: [{ name: 'Missing Lora', modelVersionId: 101, inLibrary: false }],
+      },
+    }
+    const w = mountMenu({ model: recipeModel, libraryKind: 'recipes', menuTestId: 'recipe-context-menu' })
+    expect(byTestId('recipe-context-menu')).not.toBeNull()
+    expect(byTestId('card-context-menu')).toBeNull()
+    expect(byTestId('recipe-menu-send-image')).not.toBeNull()
+    expect(byTestId('recipe-menu-download-missing')?.textContent).toContain('Download missing LoRAs')
+    expect(byTestId('recipe-menu-move')?.textContent).toContain('Move to folder')
+    expect(byTestId('recipe-menu-delete')?.textContent).toContain('Delete recipe')
+
+    byTestId('recipe-menu-rating')!.click()
+    await w.vm.$nextTick()
+    expect(w.emitted('select')).toEqual([['set-rating']])
+    expect(byTestId('context-menu-flyout')).toBeNull()
+
+    // When every LoRA is excluded from recipe syntax, Send flyout is disabled.
+    await w.setProps({
+      model: {
+        ...recipeModel,
+        recipe_data: { id: 'r1', title: 'Recipe 1', loras: [{ name: 'L1', inLibrary: true, exclude: true }] },
+      },
+    })
+    expect(byTestId('recipe-menu-send-workflow')?.getAttribute('aria-disabled')).toBe('true')
+  })
 })

@@ -5,9 +5,11 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
   EyeOff,
   FileText,
   Folder,
+  FolderInput,
   FolderOpen,
   Gauge,
   Globe,
@@ -18,14 +20,19 @@ import {
   RotateCw,
   RefreshCw,
   Send,
+  Share2,
   Shield,
   Star,
+  Tag,
   Trash2,
   Link2,
+  Upload,
   WandSparkles,
   Zap,
 } from '@lucide/vue'
 import type { LoraModel } from '@/api/types'
+import { recipeFromModel } from '@/api/recipeModelApi'
+import { recipeLoraStats } from '@/features/recipes/recipeFormat'
 import type { ContextMenuActionItem } from '@/components/contextMenuTypes'
 import { t } from '@/i18n'
 import AppContextMenu from '@/components/AppContextMenu.vue'
@@ -67,17 +74,22 @@ const ICONS: Record<CardMenuIcon, unknown> = {
   updates: RotateCw,
   external: ExternalLink,
   folder: Folder,
+  folderInput: FolderInput,
   send: Send,
   image: ImageIcon,
   shield: Shield,
+  tag: Tag,
   refresh: RefreshCw,
   gauge: Gauge,
   trash: Trash2,
+  eye: Eye,
   eyeOff: EyeOff,
   link: Link2,
   wand: WandSparkles,
   zap: Zap,
   restore: RotateCcw,
+  share: Share2,
+  upload: Upload,
 }
 
 function mapItems(items: CardMenuItem[]): ContextMenuActionItem[] {
@@ -105,6 +117,9 @@ const items = computed(() => {
     const other = current === 'diffusion_model' ? 'checkpoint' : 'diffusion_model'
     moveOtherLabel = t(`checkpoints.modelTypes.${other}`, {})
   }
+  const recipe = props.libraryKind === 'recipes' ? recipeFromModel(props.model) : null
+  const recipeStats = recipe ? recipeLoraStats(recipe) : null
+  const recipePreviewUrl = String(recipe?.file_url || recipe?.file_path || '').toLowerCase()
   return mapItems(
     buildCardMenuItems({
       ...cardMenuContext(props.model, props.favorite, props.standalone, props.excluded, props.enrichState),
@@ -112,6 +127,9 @@ const items = computed(() => {
       moveOtherLabel,
       libraryKind: props.libraryKind,
       wildcardActive: Boolean(props.model.active),
+      recipeNonExcluded: recipeStats?.nonExcluded,
+      recipeDownloadableMissing: recipeStats?.downloadableMissingCount,
+      recipeIsVideo: recipePreviewUrl.endsWith('.mp4') || recipePreviewUrl.endsWith('.webm'),
     }),
   )
 })

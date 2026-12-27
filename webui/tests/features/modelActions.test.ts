@@ -169,4 +169,57 @@ describe('card context menu model', () => {
     expect(copy).not.toHaveProperty('fallback')
     expect(t(copy.labelKey, {})).toBe('Copy embedding syntax')
   })
+
+  it('builds the shared recipe menu with recipe order, testids, and gating', () => {
+    setI18nMessagesForTests('en', {}, enCatalog as Record<string, unknown>)
+    const baseCtx = {
+      ...cardMenuContext(model, false),
+      libraryKind: 'recipes',
+      recipeNonExcluded: 2,
+      recipeDownloadableMissing: 1,
+      recipeIsVideo: false,
+    }
+    const items = buildCardMenuItems(baseCtx)
+    expect(items.map((i) => i.id)).toEqual([
+      'rematch-metadata',
+      'reimport-metadata',
+      'share-recipe',
+      'copy-syntax',
+      'send-workflow',
+      'send-image',
+      'view-recipe',
+      'download-missing',
+      'set-rating',
+      'move-model',
+      'delete',
+    ])
+    const groups = items.map((i) => i.group)
+    for (let i = 1; i < groups.length; i++) expect(groups[i]!).toBeGreaterThanOrEqual(groups[i - 1]!)
+    expect(items.every((i) => i.testid?.startsWith('recipe-menu-'))).toBe(true)
+
+    const rating = items.find((i) => i.id === 'set-rating')!
+    expect(rating.children).toBeUndefined()
+    expect(rating.testid).toBe('recipe-menu-rating')
+
+    const send = items.find((i) => i.id === 'send-workflow')!
+    expect(send.labelKey).toBe('webui.recipes.menu.sendToWorkflow')
+    expect(send.disabled).toBe(false)
+    expect(send.children?.map((c) => c.testid)).toEqual(['recipe-menu-send-append', 'recipe-menu-send-replace'])
+    expect(items.find((i) => i.id === 'copy-syntax')?.labelKey).toBe('webui.recipes.menu.copySyntax')
+    expect(items.find((i) => i.id === 'view-recipe')?.labelKey).toBe('webui.recipes.menu.viewDetails')
+    expect(items.find((i) => i.id === 'delete')).toMatchObject({ danger: true, labelKey: 'webui.recipes.menu.delete', testid: 'recipe-menu-delete' })
+    expect(items.some((i) => i.id === 'exclude')).toBe(false)
+
+    // Zero downloadable missing hides download-missing; video hides send-image.
+    const gated = buildCardMenuItems({ ...baseCtx, recipeDownloadableMissing: 0, recipeIsVideo: true })
+    expect(gated.some((i) => i.id === 'download-missing')).toBe(false)
+    expect(gated.some((i) => i.id === 'send-image')).toBe(false)
+
+    // Standalone disables send and hides send-image; zero non-excluded LoRAs also disables send.
+    const standalone = buildCardMenuItems({ ...baseCtx, standalone: true })
+    expect(standalone.find((i) => i.id === 'send-workflow')?.disabled).toBe(true)
+    expect(standalone.some((i) => i.id === 'send-image')).toBe(false)
+    const empty = buildCardMenuItems({ ...baseCtx, recipeNonExcluded: 0 })
+    expect(empty.find((i) => i.id === 'send-workflow')?.disabled).toBe(true)
+  })
 })

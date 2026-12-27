@@ -22,6 +22,9 @@ const props = withDefaults(
     closeLabel?: string
     testIdPrefix?: string
     dialogTestid?: string
+    overlayTestid?: string
+    closeButtonTestid?: string
+    showFooterClose?: boolean
   }>(),
   {
     subtitle: '',
@@ -31,6 +34,9 @@ const props = withDefaults(
     closeLabel: '',
     testIdPrefix: 'batch-summary',
     dialogTestid: '',
+    overlayTestid: '',
+    closeButtonTestid: '',
+    showFooterClose: true,
   },
 )
 
@@ -73,7 +79,10 @@ watch(
     if (open) {
       window.addEventListener('keydown', onKeydown, true)
       void nextTick(() => {
-        if (props.open) closeBtnRef.value?.focus()
+        if (props.open) {
+          if (closeBtnRef.value) closeBtnRef.value.focus()
+          else dialogRef.value?.querySelector<HTMLElement>('button:not([disabled]), a[href]')?.focus()
+        }
       })
     }
   },
@@ -90,7 +99,7 @@ onBeforeUnmount(() => {
     <div
       v-if="open"
       class="fixed inset-0 z-[135] grid place-items-center bg-[var(--lm-overlay)] p-4"
-      :data-testid="`${testIdPrefix}-overlay`"
+      :data-testid="overlayTestid || `${testIdPrefix}-overlay`"
       @click.self="emit('close')"
     >
       <div
@@ -125,7 +134,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition-colors hover:bg-hover hover:text-ink"
-            :data-testid="`${testIdPrefix}-x`"
+            :data-testid="closeButtonTestid || `${testIdPrefix}-x`"
             :aria-label="t('common.actions.close', {})"
             @click="emit('close')"
           >
@@ -157,6 +166,7 @@ onBeforeUnmount(() => {
         <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
           <slot name="actions" />
           <button
+            v-if="showFooterClose"
             ref="closeBtnRef"
             type="button"
             class="h-9 rounded-lg bg-accent px-3.5 lm-t-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"

@@ -65,7 +65,6 @@ const AutoOrganizeDialog = defineAsyncComponent(
 import NodeSelectorPopover from './components/NodeSelectorPopover.vue'
 import QuantizationPopover from './components/QuantizationPopover.vue'
 import ModelRatingPopover from './components/ModelRatingPopover.vue'
-import RecipeContextMenu from '@/features/recipes/components/RecipeContextMenu.vue'
 import AppConfirmDialog from '@/components/AppConfirmDialog.vue'
 import { bulkDeleteConfirmCopy, bulkDoneSummaryText, deletedToastText, libraryPluralNoun, moveDoneToastText } from './libraryNounCopy'
 import RecipeRematchSummaryDialog from '@/features/recipes/components/RecipeRematchSummaryDialog.vue'
@@ -73,8 +72,8 @@ import { importWizardState } from '@/features/recipes/recipeImportState'
 import { useRecipeActions } from '@/features/recipes/useRecipeActions'
 import { recipeFromModel } from '@/api/recipeModelApi'
 import {
-  updateRecipe as updateRecipeMeta,
   startRematchAllRecipes,
+  cancelRematchAllRecipes,
   fetchRematchProgress,
   rematchRecipesBulk,
 } from '@/features/recipes/recipeApi'
@@ -218,7 +217,6 @@ const folderTreeKey = modelFolderTreeKey(apiPrefix)
 const rootLabel = rootLabelText(apiPrefix)
 const isRecipeLibrary = computed(() => apiPrefix === 'recipes')
 const recipeActions = useRecipeActions()
-const recipeCardMenu = ref<{ recipe: RecipeSummary; model: LoraModel; x: number; y: number } | null>(null)
 const storedRecipeLayout = readStorage('lm-recipes-layout')
 const userSetRecipeLayout = ref(false)
 const recipeLayout = ref<'grid' | 'masonry'>(
@@ -249,93 +247,122 @@ function setRecipeLayout(value: unknown): void {
 }
 
 const rematchAllBusy = ref(false)
+const REMATCH_ALL_TASK_ID = 'recipe-rematch-all'
+
 async function onRematchAllRecipes(): Promise<void> {
   if (rematchAllBusy.value) return
   rematchAllBusy.value = true
+  let cancelled = false
+  taskStore.upsert({
+    id: REMATCH_ALL_TASK_ID,
+    kind: 'bulk',
+    title: t('globalContextMenu.rematchRecipes.label', {}),
+    status: 'running',
+    progress: null,
+    detail: t('globalContextMenu.rematchRecipes.loading', {}),
+    canCancel: true,
+    createdAt: Date.now(),
+  })
+  taskStore.registerCancelHandler(REMATCH_ALL_TASK_ID, async () => {
+    cancelled = true
+    await cancelRematchAllRecipes().catch(() => {})
+    taskStore.patch(REMATCH_ALL_TASK_ID, {
+      status: 'cancelled',
+      canCancel: false,
+      detail: t('webui.tasks.statusCancelled', {}),
+    })
+  })
+
   try {
     await startRematchAllRecipes()
-    let finished = false
-    for (let i = 0; i < 80; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-      const progress = await fetchRematchProgress()
-      // A missing progress response is not proof of completion; keep polling until confirmed stopped.
-      const running = progress ? Boolean(progress.is_running ?? progress.running) : true
-      if (!running && i >= 1) {
-        finished = true
+    let outcome: 'completed' | 'cancelled' | 'error' | 'timeout' = 'timeout'
+    let sawProgress = false
+    let errorDetail = ''
+
+    for (let i = 0; i < 400; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      if (cancelled || taskStore.items.find((item) => item.id === REMATCH_ALL_TASK_ID)?.status === 'cancelled') {
+        outcome = 'cancelled'
         break
       }
+      const progress = await fetchRematchProgress()
+      if (!progress) {
+        // Backend clears finished progress to null (404) a few seconds after a terminal status.
+        if (sawProgress || i >= 4) {
+          outcome = 'completed'
+          break
+        }
+        continue
+      }
+      sawProgress = true
+      const status = String(progress.status || '').toLowerCase()
+      const isRunning = status
+        ? status === 'started' || status === 'processing'
+        : !(progress.is_running === false || progress.running === false)
+
+      const rawPercent = Number(progress.progress ?? progress.percent)
+      let pct: number | null = Number.isFinite(rawPercent) && rawPercent >= 0 && rawPercent <= 100 ? rawPercent : null
+      const processed = Number(progress.processed ?? progress.current)
+      const totalCount = Number(progress.total)
+      if (pct === null && Number.isFinite(processed) && Number.isFinite(totalCount) && totalCount > 0) {
+        pct = Math.min(100, Math.round((processed / totalCount) * 100))
+      }
+
+      if (!isRunning || status === 'completed' || status === 'cancelled' || status === 'error') {
+        if (status === 'error') {
+          outcome = 'error'
+          errorDetail = String(progress.error || progress.message || '')
+        } else if (status === 'cancelled') {
+          outcome = 'cancelled'
+        } else {
+          outcome = 'completed'
+        }
+        break
+      }
+
+      taskStore.patch(REMATCH_ALL_TASK_ID, {
+        progress: pct,
+        detail: pct !== null
+          ? t('webui.library.autoOrganize.progressDetail', { processed: processed || Math.round(pct), total: totalCount || 100 })
+          : t('globalContextMenu.rematchRecipes.loading', {}),
+        canCancel: true,
+      })
     }
-    if (finished) {
+
+    if (outcome === 'completed') {
+      taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'completed', progress: 100, canCancel: false, detail: t('webui.recipes.rematchDone', {}) })
       toast.success(t('webui.recipes.rematchDone', {}))
       await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    } else if (outcome === 'cancelled') {
+      taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
+      toast.info(t('webui.tasks.statusCancelled', {}))
+    } else if (outcome === 'error') {
+      taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'error', canCancel: false, errorText: errorDetail || t('webui.recipes.rematchFailed', {}) })
+      toast.error(errorDetail || t('webui.recipes.rematchFailed', {}))
     } else {
+      taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'cancelled', canCancel: false, detail: t('webui.tasks.statusCancelled', {}) })
       toast.info(t('globalContextMenu.rematchRecipes.loading', {}))
     }
   } catch (error) {
-    toast.error(t('webui.recipes.rematchFailed', {}))
+    taskStore.patch(REMATCH_ALL_TASK_ID, { status: 'error', canCancel: false, errorText: (error as Error)?.message || t('webui.recipes.rematchFailed', {}) })
+    toast.error((error as Error)?.message || t('webui.recipes.rematchFailed', {}))
   } finally {
+    taskStore.unregisterCancelHandler(REMATCH_ALL_TASK_ID)
     rematchAllBusy.value = false
   }
 }
 
-async function onRecipeMenuSelect(id: string): Promise<void> {
-  const entry = recipeCardMenu.value
-  recipeCardMenu.value = null
-  if (!entry) return
-  const { recipe, model } = entry
-  if (id.startsWith('rating:')) {
-    const level = Number(id.slice(7))
-    if (!Number.isFinite(level)) return
-    try {
-      await updateRecipeMeta(recipe.id, { preview_nsfw_level: level })
-      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
-    } catch (error) {
-      toast.error((error as Error)?.message || '')
+async function reimportRecipeFromCardMenu(recipe: RecipeSummary): Promise<void> {
+  try {
+    const res = await reimportRecipes([recipe])
+    if (res.failed > 0 || res.completed === 0) {
+      throw new Error(t('toast.recipes.reimportBulkFailed', {}))
     }
-    return
-  }
-  switch (id) {
-    case 'rematch-metadata':
-      void recipeActions.rematchOne(recipe)
-      break
-    case 'reimport-metadata':
-      try {
-        const res = await reimportRecipes([recipe])
-        if (res.failed > 0 || res.completed === 0) {
-          throw new Error(t('toast.recipes.reimportBulkFailed', {}))
-        }
-        toast.success(t('webui.menu.metadataRefreshed', {}))
-        await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
-        await queryClient.invalidateQueries({ queryKey: folderTreeKey })
-      } catch (error) {
-        toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}))
-      }
-      break
-    case 'share-recipe':
-      void recipeActions.shareRecipe(recipe.id)
-      break
-    case 'copy-syntax':
-      void recipeActions.copySyntax(recipe.id)
-      break
-    case 'send-append':
-    case 'send-replace':
-      void recipeActions.sendRecipeSyntax(recipe.id, id === 'send-replace' ? 'replace' : 'append')
-      break
-    case 'send-image':
-      void recipeActions.sendImage(recipe)
-      break
-    case 'view-recipe':
-      openDetail(model)
-      break
-    case 'download-missing':
-      void recipeActions.openDownloadMissingForRecipe(recipe)
-      break
-    case 'move':
-      openMoveDialog([model.file_path])
-      break
-    case 'delete':
-      openConfirmDialog('delete', [model])
-      break
+    toast.success(t('webui.menu.metadataRefreshed', {}))
+    await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+    await queryClient.invalidateQueries({ queryKey: folderTreeKey })
+  } catch (error) {
+    toast.error((error as Error)?.message || t('webui.menu.metadataRefreshFailed', {}))
   }
 }
 
@@ -353,7 +380,7 @@ function onRecipeDetailClose(): Promise<unknown> {
 }
 
 function onRecipeDetailDeleted(): void {
-  recipeCardMenu.value = null
+  closeCardMenu()
   void closeDetail()
   void queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
   void queryClient.invalidateQueries({ queryKey: folderTreeKey })
@@ -811,7 +838,6 @@ function onGridContextMenu(event: MouseEvent): void {
     closeCardMenu()
     closeBulkMenu()
     closeGlobalMenu()
-    recipeCardMenu.value = null
     if (!filePath) {
       if (target?.closest('button, a, [role="dialog"], [role="menu"]')) return
       globalMenu.value = { x: event.clientX, y: event.clientY }
@@ -826,9 +852,8 @@ function onGridContextMenu(event: MouseEvent): void {
       return
     }
     const recipeModel = modelByPath.value.get(filePath)
-    const recipe = recipeFromModel(recipeModel)
-    if (!recipe || !recipeModel) return
-    recipeCardMenu.value = { recipe, model: recipeModel, x: event.clientX, y: event.clientY }
+    if (!recipeModel || !recipeFromModel(recipeModel)) return
+    cardMenu.value = { filePath, x: event.clientX, y: event.clientY }
     return
   }
   if (selection.bulkMode && !excludedMode.value) {
@@ -882,11 +907,30 @@ function onCardMenuSelect(id: CardMenuActionId): void {
   const menuPos = cardMenu.value ? { x: cardMenu.value.x, y: cardMenu.value.y } : undefined
   closeCardMenu()
   if (!model) return
+  const recipe = isRecipeLibrary.value ? recipeFromModel(model) : null
   if (String(id) === 'check-updates') {
     void onSingleCardCheckUpdates(model)
     return
   }
   switch (id) {
+    case 'rematch-metadata':
+      if (recipe) void recipeActions.rematchOne(recipe)
+      break
+    case 'reimport-metadata':
+      if (recipe) void reimportRecipeFromCardMenu(recipe)
+      break
+    case 'share-recipe':
+      if (recipe) void recipeActions.shareRecipe(recipe.id)
+      break
+    case 'send-image':
+      if (recipe) void recipeActions.sendImage(recipe)
+      break
+    case 'view-recipe':
+      openDetail(model)
+      break
+    case 'download-missing':
+      if (recipe) void recipeActions.openDownloadMissingForRecipe(recipe)
+      break
     case 'workflow-open-comfy':
       void onOpenWorkflowInComfy(model)
       break
@@ -926,10 +970,12 @@ function onCardMenuSelect(id: CardMenuActionId): void {
       void onCopySyntax(model)
       break
     case 'send-append':
-      void sendModelsToWorkflow([model], 'append', menuPos)
+      if (recipe) void recipeActions.sendRecipeSyntax(recipe.id, 'append')
+      else void sendModelsToWorkflow([model], 'append', menuPos)
       break
     case 'send-replace':
-      void sendModelsToWorkflow([model], 'replace', menuPos)
+      if (recipe) void recipeActions.sendRecipeSyntax(recipe.id, 'replace')
+      else void sendModelsToWorkflow([model], 'replace', menuPos)
       break
     case 'replace-preview':
       triggerReplacePreview(model)
@@ -1155,6 +1201,10 @@ async function onModelRatingSelect(level: number): Promise<void> {
     await modelApi.saveMetadata(model.file_path, { preview_nsfw_level: level })
     patchModelInListCache(model.file_path, { preview_nsfw_level: level })
     void queryClient.invalidateQueries({ queryKey: modelDetailQueryKey(apiPrefix, model.file_path) })
+    if (isRecipeLibrary.value) {
+      await queryClient.invalidateQueries({ queryKey: modelListPrefixKey(apiPrefix) })
+      void queryClient.invalidateQueries({ queryKey: ['recipes', 'detail', model.file_path] })
+    }
     toast.success(t('toast.contextMenu.contentRatingSet', { level: String(level) }))
   } catch (error) {
     toast.error((error as Error)?.message || t('toast.contextMenu.contentRatingFailed', { message: '' }))
@@ -3749,7 +3799,7 @@ function exitBulk(): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   // The focus sheet, menus, marquee and dialogs own keyboard handling while open.
-  if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || recipeCardMenu.value || isBulkOverlayOpen()) return
+  if (ui.settingsDialogOpen || detailPath.value || cardMenu.value || bulkMenu.value || globalMenu.value || isBulkOverlayOpen()) return
   // Filter Inspector handles its own Escape; block background R/D/B/Ctrl+A while it is open.
   if (ui.filterPanelOpen) return
   if (excludedMode.value) {
@@ -4981,7 +5031,7 @@ function clearFilters(): void {
       :model="cardMenuModel"
       :favorite="cardMenuFavorite"
       :excluded="cardMenuIsExcluded"
-      :menu-test-id="cardMenuIsExcluded ? 'excluded-card-context-menu' : 'card-context-menu'"
+      :menu-test-id="cardMenuIsExcluded ? 'excluded-card-context-menu' : (isRecipeLibrary ? 'recipe-context-menu' : 'card-context-menu')"
       :standalone="Boolean(ui.settings.standalone_mode)"
       :enrich-state="cardMenuEnrichState"
       :send-kind="profile.sendKind"
@@ -5175,16 +5225,6 @@ function clearFilters(): void {
       :recipe-id="detailPath || ''"
       @close="onRecipeDetailClose"
       @deleted="onRecipeDetailDeleted"
-    />
-    <RecipeContextMenu
-      v-if="isRecipeLibrary"
-      :open="Boolean(recipeCardMenu)"
-      :x="recipeCardMenu?.x ?? 0"
-      :y="recipeCardMenu?.y ?? 0"
-      :recipe="recipeCardMenu?.recipe ?? null"
-      :standalone="recipeActions.standalone.value"
-      @select="(id) => { void onRecipeMenuSelect(id) }"
-      @close="recipeCardMenu = null"
     />
     <template v-if="isRecipeLibrary">
       <AppConfirmDialog

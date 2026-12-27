@@ -128,17 +128,6 @@ const recipeLoraTitle = computed(() => {
 })
 const workflowTip = computed(() => t('webui.recipes.hasWorkflowTip', {}))
 
-function onRecipeSendClick(event: MouseEvent): void {
-  event.stopPropagation()
-  blurOnMouseClick(event)
-  emit('send-to-workflow', props.model, { shiftKey: event.shiftKey })
-}
-
-function onRecipeShareClick(event: MouseEvent): void {
-  event.stopPropagation()
-  blurOnMouseClick(event)
-  emit('share-recipe', props.model)
-}
 const subtype = computed(() => getSubtypeBadge(props.model.sub_type))
 const hasVisibleSubtype = computed(() => props.showSubtype && props.subtypeBadgeMode !== 'none')
 const cardTypeBadge = computed(() => getCardSubtypeBadge(props.model.sub_type, props.subtypeBadgeMode))
@@ -197,6 +186,20 @@ const sendLabel = computed(() => {
   return t('modelCard.actions.sendToWorkflow', {})
 })
 const sendDisabled = computed(() => Boolean(props.settings?.standalone_mode))
+const shareLabel = computed(() => t('webui.recipes.shareLabel', {}))
+const cardSendTitle = computed(() =>
+  isRecipeCard.value
+    ? sendDisabled.value
+      ? t('webui.workflow.unavailableStandalone', {})
+      : t('recipes.actions.sendRecipeModes', {})
+    : sendLabel.value,
+)
+const cardSendAriaLabel = computed(() =>
+  isRecipeCard.value ? t('webui.recipes.sendRecipe', {}) : sendLabel.value,
+)
+const cardCopyLabel = computed(() =>
+  isRecipeCard.value ? t('webui.recipes.copySyntax', {}) : copyLabel.value,
+)
 const reblurLabel = computed(() => t('webui.card.reblur', {}))
 const quantLabel = computed(() => t('webui.card.editQuantization', {}))
 const showLabel = computed(() => t('modelCard.actions.show', {}))
@@ -397,6 +400,12 @@ function onOpenSource(event?: Event): void {
   if (!sourceAvailable.value) return
   if (event) blurOnMouseClick(event)
   emit('open-source', props.model)
+}
+
+function onCardShareClick(event: MouseEvent): void {
+  event.stopPropagation()
+  blurOnMouseClick(event)
+  emit('share-recipe', props.model)
 }
 
 function onCopySyntax(event?: Event): void {
@@ -1072,9 +1081,8 @@ onBeforeUnmount(() => {
         data-testid="card-hover-pill"
         @click.stop
       >
-        <template v-if="!isRecipeCard">
         <button
-          v-if="showFavorite"
+          v-if="isRecipeCard || showFavorite"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
           :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
@@ -1089,6 +1097,18 @@ onBeforeUnmount(() => {
           <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
         </button>
         <button
+          v-if="isRecipeCard"
+          type="button"
+          class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
+          :aria-label="shareLabel"
+          :title="shareLabel"
+          data-testid="card-share"
+          @click="onCardShareClick"
+        >
+          <Share2 :size="14" :stroke-width="1.7" aria-hidden="true" />
+        </button>
+        <button
+          v-if="!isRecipeCard"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
           :aria-label="sourceLabel"
@@ -1101,7 +1121,7 @@ onBeforeUnmount(() => {
           <Globe :size="14" :stroke-width="1.6" aria-hidden="true" />
         </button>
         <button
-          v-if="wildcardActivation"
+          v-if="!isRecipeCard && wildcardActivation"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
           :class="model.active ? 'text-[var(--lm-gold)]' : 'text-[var(--lm-on-art)]'"
@@ -1114,11 +1134,11 @@ onBeforeUnmount(() => {
           <Zap :size="14" :stroke-width="1.7" :fill="model.active ? 'currentColor' : 'none'" aria-hidden="true" />
         </button>
         <button
-          v-if="showSendButton"
+          v-if="isRecipeCard || showSendButton"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-          :aria-label="sendLabel"
-          :title="sendLabel"
+          :aria-label="cardSendAriaLabel"
+          :title="cardSendTitle"
           :disabled="sendDisabled"
           data-testid="card-send"
           @click="onSendClick"
@@ -1126,64 +1146,16 @@ onBeforeUnmount(() => {
           <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
         </button>
         <button
-          v-if="showCopyButton"
+          v-if="isRecipeCard || showCopyButton"
           type="button"
           class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-          :aria-label="copyLabel"
-          :title="copyLabel"
+          :aria-label="cardCopyLabel"
+          :title="cardCopyLabel"
           data-testid="card-copy-syntax"
           @click="onCopySyntax"
         >
           <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
         </button>
-        </template>
-        <template v-else>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
-            :class="isFavorite ? 'text-[var(--lm-gold)]' : ''"
-            :title="favoriteLabel"
-            :aria-label="favoriteLabel"
-            :aria-pressed="isFavorite ? 'true' : 'false'"
-            :aria-busy="favoritePending ? 'true' : undefined"
-            :disabled="favoritePending"
-            data-testid="card-favorite"
-            @click="onFavoriteClick"
-          >
-            <Star :size="14" :stroke-width="1.7" :fill="isFavorite ? 'currentColor' : 'none'" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
-            :title="t('webui.recipes.shareLabel', {})"
-            :aria-label="t('webui.recipes.shareLabel', {})"
-            data-testid="card-share"
-            @click="onRecipeShareClick"
-          >
-            <Share2 :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)] disabled:cursor-not-allowed disabled:opacity-40"
-            :title="sendDisabled ? t('webui.workflow.unavailableStandalone', {}) : t('recipes.actions.sendRecipeModes', {})"
-            :aria-label="t('webui.recipes.sendRecipe', {})"
-            :disabled="sendDisabled"
-            data-testid="card-send"
-            @click="onRecipeSendClick"
-          >
-            <Send :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="lm-card-pill-btn grid place-items-center rounded-md text-[var(--lm-on-art)] transition-colors focus-visible:bg-[rgba(255,255,255,0.14)]"
-            :title="t('webui.recipes.copySyntax', {})"
-            :aria-label="t('webui.recipes.copySyntax', {})"
-            data-testid="card-copy-syntax"
-            @click="onCopySyntax"
-          >
-            <Copy :size="14" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-        </template>
         <button
           v-if="nsfwBlurred && !blurActive"
           type="button"
