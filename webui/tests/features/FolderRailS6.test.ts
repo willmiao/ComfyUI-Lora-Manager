@@ -37,6 +37,15 @@ async function settle(ms = 20): Promise<void> {
   await flushPromises()
 }
 
+async function waitForTestId(testId: string, timeout = 3000): Promise<HTMLElement> {
+  let element: HTMLElement | null = null
+  await vi.waitFor(() => {
+    element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+    expect(element).not.toBeNull()
+  }, { timeout })
+  return element!
+}
+
 function bq(testId: string): HTMLElement {
   const el = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
   if (!el) throw new Error(`Missing ${testId}`)
@@ -198,8 +207,7 @@ describe('FolderRail S6 folder context operations', () => {
 
     await openMenuFor('Flux.1 D')
     bq('folder-menu-delete-folder').click()
-    await settle(20)
-    expect(document.body.querySelector('[data-testid="delete-folder-dialog"]')).not.toBeNull()
+    expect(await waitForTestId('delete-folder-dialog')).not.toBeNull()
   })
 
   it('4. create auto-picks root (never a root select); rename keeps multi-root select with symlink disabled', async () => {

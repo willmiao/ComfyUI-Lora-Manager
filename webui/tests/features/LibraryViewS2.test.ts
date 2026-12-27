@@ -94,6 +94,15 @@ async function settle(ms = 20): Promise<void> {
   await flushPromises()
 }
 
+async function waitForTestId<T extends HTMLElement = HTMLElement>(testId: string, timeout = 3000): Promise<T> {
+  let element: T | null = null
+  await vi.waitFor(() => {
+    element = document.body.querySelector<T>(`[data-testid="${testId}"]`)
+    expect(element).not.toBeNull()
+  }, { timeout })
+  return element!
+}
+
 function enterBulkViaKey(): void {
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }))
 }
@@ -167,8 +176,7 @@ describe('LibraryView S2 bulk & lifecycle integration', () => {
     q('bulk-actions-trigger').click()
     await settle(5)
     q('bulk-menu-bulk-tags').click()
-    await settle(10)
-    expect(qExists('bulk-tags-dialog')).toBe(true)
+    await waitForTestId('bulk-tags-dialog')
 
     const input = q<HTMLInputElement>('bulk-tags-input')
     input.value = 'neon'
@@ -190,8 +198,7 @@ describe('LibraryView S2 bulk & lifecycle integration', () => {
     q('bulk-actions-trigger').click()
     await settle(5)
     q('bulk-menu-bulk-tags').click()
-    await settle(10)
-    q('bulk-tags-mode-replace').click()
+    ;(await waitForTestId('bulk-tags-mode-replace')).click()
     await settle(5)
     const input = q<HTMLInputElement>('bulk-tags-input')
     input.value = 'replaced-tag'
