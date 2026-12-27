@@ -69,6 +69,7 @@ describe('ModelCard — overlay title and fixed meta', () => {
     const { wrapper } = mountCard()
     const meta = wrapper.get('[data-testid="card-meta"]')
     expect(wrapper.get('[data-testid="card-meta-base"]').text()).toBe('SDXL 1.0')
+    expect(wrapper.get('[data-testid="card-meta-base"]').classes()).toContain('lm-card-base-chip')
     expect(wrapper.get('[data-testid="card-meta-version"]').text()).toBe('V2')
     expect(wrapper.get('[data-testid="card-meta-size"]').text()).toBe('156 MB')
     expect(meta.attributes('title')).toBe('SDXL 1.0 · V2 · 156 MB')

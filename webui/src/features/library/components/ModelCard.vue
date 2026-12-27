@@ -1200,7 +1200,7 @@ onBeforeUnmount(() => {
     <!-- Fixed single-line meta row: BASE · VERSION · SIZE -->
     <div class="lm-card-meta flex min-w-0 items-center justify-between gap-2 px-px" data-testid="card-meta-row">
       <template v-if="isRecipeCard">
-        <span class="min-w-0 flex-1 truncate font-sans lm-t-card-meta leading-none tracking-normal text-muted" :title="recipeBaseModelLabel" data-testid="card-meta-base">{{ recipeBaseModelLabel }}</span>
+        <span class="lm-card-base-chip inline-block min-w-0 max-w-[70%] shrink truncate rounded-[4px] border px-[5px] py-[2px] font-sans lm-t-card-meta font-semibold leading-none tracking-normal text-ink-soft" :title="recipeBaseModelLabel" data-testid="card-meta-base">{{ recipeBaseModelLabel }}</span>
         <span
           v-if="!(bulkMode && !selected)"
           class="flex flex-none items-center gap-1 leading-none"
@@ -1237,13 +1237,12 @@ onBeforeUnmount(() => {
           @click="onQuantClick"
         >{{ model.quantization }}</button>
         <div
-          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1 font-sans lm-t-card-meta leading-none tracking-normal text-muted"
+          class="lm-card-meta-text flex min-w-0 flex-1 items-center gap-1.5 font-sans lm-t-card-meta leading-none tracking-normal text-muted"
           :title="metaRowTitle"
           data-testid="card-meta"
         >
-          <span class="max-w-[45%] shrink truncate" :title="metaParts.baseFull" data-testid="card-meta-base">{{ metaParts.base }}</span>
+          <span class="lm-card-base-chip inline-block max-w-[45%] shrink truncate rounded-[4px] border px-[5px] py-[2px] font-semibold text-ink-soft" :title="metaParts.baseFull" data-testid="card-meta-base">{{ metaParts.base }}</span>
           <template v-if="hasMiddleSlot">
-            <span class="shrink-0 opacity-50" aria-hidden="true">·</span>
             <button
               v-if="showVersionsLink"
               type="button"
@@ -1347,6 +1346,11 @@ onBeforeUnmount(() => {
 
 .lm-card-meta {
   height: var(--lm-card-meta-h);
+}
+
+.lm-card-base-chip {
+  background: color-mix(in srgb, var(--lm-ink) 7%, transparent);
+  border-color: var(--lm-line);
 }
 
 .lm-card-badge,
