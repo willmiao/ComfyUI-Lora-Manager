@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "キューログはすべてのモデルタイプが対象です。"
         },
         "recipes": {
+            "recipeLabel": "レシピ",
             "recipeRoot": "レシピルート",
             "countOne": "{count} 件のレシピ",
             "countMany": "{count} 件のレシピ",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "現在のバージョン",
             "latestVersionLabel": "最新バージョン",
             "upToDate": "最新です",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "main より 1 コミット遅れ",
+            "nightlyBehindMany": "main より {count} コミット遅れ",
+            "nightlyBehindMain": "main より遅れ",
             "updateAvailableLabel": "アップデートがあります",
             "checkingUpdates": "更新を確認中...",
             "checkAgain": "再確認",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "{count} 件のファイルをスキップ：未対応の形式です。",
             "suggestionsCount": "候補（{count}）",
             "baseModelLabel": "ベースモデル",
-            "typeLabel": "タイプ",
             "fileNameLabel": "ファイル名",
             "allExamples": "すべての例",
             "backToOverview": "概要に戻る",

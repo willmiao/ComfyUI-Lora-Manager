@@ -418,8 +418,7 @@ watch(() => [props.open, props.filePath] as const, resetTransientState)
  * ------------------------------------------------------------------------- */
 
 const subtypeBadge = computed(() => getSubtypeBadge(detail.value?.subtype))
-const subtypeHeaderLabel = computed(() => (props.resourceKind === 'loras' ? subtypeBadge.value.badge : subtypeBadge.value.full))
-const modelTypeLabel = computed(() => subtypeBadge.value.full)
+const subtypeHeaderLabel = computed(() => subtypeBadge.value.full)
 const baseLabel = computed(() => detail.value?.baseModel || t('modals.model.metadata.unknown', {}))
 const baseLabelUpper = computed(() => baseLabel.value.toUpperCase())
 
@@ -4940,11 +4939,6 @@ onBeforeUnmount(() => {
                       <button type="button" class="lm-inline-save-btn" :disabled="inlineBusy" data-testid="detail-base-save" @click="saveInlineEdit">{{ t('common.actions.save', {}) }}</button>
                     </div>
                     <p v-if="inlineError" role="alert" class="mt-1.5 text-xs text-danger" data-testid="detail-inline-error">{{ inlineError }}</p>
-                  </div>
-
-                  <div class="lm-context-row lm-context-row--two" data-testid="detail-type-row">
-                    <span class="lm-context-label">{{ t('webui.detail.typeLabel', {}) }}</span>
-                    <span class="truncate text-xs font-medium text-ink" :title="modelTypeLabel" data-testid="detail-model-type">{{ modelTypeLabel }}</span>
                   </div>
                 </section>
 

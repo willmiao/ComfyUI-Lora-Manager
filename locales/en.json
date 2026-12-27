@@ -3842,6 +3842,7 @@
       "queueLogScopeNote": "Queue log covers all model types."
     },
     "recipes": {
+      "recipeLabel": "Recipe",
       "recipeRoot": "Recipe root",
       "countOne": "{count} recipe",
       "countMany": "{count} recipes",
@@ -4313,7 +4314,6 @@
       "importUnsupportedOne": "{count} file skipped: unsupported format.",
       "suggestionsCount": "Suggestions ({count})",
       "baseModelLabel": "Base model",
-      "typeLabel": "Type",
       "fileNameLabel": "File name",
       "allExamples": "All examples",
       "backToOverview": "Back to overview",

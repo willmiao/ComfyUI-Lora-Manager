@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "Журнал очереди охватывает все типы моделей."
         },
         "recipes": {
+            "recipeLabel": "рецепт",
             "recipeRoot": "Корневая папка рецептов",
             "countOne": "{count} рецепт",
             "countMany": "{count} рецепт(ов)",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "Текущая версия",
             "latestVersionLabel": "Последняя версия",
             "upToDate": "Актуально",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "Отстаёт от main на 1 коммит",
+            "nightlyBehindMany": "Отстаёт от main на {count} коммит(ов)",
+            "nightlyBehindMain": "Отстаёт от main",
             "updateAvailableLabel": "Доступно обновление",
             "checkingUpdates": "Проверка обновлений...",
             "checkAgain": "Проверить снова",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "Пропущен {count} файл: неподдерживаемый формат.",
             "suggestionsCount": "Подсказки ({count})",
             "baseModelLabel": "Базовая модель",
-            "typeLabel": "Тип",
             "fileNameLabel": "Имя файла",
             "allExamples": "Все примеры",
             "backToOverview": "Назад к обзору",

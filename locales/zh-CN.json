@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "队列日志涵盖所有模型类型。"
         },
         "recipes": {
+            "recipeLabel": "配方",
             "recipeRoot": "配方根目录",
             "countOne": "{count} 个配方",
             "countMany": "{count} 个配方",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "当前版本",
             "latestVersionLabel": "最新版本",
             "upToDate": "已是最新",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "落后 main 1 个提交",
+            "nightlyBehindMany": "落后 main {count} 个提交",
+            "nightlyBehindMain": "落后 main",
             "updateAvailableLabel": "有可用更新",
             "checkingUpdates": "正在检查更新...",
             "checkAgain": "再次检查",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "{count} 个文件已跳过：格式不支持。",
             "suggestionsCount": "建议（{count}）",
             "baseModelLabel": "基础模型",
-            "typeLabel": "类型",
             "fileNameLabel": "文件名",
             "allExamples": "所有示例",
             "backToOverview": "返回概览",

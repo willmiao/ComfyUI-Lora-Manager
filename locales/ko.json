@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "대기열 로그는 모든 모델 유형을 포함합니다."
         },
         "recipes": {
+            "recipeLabel": "레시피",
             "recipeRoot": "레시피 루트",
             "countOne": "레시피 {count}개",
             "countMany": "레시피 {count}개",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "현재 버전",
             "latestVersionLabel": "최신 버전",
             "upToDate": "최신 상태",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "main보다 1 커밋 뒤처짐",
+            "nightlyBehindMany": "main보다 {count} 커밋 뒤처짐",
+            "nightlyBehindMain": "main보다 뒤처짐",
             "updateAvailableLabel": "업데이트 가능",
             "checkingUpdates": "업데이트 확인 중...",
             "checkAgain": "다시 확인",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "파일 {count}개 건너뜀: 지원되지 않는 형식.",
             "suggestionsCount": "추천 ({count})",
             "baseModelLabel": "베이스 모델",
-            "typeLabel": "유형",
             "fileNameLabel": "파일명",
             "allExamples": "모든 예시",
             "backToOverview": "개요로 돌아가기",

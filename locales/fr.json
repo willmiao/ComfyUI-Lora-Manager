@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "Le journal de la file couvre tous les types de modèles."
         },
         "recipes": {
+            "recipeLabel": "Recipe",
             "recipeRoot": "Racine des Recipes",
             "countOne": "{count} Recipe",
             "countMany": "{count} Recipes",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "Version actuelle",
             "latestVersionLabel": "Dernière version",
             "upToDate": "À jour",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "1 commit de retard sur main",
+            "nightlyBehindMany": "{count} commits de retard sur main",
+            "nightlyBehindMain": "En retard sur main",
             "updateAvailableLabel": "Mise à jour disponible",
             "checkingUpdates": "Vérification des mises à jour...",
             "checkAgain": "Vérifier à nouveau",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "{count} fichier ignoré : format non pris en charge.",
             "suggestionsCount": "Suggestions ({count})",
             "baseModelLabel": "Modèle de base",
-            "typeLabel": "Type",
             "fileNameLabel": "Nom de fichier",
             "allExamples": "Tous les exemples",
             "backToOverview": "Retour à l’aperçu",

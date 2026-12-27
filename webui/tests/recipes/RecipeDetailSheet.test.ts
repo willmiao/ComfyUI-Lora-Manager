@@ -96,6 +96,8 @@ const q = (testid: string): HTMLElement => {
   return el
 }
 
+const textOf = (el: Element): string => (el.textContent ?? '').trim()
+
 describe('RecipeDetailSheet layout and behavior contracts', () => {
   beforeEach(() => {
     resetI18n()
@@ -113,6 +115,8 @@ describe('RecipeDetailSheet layout and behavior contracts', () => {
   it('shows only Base model in context card, clean meta footer with location link & ID copy, and no timestamp', async () => {
     const wrapper = await mountSheet()
     await flushAll()
+
+    expect(textOf(q('recipe-detail-breadcrumb'))).toBe('Recipe')
 
     const contextCard = q('recipe-detail-context-panel')
     expect(contextCard.textContent).toContain('Base model')

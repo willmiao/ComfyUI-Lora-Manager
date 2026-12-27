@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "Das Warteschlangenprotokoll umfasst alle Modelltypen."
         },
         "recipes": {
+            "recipeLabel": "Rezept",
             "recipeRoot": "Rezept-Stammordner",
             "countOne": "{count} Rezept",
             "countMany": "{count} Rezepte",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "Aktuelle Version",
             "latestVersionLabel": "Neueste Version",
             "upToDate": "Auf dem neuesten Stand",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "1 Commit hinter dem main-Branch",
+            "nightlyBehindMany": "{count} Commits hinter dem main-Branch",
+            "nightlyBehindMain": "Hinter dem main-Branch",
             "updateAvailableLabel": "Update verfügbar",
             "checkingUpdates": "Suche nach Updates...",
             "checkAgain": "Erneut prüfen",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "{count} Datei übersprungen: nicht unterstütztes Format.",
             "suggestionsCount": "Vorschläge ({count})",
             "baseModelLabel": "Basismodell",
-            "typeLabel": "Typ",
             "fileNameLabel": "Dateiname",
             "allExamples": "Alle Beispiele",
             "backToOverview": "Zurück zur Übersicht",

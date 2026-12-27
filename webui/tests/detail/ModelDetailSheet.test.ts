@@ -235,9 +235,9 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
     expect(dialog?.getAttribute('aria-labelledby')).toBe(title.id)
 
-    // Breadcrumb is a quiet type kicker; Base model lives in context rows.
-    expect(textOf(q('detail-breadcrumb'))).toContain('LORA')
-    expect(textOf(q('detail-breadcrumb'))).not.toContain('FLUX.1 D')
+    // Breadcrumb is the single type kicker; Base model lives in context rows.
+    expect(textOf(q('detail-breadcrumb'))).toBe('LoRA')
+    expect(textOf(q('detail-breadcrumb'))).not.toContain('Flux.1 D')
 
     // Creator row: avatar, name and updated date; Update badge lives only on Versions tab.
     expect(q('detail-creator-name').textContent?.trim()).toBe('Alicient')
@@ -324,11 +324,12 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(textOf(q('detail-meta-location'))).toBe('/models/loras/Flux.1 D/style/')
     expect(q('detail-meta-location').getAttribute('title')).toBe('/models/loras/Flux.1 D/style/')
     expect(textOf(q('detail-meta-base'))).toBe('Flux.1 D')
-    // Plain accent text (no padded chip) so Base model aligns with File name / Location / Type.
+    // Plain accent text (no padded chip) so Base model aligns with File name / Location.
     expect(q('detail-base-chip').className).not.toContain('px-')
     expect(q('detail-base-chip').className).not.toContain('bg-accent-soft')
     expect(q('detail-base-chip').className).toContain('text-accent')
-    expect(textOf(q('detail-model-type'))).toBe('LoRA')
+    expect(qExists('detail-type-row')).toBe(false)
+    expect(qExists('detail-model-type')).toBe(false)
 
     expect(textOf(q('detail-meta-sha'))).toBe('c660c4c5…8024f9')
     expect(q('detail-meta-sha').getAttribute('title')).toBe('c660c4c5530123456789abcdef8024f9')
@@ -341,7 +342,6 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
       'File name',
       'Location',
       'Base model',
-      'Type',
     ])
     const hashKinds = Array.from(q('detail-hash-footer').querySelectorAll('.lm-hash-kind')).map((el) => el.textContent?.trim())
     expect(hashKinds).toContain('Model ID')
@@ -349,7 +349,7 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     expect(qExists('detail-in-library')).toBe(false)
     expect(qExists('detail-generated-with')).toBe(false)
     expect(qExists('detail-the-look')).toBe(false)
-    expect(q('detail-file-info').querySelectorAll('.lm-context-row')).toHaveLength(4)
+    expect(q('detail-file-info').querySelectorAll('.lm-context-row')).toHaveLength(3)
 
     const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement
     expect(dialog.className).toContain('lg:w-[min(1264px,calc(100vw-64px))]')
@@ -369,16 +369,13 @@ describe('ModelDetailSheet — overview with initial model and details', () => {
     ['diffusion_model', 'checkpoints', 'Diffusion Model'],
     ['vae', 'other', 'VAE'],
     ['text_encoder', 'other', 'Text Encoder'],
-  ] as const)('shows the model type %s below Base model', async (subType, resourceKind, expected) => {
+  ] as const)('shows the full model type %s only in the header kicker', async (subType, resourceKind, expected) => {
     const { wrapper } = await mountReady(
       { sub_type: subType },
       { resourceKind, initialModel: makeListModel({ sub_type: subType }) },
     )
-    expect(textOf(q('detail-model-type'))).toBe(expected)
-    expect(q('detail-model-type').getAttribute('title')).toBe(expected)
-    const rows = Array.from(q('detail-file-info').querySelectorAll('.lm-context-row'))
-    const typeRow = q('detail-type-row')
-    expect(rows.indexOf(typeRow)).toBe(rows.indexOf(q('detail-base-chip').closest('.lm-context-row')!) + 1)
+    expect(textOf(q('detail-breadcrumb'))).toBe(expected)
+    expect(qExists('detail-type-row')).toBe(false)
     wrapper.unmount()
   })
 

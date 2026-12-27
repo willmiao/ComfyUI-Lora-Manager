@@ -3842,6 +3842,7 @@
             "queueLogScopeNote": "El registro de cola cubre todos los tipos de modelo."
         },
         "recipes": {
+            "recipeLabel": "receta",
             "recipeRoot": "Raíz de recetas",
             "countOne": "{count} receta",
             "countMany": "{count} recetas",
@@ -4045,9 +4046,9 @@
             "currentVersionLabel": "Versión actual",
             "latestVersionLabel": "Última versión",
             "upToDate": "Al día",
-            "nightlyBehindOne": "[TODO: Translate] 1 commit behind main",
-            "nightlyBehindMany": "[TODO: Translate] {count} commits behind main",
-            "nightlyBehindMain": "[TODO: Translate] Behind main",
+            "nightlyBehindOne": "1 commit por detrás de main",
+            "nightlyBehindMany": "{count} commits por detrás de main",
+            "nightlyBehindMain": "Por detrás de main",
             "updateAvailableLabel": "Actualización disponible",
             "checkingUpdates": "Comprobando actualizaciones...",
             "checkAgain": "Comprobar de nuevo",
@@ -4313,7 +4314,6 @@
             "importUnsupportedOne": "{count} archivo omitido: formato no compatible.",
             "suggestionsCount": "Sugerencias ({count})",
             "baseModelLabel": "Modelo base",
-            "typeLabel": "Tipo",
             "fileNameLabel": "Nombre de archivo",
             "allExamples": "Todos los ejemplos",
             "backToOverview": "Volver al resumen",

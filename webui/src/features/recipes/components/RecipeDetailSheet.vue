@@ -1034,7 +1034,7 @@ const lightboxItems = computed(() => {
       isVideo: isVideo.value,
       blurred: effectiveBlur.value,
       nsfwLabel: stageNsfwLabel.value,
-      badgeLabel: t('header.navigation.recipes', {}),
+      badgeLabel: t('webui.recipes.recipeLabel', {}),
       caption: recipe.value.title,
       originalHref: hasPreviewImage.value ? imageUrl.value : undefined,
     },
@@ -1237,7 +1237,7 @@ const rowTextBtnClass =
         ref="sheetEl"
         role="dialog"
         aria-modal="true"
-        :aria-label="recipe?.title || t('header.navigation.recipes', {})"
+        :aria-label="recipe?.title || t('webui.recipes.recipeLabel', {})"
         data-detail-host-sheet
         class="lm-detail-sheet pointer-events-auto relative flex h-[100dvh] w-screen flex-col overflow-y-auto overscroll-contain rounded-none border-0 bg-sheet text-ink shadow-[0_40px_120px_rgba(0,0,0,0.55)] focus:outline-none md:rounded-[20px] md:border md:border-line-strong lg:h-[min(884px,calc(100dvh-48px))] lg:w-[min(1264px,calc(100vw-64px))] lg:flex-row lg:overflow-hidden"
         data-testid="recipe-detail-sheet"
@@ -1465,8 +1465,8 @@ const rowTextBtnClass =
           >
             <!-- Top row: breadcrumb + close -->
             <div class="flex min-h-[30px] shrink-0 items-center justify-between gap-2 max-lg:pr-12">
-              <div class="flex min-w-0 items-center gap-1.5 font-sans lm-t-micro font-semibold tracking-[0.06em] text-subtle">
-                <span class="text-accent">{{ t('header.navigation.recipes', {}) }}</span>
+              <div class="flex min-w-0 items-center gap-1.5 font-sans lm-t-micro font-semibold tracking-[0.06em] text-subtle" data-testid="recipe-detail-breadcrumb">
+                <span class="text-accent">{{ t('webui.recipes.recipeLabel', {}) }}</span>
               </div>
               <div class="flex shrink-0 items-center gap-0.5">
                 <div
